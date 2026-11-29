@@ -21,13 +21,15 @@ public sealed record PostSettings
     public float DofPixels { get; init; }
     public float DofMaxPixels { get; init; } = 24f;
     public int DofTaps { get; init; } = 48;
-    public float Exposure { get; init; } = 0.68f;
+    public float Exposure { get; init; } = 0.6f;
+    /// <summary>Unsharp mask strength in the grade (0 = off).</summary>
+    public float Sharpen { get; init; } = 0.5f;
     public float BloomStrength { get; init; } = 0.05f;
     public float Grain { get; init; } = 0.012f;
     public float Vignette { get; init; } = 0.12f;
     public float Saturation { get; init; } = 0.86f;
-    public float Contrast { get; init; } = 0.12f;
-    public float ShadowCool { get; init; } = 0.6f;
+    public float Contrast { get; init; } = 0.3f;
+    public float ShadowCool { get; init; } = 0.8f;
     public float HighlightWarm { get; init; } = 0.2f;
 }
 
@@ -42,7 +44,7 @@ public sealed unsafe class PostPass : IDisposable
     private struct Push1 { public Vector4 Params; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Push2 { public Vector4 Params; public Vector4 Grade; }
+    private struct Push2 { public Vector4 Params; public Vector4 Grade; public Vector4 Sharpen; }
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -230,6 +232,7 @@ public sealed unsafe class PostPass : IDisposable
             {
                 Params = new Vector4(settings.Exposure, settings.BloomStrength / BloomMips, settings.Grain, settings.Vignette),
                 Grade = new Vector4(settings.Saturation, settings.Contrast, settings.ShadowCool, settings.HighlightWarm),
+                Sharpen = new Vector4(settings.Sharpen, 0f, 0f, 0f),
             });
             c.Draw(3, 1, 0, 0);
         });

@@ -17,7 +17,7 @@ public readonly record struct SunLight(Vector3 Direction, Vector3 Colour, Vector
     public static SunLight LookTest => new(
         FromElevation(LookTestElevationDeg, new Vector2(-0.55f, -0.83f)),
         new Vector3(7.0f, 6.4f, 5.4f),
-        new Vector3(0.78f, 0.86f, 1.2f));
+        new Vector3(0.56f, 0.68f, 1.08f));
 
     /// <summary>Unit vector toward a sun at this elevation, from the horizontal direction (x, z) toward it.</summary>
     public static Vector3 FromElevation(float elevationDeg, Vector2 towardSunXz)

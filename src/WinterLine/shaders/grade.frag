@@ -12,6 +12,7 @@ layout(push_constant) uniform Push
 {
     vec4 params; // x exposure, y bloom strength, z grain, w vignette
     vec4 grade;  // x saturation, y contrast, z shadow coolness, w highlight warmth
+    vec4 sharpen; // x unsharp amount
 } pc;
 
 layout(location = 0) in vec2 uv;
@@ -42,11 +43,21 @@ void main()
     hdr += texture(bloom, uv).rgb * pc.params.y;
     vec3 c = acesFitted(hdr * pc.params.x);
 
+    // Sharpen (unsharp mask on the tone-mapped image, its four neighbours): TAA and the downsampled march leave the
+    // picture soft; the reference is crisp. Limited so it cannot ring on the brightest edges.
+    ivec2 px = ivec2(gl_FragCoord.xy);
+    ivec2 last = textureSize(hdrColour, 0) - 1;
+    vec3 around = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x)
+                + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x)
+                + acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x)
+                + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
+    c = clamp(c + clamp((c - around * 0.25) * pc.sharpen.x, -0.12, 0.12), 0.0, 1.0);
+
     // Muted grade.
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, pc.grade.x);
     c = mix(c, smoothstep(0.0, 1.0, c), pc.grade.y);
-    vec3 cool = vec3(0.94, 0.98, 1.06);
+    vec3 cool = vec3(0.86, 0.95, 1.12);
     vec3 warm = vec3(1.03, 1.0, 0.96);
     c *= mix(mix(vec3(1.0), cool, pc.grade.z), mix(vec3(1.0), warm, pc.grade.w), smoothstep(0.15, 0.85, l));
 

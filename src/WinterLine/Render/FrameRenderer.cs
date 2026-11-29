@@ -202,8 +202,8 @@ public sealed class FrameRenderer : IDisposable
             InvViewProjNoJitter = inverseNoJitter,
             PrevViewProj = previous,
             Camera = new Vector4(eye, time),
-            // Penumbra half angle ~1.1 degrees: wider than the sun's disc, as winter haze softens shadow edges.
-            SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.02f),
+            // Penumbra half angle ~0.7 degrees: a little wider than the sun's disc (the reference's shadows are crisp).
+            SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.012f),
             SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
             SkyColour = new Vector4(Sun.SkyColour, OrbitCamera.NearPlane),
             GroundColour = new Vector4(GroundBounce(Sun), 1f),
