@@ -69,8 +69,42 @@ vec2 unitBoxInterval(vec3 o, vec3 d)
 // How much sunlight reaches p through the explosion volumes (1 = none in the way). A point inside a box reads the
 // grid there; a point outside reads it where the ray toward the sun enters the box (the grid holds the
 // transmittance from each cell out to the sun).
+// 2D gradient noise (quintic), about 0..1. Value noise was tried first: its iso-lines follow the lattice, and shifting
+// a sharp shadow edge by it drew straight, hard-cornered notches.
+vec2 volumeGrad(vec2 i)
+{
+    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+    return vec2(cos(a), sin(a));
+}
+float volumeGradientNoise(vec2 x)
+{
+    vec2 i = floor(x), f = fract(x);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n00 = dot(volumeGrad(i), f);
+    float n10 = dot(volumeGrad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+    float n01 = dot(volumeGrad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+    float n11 = dot(volumeGrad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+    return 0.5 + 0.7 * mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
+}
+
 float volumeSunTransmittance(vec3 p)
 {
+    // Under the 18 degree sun a receiver's sun ray grazes 15-20 m through the cloud's low body, so the shadow edge is
+    // the cloud's widest point over that whole path: long and ruler-straight along the sun's azimuth, whatever the
+    // cloud's outline (shown in task 8 fix round 3: unchanged with the edge mask off and with the asset's billow ring
+    // removed). The lookup is shifted sideways (across the sun) by up to 1.1 m with fixed 2D noise on the ground, so
+    // the shadow outline wanders in and out at the size of a smoke lump; deep inside the shadow nothing changes.
+    if (int(frame.volumeInfo.x) > 0)
+    {
+        vec3 across = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0));
+        // Two octaves on rotated grids (no square-cell pattern), lump-sized.
+        vec2 g = p.xz;
+        float n = volumeGradientNoise(mat2(0.8, -0.6, 0.6, 0.8) * g / 4.5) * 0.75
+                + volumeGradientNoise(mat2(0.352, 0.936, -0.936, 0.352) * g / 2.0 + 17.0) * 0.25;
+        // Amplitude 2.2 m (gradient noise, slope ~0.5 at worst): the mapping never folds
+        // over. With 2.8 m and a 1.3 m octave it did, and every fold showed as a hard-cornered notch in the outline.
+        p += across * (n - 0.5) * 2.2;
+    }
     float t = 1.0;
     int n = int(frame.volumeInfo.x);
     for (int i = 0; i < n && i < MAX_VOLUMES; i++)
@@ -82,7 +116,12 @@ float volumeSunTransmittance(vec3 p)
         if (span.y < max(span.x, 0.0))
             continue;
         vec3 q = u + d * max(span.x, 0.0);
-        t *= textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+        // The grid is clamped half a cell inside the box, so at the box's silhouette (as seen from the sun) the lookup
+        // gave the shadow of a ray 0.2-0.4 m further in, then jumped to 1 just outside: hard straight edges along the
+        // box outline wherever the cloud's shadow reached it. Fade toward 1 as the ray's path through the box (in
+        // metres; d is per metre) shrinks to nothing at that silhouette.
+        float path = span.y - max(span.x, 0.0);
+        t *= mix(1.0, textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r, smoothstep(0.0, 2.5, path));
     }
     return t;
 }

@@ -42,13 +42,16 @@ void main()
     vec2 span = unitBoxInterval(u, mix(du, vec3(1e-6), lessThan(abs(du), vec3(1e-6))));
     float tau = 0.0;
     float sEnd = max(span.y, 0.0);
-    for (float s = ds * 0.5; s < sEnd && tau < 12.0; s += ds)
+    // Start offset varies cell to cell (fixed hash, so repeatable): fixed-phase steps stamp streaks along the sun into
+    // the self-shadow of the cloud tops.
+    float phase = fract(sin(dot(vec3(local), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    for (float s = ds * (0.25 + 0.75 * phase); s < sEnd && tau < 12.0; s += ds)
     {
         vec3 q = u + du * s;
         // Skip empty space a few cells at a time.
         if (volumeRaw(slot, q, 3.0).x < 0.003)
         {
-            s += ds * 2.0;
+            s += ds;
             continue;
         }
         tau += lightDensity(slot, q, 1.0) * ds;

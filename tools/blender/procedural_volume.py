@@ -195,7 +195,10 @@ class Billow:
         tau = t - self.t0
         if tau <= 0:
             return None
-        travel = min(self.v0 / self.k * (1 - math.exp(-self.k * tau)), self.reach)
+        # Soft approach to this billow's own reach. (A hard min() with one reach per class stopped every low billow
+        # at the same radius: a ring with flat vertical sides that cast ruler-straight shadows under a low sun.)
+        free = self.v0 / self.k * (1 - math.exp(-self.k * tau))
+        travel = self.reach * math.tanh(free / self.reach)
         tr = 0.6
         lift = self.rise * (tau - tr * (1 - math.exp(-tau / tr)))
         r = self.r0 + (self.r1 - self.r0) * (1 - math.exp(-tau / 0.45)) + self.grow * tau
@@ -289,6 +292,10 @@ def build_blast(rng):
                               cool=rng.uniform(0.2, 0.35), dens=1.2, children=rng.integers(3, 7),
                               rough=rng.uniform(0.45, 0.6), reach=5.6 if low else 4.6,
                               roll=rng.uniform(0.4, 1.2) * (1 if rng.random() < 0.5 else -1)))
+    # Every billow gets its own reach (from a separate generator, so the rest of the blast keeps its random draws).
+    reach_rng = np.random.default_rng(9173)
+    for b in billows:
+        b.reach *= reach_rng.uniform(0.6, 1.05)
     jets = []
     n_jets = 18
     for i in range(n_jets):
@@ -339,6 +346,9 @@ def build_smoke(rng):
                               r0=rng.uniform(0.6, 0.9), r1=rng.uniform(1.5, 2.3), grow=rng.uniform(0.12, 0.25),
                               heat=0.0, cool=1.0, dens=1.2, children=rng.integers(4, 7),
                               rough=rng.uniform(0.38, 0.48), reach=3.2, roll=rng.uniform(0.3, 0.8)))
+    reach_rng = np.random.default_rng(9174)  # own reach per billow, as in build_blast
+    for b in billows:
+        b.reach *= reach_rng.uniform(0.65, 1.1)
 
     def frame(g, t):
         fade = 0.25 * ease(3.0, 3.75, t)
