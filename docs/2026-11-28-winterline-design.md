@@ -1,6 +1,6 @@
 # Winter Line: design for a winter trench vertical slice
 
-Date: 2026-11-28. Status: approved by the user on 2026-11-28, with the look ranked above 60 fps. "Winter Line" is a working name (builder's call).
+Date: 2026-11-28. Status: approved by the user on 2026-11-28, with the look ranked above 60 fps. Stage 1 look approved 2026-11-29 ("look is good enough"); style anchor: artSTYLE_ANCHOR.png. Stage 2 not yet started. "Winter Line" is a working name (builder's call).
 
 Lines marked **(call)** were decided by the agent, not the user. Change any of them.
 
