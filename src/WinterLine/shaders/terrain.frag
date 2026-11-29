@@ -199,20 +199,34 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
         float along = dot(p, FURROW_ALONG);
         float row = floor(across + 0.5);
         float toRidge = abs(fract(across + 0.5) - 0.5);
-        float wobble = (valueNoise(vec2(along * 1.1, row * 3.7)) - 0.5) * 0.1;
-        // Line width varies along the row: thick where the plough threw up clods, thin elsewhere.
-        float width = mix(0.05, 0.15, valueNoise(vec2(along * 0.8, row * 2.9 + 11.0)));
-        float line = 1.0 - smoothstep(width * 0.5, width, abs(toRidge + wobble));
-        // Long dark runs with short breaks, broken up into clods close up.
-        float dash = smoothstep(0.22, 0.45, valueNoise(vec2(along * 0.55, row * 5.1)))
-            * smoothstep(0.15, 0.5, valueNoise(p * 7.0));
-        float furrow = masks.a * line * dash;
-        Material clod = dirt;
-        clod.albedo *= 0.55;
+        // Rows wander gently (a hand-driven plough), over a few metres and a little within each metre.
+        float wobble = (valueNoise(vec2(along * 0.35, row * 3.7)) - 0.5) * 0.32
+                     + (valueNoise(vec2(along * 2.3, row * 1.9 + 5.0)) - 0.5) * 0.08;
+        // Row width varies along the row and from row to row.
+        float width = mix(0.16, 0.34, valueNoise(vec2(along * 0.6, row * 2.9 + 11.0))) * mix(0.8, 1.2, hash12(vec2(row, 3.0)));
+        // Ragged edges: the row is a chain of soft soil clumps about 0.3 m long, not a ruled line.
+        float clumpy = valueNoise(vec2(along * 3.3, row * 7.1)) * 0.65 + valueNoise(p * 4.7) * 0.35;
+        float line = 1.0 - smoothstep(width * 0.25, width * mix(0.6, 1.1, clumpy), abs(toRidge + wobble));
+        // Not a pen line: stubble and frozen clods poking through the snow along the ridge, as fine speckle, with
+        // gaps where snow drifted over the row.
+        float speckle = smoothstep(0.25, 0.5, clumpy) * (0.65 + 0.35 * smoothstep(0.3, 0.6, valueNoise(p * 16.0 + row * 7.3)));
+        float drift = mix(0.35, 1.0, smoothstep(0.15, 0.4, valueNoise(vec2(along * 0.45, row * 5.1))));
+        float rowTone = mix(0.6, 1.0, hash12(vec2(row, 17.0)));
+        // A fainter second line in the trough between ridges: the field reads as dense fine rows.
+        float trough = 1.0 - smoothstep(width * 0.2, width * 0.6, abs(abs(toRidge + wobble) - 0.5));
+        float furrow = masks.a * max(line, trough * 0.2) * speckle * drift * rowTone;
+        // Soft grey-blue soil and stubble, not black: lower contrast against the snow than a pen line.
+        Material clod = mixSurface(dirt, thin, 0.4);
+        clod.albedo *= vec3(0.62, 0.68, 0.8);
         s = mixSurface(s, clod, furrow * 0.95);
-        snowAmount -= furrow;
+        snowAmount -= furrow * 0.85;
         // Softer grey between rows where the plough turned soil under thin snow.
-        s = mixSurface(s, thin, masks.a * (1.0 - smoothstep(0.1, 0.25, toRidge)) * 0.25);
+        s = mixSurface(s, thin, masks.a * (1.0 - smoothstep(0.1, 0.3, abs(toRidge + wobble))) * 0.2);
+        // Trampled, dirtier patches across the field (feet and wheels), metres across.
+        float trample = smoothstep(0.58, 0.75, fbm(p / 6.5 + 9.0)) * masks.a;
+        s = mixSurface(s, thin, trample * 0.45);
+        s = mixSurface(s, dirt, trample * smoothstep(0.55, 0.75, valueNoise(p * 2.6)) * 0.3);
+        snowAmount -= trample * 0.4;
     }
 
     // Thrown spoil beside the trench: clumps of earth in the snow, thinning out.
