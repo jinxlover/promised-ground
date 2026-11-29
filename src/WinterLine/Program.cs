@@ -1,0 +1,103 @@
+using System.Globalization;
+using WinterLine;
+using WinterLine.Gfx;
+
+const string Usage =
+    "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]";
+
+CaptureOptions? capture;
+try
+{
+    capture = Cli.ParseCapture(args);
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine(e.Message);
+    Console.Error.WriteLine(Usage);
+    return 2;
+}
+
+if (capture is null)
+{
+    Console.Error.WriteLine("The window mode is not built yet.");
+    Console.Error.WriteLine(Usage);
+    return 2;
+}
+
+var gpu = GpuContext.CreateHeadless();
+try
+{
+    using var target = new OffscreenTarget(gpu, capture.Width, capture.Height);
+    target.Render(OffscreenTarget.Rgb(40, 60, 90));
+    PngWriter.Save(capture.OutPath, target.Width, target.Height, target.ReadRgba8());
+}
+finally
+{
+    // Disposed before the error count is read, so messages raised during teardown are counted too.
+    gpu.Dispose();
+}
+
+if (gpu.ValidationErrorCount > 0)
+{
+    Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s).");
+    return 1;
+}
+
+Console.WriteLine($"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
+return 0;
+
+namespace WinterLine
+{
+    /// <summary>What one offscreen capture should render.</summary>
+    public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality);
+
+    public static class Cli
+    {
+        /// <summary>
+        /// Returns null when there are no arguments, which means "open the window".
+        /// Throws <see cref="ArgumentException"/> for a command line it does not fully understand.
+        /// </summary>
+        public static CaptureOptions? ParseCapture(string[] args)
+        {
+            if (args.Length == 0)
+                return null;
+
+            string? outPath = null;
+            var options = new CaptureOptions("", 1920, 1080, "wide", 0f, "normal");
+
+            for (var i = 0; i < args.Length; i += 2)
+            {
+                var flag = args[i];
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    throw new ArgumentException($"{flag} needs a value.");
+                var value = args[i + 1];
+
+                switch (flag)
+                {
+                    case "--capture": outPath = value; break;
+                    case "--width": options = options with { Width = Pixels(flag, value) }; break;
+                    case "--height": options = options with { Height = Pixels(flag, value) }; break;
+                    case "--view": options = options with { View = value }; break;
+                    case "--time": options = options with { TimeSeconds = Seconds(flag, value) }; break;
+                    case "--quality": options = options with { Quality = value }; break;
+                    default: throw new ArgumentException($"Unknown option {flag}.");
+                }
+            }
+
+            return outPath is null
+                ? throw new ArgumentException("These options only work with --capture <out.png>.")
+                : options with { OutPath = outPath };
+        }
+
+        // 16384 is a sanity limit well above any capture we need, and keeps the byte count inside an int.
+        private static int Pixels(string flag, string value) =>
+            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is > 0 and <= 16384
+                ? n
+                : throw new ArgumentException($"{flag} must be a whole number from 1 to 16384, not '{value}'.");
+
+        private static float Seconds(string flag, string value) =>
+            float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) && float.IsFinite(t)
+                ? t
+                : throw new ArgumentException($"{flag} must be a number of seconds, not '{value}'.");
+    }
+}

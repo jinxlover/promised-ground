@@ -1,0 +1,33 @@
+namespace WinterLine.Tests;
+
+public class CliTests
+{
+    [Fact]
+    public void Capture_defaults()
+    {
+        var o = Cli.ParseCapture(["--capture", "a.png"])!;
+        Assert.Equal((1920, 1080, "wide", 0f, "normal"), (o.Width, o.Height, o.View, o.TimeSeconds, o.Quality));
+    }
+
+    [Fact]
+    public void No_capture_flag_means_window() => Assert.Null(Cli.ParseCapture([]));
+
+    [Fact]
+    public void Capture_options_are_read()
+    {
+        var o = Cli.ParseCapture(
+            ["--width", "640", "--height", "360", "--capture", "b.png", "--view", "close", "--time", "2.5", "--quality", "high"]);
+        Assert.Equal(new CaptureOptions("b.png", 640, 360, "close", 2.5f, "high"), o);
+    }
+
+    [Theory]
+    [InlineData("--capture")]
+    [InlineData("--capture", "--width", "10")]
+    [InlineData("--capture", "a.png", "--width", "0")]
+    [InlineData("--capture", "a.png", "--height", "tall")]
+    [InlineData("--capture", "a.png", "--time", "soon")]
+    [InlineData("--capture", "a.png", "--widht", "10")]
+    [InlineData("--width", "10")]
+    public void Bad_command_line_is_refused(params string[] args) =>
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(args));
+}
