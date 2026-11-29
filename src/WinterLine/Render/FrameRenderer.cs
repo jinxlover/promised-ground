@@ -103,6 +103,8 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
     public IParticleEffect? Particles { get; set; }
     public FrameLighting Lighting => _frame;
+    /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
+    public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
     public CascadeSet? LastCascades { get; private set; }
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
 

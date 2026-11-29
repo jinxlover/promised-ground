@@ -56,8 +56,9 @@ public static class WindowApp
     {
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API);
         Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE);
-        // The smoke test's window is never shown and never takes focus, so it cannot reach the user's desktop.
-        Glfw.WindowHint(GlfwWindowHint.Visible, smoke ? Glfw.Constants.GLFW_FALSE : Glfw.Constants.GLFW_TRUE);
+        // Created hidden: the window appears only once the scene is on the GPU (no blank "Not responding" window while
+        // loading). The smoke test's window is never shown and never takes focus, so it cannot reach the user's desktop.
+        Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE);
         Glfw.WindowHint(GlfwWindowHint.Focused, smoke ? Glfw.Constants.GLFW_FALSE : Glfw.Constants.GLFW_TRUE);
         Glfw.WindowHint(GlfwWindowHint.FocusOnShow, smoke ? Glfw.Constants.GLFW_FALSE : Glfw.Constants.GLFW_TRUE);
 
@@ -82,6 +83,8 @@ public static class WindowApp
             var camera = OrbitCamera.Preset("wide");
             camera.Ground = world.Terrain.Height;
             var clock = SceneClock.For(world.Volumes.Instances, world.LifeOf, LookTestBlasts.HeroStart);
+            if (!smoke)
+                window.Visible = true;
             var frameIndex = 0;
             var clockWatch = Stopwatch.StartNew();
             var last = clockWatch.Elapsed.TotalSeconds;
@@ -165,6 +168,7 @@ public static class WindowApp
                     continue;
                 }
                 var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
+                world.Particles.SnowTime = clock.Unwrapped;
                 world.Render(camera, clock.Time, frameIndex++, post,
                     commands => swapchain.RecordBlit(commands, imageIndex, world.Renderer.Output), swapchain.SyncFor(imageIndex));
                 if (!swapchain.Present(imageIndex) || suboptimal)

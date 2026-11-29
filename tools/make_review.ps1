@@ -38,11 +38,27 @@ foreach ($tool in 'ffmpeg', 'python', 'dotnet') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is not on PATH." }
 }
 
+function ConvertTo-Argument([string] $a) {
+    # Windows command-line quoting (CommandLineToArgvW rules): quote when needed, escape quotes and the backslashes
+    # that come before a quote or the closing quote.
+    if ($a -ne '' -and $a -notmatch '[\s"]') { return $a }
+    $out = '"'
+    $slashes = 0
+    foreach ($ch in $a.ToCharArray()) {
+        if ($ch -eq '\') { $slashes++; continue }
+        if ($ch -eq '"') { $out += ('\' * ($slashes * 2 + 1)) + '"' }
+        else { $out += ('\' * $slashes) + $ch }
+        $slashes = 0
+    }
+    return $out + ('\' * ($slashes * 2)) + '"'
+}
+
 function Invoke-Limited([string] $file, [string[]] $arguments, [int] $timeoutSec, [string] $log) {
     # Runs one process with a time limit; stops only that process. Returns its exit code; output goes to $log.
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $file
-    foreach ($a in $arguments) { [void]$psi.ArgumentList.Add($a) }
+    # One quoted string (ProcessStartInfo.ArgumentList does not exist in Windows PowerShell 5.1).
+    $psi.Arguments = ($arguments | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true

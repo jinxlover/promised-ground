@@ -11,7 +11,8 @@ const string Usage =
     "       WinterLine --bench [--frames N] [--quality NAME]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
     "       WinterLine --smoke-test                               (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
     "       WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
-    "                  [--pan METRES [--seconds S] [--fps N]]   (pan: writes out_0000.png... while the camera pans right)\n" +
+    "                  [--pan METRES [--seconds S] [--fps N] [--pan-yaw DEG] [--pan-zoom FACTOR]]  (pan: out_0000.png... while the camera moves)\n" +
+    "                  [--optimisations on|off]                 (off: shadow cache and ground culling off, to compare pixels)\n" +
     "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)";
@@ -104,6 +105,9 @@ namespace WinterLine
             {
                 using var world = new LookTestWorld(gpu, assets, capture.Width, capture.Height, quality, capture.Particles);
                 var renderer = world.Renderer;
+                // Off: every shadow cascade redrawn each frame and every ground cell drawn (to prove both change no pixel).
+                renderer.ShadowCache = capture.Optimisations;
+                renderer.Terrain.Culling = capture.Optimisations;
                 var volumes = world.Volumes;
                 var particles = world.Particles;
                 var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
@@ -132,6 +136,8 @@ namespace WinterLine
                     var frames = Math.Max(2, (int)MathF.Round(capture.Seconds * capture.Fps));
                     var start = camera.Focus;
                     var right = camera.Right;
+                    var startYaw = camera.YawDeg;
+                    var startWidth = camera.ViewWidthMetres;
                     var stem = Stem(capture.OutPath);
                     renderer.ResetHistory();
                     for (var i = 0; i < FrameRenderer.TaaJitterPhases; i++) // settle TAA before the first saved frame
@@ -139,6 +145,8 @@ namespace WinterLine
                     for (var f = 0; f < frames; f++)
                     {
                         camera.Focus = start + right * (capture.PanMetres * f / frames);
+                        camera.YawDeg = startYaw + capture.PanYawDeg * f / frames;
+                        camera.ViewWidthMetres = startWidth * MathF.Pow(capture.PanZoom, f / (float)frames);
                         world.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post);
                         PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
                             renderer.Output.ReadRgba8());
@@ -146,6 +154,8 @@ namespace WinterLine
                     Console.WriteLine(FormattableString.Invariant(
                         $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
                     camera.Focus = start;
+                    camera.YawDeg = startYaw;
+                    camera.ViewWidthMetres = startWidth;
                 }
                 else if (capture.ClipSeconds > 0f)
                 {
@@ -222,7 +232,8 @@ namespace WinterLine
     /// <see cref="TimeSeconds"/>, each frame a full 16-frame capture (repeatable). <see cref="Blasts"/> above 0 replaces
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
-        float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true);
+        float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
+        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true);
 
     public enum LiveMode { Window, SmokeTest, Bench }
 
@@ -263,6 +274,14 @@ namespace WinterLine
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
+                    case "--pan-yaw": options = options with { PanYawDeg = Seconds(flag, value) }; break;
+                    case "--pan-zoom": options = options with { PanZoom = Positive(flag, value) }; break;
+                    case "--optimisations": options = options with { Optimisations = value switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        _ => throw new ArgumentException($"--optimisations must be on or off, not '{value}'."),
+                    } }; break;
                     case "--blasts": options = options with { Blasts = WholePositive(flag, value, 16) }; break;
                     case "--particles": options = options with { Particles = value switch
                     {
@@ -274,6 +293,8 @@ namespace WinterLine
                 }
             }
 
+            if ((options.PanYawDeg != 0f || options.PanZoom != 1f) && options.PanMetres <= 0f)
+                throw new ArgumentException("--pan-yaw and --pan-zoom need --pan.");
             if (options.ClipSeconds > 0f && options.PanMetres > 0f)
                 throw new ArgumentException("--clip and --pan cannot be used together.");
             return outPath is null

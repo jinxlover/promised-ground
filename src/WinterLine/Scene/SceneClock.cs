@@ -15,6 +15,8 @@ public sealed class SceneClock
     public float LoopEnd { get; }
     public float ReplayAt { get; }
     public float Time { get; private set; }
+    /// <summary>Scene seconds played since the start, never wrapped or replayed (for falling snow).</summary>
+    public float Unwrapped { get; private set; }
     public bool Paused { get; set; }
 
     public SceneClock(float loopStart, float loopEnd, float replayAt)
@@ -49,6 +51,7 @@ public sealed class SceneClock
         if (Paused || !float.IsFinite(realSeconds) || realSeconds <= 0f)
             return;
         Time += MathF.Min(realSeconds, MaxStep);
+        Unwrapped += MathF.Min(realSeconds, MaxStep);
         var length = LoopEnd - LoopStart;
         while (Time >= LoopEnd)
             Time -= length;

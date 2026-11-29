@@ -70,6 +70,9 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
     public OrbitCamera? Camera { get; set; }
     public float Aspect { get; set; } = 16f / 9f;
     public bool Snow { get; set; } = true;
+    /// <summary>Time the falling snow follows; null = the frame time. The live window passes a time that never wraps,
+    /// so the snow does not jump when the explosion loop starts again.</summary>
+    public float? SnowTime { get; set; }
     /// <summary>Debris particles drawn in the last prepared frame.</summary>
     public int LastDebris => _debris;
     public long Bytes { get; }
@@ -264,7 +267,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         var snow = Snow ? MaxSnow : 0;
         _push = new Push
         {
-            Info = new Vector4(n, snow, frame.Time, distance),
+            Info = new Vector4(n, snow, SnowTime ?? frame.Time, distance),
             Far = new Vector4(focus + new Vector3(0f, 22f, 0f), 120f),
             FarB = new Vector4(SnowFar, 0.13f, 0.95f, 0f),
             Mid = new Vector4(eye + forward * MathF.Min(26f, distance * 0.5f), 34f),

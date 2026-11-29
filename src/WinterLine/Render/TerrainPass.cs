@@ -205,9 +205,19 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
         LastTriangles += DrawRuns(commands, _trenchChunks, planes);
     }
 
+    /// <summary>Set false to draw every cell (for proving culling changes no pixel).</summary>
+    public bool Culling { get; set; } = true;
+
     private long DrawRuns(CommandBuffer commands, MeshChunk[] chunks, ReadOnlySpan<Vector4> planes)
     {
-        MeshChunks.VisibleRuns(chunks, planes, _runs);
+        if (Culling)
+            MeshChunks.VisibleRuns(chunks, planes, _runs);
+        else
+        {
+            _runs.Clear();
+            if (chunks.Length > 0)
+                _runs.Add((0, chunks[^1].FirstIndex + chunks[^1].IndexCount));
+        }
         long indices = 0;
         foreach (var (first, count) in _runs)
         {

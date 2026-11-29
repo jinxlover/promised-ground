@@ -315,7 +315,15 @@ public sealed unsafe class Swapchain : IDisposable
 
     public void Dispose()
     {
-        _gpu.Device.WaitIdle();
+        try
+        {
+            _gpu.Device.WaitIdle();
+        }
+        catch (Exception e)
+        {
+            // A lost device: keep tearing down so the error that caused it stays the one reported.
+            Console.Error.WriteLine($"Window teardown: {e.Message}");
+        }
         ReleaseCapture();
         DestroySwapchain(_swapchain);
         _gpu.Device.DestroySemaphore(_imageAvailable, null);

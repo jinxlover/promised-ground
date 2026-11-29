@@ -24,25 +24,27 @@ echo Building the game (only changed files; the first time takes a minute)...
 set DOTNET_CLI_TELEMETRY_OPTOUT=1
 set DOTNET_NOLOGO=1
 dotnet build "src\WinterLine\WinterLine.csproj" -c Release -v q --nologo > "%TEMP%\WinterLine-build.txt" 2>&1
-if errorlevel 1 (
-    echo.
-    echo The build failed. The last lines of the build log:
-    powershell -NoProfile -Command "Get-Content -Tail 15 '%TEMP%\WinterLine-build.txt'"
-    echo Full log: %TEMP%\WinterLine-build.txt
-    goto :fail
-)
+if errorlevel 1 goto :buildfailed
 
 echo Starting. Loading takes about 15 seconds; the window opens when it is ready.
 echo Controls: WASD or arrows or screen edge pan, Q/E rotate, mouse wheel zoom,
 echo           1/2/3 wide/medium/close views, Space replay the blast, P pause, Esc quit.
 echo.
 "src\WinterLine\bin\Release\net10.0\WinterLine.exe" --quality %QUALITY%
-if errorlevel 1 (
-    echo.
-    echo Winter Line stopped with an error ^(the message is above^).
-    goto :fail
-)
+if errorlevel 1 goto :stopped
 exit /b 0
+
+:buildfailed
+echo.
+echo The build failed. The last lines of the build log:
+powershell -NoProfile -Command "Get-Content -Tail 15 -LiteralPath (Join-Path $env:TEMP 'WinterLine-build.txt')"
+echo Full log: "%TEMP%\WinterLine-build.txt"
+goto :fail
+
+:stopped
+echo.
+echo Winter Line stopped with an error (the message is above).
+goto :fail
 
 :novolumes
 echo The explosion files are missing ^(assets\volumes\blast_ground.wlvol and smoke_white.wlvol^).

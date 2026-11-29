@@ -103,7 +103,17 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// <summary>An instance uses LOD0 while its bounding sphere is at least this many pixels in radius.</summary>
     public float LodPixels { get; set; } = 250f;
     /// <summary>Shadow cascades wider than this (metres) draw every mesh at its far level.</summary>
-    public float ShadowDetailWidth { get; set; } = 12f;
+    public float ShadowDetailWidth
+    {
+        get => _shadowDetailWidth;
+        set
+        {
+            if (value != _shadowDetailWidth)
+                ShadowVersion++; // which cascades take the far levels changes what they draw
+            _shadowDetailWidth = value;
+        }
+    }
+    private float _shadowDetailWidth = 12f;
     /// <summary>Triangles drawn by the last colour pass.</summary>
     public long LastTriangles { get; private set; }
     public int InstanceCount => _entries.Values.Sum(e => e.Instances.Length);
