@@ -11,16 +11,24 @@ namespace WinterLine.Render;
 /// <param name="LodPixels">Meshes use their full detail (LOD0) while their bounding sphere is at least this many
 /// pixels in radius on screen.</param>
 /// <param name="VolumeDivisor">Explosion ray march resolution divisor (1 = every pixel).</param>
-public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels, int VolumeDivisor = 1)
+/// <param name="WindowRenderScale">The live window renders at this share of its 1920x1080 size and scales the
+/// picture up (captures and the bench at a given size ignore it unless asked).</param>
+public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels, int VolumeDivisor = 1,
+    float WindowRenderScale = 1f)
 {
     public static Quality Parse(string name) => name switch
     {
         "normal" => new Quality("normal", 2048, 12, 48, 150f, 1),
         "high" => new Quality("high", 4096, 16, 64, 90f, 1),
-        // Normal with the explosion march at half resolution (a quarter of the rays), upsampled by depth.
-        "low" => new Quality("low", 2048, 12, 48, 150f, 2),
+        // For a slower or busy GPU: the explosion march at half resolution (a quarter of the rays, upsampled by depth),
+        // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900.
+        "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
     };
+
+    /// <summary>The render size for a window that asks for <paramref name="width"/> x <paramref name="height"/>.</summary>
+    public (int Width, int Height) WindowRenderSize(int width, int height) =>
+        (Math.Max(16, (int)MathF.Round(width * WindowRenderScale)), Math.Max(16, (int)MathF.Round(height * WindowRenderScale)));
 }
 
 /// <summary>What later passes (volumes, particles) get when they draw into the HDR scene.</summary>
@@ -216,7 +224,7 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
-            _shadow.Record(commands, cascades, Casters, Environment.GetEnvironmentVariable("WL_DETAIL") is null ? null : n => _timer.Mark(commands, n));
+            _shadow.Record(commands, cascades, Casters);
             _timer.Mark(commands, "shadows");
             if (Volumes is not null)
             {

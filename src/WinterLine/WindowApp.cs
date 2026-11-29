@@ -76,7 +76,8 @@ public static class WindowApp
         var script = smoke ? new SmokeScript(window) : null;
         try
         {
-            using var world = new LookTestWorld(gpu, assets, options.Width, options.Height, quality, particles: true);
+            var (renderWidth, renderHeight) = quality.WindowRenderSize(options.Width, options.Height);
+            using var world = new LookTestWorld(gpu, assets, renderWidth, renderHeight, quality, particles: true);
             using var swapchain = new Swapchain(gpu, window.FramebufferSize.X, window.FramebufferSize.Y);
             var camera = OrbitCamera.Preset("wide");
             camera.Ground = world.Terrain.Height;

@@ -35,7 +35,9 @@ public static class Bench
         var results = new List<string>();
         try
         {
-            using var world = new LookTestWorld(gpu, assets, options.Width, options.Height, quality, particles: true);
+            // Low quality renders smaller and scales up in the window; the bench measures the same size.
+            var (renderWidth, renderHeight) = quality.WindowRenderSize(options.Width, options.Height);
+            using var world = new LookTestWorld(gpu, assets, renderWidth, renderHeight, quality, particles: true);
             foreach (var run in runs)
             {
                 world.Volumes.Instances.Clear();
@@ -80,7 +82,7 @@ public static class Bench
 
         Console.WriteLine();
         Console.WriteLine(FormattableString.Invariant(
-            $"Bench: {options.Frames} frames per run at {options.Width}x{options.Height}, quality {quality.Name}; worst 1% = mean of the slowest 1% of frames."));
+            $"Bench: {options.Frames} frames per run, rendered at {quality.WindowRenderSize(options.Width, options.Height).Width}x{quality.WindowRenderSize(options.Width, options.Height).Height} for a {options.Width}x{options.Height} window, quality {quality.Name}; worst 1% = mean of the slowest 1% of frames."));
         Console.WriteLine("| Run | GPU mean | GPU worst 1% | Frame mean (CPU clock) | Frame worst 1% | GPU passes (mean ms) |");
         Console.WriteLine("|---|---|---|---|---|---|");
         foreach (var line in results)

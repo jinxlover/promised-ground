@@ -89,7 +89,7 @@ public sealed unsafe class ShadowPass : IDisposable
     /// <summary>Set false to draw the cascades every frame (for timing comparisons).</summary>
     public bool CacheEnabled { get; set; } = true;
 
-    public void Record(CommandBuffer commands, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters, Action<string>? mark = null)
+    public void Record(CommandBuffer commands, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters)
     {
         // The scene's shadow casters are static: with the camera still, the fitted cascades and the casters' content
         // are exactly last frame's, so the map (left readable at the end of last frame) is reused as it is.
@@ -127,10 +127,7 @@ public sealed unsafe class ShadowPass : IDisposable
             commands.SetViewport(0, [new VkViewport { Width = Resolution, Height = Resolution, MinDepth = 0f, MaxDepth = 1f }]);
             commands.SetScissor(0, [new VkRect2D(Map.Extent)]);
             foreach (var caster in casters)
-            {
                 caster.DrawDepth(commands, cascades.ViewProj[c], DepthPassKind.Shadow);
-                mark?.Invoke($"sh{c} {caster.GetType().Name}");
-            }
             commands.EndRendering();
         }
 

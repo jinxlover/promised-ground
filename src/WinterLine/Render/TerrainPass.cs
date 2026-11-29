@@ -57,6 +57,10 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
     private readonly VkPipeline _groundShadow, _trenchShadow, _groundPrepass, _trenchPrepass;
     private GpuBuffer? _groundVertices, _groundIndices, _trenchVertices, _trenchIndices;
     private int _groundIndexCount, _trenchIndexCount;
+    private MeshChunk[] _groundChunks = [], _trenchChunks = [];
+    private readonly List<(int First, int Count)> _runs = [];
+    /// <summary>Ground cells (metres) for frustum culling.</summary>
+    public const float ChunkMetres = 8f;
 
     public int TriangleCount => (_groundIndexCount + _trenchIndexCount) / 3;
 
@@ -156,15 +160,18 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
         var push = new DepthPush { ViewProj = viewProj };
         var stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
 
+        Span<Vector4> planes = stackalloc Vector4[6];
+        MeshPass.FrustumPlanes(viewProj, planes);
+
         push.Params = new Vector4(0f, TrenchParams.X, TrenchParams.Y, TrenchParams.Z);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, shadow ? _groundShadow : _groundPrepass);
         commands.PushConstants(_depthLayout, stages, ByteSize.Zero, push);
-        DrawGround(commands);
+        DrawGround(commands, planes);
 
         push.Params.X = 1f;
         commands.BindPipeline(VkPipelineBindPoint.Graphics, shadow ? _trenchShadow : _trenchPrepass);
         commands.PushConstants(_depthLayout, stages, ByteSize.Zero, push);
-        DrawTrench(commands);
+        DrawTrench(commands, planes);
     }
 
     public void Draw(CommandBuffer commands, Matrix4x4 viewProj)
@@ -173,38 +180,60 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
         commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _materials![0]], []);
         commands.PushConstants(_layout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, ByteSize.Zero, push);
 
+        Span<Vector4> planes = stackalloc Vector4[6];
+        MeshPass.FrustumPlanes(viewProj, planes);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _groundPipeline);
-        DrawGround(commands);
+        DrawGround(commands, planes);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _trenchPipeline);
-        DrawTrench(commands);
+        DrawTrench(commands, planes);
     }
 
-    private void DrawGround(CommandBuffer commands)
+    /// <summary>Triangles drawn by the last call that drew the ground and trenches (culled by cell).</summary>
+    public long LastTriangles { get; private set; }
+
+    private void DrawGround(CommandBuffer commands, ReadOnlySpan<Vector4> planes)
     {
         commands.BindVertexBuffers(0, [_groundVertices!.Buffer], [new ByteSize64(0)]);
         commands.BindIndexBuffer(_groundIndices!.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        commands.DrawIndexed(_groundIndexCount, 1, 0, 0, 0);
+        LastTriangles = DrawRuns(commands, _groundChunks, planes);
     }
 
-    private void DrawTrench(CommandBuffer commands)
+    private void DrawTrench(CommandBuffer commands, ReadOnlySpan<Vector4> planes)
     {
         commands.BindVertexBuffers(0, [_trenchVertices!.Buffer], [new ByteSize64(0)]);
         commands.BindIndexBuffer(_trenchIndices!.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        commands.DrawIndexed(_trenchIndexCount, 1, 0, 0, 0);
+        LastTriangles += DrawRuns(commands, _trenchChunks, planes);
+    }
+
+    private long DrawRuns(CommandBuffer commands, MeshChunk[] chunks, ReadOnlySpan<Vector4> planes)
+    {
+        MeshChunks.VisibleRuns(chunks, planes, _runs);
+        long indices = 0;
+        foreach (var (first, count) in _runs)
+        {
+            commands.DrawIndexed(count, 1, first, 0, 0);
+            indices += count;
+        }
+        return indices / 3;
     }
 
     private void Upload(Terrain terrain)
     {
         ShadowVersion++;
+        // Both meshes are split into ground cells so each pass draws only what its frustum holds.
         var ground = TerrainMesh.Build(terrain);
+        var (groundIndices, groundChunks) = MeshChunks.Build(i => ground.Vertices[i].Position, ground.Indices, ChunkMetres);
         _groundVertices = GpuBuffer.CreateStatic<TerrainVertex>(_gpu, ground.Vertices, VkBufferUsageFlags.VertexBufferBit);
-        _groundIndices = GpuBuffer.CreateStatic<uint>(_gpu, ground.Indices, VkBufferUsageFlags.IndexBufferBit);
-        _groundIndexCount = ground.Indices.Length;
+        _groundIndices = GpuBuffer.CreateStatic<uint>(_gpu, groundIndices, VkBufferUsageFlags.IndexBufferBit);
+        _groundIndexCount = groundIndices.Length;
+        _groundChunks = groundChunks;
 
         var trench = TrenchMesh.Build(terrain);
+        var (trenchIndices, trenchChunks) = MeshChunks.Build(i => trench.Vertices[i].Position, trench.Indices, ChunkMetres);
         _trenchVertices = GpuBuffer.CreateStatic<TrenchVertex>(_gpu, trench.Vertices, VkBufferUsageFlags.VertexBufferBit);
-        _trenchIndices = GpuBuffer.CreateStatic<uint>(_gpu, trench.Indices, VkBufferUsageFlags.IndexBufferBit);
-        _trenchIndexCount = trench.Indices.Length;
+        _trenchIndices = GpuBuffer.CreateStatic<uint>(_gpu, trenchIndices, VkBufferUsageFlags.IndexBufferBit);
+        _trenchIndexCount = trenchIndices.Length;
+        _trenchChunks = trenchChunks;
     }
 
     private void DisposeMeshes()
