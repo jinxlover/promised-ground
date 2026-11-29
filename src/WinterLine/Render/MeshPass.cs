@@ -108,6 +108,11 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     public long LastTriangles { get; private set; }
     public int InstanceCount => _entries.Values.Sum(e => e.Instances.Length);
 
+    /// <summary>Changes when models or instances change, or when <see cref="Prepare"/> picks a different level of
+    /// detail for any instance (detailed cascades use them). See <see cref="IDepthCaster.ShadowVersion"/>.</summary>
+    public long ShadowVersion { get; private set; }
+    private byte[] _lastLods = [];
+
     public MeshPass(GpuContext gpu, FrameLighting frame)
     {
         _gpu = gpu;
@@ -210,6 +215,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             entry = Upload(model);
             _entries[model] = entry;
         }
+        ShadowVersion++;
         entry.FadesNearCamera = fadeNearCamera;
         entry.Instances = new Instance[instances.Length];
         entry.Scales = new float[instances.Length];
@@ -312,6 +318,18 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 entry.Lod[i] = (byte)(pixels >= LodPixels || entry.Lods.Length == 1 ? 0 : 1);
                 entry.Fade[i] = InstanceFade(entry.FadesNearCamera, eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
             }
+        }
+        var lods = new byte[needed];
+        var at = 0;
+        foreach (var entry in _entries.Values)
+        {
+            entry.Lod.CopyTo(lods, at);
+            at += entry.Lod.Length;
+        }
+        if (!lods.AsSpan().SequenceEqual(_lastLods))
+        {
+            _lastLods = lods;
+            ShadowVersion++;
         }
         // Worst case: every instance in all four cascades, the prepass and the colour pass.
         EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));

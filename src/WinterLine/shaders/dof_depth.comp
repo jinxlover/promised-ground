@@ -1,0 +1,20 @@
+#version 450
+
+// Depth for the depth of field: the nearer (larger, reversed Z) of the scene depth and the explosion volumes' depth,
+// stored once per pixel so dof.comp reads one 4-byte value per tap instead of the scene depth plus the 16-byte volume
+// depth texel. The result is exactly max(scene, volume) at every texel, so the blur is unchanged.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 1) uniform sampler2D volumeDepth;
+layout(set = 1, binding = 2, r32f) uniform writeonly image2D dofDepth;
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+        return;
+    imageStore(dofDepth, px, vec4(max(texelFetch(sceneDepth, px, 0).r, texelFetch(volumeDepth, px, 0).r)));
+}

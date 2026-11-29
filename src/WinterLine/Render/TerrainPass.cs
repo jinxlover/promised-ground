@@ -60,6 +60,9 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
 
     public int TriangleCount => (_groundIndexCount + _trenchIndexCount) / 3;
 
+    /// <summary>Changes when the ground meshes are rebuilt (see <see cref="IDepthCaster.ShadowVersion"/>).</summary>
+    public long ShadowVersion { get; private set; }
+
     /// <summary>Loads the ground textures from <c>assets/textures</c>; a missing or broken file throws, naming it.</summary>
     public TerrainPass(GpuContext gpu, FrameLighting frame, Terrain terrain)
     {
@@ -192,6 +195,7 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
 
     private void Upload(Terrain terrain)
     {
+        ShadowVersion++;
         var ground = TerrainMesh.Build(terrain);
         _groundVertices = GpuBuffer.CreateStatic<TerrainVertex>(_gpu, ground.Vertices, VkBufferUsageFlags.VertexBufferBit);
         _groundIndices = GpuBuffer.CreateStatic<uint>(_gpu, ground.Indices, VkBufferUsageFlags.IndexBufferBit);

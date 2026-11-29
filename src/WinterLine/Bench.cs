@@ -12,7 +12,7 @@ namespace WinterLine;
 /// </summary>
 public static class Bench
 {
-    private sealed record RunSpec(string Name, string View, int Blasts, float StartTime);
+    private sealed record RunSpec(string Name, string View, int Blasts, float StartTime, float PanViewsPerSecond = 0f);
 
     public static int Run(LiveOptions options, Quality quality)
     {
@@ -26,6 +26,9 @@ public static class Bench
             new("look test, medium", "medium", 0, LookTestBlasts.HeroStart),
             new("look test, extreme", "extreme", 0, LookTestBlasts.HeroStart),
             new("8 hero blasts, wide", "wide", 8, -0.5f),
+            // A player panning (half the WASD speed): the camera moves every frame, so nothing can be kept between frames.
+            new("look test, wide, panning", "wide", 0, LookTestBlasts.HeroStart, 0.3f),
+            new("8 hero blasts, wide, panning", "wide", 8, -0.5f, 0.3f),
         ];
 
         var gpu = GpuContext.CreateHeadless();
@@ -53,6 +56,8 @@ public static class Bench
                 var watch = new Stopwatch();
                 for (var f = 0; f < options.Frames; f++)
                 {
+                    if (run.PanViewsPerSecond > 0f)
+                        camera.Focus += camera.Right * (camera.ViewWidthMetres * run.PanViewsPerSecond / 60f) * (f < options.Frames / 2 ? 1f : -1f);
                     watch.Restart();
                     world.Render(camera, run.StartTime + f / 60f, 20 + f, post);
                     wallMs[f] = watch.Elapsed.TotalMilliseconds;

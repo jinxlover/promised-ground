@@ -186,6 +186,34 @@ public class SceneClockTests
     }
 }
 
+public class ShadowCacheTests
+{
+    private static readonly Matrix4x4[] Cascades = [Matrix4x4.CreateScale(0.1f), Matrix4x4.CreateScale(0.05f)];
+
+    [Fact]
+    public void The_first_frame_draws_and_an_unchanged_frame_keeps()
+    {
+        var cache = new WinterLine.Render.ShadowCache();
+        Assert.True(cache.NeedsRedraw(Cascades, [1L, 7L]));
+        Assert.False(cache.NeedsRedraw(Cascades.ToArray(), [1L, 7L]));
+    }
+
+    [Fact]
+    public void A_moved_cascade_or_a_changed_caster_redraws()
+    {
+        var cache = new WinterLine.Render.ShadowCache();
+        cache.NeedsRedraw(Cascades, [1L, 7L]);
+        var moved = Cascades.ToArray();
+        moved[1].M41 += 1e-6f; // one cascade shifted by a hair: not the same map
+        Assert.True(cache.NeedsRedraw(moved, [1L, 7L]));
+        Assert.True(cache.NeedsRedraw(moved, [1L, 8L]));
+        Assert.True(cache.NeedsRedraw(moved, [1L]));
+        Assert.False(cache.NeedsRedraw(moved, [1L]));
+        cache.Invalidate();
+        Assert.True(cache.NeedsRedraw(moved, [1L]));
+    }
+}
+
 public class PresetFramingTests
 {
     private const float Wide = 16f / 9f;

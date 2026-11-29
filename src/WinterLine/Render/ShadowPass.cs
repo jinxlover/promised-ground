@@ -23,6 +23,41 @@ public enum DepthPassKind
 public interface IDepthCaster
 {
     void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind);
+
+    /// <summary>
+    /// Changes whenever what this caster draws into a shadow cascade may have changed (geometry, instances, chosen
+    /// levels of detail). The shadow pass keeps last frame's cascades while every caster's version and every cascade
+    /// matrix are unchanged.
+    /// </summary>
+    long ShadowVersion { get; }
+}
+
+/// <summary>
+/// Decides whether last frame's shadow cascades can be kept: only when the cascade matrices and every caster's
+/// <see cref="IDepthCaster.ShadowVersion"/> are exactly the same, so a kept map is bit-identical to a redrawn one.
+/// </summary>
+public sealed class ShadowCache
+{
+    private Matrix4x4[]? _matrices;
+    private long[] _versions = [];
+
+    /// <summary>True when the cascades must be drawn (and remembers this frame's key).</summary>
+    public bool NeedsRedraw(IReadOnlyList<Matrix4x4> matrices, IReadOnlyList<long> versions)
+    {
+        var same = _matrices is not null && _matrices.Length == matrices.Count && _versions.Length == versions.Count;
+        for (var i = 0; same && i < matrices.Count; i++)
+            same = _matrices![i].Equals(matrices[i]);
+        for (var i = 0; same && i < versions.Count; i++)
+            same = _versions[i] == versions[i];
+        if (same)
+            return false;
+        _matrices = matrices.ToArray();
+        _versions = versions.ToArray();
+        return true;
+    }
+
+    /// <summary>Forget the key: the next frame redraws.</summary>
+    public void Invalidate() => _matrices = null;
 }
 
 /// <summary>
@@ -46,8 +81,27 @@ public sealed unsafe class ShadowPass : IDisposable
             layers: CascadeCount, arrayView: true);
     }
 
-    public void Record(CommandBuffer commands, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters)
+    private readonly ShadowCache _cache = new();
+
+    /// <summary>Whether the last <see cref="Record"/> kept the previous frame's cascades.</summary>
+    public bool LastKept { get; private set; }
+
+    /// <summary>Set false to draw the cascades every frame (for timing comparisons).</summary>
+    public bool CacheEnabled { get; set; } = true;
+
+    public void Record(CommandBuffer commands, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters, Action<string>? mark = null)
     {
+        // The scene's shadow casters are static: with the camera still, the fitted cascades and the casters' content
+        // are exactly last frame's, so the map (left readable at the end of last frame) is reused as it is.
+        var versions = casters.Select(c => c.ShadowVersion).ToArray();
+        if (!_cache.NeedsRedraw(cascades.ViewProj, versions) && CacheEnabled)
+        {
+            LastKept = true;
+            return;
+        }
+        if (!CacheEnabled)
+            _cache.Invalidate();
+        LastKept = false;
         Map.Transition(commands, VkImageLayout.DepthStencilAttachmentOptimal,
             VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit,
@@ -73,7 +127,10 @@ public sealed unsafe class ShadowPass : IDisposable
             commands.SetViewport(0, [new VkViewport { Width = Resolution, Height = Resolution, MinDepth = 0f, MaxDepth = 1f }]);
             commands.SetScissor(0, [new VkRect2D(Map.Extent)]);
             foreach (var caster in casters)
+            {
                 caster.DrawDepth(commands, cascades.ViewProj[c], DepthPassKind.Shadow);
+                mark?.Invoke($"sh{c} {caster.GetType().Name}");
+            }
             commands.EndRendering();
         }
 

@@ -216,7 +216,7 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
-            _shadow.Record(commands, cascades, Casters);
+            _shadow.Record(commands, cascades, Casters, Environment.GetEnvironmentVariable("WL_DETAIL") is null ? null : n => _timer.Mark(commands, n));
             _timer.Mark(commands, "shadows");
             if (Volumes is not null)
             {
