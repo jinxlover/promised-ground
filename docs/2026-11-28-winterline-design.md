@@ -1,0 +1,164 @@
+# Winter Line: design for a winter trench vertical slice
+
+Date: 2026-11-28. Status: approved by the user on 2026-11-28, with the look ranked above 60 fps. "Winter Line" is a working name (builder's call).
+
+Lines marked **(call)** were decided by the agent, not the user. Change any of them.
+
+## Intent
+The user wants an example game, built on the BRUTAL C# framework, that looks like Defilade's winter trench
+scenes: a small vertical slice with volumetric 3D explosions and smoke. For local use only.
+
+## What the user asked for
+- BRUTAL, winter trench, vertical slice.
+- High quality custom Blender assets.
+- Match Defilade's look 1:1, **including at extreme zoom**.
+- An attack and defend Frontlines mode, as in Call to Arms: Gates of Hell.
+- A **fully moving front** (chosen over fixed capture zones).
+
+## Goals, non-goals, anti-goals
+Goals, in order: (1) the look, (2) the explosions and smoke, (3) a playable attack/defend battle.
+
+Not in the slice **(call)**: multiplayer, campaign, tunnels, buildings, player-dug trenches, medics and rescue,
+direct unit control, unit inventories, more than one map, more than two factions.
+
+Failure, even if it runs: it looks like placeholder art; explosions look like flat sprites or repeat obviously;
+it falls apart when zoomed in; it is a pretty scene with no battle.
+
+**Never:** copy Defilade's assets, textures, sounds, logo or name into the project. Reference images are for
+looking at only. No publishing.
+
+## Reference
+- Store page: https://store.steampowered.com/app/5246700/Defilade/
+  - Screenshot 1: the winter trench with explosions. This is the main target.
+  - Screenshot 3 and the first description clip: snow road, trench, hedgehogs, white smoke.
+  - Third description clip: the closest zoom seen (soldiers by a building, burning wreck). This sets the quality
+    bar for extreme zoom. The slice has no buildings.
+  - Fifth description clip: the front map (red and blue territory, round pockets, a bar on top).
+- Their disclosure says soldier models are human made, about 99% of animation is from real mocap, and most
+  explosions and smoke are simulated in their own 3D particle tool, tuned against real footage.
+- Not yet watched: the main trailer.
+
+What is seen in the screenshots: high angled camera, long-lens look, low warm sun with long blue-grey shadows,
+muted grade, plough furrows in snow, dark wet trench cuts, frosted bare trees, falling snow, depth of field when
+close, small soldiers, white-orange blast cores with dirt streaks and lumpy lit brown-black smoke, thick white
+smoke, curling pale missile trails.
+
+## Honest limit on "1:1"
+The target is as close as can be made, judged by the user. It cannot be promised. Explosions, snow, lighting and
+trees have a good chance of getting close. Soldiers up close are the hardest part, then vehicles. The agent never
+reports "matches 1:1"; it shows side-by-side sheets and the user decides.
+
+## Approaches
+1. **BRUTAL + true volumetric explosions (picked by the user).** Real 3D smoke that holds up as the camera moves.
+   Most work; many blasts at once need tuning.
+2. Godot. Quicker renderer, but does not use BRUTAL. Not picked.
+3. BRUTAL + pre-rendered flat explosions. Cheap and can look real, but not truly 3D. Not picked.
+
+For the front: Gates of Hell fixed zones with a front-style map (agent's pick: easier to balance), or a **fully
+moving front (picked by the user)**.
+
+## Constraints
+- PC: Windows 10, RTX 3060 12 GB, .NET 10 SDK, Blender at `E:\Blender\4.2\blender.exe`. C: has about 47 GB free.
+- BRUTAL has no renderer, editor or scene system. All of that is written here. Packages are on NuGet
+  (`Ahwoo.Brutal.*`); repo https://github.com/ahwootech/BRUTAL (readme: free incl. commercial, asks credit).
+- Handbook rules (`Desktop\AI STUFF\AAAGENTSLOOKHEREFIRST\AgentInstruction.md`): check `Desktop\AI STUFF\Tools`
+  first; free kits before generating; clean any generated model in Blender; no paid generation; test invisibly and
+  muted; ask before every download (file, source, size).
+
+## Picture: how it is made **(call)**
+- **Renderer:** Vulkan. Physically based materials, soft sun shadows, ambient occlusion, bloom, depth of field,
+  colour grade, anti-aliasing.
+- **Camera:** perspective with a narrow field of view. Pan, rotate, and smooth zoom from about 150 m across the
+  screen to about 12 m.
+- **Explosions and smoke:** simulate fire and smoke in Blender (Mantaflow), save as sequences of 3D volumes, and
+  ray-march them in the game with sun self-shadowing, glow from the fire, shadows on the ground, and light cast
+  on the surroundings. Several variants, randomly turned, scaled and timed so repeats are hard to spot. Added on
+  top: dirt streaks, sparks, thrown clods and snow, missile trails, lingering drifting smoke, craters and scorch
+  marks that stay.
+- **Ground:** terrain with trenches cut in, snow with furrows, ruts and footprints, craters that dent it.
+- **Assets:** built or cleaned in Blender, scripted where possible so they can be rebuilt. Two invented factions.
+  Soldiers, 1 tank, 1 troop carrier, 1 burning wreck (scenery), rifles, machine gun, anti-tank launcher, trench
+  walls, barbed wire, tank traps, sandbags, frosted trees and bushes, power poles, debris.
+- **Textures and base meshes:** free CC0 sources first (for example Poly Haven), downloaded only after approval.
+- **Animation:** free motion capture first (candidates: CMU mocap, or NVIDIA Kimodo run locally, which is a large
+  download needing approval); hand fixes in Blender. Licences checked before use.
+- **Sound:** simple original or CC0 gunfire, blasts and wind. Lower priority than the picture.
+
+## The battle: Frontlines, attack and defend
+From Gates of Hell (official devblog 153,
+https://store.steampowered.com/news/app/400750/view/537714130212094028): the sides are unequal, the attacker has
+more manpower and command points, the defender gets a preparation phase to place defences, it is one round against
+a timer. Its fixed capture zones are replaced by the moving front.
+
+The player picks attack or defend; the AI takes the other side. 1 player against AI **(call)**.
+
+All rules and numbers below are **(call)** and will be tuned by playing.
+
+- **Map:** one, about 400 x 250 m. Attacker rear edge on one side, defender HQ near the other. Two trench lines.
+- **Preparation, 3 minutes (skippable):** defender places squads, machine guns, anti-tank teams, wire, mines,
+  tank traps in own territory. Trenches come pre-built. Attacker buys the first wave and picks where it enters.
+- **Battle, 25 minutes.** Manpower buys units over time; command points limit how many are alive. Attacker gets
+  about 1.5 times the defender's.
+- **Units:** rifle squad, machine gun team, anti-tank team, troop carrier, tank. Attacker also gets a limited
+  artillery strike; defender gets a smaller one.
+- **Orders:** select, move, attack-move, hold, take cover, smoke, grenade, artillery target.
+- **Soldier AI:** moves in squads, finds cover and trenches, goes prone when suppressed, picks targets, throws
+  grenades, retreats when broken. Both sides use it. A commander AI plays the other side.
+
+### Moving front
+- The map is a fine grid. Each cell is attacker, defender or empty ground.
+- Living units press control into cells around them. A cell changes hands only when one side clearly outweighs
+  the other there for a few seconds. Ground with nobody near keeps its owner, so the line does not flicker.
+- **Supply:** a side's ground is supplied if it connects to its rear edge (attacker) or HQ (defender) through its
+  own cells.
+- **Pockets:** cut-off ground gets no reinforcements. Units inside lose ammo and morale over time and may
+  surrender. Reconnecting restores them. A pocket with no units left flips to the enemy.
+- New units arrive only through supplied ground, so retreating the line moves spawn points with it.
+- **Attacker wins** by holding the defender HQ area, uncontested, for 60 seconds. **Defender wins** if the timer
+  runs out first. Either side also loses if it has no units and cannot buy any.
+- **Front map** (one key): tilted tactical view with red and blue territory, smooth front edges, pocket outlines,
+  unit icons, and a top bar showing each side's share of ground. It shows what each side holds; no fog of war in
+  the slice.
+
+## Build order **(call)**
+Each stage ends with something the user looks at. A stage does not start until the one before is approved.
+
+1. **Look test.** One still-ish patch of the winter trench in BRUTAL: snow, trench, trees, one tank, a few
+   soldiers, one looping explosion and one smoke cloud. Side-by-side sheets with the reference at three zoom
+   levels: wide, medium, extreme. If it cannot get close enough, stop and say so before spending more. The
+   approved frame is saved as `art\STYLE_ANCHOR.png`.
+2. **Effects and life.** Full explosion set, trails, craters, soldier animation, moving vehicles, performance.
+3. **Battle.** Units, orders, soldier AI, moving front, front map, commander AI, prep phase, win rules.
+4. **Polish.** Balance, sound, final comparison sheets.
+
+## How it gets checked
+- Screenshots rendered without a visible window, compared side by side with the reference.
+- Frame rate on this PC: target 60 fps at 1080p with 8 explosions on screen and about 120 soldiers.
+- Front rules tested without graphics (pockets, supply, flipping, win and loss), plus many AI against AI battles
+  to catch stalemates and one-sided results.
+- Feel, fun and likeness are judged by the user; bot results are reported as bot results.
+- The graphics card is shared with other work: check what is running before heavy simulations.
+
+## Risks
+- Extreme-zoom soldiers may stay clearly below the reference.
+- Volume sequences use lots of memory and disk; resolution and variant count may have to drop.
+- A fully moving front can stalemate or snowball; expect tuning.
+- This is large: many sessions and a lot of tokens. Stage 1 is the cheap point to stop or change course.
+
+## Settled after the reviewer's check
+- **Speed against look (proposed, needs the user's word):** the look wins. 60 fps stays the target for the normal
+  setting. If the two clash, add a lower setting before cutting the look. Comparison sheets state the setting and
+  frame rate they were captured at, so nothing is approved at a speed that was never shown. **(call)**
+- **If stage 1 is close at wide and medium zoom but close-up soldiers are not:** say so with the sheets; the user
+  chooses whether to continue, limit the closest zoom, or stop. **(call)**
+- **"Custom Blender assets":** made in Blender, or free base meshes heavily reworked there. CC0 first; free
+  attribution licences are acceptable and credited. Nothing bought, and no ripped game assets. **(call)**
+- **Judging likeness:** still sheets and short video clips from the running game, because motion, repetition and
+  zoom changes matter. **(call)**
+- **Disk:** simulation caches and source files go on E: (about 189 GB free), up to about 30 GB. Keep the project
+  folder on C: under about 5 GB. **(call)**
+- **Stage 1 size:** one focused pass and up to two rounds of fixes against the sheets, then stop and show the user
+  where it stands. Build the renderer and asset steps to be reused, not thrown away. **(call)**
+
+## Left to the builder
+Code structure, libraries beyond BRUTAL, file formats, exact numbers, interface layout (original art).
