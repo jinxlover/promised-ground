@@ -180,3 +180,17 @@ Already on this PC: `E:\HuggingFace\hub\models--nvidia--Kimodo-SOMA-RP-v1.1` (ab
 
 ## Not in this stage
 AI, orders, moving front and battle rules; medics, rescue, drag, stretcher, rope and vault animation (stage 3, after cover and squads work); physics falls; buildings and their cutaways; sound.
+
+## Change approved by the user, 2026-11-29: "try kimodo first then try that and go forward with stage 2"
+Task 1 has two routes, in this order, on the same three clips and prompts, shown side by side:
+1. **Kimodo run directly** (outside Unreal).
+2. **Unreal 5.9 text-to-animation** through its MCP server, exported as FBX.
+
+Found while starting (replaces the "not installed" note and the download/install steps 1-2 of Task 1):
+- Unreal 5.9 at `E:\Epic Games\UE_5.9` ships Epic's Kimodo plugin, which contains the Kimodo Python program. So
+  both routes use the same model family; what can differ is settings, clean-up, retargeting and export.
+- `Desktop\AI STUFF\KimodoTest` is a working test project from 2026-11-27 whose `Intermediate\PipInstall` has
+  torch 2.5.1+cu124, transformers 5.1.0 and peft 0.18.1. Model files are in `E:\HuggingFace`.
+- So nothing should need downloading. Both routes run offline (`HF_HUB_OFFLINE=1`); if anything is missing, ask first.
+- `KimodoTest` belongs to the user: read and reuse it, do not change its assets. Work in a copy under
+  `E:\WinterLine-data\motion\` for anything that writes into a project.
