@@ -54,6 +54,50 @@ public class TrenchMeshTests
     }
 
     [Fact]
+    public void Every_drawn_point_of_every_triangle_lies_on_Terrain_Height()
+    {
+        // Samples the inside of each triangle the way the GPU does: interpolated position and cut distances,
+        // the shader's visibility test, then the height there must be the ground's. Only where two cuts are
+        // within the hide margin of each other (the crease sliver where both may draw) is a wall allowed off,
+        // and then by at most the wall height the margin spans.
+        const float wf = Terrain.TrenchFloorHalfWidth;
+        // Margin plus a centimetre of interpolated distance on the wall's slope.
+        const float creaseAllowance = TrenchMesh.HideMargin + Terrain.TrenchDepth * 0.01f
+            / (Terrain.TrenchTopHalfWidth - Terrain.TrenchFloorHalfWidth);
+        const int n = 6;
+        var failures = new List<string>();
+        var samples = 0;
+        for (var i = 0; i < Mesh.Indices.Length; i += 3)
+        {
+            var a = Mesh.Vertices[Mesh.Indices[i]];
+            var b = Mesh.Vertices[Mesh.Indices[i + 1]];
+            var c = Mesh.Vertices[Mesh.Indices[i + 2]];
+            if (!InsidePatch(a.Position))
+                continue;
+            for (var u = 0; u <= n; u++)
+            for (var v = 0; u + v <= n; v++)
+            {
+                var wb = (u + 0.25f) / (n + 1f);
+                var wc = (v + 0.25f) / (n + 1f);
+                var wa = 1f - wb - wc;
+                var p = wa * a.Position + wb * b.Position + wc * c.Position;
+                var cut = wa * a.Cut + wb * b.Cut + wc * c.Cut;
+                if (!TrenchMesh.IsVisible(cut.X, cut.Y))
+                    continue;
+                samples++;
+                var error = p.Y - Ground.Height(p.X, p.Z);
+                var nearCrease = MathF.Abs(MathF.Max(cut.Y, wf) - MathF.Max(cut.X, wf)) < 0.01f + TrenchMesh.HideMargin * 0.15f;
+                var allowed = nearCrease ? creaseAllowance : 0.02f;
+                if (MathF.Abs(error) > allowed && failures.Count < 20)
+                    failures.Add($"({p.X:F2}, {p.Z:F2}) {error:+0.000;-0.000} m, kind {a.Kind}, cut {cut}");
+            }
+        }
+
+        Assert.True(samples > 100_000, $"only {samples} samples");
+        Assert.True(failures.Count == 0, "drawn trench surface off the ground at: " + string.Join("; ", failures));
+    }
+
+    [Fact]
     public void Walls_are_steep_and_face_into_the_trench()
     {
         var walls = 0;
@@ -108,9 +152,11 @@ public class TrenchMeshTests
     [InlineData(0.1f, 0.2f, true)]     // two floors overlapping: the same surface, both may draw
     [InlineData(0.75f, 0.1f, false)]   // a wall inside another trench's floor
     [InlineData(0.75f, 0.70f, false)]  // a wall where another trench is deeper (it opens there)
-    [InlineData(0.75f, 0.745f, true)]  // two walls at their crease: within the margin both draw
+    [InlineData(0.75f, 0.7502f, true)] // two walls at their crease: the shallower-or-equal one draws
+    [InlineData(0.6285f, 0.3f, false)] // a wall's foot over another trench's floor: hidden
     [InlineData(0.1f, 0.7f, true)]     // a floor beside another trench's wall
     [InlineData(0.62f, 0.61f, true)]   // floor edge against another floor: same depth
+    [InlineData(0.9f, 1000f, false)]   // past its own lip: not part of this cut at all
     public void Visibility_hides_a_surface_only_where_another_cut_is_deeper(float self, float other, bool visible)
     {
         Assert.Equal(visible, TrenchMesh.IsVisible(self, other));

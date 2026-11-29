@@ -246,11 +246,26 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
 
 // ---------------------------------------------------------------- trench (kinds 1 and 2)
 
+// Terrain.TrenchCut: depth below the ground at a distance from a trench centreline (negative inside).
+float trenchCut(float d)
+{
+    float floorHalf = pc.sunDirection.w;
+    float topHalf = pc.sunColour.w;
+    float depth = pc.skyColour.w;
+    if (d >= topHalf)
+        return 0.0;
+    return -depth * (1.0 - clamp((d - floorHalf) / (topHalf - floorHalf), 0.0, 1.0));
+}
+
 bool cutVisible()
 {
-    // Mirrors TrenchMesh.IsVisible (and its HideMargin): hide this surface where another cut is deeper.
-    float floorHalf = pc.sunDirection.w;
-    return max(cutDistance.y, floorHalf) >= max(cutDistance.x, floorHalf) - 0.015;
+    // Mirrors TrenchMesh.IsVisible (LipSlack, HideMargin in metres of depth): hide this surface outside its own
+    // cut, and where another cut is deeper.
+    float topHalf = pc.sunColour.w;
+    if (cutDistance.x > topHalf + 0.005)
+        return false;
+    float margin = cutDistance.x <= pc.sunDirection.w ? 0.02 : 0.002;
+    return trenchCut(cutDistance.y) >= trenchCut(cutDistance.x) - margin;
 }
 
 Surface floorSurface(vec2 p, out float wet)

@@ -56,7 +56,8 @@ public class GroundMaterialTests
     public void Shader_hides_trench_surfaces_with_the_same_margin_as_the_mesh_code()
     {
         var shader = File.ReadAllText(ProjectFile("src", "WinterLine", "shaders", "terrain.frag"));
-        Assert.Contains($"- {Scene.TrenchMesh.HideMargin.ToString(CultureInfo.InvariantCulture)};", shader);
+        Assert.Contains($"? {Scene.TrenchMesh.HideMargin.ToString(CultureInfo.InvariantCulture)} : {Scene.TrenchMesh.WallHideMargin.ToString(CultureInfo.InvariantCulture)};", shader);
+        Assert.Contains($"topHalf + {Scene.TrenchMesh.LipSlack.ToString(CultureInfo.InvariantCulture)})", shader);
     }
 
     [Fact]

@@ -46,53 +46,47 @@ public sealed class TrenchMesh
     }
 
     /// <summary>
-    /// How much deeper (in distance terms) another cut must be before a surface hides. The distances are
-    /// interpolated across triangles that differ between the two meshes, which can disagree by a centimetre; a
-    /// margin keeps that from opening holes. Inside it both surfaces draw: two floors are the same surface, and
-    /// two walls only overlap in a sliver at their crease.
+    /// How much deeper (in metres of depth) another cut must be before a surface hides. Distances are
+    /// interpolated across triangles that differ between the two meshes and can disagree by a centimetre; on a
+    /// floor that changes nothing (floors are flat), so a small depth margin is enough to keep floor seams closed.
+    /// Inside it both surfaces draw: two floors are the same surface, two walls overlap only in a sliver at their
+    /// crease. Comparing depths, not distances, keeps a wall's foot from standing on a neighbour's floor.
     /// </summary>
-    public const float HideMargin = 0.015f;
+    public const float HideMargin = 0.02f;
+
+    /// <summary>Depth margin for walls: only rounding slack.</summary>
+    public const float WallHideMargin = 0.002f;
+
+    /// <summary>Slack past the lip for interpolated own-cut distances on the wall's top edge.</summary>
+    public const float LipSlack = 0.005f;
 
     /// <summary>
     /// Whether a surface of a cut is the ground at a point, given the distance to its own cut and to the nearest
-    /// other cut: it is, unless the other cut is deeper there. Mirrors the test in shaders/terrain.frag.
+    /// other cut: it is, if the point lies within its own cut (not past the lip) and no other cut is deeper there.
+    /// Mirrors the test in shaders/terrain.frag.
     /// </summary>
     public static bool IsVisible(float self, float other)
     {
-        // Distance maps to depth one to one (the floor is flat out to the floor half width, then the wall rises).
-        var own = MathF.Max(self, Terrain.TrenchFloorHalfWidth);
-        return MathF.Max(other, Terrain.TrenchFloorHalfWidth) >= own - HideMargin;
+        if (self > Terrain.TrenchTopHalfWidth + LipSlack)
+            return false; // outside this cut: the ground (or another cut) is drawn there
+        // Floors keep the margin (hiding a floor too eagerly opens holes); a wall hides as soon as another cut is
+        // deeper, so its foot never shows as a sliver on a neighbour's floor.
+        var own = Terrain.TrenchCut(self);
+        var margin = self <= Terrain.TrenchFloorHalfWidth ? HideMargin : WallHideMargin;
+        return Terrain.TrenchCut(other) >= own - margin;
     }
-
     public static TrenchMesh Build(Terrain terrain)
     {
         var vertices = new List<TrenchVertex>();
         var indices = new List<uint>();
 
+        // No strip runs past its centreline's ends: the main trench's ends lie off the terrain, and the spur's
+        // round ends lie inside the main trench and the pit, which draw them.
         for (var cut = 0; cut < terrain.Trenches.Count; cut++)
-            AddTrench(terrain, cut, Extend(terrain.Trenches[cut]), vertices, indices);
+            AddTrench(terrain, cut, terrain.Trenches[cut].ToArray(), vertices, indices);
         AddPit(terrain, vertices, indices);
 
         return new TrenchMesh(vertices.ToArray(), indices.ToArray());
-    }
-
-    /// <summary>
-    /// The centreline with a few extra samples past each end, so the strip also covers the round end of the cut
-    /// (where another cut does not already cover it).
-    /// </summary>
-    private static Vector2[] Extend(IReadOnlyList<Vector2> line)
-    {
-        const int extra = 5;
-        var step = Terrain.CentrelineStep;
-        var result = new List<Vector2>();
-        var startDir = Vector2.Normalize(line[0] - line[1]);
-        for (var k = extra; k >= 1; k--)
-            result.Add(line[0] + startDir * (k * step));
-        result.AddRange(line);
-        var endDir = Vector2.Normalize(line[^1] - line[^2]);
-        for (var k = 1; k <= extra; k++)
-            result.Add(line[^1] + endDir * (k * step));
-        return result.ToArray();
     }
 
     private static void AddTrench(Terrain terrain, int cut, Vector2[] line, List<TrenchVertex> vertices, List<uint> indices)
