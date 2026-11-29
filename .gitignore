@@ -2,3 +2,4 @@ bin/
 obj/
 *.blend1
 .superpowers/
+*.wlvol
