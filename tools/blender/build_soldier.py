@@ -582,18 +582,14 @@ def build_layers(body, W, seg, factions_mats):
     return layers
 
 
-def garment_layer(body, garment, off_fn, W, lip, pre=None, post=None):
+def garment_layer(body, garment, off_fn, W, lip):
     """Makes a layer: copies of the garment's body vertices pushed out along the normal (smoothed offsets), body UVs,
     and an inward lip along open edges (hem, cuffs, collar, boot tops) so the cloth has thickness.
-    `pre(positions) -> positions` may reshape the base surface first (boots smooth away the toes); `post(bm)` may add
-    geometry (soles). New vertices take the weights of the nearest original vertex."""
+    New (lip) vertices take the weights of the nearest original vertex."""
     used = sorted({vi for fi, _ in garment.faces for vi in garment.body.f[fi]})
     local = {vi: k for k, vi in enumerate(used)}
     base = body.v.copy()
     normals = body.normals
-    if pre is not None:
-        base = pre(base, used)
-        normals = body.vertex_normals(base)
     off = np.array([off_fn(vi) for vi in used])
     # Smooth the offsets once so folds are soft.
     nb = [[local[x] for x in garment.body.nbrs[vi] if x in local] for vi in used]
@@ -617,8 +613,6 @@ def garment_layer(body, garment, off_fn, W, lip, pre=None, post=None):
         for loop, uv in zip(face.loops, body.fuv[fi]):
             loop[uv_layer].uv = uv
     original = [(bv.co.copy(), W[used[k]]) for k, bv in enumerate(bverts)]
-    if post is not None:
-        post(bm)
     if lip > 0:
         boundary = [e for e in bm.edges if e.is_boundary]
         if boundary:
@@ -948,14 +942,14 @@ def build_gear(body, layers_bvh, m):
         if key not in plate_back:
             wx, wz = pc.x + v.co.x, pc.z + v.co.z
             hit = ray_surface(layers_bvh, V(wx, 0.6, wz), V(0, -1, 0), V(wx, back_y - 0.06, wz))
-            surface = hit.y + 0.016                                   # on the jacket where the plate does not reach
+            surface = hit.y - 0.012   # beyond the plate: pressed into the padded jacket, so a raised shoulder never opens a gap
             if zs[0] - 0.01 <= wz <= zs[-1] + 0.01 and abs(wx) <= 0.16:
                 zi = min(range(len(zs)), key=lambda i: abs(zs[i] - wz))
                 xi = min(range(len(xs)), key=lambda i: abs(xs[i] - wx))
                 surface = max(surface, back[zi][xi].y + 0.028)        # outer face of the back plate
             plate_back[key] = surface + 0.004
         target = plate_back[key] - pc.y        # local y where the pack's front face should be here
-        w = min(1.0, -v.co.y / 0.09)
+        w = min(1.0, -v.co.y / 0.04)   # the whole front half, rounded rim included, moves with the face
         v.co.y += (target - (-0.09)) * w
     common.bmesh_into(pack, bm, m["cloth.pack"], Matrix.Translation(pc), colour_fn=colour_gear(0.1, 0.25), smooth=True, uv_scale=2.0)
     bm.free()
@@ -966,19 +960,21 @@ def build_gear(body, layers_bvh, m):
     cylinder(pack, pc + V(-0.21, 0.02, 0.27), pc + V(0.21, 0.02, 0.27), 0.065, m["cloth.roll"], 14)
     for sx in (-0.12, 0.12):
         cylinder(pack, pc + V(sx - 0.012, 0.02, 0.27), pc + V(sx + 0.012, 0.02, 0.27), 0.068, m["leather.straps"], 14)
-    # Pack straps over the shoulders to the front.
+    # Pack straps over the shoulders to the front: their own entry so they follow the shoulders (not only the trunk).
+    straps = MeshBuilder()
     for sx in (1, -1):
         pts = []
         for k in range(9):
             t = k / 8
-            y = 0.12 - 0.26 * t
+            y = 0.09 - 0.23 * t
             x = sx * 0.125
             origin = V(x, y, j["neck"].z + 0.4)
             hit = ray_surface(layers_bvh, origin, V(0, 0, -1), V(x, y, j["neck"].z - 0.02))
-            pts.append(hit + V(0, 0, 0.028))
+            pts.append(hit + V(0, 0, 0.004))
         pts.append(on_front(sx * 0.1, zs[-1] - 0.06) + V(0, -0.012, 0))
-        common.tube(pack, pts, [0.012] * len(pts), m["leather.straps"], 4, uv_scale=4.0)
+        common.tube(straps, pts, [0.012] * len(pts), m["leather.straps"], 4, uv_scale=4.0)
     gear.append((pack, "trunk"))
+    gear.append((straps, None))
     return gear
 
 
@@ -1105,6 +1101,16 @@ def build_boots(body, m, boot_top=0.30):
             i2 = (i + 1) % N
             q = [sids[-1][i], sids[-1][i2], inner[i2], inner[i]]
             fix_winding(b, q, top_c - V(0, 0, 0.1))
+            b.face(q, m["leather.boots"])
+        # Cap the shaft just inside the lip: the trouser leg goes down through it, and the ring between trouser and
+        # shaft shows dark leather instead of a hole through to the (back-face culled) inside of the boot.
+        lip_z = Vector(b.verts[inner[0]]).z
+        cap_c = b.vertex(V(top_c.x, top_c.y, lip_z), V(0, 0, 1), (0.5, 0.95), (0.05, 0.3, 0.3, 1))
+        cap_ring = [b.vertex(Vector(b.verts[k]), V(0, 0, 1), (0.5, 0.9), (0.05, 0.3, 0.3, 1)) for k in inner]
+        for i in range(N):
+            i2 = (i + 1) % N
+            q = [cap_ring[i], cap_ring[i2], cap_c]
+            fix_winding(b, q, V(top_c.x, top_c.y, lip_z - 0.1))
             b.face(q, m["leather.boots"])
         add(start)
         # Sole: a rubber slab under the foot outline (a little wider), heel counter, laces, pull loop.
@@ -1610,10 +1616,10 @@ def build_meshes(body, W, seg, m):
             if isinstance(bone, np.ndarray):
                 w = bone[vi - base]
             elif bone == "trunk":
-                # Kit on the torso follows the trunk bones under it only (never a limb or the head).
+                # Kit on the torso follows the trunk and collar bones under it (never an arm, a leg or the head).
                 hits = kd.find_n(Vector(builder.verts[vi]), 6)
                 w = np.mean([W[k] for _, k, _ in hits], axis=0)
-                trunk = [BONES.index(b_) for b_ in ("Hips", "Spine", "Spine1", "Spine2")]
+                trunk = [BONES.index(b_) for b_ in ("Hips", "Spine", "Spine1", "Spine2", "LeftShoulder", "RightShoulder")]
                 keep = np.zeros(len(BONES))
                 keep[trunk] = w[trunk]
                 w = keep if keep.sum() > 1e-6 else np.eye(len(BONES))[BONES.index("Spine2")]
@@ -1652,8 +1658,6 @@ def build_meshes(body, W, seg, m):
 def vertex_colour(layer, co):
     """r snow (low, soldiers move), g dirt (boots, lower legs, knees), b cavity (baked later)."""
     z = co.z
-    if layer == "boots":
-        return (0.2, 0.55, 1.0, 1.0)
     if layer == "trousers":
         return (0.12, max(0.0, min(0.45, (0.55 - z) * 1.0)), 1.0, 1.0)
     if layer == "gloves":
