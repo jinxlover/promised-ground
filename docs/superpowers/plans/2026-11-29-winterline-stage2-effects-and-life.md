@@ -1,0 +1,182 @@
+# Winter Line Stage 2 (Effects and Life) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The approved winter trench comes alive: soldiers move with generated human motion, tanks drive and aim, shells arrive and leave craters, and trails, fire and the rest of the explosion set play out, shown to the user in the live window.
+
+**Architecture:** Motion is generated offline (Kimodo, on E:), retargeted in Blender onto the existing `SoldierRig`, and exported as compact clips that the game skins on the GPU. A deterministic **scene timeline** (time in, scene state out) drives movement, shots, impacts and craters, so any `--time` still captures identically. This is a scripted demonstration, not a battle: no AI, orders or rules (stage 3).
+
+**Tech Stack:** As stage 1 (.NET 10, BRUTAL, Vulkan 1.3, Blender 4.2, xUnit), plus Kimodo (Python, its own environment on E:).
+
+**Spec:** `docs/2026-11-28-winterline-design.md` (build order stage 2; "Picture"; "How it gets checked"). Look reference: `art\STYLE_ANCHOR.png` (approved stage 1 look).
+
+## Global Constraints
+
+- Project under about 5 GB; caches, motion tools, raw motion and Blender work under `E:\WinterLine-data\` (up to about 30 GB in total there).
+- Ask the user before every download or install: each item, source and size. Nothing bought, no paid services. Free licences only, recorded in `assets\CREDITS.md`.
+- Never copy Defilade assets, textures, sounds, logo or name. Reference images are for looking at and comparison sheets only.
+- Local only: no publishing, remote or push. Work on branch `feat/stage2-effects-and-life`, started from the stage 1 tip.
+- The approved stage 1 look must not get worse: still frames are compared with `art\STYLE_ANCHOR.png` and stage 1 sheets after every task. Look beats speed.
+- Target 60 fps at 1920x1080 normal on the RTX 3060 "with 8 explosions on screen and about 120 soldiers". State measured numbers and whether the GPU was shared. Offer low quality before cutting the look.
+- Any `--time` capture is repeatable: two identical runs hash-equal. Nothing in the scene depends on frame rate or on frames rendered before, except TAA history.
+- Test invisibly: captures and the hidden-window smoke test only; never show a window unless the user asks; close only what you started. Time and memory limits on long commands. The GPU may be shared: carry on, never close other programs.
+- Vulkan checks: `--validate` with `VK_LAYER_PATH` set; output must say "synchronization validation on, including shader accesses"; no errors.
+- World units metres, Y up; soldier and tank front is +X, origin on the ground.
+- A report never says "fixed" or "matches" without a capture that was looked at. Motion is judged from clips, not stills.
+- Stage 2 ends at the user's verdict. Do not start stage 3 (battle, AI, moving front).
+
+## Review Focus
+
+1. A soldier or tank moving fast, or the camera cutting: no ghost trails, smearing or doubled limbs from TAA (Task 3).
+2. Moving over trench edges, craters and slopes: feet and tracks stay on the ground, no sliding, floating or sinking through (Tasks 4, 5, 7).
+3. The loop restarting and Space replay: craters, wrecks, tracks and positions reset together with no half-old state (Task 6).
+4. Pause, a long stall, or a minimised window: no teleporting soldiers or particle bursts afterwards (Tasks 6, 10).
+5. Missing or damaged clip, rig or new volume file: named `AssetException`, exit 2, readable in `Play.cmd` (Tasks 2, 3, 6).
+
+## File Structure
+
+```
+tools/motion/            prompts.json, generate.py (Kimodo -> NPZ), npz_to_bvh.py, README.md
+tools/blender/           retarget.py (BVH -> SoldierRig), export_clips.py, build_soldier.py (skinned export, variants), build_tank.py, procedural_volume.py (new presets)
+src/WinterLine/Anim/     AnimClip.cs, Skeleton.cs, Pose.cs, Locomotion.cs
+src/WinterLine/Scene/    Timeline.cs, PathFollow.cs, TankDrive.cs, Impacts.cs, GroundMarks.cs, TrailEmitter.cs
+src/WinterLine/Render/   SkinnedMeshPass.cs, TrailPass.cs; MeshPass/TerrainPass/PostPass changes
+assets/anim/             *.wlanim ; assets/soldier_skinned*.glb
+```
+
+---
+
+### Task 1: Prove the motion source
+
+**Files:** Create `tools/motion/{prompts.json,generate.py,npz_to_bvh.py,README.md}`.
+
+**Interfaces:** Produces BVH files in `E:\WinterLine-data\motion\bvh\<clip>.bvh` at 30 fps, root motion included.
+
+Already on this PC: `E:\HuggingFace\hub\models--nvidia--Kimodo-SOMA-RP-v1.1` (about 1.1 GB, NVIDIA Open Model License), a Llama 3 8B snapshot (about 15 GB) and LLM2Vec adapters. Not found: the Kimodo program and its Python packages.
+
+- [ ] **Step 1:** Read `github.com/nv-tlabs/kimodo` (readme, licence, requirements) without installing. Confirm the cached files are the ones it needs. List every download (code and packages, with sizes) and **ask the user**.
+- [ ] **Step 2:** Install into a new environment under `E:\WinterLine-data\tools\kimodo`; do not alter the system Python packages. Run with `TEXT_ENCODER_DEVICE=cpu` and `HF_HOME` pointing at the existing cache.
+- [ ] **Step 3:** Generate three clips: rifle run, crouch walk, drop to prone. Convert to BVH.
+- [ ] **Step 4:** Render stick-figure videos in Blender from the game's camera angle. Look: feet plant, no jitter, hands plausible for holding a rifle.
+- [ ] **Step 5: Gate.** If Kimodo cannot run here or the motion is unusable, stop and give the user the choice: CMU motion capture (list files; it has little rifle or prone material) with hand fixes, or hand-keyed animation. Send the videos either way.
+- [ ] **Step 6:** Commit `feat: motion generation pipeline`.
+
+### Task 2: Retarget and export clips
+
+**Files:** Create `tools/blender/{retarget.py,export_clips.py}`, `Anim/{AnimClip.cs,Skeleton.cs,Pose.cs}`, `tests/.../{AnimClipTests.cs,PoseTests.cs}`.
+
+**Interfaces:**
+- Consumes: Task 1 BVH; `E:\WinterLine-data\blender\soldier.blend` (rig `SoldierRig`, mesh `SoldierMesh`, bone names as `BONES` in `build_soldier.py`).
+- Produces `.wlanim` little-endian: ASCII `WLAN`; u32 version=1; u32 boneCount; u32 frameCount; f32 fps; u32 flags (1 loops); per bone: u8 name length, UTF-8 name, i32 parent; per frame: f32x3 root position, then per bone f32x4 local rotation (xyzw).
+- `record Skeleton(string[] Names, int[] Parents, Matrix4x4[] InverseBind)`; `record AnimClip(string Name, float Fps, bool Loops, int FrameCount, string[] Bones, Vector3[] Root, Quaternion[] Local)`; `static AnimClip AnimClip.Load(string path)`; `void Pose.Sample(AnimClip clip, float seconds, Pose into)`; `static void Pose.Blend(Pose a, Pose b, float t, Pose into)`; `float AnimClip.GroundSpeed` (metres per second from root motion).
+- Clip names: `idle_ready, run, crouch_walk, kneel_aim, kneel_fire, prone_aim, prone_crawl, to_prone, from_prone, dive, hit_fall_a, hit_fall_b, blast_thrown, throw_grenade`.
+
+- [ ] **Step 1: Failing tests:** a two-bone, two-frame fixture round-trips; sampling halfway gives the halfway rotation (shortest arc); a looping clip sampled at its length equals time 0; wrong magic, version 2, truncation and a parent index out of range each throw `AssetException` with the path.
+- [ ] **Step 2:** Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 3:** Retarget with rifle hands solved by two-bone IK to the grips and feet locked during contact frames.
+- [ ] **Step 4:** Generate and retarget all fourteen clips. Checks in `export_clips.py` (fail the build): planted-foot slide under 3 cm, no vertex more than 3 cm below ground, hands within 5 cm of their grips in rifle clips, loop seam under 5 degrees on every bone.
+- [ ] **Step 5:** Skinned preview videos in Blender; look at every clip. Regenerate weak ones (at most three tries each), then list what stays weak.
+- [ ] **Step 6:** Commit `feat: soldier animation clips`.
+
+### Task 3: Skinned soldiers and moving-object TAA
+
+**Files:** Create `Render/SkinnedMeshPass.cs`, `shaders/skinned.vert`; modify `Assets/GlbLoader.cs`, `Render/FrameRenderer.cs`, `Render/PostPass.cs`, `shaders/taa.comp`; `tests/.../{SkinnedLoadTests.cs,VelocityTests.cs}`.
+
+**Interfaces:**
+- Consumes: `Skeleton`, `Pose`.
+- Produces: `GlbLoader` reads `JOINTS_0`, `WEIGHTS_0` and skins into `ModelPart.Skin`; `readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevModel, int PoseIndex, int PrevPoseIndex, Vector4 Params)`; `SkinnedMeshPass.Draw(Model model, ReadOnlySpan<SkinnedInstance> instances, ReadOnlySpan<Matrix4x4> bonePalette)`; a screen-space velocity target written by every moving thing; shadow casters report a changing `ShadowVersion` while animating.
+
+- [ ] **Step 1: Failing tests:** weights are normalised and joint indices out of range throw `AssetException`; identity pose leaves bind-pose vertices unmoved within 1 mm; velocity of a still object under a still camera is zero, and of a 1 m move matches the projected pixel offset within 0.5 px.
+- [ ] **Step 2:** Run, expect FAIL. Implement GPU skinning for colour, prepass and shadow passes. Expect PASS.
+- [ ] **Step 3:** `taa.comp` reprojects with velocity and rejects history where it does not fit; volumes and particles keep their current behaviour.
+- [ ] **Step 4:** Keep static shadows cached and draw moving casters on top, so the stage 1 shadow cache still pays off.
+- [ ] **Step 5: Verify:** clips of a soldier running past a still camera and under a panning one, zoomed: no trails or doubling. Stage 1 still frames: print the pixel difference and explain it.
+- [ ] **Step 6:** Commit `feat: skinned soldiers with motion-correct anti-aliasing`.
+
+### Task 4: Soldiers that move, and do not look identical
+
+**Files:** Create `Anim/Locomotion.cs`, `Scene/PathFollow.cs`; modify `Scene/Units.cs`, `tools/blender/build_soldier.py`; `tests/.../LocomotionTests.cs`.
+
+**Interfaces:**
+- Consumes: clips by name, `SkinnedInstance`, `Grounding`.
+- Produces: `record SoldierTrack(int Id, string Faction, int Variant, IReadOnlyList<SoldierBeat> Beats)`; `record SoldierBeat(float Start, string Clip, Vector2[]? Path)`; `static SoldierState Locomotion.At(SoldierTrack track, float time, Terrain terrain)` (pure); `record SoldierState(Vector3 Position, float Yaw, string Clip, float ClipTime, string? FromClip, float Blend)`.
+
+- [ ] **Step 1: Failing tests:** the same time gives the same state; along a straight path the distance covered equals `GroundSpeed` times time within 2% (no foot sliding); a clip change blends over 0.25 s; position height follows `Terrain.Height`; before the first and after the last beat the soldier holds a still clip.
+- [ ] **Step 2:** Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 3:** Script the screenshot 1 squad: bounding run, going prone, kneeling fire, crawling, two thrown by the hero blast, defenders firing from the trench.
+- [ ] **Step 4:** At least 6 visibly different soldiers per faction (kit parts, pack, helmet cover, tones, grime), plus snow and mud wear and less flat faces and gloves. `check_assets.py` budgets hold.
+- [ ] **Step 5:** A crowd option `--soldiers 120` for benchmarks, with a distance LOD.
+- [ ] **Step 6: Verify** with clips at all views; commit `feat: moving, varied soldiers`.
+
+### Task 5: Driving tank and a second vehicle
+
+**Files:** Create `Scene/TankDrive.cs`; modify `tools/blender/build_tank.py`, `Assets/GlbLoader.cs`, `Render/MeshPass.cs`; `tests/.../TankDriveTests.cs`.
+
+**Interfaces:**
+- Produces: `GlbLoader` keeps named nodes (`Model.Nodes`: name, parent, local transform, parts); nodes `Hull, Turret, Gun, TrackL, TrackR`, wheels `Wheel_<L|R><n>`; `record TankState(Matrix4x4 Hull, float TurretYaw, float GunPitch, float TrackOffsetL, float TrackOffsetR, float Recoil)`; `static TankState TankDrive.At(TankScript script, float time, Terrain terrain)`.
+
+- [ ] **Step 1: Failing tests:** turret turns about its pivot (0.45, 1.80, 0); gun pitch is limited to -8..+20 degrees; track texture offset equals distance travelled on each side (they differ in a turn); hull pitch follows a slope within 2 degrees; wheel spin equals distance over radius.
+- [ ] **Step 2:** Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 3:** Art pass: clearer green that reads at wide, worn edges, mud and snow caking, an invented marking; a wheeled-or-tracked troop carrier with the same nodes.
+- [ ] **Step 4:** Drive, stop, aim, fire with recoil and hull rock; exhaust and track snow spray through the existing particle system.
+- [ ] **Step 5: Verify** clips and benches; commit `feat: driving vehicles`.
+
+### Task 6: Timeline and the explosion set
+
+**Files:** Create `Scene/{Timeline.cs,Impacts.cs}`; modify `procedural_volume.py`, `build_volumes.py`, `Scene/LookTestBlasts.cs`, `SceneClock.cs`; `tests/.../TimelineTests.cs`.
+
+**Interfaces:**
+- Produces: `record TimelineEvent(float Time, EventKind Kind, Vector3 Position, Vector3 Direction, float Scale, int Seed)` with `EventKind { ShellImpact, SnowBurst, GunMuzzle, TankFire, RocketLaunch, VehicleKill, SmokeGrenade }`; `Timeline.Load/Default()`; `IEnumerable<ActiveEvent> Timeline.ActiveAt(float time)`; `VolumeInstance`, debris, lights and craters are all derived from events.
+- New volume presets: `blast_directional, snow_burst, muzzle_large, vehicle_fire (loops), black_smoke_column (loops), smoke_grenade`; each with the stage 1 `.wlvol` format. Memory: report VRAM; keep the volume total under 1.5 GB.
+
+- [ ] **Step 1: Failing tests:** `ActiveAt` is pure and ordered; an event is active from its time to its life end; wrapping the loop gives the same set as the first pass; replay and loop leave no event from the previous pass.
+- [ ] **Step 2:** Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 3:** Build the presets. Directional blasts throw dirt along the shell's line, with a brief, smaller fireball. One attempt at curling flame tongues in the volume data; show it before keeping it.
+- [ ] **Step 4:** A wreck that burns after `VehicleKill`.
+- [ ] **Step 5: Verify:** a preview sheet per preset, then in game; at most three tuning rounds per preset. Commit `feat: event timeline and explosion set`.
+
+### Task 7: Craters, tracks and footprints that appear when they happen
+
+**Files:** Create `Scene/GroundMarks.cs`; modify `Terrain.cs`, `TerrainPass.cs`, `terrain.frag`; `tests/.../GroundMarksTests.cs`.
+
+**Interfaces:**
+- Produces: `float GroundMarks.HeightOffset(float x, float z, float time)`; `Vector4 GroundMarks.MaskAt(...)`; `float Terrain.HeightAt(float x, float z, float time)` used by drawing, grounding and debris.
+
+- [ ] **Step 1: Failing tests:** no offset before its impact; the full stage 1 crater 0.1 s after; trench walls and floor are never altered; a prop grounded at time t matches the drawn height within 2 cm; replaying resets all offsets.
+- [ ] **Step 2:** Run, expect FAIL. Implement as a GPU height-and-mask texture over the 100x70 m patch updated from events (no mesh rebuild per frame). Expect PASS.
+- [ ] **Step 3:** Track ruts behind vehicles, footprints behind soldiers, scorch and thrown dirt around impacts.
+- [ ] **Step 4: Verify** per-triangle trench agreement still passes; clips; commit `feat: craters and tracks over time`.
+
+### Task 8: Trails, tracers and muzzle flashes
+
+**Files:** Create `Scene/TrailEmitter.cs`, `Render/TrailPass.cs`, `shaders/trail.{vert,frag}`; `tests/.../TrailTests.cs`.
+
+**Interfaces:** Consumes events, `SunLight`, volume depth. Produces `Vector3 TrailEmitter.PositionAt(Trail trail, float age)`; `static TrailPoint[] TrailEmitter.PointsAt(Trail trail, float time)` (closed form).
+
+- [ ] **Step 1: Failing tests:** repeatable at any time; head follows the arc; points drift and widen with age and are gone after the trail's life; nothing exists before launch.
+- [ ] **Step 2:** Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 3:** Render the reference's curling pale trails (lumpy, lit, soft, hidden correctly by terrain and smoke), tracer fire, rifle and gun flashes lighting the snow.
+- [ ] **Step 4: Verify** against screenshot 1 side by side, including the hidden-behind-smoke and no-hard-edge checks from stage 1. Commit `feat: trails and gunfire`.
+
+### Task 9: Speed with everything moving
+
+**Files:** as profiling shows; `Bench.cs`.
+
+- [ ] **Step 1:** `--bench` gains scenarios: scripted scene still and panning; 8 explosions with 120 soldiers, still and panning. Print per-pass GPU times, CPU frame time, worst 1% and VRAM. Record the starting table.
+- [ ] **Step 2:** Optimise the largest costs without changing the normal picture (skinning, shadow redraw, volumes, particles, CPU timeline). Each change: before and after times plus pixel difference.
+- [ ] **Step 3:** Make `low` reach 60 in every scenario. If normal still misses, state numbers and what visible change would close the gap; the user decides.
+- [ ] **Step 4:** Commit `perf: moving scene`.
+
+### Task 10: Window, review and the user's verdict
+
+**Files:** modify `WindowApp.cs`, `tools/make_review.ps1`, `README.md`, `Scene/CameraInput.cs`.
+
+- [ ] **Step 1:** Live controls add `,` and `.` for half and double speed. Smoke test covers a loop wrap, replay during an explosion, pause, a stall and minimise.
+- [ ] **Step 2:** `make_review.ps1` writes 20 s clips at wide, medium, extreme and soldier views plus stills at fixed times into `E:\WinterLine-data\review\<date>\`.
+- [ ] **Step 3:** Fresh-eyes review of clips by someone who built none of it: "what gives ours away, in motion?" Fix objective defects (at most two rounds).
+- [ ] **Step 4:** Whole-branch code review and one fix wave.
+- [ ] **Step 5:** Hand the user the clips, frame rates, what still differs and what is a stand-in (no AI, scripted battle). Offer to open the window.
+- [ ] **Step 6:** Record the verdict. Do not start stage 3.
+
+## Not in this stage
+AI, orders, moving front and battle rules; medics, rescue, drag, stretcher, rope and vault animation (stage 3, after cover and squads work); physics falls; buildings and their cutaways; sound.
