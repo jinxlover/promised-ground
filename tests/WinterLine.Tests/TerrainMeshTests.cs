@@ -9,7 +9,7 @@ public class TerrainMeshTests
     private static readonly TerrainMesh Mesh = TerrainMesh.Build(Ground);
 
     [Fact]
-    public void Patch_grid_is_no_coarser_than_a_quarter_metre_and_finer_by_the_trench()
+    public void Patch_grid_is_no_coarser_than_an_eighth_of_a_metre()
     {
         var patchTriangles = 0;
         var trenchTriangles = 0;
@@ -23,21 +23,11 @@ public class TerrainMeshTests
                 continue;
 
             var longest = MathF.Max(Flat(a - b), MathF.Max(Flat(b - c), Flat(c - a)));
-            Assert.True(longest <= 0.25f * MathF.Sqrt(2f) + 1e-3f, $"triangle at {centre} has a {longest} m edge");
+            // An eighth of a metre: five samples per 0.7 m furrow, and a smooth cut line along the trench lip.
+            Assert.True(longest <= 0.125f * MathF.Sqrt(2f) + 1e-3f, $"triangle at {centre} has a {longest} m edge");
             patchTriangles++;
-
             if (Ground.DistanceToTrench(centre.X, centre.Z) < 1.5f)
-            {
-                Assert.True(longest <= 0.125f * MathF.Sqrt(2f) + 1e-3f,
-                    $"trench triangle at {centre} has a {longest} m edge");
                 trenchTriangles++;
-            }
-
-            // The steep walls get the finest grid, so their edges do not saw-tooth at the extreme zoom.
-            var d = Ground.DistanceToTrench(centre.X, centre.Z);
-            if (d > Terrain.TrenchFloorHalfWidth - 0.1f && d < Terrain.TrenchTopHalfWidth + 0.1f)
-                Assert.True(longest <= 0.0625f * MathF.Sqrt(2f) + 1e-3f,
-                    $"wall triangle at {centre} has a {longest} m edge");
         }
 
         Assert.True(patchTriangles > 100_000);
@@ -71,9 +61,33 @@ public class TerrainMeshTests
             Assert.True(v.Normal.Y > 0f);
         }
 
-        // Away from tile borders a vertex sits exactly on the height function.
+        // Away from tile borders a vertex sits exactly on the roofed-over ground, and carries the trench distance
+        // and masks of its position.
         var inside = Mesh.Vertices.First(v => MathF.Abs(v.Position.X - 1.25f) < 1e-4f && MathF.Abs(v.Position.Z - 0.75f) < 1e-4f);
-        Assert.Equal(Ground.Height(1.25f, 0.75f), inside.Position.Y, 4);
+        Assert.Equal(Ground.GroundHeight(1.25f, 0.75f), inside.Position.Y, 4);
+        Assert.Equal(Ground.DistanceToTrench(1.25f, 0.75f), inside.TrenchDistance);
+        Assert.Equal(Ground.Masks(1.25f, 0.75f), inside.Masks);
+    }
+
+    [Fact]
+    public void Vertices_at_the_same_place_have_the_same_normal()
+    {
+        // Tiles of different detail share their corner vertices; those must light identically.
+        var normals = new Dictionary<long, Vector3>();
+        var shared = 0;
+        foreach (var v in Mesh.Vertices)
+        {
+            var id = PointId(v.Position);
+            if (normals.TryGetValue(id, out var other))
+            {
+                shared++;
+                Assert.True(Vector3.Distance(other, v.Normal) < 1e-4f, $"normals {other} and {v.Normal} at {v.Position}");
+            }
+            else
+                normals[id] = v.Normal;
+        }
+
+        Assert.True(shared > 10_000);
     }
 
     [Fact]
@@ -90,13 +104,17 @@ public class TerrainMeshTests
         }
 
         var positions = new Dictionary<long, Vector3>();
+        var normalAt = new Dictionary<long, Vector3>();
         foreach (var v in Mesh.Vertices)
         {
             var id = PointId(v.Position);
             if (positions.TryGetValue(id, out var other))
                 Assert.Equal(other.Y, v.Position.Y, 4);
             else
+            {
                 positions[id] = v.Position;
+                normalAt[id] = v.Normal;
+            }
         }
 
         var lonely = edges.Where(e => e.Value == 1).Select(e => (positions[e.Key.Item1], positions[e.Key.Item2])).ToList();
@@ -105,6 +123,7 @@ public class TerrainMeshTests
 
         // Group by the axis-aligned line the edge lies on.
         var byLine = interior.GroupBy(e => LineKey(e.Item1, e.Item2)).ToDictionary(g => g.Key, g => g.ToList());
+        var stitched = 0;
         foreach (var (line, list) in byLine)
         {
             foreach (var (a, b) in list)
@@ -117,9 +136,15 @@ public class TerrainMeshTests
                     var t = Along(coarse, p);
                     var expected = coarse.Item1.Y + (coarse.Item2.Y - coarse.Item1.Y) * t;
                     Assert.Equal(expected, p.Y, 3);
+                    // The normal is the coarse edge's, interpolated the way the coarse triangle lights it.
+                    var expectedNormal = Vector3.Normalize(Vector3.Lerp(normalAt[PointId(coarse.Item1)], normalAt[PointId(coarse.Item2)], t));
+                    Assert.True(Vector3.Distance(expectedNormal, normalAt[PointId(p)]) < 1e-3f, $"stitched normal at {p}");
+                    stitched++;
                 }
             }
         }
+
+        Assert.True(stitched > 100, $"only {stitched} stitched vertices were checked");
     }
 
     private static float Flat(Vector3 d) => MathF.Sqrt(d.X * d.X + d.Z * d.Z);

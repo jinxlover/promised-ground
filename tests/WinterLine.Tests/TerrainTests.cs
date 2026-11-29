@@ -34,6 +34,8 @@ public class TerrainTests
         for (var i = 1; i < line.Count - 1; i += 3)
         {
             var point = line[i];
+            if (!InsideTerrain(point))
+                continue; // the main trench runs on past the edge of the terrain
             var tangent = Vector2.Normalize(line[i + 1] - line[i - 1]);
             var normal = new Vector2(-tangent.Y, tangent.X);
             var floor = terrain.Height(point.X, point.Y);
@@ -41,7 +43,7 @@ public class TerrainTests
             foreach (var side in new[] { normal, -normal })
             {
                 var beside = point + side * 3f;
-                // Skip sides that land in another arm of the zig-zag or in the spur.
+                // Skip sides that land in another bend or in the spur.
                 if (terrain.DistanceToTrench(beside.X, beside.Y) < 2.9f)
                     continue;
                 var drop = terrain.Height(beside.X, beside.Y) - floor;
@@ -54,39 +56,52 @@ public class TerrainTests
     }
 
     [Fact]
-    public void Trench_has_zig_zag_traverses_and_steep_walls()
+    public void Trench_winds_in_smooth_curves_and_has_steep_walls()
     {
         var terrain = Terrain.Generate(7);
         var line = terrain.TrenchCentreline;
 
-        // Traverses: the centreline turns by more than 60 degrees at several distinct corners. The directions are
-        // taken 0.5 m either side of the point, so a corner falling between samples still counts in full.
-        var sharpTurns = 0;
+        // Smooth: over any metre of trench the direction turns by less than 25 degrees (no zig-zag corners).
+        var sharpest = 1f;
         for (var i = 4; i < line.Count - 4; i++)
         {
-            var before = Vector2.Normalize(line[i - 2] - line[i - 4]);
-            var after = Vector2.Normalize(line[i + 4] - line[i + 2]);
-            if (Vector2.Dot(before, after) < MathF.Cos(60f * MathF.PI / 180f))
-            {
-                sharpTurns++;
-                i += 8; // one count per corner
-            }
+            var before = Vector2.Normalize(line[i] - line[i - 4]);
+            var after = Vector2.Normalize(line[i + 4] - line[i]);
+            sharpest = MathF.Min(sharpest, Vector2.Dot(before, after));
         }
-        Assert.True(sharpTurns >= 4, $"{sharpTurns} sharp turns");
+        Assert.True(sharpest > MathF.Cos(25f * MathF.PI / 180f), $"a {MathF.Acos(sharpest) * 180f / MathF.PI} degree turn within 1 m");
+
+        // Winding: inside the wide view it strays well away from the straight line between its ends there.
+        var inView = line.Where(p => MathF.Abs(p.Y) < 30f).ToList();
+        var chord = Vector2.Normalize(inView[^1] - inView[0]);
+        var normal = new Vector2(-chord.Y, chord.X);
+        var offsets = inView.Select(p => Vector2.Dot(p - inView[0], normal)).ToList();
+        Assert.True(offsets.Max() - offsets.Min() > 4f, $"the trench strays only {offsets.Max() - offsets.Min()} m");
+        var signChanges = 0;
+        for (var i = 8; i < inView.Count; i += 8)
+        {
+            var c0 = Cross(inView[i - 8], inView[i - 4], inView[i]);
+            var c1 = i + 8 < inView.Count ? Cross(inView[i], inView[i + 4], inView[i + 8]) : c0;
+            if (MathF.Sign(c0) != MathF.Sign(c1) && MathF.Abs(c0) > 1e-3f && MathF.Abs(c1) > 1e-3f)
+                signChanges++;
+        }
+        Assert.True(signChanges >= 3, $"only {signChanges} changes of bend direction: not an S-shaped trench");
 
         // Steep walls: across the wall the ground rises over 1.2 m within 0.4 m, at most places along the trench
-        // (corners and the spur junction cut the wall at a slant, so not everywhere).
+        // inside the terrain (the spur junction cuts the wall at a slant, so not everywhere).
         var steepPlaces = 0;
         var places = 0;
         for (var i = 10; i < line.Count - 10; i += 10)
         {
+            if (!InsideTerrain(line[i]))
+                continue;
             var tangent = Vector2.Normalize(line[i + 1] - line[i - 1]);
-            var normal = new Vector2(-tangent.Y, tangent.X);
+            var across = new Vector2(-tangent.Y, tangent.X);
             var steepest = 0f;
             for (var s = 0f; s < 2f; s += 0.05f)
             {
-                var inner = line[i] + normal * s;
-                var outer = line[i] + normal * (s + 0.4f);
+                var inner = line[i] + across * s;
+                var outer = line[i] + across * (s + 0.4f);
                 steepest = MathF.Max(steepest, terrain.Height(outer.X, outer.Y) - terrain.Height(inner.X, inner.Y));
             }
 
@@ -94,9 +109,100 @@ public class TerrainTests
             if (steepest > 1.2f)
                 steepPlaces++;
         }
-        Assert.True(steepPlaces >= places * 0.7f, $"only {steepPlaces} of {places} places have a steep wall");
+        Assert.True(steepPlaces >= places * 0.9f, $"only {steepPlaces} of {places} places have a steep wall");
+
+        static float Cross(Vector2 a, Vector2 b, Vector2 c) => (b.X - a.X) * (c.Y - b.Y) - (b.Y - a.Y) * (c.X - b.X);
     }
 
+    [Fact]
+    public void Main_trench_runs_off_the_terrain_beyond_what_any_camera_sees_from_the_default_focus()
+    {
+        // The farthest ground any screen corner shows at the widest zoom, any pitch and yaw, focus at the centre.
+        var farthest = 0f;
+        for (var pitch = OrbitCamera.MinPitch; pitch <= OrbitCamera.MaxPitch; pitch += 5f)
+        for (var yaw = 0f; yaw < 360f; yaw += 10f)
+        {
+            var camera = new OrbitCamera { Focus = Vector3.Zero, YawDeg = yaw, PitchDeg = pitch, ViewWidthMetres = OrbitCamera.MaxViewWidth };
+            var eye = camera.Position(16f / 9f);
+            foreach (var corner in camera.NearPlaneCorners(16f / 9f))
+            {
+                var dir = Vector3.Normalize(corner - eye);
+                var hit = eye + dir * (eye.Y / -dir.Y);
+                farthest = MathF.Max(farthest, new Vector2(hit.X, hit.Z).Length());
+            }
+        }
+
+        var terrain = Terrain.Generate(1);
+        var line = terrain.TrenchCentreline;
+        foreach (var end in new[] { line[0], line[^1] })
+        {
+            Assert.True(end.Length() > farthest + 50f, $"trench end {end} is within {farthest} m + 50 m of the focus");
+            // The end (and its rounded cap) lies outside the terrain, so no blunt end exists anywhere.
+            Assert.True(MathF.Abs(end.Y) > Terrain.OuterHalfZ + Terrain.TrenchTopHalfWidth || MathF.Abs(end.X) > Terrain.OuterHalfX + Terrain.TrenchTopHalfWidth,
+                $"trench end {end} is inside the terrain");
+        }
+
+        // And it really is cut all the way: deep everywhere along the centreline inside the terrain.
+        foreach (var p in line.Where(InsideTerrain))
+            Assert.True(terrain.Height(p.X, p.Y) < terrain.GroundHeight(p.X, p.Y) - Terrain.TrenchDepth + 0.01f, $"not cut at {p}");
+    }
+
+    [Fact]
+    public void Height_is_ground_height_outside_the_trench_and_the_trench_profile_inside()
+    {
+        var terrain = Terrain.Generate(4);
+        var inside = 0;
+        foreach (var (x, z) in Grid(step: 0.37f))
+        {
+            var d = terrain.DistanceToTrench(x, z);
+            var ground = terrain.GroundHeight(x, z);
+            if (d >= Terrain.TrenchTopHalfWidth)
+                Assert.Equal(ground, terrain.Height(x, z));
+            else
+            {
+                inside++;
+                Assert.Equal(ground + Terrain.TrenchCut(d), terrain.Height(x, z), 5);
+            }
+        }
+
+        Assert.True(inside > 500, $"only {inside} samples inside the trench");
+        Assert.Equal(-Terrain.TrenchDepth, Terrain.TrenchCut(0f));
+        Assert.Equal(-Terrain.TrenchDepth, Terrain.TrenchCut(Terrain.TrenchFloorHalfWidth));
+        Assert.Equal(-Terrain.TrenchDepth * 0.5f, Terrain.TrenchCut((Terrain.TrenchFloorHalfWidth + Terrain.TrenchTopHalfWidth) / 2f), 5);
+        Assert.Equal(0f, Terrain.TrenchCut(Terrain.TrenchTopHalfWidth));
+    }
+
+    [Fact]
+    public void Distance_to_trench_is_the_nearest_of_the_cuts()
+    {
+        var terrain = Terrain.Generate(2);
+        foreach (var (x, z) in Grid(step: 1.9f))
+        {
+            var nearest = Enumerable.Range(0, Terrain.CutCount).Min(c => terrain.DistanceToCut(c, x, z));
+            Assert.Equal(nearest, terrain.DistanceToTrench(x, z));
+        }
+
+        Assert.Equal(0f, terrain.DistanceToCut(2, terrain.PitCentre.X, terrain.PitCentre.Y));
+    }
+
+    [Fact]
+    public void Furrows_repeat_every_0_7_m()
+    {
+        Assert.Equal(0.7f, Terrain.FurrowSpacing);
+        var terrain = Terrain.Generate(1);
+        var along = Vector2.Normalize(new Vector2(0.523f, 0.852f));
+        var across = new Vector2(along.Y, -along.X);
+        float samePhase = 0f, halfPhase = 0f;
+        for (var i = 0; i < 100; i++)
+        {
+            var p = new Vector2(-45f, -30f) + along * (i * 0.2f);
+            var h = terrain.Height(p.X, p.Y);
+            samePhase += MathF.Abs(terrain.Height(p.X + across.X * 0.7f, p.Y + across.Y * 0.7f) - h);
+            halfPhase += MathF.Abs(terrain.Height(p.X + across.X * 0.35f, p.Y + across.Y * 0.35f) - h);
+        }
+
+        Assert.True(samePhase < halfPhase * 0.6f, $"one period apart differs by {samePhase}, half a period by {halfPhase}");
+    }
     [Fact]
     public void AddCrater_lowers_the_centre_and_raises_a_rim()
     {
@@ -173,6 +279,9 @@ public class TerrainTests
             }
         }
     }
+
+    private static bool InsideTerrain(Vector2 p) =>
+        MathF.Abs(p.X) < Terrain.OuterHalfX - 10f && MathF.Abs(p.Y) < Terrain.OuterHalfZ - 10f;
 
     private static IEnumerable<(float x, float z)> Grid(float step)
     {

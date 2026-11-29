@@ -83,9 +83,14 @@ public sealed unsafe class GpuContext : IDisposable
 
         var priority = 1.0f;
         var features13 = new VkPhysicalDeviceVulkan13Features { DynamicRendering = true };
+        // Anisotropic filtering keeps ground textures sharp at the camera's grazing angles.
+        if (!PhysicalDevice.GetFeatures().SamplerAnisotropy)
+            throw new InvalidOperationException($"{DeviceName} does not support anisotropic texture filtering.");
+        var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true };
         Device = PhysicalDevice.CreateDevice(
             new DeviceEx.CreateInfo
             {
+                Features = &features,
                 Extensions = deviceExtensions,
                 QueueCreateInfos =
                 [

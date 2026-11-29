@@ -4,9 +4,16 @@ namespace WinterLine.Scene;
 
 /// <summary>
 /// The look-test ground: a 100 x 70 m detailed patch (centred on the origin) inside a coarser 600 x 600 m
-/// surround, so no edge shows even at the widest zoom. A zig-zag trench winds through it from the top of the
-/// wide view to its lower right, as in the reference; a ploughed field lies west of it.
+/// surround, so no edge shows even at the widest zoom. A trench winds through it in smooth curves from the top
+/// of the wide view to its lower right, as in the reference, and runs on off both edges of the terrain; a
+/// ploughed field lies west of it.
 /// Heights are in metres; X right, Z toward the camera at yaw 0, Y up.
+/// <para>
+/// The ground is drawn by two meshes: the terrain mesh draws <see cref="GroundHeight"/> (the ground as if every
+/// trench were roofed over at its lip) and cuts the trench out where <see cref="DistanceToTrench"/> is below
+/// <see cref="TrenchTopHalfWidth"/>; the trench mesh draws the cut (floor and walls). Together they draw
+/// exactly <see cref="Height"/>.
+/// </para>
 /// </summary>
 public sealed class Terrain
 {
@@ -17,20 +24,27 @@ public sealed class Terrain
 
     /// <summary>Trench floor depth below the surrounding ground (before the spoil berm is added).</summary>
     public const float TrenchDepth = 1.7f;
-    public const float TrenchFloorHalfWidth = 0.55f;
-    public const float TrenchTopHalfWidth = 1.0f;
+    /// <summary>The floor is flat out to this distance from the centreline; the wall starts here.</summary>
+    public const float TrenchFloorHalfWidth = 0.62f;
+    /// <summary>The wall reaches the lip here: a straight, battered (about 82 degree) revetment wall.</summary>
+    public const float TrenchTopHalfWidth = 0.86f;
     /// <summary>Beyond this distance from a trench centreline the trench no longer shapes the ground.</summary>
     public const float TrenchInfluence = 3.4f;
-    public const float FurrowSpacing = 1.2f;
+    /// <summary>Furrow rows, measured on screenshot 1.</summary>
+    public const float FurrowSpacing = 0.7f;
+    /// <summary>Radius of the machine-gun pit's floor centre disc (the floor itself reaches this plus the floor half width).</summary>
+    public const float PitRadius = 1.0f;
+
+    /// <summary>Cuts: 0 = main trench, 1 = spur, 2 = pit. A lower index wins where two floors overlap.</summary>
+    public const int CutCount = 3;
 
     private const float DistanceCap = 8f;
     private const float BucketSize = 4f;
-    private const float PitFloorRadius = 1.0f;
 
     private readonly int _seed;
     private readonly List<Vector2[]> _trenches = [];
     private readonly Vector2 _pitCentre;
-    private readonly SegmentIndex _trenchIndex;
+    private readonly SegmentIndex[] _cutIndex;
     private readonly SegmentIndex _rutIndex;
     private readonly List<(Vector2 Centre, float Radius)> _craters = [];
 
@@ -48,27 +62,37 @@ public sealed class Terrain
     /// <summary>The main trench centreline, densely sampled (about every 0.25 m).</summary>
     public IReadOnlyList<Vector2> TrenchCentreline => _trenches[0];
 
+    /// <summary>Centre of the round machine-gun pit at the end of the spur.</summary>
+    public Vector2 PitCentre => _pitCentre;
+
+    /// <summary>Spacing of the centreline samples.</summary>
+    public const float CentrelineStep = 0.25f;
+
     private Terrain(int seed)
     {
         _seed = seed;
 
-        // Control points were placed so the wide preset frames the trench like screenshot 1.
+        // Traced from screenshot 1 at the wide preset (about 27 px per metre): smooth S-bends, no zig-zags.
+        // Both ends run past the edge of the 600 m terrain, so no camera can see where the trench stops.
         Vector2[] control =
         [
-            new(-4.5f, -60f), new(-2.2f, -33f), new(0.7f, -22.2f), new(2.2f, -14.8f), new(6.9f, -8.5f),
-            new(11.3f, -3.4f), new(12.4f, 3.4f), new(15.3f, 10.2f), new(19.0f, 15.9f), new(19.5f, 23.3f),
-            new(19.8f, 30.7f), new(21f, 52f),
+            new(-24f, -312f), new(-14f, -200f), new(-12f, -120f), new(-7f, -62f), new(-3.2f, -36f),
+            new(-1.4f, -29.5f), new(0.4f, -26.8f), new(1.5f, -22.2f), new(1.8f, -16.5f), new(3.3f, -12.5f),
+            new(6.9f, -9.7f), new(9.9f, -6.8f), new(11.7f, -3.4f), new(12.4f, 0f), new(11.4f, 3.4f),
+            new(12.0f, 6.8f), new(14.2f, 9.1f), new(17.5f, 11.4f), new(20.4f, 14.3f), new(21.9f, 17.7f),
+            new(22.4f, 23.0f), new(23.6f, 32f), new(26.5f, 46f), new(30f, 72f), new(28f, 120f),
+            new(35f, 200f), new(42f, 312f),
         ];
-        var main = Resample(CatmullRom(control, 0.25f), 0.25f);
-        main = AddTraverses(main, [(-30f, -17f), (2f, 24f)]);
+        var main = Resample(CatmullRom(control, CentrelineStep), CentrelineStep);
         _trenches.Add(main);
 
         // A short spur west to a round pit (a machine-gun position), joined at the main trench.
         _pitCentre = new Vector2(3.3f, -2.3f);
         var join = main.MinBy(p => Vector2.DistanceSquared(p, new Vector2(10.6f, -1.6f)));
-        _trenches.Add(Resample([join, Vector2.Lerp(join, _pitCentre, 0.5f) + new Vector2(0f, 0.6f), _pitCentre], 0.25f));
+        _trenches.Add(Resample(CatmullRom([join, Vector2.Lerp(join, _pitCentre, 0.5f) + new Vector2(0f, 0.6f), _pitCentre],
+            CentrelineStep), CentrelineStep));
 
-        _trenchIndex = new SegmentIndex(_trenches);
+        _cutIndex = [new SegmentIndex([_trenches[0]]), new SegmentIndex([_trenches[1]])];
 
         // One vehicle's ruts across the field: two lines 2.6 m apart.
         var rutPath = Resample(CatmullRom([new(-44f, 40f), new(-34f, 12f), new(-25f, -10f), new(-19f, -40f)], 0.5f), 0.5f);
@@ -102,7 +126,15 @@ public sealed class Terrain
         _craters.Add((centre, radius));
     }
 
-    public float Height(float x, float z)
+    /// <summary>The ground surface, trenches included: what the terrain and trench meshes draw together.</summary>
+    public float Height(float x, float z) =>
+        GroundHeight(x, z) + TrenchCut(DistanceToTrench(x, z));
+
+    /// <summary>
+    /// The ground as if every trench were roofed over at its lip: equal to <see cref="Height"/> wherever
+    /// <see cref="DistanceToTrench"/> is at least <see cref="TrenchTopHalfWidth"/>. The terrain mesh draws this.
+    /// </summary>
+    public float GroundHeight(float x, float z)
     {
         var p = new Vector2(x, z);
         var detail = PatchFade(x, z);
@@ -116,13 +148,13 @@ public sealed class Terrain
         if (furrow > 0f && detail > 0f)
         {
             var phase = Vector2.Dot(p, FurrowAcross) / FurrowSpacing * MathF.Tau;
-            h += detail * furrow * 0.07f * (0.5f + 0.5f * MathF.Cos(phase));
+            h += detail * furrow * 0.06f * (0.5f + 0.5f * MathF.Cos(phase));
         }
 
         if (detail > 0f)
             h -= detail * 0.08f * RutCore(p);
 
-        h += TrenchShape(p);
+        h += SpoilBerm(p);
 
         foreach (var (centre, radius) in _craters)
         {
@@ -147,37 +179,62 @@ public sealed class Terrain
         var spoil = 0.45f * (1f - SmoothStep(1.1f, 2.6f, d)) * (0.5f + 0.5f * Noise(p / 1.5f, 4));
         var trench = MathF.Max(mud, spoil);
 
+        // Scorched bowl inside the crater, then thrown earth fading out to 2 to 3 radii, ragged at the edge.
         var scorch = 0f;
         foreach (var (centre, radius) in _craters)
         {
             var s = Vector2.Distance(p, centre) / radius;
-            var edge = 1.4f + 0.5f * Noise(p / 0.8f, 5);
-            scorch = MathF.Max(scorch, 1f - SmoothStep(1f, edge, s));
+            var edge = 2.1f + 0.8f * Noise(p / 0.9f, 5);
+            scorch = MathF.Max(scorch, 1f - SmoothStep(0.85f, edge, s));
         }
 
         return new Vector4(Clamp01(trench), Clamp01(RutCore(p)), Clamp01(scorch), Clamp01(FurrowMask(p)));
     }
 
-    /// <summary>Distance to the nearest trench floor centre (the pit counts as a disc); capped at 8 m.</summary>
+    /// <summary>
+    /// Distance to the nearest trench floor centre, over all cuts (the pit counts as a disc of
+    /// <see cref="PitRadius"/>); capped at 8 m.
+    /// </summary>
     public float DistanceToTrench(float x, float z)
     {
-        var p = new Vector2(x, z);
-        var pit = MathF.Max(0f, Vector2.Distance(p, _pitCentre) - PitFloorRadius);
-        return MathF.Min(pit, _trenchIndex.Distance(p));
+        var best = DistanceCap;
+        for (var cut = 0; cut < CutCount; cut++)
+            best = MathF.Min(best, DistanceToCut(cut, x, z));
+        return best;
     }
 
-    private float TrenchShape(Vector2 p)
+    /// <summary>Like <see cref="DistanceToTrench"/>, for one cut only (0 main trench, 1 spur, 2 pit).</summary>
+    public float DistanceToCut(int cut, float x, float z)
+    {
+        var p = new Vector2(x, z);
+        return cut switch
+        {
+            0 or 1 => _cutIndex[cut].Distance(p),
+            2 => MathF.Min(DistanceCap, MathF.Max(0f, Vector2.Distance(p, _pitCentre) - PitRadius)),
+            _ => throw new ArgumentOutOfRangeException(nameof(cut)),
+        };
+    }
+
+    /// <summary>
+    /// The trench profile below <see cref="GroundHeight"/>: a flat floor <see cref="TrenchDepth"/> down, then a
+    /// straight wall up to the lip, then nothing.
+    /// </summary>
+    public static float TrenchCut(float distance)
+    {
+        if (distance >= TrenchTopHalfWidth)
+            return 0f;
+        var wall = Clamp01((distance - TrenchFloorHalfWidth) / (TrenchTopHalfWidth - TrenchFloorHalfWidth));
+        return -TrenchDepth * (1f - wall);
+    }
+
+    /// <summary>A low spoil berm beside the lip that fades out by <see cref="TrenchInfluence"/>.</summary>
+    private float SpoilBerm(Vector2 p)
     {
         var d = DistanceToTrench(p.X, p.Y);
-        if (d >= TrenchInfluence)
+        if (d >= TrenchInfluence || d <= TrenchTopHalfWidth)
             return 0f;
-
-        // Steep wall from the floor to the lip, then a low spoil berm that fades out.
-        var wall = SmootherStep(TrenchFloorHalfWidth, TrenchTopHalfWidth, d);
-        var cut = -TrenchDepth * (1f - wall);
         var bermT = (d - TrenchTopHalfWidth) / (TrenchInfluence - TrenchTopHalfWidth);
-        var berm = bermT > 0f ? 0.12f * MathF.Sin(MathF.PI * bermT) * (0.6f + 0.4f * Noise(p / 3f, 6)) : 0f;
-        return cut + berm;
+        return 0.12f * MathF.Sin(MathF.PI * bermT) * (0.6f + 0.4f * Noise(p / 3f, 6));
     }
 
     private float FurrowMask(Vector2 p)
@@ -342,43 +399,6 @@ public sealed class Terrain
         return result.ToArray();
     }
 
-    /// <summary>
-    /// Fire bays and traverses: on the given Z ranges the centreline steps sideways in a square-ish wave
-    /// (1.6 m each way, 3.5 m bays joined by 1.4 m slanted traverses).
-    /// </summary>
-    private static Vector2[] AddTraverses(Vector2[] line, (float FromZ, float ToZ)[] sections)
-    {
-        const float amplitude = 1.6f;
-        const float bay = 3.5f;
-        const float ramp = 1.4f;
-        const float period = 2f * (bay + ramp);
-
-        var result = new Vector2[line.Length];
-        var travelled = 0f;
-        for (var i = 0; i < line.Length; i++)
-        {
-            if (i > 0)
-                travelled += Vector2.Distance(line[i], line[i - 1]);
-            var tangent = Vector2.Normalize(line[Math.Min(i + 1, line.Length - 1)] - line[Math.Max(i - 1, 0)]);
-            var normal = new Vector2(-tangent.Y, tangent.X);
-
-            var weight = 0f;
-            foreach (var (from, to) in sections)
-                weight = MathF.Max(weight, SmoothStep(from, from + 2f, line[i].Y) * (1f - SmoothStep(to - 2f, to, line[i].Y)));
-
-            var phase = travelled % period;
-            float wave;
-            if (phase < bay) wave = 1f;
-            else if (phase < bay + ramp) wave = 1f - 2f * (phase - bay) / ramp;
-            else if (phase < 2f * bay + ramp) wave = -1f;
-            else wave = -1f + 2f * (phase - 2f * bay - ramp) / ramp;
-
-            result[i] = line[i] + normal * (amplitude * wave * weight);
-        }
-
-        return Resample(result, 0.25f);
-    }
-
     private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
     {
         var ab = b - a;
@@ -391,12 +411,6 @@ public sealed class Terrain
     {
         var t = Clamp01((x - edge0) / (edge1 - edge0));
         return t * t * (3f - 2f * t);
-    }
-
-    private static float SmootherStep(float edge0, float edge1, float x)
-    {
-        var t = Clamp01((x - edge0) / (edge1 - edge0));
-        return t * t * t * (t * (t * 6f - 15f) + 10f);
     }
 
     private static float Clamp01(float x) => Math.Clamp(x, 0f, 1f);

@@ -3,29 +3,33 @@ using System.Runtime.InteropServices;
 
 namespace WinterLine.Scene;
 
-/// <summary>One terrain vertex as the GPU reads it (40 bytes).</summary>
+/// <summary>One terrain vertex as the GPU reads it (44 bytes).</summary>
 [StructLayout(LayoutKind.Sequential)]
-public struct TerrainVertex(Vector3 position, Vector3 normal, Vector4 masks)
+public struct TerrainVertex(Vector3 position, Vector3 normal, Vector4 masks, float trenchDistance)
 {
     public Vector3 Position = position;
     public Vector3 Normal = normal;
     /// <summary>Same channels as <see cref="Terrain.Masks"/>.</summary>
     public Vector4 Masks = masks;
+    /// <summary><see cref="Terrain.DistanceToTrench"/>: the shader cuts the trench out of the ground below the lip.</summary>
+    public float TrenchDistance = trenchDistance;
 }
 
 /// <summary>
-/// Triangles for the whole terrain, built from 2.5 m tiles: 1 cell per tile in the surround, 0.25 m cells on the
-/// detailed patch, 0.125 m cells along the trench (inside or outside the patch) and 0.0625 m cells on tiles that
-/// hold a trench wall. Where a tile meets a coarser
-/// neighbour its edge vertices are put on the neighbour's straight edge, so there are no cracks.
+/// Triangles for the ground with the trenches roofed over (<see cref="Terrain.GroundHeight"/>), built from 2.5 m
+/// tiles: 1 cell per tile in the surround, 0.125 m cells on the detailed patch (fine enough for 0.7 m furrows)
+/// and 0.25 m cells along the trench outside the patch. Where a tile meets a coarser neighbour its edge vertices
+/// are put on the neighbour's straight edge, with the neighbour's interpolated normal, so there are no cracks and
+/// no lighting seams. The trench itself is <see cref="TrenchMesh"/>.
 /// </summary>
 public sealed class TerrainMesh
 {
     public const float TileSize = 2.5f;
     public const int SurroundCells = 1;
-    public const int PatchCells = 10;   // 0.25 m
-    public const int TrenchCells = 20;  // 0.125 m
-    public const int WallCells = 40;    // 0.0625 m
+    public const int PatchCells = 20;        // 0.125 m
+    public const int TrenchOutsideCells = 10; // 0.25 m
+    /// <summary>Half the step of the central differences used for every vertex normal, whatever the tile's detail.</summary>
+    public const float NormalStep = 0.04f;
 
     private const int TilesX = (int)(Terrain.OuterHalfX * 2f / TileSize);
     private const int TilesZ = (int)(Terrain.OuterHalfZ * 2f / TileSize);
@@ -91,14 +95,15 @@ public sealed class TerrainMesh
             {
                 var x = x0 + i * step;
                 var z = z0 + j * step;
-                float y;
-                if (i == 0 && west < n) y = EdgeHeight(terrain, x0, z0, false, j, n, west);
-                else if (i == n && east < n) y = EdgeHeight(terrain, x0 + TileSize, z0, false, j, n, east);
-                else if (j == 0 && north < n) y = EdgeHeight(terrain, x0, z0, true, i, n, north);
-                else if (j == n && south < n) y = EdgeHeight(terrain, x0, z0 + TileSize, true, i, n, south);
-                else y = terrain.Height(x, z);
+                (float Height, Vector3 Normal) s;
+                if (i == 0 && west < n) s = EdgeSample(terrain, x0, z0, false, j, n, west);
+                else if (i == n && east < n) s = EdgeSample(terrain, x0 + TileSize, z0, false, j, n, east);
+                else if (j == 0 && north < n) s = EdgeSample(terrain, x0, z0, true, i, n, north);
+                else if (j == n && south < n) s = EdgeSample(terrain, x0, z0 + TileSize, true, i, n, south);
+                else s = (terrain.GroundHeight(x, z), Normal(terrain, x, z));
 
-                vertices[v++] = new TerrainVertex(new Vector3(x, y, z), Normal(terrain, x, z, step), terrain.Masks(x, z));
+                vertices[v++] = new TerrainVertex(new Vector3(x, s.Height, z), s.Normal, terrain.Masks(x, z),
+                    terrain.DistanceToTrench(x, z));
             }
 
             // Counter-clockwise when seen from above (+Y), with the diagonal alternating to avoid a grain.
@@ -132,41 +137,47 @@ public sealed class TerrainMesh
     {
         var cx = -Terrain.OuterHalfX + (tx + 0.5f) * TileSize;
         var cz = -Terrain.OuterHalfZ + (tz + 0.5f) * TileSize;
-        // Half the tile diagonal plus the reach: tiles holding a trench wall get the finest grid, any other tile
-        // the trench shapes the next finest.
-        var distance = terrain.DistanceToTrench(cx, cz);
-        if (distance < TileSize * 0.7072f + Terrain.TrenchTopHalfWidth + 0.2f)
-            return WallCells;
-        if (distance < TileSize * 0.7072f + Terrain.TrenchInfluence)
-            return TrenchCells;
-        var inPatch = MathF.Abs(cx) < Terrain.PatchHalfX && MathF.Abs(cz) < Terrain.PatchHalfZ;
-        return inPatch ? PatchCells : SurroundCells;
+        // A tile overlapping the patch (even partly) gets the patch grid.
+        var overlapsPatch = MathF.Abs(cx) < Terrain.PatchHalfX + TileSize * 0.5f
+            && MathF.Abs(cz) < Terrain.PatchHalfZ + TileSize * 0.5f;
+        if (overlapsPatch)
+            return PatchCells;
+        // Half the tile diagonal plus the trench's reach: the lip and berm need a finer grid than the surround.
+        return terrain.DistanceToTrench(cx, cz) < TileSize * 0.7072f + Terrain.TrenchInfluence
+            ? TrenchOutsideCells
+            : SurroundCells;
     }
 
     /// <summary>
-    /// Height of vertex <paramref name="index"/> (of <paramref name="cells"/>) along a tile edge, placed on the
-    /// straight line between the coarser neighbour's own vertices.
+    /// Height and normal of vertex <paramref name="index"/> (of <paramref name="cells"/>) along a tile edge, placed
+    /// on the straight line between the coarser neighbour's own vertices, so it matches what the neighbour draws.
     /// </summary>
-    private static float EdgeHeight(Terrain terrain, float x0, float z0, bool alongX, int index, int cells, int coarser)
+    private static (float, Vector3) EdgeSample(Terrain terrain, float x0, float z0, bool alongX, int index, int cells, int coarser)
     {
+        var step = TileSize / cells;
+        Vector2 At(int k) => new(x0 + (alongX ? k * step : 0f), z0 + (alongX ? 0f : k * step));
+
         var ratio = cells / coarser;
         var lower = index / ratio * ratio;
+        var p0 = At(lower);
+        var h0 = terrain.GroundHeight(p0.X, p0.Y);
+        var n0 = Normal(terrain, p0.X, p0.Y);
         if (lower == index)
-            return terrain.Height(x0 + (alongX ? index : 0) * TileSize / cells, z0 + (alongX ? 0 : index) * TileSize / cells);
+            return (h0, n0);
 
-        var upper = lower + ratio;
+        var p1 = At(lower + ratio);
         var t = (index - lower) / (float)ratio;
-        var step = TileSize / cells;
-        var h0 = terrain.Height(x0 + (alongX ? lower * step : 0f), z0 + (alongX ? 0f : lower * step));
-        var h1 = terrain.Height(x0 + (alongX ? upper * step : 0f), z0 + (alongX ? 0f : upper * step));
-        return h0 + (h1 - h0) * t;
+        var h1 = terrain.GroundHeight(p1.X, p1.Y);
+        var n1 = Normal(terrain, p1.X, p1.Y);
+        return (h0 + (h1 - h0) * t, Vector3.Normalize(Vector3.Lerp(n0, n1, t)));
     }
 
-    private static Vector3 Normal(Terrain terrain, float x, float z, float step)
+    /// <summary>The ground normal at a point; the same step everywhere, so a shared vertex gets one normal.</summary>
+    public static Vector3 Normal(Terrain terrain, float x, float z)
     {
-        var e = MathF.Min(step, 0.5f) * 0.5f;
-        var dx = terrain.Height(x + e, z) - terrain.Height(x - e, z);
-        var dz = terrain.Height(x, z + e) - terrain.Height(x, z - e);
+        const float e = NormalStep;
+        var dx = terrain.GroundHeight(x + e, z) - terrain.GroundHeight(x - e, z);
+        var dz = terrain.GroundHeight(x, z + e) - terrain.GroundHeight(x, z - e);
         return Vector3.Normalize(new Vector3(-dx, 2f * e, -dz));
     }
 }

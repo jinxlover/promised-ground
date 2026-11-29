@@ -50,6 +50,7 @@ try
     using var terrainPass = new TerrainPass(gpu, terrain);
     using var present = new PresentPass(gpu, scene);
     var viewProj = camera.ViewProj(aspect);
+    var eye = camera.Position(aspect);
 
     // Frame order (later tasks slot in): opaque -> volumes -> particles -> TAA -> depth of field -> bloom -> grade.
     void RenderFrame()
@@ -57,7 +58,7 @@ try
         gpu.SubmitAndWait(commands =>
         {
             scene.Begin(commands, new float4(0.55f, 0.6f, 0.68f, 1f));
-            terrainPass.Draw(commands, viewProj);
+            terrainPass.Draw(commands, viewProj, eye);
             scene.End(commands);
         });
         target.Render(new float4(0f, 0f, 0f, 1f), commands => present.Draw(commands, target.Extent));
@@ -76,6 +77,13 @@ try
         $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1})"));
     Console.WriteLine(FormattableString.Invariant(
         $"Terrain: {terrainPass.TriangleCount} triangles. Frame (submit and wait, no window): {frameMs:F2} ms = {1000.0 / frameMs:F0} fps"));
+}
+catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
+{
+    // A missing or damaged asset: name it and stop cleanly instead of failing inside the driver.
+    Console.Error.WriteLine(e.Message);
+    gpu.Dispose();
+    return 1;
 }
 finally
 {
