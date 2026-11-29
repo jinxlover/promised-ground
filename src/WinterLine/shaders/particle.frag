@@ -41,6 +41,18 @@ vec3 discNormal(vec2 o)
     return normalize(vRight * o.x - vUp * o.y + vBack * z);
 }
 
+// How much of a particle at depth dFrag shows through the dark smoke of one VolumeDepth texel (g/b: 15% / 65%).
+float darkSeen(vec4 vd, float dFrag, float near)
+{
+    if (vd.g <= 0.0)
+        return 1.0;
+    float ds = near / vd.g;
+    float dh = vd.b > 0.0 ? near / vd.b : 1e9;
+    return dFrag <= ds ? 1.0
+         : dFrag <= dh ? mix(1.0, 0.3, (dFrag - ds) / max(dh - ds, 1e-3))
+         : 0.3 * exp(-(dFrag - dh) / 0.6);
+}
+
 void main()
 {
     vec2 p = vPix;
@@ -211,16 +223,32 @@ void main()
     float dScene = zs > 0.0 ? near / zs : 1e9;
     float softRange = kind == KIND_SNOWPUFF ? 0.8 : kind == KIND_FLAKE ? 0.25 : 0.06;
     cover *= clamp((dScene - dFrag) / softRange, 0.0, 1.0);
+    // Most of a streak's quad is empty margin: skip the filtered smoke test there.
+    if (cover < 0.002)
+        discard;
     vec4 vd = texelFetch(volumeDepth, px, 0);
-    if (vd.g > 0.0)
+    // The smoke test is filtered over a small disc of pixels (like percentage-closer shadow filtering). Where a
+    // smoke lump's depth changes steeply on screen (near its edge) and a streak's depth hardly changes along it,
+    // the 15% and 65% depths cross the streak in two straight lines a few pixels apart: unfiltered, a square cut
+    // with a lighter parallelogram step. Filtered (centre plus 8 taps out to 7 px, turned per pixel and frame), the
+    // streak fades into the smoke over about 2 x 7 px instead.
+    // Inside smoke every tap agrees, so nothing behind dense smoke shows through. A tap on something nearer than the
+    // particle (a crate, the ground) is skipped: its march stopped there and says nothing about smoke further away.
+    float seen = darkSeen(vd, dFrag, near), seenW = 1.0;
+    float spin = lightingNoise(gl_FragCoord.xy) * 6.2831853;
+    ivec2 maxPx = ivec2(frame.screen.xy) - 1;
+    for (int k = 0; k < 8; k++)
     {
-        float ds = near / vd.g;
-        float dh = vd.b > 0.0 ? near / vd.b : 1e9;
-        float seen = dFrag <= ds ? 1.0
-                   : dFrag <= dh ? mix(1.0, 0.3, (dFrag - ds) / max(dh - ds, 1e-3))
-                   : 0.3 * exp(-(dFrag - dh) / 0.6);
-        cover *= seen;
+        float rad = 7.0 * sqrt((float(k) + 0.5) / 8.0);
+        float ang = float(k) * 2.3999632 + spin;
+        ivec2 q = clamp(px + ivec2(round(vec2(cos(ang), sin(ang)) * rad)), ivec2(0), maxPx);
+        float zq = texelFetch(sceneDepth, q, 0).r;
+        if (zq > 0.0 && near / zq < dFrag)
+            continue;
+        seen += darkSeen(texelFetch(volumeDepth, q, 0), dFrag, near);
+        seenW += 1.0;
     }
+    cover *= seen / seenW;
     // A glowing core can end the march before any dark smoke is counted (vd.g = 0): debris and flakes behind the
     // fireball itself (r = where the volume turns half opaque) fade too, with a margin; sparks shine through it.
     if (vd.r > 0.0 && kind != KIND_SPARK && kind != KIND_FLAME)
