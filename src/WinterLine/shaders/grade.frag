@@ -51,7 +51,10 @@ void main()
                 + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x)
                 + acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x)
                 + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
-    c = clamp(c + clamp((c - around * 0.25) * pc.sharpen.x, -0.12, 0.12), 0.0, 1.0);
+    // A dark pixel beside snow may lose at most half its value: an absolute limit cut dark branches, hedgehogs
+    // and smoke edges to pure black (0.5% of the wide view clipped).
+    vec3 edge = (c - around * 0.25) * pc.sharpen.x;
+    c = clamp(c + clamp(edge, -min(c * 0.5, vec3(0.12)), vec3(0.12)), 0.0, 1.0);
 
     // Muted grade.
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -60,12 +63,15 @@ void main()
     vec3 cool = vec3(0.86, 0.95, 1.12);
     vec3 warm = vec3(1.03, 1.0, 0.96);
     c *= mix(mix(vec3(1.0), cool, pc.grade.z), mix(vec3(1.0), warm, pc.grade.w), smoothstep(0.15, 0.85, l));
+    // Lifted toe: the darkest tones keep a little cool detail instead of clipping (sRGB floor ~4-6 of 255).
+    c = c + vec3(0.0011, 0.0013, 0.0019) * (1.0 - smoothstep(0.0, 0.03, c));
 
     // Vignette and grain.
     vec2 d = uv - 0.5;
     c *= 1.0 - pc.params.w * smoothstep(0.2, 0.8, dot(d, d) * 2.0);
     float n = hash(gl_FragCoord.xy + frame.jitter.z * 17.13) + hash(gl_FragCoord.xy * 1.37 - frame.jitter.z * 5.71) - 1.0;
-    c += n * pc.params.z * (0.4 + 0.6 * sqrt(max(l, 0.0))) ;
+    // Grain fades out in the deepest shadows, where half of it would otherwise clip at 0.
+    c += n * pc.params.z * (0.4 + 0.6 * sqrt(max(l, 0.0))) * smoothstep(0.0, 0.012, min(c.r, min(c.g, c.b)));
 
     outColour = vec4(encodeSrgb(c), 1.0);
 }
