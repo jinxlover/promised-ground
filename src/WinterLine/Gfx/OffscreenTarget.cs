@@ -73,9 +73,12 @@ public sealed unsafe class OffscreenTarget : IDisposable
     /// Clears the image, lets <paramref name="draw"/> record draws inside the same dynamic rendering pass,
     /// and leaves the image ready to be read back.
     /// </summary>
-    public void Render(float4 clearColor, Action<CommandBuffer>? draw = null)
+    public void Render(float4 clearColor, Action<CommandBuffer>? draw = null) =>
+        _gpu.SubmitAndWait(commands => Record(commands, clearColor, draw));
+
+    /// <summary>Same as <see cref="Render"/>, but recorded into a command buffer the caller submits.</summary>
+    public void Record(CommandBuffer commands, float4 clearColor, Action<CommandBuffer>? draw = null)
     {
-        _gpu.SubmitAndWait(commands =>
         {
             // Undefined as the old layout discards the previous frame, which the clear replaces anyway.
             // The source stage is Transfer so a new frame waits for an earlier readback of this image.
@@ -108,7 +111,7 @@ public sealed unsafe class OffscreenTarget : IDisposable
                 VkImageLayout.ColorAttachmentOptimal, VkImageLayout.TransferSrcOptimal,
                 VkPipelineStageFlags.ColorAttachmentOutputBit, VkPipelineStageFlags.TransferBit,
                 VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.TransferReadBit);
-        });
+        }
         _rendered = true;
     }
 

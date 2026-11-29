@@ -3,19 +3,19 @@
 // Ground materials for both the terrain mesh (kind 0) and the trench mesh (kind 1 floor, kind 2 wall).
 // Snow at two scales with large-scale variation (no visible repeat at the wide view), a broken mud lip along the
 // trench, dirt rows on the ploughed furrows, wheel ruts, thrown earth round craters, a little sparkle; inside the
-// trench wet mud underfoot and plank revetment walls. Lighting is task 2's simple sun + sky; task 4 replaces it.
+// trench wet mud underfoot and plank revetment walls. Lit by lighting.glsl (sun, cascaded soft shadows, sky and
+// snow bounce, SSAO).
+
+#include "lighting.glsl"
 
 layout(push_constant) uniform Push
 {
     mat4 viewProj;
-    vec4 sunDirection; // xyz toward the sun; w trench floor half width
-    vec4 sunColour;    // rgb sun radiance;  w trench top half width
-    vec4 skyColour;    // rgb sky fill;      w trench depth
-    vec4 camera;       // xyz camera position
+    vec4 trench; // x floor half width, y top half width, z depth
 } pc;
 
 // Texture sets (TerrainPass.MaterialSets order), three maps each: albedo, normal (OpenGL), AO/rough/metal.
-layout(set = 0, binding = 0) uniform sampler2D textures[15];
+layout(set = 1, binding = 0) uniform sampler2D textures[15];
 #define SET_SNOW 0
 #define SET_SNOWSOIL 1
 #define SET_MUD 2
@@ -89,7 +89,7 @@ float fbm(vec2 p)
 
 // ---------------------------------------------------------------- materials
 
-struct Surface
+struct Material
 {
     vec3 albedo;  // linear
     vec3 normal;  // tangent space: x along T, y along B, z along N
@@ -97,9 +97,9 @@ struct Surface
     float rough;
 };
 
-Surface fetchSet(int set, vec2 coord)
+Material fetchSet(int set, vec2 coord)
 {
-    Surface s;
+    Material s;
     s.albedo = texture(textures[set * 3 + 0], coord).rgb;
     s.normal = texture(textures[set * 3 + 1], coord).xyz * 2.0 - 1.0;
     vec3 arm = texture(textures[set * 3 + 2], coord).rgb;
@@ -109,17 +109,17 @@ Surface fetchSet(int set, vec2 coord)
 }
 
 // Samples with the texture coordinates rotated by angle a; turns the normal back into the unrotated frame.
-Surface fetchRotated(int set, vec2 coord, float a)
+Material fetchRotated(int set, vec2 coord, float a)
 {
     float c = cos(a), s = sin(a);
-    Surface r = fetchSet(set, mat2(c, s, -s, c) * coord);
+    Material r = fetchSet(set, mat2(c, s, -s, c) * coord);
     r.normal.xy = mat2(c, -s, s, c) * r.normal.xy;
     return r;
 }
 
-Surface mixSurface(Surface a, Surface b, float t)
+Material mixSurface(Material a, Material b, float t)
 {
-    Surface r;
+    Material r;
     r.albedo = mix(a.albedo, b.albedo, t);
     r.normal = mix(a.normal, b.normal, t);
     r.ao = mix(a.ao, b.ao, t);
@@ -128,10 +128,10 @@ Surface mixSurface(Surface a, Surface b, float t)
 }
 
 // Same texture sampled twice, at different scale and angle, blended by low-frequency noise: hides the repeat.
-Surface fetchTwoScale(int set, vec2 p, float tileA, float tileB, float blend)
+Material fetchTwoScale(int set, vec2 p, float tileA, float tileB, float blend)
 {
-    Surface a = fetchSet(set, p / tileA);
-    Surface b = fetchRotated(set, p / tileB + vec2(0.37, 0.71), 0.9);
+    Material a = fetchSet(set, p / tileA);
+    Material b = fetchRotated(set, p / tileB + vec2(0.37, 0.71), 0.9);
     return mixSurface(a, b, blend);
 }
 
@@ -143,10 +143,10 @@ vec3 desaturate(vec3 c, float amount)
 
 // ---------------------------------------------------------------- ground (kind 0)
 
-Surface groundSurface(vec2 p, out float snowAmount, out float wet)
+Material groundSurface(vec2 p, out float snowAmount, out float wet)
 {
-    float floorHalf = pc.sunDirection.w;
-    float topHalf = pc.sunColour.w;
+    float floorHalf = pc.trench.x;
+    float topHalf = pc.trench.y;
     float d = cutDistance.x;
 
     float large = fbm(p / 23.0);
@@ -154,7 +154,7 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
     float fine = valueNoise(p * 3.1);
 
     // Fresh snow: bright, slightly blue, gently varying in tone over tens of metres.
-    Surface snow = fetchTwoScale(SET_SNOW, p, TILE_SNOW, TILE_SNOW_LARGE, smoothstep(0.3, 0.7, medium));
+    Material snow = fetchTwoScale(SET_SNOW, p, TILE_SNOW, TILE_SNOW_LARGE, smoothstep(0.3, 0.7, medium));
     snow.albedo = desaturate(snow.albedo, 0.4) * 2.25 * vec3(0.97, 0.985, 1.03);
     // Lift the texture's dark twig marks (they would repeat as a pattern at the wide view); keep the grain.
     snow.albedo = max(snow.albedo, vec3(0.8, 0.82, 0.86));
@@ -162,19 +162,24 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
     snow.albedo *= 0.94 + 0.08 * large;
     // The texture's dents repeat as a diagonal pattern under the low sun when strong; keep them soft.
     snow.normal.xy *= 0.4;
+    // Wind-shaped undulation over ~10 m: under the low sun it gives the field soft light and shade.
+    vec2 e = vec2(0.6, 0.0);
+    float h0 = fbm(p / 11.0 + 31.0);
+    vec2 slope = vec2(fbm((p + e.xy) / 11.0 + 31.0) - h0, fbm((p + e.yx) / 11.0 + 31.0) - h0) / e.x * 1.2;
+    snow.normal.xy += vec2(-slope.x, slope.y);
 
     // Thin snow with soil showing through (ruts, spoil, crater rings).
-    Surface thin = fetchSet(SET_SNOWSOIL, p / TILE_SNOWSOIL);
+    Material thin = fetchSet(SET_SNOWSOIL, p / TILE_SNOWSOIL);
     thin.albedo = desaturate(thin.albedo, 0.35) * vec3(1.05, 1.0, 0.95) * 1.25;
 
-    Surface mud = fetchSet(SET_MUD, p / TILE_MUD);
+    Material mud = fetchSet(SET_MUD, p / TILE_MUD);
     mud.albedo *= vec3(1.0, 0.95, 0.9) * 0.9;
 
     // Frozen earth clods: the leafy soil texture with the green taken out.
-    Surface dirt = fetchRotated(SET_DIRT, p / TILE_DIRT, 0.4);
+    Material dirt = fetchRotated(SET_DIRT, p / TILE_DIRT, 0.4);
     dirt.albedo = desaturate(dirt.albedo, 0.75) * vec3(0.95, 0.82, 0.68) * 0.75;
 
-    Surface s = snow;
+    Material s = snow;
     snowAmount = 1.0;
     wet = 0.0;
 
@@ -202,7 +207,7 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
         float dash = smoothstep(0.22, 0.45, valueNoise(vec2(along * 0.55, row * 5.1)))
             * smoothstep(0.15, 0.5, valueNoise(p * 7.0));
         float furrow = masks.a * line * dash;
-        Surface clod = dirt;
+        Material clod = dirt;
         clod.albedo *= 0.55;
         s = mixSurface(s, clod, furrow * 0.95);
         snowAmount -= furrow;
@@ -226,7 +231,7 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
     lip *= 1.0 - clump * 0.95;
     float trodden = (1.0 - smoothstep(edge, edge + 0.35, d)) * (1.0 - lip);
     s = mixSurface(s, thin, trodden * 0.45);
-    Surface lipEarth = mixSurface(dirt, mud, 0.5);
+    Material lipEarth = mixSurface(dirt, mud, 0.5);
     s = mixSurface(s, lipEarth, lip);
     wet = max(wet, lip * 0.35);
     snowAmount -= lip + trodden * 0.5;
@@ -249,9 +254,9 @@ Surface groundSurface(vec2 p, out float snowAmount, out float wet)
 // Terrain.TrenchCut: depth below the ground at a distance from a trench centreline (negative inside).
 float trenchCut(float d)
 {
-    float floorHalf = pc.sunDirection.w;
-    float topHalf = pc.sunColour.w;
-    float depth = pc.skyColour.w;
+    float floorHalf = pc.trench.x;
+    float topHalf = pc.trench.y;
+    float depth = pc.trench.z;
     if (d >= topHalf)
         return 0.0;
     return -depth * (1.0 - clamp((d - floorHalf) / (topHalf - floorHalf), 0.0, 1.0));
@@ -259,20 +264,20 @@ float trenchCut(float d)
 
 bool cutVisible()
 {
-    // Mirrors TrenchMesh.IsVisible (LipSlack, HideMargin in metres of depth): hide this surface outside its own
+    // Mirrors TrenchMesh.IsVisible (LipSlack, HideMargin in metres of depth): hide this Material outside its own
     // cut, and where another cut is deeper.
-    float topHalf = pc.sunColour.w;
+    float topHalf = pc.trench.y;
     if (cutDistance.x > topHalf + 0.005)
         return false;
-    float margin = cutDistance.x <= pc.sunDirection.w ? 0.02 : 0.002;
+    float margin = cutDistance.x <= pc.trench.x ? 0.02 : 0.002;
     return trenchCut(cutDistance.y) >= trenchCut(cutDistance.x) - margin;
 }
 
-Surface floorSurface(vec2 p, out float wet)
+Material floorSurface(vec2 p, out float wet)
 {
-    float floorHalf = pc.sunDirection.w;
-    Surface mud = fetchRotated(SET_MUD, p / TILE_MUD, 1.3);
-    mud.albedo *= 0.62;
+    float floorHalf = pc.trench.x;
+    Material mud = fetchRotated(SET_MUD, p / TILE_MUD, 1.3);
+    mud.albedo *= 0.85;
     // Standing water in the low spots: darker, smooth and glossy.
     float puddle = smoothstep(0.58, 0.68, fbm(p * 0.9 + 3.0));
     mud.albedo *= mix(1.0, 0.55, puddle);
@@ -280,30 +285,30 @@ Surface floorSurface(vec2 p, out float wet)
     mud.rough = mix(mud.rough, 0.08, puddle);
     // Trodden snow and soil pushed against the wall foot.
     float edgeSnow = smoothstep(floorHalf * 0.55, floorHalf, cutDistance.x) * smoothstep(0.55, 0.8, valueNoise(p * 4.0));
-    Surface thin = fetchSet(SET_SNOWSOIL, p / TILE_SNOWSOIL);
+    Material thin = fetchSet(SET_SNOWSOIL, p / TILE_SNOWSOIL);
     thin.albedo = desaturate(thin.albedo, 0.4) * 0.7;
     mud = mixSurface(mud, thin, edgeSnow * 0.6);
     wet = mix(0.7, 1.0, puddle) * (1.0 - edgeSnow * 0.5);
     return mud;
 }
 
-Surface wallSurface(vec2 wallUv, vec2 p, out float wet)
+Material wallSurface(vec2 wallUv, vec2 p, out float wet)
 {
-    float depth = pc.skyColour.w;
+    float depth = pc.trench.z;
     float v = wallUv.y; // metres down from the lip
 
-    Surface plank = fetchSet(SET_PLANK, wallUv / TILE_PLANK);
-    plank.albedo = desaturate(plank.albedo, 0.25) * vec3(1.0, 0.95, 0.88) * 1.35;
+    Material plank = fetchSet(SET_PLANK, wallUv / TILE_PLANK);
+    plank.albedo = desaturate(plank.albedo, 0.2) * vec3(1.0, 0.92, 0.8) * 1.5;
 
-    Surface earth = fetchRotated(SET_MUD, wallUv / TILE_MUD, 0.2);
+    Material earth = fetchRotated(SET_MUD, wallUv / TILE_MUD, 0.2);
     earth.albedo *= 0.8;
 
     // Bare earth above the boards, mud splashed up from the floor, the boards wetter toward the bottom.
     float n = fbm(vec2(wallUv.x * 1.3, v * 2.0));
     float topEarth = 1.0 - smoothstep(0.12, 0.24, v + (n - 0.5) * 0.18);
     float splash = smoothstep(depth - 0.55, depth - 0.1, v + (n - 0.5) * 0.35);
-    Surface s = mixSurface(plank, earth, max(topEarth, splash * 0.85));
-    s.albedo *= mix(1.0, 0.45, smoothstep(0.2, depth, v));
+    Material s = mixSurface(plank, earth, max(topEarth, splash * 0.85));
+    s.albedo *= mix(1.0, 0.65, smoothstep(0.2, depth, v));
     wet = smoothstep(depth * 0.4, depth, v) * 0.6;
     return s;
 }
@@ -312,16 +317,16 @@ Surface wallSurface(vec2 wallUv, vec2 p, out float wet)
 
 void main()
 {
-    float floorHalf = pc.sunDirection.w;
-    float topHalf = pc.sunColour.w;
-    float depth = pc.skyColour.w;
+    float floorHalf = pc.trench.x;
+    float topHalf = pc.trench.y;
+    float depth = pc.trench.z;
     vec2 p = worldPosition.xz;
 
     // Derivatives first, while every pixel of the 2x2 quad is still running. Pixels that are cut away are
     // discarded only at the end, so texture filtering next to the cut stays correct.
     vec2 footprint = fwidth(p);
 
-    Surface s;
+    Material s;
     float snowAmount = 0.0;
     float wet = 0.0;
     float skyVisibility = 1.0;
@@ -340,12 +345,12 @@ void main()
         {
             s = floorSurface(p, wet);
             // Close to the walls less sky reaches the floor.
-            skyVisibility = mix(0.32, 0.5, smoothstep(floorHalf, 0.0, cutDistance.x));
+            skyVisibility = mix(0.42, 0.62, smoothstep(floorHalf, 0.0, cutDistance.x));
         }
         else
         {
             s = wallSurface(uv, p, wet);
-            skyVisibility = mix(0.85, 0.4, clamp(uv.y / depth, 0.0, 1.0));
+            skyVisibility = mix(1.0, 0.32, pow(clamp(uv.y / depth, 0.0, 1.0), 0.75));
         }
     }
 
@@ -355,28 +360,24 @@ void main()
     vec3 b = tangent.w * cross(n0, t);
     vec3 n = normalize(t * s.normal.x + b * s.normal.y + n0 * max(s.normal.z, 0.05));
 
-    vec3 l = normalize(pc.sunDirection.xyz);
-    vec3 v = normalize(pc.camera.xyz - worldPosition);
-    vec3 h = normalize(l + v);
-
-    float sun = max(dot(n, l), 0.0);
-    // The trench walls shade their own floor from a low sun; a soft stand-in until task 4's shadows.
-    if (kind > 0.5)
-        sun *= mix(0.35, 1.0, skyVisibility);
-    float sky = (0.55 + 0.45 * n.y) * skyVisibility;
-    vec3 light = pc.sunColour.rgb * sun + pc.skyColour.rgb * sky;
-
-    vec3 colour = s.albedo * light * mix(1.0, s.ao, 0.8);
-
-    // Wet surfaces: a tight sun glint and a little sky reflection.
+    Surface lit;
+    lit.albedo = s.albedo;
+    lit.normal = n;
+    lit.geometricNormal = n0;
+    // Wet surfaces are smoother (puddles, wet boards), so they catch the low sun and the sky.
     float gloss = wet * (1.0 - s.rough);
-    float spec = pow(max(dot(n, h), 0.0), mix(16.0, 180.0, gloss)) * gloss;
-    colour += pc.sunColour.rgb * spec * 0.25 * step(0.0, dot(n0, l));
-    colour += pc.skyColour.rgb * gloss * 0.08 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    lit.roughness = mix(s.rough, 0.12, gloss);
+    lit.metallic = 0.0;
+    // Texture cavity, plus how much sky the bottom of a narrow trench can see (SSAO adds the small-scale part).
+    lit.occlusion = mix(1.0, s.ao, 0.8) * skyVisibility;
+    lit.translucency = snowAmount;
+    vec3 colour = shade(lit, worldPosition);
 
     // Snow sparkle: rare tiny glints, each cell at least about two pixels so they do not shimmer at wide zoom.
     if (snowAmount > 0.05)
     {
+        vec3 l = frame.sunDirection.xyz;
+        vec3 v = normalize(frame.camera.xyz - worldPosition);
         float cellSize = max(0.012, max(footprint.x, footprint.y) * 2.0);
         vec2 cell = floor(p / cellSize);
         float pick = hash12(cell + 71.0);
@@ -385,7 +386,7 @@ void main()
             vec2 tilt = (hash22(cell) - 0.5) * 1.2;
             vec3 facet = normalize(vec3(tilt.x, 1.0, tilt.y));
             float glint = smoothstep(0.96, 0.995, dot(reflect(-l, facet), v));
-            colour += pc.sunColour.rgb * glint * snowAmount * 1.6 * sun;
+            colour += frame.sunColour.rgb * glint * snowAmount * 1.6 * max(dot(n, l), 0.0) * lightingSunShadow;
         }
     }
 

@@ -5,11 +5,11 @@
 layout(push_constant) uniform Push
 {
     mat4 viewProj;
-    vec4 sunDirection; // xyz toward the sun; w trench floor half width
-    vec4 sunColour;    // rgb sun radiance;  w trench top half width
-    vec4 skyColour;    // rgb sky fill;      w trench depth
-    vec4 camera;       // xyz camera position
+    vec4 trench; // x floor half width, y top half width, z depth
 } pc;
+
+// Same expression as shadow.vert, so the colour pass lands exactly on the prepass depth.
+invariant gl_Position;
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;

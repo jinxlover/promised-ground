@@ -20,7 +20,19 @@ public class CliTests
         Assert.Equal(new CaptureOptions("b.png", 640, 360, "close", 2.5f, "high"), o);
     }
 
+    [Fact]
+    public void Pan_sequence_options_are_read()
+    {
+        var o = Cli.ParseCapture(["--capture", "pan.png", "--pan", "10.9375", "--seconds", "5", "--fps", "30"])!;
+        Assert.Equal((10.9375f, 5f, 30), (o.PanMetres, o.Seconds, o.Fps));
+        var d = Cli.ParseCapture(["--capture", "a.png"])!;
+        Assert.Equal((0f, 5f, 30), (d.PanMetres, d.Seconds, d.Fps));
+    }
+
     [Theory]
+    [InlineData("--capture", "a.png", "--fps", "0")]
+    [InlineData("--capture", "a.png", "--seconds", "-1")]
+    [InlineData("--capture", "a.png", "--pan", "far")]
     [InlineData("--capture")]
     [InlineData("--capture", "--width", "10")]
     [InlineData("--capture", "a.png", "--width", "0")]

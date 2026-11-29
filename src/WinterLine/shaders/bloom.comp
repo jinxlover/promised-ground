@@ -1,0 +1,65 @@
+#version 450
+
+// Bloom on a mip chain. Mode 0: 13-tap downsample from the full-size image into mip 0, with a Karis average so a
+// single sparkle cannot make a blob. Mode 1: 13-tap downsample one mip to the next. Mode 2: 3x3 tent upsample of the
+// smaller mip added into this one (read and written by the same invocation).
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D source;
+layout(set = 0, binding = 1, rgba16f) uniform image2D target;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x mode, yz source texel size
+} pc;
+
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+vec3 tap(vec2 uv) { return max(textureLod(source, uv, 0.0).rgb, vec3(0.0)); }
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(target);
+    if (any(greaterThanEqual(px, size)))
+        return;
+    vec2 uv = (vec2(px) + 0.5) / vec2(size);
+    vec2 t = pc.params.yz;
+    int mode = int(pc.params.x + 0.5);
+
+    if (mode == 2)
+    {
+        vec3 up = tap(uv + t * vec2(-1, -1)) + tap(uv + t * vec2(1, -1)) + tap(uv + t * vec2(-1, 1)) + tap(uv + t * vec2(1, 1))
+                + 2.0 * (tap(uv + t * vec2(0, -1)) + tap(uv + t * vec2(0, 1)) + tap(uv + t * vec2(-1, 0)) + tap(uv + t * vec2(1, 0)))
+                + 4.0 * tap(uv);
+        vec3 own = imageLoad(target, px).rgb;
+        imageStore(target, px, vec4(own + up / 16.0, 1.0));
+        return;
+    }
+
+    vec3 a = tap(uv + t * vec2(-2, -2)), b = tap(uv + t * vec2(0, -2)), c = tap(uv + t * vec2(2, -2));
+    vec3 d = tap(uv + t * vec2(-1, -1)), e = tap(uv + t * vec2(1, -1));
+    vec3 f = tap(uv + t * vec2(-2, 0)), g = tap(uv), h = tap(uv + t * vec2(2, 0));
+    vec3 i = tap(uv + t * vec2(-1, 1)), j = tap(uv + t * vec2(1, 1));
+    vec3 k = tap(uv + t * vec2(-2, 2)), l = tap(uv + t * vec2(0, 2)), m = tap(uv + t * vec2(2, 2));
+
+    vec3 g0 = (d + e + i + j) * 0.25;
+    vec3 g1 = (a + b + d + f + g) * 0.2;
+    vec3 g2 = (b + c + e + g + h) * 0.2;
+    vec3 g3 = (f + g + h + i + k) * 0.2;
+    vec3 g4 = (g + h + j + l + m) * 0.2;
+    vec3 result;
+    if (mode == 0)
+    {
+        // Karis average: weigh each group by 1/(1+luma).
+        float w0 = 1.0 / (1.0 + luma(g0)), w1 = 1.0 / (1.0 + luma(g1)), w2 = 1.0 / (1.0 + luma(g2));
+        float w3 = 1.0 / (1.0 + luma(g3)), w4 = 1.0 / (1.0 + luma(g4));
+        result = (g0 * w0 * 0.5 + (g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) * 0.125)
+               / (w0 * 0.5 + (w1 + w2 + w3 + w4) * 0.125);
+    }
+    else
+    {
+        result = g0 * 0.5 + (g1 + g2 + g3 + g4) * 0.125;
+    }
+    imageStore(target, px, vec4(result, 1.0));
+}

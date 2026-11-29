@@ -1,0 +1,98 @@
+#version 450
+
+// Screen-space ambient occlusion from the depth prepass. Mode 0: world-space hemisphere samples round each pixel
+// (normal rebuilt from depth), noise rotated per frame so TAA averages it. Mode 1: depth-aware 5x5 blur.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 1, r32f) uniform image2D aoRaw;
+layout(set = 1, binding = 2, r32f) uniform image2D aoBlurred;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x mode, y radius (m), z power, w sample count
+} pc;
+
+float linearDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
+
+vec3 worldAt(ivec2 px)
+{
+    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    float d = texelFetch(sceneDepth, clamp(px, ivec2(0), ivec2(frame.screen.xy) - 1), 0).r;
+    vec4 w = frame.invViewProj * vec4(uv * 2.0 - 1.0, max(d, 1e-7), 1.0);
+    return w.xyz / w.w;
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(frame.screen.xy);
+    if (any(greaterThanEqual(px, size)))
+        return;
+
+    if (pc.params.x > 0.5)
+    {
+        // Blur: weights fall off with relative depth difference, so the trench edge stays sharp.
+        float centre = linearDepth(texelFetch(sceneDepth, px, 0).r);
+        float sum = 0.0;
+        float weight = 0.0;
+        for (int y = -2; y <= 2; y++)
+        for (int x = -2; x <= 2; x++)
+        {
+            ivec2 q = clamp(px + ivec2(x, y), ivec2(0), size - 1);
+            float z = linearDepth(texelFetch(sceneDepth, q, 0).r);
+            float w = exp(-abs(z - centre) / (0.01 * centre)) * (1.0 - 0.1 * float(abs(x) + abs(y)));
+            sum += imageLoad(aoRaw, q).r * w;
+            weight += w;
+        }
+        imageStore(aoBlurred, px, vec4(sum / max(weight, 1e-4)));
+        return;
+    }
+
+    float depth = texelFetch(sceneDepth, px, 0).r;
+    if (depth <= 0.0)
+    {
+        imageStore(aoRaw, px, vec4(1.0));
+        return;
+    }
+    vec3 p = worldAt(px);
+    // Normal from the neighbour with the smaller depth step on each axis (no smearing over edges).
+    vec3 px0 = worldAt(px - ivec2(1, 0)), px1 = worldAt(px + ivec2(1, 0));
+    vec3 py0 = worldAt(px - ivec2(0, 1)), py1 = worldAt(px + ivec2(0, 1));
+    vec3 dx = abs(px1.y - p.y) + length(px1 - p) < abs(p.y - px0.y) + length(p - px0) ? px1 - p : p - px0;
+    vec3 dy = length(py1 - p) < length(p - py0) ? py1 - p : p - py0;
+    vec3 n = normalize(cross(dy, dx));
+    if (dot(n, frame.camera.xyz - p) < 0.0)
+        n = -n;
+
+    vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
+    vec3 b = cross(n, t);
+    float radius = pc.params.y;
+    int count = int(pc.params.w);
+    float noise = lightingNoise(vec2(px));
+    float noise2 = hash(vec2(px) + frame.jitter.z * 1.37);
+    float pLinear = linearDepth(depth);
+    float occlusion = 0.0;
+    for (int i = 0; i < count; i++)
+    {
+        // Cosine-weighted hemisphere direction, distance growing toward the edge of the radius.
+        vec2 disk = vogelDisk(i, count, noise * 6.2831853);
+        float h = sqrt(max(1.0 - dot(disk, disk), 0.0));
+        float scale = mix(0.15, 1.0, fract(float(i) * 0.618034 + noise2));
+        vec3 s = p + (t * disk.x + b * disk.y + n * h) * radius * scale;
+        vec4 clip = frame.viewProj * vec4(s, 1.0);
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))
+            continue;
+        float sceneLinear = linearDepth(textureLod(sceneDepth, uv, 0.0).r);
+        float sampleLinear = clip.w;
+        float range = smoothstep(0.0, 1.0, radius / max(abs(pLinear - sceneLinear), 1e-3));
+        occlusion += step(sceneLinear, sampleLinear - 0.02) * range;
+    }
+    float ao = pow(clamp(1.0 - occlusion / float(count), 0.0, 1.0), pc.params.z);
+    imageStore(aoRaw, px, vec4(ao));
+}

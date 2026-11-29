@@ -1,12 +1,12 @@
 using System.Globalization;
-using Brutal.Numerics;
 using WinterLine;
 using WinterLine.Gfx;
 using WinterLine.Render;
 using WinterLine.Scene;
 
 const string Usage =
-    "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]";
+    "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
+    "                  [--pan METRES [--seconds S] [--fps N]]   (pan: writes out_0000.png... while the camera pans right)";
 
 CaptureOptions? capture;
 try
@@ -28,9 +28,11 @@ if (capture is null)
 }
 
 OrbitCamera camera;
+Quality quality;
 try
 {
     camera = OrbitCamera.Preset(capture.View);
+    quality = Quality.Parse(capture.Quality);
 }
 catch (ArgumentException e)
 {
@@ -45,38 +47,68 @@ var aspect = capture.Width / (float)capture.Height;
 var gpu = GpuContext.CreateHeadless();
 try
 {
-    using var target = new OffscreenTarget(gpu, capture.Width, capture.Height);
-    using var scene = new SceneTargets(gpu, capture.Width, capture.Height);
-    using var terrainPass = new TerrainPass(gpu, terrain);
-    using var present = new PresentPass(gpu, scene);
-    var viewProj = camera.ViewProj(aspect);
-    var eye = camera.Position(aspect);
+    using var renderer = new FrameRenderer(gpu, capture.Width, capture.Height, terrain, quality);
+    var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
 
-    // Frame order (later tasks slot in): opaque -> volumes -> particles -> TAA -> depth of field -> bloom -> grade.
-    void RenderFrame()
+    // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
+    renderer.ResetHistory();
+    var sums = new Dictionary<string, double>();
+    const int warmup = 8, timed = 24;
+    for (var i = 0; i < warmup + timed; i++)
     {
-        gpu.SubmitAndWait(commands =>
+        renderer.Render(camera, capture.TimeSeconds, i, post);
+        if (i < warmup)
+            continue;
+        foreach (var (name, ms) in renderer.LastTimings)
+            sums[name] = sums.GetValueOrDefault(name) + ms / timed;
+    }
+    var frameMs = sums.Values.Sum();
+
+    if (capture.PanMetres > 0f)
+    {
+        // A pan as a player would see it: TAA running at its real-time blend, the camera moving right at a steady
+        // speed. Frames are numbered from 0000 next to the given path.
+        var frames = Math.Max(2, (int)MathF.Round(capture.Seconds * capture.Fps));
+        var start = camera.Focus;
+        var right = camera.Right;
+        var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(capture.OutPath))!,
+            Path.GetFileNameWithoutExtension(capture.OutPath));
+        renderer.ResetHistory();
+        for (var i = 0; i < FrameRenderer.TaaJitterPhases; i++) // settle TAA before the first saved frame
+            renderer.Render(camera, capture.TimeSeconds, i, post);
+        for (var f = 0; f < frames; f++)
         {
-            scene.Begin(commands, new float4(0.55f, 0.6f, 0.68f, 1f));
-            terrainPass.Draw(commands, viewProj, eye);
-            scene.End(commands);
-        });
-        target.Render(new float4(0f, 0f, 0f, 1f), commands => present.Draw(commands, target.Extent));
+            camera.Focus = start + right * (capture.PanMetres * f / frames);
+            renderer.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post);
+            PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
+                renderer.Output.ReadRgba8());
+        }
+        Console.WriteLine(FormattableString.Invariant(
+            $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
+        camera.Focus = start;
+    }
+    else
+    {
+        // The capture: TAA accumulates jittered frames ending at the given time (a 60 fps run-up), averaging them
+        // evenly, so a single offscreen frame is anti-aliased and the same every run.
+        renderer.ResetHistory();
+        const int accumulate = FrameRenderer.TaaJitterPhases;
+        for (var i = 0; i < accumulate; i++)
+        {
+            var time = capture.TimeSeconds - (accumulate - 1 - i) / 60f;
+            renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
+        }
+        PngWriter.Save(capture.OutPath, capture.Width, capture.Height, renderer.Output.ReadRgba8());
     }
 
-    RenderFrame(); // warm-up
-    const int timedFrames = 20;
-    var clock = System.Diagnostics.Stopwatch.StartNew();
-    for (var i = 0; i < timedFrames; i++)
-        RenderFrame();
-    var frameMs = clock.Elapsed.TotalMilliseconds / timedFrames;
-
-    PngWriter.Save(capture.OutPath, target.Width, target.Height, target.ReadRgba8());
     var position = camera.Position(aspect);
+    var cascades = renderer.LastCascades!;
     Console.WriteLine(FormattableString.Invariant(
-        $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1})"));
+        $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1}); quality {quality.Name}"));
     Console.WriteLine(FormattableString.Invariant(
-        $"Terrain: {terrainPass.TriangleCount} triangles. Frame (submit and wait, no window): {frameMs:F2} ms = {1000.0 / frameMs:F0} fps"));
+        $"Shadow cascades ({quality.ShadowResolution} px): texel {string.Join(" / ", Enumerable.Range(0, cascades.Radius.Length).Select(c => $"{cascades.TexelSize(c) * 100f:F1}"))} cm; depth of field {(post.DofPixels > 0 ? $"{post.DofPixels:F0} px per relative depth" : "off")}"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"Ground: {renderer.Terrain.TriangleCount} triangles. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
 }
 catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
 {
@@ -97,7 +129,9 @@ if (gpu.ValidationErrorCount > 0)
     return 1;
 }
 
-Console.WriteLine($"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
+Console.WriteLine(capture.PanMetres > 0f
+    ? $"Wrote the pan frames next to {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})"
+    : $"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
 return 0;
 
 namespace WinterLine
@@ -108,8 +142,10 @@ namespace WinterLine
         public const int Seed = 1;
     }
 
-    /// <summary>What one offscreen capture should render.</summary>
-    public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality);
+    /// <summary>What one offscreen capture should render. With <see cref="PanMetres"/> above 0 it renders a
+    /// panning sequence of <see cref="Seconds"/> at <see cref="Fps"/> instead of one frame.</summary>
+    public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
+        float PanMetres = 0f, float Seconds = 5f, int Fps = 30);
 
     public static class Cli
     {
@@ -140,6 +176,9 @@ namespace WinterLine
                     case "--view": options = options with { View = value }; break;
                     case "--time": options = options with { TimeSeconds = Seconds(flag, value) }; break;
                     case "--quality": options = options with { Quality = value }; break;
+                    case "--pan": options = options with { PanMetres = NonNegative(flag, value) }; break;
+                    case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
+                    case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
@@ -150,14 +189,22 @@ namespace WinterLine
         }
 
         // 16384 is a sanity limit well above any capture we need, and keeps the byte count inside an int.
-        private static int Pixels(string flag, string value) =>
-            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is > 0 and <= 16384
+        private static int Pixels(string flag, string value) => WholePositive(flag, value, 16384);
+
+        private static int WholePositive(string flag, string value, int max) =>
+            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 && n <= max
                 ? n
-                : throw new ArgumentException($"{flag} must be a whole number from 1 to 16384, not '{value}'.");
+                : throw new ArgumentException($"{flag} must be a whole number from 1 to {max}, not '{value}'.");
 
         private static float Seconds(string flag, string value) =>
             float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) && float.IsFinite(t)
                 ? t
                 : throw new ArgumentException($"{flag} must be a number of seconds, not '{value}'.");
+
+        private static float NonNegative(string flag, string value) =>
+            Seconds(flag, value) is var v and >= 0f ? v : throw new ArgumentException($"{flag} must not be negative, not '{value}'.");
+
+        private static float Positive(string flag, string value) =>
+            Seconds(flag, value) is var v and > 0f ? v : throw new ArgumentException($"{flag} must be above 0, not '{value}'.");
     }
 }

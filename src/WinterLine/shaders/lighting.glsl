@@ -1,0 +1,227 @@
+// Shared lighting for every lit pass (include it; set 0 is FrameLighting).
+//
+//   Surface s = ...;                         // world-space normals, linear albedo
+//   vec3 colour = shade(s, worldPos);        // fragment shaders: sun + soft cascaded shadows + sky/bounce + SSAO
+//   vec3 colour = shadeWithAo(s, p, ao, n);  // any stage: give the ambient occlusion and a 0..1 noise yourself
+//   float lit = sunShadow(p, geomNormal, n); // sun visibility at a point (volumes can march with this)
+//
+// Later tasks: point lights (a flickering explosion light) go in frame.pointLights and are summed here; anything
+// that casts sun shadows (meshes, alpha-tested twigs, explosion volumes) draws into the same cascades in ShadowPass.
+#ifndef LIGHTING_GLSL
+#define LIGHTING_GLSL
+
+#define CASCADE_COUNT 4
+#define MAX_POINT_LIGHTS 8
+#define PI 3.14159265
+
+layout(set = 0, binding = 0) uniform FrameUniforms
+{
+    mat4 viewProj;            // jittered
+    mat4 viewProjNoJitter;
+    mat4 invViewProj;         // inverse of the jittered viewProj
+    mat4 invViewProjNoJitter;
+    mat4 prevViewProj;        // last frame, unjittered
+    mat4 cascade[CASCADE_COUNT];
+    vec4 cascadeInfo[CASCADE_COUNT]; // x texel (m), y depth range (m), z radius (m)
+    vec4 camera;              // xyz position, w time (s)
+    vec4 sunDirection;        // xyz toward the sun, w tan(penumbra half angle)
+    vec4 sunColour;           // rgb, w shadow map resolution
+    vec4 skyColour;           // rgb, w near plane (m)
+    vec4 groundColour;        // rgb bounce from the snow, w SSAO strength
+    vec4 screen;              // w, h, 1/w, 1/h
+    vec4 jitter;              // xy jitter (px), z frame index, w point light count
+    vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
+} frame;
+
+layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
+layout(set = 0, binding = 2) uniform sampler2DArray shadowMapRaw;
+layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
+
+struct Surface
+{
+    vec3 albedo;          // linear base colour
+    vec3 normal;          // world space, shading normal (with normal maps)
+    vec3 geometricNormal; // world space, the triangle's normal (shadow bias)
+    float roughness;      // perceptual, 0..1
+    float metallic;
+    float occlusion;      // material cavity and known sky occlusion; ambient only
+    float translucency;   // 0..1: snow-like light wrapping past the terminator
+};
+
+// Sun visibility found by the last shade() call (0 shadowed .. 1 lit), e.g. to gate sparkle.
+float lightingSunShadow = 1.0;
+
+// Interleaved gradient noise, moved each frame so TAA averages it away.
+float lightingNoise(vec2 pixel)
+{
+    pixel += float(int(frame.jitter.z) % 64) * vec2(47.0, 17.0);
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
+vec2 vogelDisk(int i, int count, float phi)
+{
+    float r = sqrt((float(i) + 0.5) / float(count));
+    float theta = float(i) * 2.39996323 + phi;
+    return r * vec2(cos(theta), sin(theta));
+}
+
+// Percentage-closer soft shadows in one cascade: blocker search, then a filter as wide as the penumbra.
+float cascadeShadow(int c, vec3 p, float noise)
+{
+    vec4 sc = frame.cascade[c] * vec4(p, 1.0);
+    vec2 uv = sc.xy * 0.5 + 0.5;
+    float zr = sc.z;
+    float texel = frame.cascadeInfo[c].x;
+    float range = frame.cascadeInfo[c].y;
+    float invRes = 1.0 / frame.sunColour.w;
+    float tanPenumbra = frame.sunDirection.w;
+    float phi = noise * 2.0 * PI;
+    float eps = 0.02 / range; // 2 cm
+
+    // Occluders up to ~15 m above the receiver can widen the penumbra.
+    float searchTexels = clamp(15.0 * tanPenumbra / texel, 2.0, 28.0);
+    float blockerSum = 0.0;
+    float blockers = 0.0;
+    for (int i = 0; i < 12; i++)
+    {
+        vec2 o = vogelDisk(i, 12, phi) * searchTexels * invRes;
+        float zb = textureLod(shadowMapRaw, vec3(uv + o, float(c)), 0.0).r;
+        if (zb > zr + eps)
+        {
+            blockerSum += zb;
+            blockers += 1.0;
+        }
+    }
+    if (blockers < 0.5)
+        return 1.0;
+
+    float distance = (blockerSum / blockers - zr) * range; // metres from occluder to receiver along the light
+    float radius = clamp(distance * tanPenumbra / texel + 1.0, 1.0, 32.0);
+    float lit = 0.0;
+    for (int i = 0; i < 20; i++)
+    {
+        vec2 o = vogelDisk(i, 20, phi + 1.7) * radius * invRes;
+        lit += texture(shadowMapCompare, vec4(uv + o, float(c), zr + eps * 0.25));
+    }
+    return lit / 20.0;
+}
+
+// Sun visibility at p. The first cascade whose square holds p is used; near its edge the next cascade is picked
+// with a dithered chance so the change of resolution never shows as a line.
+float sunShadow(vec3 p, vec3 geometricNormal, float noise)
+{
+    vec3 l = frame.sunDirection.xyz;
+    for (int c = 0; c < CASCADE_COUNT; c++)
+    {
+        float texel = frame.cascadeInfo[c].x;
+        // Normal offset: lift the lookup off the surface by about a texel so it does not shadow itself.
+        vec3 q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
+        vec4 sc = frame.cascade[c] * vec4(q, 1.0);
+        float edge = max(abs(sc.x), abs(sc.y));
+        if (edge < 0.96 && sc.z >= 0.0 && sc.z <= 1.0)
+        {
+            int use = c;
+            if (c + 1 < CASCADE_COUNT && smoothstep(0.82, 0.96, edge) > fract(noise * 7.31 + 0.13))
+            {
+                use = c + 1;
+                texel = frame.cascadeInfo[use].x;
+                q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
+            }
+            return cascadeShadow(use, q, noise);
+        }
+    }
+    return 1.0;
+}
+
+// GGX / Smith / Schlick, in the renderer's convention where diffuse is albedo * E * cos (no 1/pi).
+float distributionGgx(float nh, float a)
+{
+    float a2 = a * a;
+    float d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+
+float visibilitySmith(float nv, float nl, float a)
+{
+    float k = a * 0.5;
+    return 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k));
+}
+
+vec3 fresnelSchlick(vec3 f0, float vh)
+{
+    return f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+}
+
+// Karis' fit of the split-sum environment BRDF.
+vec3 environmentBrdf(vec3 f0, float roughness, float nv)
+{
+    const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+    const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+    vec4 r = roughness * c0 + c1;
+    float a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
+    return f0 * ab.x + ab.y;
+}
+
+vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
+{
+    vec3 n = normalize(s.normal);
+    vec3 v = normalize(frame.camera.xyz - p);
+    vec3 l = frame.sunDirection.xyz;
+    float nv = max(dot(n, v), 1e-3);
+    float roughness = clamp(s.roughness, 0.03, 1.0);
+    float a = roughness * roughness;
+    vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic);
+    vec3 diffuseColour = s.albedo * (1.0 - s.metallic);
+
+    // Sun.
+    float shadow = sunShadow(p, normalize(s.geometricNormal), noise);
+    lightingSunShadow = shadow;
+    float nlRaw = dot(n, l);
+    float nl = max(nlRaw, 0.0);
+    float wrap = s.translucency * 0.3;
+    float diffuse = max((nlRaw + wrap) / (1.0 + wrap), 0.0);
+    vec3 h = normalize(l + v);
+    float nh = max(dot(n, h), 0.0);
+    vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
+    vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
+    vec3 colour = (diffuseColour * (1.0 - f) * diffuse + specular * nl) * frame.sunColour.rgb * shadow;
+
+    // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
+    float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
+    vec3 irradiance = mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5);
+    colour += diffuseColour * irradiance * occlusion;
+    vec3 r = reflect(-v, n);
+    vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
+    float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
+    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion;
+
+    // Point lights (no shadows): inverse square with a smooth cut at the radius.
+    int lights = int(frame.jitter.w);
+    for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
+    {
+        vec4 lp = frame.pointLights[i * 2];
+        vec3 lc = frame.pointLights[i * 2 + 1].rgb;
+        vec3 d = lp.xyz - p;
+        float dist2 = dot(d, d);
+        vec3 pl = d * inversesqrt(max(dist2, 1e-4));
+        float window = clamp(1.0 - pow(dist2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
+        float atten = window * window / (dist2 + 1.0);
+        float pnl = max(dot(n, pl), 0.0);
+        vec3 ph = normalize(pl + v);
+        vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));
+        vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
+        colour += (diffuseColour * (1.0 - pf) + ps) * pnl * lc * atten;
+    }
+    return colour;
+}
+
+#ifdef STAGE_FRAGMENT
+vec3 shade(Surface s, vec3 worldPos)
+{
+    float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r;
+    return shadeWithAo(s, worldPos, ao, lightingNoise(gl_FragCoord.xy));
+}
+#endif
+
+#endif

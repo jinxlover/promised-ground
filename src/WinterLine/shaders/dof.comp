@@ -1,0 +1,61 @@
+#version 450
+
+// Depth of field (gather): circle of confusion from distance to the focus plane; each pixel averages a golden-angle
+// disc as wide as its own blur, taking a sample only where that sample's own blur reaches this pixel, and taking
+// samples behind an in-focus pixel only as far as this pixel's blur (so sharp ground does not take on halos).
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D colourIn;
+layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D colourOut;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x focus distance (m, along the view axis), y blur in px per unit of relative depth, z max blur px, w taps
+} pc;
+
+float viewDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
+
+float blurAt(float d)
+{
+    float z = viewDepth(d);
+    return min(pc.params.y * abs(z - pc.params.x) / z, pc.params.z);
+}
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+        return;
+    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    vec3 centre = textureLod(colourIn, uv, 0.0).rgb;
+    float centreDepth = texelFetch(sceneDepth, px, 0).r;
+    float coc = blurAt(centreDepth);
+    if (coc < 0.5)
+    {
+        imageStore(colourOut, px, vec4(centre, 1.0));
+        return;
+    }
+
+    int taps = int(pc.params.w);
+    float centreZ = viewDepth(centreDepth);
+    vec3 sum = centre;
+    float weight = 1.0;
+    float phi = lightingNoise(vec2(px)) * 6.2831853;
+    for (int i = 0; i < taps; i++)
+    {
+        vec2 o = vogelDisk(i, taps, phi) * coc;
+        float dist = length(o);
+        vec2 suv = uv + o * frame.screen.zw;
+        float sd = textureLod(sceneDepth, suv, 0.0).r;
+        float sampleCoc = blurAt(sd);
+        float w = clamp(sampleCoc - dist + 1.0, 0.0, 1.0);
+        if (viewDepth(sd) > centreZ)
+            w *= clamp(coc - dist + 1.0, 0.0, 1.0);
+        sum += textureLod(colourIn, suv, 0.0).rgb * w;
+        weight += w;
+    }
+    imageStore(colourOut, px, vec4(sum / weight, 1.0));
+}

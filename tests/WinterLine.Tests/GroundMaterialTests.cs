@@ -52,10 +52,12 @@ public class GroundMaterialTests
         Assert.Contains($"sampler2D textures[{TerrainPass.TextureCount}]", shader);
     }
 
-    [Fact]
-    public void Shader_hides_trench_surfaces_with_the_same_margin_as_the_mesh_code()
+    [Theory]
+    [InlineData("terrain.frag")]
+    [InlineData("shadow.frag")] // shadows and the depth prepass must cut away exactly what the colour pass cuts away
+    public void Shader_hides_trench_surfaces_with_the_same_margin_as_the_mesh_code(string file)
     {
-        var shader = File.ReadAllText(ProjectFile("src", "WinterLine", "shaders", "terrain.frag"));
+        var shader = File.ReadAllText(ProjectFile("src", "WinterLine", "shaders", file));
         Assert.Contains($"? {Scene.TrenchMesh.HideMargin.ToString(CultureInfo.InvariantCulture)} : {Scene.TrenchMesh.WallHideMargin.ToString(CultureInfo.InvariantCulture)};", shader);
         Assert.Contains($"topHalf + {Scene.TrenchMesh.LipSlack.ToString(CultureInfo.InvariantCulture)})", shader);
     }

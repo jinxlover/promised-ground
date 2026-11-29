@@ -1,0 +1,241 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using WinterLine.Gfx;
+
+namespace WinterLine.Render;
+
+/// <summary>Film-look settings for one frame.</summary>
+public sealed record PostSettings
+{
+    /// <summary>Weight of the new frame in the TAA blend (1 = no history; captures use 1/(n+1) then 1/16).</summary>
+    public float TaaBlend { get; init; } = 0.1f;
+    /// <summary>Drop the history (first frame, or after a cut).</summary>
+    public bool TaaReset { get; init; }
+    public float TaaClipGamma { get; init; } = 1.25f;
+    /// <summary>Focus distance in metres along the view axis (the orbit camera's focus).</summary>
+    public float FocusDistance { get; init; } = 100f;
+    /// <summary>Blur in output pixels per unit of relative depth from the focus; 0 = depth of field off.</summary>
+    public float DofPixels { get; init; }
+    public float DofMaxPixels { get; init; } = 24f;
+    public int DofTaps { get; init; } = 48;
+    public float Exposure { get; init; } = 0.68f;
+    public float BloomStrength { get; init; } = 0.05f;
+    public float Grain { get; init; } = 0.012f;
+    public float Vignette { get; init; } = 0.12f;
+    public float Saturation { get; init; } = 0.86f;
+    public float Contrast { get; init; } = 0.12f;
+    public float ShadowCool { get; init; } = 0.6f;
+    public float HighlightWarm { get; init; } = 0.2f;
+}
+
+/// <summary>
+/// Everything after the HDR scene: TAA -> depth of field -> bloom -> grade into the 8-bit output. Volumes and
+/// particles are drawn into the scene colour before <see cref="Record"/>, so they get all of it.
+/// Post images stay in General layout; scene colour and depth are read in their SceneTargets read layouts.
+/// </summary>
+public sealed unsafe class PostPass : IDisposable
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Push1 { public Vector4 Params; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Push2 { public Vector4 Params; public Vector4 Grade; }
+
+    private readonly GpuContext _gpu;
+    private readonly FrameLighting _frame;
+    private readonly GpuImage[] _history = new GpuImage[2];
+    private readonly GpuImage _dof;
+    private readonly GpuImage _bloom;
+    private readonly VkSampler _linear, _nearest;
+    private readonly DescriptorSets _taaSets, _dofSets, _bloomSets, _gradeSets;
+    private readonly VkPipelineLayout _computeLayout, _bloomLayout, _gradeLayout;
+    private readonly VkPipeline _taa, _dofPipeline, _bloomPipeline, _grade;
+    private int _current;
+
+    public int BloomMips { get; }
+
+    public PostPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
+    {
+        _gpu = gpu;
+        _frame = frame;
+        var device = gpu.Device;
+        int w = scene.Width, h = scene.Height;
+        var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
+        _history[0] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
+        _history[1] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
+        _dof = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
+        int bw = Math.Max(1, w / 2), bh = Math.Max(1, h / 2);
+        BloomMips = Math.Clamp((int)Math.Floor(Math.Log2(Math.Min(bw, bh))) - 2, 1, 6);
+        _bloom = new GpuImage(gpu, bw, bh, VkFormat.R16G16B16A16SFloat, usage, mips: BloomMips);
+
+        _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
+        _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest);
+        const VkImageLayout general = VkImageLayout.General;
+
+        // TAA: set i reads history[1 - i], writes history[i].
+        _taaSets = new DescriptorSets(gpu,
+        [
+            new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+            new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
+        ], 2);
+        // Depth of field: set i reads history[i].
+        _dofSets = new DescriptorSets(gpu,
+        [
+            new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+            new Binding(VkDescriptorType.StorageImage),
+        ], 2);
+        for (var i = 0; i < 2; i++)
+        {
+            _taaSets.WriteSampled(i, 0, scene.ColorView, _nearest, SceneTargets.ColorReadLayout);
+            _taaSets.WriteSampled(i, 1, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
+            _taaSets.WriteSampled(i, 2, _history[1 - i].View, _linear, general);
+            _taaSets.WriteStorage(i, 3, _history[i].View);
+            _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
+            _dofSets.WriteSampled(i, 1, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
+            _dofSets.WriteStorage(i, 2, _dof.View);
+        }
+
+        // Bloom: sets 0..2 = first downsample from history[0], history[1], dof; then one per further step.
+        var bloomSetCount = 3 + (BloomMips - 1) * 2;
+        _bloomSets = new DescriptorSets(gpu,
+            [new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage)], bloomSetCount);
+        var sources = new[] { _history[0], _history[1], _dof };
+        for (var s = 0; s < 3; s++)
+        {
+            _bloomSets.WriteSampled(s, 0, sources[s].View, _linear, general);
+            _bloomSets.WriteStorage(s, 1, _bloom.MipViews[0]);
+        }
+        for (var m = 1; m < BloomMips; m++)
+        {
+            var down = 3 + (m - 1);
+            _bloomSets.WriteSampled(down, 0, _bloom.MipViews[m - 1], _linear, general);
+            _bloomSets.WriteStorage(down, 1, _bloom.MipViews[m]);
+            var up = 3 + (BloomMips - 1) + (m - 1); // source mip m -> target mip m - 1
+            _bloomSets.WriteSampled(up, 0, _bloom.MipViews[m], _linear, general);
+            _bloomSets.WriteStorage(up, 1, _bloom.MipViews[m - 1]);
+        }
+
+        // Grade: sets 0..2 read history[0], history[1], dof.
+        _gradeSets = new DescriptorSets(gpu,
+            [new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler)], 3);
+        for (var s = 0; s < 3; s++)
+        {
+            _gradeSets.WriteSampled(s, 0, sources[s].View, _nearest, general);
+            _gradeSets.WriteSampled(s, 1, _bloom.MipViews[0], _linear, general);
+        }
+
+        var push1 = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push1>() };
+        _computeLayout = device.CreatePipelineLayout([frame.Layout, _taaSets.Layout], [push1], null);
+        _taa = Pipelines.CreateCompute(gpu, _computeLayout, "taa.comp");
+        _dofLayout = device.CreatePipelineLayout([frame.Layout, _dofSets.Layout], [push1], null);
+        _dofPipeline = Pipelines.CreateCompute(gpu, _dofLayout, "dof.comp");
+        _bloomLayout = device.CreatePipelineLayout([_bloomSets.Layout], [push1], null);
+        _bloomPipeline = Pipelines.CreateCompute(gpu, _bloomLayout, "bloom.comp");
+        _gradeLayout = device.CreatePipelineLayout([frame.Layout, _gradeSets.Layout],
+            [new VkPushConstantRange { StageFlags = VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push2>() }],
+            null);
+        _grade = Pipelines.CreateGraphics(gpu, _gradeLayout, "present.vert", "grade.frag", null,
+            OffscreenTarget.Format, VkFormat.Undefined, VkCullModeFlags.None);
+    }
+
+    private readonly VkPipelineLayout _dofLayout;
+
+    private void Prepare(CommandBuffer commands)
+    {
+        foreach (var image in new[] { _history[0], _history[1], _dof, _bloom })
+            if (image.Layout != VkImageLayout.General)
+                image.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
+                    VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit,
+                    VkAccessFlags.None, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+    }
+
+    /// <summary>
+    /// Records TAA, depth of field and bloom (after SceneTargets.End), then the grade into <paramref name="output"/>.
+    /// </summary>
+    public void Record(CommandBuffer commands, OffscreenTarget output, PostSettings settings)
+    {
+        Prepare(commands);
+        _current ^= 1;
+        var cur = _current;
+        // Last frame's reads (grade, bloom, DoF) finish before this frame overwrites the images.
+        Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+            VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
+
+        int gx = (_history[0].Width + 7) / 8, gy = (_history[0].Height + 7) / 8;
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _taa);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _computeLayout, 0, [_frame.Set, _taaSets[cur]], []);
+        commands.PushConstants(_computeLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+            new Push1 { Params = new Vector4(settings.TaaReset ? 1f : settings.TaaBlend, settings.TaaReset ? 1f : 0f, settings.TaaClipGamma, 0f) });
+        commands.Dispatch(gx, gy, 1);
+        Sync.ComputeToRead(commands);
+
+        var source = cur; // 0, 1 = history; 2 = dof
+        if (settings.DofPixels > 0f)
+        {
+            commands.BindPipeline(VkPipelineBindPoint.Compute, _dofPipeline);
+            commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _dofLayout, 0, [_frame.Set, _dofSets[cur]], []);
+            commands.PushConstants(_dofLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+                new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels, settings.DofMaxPixels, settings.DofTaps) });
+            commands.Dispatch(gx, gy, 1);
+            Sync.ComputeToRead(commands);
+            source = 2;
+        }
+
+        // Bloom chain.
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _bloomPipeline);
+        BloomStep(commands, source, 0f, new Vector2(1f / _history[0].Width, 1f / _history[0].Height), 0);
+        for (var m = 1; m < BloomMips; m++)
+            BloomStep(commands, 3 + (m - 1), 1f, MipTexel(m - 1), m);
+        for (var m = BloomMips - 1; m >= 1; m--)
+            BloomStep(commands, 3 + (BloomMips - 1) + (m - 1), 2f, MipTexel(m), m - 1);
+
+        output.Record(commands, new Brutal.Numerics.float4(0f, 0f, 0f, 1f), c =>
+        {
+            c.BindPipeline(VkPipelineBindPoint.Graphics, _grade);
+            c.SetViewport(0, [new VkViewport { Width = output.Width, Height = output.Height, MaxDepth = 1f }]);
+            c.SetScissor(0, [new VkRect2D(output.Extent)]);
+            c.BindDescriptorSets(VkPipelineBindPoint.Graphics, _gradeLayout, 0, [_frame.Set, _gradeSets[source]], []);
+            c.PushConstants(_gradeLayout, VkShaderStageFlags.FragmentBit, ByteSize.Zero, new Push2
+            {
+                Params = new Vector4(settings.Exposure, settings.BloomStrength / BloomMips, settings.Grain, settings.Vignette),
+                Grade = new Vector4(settings.Saturation, settings.Contrast, settings.ShadowCool, settings.HighlightWarm),
+            });
+            c.Draw(3, 1, 0, 0);
+        });
+    }
+
+    private Vector2 MipTexel(int mip) =>
+        new(1f / Math.Max(1, _bloom.Width >> mip), 1f / Math.Max(1, _bloom.Height >> mip));
+
+    private void BloomStep(CommandBuffer commands, int set, float mode, Vector2 sourceTexel, int targetMip)
+    {
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _bloomLayout, 0, [_bloomSets[set]], []);
+        commands.PushConstants(_bloomLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+            new Push1 { Params = new Vector4(mode, sourceTexel.X, sourceTexel.Y, 0f) });
+        int w = Math.Max(1, _bloom.Width >> targetMip), h = Math.Max(1, _bloom.Height >> targetMip);
+        commands.Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+        Sync.ComputeToRead(commands);
+    }
+
+    public void Dispose()
+    {
+        var device = _gpu.Device;
+        foreach (var p in new[] { _taa, _dofPipeline, _bloomPipeline, _grade })
+            device.DestroyPipeline(p, null);
+        foreach (var l in new[] { _computeLayout, _dofLayout, _bloomLayout, _gradeLayout })
+            device.DestroyPipelineLayout(l, null);
+        _taaSets.Dispose();
+        _dofSets.Dispose();
+        _bloomSets.Dispose();
+        _gradeSets.Dispose();
+        device.DestroySampler(_linear, null);
+        device.DestroySampler(_nearest, null);
+        _history[0].Dispose();
+        _history[1].Dispose();
+        _dof.Dispose();
+        _bloom.Dispose();
+    }
+}

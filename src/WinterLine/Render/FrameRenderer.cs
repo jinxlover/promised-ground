@@ -1,0 +1,196 @@
+using System.Numerics;
+using Brutal.Numerics;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using WinterLine.Gfx;
+using WinterLine.Scene;
+
+namespace WinterLine.Render;
+
+/// <summary>Render quality presets (the sheets say which one they used).</summary>
+public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps)
+{
+    public static Quality Parse(string name) => name switch
+    {
+        "normal" => new Quality("normal", 2048, 12, 48),
+        "high" => new Quality("high", 4096, 16, 64),
+        _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal or high.", nameof(name)),
+    };
+}
+
+/// <summary>What later passes (volumes, particles) get when they draw into the HDR scene.</summary>
+public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades);
+
+/// <summary>
+/// One frame, one submit: sun shadow cascades -> depth prepass -> SSAO -> opaque shading -> (volumes, particles via
+/// <see cref="AfterOpaque"/>) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
+/// </summary>
+public sealed class FrameRenderer : IDisposable
+{
+    public const int TaaJitterPhases = 16;
+
+    private readonly GpuContext _gpu;
+    private readonly FrameLighting _frame;
+    private readonly ShadowPass _shadow;
+    private readonly SsaoPass _ssao;
+    private readonly PostPass _post;
+    private readonly GpuTimer _timer;
+    private Matrix4x4? _previousViewProj;
+
+    public OffscreenTarget Output { get; }
+    public SceneTargets Scene { get; }
+    public TerrainPass Terrain { get; }
+    public Quality Quality { get; }
+    public SunLight Sun { get; set; } = SunLight.LookTest;
+    /// <summary>Opaque things that cast sun shadows and write the depth prepass (terrain; later meshes and twigs).</summary>
+    public List<IDepthCaster> Casters { get; } = [];
+    /// <summary>
+    /// Insertion point for volumes then particles: called inside the scene scope after opaque shading, with depth
+    /// attached read-only (test with GreaterOrEqual, no writes) and set 0 (FrameLighting) available.
+    /// </summary>
+    public List<Action<CommandBuffer, FrameInfo>> AfterOpaque { get; } = [];
+    public FrameLighting Lighting => _frame;
+    public CascadeSet? LastCascades { get; private set; }
+    public (string Name, double Ms)[] LastTimings { get; private set; } = [];
+
+    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality)
+    {
+        _gpu = gpu;
+        Quality = quality;
+        Output = new OffscreenTarget(gpu, width, height);
+        Scene = new SceneTargets(gpu, width, height);
+        _frame = new FrameLighting(gpu);
+        _shadow = new ShadowPass(gpu, quality.ShadowResolution);
+        _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
+        _frame.Bind(_shadow.Map, _ssao.Output);
+        Terrain = new TerrainPass(gpu, _frame, terrain);
+        _post = new PostPass(gpu, _frame, Scene);
+        _timer = new GpuTimer(gpu);
+        Casters.Add(Terrain);
+    }
+
+    /// <summary>Film settings that follow the camera: depth of field off at wide, visible at extreme zoom.</summary>
+    public static PostSettings SettingsFor(OrbitCamera camera, float aspect, int outputHeight, int dofTaps)
+    {
+        var strength = Math.Clamp((30f - camera.ViewWidthMetres) / 18f, 0f, 1f);
+        var scale = outputHeight / 1080f;
+        return new PostSettings
+        {
+            FocusDistance = Vector3.Distance(camera.Position(aspect), camera.Focus),
+            DofPixels = strength * 60f * scale,
+            DofMaxPixels = 20f * scale,
+            DofTaps = dofTaps,
+        };
+    }
+
+    /// <summary>The next frame starts TAA from scratch (a cut, or the first frame of a capture).</summary>
+    public void ResetHistory() => _previousViewProj = null;
+
+    public static Vector2 Jitter(int frameIndex)
+    {
+        var i = frameIndex % TaaJitterPhases + 1;
+        return new Vector2(Halton(i, 2) - 0.5f, Halton(i, 3) - 0.5f);
+    }
+
+    private static float Halton(int index, int b)
+    {
+        float f = 1f, r = 0f;
+        for (var i = index; i > 0; i /= b)
+        {
+            f /= b;
+            r += f * (i % b);
+        }
+        return r;
+    }
+
+    public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post)
+    {
+        var width = Output.Width;
+        var height = Output.Height;
+        var aspect = width / (float)height;
+        var viewProj = camera.ViewProj(aspect);
+        var jitter = Jitter(frameIndex);
+        var jitterMatrix = Matrix4x4.Identity;
+        jitterMatrix.M41 = 2f * jitter.X / width;
+        jitterMatrix.M42 = 2f * jitter.Y / height;
+        var jittered = viewProj * jitterMatrix;
+        var reset = _previousViewProj is null;
+        var previous = _previousViewProj ?? viewProj;
+        _previousViewProj = viewProj;
+
+        var cascades = ShadowCascades.FitDetailed(camera, aspect, Sun, ShadowPass.CascadeCount, Quality.ShadowResolution);
+        LastCascades = cascades;
+        var eye = camera.Position(aspect);
+        Matrix4x4.Invert(jittered, out var inverse);
+        Matrix4x4.Invert(viewProj, out var inverseNoJitter);
+
+        var constants = new FrameConstants
+        {
+            ViewProj = jittered,
+            ViewProjNoJitter = viewProj,
+            InvViewProj = inverse,
+            InvViewProjNoJitter = inverseNoJitter,
+            PrevViewProj = previous,
+            Camera = new Vector4(eye, time),
+            // Penumbra half angle ~1.1 degrees: wider than the sun's disc, as winter haze softens shadow edges.
+            SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.02f),
+            SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
+            SkyColour = new Vector4(Sun.SkyColour, OrbitCamera.NearPlane),
+            GroundColour = new Vector4(GroundBounce(Sun), 1f),
+            Screen = new Vector4(width, height, 1f / width, 1f / height),
+            Jitter = new Vector4(jitter, frameIndex, 0f),
+        };
+        for (var c = 0; c < ShadowPass.CascadeCount; c++)
+        {
+            constants.Cascades[c] = cascades.ViewProj[c];
+            constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
+        }
+        _frame.Update(constants);
+
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades);
+        var settings = reset ? post with { TaaReset = true } : post;
+        _gpu.SubmitAndWait(commands =>
+        {
+            _timer.Begin(commands);
+            _shadow.Record(commands, cascades, Casters);
+            _timer.Mark(commands, "shadows");
+
+            Scene.BeginDepthPrepass(commands);
+            foreach (var caster in Casters)
+                caster.DrawDepth(commands, jittered, DepthPassKind.Prepass);
+            Scene.EndDepthPrepass(commands);
+            _timer.Mark(commands, "prepass");
+
+            _ssao.Record(commands, enabled: true);
+            _timer.Mark(commands, "ssao");
+
+            Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
+            Terrain.Draw(commands, jittered);
+            _timer.Mark(commands, "opaque");
+            foreach (var pass in AfterOpaque)
+                pass(commands, info);
+            Scene.End(commands);
+            _timer.Mark(commands, "volumes+particles");
+
+            _post.Record(commands, Output, settings);
+            _timer.Mark(commands, "post (TAA, DoF, bloom, grade)");
+        });
+        LastTimings = _timer.Read();
+    }
+
+    /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>
+    public static Vector3 GroundBounce(SunLight sun) =>
+        (sun.Colour * MathF.Max(sun.Direction.Y, 0f) + sun.SkyColour) * 0.55f;
+
+    public void Dispose()
+    {
+        _timer.Dispose();
+        _post.Dispose();
+        Terrain.Dispose();
+        _ssao.Dispose();
+        _shadow.Dispose();
+        _frame.Dispose();
+        Scene.Dispose();
+        Output.Dispose();
+    }
+}
