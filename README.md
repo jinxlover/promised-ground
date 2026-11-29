@@ -45,9 +45,12 @@ report.
 Models, textures and explosions are all made by scripts (no downloaded game assets).
 
 - **Explosions** (`assets\volumes\*.wlvol`, large, so not kept in git): `python tools/blender/build_volumes.py --no-preview`
-  (about 2 minutes; needs Blender 4.2 at `E:\Blender\4.2\blender.exe`).
+  (about 2 minutes). It needs both a system Python 3 on PATH (the `python` command runs this script, which then drives
+  Blender) and Blender 4.2 at `E:\Blender\4.2\blender.exe`.
 - **Models** (`assets\models\*.glb`): the `tools\blender\build_*.py` scripts (trees, obstacles, trench kit, tank,
-  soldiers), run with Blender; see the top of each script.
+  soldiers), run with Blender; see the top of each script. The soldiers also need the CC0 Blender Studio Human Base
+  Meshes bundle v1.4.1 unpacked on E: at `E:\WinterLine-data\downloads\human-base\unpacked\` (the body comes from it;
+  it is not in git). Without it `build_soldier.py` cannot run; the soldier models already in `assets\models` still work.
 - **Textures**: CC0 photos from Poly Haven plus noise textures from `tools\blender\build_textures.py`. Credits:
   `assets\CREDITS.md`.
 
