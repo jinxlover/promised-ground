@@ -41,10 +41,12 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     Volume V = vols.v[i];
     vec3 u = (V.worldToUnit * vec4(p, 1.0)).xyz;
     vec2 raw = volumeRaw(i, u, 0.0);
-    float edge = volumeEdgeFade(i, u, true);
-    float d = raw.x * edge;
-    if (d < 0.004)
+    if (raw.x < 0.004)
         return 0.0;
+    float edge = volumeEdgeFade(i, u, true);
+    if (raw.x * edge < 0.004)
+        return 0.0;
+    float d = raw.x; // the edge fade is applied in volumeShapeDensity
 
     float age = V.params.y;
     float kind = V.look.x;
@@ -54,11 +56,11 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
 
     // Sprays: thin isolated structures (little material at a coarse mip compared with here). Their bead chains are
     // filled from a smoother mip so they read as streaks, and they are lighter, browner dirt.
-    float coarse = volumeRaw(i, u, 2.3).x * edge;
+    float coarse = volumeRaw(i, u, 2.3).x;
     float iso = (1.0 - smoothstep(0.10, 0.45, coarse / max(d, 0.05))) * (1.0 - smoothstep(1.2, 2.4, age));
     if (kind < 0.5 && iso > 0.01)
     {
-        float mid = volumeRaw(i, u, 1.4).x * edge;
+        float mid = volumeRaw(i, u, 1.4).x;
         d = mix(d, max(d, mid * 1.9), iso);
     }
     // Early material thrown well out from the fireball is dirt spray too.
@@ -78,13 +80,8 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         vec4 n2 = textureLod(detailNoise, np * 3.7 + 0.31, 0.0);
         detail = mix(detail, detail * 0.7 + n2.a * 0.3, near);
     }
-    float erode = (kind < 0.5 ? 0.5 : 0.42) + (kind < 0.5 ? 0.4 : 0.2) * smoothstep(1.0, 3.2, age);
-    // Near a box face the edge fade also eats in through the noise, so the cut is lumpy rather than a soft wall.
-    float x = min(erode * (1.0 - detail) + 0.6 * (1.0 - edge), 0.95);
-    float dn = clamp((d - x) / max(1.0 - x, 0.05), 0.0, 1.0);
-    // Softer falloff toward the outside of each lump.
-    dn = pow(dn, 1.35);
-    dn = volumeFadeDensity(dn, V.frames.w);
+    // Same shaping as the light pass (volume_common.glsl), so shadows come only from smoke that is drawn.
+    float dn = volumeShapeDensity(i, d, edge, detail);
     if (dn < 0.002)
         return 0.0;
 

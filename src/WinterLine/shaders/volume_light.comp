@@ -21,7 +21,8 @@ float lightDensity(int i, vec3 u, float lod)
     vec2 raw = volumeRaw(i, u, lod);
     if (raw.x < 0.003)
         return 0.0;
-    float d =volumeFadeDensity(raw.x * volumeEdgeFade(i, u, false), vols.v[i].frames.w);
+    // The march's shaping with the detail noise at its mean, so only smoke that is drawn casts a shadow.
+    float d = volumeShapeDensity(i, raw.x, volumeEdgeFade(i, u, false), 0.5);
     return d * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
 }
 

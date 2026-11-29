@@ -67,18 +67,34 @@ float volumeEdgeFade(int i, vec3 u, bool fine)
     return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
 }
 
-// Glow of a temperature: 0 below 900 K, 1 from 3100 K (VolumeAsset.Glow matches).
-float volumeGlow(float kelvin)
-{
-    // The baked fire peaks near 3100 K, so that is treated as white-hot.
-    return kelvin <= 0.0 ? 0.0 : pow(clamp((kelvin - 900.0) / 2200.0, 0.0, 1.0), 1.4);
-}
-
 // Fade-out: edges eat in and the rest thins, reaching nothing at fade 0.
 float volumeFadeDensity(float d, float fade)
 {
     float e = 0.55 * (1.0 - fade);
     return clamp((d - e) / max(1.0 - e, 1e-3), 0.0, 1.0) * fade;
+}
+
+// The density the march draws AND the light pass shadows with (material units, 0..1), so smoke that is never drawn
+// casts no shadow: raw density d, the edge fade, and the detail noise (0..1; the light pass passes 0.5, about its
+// mean, since its 0.35 m cells cannot hold the noise). Edge fade both scales the density and raises the erosion
+// threshold, so toward the edge lumps are eaten through the noise rather than thinned into a soft wall. Then a
+// softer falloff and the fade-out.
+float volumeShapeDensity(int i, float d, float edge, float detail)
+{
+    float age = vols.v[i].params.y;
+    bool blast = vols.v[i].look.x < 0.5;
+    float erode = (blast ? 0.5 : 0.42) + (blast ? 0.4 : 0.2) * smoothstep(1.0, 3.2, age);
+    float x = min(erode * (1.0 - detail) + 0.6 * (1.0 - edge), 0.95);
+    float dn = clamp((d * edge - x) / max(1.0 - x, 0.05), 0.0, 1.0);
+    dn = pow(dn, 1.35);
+    return volumeFadeDensity(dn, vols.v[i].frames.w);
+}
+
+// Glow of a temperature: 0 below 900 K, 1 from 3100 K (VolumeAsset.Glow matches).
+float volumeGlow(float kelvin)
+{
+    // The baked fire peaks near 3100 K, so that is treated as white-hot.
+    return kelvin <= 0.0 ? 0.0 : pow(clamp((kelvin - 900.0) / 2200.0, 0.0, 1.0), 1.4);
 }
 
 // Old smoke thins (so the late cloud is never a solid rock) ; fresh hot gas is thin too.

@@ -68,11 +68,16 @@ public sealed unsafe class SceneTargets : IDisposable
             VolumeDepth.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
                 VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
         else
-            Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.TransferBit,
-                VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit, VkAccessFlags.TransferWriteBit);
+            // Last frame's readers (TAA, depth of field: compute; particles: fragment) and the composite's writes.
+            Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit,
+                VkPipelineStageFlags.TransferBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit,
+                VkAccessFlags.TransferWriteBit);
         var clear = new VkClearColorValue { Float32 = new float4(0f, 0f, 0f, 0f) };
         commands.ClearColorImage(VolumeDepth.Image, VkImageLayout.General, &clear, [VolumeDepth.FullRange]);
-        Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit,
+        // The clear is visible to whoever comes next: the volume composite (compute write), or - when no volume is
+        // active and the composite does not run - TAA and depth of field (compute) and particles (fragment) reading it.
+        Sync.Memory(commands, VkPipelineStageFlags.TransferBit,
+            VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit,
             VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
     }
 
