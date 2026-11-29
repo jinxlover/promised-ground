@@ -150,26 +150,32 @@ public sealed unsafe class VolumeAsset : IDisposable
             for (var start = 0; start < seq.FrameCount; start += perChunk)
             {
                 var count = Math.Min(perChunk, seq.FrameCount - start);
-                var dst = new Span<byte>((void*)stagingInfo.PMappedData, (int)(frameBytes * count));
                 var levelOffset = new long[MipCount];
                 for (var l = 1; l < MipCount; l++)
                     levelOffset[l] = levelOffset[l - 1] + levelBytes[l - 1] * count;
-                for (var f = 0; f < count; f++)
+                // Mips are built in ordinary memory and then copied into the staging buffer: reading the previous level
+                // back from the mapped (write-combined) staging memory took ~25 s at start-up. Frames are independent,
+                // so they are built in parallel; the bytes are the same as before.
+                var basePtr = (byte*)stagingInfo.PMappedData;
+                var chunkStart = start;
+                Parallel.For(0, count, f =>
                 {
-                    var src = seq.Frame(start + f);
-                    var level0 = dst.Slice((int)(levelOffset[0] + f * levelBytes[0]), (int)levelBytes[0]);
+                    var src = seq.Frame(chunkStart + f);
+                    var levels = new byte[MipCount][];
+                    levels[0] = new byte[levelBytes[0]];
                     if (Burns)
-                        src.CopyTo(level0);
+                        src.CopyTo(levels[0]);
                     else
                         for (var v = 0; v < seq.VoxelCount; v++)
-                            level0[v] = src[v * 2];
+                            levels[0][v] = src[v * 2];
                     for (var l = 1; l < MipCount; l++)
                     {
-                        var above = dst.Slice((int)(levelOffset[l - 1] + f * levelBytes[l - 1]), (int)levelBytes[l - 1]);
-                        var here = dst.Slice((int)(levelOffset[l] + f * levelBytes[l]), (int)levelBytes[l]);
-                        Halve(above, here, DimX >> (l - 1), DimY >> (l - 1), DimZ >> (l - 1), texel);
+                        levels[l] = new byte[levelBytes[l]];
+                        Halve(levels[l - 1], levels[l], DimX >> (l - 1), DimY >> (l - 1), DimZ >> (l - 1), texel);
                     }
-                }
+                    for (var l = 0; l < MipCount; l++)
+                        levels[l].AsSpan().CopyTo(new Span<byte>(basePtr + levelOffset[l] + f * levelBytes[l], (int)levelBytes[l]));
+                });
                 Check(_gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, new ByteSize((nuint)(frameBytes * count))), "staging flush");
                 var isFirst = first;
                 first = false;
