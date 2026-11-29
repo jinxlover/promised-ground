@@ -34,11 +34,11 @@ pauses drawing.
 ## Speed (RTX 3060, 1920x1080, normal)
 
 Measured with `WinterLine.exe --bench` while other programs (Wallpaper Engine and browsers) were using the graphics
-card at about 35-40%. Average whole-frame rates: 56-78 fps with the camera still in the three views (wide is the
-slowest), about 49 fps while panning, about 45 fps with eight big explosions at once (44 while panning). The slowest
-1% of frames are slower: about 17-21 ms (48-60 fps) in the still views and up to 36 ms (28 fps) with eight
-explosions. Low quality averages 61-132 fps in all of those (slowest 1%: 10-22 ms). Full tables are in the task 10
-report.
+card at about 35-40%. Average whole-frame rates: 54-76 fps with the camera still in the three views (wide is the
+slowest), about 47 fps while panning, about 44 fps with eight big explosions at once (43 while panning). The slowest
+1% of frames are slower: about 17-23 ms (44-57 fps) in the still views and up to 37 ms (27 fps) with eight
+explosions. Low quality averages 60-127 fps in all of those (slowest 1%: 11-23 ms). Full tables are in the task 10
+and final fix reports.
 
 ## Rebuilding the assets
 
