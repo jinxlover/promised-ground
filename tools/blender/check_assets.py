@@ -3,8 +3,9 @@
 Run: python tools/blender/check_assets.py            (exit 1 if any asset fails)
      python tools/blender/check_assets.py --selftest (proves each check catches a broken file)
 
-Fails on: triangle budget (trees 60k / LOD1 20k, bushes 8k / 3k, everything else 3k), loose (unused) vertices,
-non-unit scale or any node transform other than identity, missing or non-unit normals, missing or non-finite UVs,
+Fails on: triangle budget (trees 60k / LOD1 20k, bushes 8k / 3k, the tank 80k / 20k, soldiers 30k / 8k,
+everything else 3k), loose (unused) vertices, non-unit scale or any node transform other than identity (named parts
+of a model in PARTS may be translated to their pivot, never rotated or scaled; they must sit under LOD0), missing or non-unit normals, missing or non-finite UVs,
 a primitive that is not indexed triangles, node names other than LOD0/LOD1, materials outside the game's
 library (or without their three texture maps), and a library that differs from MeshPass.MaterialLibrary.
 Runs with any Python 3 (no Blender needed).
@@ -30,7 +31,20 @@ COMPONENT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 512
 COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
+# Models whose LOD0 is split into named, separately movable parts (child nodes of LOD0, each with a mesh).
+PARTS = {"tank": ("Hull", "Turret", "Gun", "TrackL", "TrackR")}
+
+
+def library_name(material):
+    """A material may carry a variant after a dot (cloth.jacket): same textures, own tint (common.library_name)."""
+    return material.split(".", 1)[0] if material else material
+
+
 def budget(name, lod):
+    if name == "tank":
+        return 80000 if lod == "LOD0" else 20000
+    if name.startswith("soldier_"):
+        return 30000 if lod == "LOD0" else 8000
     if name.startswith("tree_"):
         return 60000 if lod == "LOD0" else 20000
     if name.startswith("bush_") and name != "bush_grass":
@@ -91,10 +105,29 @@ def check_model(name, js, binary, lib):
     problems = []
     tris = {}
     nodes = js.get("nodes", [])
-    for node in nodes:
+    parts = PARTS.get(name, ())
+    parent = {}
+    for i, node in enumerate(nodes):
+        for c in node.get("children", []):
+            parent[c] = i
+
+    def lod_of(i):
+        """The LOD node a node belongs to (itself or an ancestor), or None."""
+        seen = set()
+        while i is not None and i not in seen:
+            seen.add(i)
+            if nodes[i].get("name") in ("LOD0", "LOD1"):
+                return nodes[i].get("name")
+            i = parent.get(i)
+        return None
+
+    for i, node in enumerate(nodes):
         nn = node.get("name", "")
-        if "mesh" in node and nn not in ("LOD0", "LOD1"):
+        is_part = nn in parts
+        if "mesh" in node and nn not in ("LOD0", "LOD1") and not is_part:
             problems.append(f"mesh node '{nn}' is not named LOD0 or LOD1")
+        if is_part and lod_of(i) != "LOD0":
+            problems.append(f"part '{nn}' is not under LOD0")
         if "matrix" in node and [round(v, 6) for v in node["matrix"]] != [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]:
             problems.append(f"node '{nn}' has a transform matrix (apply transforms)")
         scale = node.get("scale", [1, 1, 1])
@@ -103,19 +136,25 @@ def check_model(name, js, binary, lib):
         rot = node.get("rotation", [0, 0, 0, 1])
         if any(abs(a - b) > 1e-5 for a, b in zip(rot, [0, 0, 0, 1])):
             problems.append(f"node '{nn}' has a rotation {rot} (apply transforms)")
+        if not is_part and any(abs(t) > 1e-5 for t in node.get("translation", [0, 0, 0])):
+            problems.append(f"node '{nn}' has a translation (only named parts may)")
     if not any(n.get("name") == "LOD0" for n in nodes):
         problems.append("no LOD0 node")
-    lod_names = [n.get("name") for n in nodes if "mesh" in n]
+    lod_names = [n.get("name") for n in nodes if n.get("name") in ("LOD0", "LOD1")]
     for dup in sorted({x for x in lod_names if lod_names.count(x) > 1}):
         problems.append(f"{lod_names.count(dup)} mesh nodes are named {dup}")
+    present = [n.get("name") for n in nodes]
+    for part in parts:
+        if present.count(part) != 1:
+            problems.append(f"part '{part}' appears {present.count(part)} times (needs exactly one)")
     if name.startswith("tree_") and "LOD1" not in lod_names:
         problems.append("a tree needs a LOD1")
 
     materials = js.get("materials", [])
-    for node in nodes:
+    for n_i, node in enumerate(nodes):
         if "mesh" not in node:
             continue
-        lod = node.get("name", "?")
+        lod = lod_of(n_i) or node.get("name", "?")
         count = 0
         for p_i, prim in enumerate(js["meshes"][node["mesh"]]["primitives"]):
             where = f"{lod} primitive {p_i}"
@@ -153,7 +192,7 @@ def check_model(name, js, binary, lib):
                     problems.append(f"{where} has non-finite UVs")
             mat = prim.get("material")
             mname = materials[mat]["name"] if mat is not None and mat < len(materials) else None
-            if mname not in lib:
+            if library_name(mname) not in lib:
                 problems.append(f"{where} material {mname!r} is not in the library {lib}")
         tris[lod] = tris.get(lod, 0) + count
     for lod, count in tris.items():
@@ -269,6 +308,43 @@ def selftest():
         broken("wrong node name", bad_name, expect="not named LOD0"),
         broken("duplicate LOD node", dup_lod, expect="mesh nodes are named LOD0"),
         broken("tree without LOD1", lambda j, b: None, name="tree_probe", expect="needs a LOD1"),
+    ]
+    # Named parts (the tank): each must exist once, sit under LOD0 and carry only a translation.
+    tjs, tbin = read_glb(open(os.path.join(MODELS, "tank.glb"), "rb").read())
+    _, tprobs = check_model("tank", tjs, tbin, lib)
+    assert not tprobs, f"the clean tank should pass: {tprobs}"
+
+    def tank_broken(label, mutate, expect):
+        j = copy.deepcopy(tjs)
+        mutate(j)
+        _, probs = check_model("tank", j, tbin, lib)
+        ok = any(expect in p for p in probs)
+        print(f"{'caught' if ok else 'MISSED'}: {label} -> {probs[:1]}")
+        return ok
+
+    def node(j, name):
+        return next(n for n in j["nodes"] if n.get("name") == name)
+
+    def rename_gun(j):
+        node(j, "Gun")["name"] = "Barrel"
+
+    def rotate_turret(j):
+        node(j, "Turret")["rotation"] = [0, 0.3826834, 0, 0.9238795]
+
+    def detach_hull(j):
+        lod = node(j, "LOD0")
+        hull = j["nodes"].index(node(j, "Hull"))
+        lod["children"] = [c for c in lod["children"] if c != hull]
+        j["scenes"][0]["nodes"].append(hull)
+
+    def move_lod(j):
+        node(j, "LOD0")["translation"] = [0, 1, 0]
+
+    results += [
+        tank_broken("missing tank part", rename_gun, "part 'Gun' appears 0 times"),
+        tank_broken("rotated part", rotate_turret, "node 'Turret' has a rotation"),
+        tank_broken("part outside LOD0", detach_hull, "part 'Hull' is not under LOD0"),
+        tank_broken("translated LOD node", move_lod, "node 'LOD0' has a translation"),
     ]
     # Over budget: the same clean crate against a 100-triangle budget.
     global budget

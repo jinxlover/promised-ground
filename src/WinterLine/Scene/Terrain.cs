@@ -46,6 +46,7 @@ public sealed class Terrain
     private readonly Vector2 _pitCentre;
     private readonly SegmentIndex[] _cutIndex;
     private readonly SegmentIndex _rutIndex;
+    private readonly Vector2[] _rutPath;
     private readonly List<(Vector2 Centre, float Radius)> _craters = [];
 
     // Along the furrows, as seen in screenshot 1 (rows run from upper left to lower right on screen).
@@ -64,6 +65,13 @@ public sealed class Terrain
 
     /// <summary>Shell craters dug so far (centre on the ground plane, radius in metres).</summary>
     public IReadOnlyList<(Vector2 Centre, float Radius)> Craters => _craters;
+
+    /// <summary>Centre line of the tank's track ruts (every 0.5 m), from where it came onto the field to where it
+    /// stopped; the ruts are <see cref="RutGauge"/> apart, one each side of this line.</summary>
+    public IReadOnlyList<Vector2> RutPath => _rutPath;
+
+    /// <summary>Track centre to track centre of the look test's tank (tools/blender/build_tank.py GAUGE).</summary>
+    public const float RutGauge = 2.6f;
 
     /// <summary>Centre of the round machine-gun pit at the end of the spur.</summary>
     public Vector2 PitCentre => _pitCentre;
@@ -97,9 +105,10 @@ public sealed class Terrain
 
         _cutIndex = [new SegmentIndex([_trenches[0]]), new SegmentIndex([_trenches[1]])];
 
-        // One vehicle's ruts across the field: two lines 2.6 m apart.
-        var rutPath = Resample(CatmullRom([new(-44f, 40f), new(-34f, 12f), new(-25f, -10f), new(-19f, -40f)], 0.5f), 0.5f);
-        _rutIndex = new SegmentIndex([Offset(rutPath, 1.3f), Offset(rutPath, -1.3f)]);
+        // The tank's ruts across the field: two lines a track gauge apart, from the bottom-left edge of the patch to
+        // where it stands in the upper left of the wide view (screenshot 1), swinging past the old craters.
+        _rutPath = Resample(CatmullRom([new(-47f, 33f), new(-36.5f, 13f), new(-27.5f, -2f), new(-23.6f, -10.2f), new(-19.9f, -12.1f), new(-15.5f, -14.35f)], 0.5f), 0.5f);
+        _rutIndex = new SegmentIndex([Offset(_rutPath, RutGauge / 2f), Offset(_rutPath, -RutGauge / 2f)]);
     }
 
     public static Terrain Generate(int seed)

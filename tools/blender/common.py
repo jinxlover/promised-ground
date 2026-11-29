@@ -27,7 +27,12 @@ PREVIEWS = os.path.join(WORK, "previews")
 
 # Materials the game knows (assets/textures/<name>/Diffuse.png|jpg, nor_gl, arm). Keep in step with
 # MeshPass.MaterialLibrary in src/WinterLine/Render/MeshPass.cs; check_assets.py compares them.
-MATERIALS = ("bark", "twig_card", "planks", "burlap", "metal", "snow", "earth")
+MATERIALS = ("bark", "twig_card", "planks", "burlap", "metal", "snow", "earth", "paint", "cloth", "skin", "leather")
+
+
+def library_name(name):
+    """A material may carry a variant after a dot (cloth.jacket, cloth.vest): same textures, its own tint."""
+    return name.split(".", 1)[0]
 
 
 def script_args():
@@ -46,7 +51,7 @@ def reset_scene():
 def material(name, colour=(1.0, 1.0, 1.0, 1.0), roughness=1.0, metallic=0.0):
     """A named material; the exporter writes its name and factors, the game maps the name to textures and
     multiplies them by the factors (white / 1 = the texture as is). Alpha testing follows the name (*_card)."""
-    if name not in MATERIALS:
+    if library_name(name) not in MATERIALS:
         raise ValueError(f"unknown material {name}; add it to MATERIALS and MeshPass")
     mat = bpy.data.materials.get(name)
     if mat is None:
@@ -306,6 +311,51 @@ def export_glb(objects, path, max_tris, lod1_max=None):
         export_lights=False,
         export_extras=False,
     )
+    return path
+
+
+def triangulate_ngons(obj):
+    """Splits faces with more than four corners (caps, bevel corners) so the exporter can compute tangents."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons)
+        bm.to_mesh(obj.data)
+    bm.free()
+
+
+def export_parts_glb(lod0, parts, path, max_tris):
+    """Exports a model split into named parts under an empty LOD0 (e.g. the tank's Hull / Turret / Gun / TrackL /
+    TrackR). Parts may sit at a pivot (translation only), never rotated or scaled; all parts together must stay
+    within `max_tris`."""
+    if lod0.name != "LOD0" or lod0.type != "EMPTY":
+        raise ValueError(f"{path}: the root must be an empty named LOD0")
+    total = 0
+    for obj in parts:
+        if obj.type != "MESH":
+            raise ValueError(f"{path}: part {obj.name} is not a mesh")
+        if any(abs(a) > 1e-6 for a in obj.rotation_euler) or any(abs(s - 1) > 1e-6 for s in obj.scale):
+            raise ValueError(f"{path}: part {obj.name} is rotated or scaled; only a pivot translation is allowed")
+        tris = triangle_count(obj)
+        total += tris
+        print(f"  {os.path.basename(path)} {obj.name}: {tris} triangles, materials {[m.name for m in obj.data.materials]}")
+    if total > max_tris:
+        raise ValueError(f"{path}: {total} triangles, budget {max_tris}")
+    print(f"  {os.path.basename(path)} total: {total} triangles")
+    for obj in parts:
+        triangulate_ngons(obj)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in [lod0] + list(parts):
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = lod0
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
+        export_normals=True, export_texcoords=True, export_tangents=True, export_materials="EXPORT",
+        export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+        export_animations=False, export_skins=False, export_morph=False, export_cameras=False, export_lights=False,
+        export_extras=False)
     return path
 
 

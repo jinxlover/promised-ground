@@ -20,9 +20,17 @@ namespace WinterLine.Render;
 public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
 {
     /// <summary>Material names the Blender scripts may use (tools/blender/common.py MATERIALS, checked by tests).</summary>
-    public static readonly string[] MaterialLibrary = ["bark", "twig_card", "planks", "burlap", "metal", "snow", "earth"];
+    public static readonly string[] MaterialLibrary = ["bark", "twig_card", "planks", "burlap", "metal", "snow", "earth", "paint", "cloth", "skin", "leather"];
     /// <summary>Which materials get the settling-snow layer in mesh.frag.</summary>
-    public static readonly HashSet<string> SnowLayer = ["bark", "planks", "burlap", "metal", "earth"];
+    public static readonly HashSet<string> SnowLayer = ["bark", "planks", "burlap", "metal", "earth", "paint", "cloth", "leather"];
+
+    /// <summary>The library entry of a model material: a name may carry a variant after a dot ("cloth.jacket",
+    /// "cloth.vest"), which shares the textures and keeps its own tint.</summary>
+    public static string LibraryName(string material)
+    {
+        var dot = material.IndexOf('.');
+        return dot < 0 ? material : material[..dot];
+    }
     private static readonly Dictionary<string, string> Folders = new()
     {
         ["planks"] = "weathered_brown_planks",
@@ -240,12 +248,12 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 foreach (var part in lod.Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))
                 {
                     var material = model.Materials[part.Material];
-                    var library = Array.IndexOf(MaterialLibrary, material.Name);
+                    var library = Array.IndexOf(MaterialLibrary, LibraryName(material.Name));
                     if (library < 0)
                         throw new AssetException(model.Path,
                             $"material '{material.Name}' is not in the material library ({string.Join(", ", MaterialLibrary)})");
-                    var flags = (SnowLayer.Contains(material.Name) ? 1f : 0f) + (material.DoubleSided ? 2f : 0f) +
-                        (material.Name == "snow" ? 4f : 0f);
+                    var flags = (SnowLayer.Contains(LibraryName(material.Name)) ? 1f : 0f) + (material.DoubleSided ? 2f : 0f) +
+                        (LibraryName(material.Name) == "snow" ? 4f : 0f);
                     var push = new Push
                     {
                         Material = new Vector4(material.AlphaTested ? material.AlphaCutoff : 0f, flags, material.Roughness, material.Metallic),

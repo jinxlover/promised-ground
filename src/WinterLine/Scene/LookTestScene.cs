@@ -274,6 +274,70 @@ public sealed class LookTestScene
                 placements.Add(new Placement(name, OnGround(p, R(0f, MathF.Tau), R(0.6f, 1.1f), 0.05f)));
             }
 
+        // The tank, stopped on its own ruts in the upper left of the wide view (screenshot 1), tracks bedded in the
+        // snow, with snow and earth pushed out beside the ruts. Placed after the scenery (with its own random numbers,
+        // so the scenery layout stays as it was) and small things under its footprint are cleared away.
+        var unitRng = new Random(seed * 4241 + 9);
+        float U(float a, float b) => a + (float)unitRng.NextDouble() * (b - a);
+        var (tankCentre, tankHeading) = LookTestUnits.TankStop(terrain);
+        var tankYaw = Grounding.YawToward(tankHeading);
+        bool UnderTank(Vector2 p, float margin)
+        {
+            var d = p - tankCentre;
+            var along = Vector2.Dot(d, tankHeading);
+            var across = Vector2.Dot(d, new Vector2(tankHeading.Y, -tankHeading.X));
+            return MathF.Abs(along) < 3.9f + margin && MathF.Abs(across) < 1.75f + margin;
+        }
+        placements.RemoveAll(p => UnderTank(new Vector2(p.Transform.M41, p.Transform.M43), p.Model == "tank_trap" ? 1.4f : 0.6f));
+        placements.Add(new Placement("tank", Grounding.Place(terrain.Height, tankCentre, tankYaw,
+            Grounding.TankContacts, followSlope: true, Grounding.TankSink)));
+        occupied.Add((tankCentre, 4.2f));
+        var ruts = terrain.RutPath;
+        for (var k = ruts.Count - 4; k > ruts.Count - 60 && k > 2; k -= 2)
+        {
+            var along = Vector2.Normalize(ruts[k + 1] - ruts[k - 1]);
+            var across = new Vector2(along.Y, -along.X);
+            foreach (var sideSign in new[] { -1f, 1f })
+            {
+                if (unitRng.NextDouble() < 0.45)
+                    continue;
+                var p = ruts[k] + across * sideSign * (Terrain.RutGauge / 2f + U(0.38f, 0.6f)) + along * U(-0.3f, 0.3f);
+                if (UnderTank(p, 0.3f) || Clearance(p) < 2f)
+                    continue;
+                placements.Add(new Placement(SnowClumps[unitRng.Next(SnowClumps.Length)], OnGround(p, U(0f, MathF.Tau), U(0.32f, 0.55f), 0.05f)));
+            }
+        }
+
+        // The squads last. They keep clear of anything big (trees, bushes, sandbags, poles, traps, wire, the tank, each
+        // other); small loose things (snow clumps, debris, grass tufts) under a soldier are cleared away instead.
+        var contacts = SoldierContacts.Default;
+        var blocking = new List<(Vector2 P, float R)>();
+        foreach (var pl in placements)
+        {
+            var name = pl.Model;
+            var at = new Vector2(pl.Transform.M41, pl.Transform.M43);
+            float? r = Trees.Contains(name) ? 0.9f : Bushes.Contains(name) ? 0.6f : Sandbags.Contains(name) ? 0.35f
+                : name switch { "power_pole" => 0.6f, "tank_trap" => 1.0f, "tank" => 4.2f, _ => null };
+            if (name == "wire_coil")
+            {
+                var end = Vector3.Transform(new Vector3(WireCoilLength, 0f, 0f), pl.Transform);
+                at = (at + new Vector2(end.X, end.Z)) / 2f;
+                r = 1.7f;
+            }
+            if (r is { } radius)
+                blocking.Add((at, radius));
+        }
+        bool Open(Vector2 p, float r) => blocking.All(b => Vector2.Distance(b.P, p) >= b.R + r);
+        foreach (var spot in LookTestUnits.Squads(terrain, contacts, Open, seed))
+        {
+            var radius = spot.Pose == "prone" ? 1.2f : 0.6f;
+            placements.RemoveAll(pl => (SnowClumps.Contains(pl.Model) || Debris.Contains(pl.Model) || pl.Model == "bush_grass")
+                && Vector2.Distance(new Vector2(pl.Transform.M41, pl.Transform.M43), spot.Position) < radius + 0.5f);
+            placements.Add(new Placement(spot.Model, Grounding.Place(terrain.Height, spot.Position, spot.Yaw,
+                contacts.Poses[spot.Pose], followSlope: true, Grounding.SoldierSink)));
+            blocking.Add((spot.Position, radius));
+        }
+
         return new LookTestScene(placements, wires);
     }
 

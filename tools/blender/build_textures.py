@@ -213,10 +213,131 @@ def metal():
     return col
 
 
+def paint():
+    """Painted armour steel (task 6, the tank and the rifle): a bright neutral paint the material tint colours,
+    faint mottling and brush/spray streaks, orange-peel, and small chips through to dark primer and bare steel,
+    with a few scratches. 2048 px, tile 1.0 m (0.5 mm per pixel, so chips hold up at the closest zoom)."""
+    n = 2048
+    broad = spectral(n, 41, beta=3.2)
+    mid = spectral(n, 42, beta=2.2)
+    fine = spectral(n, 43, beta=1.1)
+    streak = spectral(n, 44, beta=2.2, ax=1.0, ay=0.08)
+    f1, f2 = worley(n, 900, 45)
+    edge = f2 - f1
+    # Chips: irregular flakes where cell noise and a clustering field agree (clustered, not evenly sprinkled).
+    cluster = smoothstep(0.55, 0.8, spectral(n, 46, beta=2.6))
+    chip_shape = smoothstep(0.009, 0.003, f1 + (mid - 0.5) * 0.012 + (fine - 0.5) * 0.006)
+    chips = np.clip(chip_shape * (0.25 + cluster), 0, 1) * smoothstep(0.6, 0.85, fine * 0.4 + cluster * 0.8)
+    bare = chips * smoothstep(0.5, 0.75, fine)  # the deepest chips show steel, the rest primer
+    # Scratches: thin bright lines from a stretched noise's zero crossings, sparse.
+    s1 = spectral(n, 47, beta=2.0, ax=0.12, ay=1.0)
+    s2 = spectral(n, 48, beta=2.0, ax=1.0, ay=0.15)
+    scratch = np.maximum(smoothstep(0.995, 1.0, 1 - np.abs(2 * s1 - 1)) * smoothstep(0.6, 0.75, broad),
+                         smoothstep(0.996, 1.0, 1 - np.abs(2 * s2 - 1)) * smoothstep(0.55, 0.7, mid))
+    peel = blur(spectral(n, 49, beta=0.6), 1)
+    h = np.clip(0.7 - 0.25 * chips - 0.08 * scratch + 0.02 * (peel - 0.5) + 0.02 * (mid - 0.5), 0, 1)
+
+    paint_col = np.array([0.80, 0.80, 0.78])
+    primer = np.array([0.22, 0.2, 0.18])
+    steel = np.array([0.36, 0.36, 0.37])
+    tone = 0.92 + 0.1 * (broad[..., None] - 0.5) + 0.06 * (mid[..., None] - 0.5) + 0.05 * (streak[..., None] - 0.5)
+    col = np.broadcast_to(paint_col, (n, n, 3)) * tone
+    col = mix(col, np.broadcast_to(primer, (n, n, 3)), np.clip(chips * 0.9, 0, 1))
+    col = mix(col, np.broadcast_to(steel, (n, n, 3)), np.clip(bare + scratch * 0.7, 0, 1))
+    ao = np.clip(cavity(h, 2, 3.0), 0, 1)
+    rough = np.clip(0.62 + 0.08 * (fine - 0.5) - 0.25 * bare - 0.15 * scratch + 0.06 * (streak - 0.5), 0, 1)
+    metal_mask = np.clip(bare * 0.9 + scratch * 0.8, 0, 1)
+    save("paint", "Diffuse", col)
+    save("paint", "nor_gl", normal_map(h, 3.0))
+    save("paint", "arm", np.stack([ao, rough, metal_mask], axis=-1))
+    return col[::2, ::2]
+
+
+def cloth():
+    """Uniform cloth (task 6): ripstop weave (a heavier thread grid every ~6 mm over a fine plain weave) with a soft
+    three-tone blotch pattern in brightness only, so the material tint gives each faction its colour and the cloth
+    still reads as patterned up close. Faded, a little worn. 1024 px, tile 0.5 m."""
+    n = SIZE
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float64) / n
+    fine_threads = 256  # 2 mm pitch: visible at the closest zoom as texture, mips average it out further away
+    X = xs * fine_threads + (spectral(n, 51, beta=2.5) - 0.5) * 0.6
+    Y = ys * fine_threads + (spectral(n, 52, beta=2.5) - 0.5) * 0.6
+    weave = 0.5 + 0.25 * np.cos(2 * np.pi * X) * np.cos(np.pi * (np.floor(Y) % 2)) + 0.25 * np.cos(2 * np.pi * Y)
+    rip = 80  # 6.25 mm ripstop grid
+    gx = np.abs(((xs * rip) % 1.0) - 0.5)
+    gy = np.abs(((ys * rip) % 1.0) - 0.5)
+    grid = np.maximum(smoothstep(0.43, 0.49, gx), smoothstep(0.43, 0.49, gy))
+    # Blotches: two thresholded noise fields, soft edged; brightness 0.82 / 1.0 / 1.14.
+    a = spectral(n, 53, beta=3.0, low=3.0)
+    b = spectral(n, 54, beta=3.0, low=3.0)
+    dark = smoothstep(0.6, 0.66, a)
+    light = smoothstep(0.62, 0.68, b) * (1 - dark)
+    wear = spectral(n, 55, beta=2.4)
+    fibres = spectral(n, 56, beta=1.0)
+    h = np.clip(0.5 + 0.18 * (weave - 0.5) + 0.22 * grid + 0.08 * (fibres - 0.5), 0, 1)
+    base = 0.86 * (1.0 - 0.16 * dark + 0.13 * light) * (0.94 + 0.08 * weave + 0.05 * grid)
+    base = base * (0.95 + 0.1 * (wear - 0.5)) * (0.97 + 0.06 * fibres)
+    col = np.stack([base, base * 0.995, base * 0.985], axis=-1)
+    ao = np.clip(cavity(h, 1, 2.0), 0, 1)
+    rough = np.clip(0.9 + 0.05 * (fibres - 0.5), 0, 1)
+    save("cloth", "Diffuse", col)
+    save("cloth", "nor_gl", normal_map(h, 2.5))
+    save("cloth", "arm", np.stack([ao, rough, np.zeros_like(h)], axis=-1))
+    return col
+
+
+def skin():
+    """Weathered skin for the face (task 6): fine pores, blotchy redness, a little stubble darkening. 512 px, tile
+    0.15 m. The tint stays white; the colour is in the texture."""
+    n = 512
+    pores_f1, _ = worley(n, 2200, 61)
+    pores = smoothstep(0.004, 0.0, pores_f1)
+    red = spectral(n, 62, beta=2.6)
+    mott = spectral(n, 63, beta=1.8)
+    h = np.clip(0.6 - 0.25 * pores + 0.05 * (mott - 0.5), 0, 1)
+    base = np.array([0.56, 0.44, 0.37])
+    redder = np.array([0.58, 0.40, 0.34])
+    col = mix(np.broadcast_to(base, (n, n, 3)), np.broadcast_to(redder, (n, n, 3)), smoothstep(0.45, 0.8, red) * 0.4)
+    col = col * (0.93 + 0.1 * mott[..., None]) * (1 - 0.12 * pores[..., None])
+    ao = np.clip(cavity(h, 1, 2.0), 0, 1)
+    rough = np.clip(0.55 + 0.15 * pores + 0.1 * (mott - 0.5), 0, 1)
+    save("skin", "Diffuse", col)
+    save("skin", "nor_gl", normal_map(h, 1.5))
+    save("skin", "arm", np.stack([ao, rough, np.zeros_like(h)], axis=-1))
+    return np.repeat(np.repeat(col, 2, 0), 2, 1)
+
+
+def leather():
+    """Boots, gloves, straps and rubber parts (task 6): pebbled grain and creases, scuffs, in a bright neutral the
+    tint darkens. 1024 px, tile 0.3 m."""
+    n = SIZE
+    f1, f2 = worley(n, 2600, 71)
+    grain = smoothstep(0.0, 0.012, f2 - f1)
+    crease = 1 - np.abs(2 * spectral(n, 72, beta=2.2, ax=1.0, ay=4.0) - 1)
+    crease = smoothstep(0.93, 0.99, crease)
+    scuff = smoothstep(0.62, 0.8, spectral(n, 73, beta=2.0)) * smoothstep(0.4, 0.7, spectral(n, 74, beta=1.2))
+    mott = spectral(n, 75, beta=2.8)
+    h = np.clip(0.55 + 0.12 * grain - 0.25 * crease - 0.05 * scuff, 0, 1)
+    v = 0.72 * (0.9 + 0.12 * mott) * (0.92 + 0.1 * grain) * (1 - 0.3 * crease) * (1 + 0.35 * scuff)
+    col = np.stack([v, v * 0.97, v * 0.93], axis=-1)
+    ao = np.clip(cavity(h, 2, 3.0), 0, 1)
+    rough = np.clip(0.62 + 0.15 * scuff + 0.1 * crease - 0.06 * grain, 0, 1)
+    save("leather", "Diffuse", col)
+    save("leather", "nor_gl", normal_map(h, 3.0))
+    save("leather", "arm", np.stack([ao, rough, np.zeros_like(h)], axis=-1))
+    return col
+
+
+BUILDERS = {"bark": bark, "burlap": burlap, "metal": metal, "paint": paint, "cloth": cloth, "skin": skin,
+            "leather": leather}
+
+
 if __name__ == "__main__":
     import bpy
     common.reset_scene()
-    previews = [bark(), burlap(), metal()]
+    args = common.script_args()
+    only = args[args.index("--only") + 1].split(",") if "--only" in args else list(BUILDERS)
+    previews = [BUILDERS[name]() for name in only]
     # A side-by-side preview (each tiled 2 x 2 to show the seams are gone) for looking at.
     tiles = [np.concatenate([np.concatenate([p, p], 1)] * 2, 0) for p in previews]
     sheet = np.concatenate(tiles, axis=1)[::2, ::2]
@@ -224,7 +345,8 @@ if __name__ == "__main__":
     h, w = sheet.shape[:2]
     img = bpy.data.images.new("textures_preview", w, h)
     img.pixels.foreach_set(np.concatenate([sheet, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
-    img.filepath_raw = os.path.join(common.PREVIEWS, "textures_tiled.png")
+    img.filepath_raw = os.path.join(common.PREVIEWS, "textures_tiled.png" if len(only) == len(BUILDERS) or only == ["bark", "burlap", "metal"]
+                                    else "textures_tiled_" + "_".join(only) + ".png")
     img.file_format = "PNG"
     img.save()
     print("preview", img.filepath_raw)

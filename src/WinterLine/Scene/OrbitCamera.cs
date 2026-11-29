@@ -22,6 +22,15 @@ public sealed class OrbitCamera
 
     private float _pitchDeg = 40f;
     private float _viewWidth = 40f;
+    private readonly float _minWidth = MinViewWidth;
+
+    /// <summary>Closest zoom for this camera: the player's limit (<see cref="MinViewWidth"/>) unless an inspection
+    /// view (for judging detail in captures) allows closer. Set it before <see cref="ViewWidthMetres"/>.</summary>
+    public float MinWidth
+    {
+        get => _minWidth;
+        init => _minWidth = Math.Clamp(value, 2f, MinViewWidth);
+    }
 
     /// <summary>The point on the ground the camera looks at; it is the centre of the screen.</summary>
     public Vector3 Focus { get; set; }
@@ -35,11 +44,11 @@ public sealed class OrbitCamera
         set => _pitchDeg = Math.Clamp(value, MinPitch, MaxPitch);
     }
 
-    /// <summary>Horizontal span of the view at the focus distance, clamped to [12, 150] metres.</summary>
+    /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, 150] metres.</summary>
     public float ViewWidthMetres
     {
         get => _viewWidth;
-        set => _viewWidth = Math.Clamp(value, MinViewWidth, MaxViewWidth);
+        set => _viewWidth = Math.Clamp(value, _minWidth, MaxViewWidth);
     }
 
     /// <summary>
@@ -128,7 +137,7 @@ public sealed class OrbitCamera
         ];
     }
 
-    /// <summary>The three look-test views: wide, medium and extreme.</summary>
+    /// <summary>The look-test views: wide, medium and extreme, plus the treeline and soldier inspection views.</summary>
     public static OrbitCamera Preset(string view) => view switch
     {
         "wide" => new OrbitCamera { Focus = new Vector3(0f, 0f, 0f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 70f },
@@ -136,7 +145,9 @@ public sealed class OrbitCamera
         "extreme" => new OrbitCamera { Focus = new Vector3(10f, 0f, -3f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 12f },
         // Review check: closest zoom at the lowest pitch inside the tree line (the camera sits among the crowns).
         "treeline" => new OrbitCamera { Focus = new Vector3(22f, 0f, 2f), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = MinViewWidth },
-        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium, extreme or treeline.", nameof(view)),
+        // Inspection view (closer than a player can zoom) for judging the soldiers and the tank up close.
+        "soldier" => new OrbitCamera { MinWidth = 4f, Focus = new Vector3(-16.6f, 0f, -18.5f), YawDeg = 0f, PitchDeg = 42f, ViewWidthMetres = 6.6f },
+        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium, extreme, treeline or soldier.", nameof(view)),
     };
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;

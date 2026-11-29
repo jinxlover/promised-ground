@@ -27,7 +27,7 @@ public class LookTestSceneTests
         foreach (var name in Scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct())
         {
             var model = GlbLoader.Load(ModelPath(name));
-            Assert.All(model.Lods.SelectMany(l => l.Parts), p => Assert.Contains(model.Materials[p.Material].Name, MeshPass.MaterialLibrary));
+            Assert.All(model.Lods.SelectMany(l => l.Parts), p => Assert.Contains(MeshPass.LibraryName(model.Materials[p.Material].Name), MeshPass.MaterialLibrary));
         }
     }
 
@@ -78,7 +78,8 @@ public class LookTestSceneTests
     [Fact]
     public void Placements_sit_on_the_ground()
     {
-        foreach (var p in Scene.Placements)
+        // The tank and the soldiers rest on their contact points instead (UnitsTests checks them more strictly).
+        foreach (var p in Scene.Placements.Where(p => p.Model != "tank" && !p.Model.StartsWith("soldier_", StringComparison.Ordinal)))
         {
             var t = p.Transform.Translation;
             var ground = Terrain.GroundHeight(t.X, t.Z);

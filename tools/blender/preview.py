@@ -9,7 +9,7 @@ from mathutils import Vector
 
 import common
 
-SNOWY = {"bark", "planks", "burlap", "metal", "earth"}
+SNOWY = {"bark", "planks", "burlap", "metal", "earth", "paint", "cloth", "leather"}
 FOLDERS = {"planks": "weathered_brown_planks", "snow": "snow_02", "earth": "brown_mud_leaves_01"}
 
 
@@ -25,6 +25,8 @@ def texture_path(name, kind):
 def setup_material(mat):
     name = mat.name.split(".")[0]
     nt = mat.node_tree
+    old = nt.nodes.get("Principled BSDF")
+    tint = tuple(old.inputs["Base Color"].default_value) if old else (1, 1, 1, 1)
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -61,19 +63,58 @@ def setup_material(mat):
         nt.links.new(ao.outputs[0], comb.inputs[i])
     nt.links.new(comb.outputs[0], base.inputs[7])
     colour_out = base.outputs[2]
+    # The material's tint (glTF base colour factor), as the game multiplies it.
+    tinted = nt.nodes.new("ShaderNodeMix")
+    tinted.data_type = "RGBA"
+    tinted.blend_type = "MULTIPLY"
+    tinted.inputs[0].default_value = 1.0
+    nt.links.new(colour_out, tinted.inputs[6])
+    tinted.inputs[7].default_value = tint
+    colour_out = tinted.outputs[2]
+    # Dirt / mud from vertex colour g.
+    dirt = nt.nodes.new("ShaderNodeMix")
+    dirt.data_type = "RGBA"
+    dm = nt.nodes.new("ShaderNodeMath")
+    dm.operation = "MULTIPLY"
+    dm.inputs[1].default_value = 0.8
+    nt.links.new(sep.outputs[1], dm.inputs[0])
+    nt.links.new(dm.outputs[0], dirt.inputs[0])
+    nt.links.new(colour_out, dirt.inputs[6])
+    dirt.inputs[7].default_value = (0.075, 0.055, 0.04, 1.0)
+    colour_out = dirt.outputs[2]
 
     if name in SNOWY:
+        # As mesh.frag: cover = smoothstep(0.45, 0.6, up + (breakup - 0.5) * 0.6 + (r - 1) * 0.7).
         geo = nt.nodes.new("ShaderNodeNewGeometry")
         sepn = nt.nodes.new("ShaderNodeSeparateXYZ")
         nt.links.new(geo.outputs["Normal"], sepn.inputs[0])
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 7.0
+        nt.links.new(geo.outputs["Position"], noise.inputs["Vector"])
+        nb = nt.nodes.new("ShaderNodeMath")
+        nb.operation = "MULTIPLY_ADD"
+        nb.inputs[1].default_value = 0.6
+        nb.inputs[2].default_value = -0.3
+        nt.links.new(noise.outputs["Fac"], nb.inputs[0])
+        rb = nt.nodes.new("ShaderNodeMath")
+        rb.operation = "MULTIPLY_ADD"
+        rb.inputs[1].default_value = 0.7
+        rb.inputs[2].default_value = -0.7
+        nt.links.new(sep.outputs[0], rb.inputs[0])
+        s1 = nt.nodes.new("ShaderNodeMath")
+        s1.operation = "ADD"
+        nt.links.new(sepn.outputs[2], s1.inputs[0])
+        nt.links.new(nb.outputs[0], s1.inputs[1])
+        s2 = nt.nodes.new("ShaderNodeMath")
+        s2.operation = "ADD"
+        nt.links.new(s1.outputs[0], s2.inputs[0])
+        nt.links.new(rb.outputs[0], s2.inputs[1])
         ramp = nt.nodes.new("ShaderNodeMapRange")
-        ramp.inputs[1].default_value = 0.35
-        ramp.inputs[2].default_value = 0.75
-        nt.links.new(sepn.outputs[2], ramp.inputs[0])
-        amt = nt.nodes.new("ShaderNodeMath")
-        amt.operation = "MULTIPLY"
-        nt.links.new(ramp.outputs[0], amt.inputs[0])
-        nt.links.new(sep.outputs[0], amt.inputs[1])
+        ramp.interpolation_type = "SMOOTHSTEP"
+        ramp.inputs[1].default_value = 0.45
+        ramp.inputs[2].default_value = 0.6
+        nt.links.new(s2.outputs[0], ramp.inputs[0])
+        amt = ramp
         snow = nt.nodes.new("ShaderNodeMix")
         snow.data_type = "RGBA"
         nt.links.new(amt.outputs[0], snow.inputs[0])
@@ -88,18 +129,35 @@ def setup_material(mat):
 
 
 def render(objects, path, view="three_quarter", size=900, samples=24, focus=None, distance=None, pitch=40.0,
-           yaw=-30.0, ortho_scale=None):
+           yaw=-30.0, ortho_scale=None, device="CPU", width=None, lens=50, sun_yaw=135.0, sun_pitch=18.0,
+           setup=True):
     """Renders the objects on a snow plane under a low warm sun (like the game's look test)."""
     scene = bpy.context.scene
-    for mat in {m for o in objects for m in o.data.materials}:
-        setup_material(mat)
+    if setup:
+        for mat in {m for o in objects if o.type == "MESH" for m in o.data.materials}:
+            if not mat.get("preview_ready"):
+                setup_material(mat)
+                mat["preview_ready"] = True
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
+    if device == "GPU":
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA"):
+            try:
+                prefs.compute_device_type = kind
+                prefs.get_devices()
+                if any(d.type == kind for d in prefs.devices):
+                    for d in prefs.devices:
+                        d.use = d.type == kind
+                    scene.cycles.device = "GPU"
+                    break
+            except TypeError:
+                continue
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 4
     scene.cycles.transparent_max_bounces = 96
-    scene.render.resolution_x = size
+    scene.render.resolution_x = width or size
     scene.render.resolution_y = size
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
@@ -117,10 +175,11 @@ def render(objects, path, view="three_quarter", size=900, samples=24, focus=None
     sun_data.angle = math.radians(2.0)
     sun = bpy.data.objects.new("sun", sun_data)
     scene.collection.objects.link(sun)
-    sun.rotation_euler = (math.radians(90 - 18), 0, math.radians(135))
+    sun.rotation_euler = (math.radians(90 - sun_pitch), 0, math.radians(sun_yaw))
 
-    lo = Vector((min(v[i] for o in objects for v in o.bound_box) for i in range(3)))
-    hi = Vector((max(v[i] for o in objects for v in o.bound_box) for i in range(3)))
+    corners = [o.matrix_world @ Vector(v) for o in objects if o.type == "MESH" for v in o.bound_box]
+    lo = Vector((min(c[i] for c in corners) for i in range(3)))
+    hi = Vector((max(c[i] for c in corners) for i in range(3)))
     centre = (lo + hi) / 2 if focus is None else Vector(focus)
     extent = (hi - lo).length
 
@@ -144,7 +203,7 @@ def render(objects, path, view="three_quarter", size=900, samples=24, focus=None
         cam_data.type = "ORTHO"
         cam_data.ortho_scale = ortho_scale
     else:
-        cam_data.lens = 50
+        cam_data.lens = lens
     cam_data.clip_end = 1000
     scene.camera = cam
     os.makedirs(os.path.dirname(path), exist_ok=True)
