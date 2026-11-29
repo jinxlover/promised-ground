@@ -113,9 +113,33 @@ public static class Emitters
         Add(ParticleKind.SnowPuff, 24, 4f, 40f, 1f, 8f, 18f, 2.4f, 3.6f, 1.6f, 3.2f, 0.8f, 1.6f, 0.12f);
         Add(ParticleKind.Flame, 36, 6f, 75f, 1.1f, 15f, 27f, 3.0f, 4.2f, 0.25f, 0.6f, 0.6f, 1.3f, 0.08f);
         Add(ParticleKind.Grain, 300, 18f, 86f, 1.3f, 5f, 27f, 0.5f, 1.6f, 0f, 0f, 0.035f, 0.09f, 0.1f);
-        // More of the earth as clumps that arc up and fall back under gravity.
-        Add(ParticleKind.Clod, 96, 28f, 82f, 1.2f, 4f, 19f, 0.12f, 0.4f, 0f, 0f, 0.09f, 0.32f, 0.06f, 0.5f);
+        // More of the earth as clumps that arc up and fall back under gravity. Added last, so the extra draws below
+        // change no other particle. Sizes are skewed: many small lumps, a few big ones.
+        var firstClod = list.Count;
+        Add(ParticleKind.Clod, 96, 28f, 82f, 1.2f, 4f, 19f, 0.12f, 0.4f, 0f, 0f, 0.07f, 0.36f, 0.06f, 0.5f);
+        for (var i = firstClod; i < list.Count; i++)
+        {
+            var p = list[i];
+            var size = (0.07f + 0.29f * MathF.Pow(rng.Next(), 1.7f)) * scale;
+            list[i] = Land(p with { Size = size, LandTime = float.PositiveInfinity, Rest = p.Start }, ground);
+        }
         return list.ToArray();
+    }
+
+    /// <summary>Seconds a clod that breaks up on landing takes to sink into the snow.</summary>
+    public const float CrumbleSeconds = 0.35f;
+
+    /// <summary>About half the clods break up and sink into the snow as they land, so the ground is not dotted with
+    /// identical lumps; the rest stay where they fell.</summary>
+    public static bool Crumbles(Particle p) => p.Kind == ParticleKind.Clod && Hash01(p.Phase * 13.37f) < 0.55f;
+
+    /// <summary>A second 0..1 variation per particle (tone family of a clod), independent of <see cref="Particle.Tint"/>.</summary>
+    public static float Variation(Particle p) => Hash01(p.Phase * 5.731f + 0.5f);
+
+    private static float Hash01(float x)
+    {
+        var s = MathF.Sin(x * 12.9898f) * 43758.5453f;
+        return s - MathF.Floor(s);
     }
 
     /// <summary>World position at <paramref name="age"/> seconds after the blast (closed form).</summary>
@@ -150,7 +174,7 @@ public static class Emitters
         if (!(t >= 0f))
             return 0f;
         if (p.Kind is ParticleKind.Grain or ParticleKind.Clod)
-            return 1f;
+            return Crumbles(p) ? 1f - SmoothStep(p.LandTime, p.LandTime + CrumbleSeconds, t) : 1f;
         if (t >= p.Life)
             return 0f;
         var s = t / p.Life;
@@ -242,8 +266,8 @@ public static class Emitters
         return p with { LandTime = MaxFlight, Life = MaxFlight, Rest = stop };
     }
 
-    // A lump lies partly sunk in the snow: its centre sits a third of its size above the surface.
-    private static float RestLift(Particle p) => p.Size * 0.33f;
+    /// <summary>A lump lies partly sunk in the snow: its centre sits a fifth of its size above the surface.</summary>
+    public static float RestLift(Particle p) => p.Size * 0.2f;
 
     private static float SmoothStep(float a, float b, float x)
     {

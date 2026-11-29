@@ -20,6 +20,11 @@ layout(location = 6) flat out vec3 vAmb;
 layout(location = 7) flat out vec3 vRight;
 layout(location = 8) flat out vec3 vUp;
 layout(location = 9) flat out vec3 vBack;
+// Landed clods only: ground contact point (px xy), lump distance, contact distance; the screen-to-ground matrix
+// (px -> ground offset in clod sizes); the sun shadow's offset on the ground (clod sizes), size (m).
+layout(location = 10) flat out vec4 vGround;
+layout(location = 11) flat out vec4 vGroundInv;
+layout(location = 12) flat out vec4 vShadow;
 
 void hide() { gl_Position = vec4(-2.0, -2.0, 0.0, 1.0); }
 
@@ -60,7 +65,7 @@ void main()
     float rT = 0.5 * L.tail.w * pc.draw.x / ct.w;
     vec2 d = hs - ts;
     float len = length(d);
-    bool point = kind == KIND_CLOD || kind == KIND_SNOWPUFF || kind == KIND_FLAKE || len < 0.25;
+    bool point = kind == KIND_CLOD || kind == KIND_CLOD_LANDED || kind == KIND_SNOWPUFF || kind == KIND_FLAKE || len < 0.25;
 
     float alphaScale = 1.0;
     float rMaxRaw = max(max(rH, rT), 1e-4);
@@ -104,6 +109,43 @@ void main()
     int v = (corner == 2 || corner == 4 || corner == 5) ? 1 : 0;
     vec2 pos = (u == 0 ? ts - axis * (rT * 1.6 + 1.5) : hs + axis * (rH * 1.4 + 1.5)) + side * (v == 0 ? -halfWidth : halfWidth);
     float z = clamp(u == 0 ? ct.z / ct.w : ch.z / ch.w, 0.0, 1.0);
+
+    vGround = vec4(hs, ch.w, ch.w);
+    vGroundInv = vec4(0.0);
+    vShadow = vec4(0.0);
+    if (kind == KIND_CLOD_LANDED)
+    {
+        // The lump lies sunk in the snow; round it on the ground: a soft contact shadow cast away from the sun and
+        // a ragged splash of earth. The quad covers that ground patch and sits nearer the camera than all of it, so
+        // the depth test never cuts it; particle.frag tests the lump and the ground patch against the scene itself.
+        float size = L.head.w;
+        vec3 G = H - vec3(0.0, CLOD_REST_LIFT * size, 0.0);
+        vec4 cg = frame.viewProj * vec4(G, 1.0);
+        vec4 cx = frame.viewProj * vec4(G + vec3(size, 0.0, 0.0), 1.0);
+        vec4 cz = frame.viewProj * vec4(G + vec3(0.0, 0.0, size), 1.0);
+        vec2 gs = (cg.xy / cg.w * 0.5 + 0.5) * frame.screen.xy;
+        vec2 ex = (cx.xy / cx.w * 0.5 + 0.5) * frame.screen.xy - gs;
+        vec2 ez = (cz.xy / cz.w * 0.5 + 0.5) * frame.screen.xy - gs;
+        float det = ex.x * ez.y - ex.y * ez.x;
+        if (abs(det) < 1e-4 || cg.w < nearW)
+        {
+            hide();
+            return;
+        }
+        // Inverse of [ex ez] (columns), stored column by column.
+        vGroundInv = vec4(ez.y, -ex.y, -ez.x, ex.x) / det;
+        vec3 l = frame.sunDirection.xyz;
+        vec2 shadow = -l.xz / max(l.y, 0.2) * 0.32;
+        float sl = length(shadow);
+        shadow *= min(sl, 1.1) / max(sl, 1e-4);
+        vShadow = vec4(shadow, size, 0.0);
+        vGround = vec4(gs, ch.w, cg.w);
+        float reach = (1.9 + length(shadow)) * max(length(ex), length(ez)) + rH * 1.4 + 2.0;
+        pos = gs + vec2(u == 0 ? -reach : reach, v == 0 ? -reach : reach);
+        vec3 toEye = normalize(frame.camera.xyz - G);
+        vec4 cn = frame.viewProj * vec4(G + toEye * min(2.2 * size + 0.3, max(cg.w - nearW * 1.5, 0.0)), 1.0);
+        z = clamp(cn.z / cn.w, 0.0, 1.0);
+    }
     gl_Position = vec4(pos * frame.screen.zw * 2.0 - 1.0, z, 1.0);
 
     vec3 back = normalize(frame.camera.xyz - H);

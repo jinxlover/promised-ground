@@ -105,6 +105,25 @@ public class EmitterTests
     }
 
     [Fact]
+    public void About_half_the_clods_sink_into_the_snow_and_the_rest_lie_there_in_varied_sizes()
+    {
+        var clods = new[] { 1, 2, 7 }.SelectMany(s => Emitters.BlastDebris(Origin, s, Ground, 1f))
+            .Where(p => p.Kind == ParticleKind.Clod).ToArray();
+        var sink = clods.Count(Emitters.Crumbles);
+        Assert.InRange(sink / (float)clods.Length, 0.4f, 0.7f);
+        foreach (var p in clods)
+        {
+            var landed = p.Delay + p.LandTime;
+            Assert.Equal(1f, Emitters.Visibility(p, landed - 0.01f));
+            Assert.Equal(Emitters.Crumbles(p) ? 0f : 1f, Emitters.Visibility(p, landed + Emitters.CrumbleSeconds + 0.01f));
+        }
+        // Many small lumps and a few big ones, not one size.
+        var sizes = clods.Select(p => p.Size).Order().ToArray();
+        Assert.True(sizes[^1] > 3f * sizes[0], "clod sizes barely vary");
+        Assert.True(sizes[sizes.Length / 2] < 0.5f * (sizes[0] + sizes[^1]), "clod sizes are not skewed toward small");
+    }
+
+    [Fact]
     public void Dirt_fingers_lean_to_one_side_not_a_perfect_star()
     {
         foreach (var seed in new[] { 1, 2, 7 })

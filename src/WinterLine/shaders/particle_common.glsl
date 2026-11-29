@@ -10,6 +10,8 @@
 #define KIND_SNOWPUFF 5
 #define KIND_FLAKE 6
 #define KIND_FLAME 7
+#define KIND_CLOD_LANDED 8 // GPU only: a clod lying on the snow (contact shadow, sunk base, splash)
+#define CLOD_REST_LIFT 0.2 // Emitters.RestLift: its centre sits this share of its size above the snow
 
 // One lit particle (particle.comp writes, particle.vert reads); 96 bytes = ParticlePass.OutStride.
 struct Lit

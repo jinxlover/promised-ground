@@ -95,8 +95,12 @@ void main()
         o.colour = d.colour;
         o.params = d.params;
         vec3 sun = vec3(0.0), amb = vec3(0.0);
-        if (d.colour.a > 0.002 && int(d.params.x + 0.5) != KIND_SPARK)
-            lightAt(d.head.xyz, sun, amb);
+        // A clod lying in the snow is lit from a little above its centre: that sits only a few centimetres over the
+        // ground, inside the shadow map's bias, and would read as shadowed by the ground itself.
+        int kind = int(d.params.x + 0.5);
+        vec3 at = kind == KIND_CLOD_LANDED ? d.head.xyz + vec3(0.0, 0.12 + 0.5 * d.head.w, 0.0) : d.head.xyz;
+        if (d.colour.a > 0.002 && kind != KIND_SPARK)
+            lightAt(at, sun, amb);
         o.sun = vec4(sun, 0.0);
         o.ambient = vec4(amb, 0.0);
     }

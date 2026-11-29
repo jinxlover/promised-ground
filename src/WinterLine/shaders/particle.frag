@@ -3,7 +3,8 @@
 // Shapes and shades one particle; output is premultiplied (sparks: alpha 0, so they add light).
 // Shapes: sparks a soft hot core brightest at the head; spray (fingers, snow spikes) a tapered ribbon with a ragged
 // wobbling edge and a fat tip, the root glowing from the fire for a moment; grains small hard dots; clods lumpy discs
-// lit through a tumbling fake normal; snow puffs soft lumpy balls; flakes soft discs.
+// lit through a tumbling fake normal (once landed: base sunk, with a contact shadow and earth crumbs on the snow);
+// snow puffs soft lumpy balls; flakes soft discs.
 // Then: soft fade where it meets the scene (no hard cut lines), and hidden behind dark smoke (SceneTargets.VolumeDepth
 // g/b: smoke that is not glowing), so a spark inside the hot core shows but not one behind dense smoke.
 #include "lighting.glsl"
@@ -22,6 +23,9 @@ layout(location = 6) flat in vec3 vAmb;
 layout(location = 7) flat in vec3 vRight;
 layout(location = 8) flat in vec3 vUp;
 layout(location = 9) flat in vec3 vBack;
+layout(location = 10) flat in vec4 vGround;    // landed clod: contact px xy, lump distance, contact distance
+layout(location = 11) flat in vec4 vGroundInv; // px offset -> ground offset in clod sizes (2x2, by columns)
+layout(location = 12) flat in vec4 vShadow;    // sun shadow offset on the ground (clod sizes), size (m)
 
 layout(location = 0) out vec4 outColour;
 
@@ -40,6 +44,24 @@ vec3 discNormal(vec2 o)
     float z = sqrt(max(1.0 - dot(o, o), 0.04));
     return normalize(vRight * o.x - vUp * o.y + vBack * z);
 }
+
+// A clod's outline: a lumpy, stretched disc turned by its tumble. Returns the cover; q is the offset on the unit
+// disc (for the fake normal), rr the local radius in pixels.
+float clodShape(vec2 o, float rH, float seed, float spin, out vec2 q, out float rr)
+{
+    float cs = cos(spin), sn = sin(spin);
+    vec2 t = vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y);
+    float stretch = 1.0 + 0.5 * fract(seed * 0.1371);
+    t.x /= stretch;
+    float ang = atan(t.y, t.x);
+    float lump = 1.0 + 0.16 * sin(3.0 * ang + seed) + 0.1 * sin(5.0 * ang + 2.0 * seed) + 0.06 * sin(9.0 * ang - seed);
+    rr = rH * 0.8 * lump / sqrt(stretch);
+    q = o / max(rr * sqrt(stretch), 0.5);
+    return clamp(rr - length(t) + 0.5, 0.0, 1.0);
+}
+
+// Premultiplied "a over b".
+vec4 over(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
 
 // How much of a particle at depth dFrag shows through the dark smoke of one VolumeDepth texel (g/b: 15% / 65%).
 float darkSeen(vec4 vd, float dFrag, float near)
@@ -181,20 +203,72 @@ void main()
         cover = clamp(r - dist + 0.5, 0.0, 1.0);
         rgb = albedo * (vSun * 0.7 + vAmb);
     }
-    else if (kind == KIND_CLOD)
+    else if (kind == KIND_CLOD || kind == KIND_CLOD_LANDED)
     {
         vec2 o = p - hs;
-        float ang = atan(o.y, o.x) - vParams.y;
-        float lump = 1.0 + 0.17 * sin(3.0 * ang + seed) + 0.1 * sin(5.0 * ang + 2.0 * seed);
-        float rr = rH * 0.85 * lump;
-        cover = clamp(rr - length(o) + 0.5, 0.0, 1.0);
-        vec2 q = o / max(rr, 0.5);
+        vec2 q;
+        float rr;
+        cover = clodShape(o, rH, seed, vParams.y, q, rr);
         vec3 n = discNormal(q);
         // Facets that turn with the tumble.
         float sp = vParams.y;
         n = normalize(n + 0.4 * vec3(sin(sp * 1.3 + q.x * 3.7 + seed), cos(sp + q.y * 3.9), sin(sp * 0.7 + q.x * 2.9 - q.y * 2.3)));
         float nl = max(dot(n, l), 0.0);
         rgb = albedo * (vSun * nl * 1.15 + vAmb * (0.55 + 0.45 * n.y));
+        if (kind == KIND_CLOD_LANDED)
+        {
+            // Lying in the snow: the base is sunk; round it on the ground a dark contact ring, a soft shadow cast
+            // away from the sun, a trodden smear and a ragged splash of earth crumbs.
+            float near = frame.skyColour.w;
+            float zs = texelFetch(sceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+            float dScene = zs > 0.0 ? near / zs : 1e9;
+            float size = vShadow.z;
+            vec3 snowShade = vec3(0.04, 0.06, 0.11) * vAmb; // blends toward a deep blue: a cool contact shadow
+
+            // Sunk base: the side toward the contact point (lower on screen) is under the snow, so the contact
+            // shade shows there instead.
+            vec2 down = vGround.xy - hs;
+            vec2 dn = dot(down, down) > 1e-6 ? normalize(down) : vec2(0.0, 1.0);
+            float side = dot(o, dn) / max(rr, 0.5) + 0.3 * (noise1(atan(o.y, o.x) * 3.0 + seed) - 0.5);
+            cover *= 1.0 - 0.9 * smoothstep(0.3, 0.85, side);
+            // The lump shows over the ground right round it, but not through anything clearly in front.
+            cover *= clamp((dScene - vGround.z + 0.6 * size) / 0.06, 0.0, 1.0);
+            vec4 lump = vec4(rgb, 1.0) * cover;
+
+            vec2 g = mat2(vGroundInv.xy, vGroundInv.zw) * (p - vGround.xy); // ground offset in clod sizes
+            float rg = length(g);
+            float ga = atan(g.y, g.x);
+            // Only on the ground patch itself (not on a soldier in front or the far side of a trench).
+            float tol = 1.6 * size * (rg + 0.3) + 0.08;
+            float onGround = 1.0 - smoothstep(tol, tol * 1.6, abs(dScene - vGround.w));
+            float ao = 0.7 * exp(-pow(max(rg - 0.4, 0.0), 2.0) * 4.5);
+            float sl = length(vShadow.xy);
+            vec2 sd = sl > 1e-3 ? vShadow.xy / sl : vec2(1.0, 0.0);
+            vec2 sg = g - vShadow.xy;
+            float along = dot(sg, sd), across = dot(sg, vec2(-sd.y, sd.x));
+            // (In shade already, the colour it darkens toward is the shade round it, so no sun test is needed.)
+            float castShade = 0.7 * exp(-(along * along / (0.4 + sl) + across * across / 0.3));
+            float shade = 1.0 - (1.0 - ao) * (1.0 - castShade);
+            // A trodden smear of earth and snow right round the base, broken up all round.
+            float smear = 0.3 * exp(-rg * rg * 1.6) * (0.5 + 0.5 * noise1(ga * 3.0 + seed * 1.3));
+            // Crumbs: soft dots on a jittered grid, out to a ragged reach (only where they would be a few pixels).
+            float reach = 0.8 + 0.9 * noise1(ga * 1.6 + seed * 3.1);
+            vec2 gc = g / 0.2 + seed;
+            vec2 cell = floor(gc);
+            float h1 = hash1(dot(cell, vec2(12.9898, 78.233)) + seed);
+            float h2 = hash1(dot(cell, vec2(39.3468, 11.135)) + seed * 1.37);
+            float h3 = hash1(dot(cell, vec2(73.156, 52.235)) + seed * 0.71);
+            float cr = 0.1 + 0.25 * h1;
+            float dc = length(fract(gc) - (0.25 + 0.5 * vec2(h2, h3)));
+            float crumb = (1.0 - smoothstep(cr * 0.5, cr, dc)) * step(0.5, h3)
+                        * (1.0 - smoothstep(reach * 0.75, reach, rg)) * smoothstep(0.3, 0.5, rg) * smoothstep(3.0, 9.0, rH);
+            vec3 earth = albedo * (vSun * 0.35 + vAmb * 0.7);
+            vec4 ground = over(vec4(earth, 1.0) * crumb * 0.9,
+                               over(vec4(mix(snowShade, earth, 0.5), 1.0) * smear, vec4(snowShade, 1.0) * shade));
+            vec4 sum = over(lump, ground * onGround);
+            cover = sum.a;
+            rgb = sum.rgb / max(sum.a, 1e-4);
+        }
     }
     else if (kind == KIND_SNOWPUFF)
     {
@@ -218,12 +292,16 @@ void main()
 
     // Soft contact with the scene, then the smoke in front.
     float near = frame.skyColour.w;
-    float dFrag = near / max(gl_FragCoord.z, 1e-7);
+    // (A landed clod's quad sits nearer than its ground patch: its own distance is the lump's, and it has already
+    // been tested against the scene.)
+    bool landed = kind == KIND_CLOD_LANDED;
+    float dFrag = landed ? vGround.z : near / max(gl_FragCoord.z, 1e-7);
     ivec2 px = ivec2(gl_FragCoord.xy);
     float zs = texelFetch(sceneDepth, px, 0).r;
     float dScene = zs > 0.0 ? near / zs : 1e9;
     float softRange = kind == KIND_SNOWPUFF ? 0.8 : kind == KIND_FLAKE ? 0.25 : 0.06;
-    cover *= clamp((dScene - dFrag) / softRange, 0.0, 1.0);
+    if (!landed)
+        cover *= clamp((dScene - dFrag) / softRange, 0.0, 1.0);
     // Most of a streak's quad is empty margin: skip the filtered smoke test there.
     if (cover < 0.002)
         discard;

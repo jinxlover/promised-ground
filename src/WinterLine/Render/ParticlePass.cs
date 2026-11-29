@@ -24,6 +24,8 @@ public sealed record ParticleBlast(VolumeInstance Instance, float Life, Particle
 public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
 {
     public const int MaxDebris = 16384;
+    /// <summary>GPU-only kind for a clod that has landed (particle_common.glsl KIND_CLOD_LANDED).</summary>
+    public const float LandedClodKind = 8f;
     public const int SnowFar = 3200, SnowMid = 2600, SnowNear = 240;
     public const int MaxSnow = SnowFar + SnowMid + SnowNear;
 
@@ -197,18 +199,26 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
                 colour = new Vector3(0.04f, 0.029f, 0.02f) * (0.7f + 0.6f * p.Tint);
                 alpha = vis;
                 break;
-            default: // clod
-                colour = new Vector3(0.07f, 0.05f, 0.034f) * (0.7f + 0.6f * p.Tint);
+            default: // clod: dark earth, some grey frozen lumps, some redder clay; lighter or darker by Tint
+            {
+                var family = Emitters.Variation(p);
+                var earth = family < 0.25f ? new Vector3(0.078f, 0.07f, 0.062f)
+                    : family > 0.8f ? new Vector3(0.088f, 0.052f, 0.032f)
+                    : new Vector3(0.07f, 0.05f, 0.034f);
+                colour = earth * (0.6f + 0.8f * p.Tint);
                 alpha = vis;
                 break;
+            }
         }
         var spin = p.Phase + p.Spin * MathF.Min(t, p.LandTime);
+        // A clod lying on the snow is drawn with its contact shadow and splash (particle.frag, LandedClodKind).
+        var kind = p.Kind == ParticleKind.Clod && t >= p.LandTime ? LandedClodKind : (float)p.Kind;
         return new DebrisGpu
         {
             Head = new Vector4(head, width.Head),
             Tail = new Vector4(tail, width.Tail),
             Colour = new Vector4(colour, alpha),
-            Params = new Vector4((float)p.Kind, spin, emission, p.Tint),
+            Params = new Vector4(kind, spin, emission, p.Tint),
         };
     }
 
