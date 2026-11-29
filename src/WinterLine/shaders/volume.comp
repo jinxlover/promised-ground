@@ -121,7 +121,8 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float phase = mix(hgPhase(c, 0.55), hgPhase(c, -0.2), 0.35);
     // Dark smoke scatters little light onward (low albedo), so its fill is weaker than white smoke's.
     float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 1.0;
-    float ms = t * phase + fill * (0.5 * pow(t, 0.3) * hgPhase(c, 0.25) + 0.25 * pow(t, 0.09));
+    // The fill octaves read the blurred optical depth (lg.a), see volume_light.comp.
+    float ms = t * phase + fill * (0.5 * exp(-0.3 * lg.a) * hgPhase(c, 0.25) + 0.25 * exp(-0.09 * lg.a));
     vec3 sunL = frame.sunColour.rgb * ms * 0.85;
     float up = clamp(hm / 8.0, 0.0, 1.0);
     vec3 amb = frame.skyColour.rgb * (0.2 + 0.8 * lg.g) * mix(0.6, 1.0, fill)

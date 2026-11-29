@@ -3,7 +3,8 @@
 // Light grid of every active volume (one 48x64x48 slot each in FrameLighting.VolumeLight):
 //   r = transmittance from the cell to where the sun ray leaves the box (self-shadow; sunShadow() reads it too),
 //   g = sky visibility (how little smoke is above),
-//   b = fire glow reaching the cell (hot material nearby, blurred over a few metres).
+//   b = fire glow reaching the cell (hot material nearby, blurred over a few metres),
+//   a = optical depth toward the sun through a blurred cloud, for the multiple-scattering fill.
 #include "lighting.glsl"
 #include "volume_common.glsl"
 
@@ -16,6 +17,17 @@ layout(push_constant) uniform Push
     vec4 params; // x active volume count
 } pc;
 
+// Unshaped density at a coarse mip for the fill: a mip averages the raw density, so the optical depth of the dense body
+// is kept (shaping a blurred value would erode it away).
+float fillDensity(int i, vec3 u, float lod)
+{
+    vec2 raw = volumeRaw(i, u, lod);
+    if (raw.x < 0.003)
+        return 0.0;
+    float d = volumeFadeDensity(clamp(raw.x * volumeEdgeFade(i, u, false), 0.0, 1.0), vols.v[i].frames.w);
+    return d * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
+}
+
 float lightDensity(int i, vec3 u, float lod)
 {
     vec2 raw = volumeRaw(i, u, lod);
@@ -24,6 +36,28 @@ float lightDensity(int i, vec3 u, float lod)
     // The march's shaping with the detail noise at its mean, so only smoke that is drawn casts a shadow.
     float d = volumeShapeDensity(i, raw.x, volumeEdgeFade(i, u, false), 0.5);
     return d * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
+}
+
+// Optical depth from unit point u to where the ray toward the sun (du per metre) leaves the box, in steps of ds metres,
+// reading the asset at mip lod; stops counting at maxTau.
+float sunOpticalDepth(int slot, vec3 u, vec3 du, float ds, float phase, float lod, float maxTau, bool fill)
+{
+    u = clamp(u, vec3(0.0), vec3(1.0));
+    vec2 span = unitBoxInterval(u, mix(du, vec3(1e-6), lessThan(abs(du), vec3(1e-6))));
+    float sEnd = max(span.y, 0.0);
+    float tau = 0.0;
+    for (float s = ds * (0.25 + 0.75 * phase); s < sEnd && tau < maxTau; s += ds)
+    {
+        vec3 q = u + du * s;
+        // Skip empty space a few cells at a time.
+        if (volumeRaw(slot, q, 3.0).x < 0.003)
+        {
+            s += ds;
+            continue;
+        }
+        tau += (fill ? fillDensity(slot, q, lod) : lightDensity(slot, q, lod)) * ds;
+    }
+    return tau;
 }
 
 void main()
@@ -39,24 +73,25 @@ void main()
     // Toward the sun: unit-space direction per metre, stepped one cell (about 0.35 m) at a time.
     vec3 du = mat3(vols.v[slot].worldToUnit) * frame.sunDirection.xyz;
     float ds = min(min(box.x / float(LIGHT_X), box.y / float(LIGHT_Y)), box.z / float(LIGHT_Z));
-    vec2 span = unitBoxInterval(u, mix(du, vec3(1e-6), lessThan(abs(du), vec3(1e-6))));
-    float tau = 0.0;
-    float sEnd = max(span.y, 0.0);
-    // Start offset varies cell to cell (fixed hash, so repeatable): fixed-phase steps stamp streaks along the sun into
-    // the self-shadow of the cloud tops.
+    // Start offset varies cell to cell (fixed hash, so repeatable), so the step positions do not line up.
     float phase = fract(sin(dot(vec3(local), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    for (float s = ds * (0.25 + 0.75 * phase); s < sEnd && tau < 12.0; s += ds)
-    {
-        vec3 q = u + du * s;
-        // Skip empty space a few cells at a time.
-        if (volumeRaw(slot, q, 3.0).x < 0.003)
-        {
-            s += ds;
-            continue;
-        }
-        tau += lightDensity(slot, q, 1.0) * ds;
-    }
-    float sun = exp(-tau);
+    // Direct sun: two parallel rays 0.45 m either side of the cell, horizontally across the sun, averaged. One thin
+    // ray per cell gave every small bump on the cloud top a hairline shadow (or a hairline of light through a gap) that
+    // the 18 degree sun stretched along its azimuth into thin streaks on the sunlit tops (task 8 fix round 4: the
+    // streaks turned with the sun, stayed with a 2x finer grid and a constant sky term, and went away with a 0.6 m blur
+    // across the sun). Real smoke softens such shadows by scattering light sideways; the pair spreads each cell's sun
+    // ray over about a lump's width instead.
+    vec3 across = mat3(vols.v[slot].worldToUnit) * normalize(cross(frame.sunDirection.xyz, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));
+    float sun = 0.5 * (exp(-sunOpticalDepth(slot, u + across * 0.45, du, ds, phase, 1.0, 12.0, false))
+                     + exp(-sunOpticalDepth(slot, u - across * 0.45, du, ds, fract(phase + 0.5), 1.0, 12.0, false)));
+    // Optical depth for the multiple-scattering fill (volume.comp raises exp(-tau) to 0.3 and 0.09). Those powers
+    // bring out differences deep in the shadow (tau 4..12) that the direct term never shows, and along a grazing sun
+    // ray they are long streaks with hard sides: the broad dark bands along the sun in the above view (gone with a
+    // constant fill). Scattered light has lost its direction anyway, so the fill reads a blurred cloud: the unshaped
+    // density at mip 2.5 (about 1.3 m; fillDensity), one ray in steps of two cells. x0.7 because the unshaped density
+    // includes the fringe the shaping erodes; it puts the smoke's brightness back within ~5% of the single-ray version
+    // (wide view dark column, white smoke, above view). Counted to 0.7 * 36 = 25, where the weaker octave is a tenth.
+    float fillTau = 0.7 * sunOpticalDepth(slot, u, du, ds * 2.0, phase, 2.5, 36.0, true);
 
     // Sky: optical depth straight up over ~12 m, coarse.
     float tauUp = 0.0;
@@ -83,5 +118,5 @@ void main()
     g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(0, 0, off.z), 3.0).y * 2.5);
     g *= vols.v[slot].frames.w;
 
-    imageStore(lightGrid, cell, vec4(sun, sky, g, 0.0));
+    imageStore(lightGrid, cell, vec4(sun, sky, g, fillTau));
 }

@@ -45,7 +45,8 @@ layout(set = 0, binding = 0) uniform FrameUniforms
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
 layout(set = 0, binding = 2) uniform sampler2DArray shadowMapRaw;
 layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
-// Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow (FrameLighting.VolumeLight).
+// Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow, a blurred optical depth to the
+// sun for the multiple-scattering fill (FrameLighting.VolumeLight).
 layout(set = 0, binding = 4) uniform sampler3D volumeLight;
 
 // Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).
@@ -66,14 +67,19 @@ vec2 unitBoxInterval(vec3 o, vec3 d)
     return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
-// How much sunlight reaches p through the explosion volumes (1 = none in the way). A point inside a box reads the
-// grid there; a point outside reads it where the ray toward the sun enters the box (the grid holds the
-// transmittance from each cell out to the sun).
 // 2D gradient noise (quintic), about 0..1. Value noise was tried first: its iso-lines follow the lattice, and shifting
 // a sharp shadow edge by it drew straight, hard-cornered notches.
+// The lattice hash is integer arithmetic. The old fract(sin(dot(i, k)) * 43758.5453) hash gave one lattice corner
+// different gradients when reached from neighbouring cells (the compiler may fold dot(i + (1, 0), k) into
+// dot(i, k) + k.x, and at |dot| ~ 2000 one rounding step changes the fract completely), so the noise jumped along
+// the lattice lines and the shifted shadow edge showed straight-sided facets and creases (task 8 fix round 4;
+// banded debug render of the noise, E:\WinterLine-data\out\t8\r4_dbg_noise_sinhash_zoom.png vs _inthash_zoom.png).
 vec2 volumeGrad(vec2 i)
 {
-    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+    uvec2 q = uvec2(ivec2(i));
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    float a = float(h >> 8) * (6.2831853 / 16777216.0);
     return vec2(cos(a), sin(a));
 }
 float volumeGradientNoise(vec2 x)
@@ -87,6 +93,9 @@ float volumeGradientNoise(vec2 x)
     return 0.5 + 0.7 * mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
 }
 
+// How much sunlight reaches p through the explosion volumes (1 = none in the way). A point inside a box reads the
+// grid there; a point outside reads it where the ray toward the sun enters the box (the grid holds the
+// transmittance from each cell out to the sun).
 float volumeSunTransmittance(vec3 p)
 {
     // Under the 18 degree sun a receiver's sun ray grazes 15-20 m through the cloud's low body, so the shadow edge is
