@@ -19,6 +19,8 @@ public enum ParticleKind
     SnowPuff,
     /// <summary>Falling snow flake (made on the GPU by particle.comp, never by an emitter).</summary>
     Flake,
+    /// <summary>Short-lived curling tongue of flame round a fresh blast's core (emissive, additive).</summary>
+    Flame,
 }
 
 /// <summary>
@@ -105,6 +107,7 @@ public static class Emitters
         Add(ParticleKind.Finger, 80, 15f, 86f, 1.25f, 28f, 54f, 2.4f, 3.6f, 0.9f, 1.9f, 0.24f, 0.58f, 0.05f);
         Add(ParticleKind.SnowSpike, 44, 12f, 58f, 1.2f, 22f, 40f, 2.8f, 4.0f, 0.45f, 0.9f, 0.2f, 0.45f, 0.04f);
         Add(ParticleKind.SnowPuff, 24, 4f, 40f, 1f, 8f, 18f, 2.4f, 3.6f, 1.6f, 3.2f, 0.8f, 1.6f, 0.12f);
+        Add(ParticleKind.Flame, 36, 6f, 75f, 1.1f, 15f, 27f, 3.0f, 4.2f, 0.25f, 0.6f, 0.6f, 1.3f, 0.08f);
         Add(ParticleKind.Grain, 300, 18f, 86f, 1.3f, 5f, 27f, 0.5f, 1.6f, 0f, 0f, 0.035f, 0.09f, 0.1f);
         Add(ParticleKind.Clod, 46, 28f, 82f, 1.2f, 4f, 17f, 0.12f, 0.4f, 0f, 0f, 0.09f, 0.3f, 0.06f);
         return list.ToArray();
@@ -129,6 +132,7 @@ public static class Emitters
             ParticleKind.Spark => 0.06f,
             ParticleKind.Finger => 0.2f,
             ParticleKind.SnowSpike => 0.17f,
+            ParticleKind.Flame => 0.12f,
             _ => 0f,
         };
         return (PositionAt(p, age), PositionAt(p, MathF.Max(p.Delay, age - trail)));
@@ -149,10 +153,22 @@ public static class Emitters
         {
             ParticleKind.Spark => MathF.Pow(1f - s, 0.7f),
             ParticleKind.SnowPuff => SmoothStep(0f, 0.06f, t) * MathF.Pow(1f - s, 1.6f),
-            ParticleKind.SnowSpike => 1f - SmoothStep(0.2f, 1f, s),
-            _ => 1f - SmoothStep(0.4f, 1f, s),
+            ParticleKind.SnowSpike => (1f - SmoothStep(0.2f, 1f, s)) * StretchFade(p, age),
+            ParticleKind.Flame => SmoothStep(0f, 0.04f, t) * MathF.Pow(1f - s, 1.3f),
+            _ => (1f - SmoothStep(0.4f, 1f, s)) * StretchFade(p, age),
         };
     }
+
+    /// <summary>Streak length over its head width at <paramref name="age"/>.</summary>
+    public static float Stretch(Particle p, float age)
+    {
+        var (head, tail) = Streak(p, age);
+        return Vector3.Distance(head, tail) / MathF.Max(Widths(p, age).Head, 1e-4f);
+    }
+
+    // Spray that has slowed until its streak is barely longer than it is wide would draw as a short wedge: it fades
+    // out over stretch 3 -> 1.5 (it has thinned into the grains and smoke by then).
+    private static float StretchFade(Particle p, float age) => SmoothStep(1.5f, 3f, Stretch(p, age));
 
     /// <summary>Widths (diameters, metres) of the streak's head and tail at <paramref name="age"/>.</summary>
     public static (float Head, float Tail) Widths(Particle p, float age)
@@ -166,6 +182,7 @@ public static class Emitters
             ParticleKind.Finger or ParticleKind.SnowSpike =>
                 (p.Size * (0.5f + 0.6f * SmoothStep(0f, 0.5f, t)), p.Size * (0.1f + 0.2f * SmoothStep(0.15f, 0.8f, t))),
             ParticleKind.SnowPuff => (p.Size * (0.6f + 2.2f * (1f - MathF.Exp(-t * 1.4f))), 0f),
+            ParticleKind.Flame => (p.Size * (0.7f + 0.5f * SmoothStep(0f, 0.3f, t)), p.Size * 0.45f),
             _ => (p.Size, p.Size),
         };
     }

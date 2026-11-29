@@ -67,53 +67,91 @@ void main()
         rgb = albedo * vParams.z * mix(0.22, 1.0, s * s);
         additive = true;
     }
-    else if (kind == KIND_FINGER || kind == KIND_SNOWSPIKE)
+    else if (kind == KIND_FINGER || kind == KIND_SNOWSPIKE || kind == KIND_FLAME)
     {
-        // Ragged spray: the edge wobbles along the streak, differently on each side, and the tip breaks into lumps.
-        float lenPx = max(sqrt(l2), 1e-3);
-        vec2 ax = d / lenPx;
+        // Spray (and flame tongues): a soft, granular streak. Streak coordinates: a along the flight from the tail,
+        // c across it. A streak shorter than a pixel is a disc at the head (no axis to fill the quad with).
+        float lenPx = sqrt(l2);
+        vec2 ax = lenPx > 1.0 ? d / lenPx : vec2(1.0, 0.0);
         vec2 across = vec2(-ax.y, ax.x);
         float a = dot(p - ts, ax), c = dot(p - ts, across);
-        float su = a / lenPx; // unclamped: < 0 behind the root, > 1 past the tip
-        float along = s * lenPx / max(rH, 1.0);
+        if (lenPx <= 1.0)
+        {
+            a = 1.0;
+            c = length(p - hs);
+        }
+        float L = max(lenPx, 1.0);
+        float su = a / L; // unclamped: < 0 behind the root, > 1 past the tip
+        float sc = clamp(su, 0.0, 1.0);
+        float rad = mix(rT, rH, sc);
+        if (kind == KIND_FLAME)
+            c -= sin(sc * 4.2 + seed) * rH * 0.8 * sc; // the tongue curls toward its tip
+        // Rounded (elliptic) ends, never a straight cut or a linear wedge.
+        float endT = clamp(-su * L / max(rT * 1.5, 1.0), 0.0, 1.0);
+        float endH = clamp((su - 1.0) * L / max(rH * 1.1, 1.0), 0.0, 1.0);
+        rad *= sqrt(max(1.0 - endT * endT, 0.0)) * sqrt(max(1.0 - endH * endH, 0.0));
+        float along = sc * L / max(rH, 1.0);
         float sideSign = sign(c);
-        float wob = noise1(along * 2.6 + seed + sideSign * 7.3);
-        float rr = r * (0.78 + 0.34 * wob);
-        // Pointed ends instead of round caps.
-        if (su > 1.0)
-            rr *= max(1.0 - (su - 1.0) * lenPx / max(rH * 1.3, 1.0), 0.0);
-        else if (su < 0.0)
-            rr *= max(1.0 + su * lenPx / max(rT * 1.5, 1.0), 0.0);
-        float soft = kind == KIND_SNOWSPIKE ? max(rr * 0.35, 0.8) : max(rr * 0.12, 0.8);
-        float ribbon = clamp((rr - abs(c)) / soft + 0.5, 0.0, 1.0);
-        // The outer part breaks up into fine particles: hashed cells along and across the streak, a dot in some.
-        float cs = max(rH * 0.42, 1.6);
-        vec2 g = vec2(a, c) / cs;
-        vec2 cell = floor(g);
-        float h1 = hash1(dot(cell, vec2(12.9898, 78.233)) + seed);
-        float h2 = hash1(dot(cell, vec2(39.3468, 11.135)) + seed * 1.37);
-        float h3 = hash1(dot(cell, vec2(73.156, 52.235)) + seed * 0.71);
-        vec2 centre = 0.18 + 0.64 * vec2(h2, h3);
-        float h4 = hash1(dot(cell, vec2(5.731, 91.17)) + seed * 2.3);
-        float dotCover = clamp(cs * (0.08 + 0.26 * h4 * h4) - length((fract(g) - centre) * cs) + 0.5, 0.0, 1.0);
-        float suCell = (cell.x + 0.5) * cs / lenPx;
-        float region = smoothstep(0.6, 0.9, suCell) * (1.0 - smoothstep(1.15, 1.45, suCell))
-                     * step(abs((cell.y + 0.5) * cs), rH * (0.6 + 0.9 * h3)) * step(h1, 0.42);
-        float breakup = smoothstep(0.8, 1.15, su);
-        // Motion-blurred earth, not a solid strip: fine lines along the flight, so it reads as a stream of grains.
-        float lines = noise1(c / max(rH * 0.16, 0.7) + seed * 1.9);
-        float density = kind == KIND_SNOWSPIKE ? 0.6 + 0.4 * lines : 0.72 + 0.28 * lines;
-        cover = max(ribbon * density * (1.0 - 0.7 * breakup), dotCover * region);
-        float body = 1.0 - abs(c) / max(rr, 1e-3);
-        vec3 n = normalize(vUp * 0.6 + vBack * 0.8 + vRight * (sideSign * (1.0 - body) * 0.6));
-        float nl = max(dot(n, l), 0.0);
-        // Lumpy earth: blotches along and across, darker at the ragged edges.
-        float blotch = noise1(a / max(rH * 0.7, 1.0) + seed * 0.37 + floor(c / max(rH * 0.5, 1.0)) * 3.1);
-        float shade = (0.65 + 0.6 * blotch) * mix(0.75, 1.0, smoothstep(0.0, 0.5, body));
-        rgb = albedo * shade * (vSun * (0.25 + 0.5 * nl) + vAmb * 0.75);
-        // The root glows orange from the fire for a moment after the burst.
-        vec3 fire = kind == KIND_FINGER ? vec3(1.0, 0.45, 0.12) : vec3(1.0, 0.7, 0.45);
-        rgb += fire * vParams.z * pow(1.0 - s, 3.0);
+        float wob = noise1(along * 2.2 + seed + sideSign * 7.3);
+        float rr = rad * (0.75 + 0.35 * wob);
+        // Soft edge, a good part of the radius wide.
+        float bodyCover = clamp((rr - abs(c)) / max(rr * 0.5, 1.0) + 0.3, 0.0, 1.0);
+
+        // Granular body: two staggered layers of soft dots in streak space.
+        float cs = max(rH * 0.24, 1.2);
+        float grains = 0.0;
+        for (int layer = 0; layer < 2; layer++)
+        {
+            vec2 g = vec2(a, c) / cs + float(layer) * vec2(0.5, 0.37);
+            vec2 cell = floor(g);
+            float k = seed + float(layer) * 17.0;
+            float h1 = hash1(dot(cell, vec2(12.9898, 78.233)) + k);
+            float h2 = hash1(dot(cell, vec2(39.3468, 11.135)) + k * 1.37);
+            float h3 = hash1(dot(cell, vec2(73.156, 52.235)) + k * 0.71);
+            vec2 centre = 0.12 + 0.76 * vec2(h2, h3);
+            float rd = cs * (0.14 + 0.5 * h1 * h1);
+            float q = length((fract(g) - centre) * cs);
+            grains = max(grains, (1.0 - smoothstep(rd * 0.3, rd, q)) * step(0.3, h3));
+        }
+        // Long fast streaks keep a streaky, motion-blurred core; short slow ones (and every tip) are only grains.
+        float stretch = L / max(rH, 1.0);
+        float lines = noise1(c / max(rH * 0.18, 0.7) + seed * 1.9);
+        float streaky = smoothstep(2.0, 7.0, stretch) * (1.0 - smoothstep(0.6, 1.05, su));
+        // A thin continuous haze of fine earth under the grains, densest along the middle of the streak.
+        float core = smoothstep(1.0, 0.0, abs(c) / max(rr, 1e-3));
+        // Seen from afar (a few pixels wide) the grains are sub-pixel: the haze carries the spike there.
+        float haze = mix(0.8, 0.3, smoothstep(5.0, 22.0, rH));
+        float loose = max(grains * 0.85, haze * core * (0.6 + 0.4 * lines));
+        float density = mix(loose, (0.45 + 0.45 * lines) * (0.6 + 0.4 * grains), streaky);
+        // A few pixels wide (wide and medium views) the grain pattern cannot show: draw the spray as a solid streaky
+        // spike, which is what gives the blast its spiky silhouette there.
+        float far = 1.0 - smoothstep(4.0, 14.0, rH);
+        density = mix(density, 0.8 * (0.75 + 0.25 * lines), far);
+        cover = bodyCover * density;
+        // A few loose grains just past the tip.
+        float past = smoothstep(0.95, 1.1, su) * (1.0 - smoothstep(1.2, 1.5, su));
+        cover = max(cover, grains * past * step(abs(c), rH * 0.9) * 0.8);
+
+        if (kind == KIND_FLAME)
+        {
+            // Emissive tongue: yellow-white root, orange to dull red tip, flickering along its length.
+            vec3 hot = mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.72, 0.35), pow(1.0 - sc, 1.5));
+            cover = bodyCover * (0.55 + 0.45 * lines);
+            rgb = hot * albedo * vParams.z * (0.6 + 0.4 * noise1(along * 1.3 + seed * 2.0));
+            additive = true;
+        }
+        else
+        {
+            float body = 1.0 - abs(c) / max(rr, 1e-3);
+            vec3 n = normalize(vUp * 0.6 + vBack * 0.8 + vRight * (sideSign * (1.0 - body) * 0.6));
+            float nl = max(dot(n, l), 0.0);
+            float blotch = noise1(a / max(rH * 0.7, 1.0) + seed * 0.37 + floor(c / max(rH * 0.5, 1.0)) * 3.1);
+            float shade = (0.65 + 0.6 * blotch) * mix(0.75, 1.0, smoothstep(0.0, 0.5, body));
+            rgb = albedo * shade * (vSun * (0.25 + 0.5 * nl) + vAmb * 0.75);
+            // The root glows orange from the fire for a moment after the burst.
+            vec3 fire = kind == KIND_FINGER ? vec3(1.0, 0.45, 0.12) : vec3(1.0, 0.7, 0.45);
+            rgb += fire * vParams.z * pow(1.0 - sc, 3.0);
+        }
     }
     else if (kind == KIND_GRAIN)
     {
@@ -172,6 +210,13 @@ void main()
                    : dFrag <= dh ? mix(1.0, 0.3, (dFrag - ds) / max(dh - ds, 1e-3))
                    : 0.3 * exp(-(dFrag - dh) / 0.6);
         cover *= seen;
+    }
+    // A glowing core can end the march before any dark smoke is counted (vd.g = 0): debris and flakes behind the
+    // fireball itself (r = where the volume turns half opaque) fade too, with a margin; sparks shine through it.
+    if (vd.r > 0.0 && kind != KIND_SPARK && kind != KIND_FLAME)
+    {
+        float dv = near / vd.r;
+        cover *= mix(1.0, 0.12, smoothstep(0.4, 1.6, dFrag - dv));
     }
     if (cover < 0.002)
         discard;

@@ -78,8 +78,14 @@ void main()
         float blur = clamp(pc.draw.y * max(pc.info.w / ch.w - 1.0, 0.0), 0.0, 44.0);
         float r2 = sqrt(rH * rH + blur * blur);
         alphaScale *= (rH * rH) / (r2 * r2);
-        rH = rT = r2;
+        // Never a huge disc: capped at 48 px, and faded out as a flake comes within ~2.5 m of the lens.
+        float capped = min(r2, 48.0);
+        alphaScale *= smoothstep(1.0, 2.5, ch.w);
+        rH = rT = capped;
     }
+    // Nothing grows past 400 px in radius (a streak through the near plane), and so never fills the screen.
+    rH = min(rH, 400.0);
+    rT = min(rT, 400.0);
     if (point)
     {
         ts = hs;

@@ -9,6 +9,7 @@
 #define KIND_SNOWSPIKE 4
 #define KIND_SNOWPUFF 5
 #define KIND_FLAKE 6
+#define KIND_FLAME 7
 
 // One lit particle (particle.comp writes, particle.vert reads); 96 bytes = ParticlePass.OutStride.
 struct Lit

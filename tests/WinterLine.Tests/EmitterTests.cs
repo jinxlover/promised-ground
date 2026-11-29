@@ -139,12 +139,82 @@ public class EmitterTests
     }
 
     [Fact]
+    public void Spray_is_gone_before_its_streak_is_short_enough_to_draw_a_wedge()
+    {
+        foreach (var p in Emitters.BlastDebris(Origin, 11).Where(q => q.Kind is ParticleKind.Finger or ParticleKind.SnowSpike))
+            for (var t = p.Delay; t < p.Delay + p.Life; t += 0.01f)
+                if (Emitters.Visibility(p, t) > 0f)
+                    Assert.True(Emitters.Stretch(p, t) > 1.5f, $"{p.Kind} at {t:F2} s: stretch {Emitters.Stretch(p, t):F2}");
+    }
+
+    [Fact]
+    public void Flame_tongues_are_short_lived_and_stay_near_the_core()
+    {
+        var flames = Emitters.BlastDebris(Origin, 5).Where(p => p.Kind == ParticleKind.Flame).ToArray();
+        Assert.NotEmpty(flames);
+        foreach (var f in flames)
+        {
+            Assert.True(f.Life < 0.7f);
+            Assert.True(Vector3.Distance(Emitters.PositionAt(f, f.Delay + f.Life), Origin) < 9f);
+        }
+    }
+
+    [Fact]
     public void Trail_tail_starts_at_the_blast_and_never_runs_ahead_of_the_head()
     {
         var p = Emitters.BlastDebris(Origin, 2).First(q => q.Kind == ParticleKind.Finger);
         var (head, tail) = Emitters.Streak(p, p.Delay + 0.05f);
         Assert.Equal(p.Start, tail);
         Assert.True(Vector3.Distance(head, p.Start) > Vector3.Distance(tail, p.Start));
+    }
+}
+
+public class ParticleLayoutTests
+{
+    static string Shader(string name)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "WinterLine", "shaders", name);
+            if (File.Exists(candidate)) return File.ReadAllText(candidate).Replace("\r\n", "\n");
+        }
+        throw new FileNotFoundException(name);
+    }
+
+    static string Block(string source, string header)
+    {
+        var start = source.IndexOf(header, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"no '{header}' in the shader");
+        var open = source.IndexOf('{', start);
+        return source[(open + 1)..source.IndexOf('}', open)];
+    }
+
+    static int Vec4Count(string block) =>
+        string.Join(' ', block.Split('\n').Select(l => l.Split("//")[0])).Split(';').Sum(statement =>
+            statement.TrimStart().StartsWith("vec4 ", StringComparison.Ordinal) ? statement.Count(c => c == ',') + 1 : 0);
+
+    [Fact]
+    public void Kind_constants_in_the_shaders_match_the_enum()
+    {
+        var common = Shader("particle_common.glsl");
+        foreach (var kind in Enum.GetValues<WinterLine.Scene.ParticleKind>())
+        {
+            var name = kind == WinterLine.Scene.ParticleKind.SnowSpike ? "SNOWSPIKE"
+                : kind == WinterLine.Scene.ParticleKind.SnowPuff ? "SNOWPUFF" : kind.ToString().ToUpperInvariant();
+            Assert.Contains($"#define KIND_{name} {(int)kind}\n", common);
+        }
+    }
+
+    [Fact]
+    public void Gpu_records_match_the_shader_structs()
+    {
+        var common = Shader("particle_common.glsl");
+        Assert.Equal(WinterLine.Render.ParticlePass.OutStride, 16 * Vec4Count(Block(common, "struct Lit")));
+        Assert.Equal(WinterLine.Render.ParticlePass.PushSize, 16 * Vec4Count(Block(common, "uniform Push")));
+        Assert.True(WinterLine.Render.ParticlePass.PushSize <= 128, "push constants must fit the guaranteed 128 bytes");
+        var comp = Shader("particle.comp");
+        Assert.Equal(System.Runtime.InteropServices.Marshal.SizeOf<WinterLine.Render.ParticlePass.DebrisGpu>(),
+            16 * Vec4Count(Block(comp, "struct Debris")));
     }
 }
 

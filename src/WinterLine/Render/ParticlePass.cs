@@ -36,6 +36,9 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         public Vector4 Params; // kind, spin angle, emission strength, tint
     }
 
+    /// <summary>Push constant bytes (particle_common.glsl Push: eight vec4).</summary>
+    public static int PushSize => Marshal.SizeOf<Push>();
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Push
     {
@@ -44,7 +47,8 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         public Vector4 Draw;   // x pixels per (metre / distance), y near-flake blur (px), z min radius (px), w 0
     }
 
-    private const int OutStride = 96; // particle.comp's Lit record
+    /// <summary>Bytes per lit particle (particle_common.glsl Lit: six vec4).</summary>
+    public const int OutStride = 96;
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -178,6 +182,14 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
                 colour = new Vector3(0.82f, 0.83f, 0.85f);
                 alpha = 0.4f * vis;
                 break;
+            case ParticleKind.Flame:
+            {
+                var hot = Math.Clamp(1f - t / p.Life, 0f, 1f);
+                colour = Vector3.One;
+                alpha = vis;
+                emission = 6f + 22f * hot;
+                break;
+            }
             case ParticleKind.Grain:
                 colour = new Vector3(0.04f, 0.029f, 0.02f) * (0.7f + 0.6f * p.Tint);
                 alpha = vis;
