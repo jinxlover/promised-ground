@@ -37,11 +37,24 @@ public static unsafe class Pipelines
         GraphicsOptions? options = null)
     {
         options ??= GraphicsOptions.Default;
+        // Load both modules before handing them to ShaderStages (which then owns them); if the fragment shader is
+        // missing or does not compile, the vertex module would otherwise outlive the device.
+        var vertexModule = ShaderLoader.Load(gpu, vertexShader);
+        VkShaderModule fragmentModule;
+        try
+        {
+            fragmentModule = ShaderLoader.Load(gpu, fragmentShader);
+        }
+        catch
+        {
+            gpu.Device.DestroyShaderModule(vertexModule, null);
+            throw;
+        }
         using var stages = new ShaderStages(
             gpu.Device,
             [
-                Presets.ShaderStage.Vertex(ShaderLoader.Load(gpu, vertexShader)),
-                Presets.ShaderStage.Fragment(ShaderLoader.Load(gpu, fragmentShader)),
+                Presets.ShaderStage.Vertex(vertexModule),
+                Presets.ShaderStage.Fragment(fragmentModule),
             ],
             null);
 
