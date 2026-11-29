@@ -18,14 +18,56 @@ scenes: a small vertical slice with volumetric 3D explosions and smoke. For loca
 ## Goals, non-goals, anti-goals
 Goals, in order: (1) the look, (2) the explosions and smoke, (3) a playable attack/defend battle.
 
-Not in the slice **(call)**: multiplayer, campaign, tunnels, buildings, player-dug trenches, medics and rescue,
+Not in the slice **(call)**: multiplayer, campaign, tunnels, buildings, player-dug trenches,
 direct unit control, unit inventories, more than one map, more than two factions.
+(Medics and rescue were moved into the slice on 2026-11-29: see "Soldier AI, matching Defilade's claims".)
 
 Failure, even if it runs: it looks like placeholder art; explosions look like flat sprites or repeat obviously;
 it falls apart when zoomed in; it is a pretty scene with no battle.
 
 **Never:** copy Defilade's assets, textures, sounds, logo or name into the project. Reference images are for
 looking at only. No publishing.
+
+## Soldier AI, matching Defilade's claims (user, 2026-11-29: "try to do that as well")
+Sources, read 2026-11-29. These are the developer's own claims; they have not been verified in play.
+- Steam page: https://store.steampowered.com/app/5246700/Defilade/
+- Developer's update post of 2026-10-22:
+  https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1847286114032316
+- Developer's ModDB page: https://www.moddb.com/games/defilade
+
+The grouping, order and what is left out are the agent's choices **(call)**. Built in stage 3 (battle). The body
+movements these need are animation work that starts in stage 2.
+
+1. **Cover from the real world.** Soldiers read cover from the actual geometry (trench walls and corners, craters,
+   trees standing or felled, vehicles and wrecks, obstacles), not hand-placed spots. They go to it by themselves,
+   lean or blind-fire round corners, fight from the trench wall, vault low cover.
+2. **Squads.** Player-made squads on number keys; formations with an automatic choice for the ground; squads split
+   into fire teams so one covers while the other moves; fight cover to cover to the ordered point; attack-move,
+   secure-area, waypoints. The AI picks a suitable drill for the situation (react to contact, bound forward, flank,
+   break contact, clear a trench).
+3. **Staying alive.** Suppression and morale; dive, crawl and roll prone; dive away from incoming artillery; throw
+   grenades back; close fights from the ground.
+4. **Looking after each other.** Wounded state; self-bandage with a visible bandage; limp after a leg wound; buddies
+   drag the wounded to cover; rope rescue from cover when a normal rescue fails; medic pairs carry stretchers, and
+   if one is hit the other puts it down and drags; help each other up after a blast.
+5. **Surrender.** Cut-off or overrun soldiers may give up and are taken to the rear; own captured men can be freed.
+6. **AI commander.** Knows only what its own soldiers have seen; scouts, gathers and attacks together; pulls back
+   when losing and tries another side; counters the player's force; remembers where it lost men.
+7. **Bodies.** Physics falls and blast throws (BRUTAL has Jolt bindings).
+
+Left out for now, because the slice lacks what they depend on: digging trenches, tunnels, FPV drones (artillery
+stands in for the dive), buildings and rooftops, vehicle-riding teams, interrogation intel (the slice has no fog of
+war for the player, so the intel would reveal nothing), and rebel-only tricks.
+
+Consequences:
+- The commander's "only what it has seen" needs sight and memory for the AI side even though the player's front
+  map shows everything.
+- Soldiers must be animated for each behaviour. Dragging, stretchers, rope and vaulting are the hardest, because
+  two bodies or the world must line up. They come after cover, squads and suppression work.
+- This makes stage 3 much bigger than the approved design: many more sessions and tokens. Order of building: 1, 2,
+  3, 6, 4, 5, 7, each shown working before the next.
+- How it is checked: behaviour tests without graphics for each item (for example: a wounded soldier in the open
+  gets rescued when a rescuer has covered access), many AI against AI battles, and the user watching.
 
 ## Buildings, whenever they are added (user, 2026-11-29)
 Every isometric building needs a **cutaway version**, shown when the camera zooms in on it, so soldiers inside
