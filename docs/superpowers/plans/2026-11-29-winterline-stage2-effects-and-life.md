@@ -194,3 +194,28 @@ Found while starting (replaces the "not installed" note and the download/install
 - So nothing should need downloading. Both routes run offline (`HF_HUB_OFFLINE=1`); if anything is missing, ask first.
 - `KimodoTest` belongs to the user: read and reuse it, do not change its assets. Work in a copy under
   `E:\WinterLine-data\motion\` for anything that writes into a project.
+
+## Change from the user, 2026-11-29: ragdolls for killed and badly hurt soldiers
+"just have a ragdoll simulatiion for troops that are severely injured/killed"
+- Task 2 drops `hit_fall_a`, `hit_fall_b` and `blast_thrown` (11 clips remain).
+- Falls and bodies move into stage 2 (they were stage 3, item 7 of the soldier AI list).
+
+### Task 4b: Ragdolls (after Task 4)
+**Files:** Create `Anim/{Ragdoll.cs,RagdollBake.cs}`, `tests/.../RagdollTests.cs`. Uses BRUTAL's Jolt bindings
+(`Ahwoo.Brutal.Jolt` and its native package: not downloaded yet, ask the user first with sizes).
+
+**Interfaces:** Consumes `Skeleton`, `Pose`, terrain height (including craters when Task 7 exists), timeline kill and
+blast events. Produces `static BakedFall RagdollBake.Run(Skeleton skeleton, Pose start, Pose previous, float dt,
+Vector3 impulse, Func<float, float, float> ground, int seed)` and `void BakedFall.Sample(float age, Pose into)`.
+Falls are simulated once at load with a fixed time step and played back, so any `--time` is repeatable.
+
+- [ ] Failing tests: the first frame equals the start pose; no joint goes more than 3 cm below ground; joint angles stay
+  inside human limits (knees and elbows never bend backwards); the body is still after 4 s; the same inputs give the same
+  frames; a sideways blast impulse moves the hips away from the blast.
+- [ ] One capsule or box per main bone, joint limits and damping so bodies do not flop or stretch; carry over the
+  animation's velocity; keep the rifle as its own dropped body.
+- [ ] Verify clips: shot while running, shot while kneeling, thrown by the hero blast, landing on a trench edge.
+- [ ] Commit `feat: ragdoll falls`.
+
+Still animated, not ragdoll (stage 3): badly hurt soldiers who keep acting (crawl, limp, bandage), being dragged or
+carried, getting back up.
