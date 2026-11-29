@@ -51,6 +51,8 @@ float valueNoise(vec3 p)
 
 void main()
 {
+    if (params.z < 1.0 && fadedOut(params.z))
+        discard;
     vec4 base = texture(albedoMap, uv);
     if (pc.material.x > 0.0 && cardAlpha(albedoMap, uv) < pc.material.x)
         discard;

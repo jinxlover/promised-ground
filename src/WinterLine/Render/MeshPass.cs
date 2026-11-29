@@ -47,7 +47,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     public struct Instance
     {
         public Matrix4x4 Model;
-        /// <summary>x variation 0..1, y snow bias.</summary>
+        /// <summary>x variation 0..1, y snow bias, z camera fade (1 solid, 0 gone; always 1 in the shadow cascades).</summary>
         public Vector4 Params;
     }
 
@@ -75,6 +75,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         public Instance[] Instances = [];
         public float[] Scales = [];
         public byte[] Lod = [];
+        public float[] Fade = [];
     }
 
     private readonly GpuContext _gpu;
@@ -93,7 +94,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// <summary>An instance uses LOD0 while its bounding sphere is at least this many pixels in radius.</summary>
     public float LodPixels { get; set; } = 250f;
     /// <summary>Shadow cascades wider than this (metres) draw every mesh at its far level.</summary>
-    public float ShadowDetailWidth { get; set; } = 30f;
+    public float ShadowDetailWidth { get; set; } = 12f;
     /// <summary>Triangles drawn by the last colour pass.</summary>
     public long LastTriangles { get; private set; }
     public int InstanceCount => _entries.Values.Sum(e => e.Instances.Length);
@@ -163,23 +164,23 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     }
 
     /// <summary>Vertex layout: binding 0 per vertex, binding 1 per instance. The depth passes read only the
-    /// position, the UV (alpha test) and the model matrix.</summary>
+    /// position, the UV (alpha test), the model matrix and the params (camera fade).</summary>
     private static VertexInput VertexLayout(bool depthOnly)
     {
-        var input = new VertexInput(2, depthOnly ? 6 : 10)
+        var input = new VertexInput(2, depthOnly ? 7 : 10)
             .AddBinding(0, ByteSize.Of<MeshVertex>(), VkVertexInputRate.Vertex)
             .AddBinding(1, ByteSize.Of<Instance>(), VkVertexInputRate.Instance)
             .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Position)))
             .AddAttribute(3, 0, VkFormat.R32G32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Uv)));
         for (var row = 0; row < 4; row++)
             input = input.AddAttribute(5 + row, 1, VkFormat.R32G32B32A32SFloat, (ByteSize)(row * 16));
+        input = input.AddAttribute(9, 1, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<Instance>(nameof(Instance.Params)));
         if (depthOnly)
             return input;
         return input
             .AddAttribute(1, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Normal)))
             .AddAttribute(2, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Tangent)))
-            .AddAttribute(4, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Color)))
-            .AddAttribute(9, 1, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<Instance>(nameof(Instance.Params)));
+            .AddAttribute(4, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Color)));
     }
 
     /// <summary>
@@ -192,7 +193,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     {
         if (!_entries.TryGetValue(model, out var entry))
         {
-            if (instances.IsEmpty)
+            // Nothing to draw (no instances, or a model made in code that came out empty): GPU buffers need data.
+            if (instances.IsEmpty || model.Lods.Any(l => !l.Parts.Any(p => p.Vertices.Length > 0 && p.Indices.Length >= 3)))
                 return;
             entry = Upload(model);
             _entries[model] = entry;
@@ -200,6 +202,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         entry.Instances = new Instance[instances.Length];
         entry.Scales = new float[instances.Length];
         entry.Lod = new byte[instances.Length];
+        entry.Fade = new float[instances.Length];
         for (var i = 0; i < instances.Length; i++)
         {
             var m = instances[i];
@@ -207,7 +210,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             entry.Instances[i] = new Instance
             {
                 Model = m,
-                Params = new Vector4(Hash(t.X * 12.9898f + t.Z * 78.233f), 0f, 0f, 0f),
+                Params = new Vector4(Hash(t.X * 12.9898f + t.Z * 78.233f), 0f, 1f, 0f),
             };
             entry.Scales[i] = MathF.Sqrt(MathF.Max(m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13,
                 MathF.Max(m.M21 * m.M21 + m.M22 * m.M22 + m.M23 * m.M23, m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33)));
@@ -230,7 +233,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var vertices = new List<MeshVertex>();
                 var indices = new List<uint>();
                 var parts = new List<GpuPart>();
-                foreach (var part in lod.Parts)
+                foreach (var part in lod.Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))
                 {
                     var material = model.Materials[part.Material];
                     var library = Array.IndexOf(MaterialLibrary, material.Name);
@@ -295,6 +298,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var distance = MathF.Max(Vector3.Distance(eye, c), 0.1f);
                 var pixels = r / distance * pixelsPerRadian;
                 entry.Lod[i] = (byte)(pixels >= LodPixels || entry.Lods.Length == 1 ? 0 : 1);
+                entry.Fade[i] = CameraFade(eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
             }
         }
         // Worst case: every instance in all four cascades, the prepass and the colour pass.
@@ -337,12 +341,18 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var wanted = coarse ? entry.Lods.Length - 1 : entry.Lod[i];
                 if (wanted != level)
                     continue;
+                // The camera passes dither out what the eye is inside or right next to; shadows keep everything.
+                var fade = pass == Pass.Shadow ? 1f : entry.Fade[i];
+                if (fade <= 0f)
+                    continue;
                 var c = Vector3.Transform(entry.Centre, entry.Instances[i].Model);
                 if (!SphereVisible(planes, c, entry.Radius * entry.Scales[i]))
                     continue;
                 if (_instanceCursor >= _instanceCapacity)
                     break; // cannot happen: Prepare sized the buffer for the worst case
-                _instanceData[_instanceCursor++] = entry.Instances[i];
+                var instance = entry.Instances[i];
+                instance.Params.Z = fade;
+                _instanceData[_instanceCursor++] = instance;
             }
             var count = _instanceCursor - first;
             if (count == 0)
@@ -376,6 +386,27 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         if (_instanceCursor > 0)
             _gpu.Allocator.FlushAllocation(_instanceAllocation, ByteSize.Zero, (ByteSize)(_instanceCursor * sizeof(Instance)));
         return triangles;
+    }
+
+    /// <summary>Camera fade starts this far (metres) from an instance's bounding box and is complete at
+    /// <see cref="FadeNear"/>: nothing the eye is inside, or that could cross the near plane, stays drawn.</summary>
+    public const float FadeFar = 3f, FadeNear = 0.75f;
+
+    /// <summary>
+    /// How solid an instance is drawn for a camera at <paramref name="eye"/> (1 solid .. 0 gone), by the eye's
+    /// distance to the instance's bounding box (model bounds, transformed; instances use uniform scale). The near
+    /// plane is 0.5 m from the eye, so anything that could cut it is within <see cref="FadeNear"/> and gone.
+    /// </summary>
+    public static float CameraFade(Vector3 eye, Matrix4x4 instance, Vector3 boundsMin, Vector3 boundsMax)
+    {
+        if (!Matrix4x4.Invert(instance, out var inverse))
+            return 1f;
+        var local = Vector3.Transform(eye, inverse);
+        var outside = Vector3.Max(Vector3.Max(boundsMin - local, local - boundsMax), Vector3.Zero);
+        var scale = new Vector3(instance.M11, instance.M12, instance.M13).Length();
+        var distance = outside.Length() * scale;
+        var t = Math.Clamp((distance - FadeNear) / (FadeFar - FadeNear), 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     /// <summary>Planes (xyz normal pointing inside, w offset) of a reversed-Z view-projection (row vectors).</summary>

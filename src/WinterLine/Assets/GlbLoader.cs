@@ -50,9 +50,11 @@ public sealed class Model
     public float Radius { get; init; }
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
 
-    /// <summary>A model made in code (trench dressing, wires): one level, bounds computed from the parts.</summary>
+    /// <summary>A model made in code (trench dressing, wires): one level, bounds computed from the parts. Parts
+    /// with no vertices or no triangles are dropped (a model with no parts left draws nothing).</summary>
     public static Model FromParts(string name, IReadOnlyList<ModelMaterial> materials, IReadOnlyList<ModelPart> parts)
     {
+        parts = parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3).ToList();
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         var radius = 0f;
@@ -138,15 +140,19 @@ public static class GlbLoader
         // Find LOD nodes anywhere below the roots, with their world transforms.
         var lodNodes = new SortedDictionary<int, (int Node, Matrix4x4 World)>();
         var all = new List<(int Node, Matrix4x4 World)>();
+        var visited = new HashSet<int>();
         void Walk(int index, Matrix4x4 parent, int depth)
         {
             if (depth > 64 || index < 0 || index >= nodes.Length)
                 throw new AssetException(path, $"node {index} is out of range or nested too deep");
+            if (!visited.Add(index))
+                throw new AssetException(path, $"node {index} is reached twice (a loop or a shared child)");
             var world = LocalMatrix(nodes[index]) * parent;
             all.Add((index, world));
             var name = nodes[index].Name ?? "";
             if (name.StartsWith("LOD", StringComparison.Ordinal) && int.TryParse(name.AsSpan(3), out var level) && level >= 0)
-                lodNodes.TryAdd(level, (index, world));
+                if (!lodNodes.TryAdd(level, (index, world)))
+                    throw new AssetException(path, $"two nodes are named LOD{level}");
             foreach (var child in nodes[index].Children ?? [])
                 Walk(child, world, depth + 1);
         }
@@ -234,6 +240,8 @@ public static class GlbLoader
                 var indices = primitive.Indices is { } indexAccessor
                     ? ReadIndices(gltf, bin, path, indexAccessor)
                     : Enumerable.Range(0, count).Select(i => (uint)i).ToArray();
+                if (count == 0 || indices.Length == 0)
+                    throw new AssetException(path, $"mesh {meshIndex} has a primitive with no vertices or no triangles");
                 if (indices.Length % 3 != 0 || indices.Any(i => i >= count))
                     throw new AssetException(path, $"mesh {meshIndex} has broken triangle indices");
 
@@ -362,6 +370,8 @@ public static class GlbLoader
         if (index < 0 || index >= accessors.Length)
             throw new AssetException(path, $"accessor {index} is out of range");
         accessor = accessors[index];
+        if (accessor.Count < 0 || accessor.ByteOffset < 0)
+            throw new AssetException(path, $"accessor {index} has a negative count or offset");
         if (accessor.BufferView is not { } viewIndex || accessor.Sparse is not null)
             throw new AssetException(path, $"accessor {index} has no buffer view (sparse data is not supported)");
         var views = gltf.BufferViews ?? [];
@@ -372,6 +382,11 @@ public static class GlbLoader
             throw new AssetException(path, "only the .glb's own binary chunk is supported as a buffer");
         elementSize = (int)accessor.ElementSize();
         stride = view.ByteStride ?? elementSize;
+        if (view.ByteOffset < 0 || view.ByteLength < 0 || stride < elementSize || stride > 252)
+            throw new AssetException(path, $"buffer view {viewIndex} has a bad offset, length or stride ({stride})");
+        // Checked before any allocation: a count the data cannot hold is damage, not a reason to allocate.
+        if ((long)accessor.Count * stride > bin.Length + (long)stride)
+            throw new AssetException(path, $"accessor {index} claims {accessor.Count} elements, more than the file holds");
         var needed = accessor.Count == 0 ? 0L : (long)accessor.ByteOffset + (long)(accessor.Count - 1) * stride + elementSize;
         if (view.ByteOffset < 0 || view.ByteLength < needed || (long)view.ByteOffset + view.ByteLength > bin.Length)
             throw new AssetException(path, $"accessor {index} reads past the end of the binary data");

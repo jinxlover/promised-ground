@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
 using WinterLine.Assets;
 
 namespace WinterLine.Tests;
@@ -98,4 +100,118 @@ public class GlbLoaderTests
         Assert.Equal(3f, model.BoundsMax.Y, 4);
         Assert.True(model.Radius >= new Vector3(2f, 3f, 1f).Length() / 2f);
     }
+
+    /// <summary>Rewrites a fixture's JSON chunk (binary chunk unchanged) and expects an AssetException naming the file.</summary>
+    private static AssetException LoadMutated(string fixture, Action<JsonNode> mutate)
+    {
+        var bytes = File.ReadAllBytes(Fixture(fixture));
+        var jsonLength = BitConverter.ToInt32(bytes, 12);
+        var json = JsonNode.Parse(Encoding.UTF8.GetString(bytes, 20, jsonLength))!;
+        var bin = bytes[(20 + jsonLength)..];
+        mutate(json);
+        var newJson = Encoding.UTF8.GetBytes(json.ToJsonString());
+        var padded = new byte[(newJson.Length + 3) / 4 * 4];
+        Array.Fill(padded, (byte)' ');
+        newJson.CopyTo(padded, 0);
+        using var stream = new MemoryStream();
+        using (var w = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write(0x46546C67u);
+            w.Write(2u);
+            w.Write((uint)(12 + 8 + padded.Length + bin.Length));
+            w.Write((uint)padded.Length);
+            w.Write(0x4E4F534Au);
+            w.Write(padded);
+            w.Write(bin);
+        }
+        var path = Path.Combine(Path.GetTempPath(), $"winterline-mutated-{Guid.NewGuid():N}.glb");
+        File.WriteAllBytes(path, stream.ToArray());
+        try
+        {
+            var e = Assert.Throws<AssetException>(() => GlbLoader.Load(path));
+            Assert.Contains(path, e.Message);
+            return e;
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static JsonNode PositionAccessor(JsonNode json) =>
+        json["accessors"]![(int)json["meshes"]![0]!["primitives"]![0]!["attributes"]!["POSITION"]!]!;
+
+    // (The glTF reader already refuses count 0; either way it must be an AssetException naming the file.)
+    [Fact]
+    public void A_primitive_with_no_vertices_is_rejected() =>
+        LoadMutated("triangle.glb", j =>
+        {
+            foreach (var a in j["accessors"]!.AsArray())
+                a!["count"] = 0;
+        });
+
+    [Fact]
+    public void A_primitive_with_no_triangles_is_rejected() =>
+        LoadMutated("triangle.glb", j =>
+        {
+            var indices = (int)j["meshes"]![0]!["primitives"]![0]!["indices"]!;
+            j["accessors"]![indices]!["count"] = 0;
+        });
+
+    [Fact]
+    public void A_mesh_without_primitives_is_rejected() =>
+        LoadMutated("triangle.glb", j => j["meshes"]![0]!["primitives"] = new JsonArray());
+
+    [Fact]
+    public void A_model_made_in_code_drops_empty_parts()
+    {
+        var material = new ModelMaterial("metal", Vector4.One, 1f, 0f, false, 0.5f, false);
+        var full = new ModelPart(0, [new MeshVertex(), new MeshVertex(), new MeshVertex()], [0u, 1u, 2u]);
+        var model = Model.FromParts("probe", [material],
+            [new ModelPart(0, [], []), full, new ModelPart(0, [new MeshVertex()], [])]);
+        Assert.Equal(full, Assert.Single(model.Lods[0].Parts));
+        Assert.Empty(Model.FromParts("empty", [material], [new ModelPart(0, [], [])]).Lods[0].Parts);
+    }
+
+    [Theory]
+    [InlineData(1_000_000_000)]
+    [InlineData(-5)]
+    public void An_accessor_count_the_file_cannot_hold_is_rejected_before_allocating(int count) =>
+        LoadMutated("triangle.glb", j => PositionAccessor(j)["count"] = count);
+
+    [Fact]
+    public void An_accessor_reading_past_its_buffer_view_is_rejected() =>
+        LoadMutated("triangle.glb", j => PositionAccessor(j)["byteOffset"] = 4000);
+
+    [Fact]
+    public void A_negative_offset_or_a_zero_stride_is_rejected()
+    {
+        LoadMutated("triangle.glb", j => PositionAccessor(j)["byteOffset"] = -12);
+        LoadMutated("triangle.glb", j => j["bufferViews"]![(int)PositionAccessor(j)["bufferView"]!]!["byteStride"] = 0);
+    }
+
+    [Fact]
+    public void An_index_past_the_vertices_is_rejected()
+    {
+        // Point the index accessor at the position data: its floats read as huge indices.
+        var e = LoadMutated("triangle.glb", j =>
+        {
+            var prim = j["meshes"]![0]!["primitives"]![0]!;
+            var indices = j["accessors"]![(int)prim["indices"]!]!;
+            indices["bufferView"] = (int)PositionAccessor(j)["bufferView"]!;
+            indices["componentType"] = 5125;
+        });
+        Assert.True(e.Reason.Contains("indices"), e.Reason);
+    }
+
+    [Fact]
+    public void Two_nodes_with_the_same_level_name_are_rejected() =>
+        LoadMutated("lods.glb", j =>
+        {
+            j["nodes"]![1]!["name"] = "LOD0";
+        });
+
+    [Fact]
+    public void A_node_loop_is_rejected() =>
+        LoadMutated("lods.glb", j => j["nodes"]![0]!["children"] = new JsonArray(0));
 }

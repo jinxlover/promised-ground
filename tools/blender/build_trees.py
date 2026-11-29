@@ -385,5 +385,8 @@ if __name__ == "__main__":
         build_shrub("bush_a", 11, 1.7, 7, 0.6)
     if ONLY in (None, "bush_b"):
         build_shrub("bush_b", 12, 1.1, 9, 0.65)
+    if ONLY in (None, "bush_c"):
+        # Tall, narrow and upright (a young willow / hazel clump): few long stems, twigs up the whole length.
+        build_shrub("bush_c", 14, 2.4, 5, 0.32)
     if ONLY in (None, "bush_grass"):
         build_grass_tuft("bush_grass", 13)

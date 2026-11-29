@@ -20,7 +20,7 @@ layout(location = 5) in vec4 inModel0;
 layout(location = 6) in vec4 inModel1;
 layout(location = 7) in vec4 inModel2;
 layout(location = 8) in vec4 inModel3;
-layout(location = 9) in vec4 inParams; // x variation 0..1, y snow bias
+layout(location = 9) in vec4 inParams; // x variation 0..1, y snow bias, z camera fade (1 solid)
 
 mat4 instanceModel()
 {
@@ -31,6 +31,16 @@ mat4 instanceModel()
 vec4 meshWorld()
 {
     return instanceModel() * vec4(inPosition, 1.0);
+}
+#endif
+
+#ifdef STAGE_FRAGMENT
+// Camera fade: an ordered 4x4 dither, identical in the prepass and the colour pass (TAA smooths it).
+bool fadedOut(float fade)
+{
+    const float m[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+    ivec2 i = ivec2(mod(gl_FragCoord.xy, 4.0));
+    return fade < (m[i.x + i.y * 4] + 0.5) / 16.0;
 }
 #endif
 

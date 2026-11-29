@@ -134,7 +134,9 @@ public sealed class OrbitCamera
         "wide" => new OrbitCamera { Focus = new Vector3(0f, 0f, 0f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 70f },
         "medium" => new OrbitCamera { Focus = new Vector3(8f, 0f, -4f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 40f },
         "extreme" => new OrbitCamera { Focus = new Vector3(10f, 0f, -3f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 12f },
-        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium or extreme.", nameof(view)),
+        // Review check: closest zoom at the lowest pitch inside the tree line (the camera sits among the crowns).
+        "treeline" => new OrbitCamera { Focus = new Vector3(22f, 0f, 2f), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = MinViewWidth },
+        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium, extreme or treeline.", nameof(view)),
     };
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;

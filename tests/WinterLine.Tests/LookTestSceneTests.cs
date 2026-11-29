@@ -37,6 +37,8 @@ public class LookTestSceneTests
         var counts = Scene.Placements.GroupBy(p => p.Model).ToDictionary(g => g.Key, g => g.Count());
         Assert.True(LookTestScene.Trees.Sum(t => counts.GetValueOrDefault(t)) >= 40, "a dense tree line");
         Assert.True(LookTestScene.Bushes.Sum(b => counts.GetValueOrDefault(b)) >= 40, "bushes");
+        Assert.Equal(3, LookTestScene.Bushes.Length);
+        Assert.All(LookTestScene.Bushes, b => Assert.True(counts.GetValueOrDefault(b) >= 8, $"{b}: {counts.GetValueOrDefault(b)}"));
         Assert.True(counts.GetValueOrDefault("tank_trap") >= 8);
         Assert.True(counts.GetValueOrDefault("wire_coil") >= 10);
         Assert.True(counts.GetValueOrDefault("power_pole") >= 3);
@@ -82,6 +84,38 @@ public class LookTestSceneTests
             var ground = Terrain.GroundHeight(t.X, t.Z);
             Assert.True(t.Y > ground - 0.12f && t.Y < ground + 0.3f, $"{p.Model} at {t} is {t.Y - ground:F2} m off the ground");
         }
+    }
+
+    [Fact]
+    public void Wire_coils_keep_unit_scale_and_meet_end_to_end()
+    {
+        var coils = Scene.Placements.Where(p => p.Model == "wire_coil").Select(p => p.Transform).ToList();
+        Assert.True(coils.Count >= 12, $"{coils.Count} coils");
+        foreach (var m in coils)
+        {
+            Assert.InRange(new Vector3(m.M11, m.M12, m.M13).Length(), 0.999f, 1.001f);
+            Assert.InRange(new Vector3(m.M21, m.M22, m.M23).Length(), 0.999f, 1.001f);
+            Assert.InRange(new Vector3(m.M31, m.M32, m.M33).Length(), 0.999f, 1.001f);
+        }
+        // Each coil's far end (model x = 3 m) is close to some other coil's start, except at gaps and the ends.
+        var starts = coils.Select(m => new Vector2(m.M41, m.M43)).ToList();
+        var joined = coils.Count(m =>
+        {
+            var end = Vector3.Transform(new Vector3(LookTestScene.WireCoilLength, 0f, 0f), m);
+            return starts.Any(s => Vector2.Distance(s, new Vector2(end.X, end.Z)) < 0.05f);
+        });
+        Assert.True(joined >= coils.Count * 0.7, $"{joined} of {coils.Count} coils meet the next one");
+    }
+
+    [Fact]
+    public void Chords_are_exactly_the_asked_length()
+    {
+        var line = Enumerable.Range(0, 200).Select(i => new Vector2(MathF.Sin(i * 0.05f) * 6f, i * 0.25f)).ToList();
+        var chords = LookTestScene.Chords(line, 3f).ToList();
+        Assert.True(chords.Count > 10);
+        Assert.All(chords, c => Assert.InRange(Vector2.Distance(c.A, c.B), 2.999f, 3.001f));
+        for (var i = 1; i < chords.Count; i++)
+            Assert.Equal(chords[i - 1].B, chords[i].A);
     }
 
     [Fact]
@@ -140,5 +174,63 @@ public class TrenchDressingTests
             checkedCount++;
         }
         Assert.True(checkedCount > 500);
+    }
+}
+
+public class CameraFadeTests
+{
+    private static readonly Vector3 Min = new(-4f, -0.3f, -4f), Max = new(4f, 14f, 4f);
+
+    [Fact]
+    public void Inside_or_next_to_the_box_is_gone_and_far_away_is_solid()
+    {
+        var at = Matrix4x4.CreateTranslation(10f, 0f, 5f);
+        Assert.Equal(0f, MeshPass.CameraFade(new Vector3(10f, 9f, 5f), at, Min, Max));
+        Assert.Equal(0f, MeshPass.CameraFade(new Vector3(14.5f, 9f, 5f), at, Min, Max));
+        Assert.Equal(1f, MeshPass.CameraFade(new Vector3(20f, 9f, 5f), at, Min, Max));
+        var half = MeshPass.CameraFade(new Vector3(14f + (MeshPass.FadeNear + MeshPass.FadeFar) / 2f, 9f, 5f), at, Min, Max);
+        Assert.InRange(half, 0.3f, 0.7f);
+        // Scale and rotation are honoured: a tree scaled 1.15 reaches 1.15 times as far.
+        var big = Matrix4x4.CreateScale(1.15f) * Matrix4x4.CreateRotationY(0.7f) * at;
+        Assert.Equal(0f, MeshPass.CameraFade(new Vector3(10f, 15.5f, 5f), big, Min, Max));
+    }
+
+    [Fact]
+    public void No_tree_or_bush_the_camera_is_in_or_whose_box_the_near_plane_touches_stays_solid()
+    {
+        var terrain = Terrain.Generate(LookTest.Seed);
+        var scene = LookTestScene.Build(terrain, LookTest.Seed);
+        var folder = Path.Combine(AssetFolder.Find(), "models");
+        var bounds = LookTestScene.Trees.Concat(LookTestScene.Bushes).ToDictionary(n => n,
+            n => { var m = GlbLoader.Load(Path.Combine(folder, n + ".glb")); return (m.BoundsMin, m.BoundsMax); });
+        var plants = scene.Placements.Where(p => bounds.ContainsKey(p.Model)).ToList();
+        var touched = 0;
+        foreach (var focus in plants.Where((_, i) => i % 3 == 0).Select(p => p.Transform.Translation))
+        foreach (var width in new[] { OrbitCamera.MinViewWidth, 20f })
+        foreach (var pitch in new[] { OrbitCamera.MinPitch, 32f, 40f })
+        foreach (var yaw in new[] { 0f, 90f, 200f })
+        {
+            var camera = new OrbitCamera { Focus = focus with { Y = terrain.Height(focus.X, focus.Z) }, YawDeg = yaw, PitchDeg = pitch, ViewWidthMetres = width, Ground = terrain.Height };
+            var eye = camera.Position(16f / 9f);
+            var corners = camera.NearPlaneCorners(16f / 9f);
+            foreach (var p in plants)
+            {
+                var (min, max) = bounds[p.Model];
+                Matrix4x4.Invert(p.Transform, out var inverse);
+                var scale = new Vector3(p.Transform.M11, p.Transform.M12, p.Transform.M13).Length();
+                float Distance(Vector3 q)
+                {
+                    var l = Vector3.Transform(q, inverse);
+                    return Vector3.Max(Vector3.Max(min - l, l - max), Vector3.Zero).Length() * scale;
+                }
+                if (corners.Append(eye).Any(q => Distance(q) < 0.05f))
+                {
+                    touched++;
+                    Assert.Equal(0f, MeshPass.CameraFade(eye, p.Transform, min, max));
+                }
+            }
+        }
+        // The case is real: at the closest zoom and lowest pitch the camera does end up inside crowns.
+        Assert.True(touched > 0, "no view put the camera inside a plant's box");
     }
 }

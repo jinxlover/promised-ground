@@ -105,6 +105,11 @@ def check_model(name, js, binary, lib):
             problems.append(f"node '{nn}' has a rotation {rot} (apply transforms)")
     if not any(n.get("name") == "LOD0" for n in nodes):
         problems.append("no LOD0 node")
+    lod_names = [n.get("name") for n in nodes if "mesh" in n]
+    for dup in sorted({x for x in lod_names if lod_names.count(x) > 1}):
+        problems.append(f"{lod_names.count(dup)} mesh nodes are named {dup}")
+    if name.startswith("tree_") and "LOD1" not in lod_names:
+        problems.append("a tree needs a LOD1")
 
     materials = js.get("materials", [])
     for node in nodes:
@@ -150,7 +155,8 @@ def check_model(name, js, binary, lib):
             mname = materials[mat]["name"] if mat is not None and mat < len(materials) else None
             if mname not in lib:
                 problems.append(f"{where} material {mname!r} is not in the library {lib}")
-        tris[lod] = count
+        tris[lod] = tris.get(lod, 0) + count
+    for lod, count in tris.items():
         if count > budget(name, lod):
             problems.append(f"{lod} has {count} triangles, budget {budget(name, lod)}")
     return tris, problems
@@ -249,6 +255,11 @@ def selftest():
     def bad_name(j, b):
         j["nodes"][0]["name"] = "Cube"
 
+    def dup_lod(j, b):
+        # A second LOD0 node pointing at the same mesh: its triangles must count twice and the name is a duplicate.
+        j["nodes"].append(dict(j["nodes"][0]))
+        j["scenes"][0]["nodes"].append(len(j["nodes"]) - 1)
+
     results = [
         broken("non-unit scale", scale, expect="non-unit scale"),
         broken("missing normals", no_normals, expect="no NORMAL"),
@@ -256,6 +267,8 @@ def selftest():
         broken("loose vertices", loose, expect="loose vertices"),
         broken("material outside the library", bad_material, expect="not in the library"),
         broken("wrong node name", bad_name, expect="not named LOD0"),
+        broken("duplicate LOD node", dup_lod, expect="mesh nodes are named LOD0"),
+        broken("tree without LOD1", lambda j, b: None, name="tree_probe", expect="needs a LOD1"),
     ]
     # Over budget: the same clean crate against a 100-triangle budget.
     global budget

@@ -21,11 +21,16 @@ public sealed class LookTestScene
     ];
 
     public static readonly string[] Trees = ["tree_broad_a", "tree_broad_b", "tree_tall", "tree_young"];
-    public static readonly string[] Bushes = ["bush_a", "bush_b"];
+    public static readonly string[] Bushes = ["bush_a", "bush_b", "bush_c"];
     public static readonly string[] Sandbags = ["sandbag_a", "sandbag_b", "sandbag_c"];
     public static readonly string[] Revetments = ["revet_a", "revet_b", "revet_c"];
     public static readonly string[] Debris = ["debris_planks", "debris_crate", "debris_log", "debris_scrap", "debris_clods", "debris_tire"];
     public static readonly string[] SnowClumps = ["snow_clump_a", "snow_clump_b", "snow_clump_c"];
+
+    /// <summary>Length of wire_coil.glb along its x axis (tools/blender/build_obstacles.py).</summary>
+    public const float WireCoilLength = 3f;
+    /// <summary>How far west of the main trench the wire runs.</summary>
+    public const float WireOffset = 7f;
 
     public IReadOnlyList<Placement> Placements { get; }
     /// <summary>Power line spans: insulator to insulator, in world space.</summary>
@@ -173,20 +178,33 @@ public sealed class LookTestScene
             placed++;
         }
 
-        // Concertina wire on the field, a line roughly parallel to the trench about 8 m west of it.
-        for (var z = -36f; z < 36f; z += 3.05f)
+        // Concertina wire on the field: a line about 7 m west of the main trench. The offset line loses its folds
+        // (where a bend is tighter than the offset), then coils are laid end to end along it by 3 m chords, so
+        // every coil keeps its modelled 3 m length (unit scale).
+        var wireLine = new List<Vector2>();
+        for (var k = 2; k + 2 < main.Count; k++)
         {
-            var (c, east) = AlongMain(z);
-            var (c2, east2) = AlongMain(z + 3.05f);
-            var a = c - east * (8f + 0.6f * MathF.Sin(z * 0.21f));
-            var b = c2 - east2 * (8f + 0.6f * MathF.Sin((z + 3.05f) * 0.21f));
-            var d = b - a;
+            if (MathF.Abs(main[k].Y) > 38f)
+                continue;
+            var t = Vector2.Normalize(main[k + 2] - main[k - 2]);
+            var east = new Vector2(t.Y, -t.X);
+            if (east.X < 0f)
+                east = -east;
+            var offset = WireOffset + 0.6f * MathF.Sin(main[k].Y * 0.21f);
+            var p = main[k] - east * offset;
+            if (terrain.DistanceToCut(0, p.X, p.Y) < offset - 0.6f)
+                continue; // a fold on the inside of a bend
+            if (wireLine.Count > 0 && Vector2.Dot(p - wireLine[^1], t) < 0.05f)
+                continue; // would run backwards
+            wireLine.Add(p);
+        }
+        foreach (var (a, b) in Chords(wireLine, WireCoilLength))
+        {
             if (rng.NextDouble() < 0.1 || Clearance(a) < 3f)
                 continue; // a gap cut in the wire
+            var d = b - a;
             var yaw = MathF.Atan2(-d.Y, d.X);
-            var scale = d.Length() / 3f;
-            // Stretched along its length only (about 2 %), so the coils meet end to end.
-            placements.Add(new Placement("wire_coil", Matrix4x4.CreateScale(scale, 1f, 1f) * Matrix4x4.CreateRotationY(yaw) *
+            placements.Add(new Placement("wire_coil", Matrix4x4.CreateRotationY(yaw) *
                 Matrix4x4.CreateTranslation(a.X, terrain.Height(a.X, a.Y) - 0.03f, a.Y)));
             occupied.Add(((a + b) / 2f, 1.2f));
         }
@@ -253,6 +271,34 @@ public sealed class LookTestScene
             }
 
         return new LookTestScene(placements, wires);
+    }
+
+    /// <summary>Consecutive points along a polyline exactly <paramref name="chord"/> apart (straight-line distance).</summary>
+    public static IEnumerable<(Vector2 A, Vector2 B)> Chords(IReadOnlyList<Vector2> line, float chord)
+    {
+        if (line.Count < 2)
+            yield break;
+        var a = line[0];
+        var k = 1;
+        while (k < line.Count)
+        {
+            // First segment that leaves the circle of radius `chord` round a; solve for the crossing point.
+            while (k < line.Count && Vector2.Distance(a, line[k]) < chord)
+                k++;
+            if (k >= line.Count)
+                yield break;
+            var p = line[k - 1];
+            var q = line[k];
+            var d = q - p;
+            var f = p - a;
+            var qa = Vector2.Dot(d, d);
+            var qb = 2f * Vector2.Dot(f, d);
+            var qc = Vector2.Dot(f, f) - chord * chord;
+            var t = (-qb + MathF.Sqrt(MathF.Max(qb * qb - 4f * qa * qc, 0f))) / (2f * qa);
+            var b = p + d * Math.Clamp(t, 0f, 1f);
+            yield return (a, b);
+            a = b;
+        }
     }
 
     /// <summary>The power line wires as one model: sagging tubes between each pair of insulators.</summary>
