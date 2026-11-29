@@ -334,7 +334,7 @@ public sealed class LookTestScene
             placements.RemoveAll(pl => (SnowClumps.Contains(pl.Model) || Debris.Contains(pl.Model) || pl.Model == "bush_grass")
                 && Vector2.Distance(new Vector2(pl.Transform.M41, pl.Transform.M43), spot.Position) < radius + 0.5f);
             placements.Add(new Placement(spot.Model, Grounding.Place(terrain.Height, spot.Position, spot.Yaw,
-                contacts.Poses[spot.Pose], followSlope: true, Grounding.SoldierSink)));
+                contacts.Poses[spot.Pose], followSlope: true, Grounding.SoldierSink, contacts.Support[spot.Pose])));
             blocking.Add((spot.Position, radius));
         }
 

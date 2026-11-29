@@ -60,18 +60,18 @@ FOOT = {"L": 14, "R": 13}
 FACTIONS = {
     # Linear tints. Cloth / leather textures are bright neutrals (about 0.7 / 0.5 linear), so a tint is roughly the
     # wanted colour divided by that. A: dark green kit (reads dark on snow). B: grey-blue with coyote tan gear.
-    "a": {"cloth.jacket": (0.070, 0.086, 0.047), "cloth.trousers": (0.064, 0.078, 0.044),
-          "cloth.vest": (0.092, 0.098, 0.060), "cloth.pouch": (0.085, 0.092, 0.056),
-          "cloth.helmet": (0.076, 0.090, 0.050), "cloth.band": (0.42, 0.30, 0.09), "cloth.gaiter": (0.075, 0.08, 0.06),
-          "cloth.pack": (0.080, 0.088, 0.052), "cloth.roll": (0.10, 0.10, 0.075),
-          "leather.boots": (0.085, 0.07, 0.055), "leather.gloves": (0.10, 0.095, 0.075),
-          "leather.straps": (0.07, 0.075, 0.05), "skin": (1.0, 1.0, 1.0),
+    "a": {"cloth.jacket": (0.120, 0.145, 0.078), "cloth.trousers": (0.110, 0.132, 0.072),
+          "cloth.vest": (0.205, 0.200, 0.120), "cloth.pouch": (0.190, 0.188, 0.112),
+          "cloth.helmet": (0.135, 0.155, 0.085), "cloth.band": (0.50, 0.36, 0.11), "cloth.gaiter": (0.16, 0.16, 0.13),
+          "cloth.pack": (0.150, 0.160, 0.095), "cloth.roll": (0.20, 0.19, 0.14),
+          "leather.boots": (0.16, 0.12, 0.085), "leather.gloves": (0.20, 0.18, 0.14),
+          "leather.straps": (0.13, 0.13, 0.085), "skin": (1.0, 1.0, 1.0),
           "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058)},
-    "b": {"cloth.jacket": (0.25, 0.28, 0.31), "cloth.trousers": (0.22, 0.245, 0.27),
+    "b": {"cloth.jacket": (0.34, 0.38, 0.42), "cloth.trousers": (0.30, 0.33, 0.37),
           "cloth.vest": (0.40, 0.30, 0.18), "cloth.pouch": (0.38, 0.285, 0.17),
           "cloth.helmet": (0.36, 0.28, 0.17), "cloth.band": (0.85, 0.85, 0.82), "cloth.gaiter": (0.22, 0.22, 0.22),
           "cloth.pack": (0.36, 0.27, 0.16), "cloth.roll": (0.12, 0.13, 0.12),
-          "leather.boots": (0.12, 0.08, 0.055), "leather.gloves": (0.05, 0.05, 0.05),
+          "leather.boots": (0.18, 0.12, 0.08), "leather.gloves": (0.09, 0.09, 0.09),
           "leather.straps": (0.33, 0.25, 0.15), "skin": (1.0, 1.0, 1.0),
           "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058)},
 }
@@ -429,7 +429,6 @@ def noise3(p, seed=0):
 
 
 def build_layers(body, W, seg, factions_mats):
-    boot_shape.body = body
     """Returns a list of (bmesh-like mesh dict) layers: dict(verts, normals, uvs, faces, mats, weights, colours)."""
     j = body.joints
     v0 = body.v
@@ -531,18 +530,12 @@ def build_layers(body, W, seg, factions_mats):
         off += 0.002 * noise3(p * 40, 2)
         return off
 
-    def boot_offset(vi):
-        p = v0[vi]
-        z = p[2]
-        return 0.018 if z > 0.12 else 0.016
-
     # Assign faces.
     jacket = Garment(body, "jacket")
     trousers = Garment(body, "trousers")
     gloves = Garment(body, "gloves")
     face = Garment(body, "face")
     gaiter = Garment(body, "gaiter")
-    boots = Garment(body, "boots")
     for fi, f in enumerate(body.f):
         reg = body.region[fi]
         c = v0[list(f)].mean(0)
@@ -573,7 +566,7 @@ def build_layers(body, W, seg, factions_mats):
             if z > hem_z:
                 jacket.add(fi, m["cloth.jacket"])
         elif reg.startswith("shin"):
-            if z > boot_top - 0.035:
+            if z > boot_top - 0.11:
                 trousers.add(fi, m["cloth.trousers"])
         # Feet and the shins inside the boots are dropped: the boots are modelled (build_boots).
 
@@ -585,59 +578,8 @@ def build_layers(body, W, seg, factions_mats):
         (gaiter, lambda vi: 0.013 + 0.003 * fold_wave(v0[vi][2] / 0.02 * 2 * math.pi, math.atan2(v0[vi][1], v0[vi][0]) * 3), 0.01, True),
     ]
     for garment, off_fn, lip, close in specs:
-        hooks = {}
-        if garment is boots:
-            hooks = {"pre": boot_shape, "post": boot_sole}
-        layers.append(garment_layer(body, garment, off_fn, W, lip if close else 0.0, **hooks))
+        layers.append(garment_layer(body, garment, off_fn, W, lip if close else 0.0))
     return layers
-
-
-def boot_shape(base, used):
-    """Smooths the toes and the foot into a boot last: Laplacian passes on the foot (below the ankle), the sole kept
-    flat on the ground, a slightly fuller toe box."""
-    pos = base.copy()
-    body = boot_shape.body
-    foot = np.array([vi for vi in used if base[vi][2] < 0.15])
-    # Vectorised Laplacian: neighbour index lists padded to a fixed width.
-    width = max(len(body.nbrs[vi]) for vi in foot)
-    nbr = np.array([list(body.nbrs[vi]) + [vi] * (width - len(body.nbrs[vi])) for vi in foot])
-    cnt = np.array([len(body.nbrs[vi]) for vi in foot])[:, None]
-    flat = base[foot][:, 2] < 0.012
-    blend = np.clip((0.15 - base[foot][:, 2]) / 0.05, 0.0, 1.0)[:, None]   # fade the smoothing out up the ankle
-    for it in range(160):
-        avg = (pos[nbr].sum(1) - pos[foot] * (width - cnt)) / cnt
-        new = pos[foot] + (avg - pos[foot]) * 0.6 * blend
-        new[flat, 2] = base[foot][flat, 2]
-        pos[foot] = new
-    print(f"  boot smoothing: {len(foot)} foot vertices, mean move {np.linalg.norm(pos[foot] - base[foot], axis=1).mean() * 100:.2f} cm, max {np.linalg.norm(pos[foot] - base[foot], axis=1).max() * 100:.2f} cm")
-    foot = list(foot)
-    # Restore volume lost to smoothing: push the foot out from its centre line a little, more at the toes.
-    for s in ("L", "R"):
-        pts = [vi for vi in foot if (base[vi][0] > 0) == (s == "L")]
-        if not pts:
-            continue
-        c = pos[pts].mean(0)
-        for vi in pts:
-            d = pos[vi] - c
-            d[2] = max(d[2], 0.0) * 0.3
-            toe = max(0.0, (c[1] - pos[vi][1]) / 0.12)
-            pos[vi] = pos[vi] + d * (0.12 + 0.08 * min(toe, 1.0))
-            pos[vi][2] = max(pos[vi][2], 0.0)
-    return pos
-
-
-def boot_sole(bm):
-    """Extrudes the boot's bottom faces down into a 2.5 cm rubber sole with a heel step."""
-    bm.normal_update()
-    bottom = [f for f in bm.faces if f.normal.z < -0.6 and all(v.co.z < 0.03 for v in f.verts)]
-    if not bottom:
-        return
-    ret = bmesh.ops.extrude_face_region(bm, geom=bottom)
-    verts = [e for e in ret["geom"] if isinstance(e, bmesh.types.BMVert)]
-    for v in verts:
-        v.co.z -= 0.026
-    bmesh.ops.delete(bm, geom=bottom, context="FACES_ONLY") if False else None
-
 
 
 def garment_layer(body, garment, off_fn, W, lip, pre=None, post=None):
@@ -984,8 +926,9 @@ def build_gear(body, layers_bvh, m):
 
     # --- Assault pack with a bedroll on top.
     pack = MeshBuilder()
-    back_y = max(p.y for row in back for p in row) + 0.03
-    pc = V(0, back_y + 0.1, j["spine_c"].z - 0.02)
+    # Front face of the pack (half depth 0.09) on the back plate's outer face (plate thickness 0.028).
+    back_y = max(p.y for row in back for p in row) + 0.028
+    pc = V(0, back_y + 0.09 - 0.008, j["spine_c"].z - 0.02)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=2, use_grid_fill=True)
@@ -995,6 +938,25 @@ def build_gear(body, layers_bvh, m):
         v.co.y += 0.03 * (y + 0.5) * (1 - (2 * x) ** 2) * (1 - (2 * z) ** 2) * 2   # bulge outward
         v.co += V(rng.uniform(-1, 1) * 0.004, rng.uniform(-1, 1) * 0.004, rng.uniform(-1, 1) * 0.004)
     bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.035, segments=2, affect="EDGES", clamp_overlap=True)
+    # The front of the pack follows the curve of the back (shoulder blades, hollow of the lower back) so it rests on
+    # the back plate along its whole height instead of touching at one point.
+    plate_back = {}
+    for v in bm.verts:
+        if v.co.y >= 0.0:
+            continue
+        key = (round(v.co.x, 3), round(v.co.z, 3))
+        if key not in plate_back:
+            wx, wz = pc.x + v.co.x, pc.z + v.co.z
+            hit = ray_surface(layers_bvh, V(wx, 0.6, wz), V(0, -1, 0), V(wx, back_y - 0.06, wz))
+            surface = hit.y + 0.016                                   # on the jacket where the plate does not reach
+            if zs[0] - 0.01 <= wz <= zs[-1] + 0.01 and abs(wx) <= 0.16:
+                zi = min(range(len(zs)), key=lambda i: abs(zs[i] - wz))
+                xi = min(range(len(xs)), key=lambda i: abs(xs[i] - wx))
+                surface = max(surface, back[zi][xi].y + 0.028)        # outer face of the back plate
+            plate_back[key] = surface + 0.004
+        target = plate_back[key] - pc.y        # local y where the pack's front face should be here
+        w = min(1.0, -v.co.y / 0.09)
+        v.co.y += (target - (-0.09)) * w
     common.bmesh_into(pack, bm, m["cloth.pack"], Matrix.Translation(pc), colour_fn=colour_gear(0.1, 0.25), smooth=True, uv_scale=2.0)
     bm.free()
     for sx in (1, -1):
@@ -1495,18 +1457,14 @@ def pose_specs(j, P):
     ankle_h = {s: j[f"ankle_{s}"].z for s in ("L", "R")}
     flat_up = V(0, 0, 1)
 
-    def shoulder_pocket(spec):
-        # Right shoulder front, where the stock sits (approximate from the rest joints moved with the chest).
-        return spec
-
     # ---------------- run: torso leaning forward, left foot planted ahead, right foot pushing off behind (toe).
     lean = 0.62
     root = V(0.0, -0.08, hips0.z - 0.12)
-    body_r = euler(x=lean * 0.6, z=-0.12)
+    body_r = euler(x=lean * 0.6, z=-0.38)
     spec = {
         "root": root, "body": body_r,
-        "spine": [euler(x=0.08, z=-0.04), euler(x=0.06, z=-0.04), euler(x=0.02, z=-0.02)],
-        "neck": euler(x=-0.15), "head": euler(x=-0.2, z=-0.1),
+        "spine": [euler(x=0.08, z=0.04), euler(x=0.06, z=0.04), euler(x=0.02, z=0.02)],
+        "neck": euler(x=-0.15, z=0.1), "head": euler(x=-0.2, z=0.12),
         "shoulders": {"L": euler(z=0.05), "R": euler(z=-0.08)},
         "arm_poles": {"L": V(0.6, 0.3, -0.6), "R": V(-0.8, 0.4, -0.3)},
         "feet": {
@@ -1515,8 +1473,6 @@ def pose_specs(j, P):
         },
         "curl": (1.2, 1.25),
     }
-    rifle_o = V(-0.12, -0.30, 1.0)
-    spec["rifle"] = rifle_matrix(rifle_o, V(0.45, -0.85, -0.42), up=V(-0.3, 0, 1), cant=-0.5)
     specs["run"] = spec
 
     # ---------------- crouch_walk: deep crouch, torso forward, rifle at a compressed ready.
@@ -1574,10 +1530,14 @@ def pose_specs(j, P):
 def place_rifle_for(P, spec, pose):
     """Puts the rifle where the pose needs it, relative to the posed chest / shoulders."""
     j = P.j
-    if pose == "run":
-        return spec["rifle"]
     sh_r = P.tail("RightShoulder")
     chest_rot = P.world["Spine2"].to_3x3() @ P.rest["Spine2"].to_3x3().inverted()
+    if pose == "run":
+        # Low ready: stock in the shoulder pocket, muzzle down in front and a little to the left.
+        aim = V(0.3, -1.0, -0.5).normalized()
+        pocket = sh_r + chest_rot @ V(0.05, -0.08, -0.05)
+        origin = pocket - rifle_axes(aim) @ STOCK_END
+        return rifle_matrix(origin, aim)
     if pose == "crouch_walk":
         aim = (V(0, -1, -0.38)).normalized()
         pocket = sh_r + chest_rot @ V(0.04, -0.07, -0.04)
@@ -1740,15 +1700,15 @@ def contacts(obj, limit=0.025):
     """Ground contact points (game axes: x forward, y up, z = -Blender y): clusters of vertices within `limit` of
     the lowest point, one point per 12 cm cell."""
     cells = {}
+    floor = min(v.co.z for v in obj.data.vertices)
     for v in obj.data.vertices:
-        if v.co.z < limit:
+        if v.co.z < floor + limit:
             key = (round(v.co.x / 0.12), round(v.co.y / 0.12))
             cells.setdefault(key, []).append(v.co.copy())
     pts = []
     for vs in cells.values():
-        c = sum(vs, Vector()) / len(vs)
-        lowest = min(p.z for p in vs)
-        pts.append([round(c.x, 3), round(lowest, 3), round(-c.y, 3)])
+        low = min(vs, key=lambda p: p.z)
+        pts.append([round(low.x, 4), round(low.z, 4), round(-low.y, 4)])
     return sorted(pts)
 
 
@@ -1790,6 +1750,7 @@ def build(preview=False, gpu=False):
     P = Poser(arm, seg, body)
     specs = pose_specs(body.joints, P)
     contact_table = {}
+    support_table = {}
     exported = {}
     arm.animation_data_create()
     # Vertices that belong mostly to each bone (for measuring what touches the ground).
@@ -1857,6 +1818,7 @@ def build(preview=False, gpu=False):
                         clear[nm] = min(clear.get(nm, 9.0), v.co.z)
         print(f"  pose {pose}: lowest points " + ", ".join(f"{k} {v * 100:.1f} cm" for k, v in sorted(clear.items())))
         contact_table[pose] = contacts(posed)
+        support_table[pose] = contacts(posed, limit=0.10)
         print(f"  pose {pose}: {common.triangle_count(posed)} triangles, {len(contact_table[pose])} contact cells")
         exported[pose] = posed
     arm.animation_data.action = None
@@ -1872,8 +1834,11 @@ def build(preview=False, gpu=False):
             posed.name = f"soldier_{pose}"
     set_faction(m, "a")
     with open(os.path.join(common.MODELS, "soldier_contacts.json"), "w", encoding="utf-8") as fh:
-        json.dump({"note": "Ground contact points per pose, model space (metres, x forward, y up). Written by "
-                           "tools/blender/build_soldier.py.", "poses": contact_table}, fh, indent=1)
+        json.dump({"note": "Per pose, model space (metres, x forward, y up), the lowest vertex of each 12 cm cell: "
+                           "'poses' = cells within 2.5 cm of the lowest point (what touches the ground), 'support' = "
+                           "cells within 10 cm (the body lying along the ground, for fitting it to the slope). Written "
+                           "by tools/blender/build_soldier.py.", "poses": contact_table, "support": support_table},
+                  fh, indent=1)
     common.save_work("soldier")
     return exported, m
 

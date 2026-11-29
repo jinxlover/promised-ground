@@ -78,16 +78,50 @@ public class UnitsTests
             Assert.NotEmpty(points);
             foreach (var faction in new[] { "", "_b" })
             {
-                var model = GlbLoader.Load(ModelPath($"soldier_{pose}{faction}"));
-                var verts = model.Lods[0].Parts.SelectMany(p => p.Vertices).Select(v => v.Position).ToArray();
+                var verts = Vertices($"soldier_{pose}{faction}");
                 Assert.InRange(verts.Min(v => v.Y), -0.012f, 0.002f);   // the pose stands on y = 0 (prone sinks 1 cm)
-                foreach (var c in points)
-                    Assert.Contains(verts, v => Vector3.Distance(v, c) < 0.1f);
+                Assert.Null(ContactMismatch(points, verts));
             }
         }
         // A pose that stands touches with both feet or more: several separate contact cells.
         Assert.All(LookTestUnits.Poses, pose => Assert.True(Contacts.Poses[pose].Length >= 4, $"{pose}: {Contacts.Poses[pose].Length}"));
     }
+
+    private static readonly Dictionary<string, Vector3[]> VertexCache = [];
+
+    private static Vector3[] Vertices(string model)
+    {
+        lock (VertexCache)
+        {
+            if (!VertexCache.TryGetValue(model, out var verts))
+                VertexCache[model] = verts = GlbLoader.Load(ModelPath(model)).Lods[0].Parts.SelectMany(p => p.Vertices)
+                    .Select(v => v.Position).ToArray();
+            return verts;
+        }
+    }
+
+    /// <summary>Null when every contact is a real low point of the mesh: a vertex within 1 cm of it on each axis,
+    /// no more than 3 cm above the mesh's lowest vertex. Otherwise says which contact is off.</summary>
+    private static string? ContactMismatch(IEnumerable<Vector3> contacts, Vector3[] verts)
+    {
+        var lowest = verts.Min(v => v.Y);
+        foreach (var c in contacts)
+        {
+            var match = verts.Any(v => MathF.Abs(v.X - c.X) < 0.01f && MathF.Abs(v.Y - c.Y) < 0.01f && MathF.Abs(v.Z - c.Z) < 0.01f
+                                       && v.Y < lowest + 0.03f);
+            if (!match)
+                return $"contact {c} matches no low vertex";
+        }
+        return null;
+    }
+
+    /// <summary>How far the placed model's lowest vertex is above the terrain under it (negative: below).</summary>
+    private static float LowestClearance(Vector3[] verts, Matrix4x4 transform) =>
+        verts.Min(v =>
+        {
+            var w = Vector3.Transform(v, transform);
+            return w.Y - Terrain.Height(w.X, w.Z);
+        });
 
     [Fact]
     public void Every_soldier_rests_on_the_terrain_without_floating_or_sinking()
@@ -97,7 +131,24 @@ public class UnitsTests
             var heights = Grounding.ContactHeights(Terrain.Height, s.Transform, Contacts.Poses[PoseOf(s.Model)]);
             Assert.True(heights.Max() <= 0.001f, $"{s.Model} at {s.Transform.Translation} floats {heights.Max():F3} m");
             Assert.True(heights.Min() >= -0.12f, $"{s.Model} at {s.Transform.Translation} sinks {heights.Min():F3} m");
+            // Measured on the mesh itself, not only the contacts: something actually touches the snow.
+            var clearance = LowestClearance(Vertices(s.Model), s.Transform);
+            Assert.True(clearance <= 0.005f, $"{s.Model} at {s.Transform.Translation}: lowest vertex {clearance:F3} m above the ground");
         }
+    }
+
+    [Fact]
+    public void Contacts_that_do_not_match_the_mesh_are_caught()
+    {
+        // Contacts 8 cm below the boots: the contact check rejects them, and a soldier placed with them floats.
+        var verts = Vertices("soldier_run");
+        var bad = Contacts.Poses["run"].Select(c => c - new Vector3(0f, 0.08f, 0f)).ToArray();
+        Assert.NotNull(ContactMismatch(bad, verts));
+        var placed = Grounding.Place(Terrain.Height, new Vector2(-12.5f, -4.5f), 0.3f, bad, followSlope: true, Grounding.SoldierSink);
+        Assert.True(Grounding.ContactHeights(Terrain.Height, placed, bad).Max() <= 0.001f, "the bad contacts themselves look grounded");
+        Assert.True(LowestClearance(verts, placed) > 0.005f, "but the mesh floats, and the resting check sees it");
+        // A contact shifted sideways by 5 cm is caught too.
+        Assert.NotNull(ContactMismatch(Contacts.Poses["run"].Select(c => c + new Vector3(0.05f, 0f, 0f)), verts));
     }
 
     [Fact]

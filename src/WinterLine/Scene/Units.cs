@@ -8,9 +8,16 @@ namespace WinterLine.Scene;
 /// assets/models/soldier_contacts.json (written by tools/blender/build_soldier.py).</summary>
 public sealed class SoldierContacts
 {
+    /// <summary>Points that touch the ground (within 2.5 cm of the lowest point).</summary>
     public IReadOnlyDictionary<string, Vector3[]> Poses { get; }
+    /// <summary>Points within 10 cm of the ground (a prone body along its length): used to fit the slope.</summary>
+    public IReadOnlyDictionary<string, Vector3[]> Support { get; }
 
-    private SoldierContacts(Dictionary<string, Vector3[]> poses) => Poses = poses;
+    private SoldierContacts(Dictionary<string, Vector3[]> poses, Dictionary<string, Vector3[]> support)
+    {
+        Poses = poses;
+        Support = support;
+    }
 
     private static readonly Lazy<SoldierContacts> Shared = new(() => Load(Path.Combine(AssetFolder.Find(), "models", "soldier_contacts.json")));
 
@@ -23,16 +30,24 @@ public sealed class SoldierContacts
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            var poses = new Dictionary<string, Vector3[]>();
-            foreach (var pose in doc.RootElement.GetProperty("poses"u8).EnumerateObject())
+            Dictionary<string, Vector3[]> Read(JsonElement table)
             {
-                var points = pose.Value.EnumerateArray()
-                    .Select(p => new Vector3(p[0].GetSingle(), p[1].GetSingle(), p[2].GetSingle())).ToArray();
-                if (points.Length == 0)
-                    throw new InvalidDataException($"pose '{pose.Name}' has no contact points");
-                poses[pose.Name] = points;
+                var result = new Dictionary<string, Vector3[]>();
+                foreach (var pose in table.EnumerateObject())
+                {
+                    var points = pose.Value.EnumerateArray()
+                        .Select(p => new Vector3(p[0].GetSingle(), p[1].GetSingle(), p[2].GetSingle())).ToArray();
+                    if (points.Length == 0)
+                        throw new InvalidDataException($"pose '{pose.Name}' has no contact points");
+                    result[pose.Name] = points;
+                }
+                return result;
             }
-            return new SoldierContacts(poses);
+            var poses = Read(doc.RootElement.GetProperty("poses"u8));
+            var support = doc.RootElement.TryGetProperty("support"u8, out var s) ? Read(s) : poses;
+            foreach (var name in poses.Keys.Where(n => !support.ContainsKey(n)).ToList())
+                support[name] = poses[name];
+            return new SoldierContacts(poses, support);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
                                        or KeyNotFoundException or InvalidOperationException or FormatException or IndexOutOfRangeException)
@@ -77,15 +92,16 @@ public static class Grounding
     /// rises under them (by how much the ground departs from the fitted plane). Nothing floats.
     /// </summary>
     public static Matrix4x4 Place(Func<float, float, float> height, Vector2 position, float yaw, IReadOnlyList<Vector3> contacts,
-        bool followSlope, float sink)
+        bool followSlope, float sink, IReadOnlyList<Vector3>? fitPoints = null)
     {
+        var fit = fitPoints ?? contacts;
         var rotation = Matrix4x4.CreateRotationY(yaw);
         if (followSlope)
         {
             // Fit the ground plane y = a x + b z + c under the contacts (least squares), then tilt the model's up to it.
             double sxx = 0, sxz = 0, szz = 0, sx = 0, sz = 0, sxy = 0, szy = 0, sy = 0;
-            var n = contacts.Count;
-            foreach (var c in contacts)
+            var n = fit.Count;
+            foreach (var c in fit)
             {
                 var w = Vector3.Transform(c, rotation);
                 var px = position.X + w.X;
@@ -211,7 +227,7 @@ public static class LookTestUnits
             var yaw = yaw0 + R(-0.08f, 0.08f);
             var p = p0;
             // Nudge outward on a spiral until the whole footprint is clear of scenery, trenches, craters and rough ground.
-            for (var k = 0; k < 160 && !Suitable(terrain, p, yaw, contacts.Poses[pose], free); k++)
+            for (var k = 0; k < 160 && !Suitable(terrain, p, yaw, contacts.Support[pose], free); k++)
             {
                 var a = k * 2.399963f;
                 p = p0 + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (0.2f + 0.08f * k);
