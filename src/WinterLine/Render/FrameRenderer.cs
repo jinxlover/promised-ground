@@ -8,21 +8,35 @@ using WinterLine.Scene;
 namespace WinterLine.Render;
 
 /// <summary>Render quality presets (the sheets say which one they used).</summary>
-public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps)
+/// <param name="LodPixels">Meshes use their full detail (LOD0) while their bounding sphere is at least this many
+/// pixels in radius on screen.</param>
+public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels)
 {
     public static Quality Parse(string name) => name switch
     {
-        "normal" => new Quality("normal", 2048, 12, 48),
-        "high" => new Quality("high", 4096, 16, 64),
+        "normal" => new Quality("normal", 2048, 12, 48, 150f),
+        "high" => new Quality("high", 4096, 16, 64, 90f),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal or high.", nameof(name)),
     };
 }
 
 /// <summary>What later passes (volumes, particles) get when they draw into the HDR scene.</summary>
-public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades);
+public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
+    int ScreenHeight = 1080);
 
 /// <summary>
-/// One frame, one submit: sun shadow cascades -> depth prepass -> SSAO -> opaque shading -> (volumes, particles via
+/// An opaque pass drawn after the terrain inside the scene scope (depth attached read-only: test, no writes; set 0 =
+/// FrameLighting). <see cref="Prepare"/> runs before the frame is recorded (pick levels of detail, size buffers);
+/// opaque passes that cast shadows are also added to <see cref="FrameRenderer.Casters"/>.
+/// </summary>
+public interface IOpaquePass
+{
+    void Prepare(in FrameInfo frame);
+    void Draw(CommandBuffer commands, in FrameInfo frame);
+}
+
+/// <summary>
+/// One frame, one submit: sun shadow cascades -> depth prepass -> SSAO -> terrain -> <see cref="Opaque"/> meshes -> (volumes, particles via
 /// <see cref="AfterOpaque"/>) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
 /// </summary>
 public sealed class FrameRenderer : IDisposable
@@ -44,6 +58,8 @@ public sealed class FrameRenderer : IDisposable
     public SunLight Sun { get; set; } = SunLight.LookTest;
     /// <summary>Opaque things that cast sun shadows and write the depth prepass (terrain; later meshes and twigs).</summary>
     public List<IDepthCaster> Casters { get; } = [];
+    /// <summary>Opaque passes after the terrain, in order (meshes). They draw their own depth through <see cref="Casters"/>.</summary>
+    public List<IOpaquePass> Opaque { get; } = [];
     /// <summary>
     /// Insertion point for volumes then particles: called inside the scene scope after opaque shading, with depth
     /// attached read-only (test with GreaterOrEqual, no writes) and set 0 (FrameLighting) available.
@@ -156,7 +172,9 @@ public sealed class FrameRenderer : IDisposable
         }
         _frame.Update(constants);
 
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height);
+        foreach (var pass in Opaque)
+            pass.Prepare(info);
         var settings = reset ? post with { TaaReset = true } : post;
         _gpu.SubmitAndWait(commands =>
         {
@@ -175,7 +193,10 @@ public sealed class FrameRenderer : IDisposable
 
             Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
             Terrain.Draw(commands, jittered);
-            _timer.Mark(commands, "opaque");
+            _timer.Mark(commands, "terrain");
+            foreach (var pass in Opaque)
+                pass.Draw(commands, info);
+            _timer.Mark(commands, "meshes");
             foreach (var pass in AfterOpaque)
                 pass(commands, info);
             Scene.End(commands);

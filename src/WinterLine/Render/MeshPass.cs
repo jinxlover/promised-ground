@@ -1,0 +1,457 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Brutal.VulkanApi.Vma;
+using WinterLine.Assets;
+using WinterLine.Gfx;
+using WinterLine.Scene;
+
+namespace WinterLine.Render;
+
+/// <summary>
+/// Instanced meshes (trees, bushes, props, trench dressing): an opaque pass on <see cref="FrameRenderer.Opaque"/>
+/// and a shadow / prepass caster on <see cref="FrameRenderer.Casters"/>, alpha-tested twig cards included.
+/// Models come from <see cref="GlbLoader"/>; their material names pick texture sets from
+/// <see cref="MaterialLibrary"/>. Each frame every instance picks LOD0 or LOD1 by its size on screen, and each
+/// pass draws only the instances inside its own frustum.
+/// </summary>
+public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
+{
+    /// <summary>Material names the Blender scripts may use (tools/blender/common.py MATERIALS, checked by tests).</summary>
+    public static readonly string[] MaterialLibrary = ["bark", "twig_card", "planks", "burlap", "metal", "snow", "earth"];
+    /// <summary>Which materials get the settling-snow layer in mesh.frag.</summary>
+    public static readonly HashSet<string> SnowLayer = ["bark", "planks", "burlap", "metal", "earth"];
+    private static readonly Dictionary<string, string> Folders = new()
+    {
+        ["planks"] = "weathered_brown_planks",
+        ["snow"] = "snow_02",
+        ["earth"] = "brown_mud_leaves_01",
+    };
+    public static readonly string[] Maps = ["Diffuse", "nor_gl", "arm"];
+
+    /// <summary>The texture folder (under assets/textures) of a library material.</summary>
+    public static string FolderFor(string material) => Folders.GetValueOrDefault(material, material);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Push
+    {
+        public Matrix4x4 ViewProj;
+        /// <summary>x alpha cutoff (0 opaque), y flags (1 snow layer, 2 double sided, 4 snow material), z roughness, w metallic.</summary>
+        public Vector4 Material;
+        public Vector4 Tint;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Instance
+    {
+        public Matrix4x4 Model;
+        /// <summary>x variation 0..1, y snow bias.</summary>
+        public Vector4 Params;
+    }
+
+    private sealed record GpuPart(int FirstIndex, int IndexCount, int VertexOffset, int Material, Push Push, bool DoubleSided);
+
+    private sealed class GpuLod(GpuBuffer vertices, GpuBuffer indices, GpuPart[] parts, int triangles) : IDisposable
+    {
+        public GpuBuffer Vertices { get; } = vertices;
+        public GpuBuffer Indices { get; } = indices;
+        public GpuPart[] Parts { get; } = parts;
+        public int Triangles { get; } = triangles;
+        public void Dispose()
+        {
+            Vertices.Dispose();
+            Indices.Dispose();
+        }
+    }
+
+    private sealed class Entry
+    {
+        public required Model Model;
+        public required GpuLod[] Lods;
+        public Vector3 Centre;
+        public float Radius;
+        public Instance[] Instances = [];
+        public float[] Scales = [];
+        public byte[] Lod = [];
+    }
+
+    private readonly GpuContext _gpu;
+    private readonly FrameLighting _frame;
+    private readonly List<Texture> _textures = [];
+    private readonly DescriptorSets? _materials;
+    private readonly VkPipelineLayout _layout, _depthLayout;
+    private readonly VkPipeline _colour, _colourTwoSided, _shadow, _prepass, _prepassTwoSided;
+    private readonly Dictionary<Model, Entry> _entries = [];
+    private VkBuffer _instanceBuffer;
+    private VmaAllocation _instanceAllocation;
+    private Instance* _instanceData;
+    private int _instanceCapacity;
+    private int _instanceCursor;
+
+    /// <summary>An instance uses LOD0 while its bounding sphere is at least this many pixels in radius.</summary>
+    public float LodPixels { get; set; } = 250f;
+    /// <summary>Shadow cascades wider than this (metres) draw every mesh at its far level.</summary>
+    public float ShadowDetailWidth { get; set; } = 30f;
+    /// <summary>Triangles drawn by the last colour pass.</summary>
+    public long LastTriangles { get; private set; }
+    public int InstanceCount => _entries.Values.Sum(e => e.Instances.Length);
+
+    public MeshPass(GpuContext gpu, FrameLighting frame)
+    {
+        _gpu = gpu;
+        _frame = frame;
+        var device = gpu.Device;
+        try
+        {
+            var root = Path.Combine(AssetFolder.Find(), "textures");
+            foreach (var material in MaterialLibrary)
+            foreach (var map in Maps)
+                _textures.Add(TextureLoad.FromFile(gpu, FindMap(root, FolderFor(material), map), map == "Diffuse"));
+            var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
+            var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
+
+            var image = new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit);
+            _materials = new DescriptorSets(gpu, [image, image, image, image, image, image, image], MaterialLibrary.Length);
+            for (var m = 0; m < MaterialLibrary.Length; m++)
+            {
+                int[] sources = [m * 3, m * 3 + 1, m * 3 + 2, snow, snow + 1, snow + 2, earth];
+                for (var b = 0; b < sources.Length; b++)
+                    _materials.WriteSampled(m, b, _textures[sources[b]].View, _textures[sources[b]].Sampler, Texture.Layout);
+            }
+
+            var push = new VkPushConstantRange
+            {
+                StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+                Offset = (ByteSize)0,
+                Size = ByteSize.Of<Push>(),
+            };
+            _layout = device.CreatePipelineLayout([frame.Layout, _materials.Layout], [push], null);
+            _depthLayout = device.CreatePipelineLayout([_materials.Layout], [push], null);
+
+            var input = VertexLayout(depthOnly: false);
+            var depthInput = VertexLayout(depthOnly: true);
+            _colour = Pipelines.CreateGraphics(gpu, _layout, "mesh.vert", "mesh.frag", input,
+                SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly);
+            _colourTwoSided = Pipelines.CreateGraphics(gpu, _layout, "mesh.vert", "mesh.frag", input,
+                SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.TestOnly);
+            _shadow = Pipelines.CreateGraphics(gpu, _depthLayout, "mesh_depth.vert", "mesh_depth.frag", depthInput,
+                VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
+            _prepass = Pipelines.CreateGraphics(gpu, _depthLayout, "mesh_depth.vert", "mesh_depth.frag", depthInput,
+                VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.BackBit);
+            _prepassTwoSided = Pipelines.CreateGraphics(gpu, _depthLayout, "mesh_depth.vert", "mesh_depth.frag", depthInput,
+                VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.None);
+            EnsureInstanceCapacity(4096);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private static string FindMap(string root, string folder, string map)
+    {
+        foreach (var ext in new[] { ".png", ".jpg" })
+        {
+            var path = Path.Combine(root, folder, map + ext);
+            if (File.Exists(path))
+                return path;
+        }
+        return Path.Combine(root, folder, map + ".png"); // TextureLoad names the missing file
+    }
+
+    /// <summary>Vertex layout: binding 0 per vertex, binding 1 per instance. The depth passes read only the
+    /// position, the UV (alpha test) and the model matrix.</summary>
+    private static VertexInput VertexLayout(bool depthOnly)
+    {
+        var input = new VertexInput(2, depthOnly ? 6 : 10)
+            .AddBinding(0, ByteSize.Of<MeshVertex>(), VkVertexInputRate.Vertex)
+            .AddBinding(1, ByteSize.Of<Instance>(), VkVertexInputRate.Instance)
+            .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Position)))
+            .AddAttribute(3, 0, VkFormat.R32G32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Uv)));
+        for (var row = 0; row < 4; row++)
+            input = input.AddAttribute(5 + row, 1, VkFormat.R32G32B32A32SFloat, (ByteSize)(row * 16));
+        if (depthOnly)
+            return input;
+        return input
+            .AddAttribute(1, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Normal)))
+            .AddAttribute(2, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Tangent)))
+            .AddAttribute(4, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Color)))
+            .AddAttribute(9, 1, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<Instance>(nameof(Instance.Params)));
+    }
+
+    /// <summary>
+    /// Draws <paramref name="instances"/> of <paramref name="model"/> every frame from now on (replacing any list
+    /// given before for that model; an empty list removes it). Uploads the model the first time. Instances use
+    /// rotation, translation and uniform scale. Throws <see cref="AssetException"/> for a material outside the
+    /// library.
+    /// </summary>
+    public void Draw(Model model, ReadOnlySpan<Matrix4x4> instances)
+    {
+        if (!_entries.TryGetValue(model, out var entry))
+        {
+            if (instances.IsEmpty)
+                return;
+            entry = Upload(model);
+            _entries[model] = entry;
+        }
+        entry.Instances = new Instance[instances.Length];
+        entry.Scales = new float[instances.Length];
+        entry.Lod = new byte[instances.Length];
+        for (var i = 0; i < instances.Length; i++)
+        {
+            var m = instances[i];
+            var t = m.Translation;
+            entry.Instances[i] = new Instance
+            {
+                Model = m,
+                Params = new Vector4(Hash(t.X * 12.9898f + t.Z * 78.233f), 0f, 0f, 0f),
+            };
+            entry.Scales[i] = MathF.Sqrt(MathF.Max(m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13,
+                MathF.Max(m.M21 * m.M21 + m.M22 * m.M22 + m.M23 * m.M23, m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33)));
+        }
+    }
+
+    private static float Hash(float v)
+    {
+        var s = MathF.Sin(v) * 43758.5453f;
+        return s - MathF.Floor(s);
+    }
+
+    private Entry Upload(Model model)
+    {
+        var lods = new List<GpuLod>();
+        try
+        {
+            foreach (var lod in model.Lods)
+            {
+                var vertices = new List<MeshVertex>();
+                var indices = new List<uint>();
+                var parts = new List<GpuPart>();
+                foreach (var part in lod.Parts)
+                {
+                    var material = model.Materials[part.Material];
+                    var library = Array.IndexOf(MaterialLibrary, material.Name);
+                    if (library < 0)
+                        throw new AssetException(model.Path,
+                            $"material '{material.Name}' is not in the material library ({string.Join(", ", MaterialLibrary)})");
+                    var flags = (SnowLayer.Contains(material.Name) ? 1f : 0f) + (material.DoubleSided ? 2f : 0f) +
+                        (material.Name == "snow" ? 4f : 0f);
+                    var push = new Push
+                    {
+                        Material = new Vector4(material.AlphaTested ? material.AlphaCutoff : 0f, flags, material.Roughness, material.Metallic),
+                        Tint = material.BaseColor,
+                    };
+                    parts.Add(new GpuPart(indices.Count, part.Indices.Length, vertices.Count, library, push, material.DoubleSided));
+                    vertices.AddRange(part.Vertices);
+                    indices.AddRange(part.Indices);
+                }
+                var vb = GpuBuffer.CreateStatic<MeshVertex>(_gpu, vertices.ToArray(), VkBufferUsageFlags.VertexBufferBit);
+                GpuBuffer ib;
+                try
+                {
+                    ib = GpuBuffer.CreateStatic<uint>(_gpu, indices.ToArray(), VkBufferUsageFlags.IndexBufferBit);
+                }
+                catch
+                {
+                    vb.Dispose();
+                    throw;
+                }
+                lods.Add(new GpuLod(vb, ib, parts.ToArray(), indices.Count / 3));
+            }
+        }
+        catch
+        {
+            foreach (var l in lods)
+                l.Dispose();
+            throw;
+        }
+
+        var centre = (model.BoundsMin + model.BoundsMax) / 2f;
+        return new Entry
+        {
+            Model = model,
+            Lods = lods.ToArray(),
+            Centre = centre,
+            Radius = Vector3.Distance(centre, model.BoundsMax),
+        };
+    }
+
+    public void Prepare(in FrameInfo frame)
+    {
+        _instanceCursor = 0;
+        var eye = frame.CameraPosition;
+        var pixelsPerRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        var needed = 0;
+        foreach (var entry in _entries.Values)
+        {
+            needed += entry.Instances.Length;
+            for (var i = 0; i < entry.Instances.Length; i++)
+            {
+                var c = Vector3.Transform(entry.Centre, entry.Instances[i].Model);
+                var r = entry.Radius * entry.Scales[i];
+                var distance = MathF.Max(Vector3.Distance(eye, c), 0.1f);
+                var pixels = r / distance * pixelsPerRadian;
+                entry.Lod[i] = (byte)(pixels >= LodPixels || entry.Lods.Length == 1 ? 0 : 1);
+            }
+        }
+        // Worst case: every instance in all four cascades, the prepass and the colour pass.
+        EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));
+        LastTriangles = 0;
+    }
+
+    public void Draw(CommandBuffer commands, in FrameInfo frame)
+    {
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set], []);
+        LastTriangles = Record(commands, frame.ViewProj, Pass.Colour);
+    }
+
+    public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind) =>
+        Record(commands, viewProj, kind == DepthPassKind.Shadow ? Pass.Shadow : Pass.Prepass);
+
+    private enum Pass { Shadow, Prepass, Colour }
+
+    private long Record(CommandBuffer commands, Matrix4x4 viewProj, Pass pass)
+    {
+        Span<Vector4> planes = stackalloc Vector4[6];
+        FrustumPlanes(viewProj, planes);
+        long triangles = 0;
+        var layout = pass == Pass.Colour ? _layout : _depthLayout;
+        var materialSet = pass == Pass.Colour ? 1 : 0;
+        var stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
+        var bound = -1;
+        // Wide shadow cascades (more than ShadowDetailWidth across) take every mesh's far level: the texels are too
+        // coarse to show the difference, and it roughly halves the cost of the cascades.
+        var cascadeWidth = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f);
+        var coarse = pass == Pass.Shadow && cascadeWidth > ShadowDetailWidth;
+
+        foreach (var entry in _entries.Values)
+        for (var level = 0; level < entry.Lods.Length; level++)
+        {
+            // Gather this level's visible instances into the frame's instance buffer.
+            var first = _instanceCursor;
+            for (var i = 0; i < entry.Instances.Length; i++)
+            {
+                var wanted = coarse ? entry.Lods.Length - 1 : entry.Lod[i];
+                if (wanted != level)
+                    continue;
+                var c = Vector3.Transform(entry.Centre, entry.Instances[i].Model);
+                if (!SphereVisible(planes, c, entry.Radius * entry.Scales[i]))
+                    continue;
+                if (_instanceCursor >= _instanceCapacity)
+                    break; // cannot happen: Prepare sized the buffer for the worst case
+                _instanceData[_instanceCursor++] = entry.Instances[i];
+            }
+            var count = _instanceCursor - first;
+            if (count == 0)
+                continue;
+            var lod = entry.Lods[level];
+            commands.BindVertexBuffers(0, [lod.Vertices.Buffer, _instanceBuffer],
+                [new ByteSize64(0), new ByteSize64((ulong)first * (ulong)sizeof(Instance))]);
+            commands.BindIndexBuffer(lod.Indices.Buffer, new ByteSize64(0), VkIndexType.UInt32);
+            foreach (var part in lod.Parts)
+            {
+                var which = pass == Pass.Shadow ? 0 : (pass == Pass.Prepass ? 1 : 3) + (part.DoubleSided ? 1 : 0);
+                if (which != bound)
+                {
+                    commands.BindPipeline(VkPipelineBindPoint.Graphics, which switch
+                    {
+                        0 => _shadow,
+                        1 => _prepass,
+                        2 => _prepassTwoSided,
+                        3 => _colour,
+                        _ => _colourTwoSided,
+                    });
+                    bound = which;
+                }
+                commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, layout, materialSet, [_materials![part.Material]], []);
+                var push = part.Push with { ViewProj = viewProj };
+                commands.PushConstants(layout, stages, ByteSize.Zero, push);
+                commands.DrawIndexed(part.IndexCount, count, part.FirstIndex, part.VertexOffset, 0);
+                triangles += (long)part.IndexCount / 3 * count;
+            }
+        }
+        if (_instanceCursor > 0)
+            _gpu.Allocator.FlushAllocation(_instanceAllocation, ByteSize.Zero, (ByteSize)(_instanceCursor * sizeof(Instance)));
+        return triangles;
+    }
+
+    /// <summary>Planes (xyz normal pointing inside, w offset) of a reversed-Z view-projection (row vectors).</summary>
+    public static void FrustumPlanes(Matrix4x4 m, Span<Vector4> planes)
+    {
+        var c0 = new Vector4(m.M11, m.M21, m.M31, m.M41);
+        var c1 = new Vector4(m.M12, m.M22, m.M32, m.M42);
+        var c2 = new Vector4(m.M13, m.M23, m.M33, m.M43);
+        var c3 = new Vector4(m.M14, m.M24, m.M34, m.M44);
+        planes[0] = c3 + c0;
+        planes[1] = c3 - c0;
+        planes[2] = c3 + c1;
+        planes[3] = c3 - c1;
+        planes[4] = c2;      // z >= 0 (far, in reversed Z)
+        planes[5] = c3 - c2; // z <= w (near)
+    }
+
+    public static bool SphereVisible(ReadOnlySpan<Vector4> planes, Vector3 centre, float radius)
+    {
+        foreach (var p in planes)
+        {
+            var n = new Vector3(p.X, p.Y, p.Z);
+            if (Vector3.Dot(n, centre) + p.W < -radius * n.Length())
+                return false;
+        }
+        return true;
+    }
+
+    private void EnsureInstanceCapacity(int count)
+    {
+        if (count <= _instanceCapacity && _instanceData != null)
+            return;
+        var capacity = Math.Max(4096, (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(count, 1)));
+        // The previous frame has finished (SubmitAndWait), so the old buffer can go now.
+        FreeInstanceBuffer();
+        var result = _gpu.Allocator.CreateBuffer(
+            new VkBufferCreateInfo { Size = (ByteSize)(capacity * sizeof(Instance)), Usage = VkBufferUsageFlags.VertexBufferBit },
+            new VmaAllocationCreateInfo
+            {
+                Usage = VmaMemoryUsage.Auto,
+                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+            },
+            out var buffer, out var allocation, out var info);
+        if (result != VkResult.Success)
+            throw new InvalidOperationException($"Could not create the instance buffer: {result}");
+        _instanceBuffer = buffer;
+        _instanceAllocation = allocation;
+        _instanceData = (Instance*)info.PMappedData;
+        _instanceCapacity = capacity;
+    }
+
+    private void FreeInstanceBuffer()
+    {
+        if (_instanceData == null)
+            return;
+        _gpu.Allocator.DestroyBuffer(_instanceBuffer, _instanceAllocation);
+        _instanceData = null;
+        _instanceCapacity = 0;
+    }
+
+    /// <summary>Safe after a failed constructor: frees only what exists.</summary>
+    public void Dispose()
+    {
+        var device = _gpu.Device;
+        foreach (var entry in _entries.Values)
+        foreach (var lod in entry.Lods)
+            lod.Dispose();
+        _entries.Clear();
+        FreeInstanceBuffer();
+        foreach (var p in new[] { _prepassTwoSided, _prepass, _shadow, _colourTwoSided, _colour })
+            if (!p.IsNull()) device.DestroyPipeline(p, null);
+        if (!_depthLayout.IsNull()) device.DestroyPipelineLayout(_depthLayout, null);
+        if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
+        _materials?.Dispose();
+        foreach (var t in _textures)
+            t.Dispose();
+        _textures.Clear();
+    }
+}

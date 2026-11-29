@@ -1,0 +1,315 @@
+"""Shared helpers for the Winter Line Blender build scripts (Blender 4.2, run headless with -b).
+
+Conventions every asset follows (check_assets.py enforces them on the exported .glb):
+- Metres, Blender Z up (the exporter turns it into glTF / game Y up). Origin on the ground at the base.
+- One mesh object per level of detail, named LOD0 (full) and LOD1 (far). Transforms applied (unit scale).
+- Material names pick a texture set in assets/textures/<name> (the game's material library), so no images are
+  embedded. Materials named *_card are alpha tested (MASK) and double sided.
+- Vertex colour COLOR_0: r = how much snow may settle (0..1), g = dirt / wetness (0..1), b = baked cavity
+  occlusion (1 open .. 0 enclosed), a = 1.
+- Every vertex has a normal and a UV (texture coordinates in metres for tiling materials).
+"""
+import math
+import os
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ASSETS = os.path.join(PROJECT, "assets")
+MODELS = os.path.join(ASSETS, "models")
+TEXTURES = os.path.join(ASSETS, "textures")
+WORK = r"E:\WinterLine-data\blender"
+PREVIEWS = os.path.join(WORK, "previews")
+
+# Materials the game knows (assets/textures/<name>/Diffuse.png|jpg, nor_gl, arm). Keep in step with
+# MeshPass.MaterialLibrary in src/WinterLine/Render/MeshPass.cs; check_assets.py compares them.
+MATERIALS = ("bark", "twig_card", "planks", "burlap", "metal", "snow", "earth")
+
+
+def script_args():
+    """Arguments after `--` on the Blender command line."""
+    argv = sys.argv
+    return argv[argv.index("--") + 1:] if "--" in argv else []
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.objects):
+        for item in list(block):
+            block.remove(item)
+
+
+def material(name, colour=(1.0, 1.0, 1.0, 1.0), roughness=1.0, metallic=0.0):
+    """A named material; the exporter writes its name and factors, the game maps the name to textures and
+    multiplies them by the factors (white / 1 = the texture as is). Alpha testing follows the name (*_card)."""
+    if name not in MATERIALS:
+        raise ValueError(f"unknown material {name}; add it to MATERIALS and MeshPass")
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = colour
+        bsdf.inputs["Roughness"].default_value = roughness
+        bsdf.inputs["Metallic"].default_value = metallic
+        if name.endswith("_card"):
+            mat.use_backface_culling = False  # exported as doubleSided
+        else:
+            mat.use_backface_culling = True
+    return mat
+
+
+class MeshBuilder:
+    """Collects vertices / faces with per-vertex normals, UVs and colours, then makes one Blender mesh."""
+
+    def __init__(self):
+        self.verts = []
+        self.normals = []
+        self.uvs = []        # per vertex (faces use the vertex's UV)
+        self.colours = []
+        self.faces = []      # (indices, material slot)
+        self.slots = []
+
+    def slot(self, mat):
+        if mat not in self.slots:
+            self.slots.append(mat)
+        return self.slots.index(mat)
+
+    def vertex(self, co, normal, uv, colour=(1.0, 0.0, 1.0, 1.0)):
+        self.verts.append(tuple(co))
+        n = Vector(normal)
+        self.normals.append(tuple(n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))))
+        self.uvs.append(tuple(uv))
+        self.colours.append(tuple(colour))
+        return len(self.verts) - 1
+
+    def face(self, indices, mat):
+        self.faces.append((tuple(indices), self.slot(mat)))
+
+    def triangle_count(self):
+        return sum(len(f) - 2 for f, _ in self.faces)
+
+    def append(self, other, matrix=Matrix.Identity(4)):
+        base = len(self.verts)
+        normal_matrix = matrix.to_3x3().inverted().transposed()
+        for co, n, uv, c in zip(other.verts, other.normals, other.uvs, other.colours):
+            self.vertex(matrix @ Vector(co), normal_matrix @ Vector(n), uv, c)
+        for f, s in other.faces:
+            self.face([i + base for i in f], other.slots[s])
+
+    def build(self, name):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.verts, [], [f for f, _ in self.faces])
+        for mat in self.slots:
+            mesh.materials.append(mat)
+        for poly, (_, s) in zip(mesh.polygons, self.faces):
+            poly.material_index = s
+            poly.use_smooth = True
+        uv = mesh.uv_layers.new(name="UVMap")
+        col = mesh.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        for loop in mesh.loops:
+            uv.data[loop.index].uv = self.uvs[loop.vertex_index]
+        for i, c in enumerate(self.colours):
+            col.data[i].color = c
+        mesh.color_attributes.active_color = col
+        mesh.normals_split_custom_set_from_vertices(self.normals)
+        mesh.validate(clean_customdata=False)
+        mesh.update()
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+
+def tube(builder, points, radii, mat, sides, uv_scale=1.0, colour_fn=None, cap_end=True, twist=0.0):
+    """A tapered tube through `points` (Vectors) with one radius per point. `uv_scale` is repeats per metre:
+    u goes round a whole number of repeats (so the seam matches), v along the length. Returns the rings."""
+    n = len(points)
+    if n < 2:
+        return []
+    # Parallel-transport frames, so the tube does not twist at bends.
+    tangents = []
+    for i in range(n):
+        a = points[max(i - 1, 0)]
+        b = points[min(i + 1, n - 1)]
+        tangents.append((b - a).normalized())
+    up = Vector((0, 0, 1)) if abs(tangents[0].z) < 0.9 else Vector((1, 0, 0))
+    normal = tangents[0].cross(up).normalized()
+    frames = []
+    for i in range(n):
+        if i > 0:
+            axis = tangents[i - 1].cross(tangents[i])
+            if axis.length > 1e-6:
+                angle = tangents[i - 1].angle(tangents[i])
+                normal = Matrix.Rotation(angle, 3, axis.normalized()) @ normal
+        binormal = tangents[i].cross(normal).normalized()
+        frames.append((normal.copy(), binormal))
+
+    circumference = 2 * math.pi * max(radii[0], 1e-4)
+    u_tiles = max(1.0, round(circumference * uv_scale)) if uv_scale > 0 else 1.0
+    rings = []
+    length = 0.0
+    for i in range(n):
+        if i > 0:
+            length += (points[i] - points[i - 1]).length
+        nrm, bi = frames[i]
+        ring = []
+        for s in range(sides + 1):
+            a = 2 * math.pi * s / sides + twist * i
+            d = nrm * math.cos(a) + bi * math.sin(a)
+            co = points[i] + d * radii[i]
+            colour = colour_fn(co, d, i / (n - 1)) if colour_fn else (1.0, 0.0, 1.0, 1.0)
+            ring.append(builder.vertex(co, d, (u_tiles * s / sides, length * uv_scale), colour))
+        rings.append(ring)
+    for i in range(n - 1):
+        for s in range(sides):
+            builder.face([rings[i][s], rings[i][s + 1], rings[i + 1][s + 1], rings[i + 1][s]], mat)
+    if cap_end and radii[-1] > 0.004:
+        tip = builder.vertex(points[-1] + tangents[-1] * radii[-1] * 0.6, tangents[-1], (0.0, length * uv_scale),
+                             colour_fn(points[-1], tangents[-1], 1.0) if colour_fn else (1, 0, 1, 1))
+        for s in range(sides):
+            builder.face([rings[-1][s], rings[-1][s + 1], tip], mat)
+    return rings
+
+
+def box(builder, centre, size, mat, matrix=Matrix.Identity(4), colour=(1.0, 0.0, 1.0, 1.0), bevel=0.0, uv_scale=1.0):
+    """An axis-aligned box (optionally bevelled by a chamfer) transformed by `matrix`; UVs in metres per face."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + Vector(centre)
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES", profile=0.5)
+    bmesh_into(builder, bm, mat, matrix, colour, uv_scale)
+    bm.free()
+
+
+def bmesh_into(builder, bm, mat, matrix=Matrix.Identity(4), colour=(1.0, 0.0, 1.0, 1.0), uv_scale=1.0,
+               colour_fn=None, smooth=False):
+    """Copies a bmesh into the builder: flat (per-face vertices) unless smooth; box-projected UVs in metres."""
+    bm.normal_update()
+    nm = matrix.to_3x3().inverted().transposed()
+    if smooth:
+        index = {}
+        for v in bm.verts:
+            co = matrix @ v.co
+            n = (nm @ v.normal).normalized()
+            uv = box_uv(co, n, uv_scale)
+            index[v.index] = builder.vertex(co, n, uv, colour_fn(co, n) if colour_fn else colour)
+        for f in bm.faces:
+            builder.face([index[v.index] for v in f.verts], mat)
+        return
+    for f in bm.faces:
+        n = (nm @ f.normal).normalized()
+        ids = []
+        for v in f.verts:
+            co = matrix @ v.co
+            ids.append(builder.vertex(co, n, box_uv(co, n, uv_scale), colour_fn(co, n) if colour_fn else colour))
+        builder.face(ids, mat)
+
+
+def box_uv(co, n, scale=1.0):
+    ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+    if az >= ax and az >= ay:
+        return (co.x * scale, co.y * scale)
+    if ax >= ay:
+        return (co.y * scale, co.z * scale)
+    return (co.x * scale, co.z * scale)
+
+
+def triangle_count(obj):
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def bake_cavity(obj, rays=12, distance=0.6, seed=1):
+    """Bakes a cheap ambient occlusion into the blue channel of the colour attribute by ray casting against
+    the object itself (vertex positions offset along the normal)."""
+    from mathutils.bvhtree import BVHTree
+    mesh = obj.data
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    col = mesh.color_attributes["Col"]
+    rng = random.Random(seed)
+    dirs = []
+    for _ in range(rays):
+        while True:
+            d = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
+            if 0.05 < d.length <= 1:
+                dirs.append(d.normalized())
+                break
+    normals = [Vector(n.vector) for n in mesh.corner_normals] if hasattr(mesh, "corner_normals") else None
+    vnormal = {}
+    if normals:
+        for loop in mesh.loops:
+            vnormal[loop.vertex_index] = normals[loop.index]
+    for v in mesh.vertices:
+        n = vnormal.get(v.index, v.normal)
+        open_rays = 0
+        total = 0
+        for d in dirs:
+            if d.dot(n) < 0:
+                d = -d
+            total += 1
+            hit = bvh.ray_cast(v.co + n * 0.004, d, distance)
+            if hit[0] is None:
+                open_rays += 1
+        ao = open_rays / max(total, 1)
+        c = col.data[v.index].color
+        col.data[v.index].color = (c[0], c[1], 0.35 + 0.65 * ao, 1.0)
+
+
+def export_glb(objects, path, max_tris, lod1_max=None):
+    """Exports the given LOD objects (named LOD0 / LOD1) to a .glb. Fails when LOD0 is over `max_tris`
+    triangles (or LOD1 over `lod1_max`), when a name is wrong or a transform is not applied."""
+    names = sorted(o.name for o in objects)
+    if names not in (["LOD0"], ["LOD0", "LOD1"]):
+        raise ValueError(f"{path}: objects must be named LOD0 (and LOD1), got {names}")
+    for obj in objects:
+        if obj.type != "MESH":
+            raise ValueError(f"{path}: {obj.name} is not a mesh")
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    for obj in objects:
+        tris = triangle_count(obj)
+        limit = max_tris if obj.name == "LOD0" else (lod1_max or max_tris)
+        if tris > limit:
+            raise ValueError(f"{path}: {obj.name} has {tris} triangles, budget {limit}")
+        print(f"  {os.path.basename(path)} {obj.name}: {tris} triangles, materials "
+              f"{[m.name for m in obj.data.materials]}")
+
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_yup=True,
+        export_normals=True,
+        export_texcoords=True,
+        export_tangents=True,
+        export_materials="EXPORT",
+        export_image_format="NONE",
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
+        export_animations=False,
+        export_skins=False,
+        export_morph=False,
+        export_cameras=False,
+        export_lights=False,
+        export_extras=False,
+    )
+    return path
+
+
+def save_work(name):
+    """Keeps the .blend next to the other work files on E: (never in the project)."""
+    os.makedirs(WORK, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, name + ".blend"), compress=True)

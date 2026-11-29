@@ -62,6 +62,9 @@ public sealed class Terrain
     /// <summary>The main trench centreline, densely sampled (about every 0.25 m).</summary>
     public IReadOnlyList<Vector2> TrenchCentreline => _trenches[0];
 
+    /// <summary>Shell craters dug so far (centre on the ground plane, radius in metres).</summary>
+    public IReadOnlyList<(Vector2 Centre, float Radius)> Craters => _craters;
+
     /// <summary>Centre of the round machine-gun pit at the end of the spur.</summary>
     public Vector2 PitCentre => _pitCentre;
 

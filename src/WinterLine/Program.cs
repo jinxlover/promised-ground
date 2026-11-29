@@ -1,5 +1,6 @@
 using System.Globalization;
 using WinterLine;
+using WinterLine.Assets;
 using WinterLine.Gfx;
 using WinterLine.Render;
 using WinterLine.Scene;
@@ -40,99 +41,132 @@ catch (ArgumentException e)
     return 2;
 }
 
-var terrain = Terrain.Generate(LookTest.Seed);
-camera.Ground = terrain.Height;
-var aspect = capture.Width / (float)capture.Height;
-
-var gpu = GpuContext.CreateHeadless();
+// Top-level error path: a missing or damaged model exits 2, any other startup or render failure exits 1, each
+// with one clear message instead of a crash inside the driver.
 try
 {
-    using var renderer = new FrameRenderer(gpu, capture.Width, capture.Height, terrain, quality);
-    var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
-
-    // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
-    renderer.ResetHistory();
-    var sums = new Dictionary<string, double>();
-    const int warmup = 8, timed = 24;
-    for (var i = 0; i < warmup + timed; i++)
-    {
-        renderer.Render(camera, capture.TimeSeconds, i, post);
-        if (i < warmup)
-            continue;
-        foreach (var (name, ms) in renderer.LastTimings)
-            sums[name] = sums.GetValueOrDefault(name) + ms / timed;
-    }
-    var frameMs = sums.Values.Sum();
-
-    if (capture.PanMetres > 0f)
-    {
-        // A pan as a player would see it: TAA running at its real-time blend, the camera moving right at a steady
-        // speed. Frames are numbered from 0000 next to the given path.
-        var frames = Math.Max(2, (int)MathF.Round(capture.Seconds * capture.Fps));
-        var start = camera.Focus;
-        var right = camera.Right;
-        var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(capture.OutPath))!,
-            Path.GetFileNameWithoutExtension(capture.OutPath));
-        renderer.ResetHistory();
-        for (var i = 0; i < FrameRenderer.TaaJitterPhases; i++) // settle TAA before the first saved frame
-            renderer.Render(camera, capture.TimeSeconds, i, post);
-        for (var f = 0; f < frames; f++)
-        {
-            camera.Focus = start + right * (capture.PanMetres * f / frames);
-            renderer.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post);
-            PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
-                renderer.Output.ReadRgba8());
-        }
-        Console.WriteLine(FormattableString.Invariant(
-            $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
-        camera.Focus = start;
-    }
-    else
-    {
-        // The capture: TAA accumulates jittered frames ending at the given time (a 60 fps run-up), averaging them
-        // evenly, so a single offscreen frame is anti-aliased and the same every run.
-        renderer.ResetHistory();
-        const int accumulate = FrameRenderer.TaaJitterPhases;
-        for (var i = 0; i < accumulate; i++)
-        {
-            var time = capture.TimeSeconds - (accumulate - 1 - i) / 60f;
-            renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
-        }
-        PngWriter.Save(capture.OutPath, capture.Width, capture.Height, renderer.Output.ReadRgba8());
-    }
-
-    var position = camera.Position(aspect);
-    var cascades = renderer.LastCascades!;
-    Console.WriteLine(FormattableString.Invariant(
-        $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1}); quality {quality.Name}"));
-    Console.WriteLine(FormattableString.Invariant(
-        $"Shadow cascades ({quality.ShadowResolution} px): texel {string.Join(" / ", Enumerable.Range(0, cascades.Radius.Length).Select(c => $"{cascades.TexelSize(c) * 100f:F1}"))} cm; depth of field {(post.DofPixels > 0 ? $"{post.DofPixels:F0} px per relative depth" : "off")}"));
-    Console.WriteLine(FormattableString.Invariant(
-        $"Ground: {renderer.Terrain.TriangleCount} triangles. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
+    return Run(capture, camera, quality);
+}
+catch (AssetException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return 2;
 }
 catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
 {
-    // A missing or damaged asset: name it and stop cleanly instead of failing inside the driver.
+    // A missing or damaged texture or shader file: the message names it.
     Console.Error.WriteLine(e.Message);
-    gpu.Dispose();
     return 1;
 }
-finally
+catch (Exception e)
 {
-    // Disposed before the error count is read, so messages raised during teardown are counted too.
-    gpu.Dispose();
-}
-
-if (gpu.ValidationErrorCount > 0)
-{
-    Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s).");
+    Console.Error.WriteLine($"Winter Line stopped: {e.Message}");
     return 1;
 }
 
-Console.WriteLine(capture.PanMetres > 0f
-    ? $"Wrote the pan frames next to {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})"
-    : $"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
-return 0;
+static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
+{
+    var terrain = Terrain.Generate(LookTest.Seed);
+    camera.Ground = terrain.Height;
+    var aspect = capture.Width / (float)capture.Height;
+
+    // Scenery is read before the GPU starts, so a bad model file stops the run straight away.
+    var scene = LookTestScene.Build(terrain, LookTest.Seed);
+    var modelFolder = Path.Combine(AssetFolder.Find(), "models");
+    var models = scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct()
+        .ToDictionary(n => n, n => GlbLoader.Load(Path.Combine(modelFolder, n + ".glb")));
+    var dressing = TrenchDressing.Build(terrain, LookTestScene.Revetments.Select(n => models[n]).ToList(), models["duckboard"], LookTest.Seed);
+    var wires = LookTestScene.WireModel(scene.Wires);
+
+    var gpu = GpuContext.CreateHeadless();
+    try
+    {
+        using var renderer = new FrameRenderer(gpu, capture.Width, capture.Height, terrain, quality);
+        using var meshes = new MeshPass(gpu, renderer.Lighting) { LodPixels = quality.LodPixels };
+        foreach (var group in scene.Placements.GroupBy(p => p.Model))
+            meshes.Draw(models[group.Key], group.Select(p => p.Transform).ToArray());
+        meshes.Draw(dressing, [System.Numerics.Matrix4x4.Identity]);
+        meshes.Draw(wires, [System.Numerics.Matrix4x4.Identity]);
+        renderer.Opaque.Add(meshes);
+        renderer.Casters.Add(meshes);
+        var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
+        // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
+        renderer.ResetHistory();
+        var sums = new Dictionary<string, double>();
+        const int warmup = 8, timed = 24;
+        for (var i = 0; i < warmup + timed; i++)
+        {
+            renderer.Render(camera, capture.TimeSeconds, i, post);
+            if (i < warmup)
+                continue;
+            foreach (var (name, ms) in renderer.LastTimings)
+                sums[name] = sums.GetValueOrDefault(name) + ms / timed;
+        }
+        var frameMs = sums.Values.Sum();
+
+        if (capture.PanMetres > 0f)
+        {
+            // A pan as a player would see it: TAA running at its real-time blend, the camera moving right at a steady
+            // speed. Frames are numbered from 0000 next to the given path.
+            var frames = Math.Max(2, (int)MathF.Round(capture.Seconds * capture.Fps));
+            var start = camera.Focus;
+            var right = camera.Right;
+            var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(capture.OutPath))!,
+                Path.GetFileNameWithoutExtension(capture.OutPath));
+            renderer.ResetHistory();
+            for (var i = 0; i < FrameRenderer.TaaJitterPhases; i++) // settle TAA before the first saved frame
+                renderer.Render(camera, capture.TimeSeconds, i, post);
+            for (var f = 0; f < frames; f++)
+            {
+                camera.Focus = start + right * (capture.PanMetres * f / frames);
+                renderer.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post);
+                PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
+                    renderer.Output.ReadRgba8());
+            }
+            Console.WriteLine(FormattableString.Invariant(
+                $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
+            camera.Focus = start;
+        }
+        else
+        {
+            // The capture: TAA accumulates jittered frames ending at the given time (a 60 fps run-up), averaging them
+            // evenly, so a single offscreen frame is anti-aliased and the same every run.
+            renderer.ResetHistory();
+            const int accumulate = FrameRenderer.TaaJitterPhases;
+            for (var i = 0; i < accumulate; i++)
+            {
+                var time = capture.TimeSeconds - (accumulate - 1 - i) / 60f;
+                renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
+            }
+            PngWriter.Save(capture.OutPath, capture.Width, capture.Height, renderer.Output.ReadRgba8());
+        }
+
+        var position = camera.Position(aspect);
+        var cascades = renderer.LastCascades!;
+        Console.WriteLine(FormattableString.Invariant(
+            $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1}); quality {quality.Name}"));
+        Console.WriteLine(FormattableString.Invariant(
+            $"Shadow cascades ({quality.ShadowResolution} px): texel {string.Join(" / ", Enumerable.Range(0, cascades.Radius.Length).Select(c => $"{cascades.TexelSize(c) * 100f:F1}"))} cm; depth of field {(post.DofPixels > 0 ? $"{post.DofPixels:F0} px per relative depth" : "off")}"));
+        Console.WriteLine(FormattableString.Invariant(
+            $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {meshes.InstanceCount} instances, {meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
+    }
+    finally
+    {
+        // Disposed before the error count is read, so messages raised during teardown are counted too.
+        gpu.Dispose();
+    }
+
+    if (gpu.ValidationErrorCount > 0)
+    {
+        Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s).");
+        return 1;
+    }
+
+    Console.WriteLine(capture.PanMetres > 0f
+        ? $"Wrote the pan frames next to {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})"
+        : $"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
+    return 0;
+}
 
 namespace WinterLine
 {
