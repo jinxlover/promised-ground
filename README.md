@@ -1,0 +1,76 @@
+# Winter Line - stage 1 look test
+
+A patch of winter trench, one tank, a few soldiers, looping explosions and smoke, drawn by our own small Vulkan
+renderer on the BRUTAL C# framework. This stage is only about the look: there is no game yet.
+
+## How to play
+
+Double-click **Play.cmd**. It builds the game if anything changed (the first build takes about a minute), loads for
+about 15 seconds, then opens the window. If something goes wrong, the black console window stays open and says what
+to do.
+
+- **Play.cmd low**: the low quality setting, for when the graphics card is busy with something else. It renders at
+  1600x900 and scales up, marches the explosions at half resolution and uses fewer samples elsewhere. It runs at 60+
+  fps on this PC even while panning; normal does not always (see Speed below).
+
+## Controls
+
+| Key | What it does |
+|---|---|
+| W A S D or the arrow keys, or the mouse at a screen edge | move the camera |
+| Q / E | rotate |
+| Mouse wheel | zoom in and out |
+| 1 / 2 / 3 | wide / medium / close view (the three comparison views) |
+| Space | replay the big explosion |
+| P | pause (the camera still moves) |
+| Esc | quit |
+
+The window title shows the frame rate, the quality and whether time is paused. The explosions play in a loop: when
+the last one has faded, the field is quiet for a second and the sequence starts again.
+
+The window can be resized or maximised; the picture keeps its 16:9 shape (black bars fill the rest). Minimising it
+pauses drawing.
+
+## Speed (RTX 3060, 1920x1080, normal)
+
+Measured with `WinterLine.exe --bench` while other programs (Wallpaper Engine and browsers) were using the graphics
+card at about 35%. Whole-frame rates: 58-63 fps with the camera still in the three views, about 49 fps while panning,
+about 47 fps with eight big explosions at once (44 while panning). Low quality: 60-111 fps in all of those. Full
+tables are in the task 10 report.
+
+## Rebuilding the assets
+
+Models, textures and explosions are all made by scripts (no downloaded game assets).
+
+- **Explosions** (`assets\volumes\*.wlvol`, large, so not kept in git): `python tools/blender/build_volumes.py --no-preview`
+  (about 2 minutes; needs Blender 4.2 at `E:\Blender\4.2\blender.exe`).
+- **Models** (`assets\models\*.glb`): the `tools\blender\build_*.py` scripts (trees, obstacles, trench kit, tank,
+  soldiers), run with Blender; see the top of each script.
+- **Textures**: CC0 photos from Poly Haven plus noise textures from `tools\blender\build_textures.py`. Credits:
+  `assets\CREDITS.md`.
+
+## For developers
+
+- `dotnet test WinterLine.sln` runs the tests (no graphics card needed).
+- `WinterLine.exe --capture out.png [--view wide|medium|extreme|...] [--time S]` renders one still offscreen.
+- `WinterLine.exe --smoke-test` runs the window code in a hidden window with scripted input, resizes and a minimise,
+  and exits 0 when everything worked. It never shows a window.
+- `WinterLine.exe --bench` prints frame times (300 frames per run).
+- `powershell -ExecutionPolicy Bypass -File tools\make_review.ps1 [-Validate]` makes the comparison sheets and clips
+  in `E:\WinterLine-data\review\<date>\`.
+- Vulkan validation: set `VK_LAYER_PATH` to Unreal 5.8's `Engine\Binaries\ThirdParty\Vulkan\Win64` for one run; the
+  first line then says `synchronization validation on, including shader accesses`.
+
+## What is a stand-in (not the real thing yet)
+
+- The soldiers and the tank do not move: they are posed statues.
+- No missile or tracer trails (the white streaks in the reference pictures).
+- No battle, no AI, no orders, no sound, no menus.
+- The explosions are baked loops placed by hand; craters are dug before the blasts go off.
+- One small map: a detailed 100 x 70 m patch inside coarser ground.
+
+## Licence
+
+The renderer uses BRUTAL (BRUTAL License v1.0, Copyright (c) 2024 Ahwoo Limited). This build is for local use only. If
+it is ever given to players, the licence requires the copyright notice in the credits, the BRUTAL logo before gameplay
+and `NOTICE.txt` shipped with the game (also noted in `assets\CREDITS.md`).

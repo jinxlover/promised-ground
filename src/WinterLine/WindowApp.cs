@@ -138,7 +138,11 @@ public static class WindowApp
                 {
                     input.SizeChanged = false;
                     if (!swapchain.Rebuild(size.X, size.Y))
+                    {
+                        if (script is null)
+                            Glfw.WaitEventsTimeout(0.05); // the surface has no area yet: wait instead of spinning
                         continue;
+                    }
                 }
 
                 var focused = script?.Focused ?? window.IsFocused;
