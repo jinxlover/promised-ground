@@ -11,9 +11,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- GLSL is compiled at startup with ShaderC, so the sources ship next to the exe. -->
-    <None Include="shaders\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GLSL is compiled at startup with ShaderC, so the sources ship next to the exe. Always copied (not only when
+         the source is newer), so a bin copy edited by hand or left from another branch never survives a build. -->
+    <None Include="shaders\**" CopyToOutputDirectory="Always" />
   </ItemGroup>
+
+  <!-- Shaders deleted from the source tree must not linger in bin either. -->
+  <Target Name="RemoveStaleShaders" AfterTargets="Build">
+    <ItemGroup>
+      <_BinShader Include="$(OutDir)shaders\**" />
+      <_StaleShader Include="@(_BinShader)" Condition="!Exists('$(MSBuildProjectDirectory)\shaders\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Delete Files="@(_StaleShader)" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Ahwoo.Brutal.Core" Version="[2026.10.4]" />

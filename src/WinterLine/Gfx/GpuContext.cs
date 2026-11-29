@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Brutal;
+using Brutal.GlfwApi;
 using Brutal.Strings;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
@@ -35,6 +36,8 @@ public sealed unsafe class GpuContext : IDisposable
     public bool SyncValidationEnabled { get; }
     /// <summary>Synchronisation validation also covers shader accesses through descriptors (storage images, samplers).</summary>
     public bool ShaderAccessSyncValidation { get; }
+    /// <summary>The window's surface (null handle for a headless context).</summary>
+    public VkSurfaceKHR Surface { get; }
 
     private static bool LayerHasExtension(string name)
     {
@@ -59,15 +62,26 @@ public sealed unsafe class GpuContext : IDisposable
     public int ValidationErrorCount => Volatile.Read(ref _validationErrors);
 
     /// <summary>Creates a context with no window and no surface. Validation is on when the layer is installed.</summary>
-    public static GpuContext CreateHeadless() => new();
+    public static GpuContext CreateHeadless() => new(null);
 
-    private GpuContext()
+    /// <summary>Creates a context that can also present to <paramref name="window"/> (GLFW must be initialised).</summary>
+    public static GpuContext CreateForWindow(GlfwWindow window) => new(window);
+
+    private GpuContext(GlfwWindow? window)
     {
         _validationErrors = 0;
         ValidationEnabled = VulkanHelpers.Validation.IsSupported;
 
         var extensions = new HashSet<string>();
         VulkanHelpers.AddPlatformRequiredExtensions(extensions);
+        if (window is not null)
+        {
+            var glfwExtensions = Glfw.GetRequiredInstanceExtensions(out var glfwExtensionCount);
+            if (glfwExtensions == null)
+                throw new InvalidOperationException("This PC's graphics driver cannot show Vulkan in a window (GLFW found no surface extensions).");
+            for (var i = 0; i < glfwExtensionCount; i++)
+                extensions.Add(Utf8.GetString(glfwExtensions[i]));
+        }
         var layers = new HashSet<string>();
         if (ValidationEnabled)
         {
@@ -137,9 +151,18 @@ public sealed unsafe class GpuContext : IDisposable
             _messenger = Instance.CreateDebugUtilsMessengerEXT(messengerInfo, null);
         }
 
-        (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance);
+        if (window is not null)
+        {
+            if (Glfw.CreateWindowSurface(Instance.VkHandle, window, out var surfaceHandle) != (int)VkResult.Success)
+                throw new InvalidOperationException("Could not create a Vulkan surface for the window.");
+            Surface = new VkSurfaceKHR((nint)surfaceHandle);
+        }
+
+        (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance, Surface);
 
         var deviceExtensions = new HashSet<string>();
+        if (window is not null)
+            VulkanHelpers.AddSwapchainExtensions(deviceExtensions);
         VulkanHelpers.AddMandatoryIfSupportedDeviceExtensions(deviceExtensions, PhysicalDevice);
 
         var priority = 1.0f;
@@ -197,7 +220,15 @@ public sealed unsafe class GpuContext : IDisposable
     }
 
     /// <summary>Records commands, submits them and blocks until the GPU has finished them.</summary>
-    public void SubmitAndWait(Action<CommandBuffer> record)
+    public void SubmitAndWait(Action<CommandBuffer> record) => SubmitAndWait(record, null);
+
+    /// <summary>
+    /// Same as <see cref="SubmitAndWait(Action{CommandBuffer})"/>, but the submit also waits for
+    /// <see cref="PresentSync.Wait"/> (a swapchain image being ready) and signals <see cref="PresentSync.Signal"/>
+    /// (the image may be presented). One frame in flight: this still blocks until the GPU is done, so buffers the CPU
+    /// writes every frame are never in use by the GPU.
+    /// </summary>
+    public void SubmitAndWait(Action<CommandBuffer> record, PresentSync? sync)
     {
         _commandBuffer.Reset();
         _commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
@@ -205,7 +236,10 @@ public sealed unsafe class GpuContext : IDisposable
         _commandBuffer.End();
 
         Device.ResetFences([_fence]);
-        Queue.Submit([], [], [_commandBuffer], [], _fence);
+        if (sync is { } s)
+            Queue.Submit([s.Wait], [s.WaitStage], [_commandBuffer], [s.Signal], _fence);
+        else
+            Queue.Submit([], [], [_commandBuffer], [], _fence);
         var result = Device.WaitForFence(_fence, checked((nint)SubmitTimeoutNanoseconds));
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
@@ -230,13 +264,15 @@ public sealed unsafe class GpuContext : IDisposable
         Device.DestroyCommandPool(_commandPool, null);
         Device.DestroyVmaAllocator(Allocator);
         Device.Dispose();
+        if (!Surface.IsNull())
+            Instance.DestroySurfaceKHR(Surface, null);
         if (ValidationEnabled)
             Instance.DestroyDebugUtilsMessengerEXT(_messenger, null);
         Instance.Dispose();
     }
 
     /// <summary>The first discrete GPU with Vulkan 1.3 and a graphics queue, or failing that any such GPU.</summary>
-    private static (PhysicalDevice, int, string) PickDevice(Instance instance)
+    private static (PhysicalDevice, int, string) PickDevice(Instance instance, VkSurfaceKHR surface)
     {
         (PhysicalDevice, int, string)? fallback = null;
         foreach (var candidate in instance.PhysicalDevices)
@@ -244,6 +280,8 @@ public sealed unsafe class GpuContext : IDisposable
             var properties = candidate.GetProperties();
             var family = candidate.FindQueueFamily(VkQueueFlags.GraphicsBit);
             if (properties.ApiVersion < ApiVersion || family < 0)
+                continue;
+            if (!surface.IsNull() && !candidate.GetSurfaceSupportKHR(family, surface))
                 continue;
 
             var found = (candidate, family, Utf8.GetString(properties.DeviceName));
@@ -253,7 +291,9 @@ public sealed unsafe class GpuContext : IDisposable
         }
 
         return fallback
-            ?? throw new InvalidOperationException("No GPU here supports Vulkan 1.3 with a graphics queue.");
+            ?? throw new InvalidOperationException(surface.IsNull()
+                ? "No GPU here supports Vulkan 1.3 with a graphics queue."
+                : "No GPU here supports Vulkan 1.3 with a graphics queue that can show the window.");
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -272,3 +312,7 @@ public sealed unsafe class GpuContext : IDisposable
         return false;
     }
 }
+
+/// <summary>Semaphores that tie one frame's submit to a swapchain image: wait until it is acquired, signal when it
+/// may be presented.</summary>
+public readonly record struct PresentSync(VkSemaphore Wait, VkPipelineStageFlags WaitStage, VkSemaphore Signal);

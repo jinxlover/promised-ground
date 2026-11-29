@@ -157,7 +157,13 @@ public sealed class FrameRenderer : IDisposable
         return r;
     }
 
-    public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post)
+    /// <summary>
+    /// Draws one frame into <see cref="Output"/> (left in TransferSrcOptimal). <paramref name="afterPost"/> records
+    /// into the same command buffer after the grade (the window copies Output to its swapchain image there), and
+    /// <paramref name="sync"/> ties the submit to that image.
+    /// </summary>
+    public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post,
+        Action<CommandBuffer>? afterPost = null, PresentSync? sync = null)
     {
         var width = Output.Width;
         var height = Output.Height;
@@ -251,7 +257,8 @@ public sealed class FrameRenderer : IDisposable
 
             _post.Record(commands, Output, settings);
             _timer.Mark(commands, "post (TAA, DoF, bloom, grade)");
-        });
+            afterPost?.Invoke(commands);
+        }, sync);
         LastTimings = _timer.Read();
     }
 

@@ -46,6 +46,40 @@ public class CliTests
         Assert.True(Cli.ParseCapture(["--capture", "a.png", "--particles", "on"])!.Particles);
     }
 
+    [Fact]
+    public void Without_capture_the_window_bench_and_smoke_test_are_picked()
+    {
+        Assert.Equal(new LiveOptions(LiveMode.Window), Cli.ParseLive([]));
+        Assert.Equal(new LiveOptions(LiveMode.Window, "low"), Cli.ParseLive(["--quality", "low"]));
+        Assert.Equal(new LiveOptions(LiveMode.Bench, Frames: 60), Cli.ParseLive(["--bench", "--frames", "60"]));
+        Assert.Equal(new LiveOptions(LiveMode.SmokeTest), Cli.ParseLive(["--smoke-test"]));
+    }
+
+    [Theory]
+    [InlineData("--bench", "--smoke-test")]
+    [InlineData("--frames", "10")]
+    [InlineData("--view", "wide")]
+    [InlineData("--quality")]
+    [InlineData("--bench", "--frames", "0")]
+    public void Bad_live_command_line_is_refused(params string[] args) =>
+        Assert.Throws<ArgumentException>(() => Cli.ParseLive(args));
+
+    [Fact]
+    public void Worst_one_percent_is_the_mean_of_the_slowest_frames()
+    {
+        var frames = Enumerable.Repeat(10.0, 297).Concat([40.0, 30.0, 20.0]).ToArray();
+        Assert.Equal(30.0, WinterLine.Bench.Worst(frames), 9); // 1% of 300 frames = the slowest 3
+        Assert.Equal(5.0, WinterLine.Bench.Worst([1.0, 5.0])); // fewer than 100 frames: the slowest one
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 1920, 1080, 0, 0, 1920, 1080)]
+    [InlineData(1920, 1080, 1280, 720, 0, 0, 1280, 720)]
+    [InlineData(1920, 1080, 801, 333, 104, 0, 696, 333)]  // a wide window: bars left and right
+    [InlineData(1920, 1080, 800, 900, 0, 225, 800, 675)]  // a tall window: bars top and bottom
+    public void The_render_fills_the_window_with_its_aspect_kept(int sw, int sh, int dw, int dh, int x0, int y0, int x1, int y1) =>
+        Assert.Equal((x0, y0, x1, y1), WinterLine.Gfx.Swapchain.Letterbox(sw, sh, dw, dh));
+
     [Theory]
     [InlineData("--capture", "a.png", "--particles", "maybe")]
     [InlineData("--capture", "a.png", "--clip", "0")]
