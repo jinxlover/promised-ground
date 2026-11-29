@@ -108,7 +108,7 @@ public static class Emitters
         // Counts are fixed per blast (scale changes sizes and speeds), so every copy costs the same.
         // Fewer fingers and sparks than a full starburst, with a wide spread of speeds (random lengths), leaning one way.
         Add(ParticleKind.Spark, 70, 22f, 86f, 1.6f, 20f, 60f, 1.6f, 3.0f, 0.35f, 1.15f, 0.07f, 0.15f, 0.06f, 0.6f);
-        Add(ParticleKind.Finger, 46, 15f, 86f, 1.25f, 14f, 58f, 2.4f, 3.6f, 0.9f, 1.9f, 0.24f, 0.58f, 0.05f, 0.7f);
+        Add(ParticleKind.Finger, 60, 15f, 86f, 1.25f, 16f, 58f, 2.4f, 3.6f, 0.9f, 1.9f, 0.24f, 0.58f, 0.05f, 0.6f);
         Add(ParticleKind.SnowSpike, 44, 12f, 58f, 1.2f, 22f, 40f, 2.8f, 4.0f, 0.45f, 0.9f, 0.2f, 0.45f, 0.04f);
         Add(ParticleKind.SnowPuff, 24, 4f, 40f, 1f, 8f, 18f, 2.4f, 3.6f, 1.6f, 3.2f, 0.8f, 1.6f, 0.12f);
         Add(ParticleKind.Flame, 36, 6f, 75f, 1.1f, 15f, 27f, 3.0f, 4.2f, 0.25f, 0.6f, 0.6f, 1.3f, 0.08f);
