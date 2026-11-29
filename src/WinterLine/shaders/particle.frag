@@ -99,6 +99,9 @@ void main()
         float big = smoothstep(18.0, 60.0, rH);
         // Soft edge: narrow while the streak is small (a crisp, dark spike), half the radius when it is big.
         float bodyCover = clamp((rr - abs(c)) / max(rr * mix(0.18, 0.5, big), 1.0) + mix(0.5, 0.3, big), 0.0, 1.0);
+        // Nothing at all beyond either rounded cap (the edge bias above would otherwise leave a faint axis line out
+        // to the quad's straight end).
+        float capFade = (1.0 - smoothstep(0.85, 1.0, endT)) * (1.0 - smoothstep(0.85, 1.0, endH));
 
         // Granular body: two staggered layers of soft dots in streak space.
         float cs = max(rH * 0.24, 1.2);
@@ -136,7 +139,7 @@ void main()
         float solid = 0.98 * (0.86 + 0.14 * lines) * (1.0 - smoothstep(0.8, 1.15, abs(c) / max(rr, 1e-3)))
                     * (1.0 - 0.7 * smoothstep(0.85, 1.15, su));
         density = mix(max(solid, density), density, big);
-        cover = bodyCover * density;
+        cover = bodyCover * density * capFade;
         // A few loose grains just past the tip.
         float past = smoothstep(0.95, 1.1, su) * (1.0 - smoothstep(1.2, 1.5, su));
         // (only within the quad's margin past the head, so they are never cut off by its straight end)
@@ -146,7 +149,7 @@ void main()
         {
             // Emissive tongue: yellow-white root, orange to dull red tip, flickering along its length.
             vec3 hot = mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.72, 0.35), pow(1.0 - sc, 1.5));
-            cover = bodyCover * (0.55 + 0.45 * lines);
+            cover = bodyCover * capFade * (0.55 + 0.45 * lines);
             rgb = hot * albedo * vParams.z * (0.6 + 0.4 * noise1(along * 1.3 + seed * 2.0));
             additive = true;
         }
@@ -209,16 +212,22 @@ void main()
     ivec2 px = ivec2(gl_FragCoord.xy);
     float zs = texelFetch(sceneDepth, px, 0).r;
     float dScene = zs > 0.0 ? near / zs : 1e9;
-    float softRange = kind == KIND_SNOWPUFF ? 0.8 : kind == KIND_FLAKE ? 0.25 : 0.06;
+    // Spray starts at the ground and its streak plane runs into it: fade it over 0.7 m before the depth test cuts it,
+    // or it ends in a straight line across the streak where it passes under the snow (task 9 fix round 3).
+    bool sprayKind = kind == KIND_FINGER || kind == KIND_SNOWSPIKE || kind == KIND_FLAME;
+    float softRange = kind == KIND_SNOWPUFF ? 0.8 : kind == KIND_FLAKE ? 0.25 : sprayKind ? 0.7 : 0.06;
     cover *= clamp((dScene - dFrag) / softRange, 0.0, 1.0);
     vec4 vd = texelFetch(volumeDepth, px, 0);
     if (vd.g > 0.0)
     {
         float ds = near / vd.g;
         float dh = vd.b > 0.0 ? near / vd.b : 1e9;
-        float seen = dFrag <= ds ? 1.0
-                   : dFrag <= dh ? mix(1.0, 0.3, (dFrag - ds) / max(dh - ds, 1e-3))
-                   : 0.3 * exp(-(dFrag - dh) / 0.6);
+        // A particle's depth changes only along its streak, so a fade over a thin depth band (dense smoke: ds and dh
+        // close together) drew a straight cut across the streak (task 9 fix round 3, near view). The fade now takes
+        // at least 2.5 m of depth and goes smoothly, so the streak dims gradually into the smoke instead.
+        float span = max(dh - ds, 2.5);
+        float into = max(dFrag - ds, 0.0);
+        float seen = mix(1.0, 0.2, smoothstep(0.0, span, into)) * exp(-max(into - span, 0.0) / 1.5);
         cover *= seen;
     }
     // A glowing core can end the march before any dark smoke is counted (vd.g = 0): debris and flakes behind the
