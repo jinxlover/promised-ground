@@ -104,6 +104,27 @@ public class VolumeFileTests
     }
 
     [Fact]
+    public void Huge_dimensions_are_refused_by_the_size_limit()
+    {
+        WithFile(Build(1, 4096, 4096, 4096, 1000, Voxels(32)), path =>
+        {
+            var e = Assert.Throws<AssetException>(() => VolumeFile.Load(path));
+            Assert.Contains($"larger than {VolumeFile.MaxDim}", e.Message);
+        });
+    }
+
+    [Fact]
+    public void Huge_frame_count_is_refused_by_the_data_limit_without_reading_the_file()
+    {
+        WithFile(Build(1, 2, 2, 2, uint.MaxValue, Voxels(32)), path =>
+        {
+            var e = Assert.Throws<AssetException>(() => VolumeFile.Load(path));
+            Assert.Contains("byte limit", e.Message);
+            Assert.Contains(path, e.Message);
+        });
+    }
+
+    [Fact]
     public void Missing_file_throws_asset_exception_naming_the_file()
     {
         var path = Path.Combine(Path.GetTempPath(), $"winterline-missing-{Guid.NewGuid():N}.wlvol");

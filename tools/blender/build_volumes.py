@@ -1,10 +1,15 @@
-"""Rebuilds the game's volumetric effects from scratch (task 7): bake, preview and export each preset, every Blender
-run limited in time and memory and at below-normal priority (Windows job object: Blender dies with this script).
+"""Rebuilds the game's volumetric effects from scratch (task 7). Every Blender run is limited in time and memory,
+runs at below-normal priority inside a Windows job object (it dies with this script) and exits non-zero on any
+Python error (--python-exit-code 1).
 
-    python tools/blender/build_volumes.py [blast] [smoke] [proof] [--no-preview] [--export-only]
+    python tools/blender/build_volumes.py [blast] [smoke] [--no-preview]
+    python tools/blender/build_volumes.py proof|mfblast|mfsmoke [--no-preview] [--export-only]
 
-Default: blast and smoke -> assets/volumes/blast_ground.wlvol and smoke_white.wlvol. Caches and previews go to
-E:\\WinterLine-data\\volumes\\<preset>; each bake replaces that preset's previous cache. Logs: <preset>\\*.log.
+Default: blast and smoke, made by procedural_volume.py -> assets/volumes/blast_ground.wlvol and smoke_white.wlvol
+(about 1 min each to generate, ~3 min each for previews). Previews: E:\\WinterLine-data\\volumes\\<preset>\\previews.
+proof / mfblast / mfsmoke: the Mantaflow route (bake_blast.py + export_wlvol.py); results stay on E:.
+Before anything runs, the preset's old .wlvol, stats.json and check.png are deleted, so a failed build never leaves
+an older file that looks like this build's result. Logs: E:\\WinterLine-data\\volumes\\<preset>\\*.log.
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -15,8 +20,11 @@ import time
 
 BLENDER = r"E:\Blender\4.2\blender.exe"
 HERE = os.path.dirname(os.path.abspath(__file__))
+PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 VOLUMES = r"E:\WinterLine-data\volumes"
-LIMITS = {"proof": (600, 8), "blast": (5400, 24), "smoke": (5400, 24)}  # seconds, GB per run
+PROCEDURAL = {"blast": "blast_ground", "smoke": "smoke_white"}
+MANTAFLOW = {"proof": "proof", "mfblast": "mf_blast_ground", "mfsmoke": "mf_smoke_white"}
+LIMITS = {"blast": (1800, 16), "smoke": (1800, 16), "proof": (600, 8), "mfblast": (5400, 24), "mfsmoke": (5400, 24)}
 BELOW_NORMAL = 0x00004000
 
 
@@ -48,45 +56,70 @@ k32.CloseHandle.argtypes = [wt.HANDLE]
 
 
 def run_limited(args, timeout_s, mem_gb, log_path):
+    """Runs args in a job object with a memory limit; returns the exit code or "timeout". If the process cannot be
+    put in the job it is killed and an error raised (it must never run unlimited)."""
     job = k32.CreateJobObjectW(None, None)
+    if not job:
+        raise OSError(ctypes.get_last_error(), "CreateJobObject failed")
     info = EXTENDED()
     info.Basic.LimitFlags = 0x200 | 0x2000  # JOB_MEMORY | KILL_ON_JOB_CLOSE
     info.JobMemoryLimit = int(mem_gb * 1024 ** 3)
-    if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
-        raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
-    t = time.time()
-    with open(log_path, "w", encoding="utf-8", errors="replace") as log:
-        # cwd on E: because Mantaflow writes waveletNoiseTile.bin into the working directory
-        p = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL, cwd=VOLUMES)
-        h = k32.OpenProcess(0x1F0FFF, False, p.pid)
-        k32.AssignProcessToJobObject(job, h)
-        k32.CloseHandle(h)
-        try:
-            code = p.wait(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            k32.TerminateJobObject(job, 1)
-            p.wait()
-            code = "timeout"
-    k32.QueryInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info), None)
-    k32.CloseHandle(job)
-    peak = info.PeakJobMemoryUsed / 1024 ** 3
-    print(f"  {os.path.basename(log_path)}: exit {code}, {time.time() - t:.0f} s, peak {peak:.1f} GB", flush=True)
-    return code
+    try:
+        if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
+        t = time.time()
+        with open(log_path, "w", encoding="utf-8", errors="replace") as log:
+            # cwd on E: because Mantaflow writes waveletNoiseTile.bin into the working directory
+            p = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL, cwd=VOLUMES)
+            try:
+                h = k32.OpenProcess(0x1F0FFF, False, p.pid)
+                ok = bool(h) and bool(k32.AssignProcessToJobObject(job, h))
+                err = ctypes.get_last_error()
+                if h:
+                    k32.CloseHandle(h)
+                if not ok:
+                    raise OSError(err, "could not put Blender in the job object")
+                code = p.wait(timeout=timeout_s)
+            except subprocess.TimeoutExpired:
+                k32.TerminateJobObject(job, 1)
+                p.wait()
+                code = "timeout"
+            except BaseException:
+                p.kill()
+                p.wait()
+                raise
+        k32.QueryInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info), None)
+        peak = info.PeakJobMemoryUsed / 1024 ** 3
+        print(f"  {os.path.basename(log_path)}: exit {code}, {time.time() - t:.0f} s, peak {peak:.1f} GB", flush=True)
+        return code
+    finally:
+        k32.CloseHandle(job)
 
 
 def blender(script, preset, *extra, stage):
-    os.makedirs(os.path.join(VOLUMES, preset), exist_ok=True)
+    root = os.path.join(VOLUMES, preset)
+    os.makedirs(root, exist_ok=True)
     timeout_s, mem = LIMITS[preset]
-    args = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, script), "--", preset, *extra]
-    log = os.path.join(VOLUMES, preset, f"{stage}.log")
-    for attempt in (1, 2):  # one retry: Blender 4.2 once failed in save_as_mainfile right after building the scene
-        code = run_limited(args, timeout_s, mem, log)
-        if code == 0:
-            return
-        print(f"  {stage} failed (attempt {attempt}); see {log}", flush=True)
-        if code == "timeout":
-            break
-    sys.exit(f"{preset} {stage} failed")
+    args = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", os.path.join(HERE, script),
+            "--", *extra]
+    log = os.path.join(root, f"{stage}.log")
+    code = run_limited(args, timeout_s, mem, log)
+    if code != 0:
+        sys.exit(f"{preset} {stage} FAILED (exit {code}); see {log}")
+
+
+def output_of(preset):
+    if preset in PROCEDURAL:
+        return os.path.join(PROJECT, "assets", "volumes", PROCEDURAL[preset] + ".wlvol")
+    return os.path.join(VOLUMES, preset, MANTAFLOW[preset] + ".wlvol")
+
+
+def remove_stale(preset):
+    root = os.path.join(VOLUMES, preset)
+    out = output_of(preset)
+    for p in (out, out + ".tmp", os.path.join(root, "stats.json"), os.path.join(root, "check.png")):
+        if os.path.exists(p):
+            os.remove(p)
 
 
 def main():
@@ -94,11 +127,22 @@ def main():
     presets = [a for a in args if a in LIMITS] or ["blast", "smoke"]
     for preset in presets:
         print(f"{preset}:", flush=True)
-        if "--export-only" not in args:
-            blender("bake_blast.py", preset, "bake", stage="bake")
+        remove_stale(preset)
+        out = output_of(preset)
+        if preset in PROCEDURAL:
+            blender("procedural_volume.py", preset, preset, stage="generate")
             if "--no-preview" not in args:
-                blender("bake_blast.py", preset, "preview", stage="preview")
-        blender("export_wlvol.py", preset, stage="export")
+                blender("preview_wlvol.py", preset, out, os.path.join(VOLUMES, preset, "previews"),
+                        "--kind", preset, stage="preview")
+        else:
+            if "--export-only" not in args:
+                blender("bake_blast.py", preset, preset, "bake", stage="bake")
+                if "--no-preview" not in args:
+                    blender("bake_blast.py", preset, preset, "preview", stage="preview")
+            blender("export_wlvol.py", preset, preset, stage="export")
+        if not os.path.exists(out):
+            sys.exit(f"{preset}: Blender reported success but {out} is missing")
+        print(f"  -> {out} ({os.path.getsize(out)} bytes)", flush=True)
 
 
 if __name__ == "__main__":

@@ -4,8 +4,10 @@ Runs inside Blender, which bundles pyopenvdb and numpy:
     blender -b --factory-startup --python tools/blender/export_wlvol.py -- <preset> [--out PATH]
 
 Reads E:\\WinterLine-data\\volumes\\<preset>\\{meta.json,cache}; the noise (upres) cache is used when present.
-Writes the .wlvol (assets/volumes/<name>.wlvol, or volumes\\proof\\proof.wlvol for the proof), stats.json next to the
-cache and check.png (projections made from the written bytes, to confirm orientation).
+Writes E:\\WinterLine-data\\volumes\\<preset>\\<name>.wlvol (the Mantaflow route stays on E:; the game's assets come
+from procedural_volume.py, which shares write_checked below), stats.json and check.png (projections made from the
+bytes, to confirm orientation). write_checked refuses to write (and removes old outputs) when a frame is empty or
+more than EDGE_LIMIT of a frame's mass lies within EDGE_BAND voxels of the sides or top.
 
 .wlvol, little-endian: "WLVL", u32 version 1, u32 dimX, dimY, dimZ, u32 frameCount, f32 fps, f32 voxelMetres,
 f32 densityMax, f32 temperatureMax, then per frame dimX*dimY*dimZ byte pairs (density, temperature), X fastest, then
@@ -31,7 +33,8 @@ import pyopenvdb as vdb
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 VOLUMES = r"E:\WinterLine-data\volumes"
-NAMES = {"proof": None, "blast": "blast_ground", "smoke": "smoke_white"}
+# Mantaflow results stay on E: (the game assets are made by procedural_volume.py, see build_volumes.py).
+NAMES = {"proof": "proof", "mfblast": "mf_blast_ground", "mfsmoke": "mf_smoke_white"}
 
 FLAME_FLOOR = 0.02
 FLAME_COLD_K = 800.0
@@ -126,21 +129,27 @@ def quantise(a, top):
     return np.clip(np.rint(a / top * 255.0), 0, 255).astype(np.uint8)
 
 
+EDGE_BAND = 4  # voxels: the clipping check looks at this many layers next to the sides and the top
+
+
 def stats_for(dens_bytes, dmax, voxel):
-    """Per frame: mass (sum of density), occupied voxels, share of mass in the outer layer of the sides and top."""
+    """Per frame: mass (sum of density), occupied voxels, share of mass within EDGE_BAND voxels of the four sides or
+    the top (the ground face y=0 may hold smoke), and the highest occupied height."""
     out = []
+    b_ = EDGE_BAND
     for b in dens_bytes:
         a = b.astype(np.float64) / 255.0 * dmax
         mass = float(a.sum())
-        # Outer layer of the four sides and the top (the ground layer y=0 may hold smoke); edges counted once each face.
-        edge = float(a[0].sum() + a[-1].sum() + a[:, :, 0].sum() + a[:, :, -1].sum() + a[:, -1, :].sum())
+        inner = a[b_:-b_, :-b_, b_:-b_].sum()  # [Z, Y, X]: away from the X/Z sides and the top
+        edge = mass - float(inner)
         out.append(dict(mass=round(mass, 2), occupied=int((b > 0).sum()), edge_share=round(edge / mass, 5) if mass else 0.0,
                         top_y_m=round(float(np.nonzero(b.any(axis=(0, 2)))[0].max() + 1) * voxel, 2) if b.any() else 0.0))
     return out
 
 
 def check_image(dens_bytes, temp_bytes, path, frames_to_show):
-    """Side (looking along -Z) and top (looking down Y) absorption projections of chosen frames, from the bytes."""
+    """Side (looking along -Z, ground at the bottom) and top (looking down Y) absorption projections of chosen frames,
+    made from the bytes; burning voxels tint orange."""
     import bpy
     tiles = []
     for i in frames_to_show:
@@ -148,18 +157,15 @@ def check_image(dens_bytes, temp_bytes, path, frames_to_show):
         t = temp_bytes[i].astype(np.float32) / 255.0
         side = 1.0 - np.exp(-d.sum(axis=0) * 0.15)          # [Y, X]
         top = 1.0 - np.exp(-d.sum(axis=1) * 0.15)           # [Z, X]
-        glow_side = np.clip(t.max(axis=0), 0, 1)
-        glow_top = np.clip(t.max(axis=1), 0, 1)
 
-        def rgb(a, g, flip_rows):
+        def rgb(a, g):
             img = np.stack([0.9 - 0.8 * a + g, 0.92 - 0.82 * a + 0.55 * g, 0.95 - 0.85 * a + 0.1 * g], axis=-1)
-            return np.clip(img[::-1] if flip_rows else img, 0, 1)
-        # Blender images store the bottom row first: side view row 0 = ground (Y=0) is already bottom.
-        s = rgb(side, glow_side, False)
-        # Top view: show game -Z (Blender +y, "north") at the top of the picture.
-        tp = rgb(top, glow_top, False)
-        tile = np.concatenate([s, np.ones((s.shape[0], 4, 3)), np.pad(tp, ((0, s.shape[0] - tp.shape[0]), (0, 0), (0, 0)), constant_values=1.0)], axis=1)
-        tiles.append(tile)
+            return np.clip(img, 0, 1)
+        s = rgb(side, np.clip(t.max(axis=0), 0, 1))  # Blender images store the bottom row first: ground at bottom
+        tp = rgb(top, np.clip(t.max(axis=1), 0, 1))
+        h = max(s.shape[0], tp.shape[0])
+        pad = lambda im: np.pad(im, ((0, h - im.shape[0]), (0, 0), (0, 0)), constant_values=1.0)
+        tiles.append(np.concatenate([pad(s), np.ones((h, 4, 3)), pad(tp)], axis=1))
     gap = np.ones((tiles[0].shape[0], 8, 3))
     sheet = np.concatenate(sum(([t, gap] for t in tiles), [])[:-1], axis=1)
     h, w = sheet.shape[:2]
@@ -171,58 +177,78 @@ def check_image(dens_bytes, temp_bytes, path, frames_to_show):
     img.save()
 
 
+def remove_stale(out, root):
+    """A failed build must not leave an older .wlvol or stats.json that looks like this run's result."""
+    for p in (out, out + ".tmp", os.path.join(root, "stats.json"), os.path.join(root, "check.png")):
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def write_checked(out, root, dens, temp_k, fps, voxel, temperature_max, extra=None, density_max=None):
+    """Quantises float frames ([Z, Y, X] arrays: density, kelvin), checks them (no empty frame, nothing within
+    EDGE_BAND of the sides/top beyond EDGE_LIMIT), writes check.png and stats.json, and only then the .wlvol
+    (through a temporary file). On a failed check the old outputs are removed and the script exits non-zero."""
+    remove_stale(out, root)
+    if density_max is None:
+        nz = np.concatenate([d[d > 1e-4].ravel() for d in dens])
+        density_max = float(np.percentile(nz, DENSITY_PERCENTILE)) if nz.size else 1.0
+    clipped = int(sum(int((d > density_max).sum()) for d in dens))
+    dens_b = [quantise(d, density_max) for d in dens]
+    temp_b = [quantise(t, temperature_max) for t in temp_k]
+    dz, dy, dx = dens_b[0].shape
+    per_frame = stats_for(dens_b, density_max, voxel)
+    empty = [i for i, s in enumerate(per_frame) if s["occupied"] == 0]
+    stats = dict(out=out, bytes=40 + 2 * dx * dy * dz * len(dens_b), dims=[dx, dy, dz], frames=len(dens_b), fps=fps,
+                 voxel_m=voxel, box_m=[round(s * voxel, 3) for s in (dx, dy, dz)], density_max=density_max,
+                 density_clipped_voxels=clipped, temperature_max_k=temperature_max, empty_frames=empty,
+                 edge_band_voxels=EDGE_BAND, max_edge_share=max(s["edge_share"] for s in per_frame),
+                 burning_frames=sum(1 for t in temp_b if t.any()), **(extra or {}), per_frame=per_frame)
+    n = len(dens_b)
+    show = sorted({min(n - 1, int(n * f)) for f in (0.05, 0.2, 0.45, 0.7, 0.99)})
+    check_image(dens_b, temp_b, os.path.join(root, "check.png"), show)
+    with open(os.path.join(root, "stats.json"), "w") as fh:
+        json.dump(stats, fh, indent=1)
+    print(f"[export] {out}: density max {density_max:.3f}, clipped {clipped}, empty frames {empty}, max edge share "
+          f"{stats['max_edge_share']}, check.png frames {show}", flush=True)
+    print("[export] mass by frame", [s["mass"] for s in per_frame], flush=True)
+    if empty or stats["max_edge_share"] > EDGE_LIMIT:
+        os.remove(os.path.join(root, "stats.json"))
+        sys.exit(f"[export] FAILED: empty frames {empty}, max edge share {stats['max_edge_share']} (limit {EDGE_LIMIT}); "
+                 f"no .wlvol written")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(b"WLVL")
+        fh.write(struct.pack("<5I4f", 1, dx, dy, dz, n, float(fps), float(voxel), density_max, temperature_max))
+        for db, tb in zip(dens_b, temp_b):
+            fh.write(np.stack([db, tb], axis=-1).tobytes())
+    os.replace(tmp, out)
+    print(f"[export] wrote {out} {os.path.getsize(out)} bytes", flush=True)
+    return stats
+
+
+def output_path(preset, args=()):
+    if "--out" in args:
+        return args[args.index("--out") + 1]
+    root = os.path.join(VOLUMES, preset)
+    return os.path.join(root, f"{NAMES[preset]}.wlvol")
+
+
 def main():
     args = script_args()
     preset = args[0]
     root = os.path.join(VOLUMES, preset)
+    out = output_path(preset, args)
+    remove_stale(out, root)
     with open(os.path.join(root, "meta.json")) as fh:
         meta = json.load(fh)
-    if "--out" in args:
-        out = args[args.index("--out") + 1]
-    elif NAMES[preset]:
-        out = os.path.join(PROJECT, "assets", "volumes", NAMES[preset] + ".wlvol")
-    else:
-        out = os.path.join(root, f"{preset}.wlvol")
     dens, temp, used_noise, k = load_frames(meta, os.path.join(root, "cache"))
     store = meta["store"]
     voxel = meta["size"][0] / store[0]
     if abs(meta["size"][2] / store[1] - voxel) > 1e-4 or abs(meta["size"][1] / store[2] - voxel) > 1e-4:
         raise RuntimeError(f"store {store} does not keep voxels cubic for domain {meta['size']}")
-
-    nz = np.concatenate([d[d > 1e-4].ravel() for d in dens])
-    dmax = float(np.percentile(nz, DENSITY_PERCENTILE)) if nz.size else 1.0
-    clipped = int(sum(int((d > dmax).sum()) for d in dens))
-    dens_b = [quantise(d, dmax) for d in dens]
-    temp_b = [quantise(flame_to_kelvin(t), FLAME_HOT_K) for t in temp]
-
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    tmp = out + ".tmp"
-    with open(tmp, "wb") as fh:
-        fh.write(b"WLVL")
-        fh.write(struct.pack("<5I4f", 1, store[0], store[1], store[2], len(dens), float(meta["fps"]), float(voxel),
-                             dmax, FLAME_HOT_K))
-        for db, tb in zip(dens_b, temp_b):
-            fh.write(np.stack([db, tb], axis=-1).tobytes())
-    os.replace(tmp, out)
-
-    per_frame = stats_for(dens_b, dmax, voxel)
-    empty = [i for i, s in enumerate(per_frame) if s["occupied"] == 0]
-    stats = dict(out=out, bytes=os.path.getsize(out), dims=store, frames=len(dens), fps=meta["fps"], voxel_m=voxel,
-                 box_m=[round(s * voxel, 3) for s in store], density_max=dmax, density_clipped_voxels=clipped,
-                 temperature_max_k=FLAME_HOT_K, used_noise=used_noise, downsample=k, empty_frames=empty,
-                 max_edge_share=max(s["edge_share"] for s in per_frame), burning_frames=sum(1 for t in temp_b if t.any()),
-                 per_frame=per_frame)
-    with open(os.path.join(root, "stats.json"), "w") as fh:
-        json.dump(stats, fh, indent=1)
-    n = len(dens_b)
-    show = sorted({min(n - 1, int(n * f)) for f in (0.05, 0.2, 0.45, 0.7, 0.99)})
-    check_image(dens_b, temp_b, os.path.join(root, "check.png"), show)
-    print(f"[export] {out} {stats['bytes']} bytes, density max {dmax:.3f}, clipped {clipped}, empty frames {empty}, "
-          f"max edge share {stats['max_edge_share']}, frames shown in check.png {show}", flush=True)
-    masses = [s["mass"] for s in per_frame]
-    print("[export] mass by frame", masses, flush=True)
-    if empty or stats["max_edge_share"] > EDGE_LIMIT:
-        sys.exit(f"[export] FAILED: empty frames {empty}, max edge share {stats['max_edge_share']} (limit {EDGE_LIMIT})")
+    write_checked(out, root, dens, [flame_to_kelvin(t) for t in temp], meta["fps"], voxel, FLAME_HOT_K,
+                  extra=dict(used_noise=used_noise, downsample=k, source="mantaflow"))
 
 
 if __name__ == "__main__":

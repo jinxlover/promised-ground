@@ -2,7 +2,8 @@
 
     blender -b --factory-startup --python tools/blender/bake_blast.py -- <preset> [bake] [preview] [--frames N]
 
-Presets: proof (48^3, 20 frames: proves the headless path), blast (hero ground blast), smoke (white smoke cloud).
+Presets: proof (48^3, 20 frames: proves the headless path), mfblast (Mantaflow ground blast), mfsmoke (Mantaflow
+white smoke). The game assets are procedural now (procedural_volume.py); these remain as the simulation route.
 Stages: `bake` builds the scene, saves E:\\WinterLine-data\\blender\\vol_<preset>.blend and bakes the OpenVDB cache to
 E:\\WinterLine-data\\volumes\\<preset>\\cache (a re-run deletes that cache and bakes again: restartable, not resumable);
 `preview` opens the saved .blend and renders Cycles CPU previews of several frames to
@@ -15,6 +16,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import sys
 import time
@@ -34,8 +36,8 @@ def script_args():
 # Domain size (x, y, z) in metres, base resolution on the longest side, noise upres factor, frames, fps.
 PRESETS = {
     "proof": dict(size=(16.0, 16.0, 16.0), res=48, noise=0, frames=20, fps=24, store=(48, 48, 48)),
-    "blast": dict(size=(18.0, 18.0, 24.0), res=128, noise=2, frames=90, fps=24, store=(96, 128, 96)),
-    "smoke": dict(size=(20.0, 20.0, 40.0 / 3.0), res=96, noise=2, frames=90, fps=24, store=(96, 64, 96)),
+    "mfblast": dict(size=(18.0, 18.0, 24.0), res=128, noise=2, frames=90, fps=24, store=(96, 128, 96)),
+    "mfsmoke": dict(size=(20.0, 20.0, 40.0 / 3.0), res=96, noise=2, frames=90, fps=24, store=(96, 64, 96)),
 }
 
 
@@ -344,7 +346,7 @@ def volume_material(domain, preset):
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     pv = nt.nodes.new("ShaderNodeVolumePrincipled")
-    if preset == "smoke":
+    if preset.endswith("smoke"):
         pv.inputs["Color"].default_value = (0.9, 0.9, 0.92, 1.0)
         pv.inputs["Density"].default_value = 6.0
         pv.inputs["Blackbody Intensity"].default_value = 0.0
@@ -416,7 +418,7 @@ def bake(preset, p):
         shutil.rmtree(cache)
     os.makedirs(cache)
     ds.cache_directory = cache
-    {"proof": build_proof, "blast": build_blast, "smoke": build_smoke}[preset](p, ds)
+    {"proof": build_proof, "mfblast": build_blast, "mfsmoke": build_smoke}[preset](p, ds)
     os.makedirs(WORK, exist_ok=True)
     domain.modifiers["Fluid"].show_viewport = True
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f"vol_{p['name']}.blend"))
@@ -425,6 +427,12 @@ def bake(preset, p):
     with bpy.context.temp_override(object=domain, active_object=domain, selected_objects=[domain]):
         result = bpy.ops.fluid.bake_all()
     took = time.time() - t
+    if result != {"FINISHED"}:
+        raise RuntimeError(f"bake_all returned {result}")
+    missing = [f for f in range(1, p["frames"] + 1)
+               if not os.path.exists(os.path.join(cache, "data", f"fluid_data_{f:04d}.vdb"))]
+    if missing:
+        raise RuntimeError(f"bake finished but {len(missing)} cache frames are missing (first {missing[0]})")
     ds = domain.modifiers["Fluid"].domain_settings
     meta = dict(preset=preset, name=p["name"], size=p["size"], res=p["res"], noise=p["noise"], frames=p["frames"], fps=p["fps"],
                 store=p["store"], domain_resolution=list(ds.domain_resolution), bake_seconds=round(took, 1),
@@ -446,7 +454,12 @@ def main():
         if f"--{key}" in args:
             p[key] = cast(args[args.index(f"--{key}") + 1])
     if "tag" in p:
+        if not re.fullmatch(r"\w+", p["tag"]):
+            sys.exit(f"--tag must be letters, digits or _ (got {p['tag']!r})")
         p["name"] = f"{preset}_{p['tag']}"
+    elif any(k in p and p[k] != PRESETS[preset][k] for k in ("res", "noise", "frames")) or any(
+            f"--{k}" in args for k in ("finger_speed", "puff_speed", "core_speed", "vort", "fvort")):
+        sys.exit("test overrides need --tag NAME, so they cannot replace the real cache")
     stages = [a for a in args[1:] if a in ("bake", "preview")] or ["bake", "preview"]
     if "bake" in stages:
         bake(preset, p)

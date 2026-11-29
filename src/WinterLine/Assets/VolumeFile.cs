@@ -40,18 +40,31 @@ public static class VolumeFile
     /// </summary>
     public static VolumeSequence Load(string path)
     {
-        byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var header = new byte[HeaderBytes];
+            var got = stream.ReadAtLeast(header, HeaderBytes, throwOnEndOfStream: false);
+            if (got < HeaderBytes)
+                throw new AssetException(path, $"too short for a .wlvol header ({got} bytes)");
+            var (dx, dy, dz, frames, fps, voxel, densityMax, temperatureMax, expected) = ParseHeader(path, header);
+            // The header is checked before the voxel data is read, so a damaged header cannot ask for gigabytes.
+            var actual = stream.Length - HeaderBytes;
+            if (actual != expected)
+                throw new AssetException(path,
+                    $"voxel data is {actual} bytes, expected {expected} ({(actual < expected ? "truncated" : "extra bytes")})");
+            var data = new byte[expected];
+            stream.ReadExactly(data);
+            return new VolumeSequence(dx, dy, dz, frames, fps, voxel, densityMax, temperatureMax, data);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             throw new AssetException(path, $"cannot read volume file ({e.Message})", e);
         }
+    }
 
-        if (bytes.Length < HeaderBytes)
-            throw new AssetException(path, $"too short for a .wlvol header ({bytes.Length} bytes)");
+    static (int, int, int, int, float, float, float, float, long) ParseHeader(string path, byte[] bytes)
+    {
         if (Encoding.ASCII.GetString(bytes, 0, 4) != "WLVL")
             throw new AssetException(path, "not a .wlvol file (magic is not WLVL)");
 
@@ -80,12 +93,7 @@ public static class VolumeFile
             throw new AssetException(path,
                 $"bad scales (fps {fps}, voxel {voxel} m, density max {densityMax}, temperature max {temperatureMax})");
 
-        long actual = bytes.Length - HeaderBytes;
-        if (actual != expected)
-            throw new AssetException(path, $"voxel data is {actual} bytes, expected {expected} ({(actual < expected ? "truncated" : "extra bytes")})");
-
-        return new VolumeSequence((int)dx, (int)dy, (int)dz, (int)frames, fps, voxel, densityMax, temperatureMax,
-            bytes.AsMemory(HeaderBytes));
+        return ((int)dx, (int)dy, (int)dz, (int)frames, fps, voxel, densityMax, temperatureMax, expected);
     }
 
     static bool Positive(float f) => float.IsFinite(f) && f > 0f;
