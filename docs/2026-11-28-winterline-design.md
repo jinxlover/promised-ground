@@ -27,6 +27,13 @@ it falls apart when zoomed in; it is a pretty scene with no battle.
 **Never:** copy Defilade's assets, textures, sounds, logo or name into the project. Reference images are for
 looking at only. No publishing.
 
+## Buildings, whenever they are added (user, 2026-11-29)
+Every isometric building needs a **cutaway version**, shown when the camera zooms in on it, so soldiers inside
+(at windows, in rooms) can be seen. So each building asset is made from the start with an intact version and a
+cutaway version (roof and view-blocking walls or upper floors removed, interior modelled, window positions soldiers
+can use). Defilade's screenshots show open-topped buildings with visible rooms. Buildings are still not in the
+current winter trench slice.
+
 ## Reference
 - Store page: https://store.steampowered.com/app/5246700/Defilade/
   - Screenshot 1: the winter trench with explosions. This is the main target.
