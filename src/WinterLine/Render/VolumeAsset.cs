@@ -65,6 +65,8 @@ public sealed unsafe class VolumeAsset : IDisposable
         if (DimX % align != 0 || DimY % align != 0 || DimZ % align != 0)
             throw new AssetException(path, $"volume {DimX}x{DimY}x{DimZ} must be a multiple of {align} on every side for its mips");
         var limit = gpu.PhysicalDevice.GetProperties().Limits.MaxImageDimension3D;
+        if (DimX > limit || DimY > limit)
+            throw new AssetException(path, $"volume {DimX}x{DimY} exceeds this GPU's 3D image limit of {limit}");
         if ((long)DimZ * FrameCount > limit)
             throw new AssetException(path, $"{FrameCount} frames of depth {DimZ} exceed this GPU's 3D image limit of {limit}");
 

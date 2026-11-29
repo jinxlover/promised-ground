@@ -152,10 +152,13 @@ public sealed class OrbitCamera
         "blast" => new OrbitCamera { Focus = Hero(3.5f), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 24f },
         "near" => new OrbitCamera { Focus = Hero(3f), YawDeg = 0f, PitchDeg = 34f, ViewWidthMetres = MinViewWidth },
         "inside" => new OrbitCamera { MinWidth = 3f, Focus = Hero(4.5f), YawDeg = 20f, PitchDeg = 30f, ViewWidthMetres = 3.5f },
+        // Edge-on: the camera looks along the hero box's +X face (yaw = the box's yaw), about 21 m from a focus
+        // 3.75 m inside that face at 5 m up: the cloud's side edge sits near the centre and the face plane projects
+        // to a vertical line about 30% of the way in from the right. Capture it at --time 2.5 (the cloud at its widest).
         "edge" => new OrbitCamera
         {
-            Focus = LookTestBlasts.HeroSide(9f, 3f), YawDeg = LookTestBlasts.HeroYaw * 180f / MathF.PI, PitchDeg = MinPitch,
-            ViewWidthMetres = 16f,
+            Focus = LookTestBlasts.HeroSide(6f, 5f), YawDeg = LookTestBlasts.HeroYaw * 180f / MathF.PI,
+            PitchDeg = 30f, ViewWidthMetres = MinViewWidth,
         },
         "above" => new OrbitCamera { Focus = Hero(2f), YawDeg = 30f, PitchDeg = MaxPitch, ViewWidthMetres = 26f },
         _ => throw new ArgumentException(

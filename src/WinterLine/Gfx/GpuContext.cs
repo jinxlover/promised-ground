@@ -31,6 +31,29 @@ public sealed unsafe class GpuContext : IDisposable
     public VmaAllocator Allocator { get; }
     public string DeviceName { get; }
     public bool ValidationEnabled { get; }
+    /// <summary>Synchronisation validation (hazards between GPU reads and writes) is on as well.</summary>
+    public bool SyncValidationEnabled { get; }
+    /// <summary>Synchronisation validation also covers shader accesses through descriptors (storage images, samplers).</summary>
+    public bool ShaderAccessSyncValidation { get; }
+
+    private static bool LayerHasExtension(string name)
+    {
+        var layer = "VK_LAYER_KHRONOS_validation\0"u8;
+        var count = Vulkan.EnumerateInstanceExtensionProperties_Count(layer);
+        if (count <= 0)
+            return false;
+        var properties = new VkExtensionProperties[count];
+        if (Vulkan.EnumerateInstanceExtensionProperties_Write(layer, properties) != VkResult.Success)
+            return false;
+        foreach (var p in properties)
+        {
+            var bytes = new ReadOnlySpan<byte>(p.ExtensionName, 256);
+            var end = bytes.IndexOf((byte)0);
+            if (System.Text.Encoding.ASCII.GetString(end < 0 ? bytes : bytes[..end]) == name)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Validation errors reported since this context was created. Stays readable after Dispose.</summary>
     public int ValidationErrorCount => Volatile.Read(ref _validationErrors);
@@ -52,8 +75,43 @@ public sealed unsafe class GpuContext : IDisposable
             extensions.Add(VK.EXT_DEBUG_UTILS_EXTENSION_NAME);
         }
 
+        // Synchronisation validation is switched on here, not by environment variables (which layer builds read
+        // differently). With VK_EXT_layer_settings it also checks shader reads and writes through descriptors
+        // (syncval_shader_accesses_heuristic): without that, layer 1.4.341 misses every compute/storage-image hazard,
+        // which is how a missing barrier went unreported in task 8's first pass. Fallback: VkValidationFeaturesEXT
+        // (sync validation without descriptor accesses).
+        var hasSettings = ValidationEnabled && LayerHasExtension("VK_EXT_layer_settings");
+        var hasFeatures = ValidationEnabled && LayerHasExtension(VK.EXT_VALIDATION_FEATURES_EXTENSION_NAME);
+        SyncValidationEnabled = hasSettings || hasFeatures;
+        ShaderAccessSyncValidation = hasSettings;
+        var enables = stackalloc VkValidationFeatureEnableEXT[] { VkValidationFeatureEnableEXT.SynchronizationValidationEXT };
+        var validationFeatures = new VkValidationFeaturesEXT { EnabledValidationFeatureCount = 1, EnabledValidationFeatures = enables };
+        var layerName = "VK_LAYER_KHRONOS_validation\0"u8;
+        var syncName = "validate_sync\0"u8;
+        var heuristicName = "syncval_shader_accesses_heuristic\0"u8;
+        var on = stackalloc uint[] { 1u };
+        var settings = stackalloc VkLayerSettingEXT[2];
+        fixed (byte* pLayer = layerName, pSync = syncName, pHeuristic = heuristicName)
+        {
+            settings[0] = new VkLayerSettingEXT { LayerName = pLayer, SettingName = pSync, Type = VkLayerSettingTypeEXT.Bool32EXT, ValueCount = 1, Values = on };
+            settings[1] = new VkLayerSettingEXT { LayerName = pLayer, SettingName = pHeuristic, Type = VkLayerSettingTypeEXT.Bool32EXT, ValueCount = 1, Values = on };
+        }
+        var layerSettings = new VkLayerSettingsCreateInfoEXT { SettingCount = 2, Settings = settings };
+        void* chain = null;
+        if (hasSettings)
+        {
+            extensions.Add("VK_EXT_layer_settings");
+            chain = &layerSettings;
+        }
+        else if (hasFeatures)
+        {
+            extensions.Add(VK.EXT_VALIDATION_FEATURES_EXTENSION_NAME);
+            chain = &validationFeatures;
+        }
+
         var messengerInfo = new VkDebugUtilsMessengerCreateInfoEXT
         {
+            Next = chain,
             MessageSeverity = VkDebugUtilsMessageSeverityFlagsEXT.ErrorBitEXT
                 | VkDebugUtilsMessageSeverityFlagsEXT.WarningBitEXT,
             MessageType = VkDebugUtilsMessageTypeFlagsEXT.GeneralBitEXT
@@ -74,7 +132,10 @@ public sealed unsafe class GpuContext : IDisposable
             }
         );
         if (ValidationEnabled)
+        {
+            messengerInfo.Next = null; // the validation features belong to instance creation only
             _messenger = Instance.CreateDebugUtilsMessengerEXT(messengerInfo, null);
+        }
 
         (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance);
 
@@ -131,7 +192,7 @@ public sealed unsafe class GpuContext : IDisposable
 
         Console.WriteLine($"GPU: {DeviceName}");
         Console.WriteLine(ValidationEnabled
-            ? "Vulkan validation: on"
+            ? $"Vulkan validation: on (synchronization validation {(ShaderAccessSyncValidation ? "on, including shader accesses" : SyncValidationEnabled ? "on, WITHOUT shader accesses" : "NOT available")})"
             : "Vulkan validation: off (the Khronos validation layer is not installed)");
     }
 

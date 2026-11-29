@@ -19,7 +19,9 @@ layout(push_constant) uniform Push
 float lightDensity(int i, vec3 u, float lod)
 {
     vec2 raw = volumeRaw(i, u, lod);
-    float d = volumeFadeDensity(raw.x * volumeEdgeFade(u), vols.v[i].frames.w);
+    if (raw.x < 0.003)
+        return 0.0;
+    float d =volumeFadeDensity(raw.x * volumeEdgeFade(i, u, false), vols.v[i].frames.w);
     return d * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
 }
 

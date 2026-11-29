@@ -36,7 +36,7 @@ vec2 volumeRaw(int i, vec3 u, float lod)
 {
     float dimZ = vols.v[i].asset.z;
     float frames = vols.v[i].asset.y;
-    float h = 0.5 * exp2(lod) / dimZ; // half a texel at this mip, so filtering never reaches the next frame
+    float h = 0.5 * exp2(ceil(lod)) / dimZ; // half a texel at this mip, so filtering never reaches the next frame
     float z = clamp(u.z, h, 1.0 - h);
     int slot = int(vols.v[i].asset.x);
     vec2 a = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.x + z) / frames), lod);
@@ -45,12 +45,26 @@ vec2 volumeRaw(int i, vec3 u, float lod)
     return vec2(r.x * vols.v[i].asset.w, r.y * vols.v[i].params.x);
 }
 
-// Fades density to 0 near the box's sides and top (and a little at the ground face) so no box edge can show.
-float volumeEdgeFade(vec3 u)
+// Fades density to 0 well inside the box so no box face can show. The baked blast is dense to ~2-2.6 m from its sides
+// with flat walls there (top projection of frame 52), and any fade measured from the faces (planes) leaves a straight
+// silhouette: a ray running along a face picks up the furthest reach of the fade wherever it passes. So the fade is
+// measured inside an ellipsoid filling the box instead - every silhouette of an ellipsoid is an ellipse, never a
+// line - pushed in and out by lumpy noise (fixed in the box, different per copy) so the outline is lumpy, plus a thin
+// safety fade at the faces. volume_light.comp uses the same function, so the ground shadow follows the same outline.
+// fine = false skips the small noise octave (the light grid, 0.35 m cells, cannot hold it anyway).
+float volumeEdgeFade(int i, vec3 u, bool fine)
 {
-    vec3 lo = smoothstep(vec3(0.0, 0.0, 0.0), vec3(0.05, 0.012, 0.05), u);
-    vec3 hi = smoothstep(vec3(0.0), vec3(0.05, 0.06, 0.05), 1.0 - u);
-    return lo.x * lo.y * lo.z * hi.x * hi.y * hi.z;
+    vec3 box = vols.v[i].box.xyz / vols.v[i].params.w; // unscaled metres
+    vec3 seedOff = vec3(fract(vols.v[i].params.z * 0.0731), fract(vols.v[i].params.z * 0.1913), fract(vols.v[i].params.z * 0.0457)) * 23.0;
+    float big = textureLod(detailNoise, u * box / 8.0 + seedOff, 0.0).r;
+    float small = fine ? textureLod(detailNoise, u * box / 3.5 + seedOff.zxy, 0.0).g : 0.5;
+    float lumpy = big * 0.6 + small * 0.4;
+    // Ellipsoid centred 30% up, reaching the side faces' centres and 105% of the box height above its centre.
+    vec3 q = (u - vec3(0.5, 0.3, 0.5)) / vec3(0.5, 0.75, 0.5);
+    float r = length(q) + 0.24 * (0.5 - lumpy);
+    float fade = 1.0 - smoothstep(0.56, 0.86, r);
+    vec3 face = smoothstep(vec3(0.0), vec3(0.03), min(u, 1.0 - u));
+    return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
 }
 
 // Glow of a temperature: 0 below 900 K, 1 from 3100 K (VolumeAsset.Glow matches).

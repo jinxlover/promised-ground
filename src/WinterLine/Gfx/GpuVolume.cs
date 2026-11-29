@@ -65,15 +65,23 @@ public sealed unsafe class GpuVolume : IDisposable
             throw new InvalidOperationException($"Could not create a {width}x{height}x{depth} {format} volume image: {result}");
         Image = image;
         _allocation = allocation;
-        View = gpu.Device.CreateImageView(
-            new VkImageViewCreateInfo
-            {
-                Image = Image,
-                ViewType = VkImageViewType._3D,
-                Format = Format,
-                SubresourceRange = Range(0, mips),
-            },
-            null);
+        try
+        {
+            View = gpu.Device.CreateImageView(
+                new VkImageViewCreateInfo
+                {
+                    Image = Image,
+                    ViewType = VkImageViewType._3D,
+                    Format = Format,
+                    SubresourceRange = Range(0, mips),
+                },
+                null);
+        }
+        catch
+        {
+            gpu.Allocator.DestroyImage(Image, _allocation);
+            throw;
+        }
     }
 
     public static VkImageSubresourceRange Range(int baseMip, int count) => new()

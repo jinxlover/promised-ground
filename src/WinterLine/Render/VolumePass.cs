@@ -322,6 +322,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
             new Push { Params = new Vector4(Divisor, _active, StepScale, 0f) });
         commands.Dispatch((_scene.Width + 7) / 8, (_scene.Height + 7) / 8, 1);
+        // The composite also wrote SceneTargets.VolumeDepth (a storage image in General): make those writes visible
+        // to TAA, depth of field and particles, which sample it next. The colour barrier below covers colour only.
+        Sync.ComputeToRead(commands);
         _scene.ColorFromGeneral(commands);
     }
 
