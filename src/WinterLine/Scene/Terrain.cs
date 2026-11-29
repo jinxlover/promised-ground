@@ -130,7 +130,7 @@ public sealed class Terrain
         return terrain;
     }
 
-    /// <summary>Digs a shell crater: a bowl about 0.35 r deep with a raised rim, and scorches the ground.</summary>
+    /// <summary>Digs a shell crater: a bowl about 0.2 r deep with a raised rim, and scorches the ground.</summary>
     public void AddCrater(Vector2 centre, float radius)
     {
         if (!(radius > 0f) || !float.IsFinite(centre.X) || !float.IsFinite(centre.Y))
@@ -173,7 +173,8 @@ public sealed class Terrain
             var s = Vector2.Distance(p, centre) / radius;
             if (s > 2.2f)
                 continue;
-            var bowl = s < 1f ? -0.35f * radius * (1f - s * s) * (1f - s * s) : 0f;
+            // Shallow (screenshot 3's craters are scoops, not pits): about 0.2 r deep.
+            var bowl = s < 1f ? -0.2f * radius * (1f - s * s) * (1f - s * s) : 0f;
             var rimT = (s - 1.05f) / 0.28f;
             h += bowl + 0.12f * radius * MathF.Exp(-rimT * rimT);
         }

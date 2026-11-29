@@ -252,14 +252,22 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
     snowAmount -= lip + trodden * 0.5;
 
     // Craters: scorched wet earth in the bowl, then a ragged ring of thrown clods in the snow.
+    // Not a clean donut: a brown splat of thrown earth with a ragged, warped edge and loose clumps beyond it, a
+    // brown bowl with darker scorched patches (screenshot 3's craters).
     float crater = masks.b;
-    float bowl = smoothstep(0.7, 0.92, crater + (fine - 0.5) * 0.15);
-    float clods = smoothstep(0.55, 0.7, crater * 0.8 + fbm(p * 2.8) * 0.55) * smoothstep(0.05, 0.3, crater);
-    s = mixSurface(s, dirt, clods * 0.9);
-    s = mixSurface(s, mud, bowl);
-    s.albedo *= mix(1.0, 0.45, bowl * 0.8);
-    wet = max(wet, bowl * 0.5);
-    snowAmount = clamp(snowAmount - clods - bowl, 0.0, 1.0);
+    float warp = (fbm(p * 0.9 + 21.0) - 0.5) * 0.55 + (valueNoise(p * 3.7) - 0.5) * 0.3;
+    float splatMask = crater + warp * smoothstep(0.02, 0.25, crater);
+    float splat = smoothstep(0.2, 0.28, splatMask);
+    float clods = smoothstep(0.62, 0.78, valueNoise(p * 5.5) + crater * 0.5) * smoothstep(0.08, 0.3, crater) * (1.0 - splat);
+    float bowl = smoothstep(0.72, 0.95, crater + (fine - 0.5) * 0.2);
+    Material earth = mixSurface(dirt, mud, 0.55 + 0.35 * valueNoise(p * 2.1));
+    earth.albedo = mix(vec3(dot(earth.albedo, vec3(0.333))), earth.albedo, 1.6) * vec3(1.25, 1.0, 0.72) * 1.15;
+    s = mixSurface(s, thin, smoothstep(0.1, 0.2, splatMask) * 0.5);
+    s = mixSurface(s, earth, max(splat, clods) * 0.95);
+    float scorch = smoothstep(0.45, 0.7, fbm(p * 1.8 + 5.0)) * smoothstep(0.5, 0.85, crater);
+    s.albedo *= mix(1.0, 0.6, scorch) * mix(1.0, 0.85, bowl);
+    wet = max(wet, bowl * 0.4);
+    snowAmount = clamp(snowAmount - splat - clods - bowl, 0.0, 1.0);
 
     return s;
 }

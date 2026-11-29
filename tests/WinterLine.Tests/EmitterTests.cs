@@ -234,7 +234,7 @@ public class BlastCraterTests
             var b = Assert.Single(blasts, b => Vector2.Distance(c, new Vector2(b.Position.X, b.Position.Z)) < 0.01f);
             Assert.Equal(LookTestBlasts.Blast, b.Asset);
             // The ground the blast stands on is the crater bowl that is drawn.
-            Assert.True(terrain.Height(c.X, c.Y) < plain.Height(c.X, c.Y) - 0.2f);
+            Assert.True(terrain.Height(c.X, c.Y) < plain.Height(c.X, c.Y) - 0.15f); // shallow scoops (about 0.2 r)
         }
         Assert.All(blasts.Where(b => b.Asset == LookTestBlasts.Smoke), s =>
             Assert.DoesNotContain(centres, c => Vector2.Distance(c, new Vector2(s.Position.X, s.Position.Z)) < 3f));
