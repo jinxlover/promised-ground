@@ -145,10 +145,11 @@ void main()
         // Up to blast-close-up size (radius below ~12 px, fading out by ~45 px) a finger is a thick, dark, almost
         // solid spike with a soft ragged edge; the clumps and grains take over only when it is big on screen, so a
         // near streak is never a flat plank and a distant one never a faint speckle.
-        float solid = 0.98 * (0.86 + 0.14 * lines) * (1.0 - smoothstep(0.8, 1.15, abs(c) / max(rr, 1e-3)))
+        // Smooth (no stripes across it) and denser at the root than the tip: a tapered soft streak, not a stick.
+        float solid = 0.9 * (0.95 + 0.05 * lines) * (1.0 - smoothstep(0.6, 1.15, abs(c) / max(rr, 1e-3)))
                     * (1.0 - 0.7 * smoothstep(0.85, 1.15, su));
         density = mix(max(solid, density), density, big);
-        cover = bodyCover * density;
+        cover = bodyCover * density * mix(1.0, 0.4, smoothstep(0.25, 1.0, sc));
         // A few loose grains just past the tip.
         float past = smoothstep(0.95, 1.1, su) * (1.0 - smoothstep(1.2, 1.5, su));
         // (only within the quad's margin past the head, so they are never cut off by its straight end)

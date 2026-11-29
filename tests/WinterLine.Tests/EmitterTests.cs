@@ -105,6 +105,20 @@ public class EmitterTests
     }
 
     [Fact]
+    public void Dirt_fingers_lean_to_one_side_not_a_perfect_star()
+    {
+        foreach (var seed in new[] { 1, 2, 7 })
+        {
+            var fingers = Emitters.BlastDebris(Origin, seed).Where(p => p.Kind == ParticleKind.Finger).ToArray();
+            var flat = fingers.Select(p => Vector2.Normalize(new Vector2(p.Velocity.X, p.Velocity.Z))).ToArray();
+            var mean = flat.Aggregate(Vector2.Zero, (a, d) => a + d) / flat.Length;
+            Assert.True(mean.Length() > 0.3f, $"seed {seed}: fingers spread evenly all round (lean {mean.Length():F2})");
+            // Still some all round: never a single jet.
+            Assert.Contains(flat, d => Vector2.Dot(d, Vector2.Normalize(mean)) < -0.3f);
+        }
+    }
+
+    [Fact]
     public void Sparks_fan_out_fast_and_upward()
     {
         var sparks = Emitters.BlastDebris(Origin, 6).Where(p => p.Kind == ParticleKind.Spark).ToArray();

@@ -61,6 +61,8 @@ public static class Emitters
         var rng = new Rng((uint)seed * 2654435761u + 0x9E3779B9u);
         var speed = MathF.Sqrt(scale);
         var list = new List<Particle>(620);
+        // A shell comes in from one side, so most of the spray leans one way: a lobe about this azimuth.
+        var lobe = rng.Range(0f, MathF.Tau);
 
         Vector3 StartPoint()
         {
@@ -71,22 +73,23 @@ public static class Emitters
             return origin + o * 0.42f;
         }
 
-        Vector3 Direction(float minElevationDeg, float maxElevationDeg, float bias)
+        Vector3 Direction(float minElevationDeg, float maxElevationDeg, float bias, float lobeShare)
         {
-            // Elevation biased toward the top of the range by `bias` (>1 = steeper), azimuth all round.
+            // Elevation biased toward the top of the range by `bias` (>1 = steeper). Azimuth: lobeShare of them within
+            // about 75 degrees of the lobe (a triangular spread), the rest all round, so it is never a perfect star.
             var e = minElevationDeg + (maxElevationDeg - minElevationDeg) * MathF.Pow(rng.Next(), 1f / bias);
-            var a = rng.Range(0f, MathF.Tau);
+            var a = rng.Next() < lobeShare ? lobe + (rng.Next() + rng.Next() - 1f) * 1.3f : rng.Range(0f, MathF.Tau);
             var el = e * MathF.PI / 180f;
             return new Vector3(MathF.Cos(el) * MathF.Cos(a), MathF.Sin(el), MathF.Cos(el) * MathF.Sin(a));
         }
 
         void Add(ParticleKind kind, int count, float elMin, float elMax, float bias, float vMin, float vMax,
-            float kMin, float kMax, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float delayMax)
+            float kMin, float kMax, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float delayMax, float lobeShare = 0f)
         {
             for (var i = 0; i < count; i++)
             {
                 var start = StartPoint();
-                var dir = Direction(elMin, elMax, bias);
+                var dir = Direction(elMin, elMax, bias, lobeShare);
                 var v = dir * rng.Range(vMin, vMax) * speed;
                 var drag = rng.Range(kMin, kMax);
                 var delay = rng.Range(0f, delayMax);
@@ -103,13 +106,15 @@ public static class Emitters
         }
 
         // Counts are fixed per blast (scale changes sizes and speeds), so every copy costs the same.
-        Add(ParticleKind.Spark, 110, 22f, 86f, 1.6f, 28f, 60f, 1.6f, 3.0f, 0.35f, 1.15f, 0.07f, 0.15f, 0.06f);
-        Add(ParticleKind.Finger, 80, 15f, 86f, 1.25f, 28f, 54f, 2.4f, 3.6f, 0.9f, 1.9f, 0.24f, 0.58f, 0.05f);
+        // Fewer fingers and sparks than a full starburst, with a wide spread of speeds (random lengths), leaning one way.
+        Add(ParticleKind.Spark, 70, 22f, 86f, 1.6f, 20f, 60f, 1.6f, 3.0f, 0.35f, 1.15f, 0.07f, 0.15f, 0.06f, 0.6f);
+        Add(ParticleKind.Finger, 46, 15f, 86f, 1.25f, 14f, 58f, 2.4f, 3.6f, 0.9f, 1.9f, 0.24f, 0.58f, 0.05f, 0.7f);
         Add(ParticleKind.SnowSpike, 44, 12f, 58f, 1.2f, 22f, 40f, 2.8f, 4.0f, 0.45f, 0.9f, 0.2f, 0.45f, 0.04f);
         Add(ParticleKind.SnowPuff, 24, 4f, 40f, 1f, 8f, 18f, 2.4f, 3.6f, 1.6f, 3.2f, 0.8f, 1.6f, 0.12f);
         Add(ParticleKind.Flame, 36, 6f, 75f, 1.1f, 15f, 27f, 3.0f, 4.2f, 0.25f, 0.6f, 0.6f, 1.3f, 0.08f);
         Add(ParticleKind.Grain, 300, 18f, 86f, 1.3f, 5f, 27f, 0.5f, 1.6f, 0f, 0f, 0.035f, 0.09f, 0.1f);
-        Add(ParticleKind.Clod, 46, 28f, 82f, 1.2f, 4f, 17f, 0.12f, 0.4f, 0f, 0f, 0.09f, 0.3f, 0.06f);
+        // More of the earth as clumps that arc up and fall back under gravity.
+        Add(ParticleKind.Clod, 96, 28f, 82f, 1.2f, 4f, 19f, 0.12f, 0.4f, 0f, 0f, 0.09f, 0.32f, 0.06f, 0.5f);
         return list.ToArray();
     }
 
