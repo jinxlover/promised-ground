@@ -97,10 +97,12 @@ void main()
     vec2 axis = len > 1e-3 ? d / len : vec2(1.0, 0.0);
     vec2 side = vec2(-axis.y, axis.x);
     // Room for ragged edges (spray) and the anti-aliasing pixel.
-    float halfWidth = max(rH, rT) * 1.35 + 1.5;
+    // Margins hold everything the fragment shader can draw: ragged edges (1.2 r), a flame's curl (up to ~2.1 r),
+    // the rounded tail cap (1.5 rT) and head cap plus loose grains (1.3 rH), and the anti-aliasing pixel.
+    float halfWidth = max(rH, rT) * (kind == KIND_FLAME ? 2.3 : 1.35) + 1.5;
     int u = (corner == 1 || corner == 2 || corner == 4) ? 1 : 0;
     int v = (corner == 2 || corner == 4 || corner == 5) ? 1 : 0;
-    vec2 pos = (u == 0 ? ts - axis * (rT * 1.35 + 1.5) : hs + axis * (rH * 1.35 + 1.5)) + side * (v == 0 ? -halfWidth : halfWidth);
+    vec2 pos = (u == 0 ? ts - axis * (rT * 1.6 + 1.5) : hs + axis * (rH * 1.4 + 1.5)) + side * (v == 0 ? -halfWidth : halfWidth);
     float z = clamp(u == 0 ? ct.z / ct.w : ch.z / ch.w, 0.0, 1.0);
     gl_Position = vec4(pos * frame.screen.zw * 2.0 - 1.0, z, 1.0);
 

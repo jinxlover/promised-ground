@@ -93,9 +93,12 @@ void main()
         float along = sc * L / max(rH, 1.0);
         float sideSign = sign(c);
         float wob = noise1(along * 2.2 + seed + sideSign * 7.3);
-        float rr = rad * (0.75 + 0.35 * wob);
+        float rr = rad * (0.72 + 0.45 * wob);
         // Soft edge, a good part of the radius wide.
-        float bodyCover = clamp((rr - abs(c)) / max(rr * 0.5, 1.0) + 0.3, 0.0, 1.0);
+        // How big the streak is on screen: small ones are solid spikes, big ones (near views) clumpy and grainy.
+        float big = smoothstep(18.0, 60.0, rH);
+        // Soft edge: narrow while the streak is small (a crisp, dark spike), half the radius when it is big.
+        float bodyCover = clamp((rr - abs(c)) / max(rr * mix(0.18, 0.5, big), 1.0) + mix(0.5, 0.3, big), 0.0, 1.0);
 
         // Granular body: two staggered layers of soft dots in streak space.
         float cs = max(rH * 0.24, 1.2);
@@ -116,21 +119,28 @@ void main()
         // Long fast streaks keep a streaky, motion-blurred core; short slow ones (and every tip) are only grains.
         float stretch = L / max(rH, 1.0);
         float lines = noise1(c / max(rH * 0.18, 0.7) + seed * 1.9);
-        float streaky = smoothstep(2.0, 7.0, stretch) * (1.0 - smoothstep(0.6, 1.05, su));
+        float streaky = smoothstep(1.5, 4.0, stretch) * (1.0 - smoothstep(0.75, 1.1, su));
         // A thin continuous haze of fine earth under the grains, densest along the middle of the streak.
-        float core = smoothstep(1.0, 0.0, abs(c) / max(rr, 1e-3));
+        float core = 1.0 - smoothstep(0.35, 1.0, abs(c) / max(rr, 1e-3));
+        // The haze is broken into 2D clumps (along and across), so a wide streak never reads as a flat plank.
+        float clump = 0.5 * (noise1(a / max(rH * 0.9, 1.0) + seed * 0.61) + noise1(c / max(rH * 0.45, 1.0) + seed * 2.9));
         // Seen from afar (a few pixels wide) the grains are sub-pixel: the haze carries the spike there.
-        float haze = mix(0.8, 0.3, smoothstep(5.0, 22.0, rH));
-        float loose = max(grains * 0.85, haze * core * (0.6 + 0.4 * lines));
-        float density = mix(loose, (0.45 + 0.45 * lines) * (0.6 + 0.4 * grains), streaky);
+        float haze = mix(0.85, 0.65, smoothstep(5.0, 22.0, rH));
+        float loose = max(grains * 0.85, haze * core * (0.55 + 0.45 * clump) * (0.75 + 0.25 * lines));
+        float density = mix(loose, (0.65 + 0.35 * lines) * (0.75 + 0.25 * grains) * (0.7 + 0.3 * clump), streaky);
         // A few pixels wide (wide and medium views) the grain pattern cannot show: draw the spray as a solid streaky
         // spike, which is what gives the blast its spiky silhouette there.
-        float far = 1.0 - smoothstep(4.0, 14.0, rH);
-        density = mix(density, 0.8 * (0.75 + 0.25 * lines), far);
+        // Up to blast-close-up size (radius below ~12 px, fading out by ~45 px) a finger is a thick, dark, almost
+        // solid spike with a soft ragged edge; the clumps and grains take over only when it is big on screen, so a
+        // near streak is never a flat plank and a distant one never a faint speckle.
+        float solid = 0.98 * (0.86 + 0.14 * lines) * (1.0 - smoothstep(0.8, 1.15, abs(c) / max(rr, 1e-3)))
+                    * (1.0 - 0.7 * smoothstep(0.85, 1.15, su));
+        density = mix(max(solid, density), density, big);
         cover = bodyCover * density;
         // A few loose grains just past the tip.
         float past = smoothstep(0.95, 1.1, su) * (1.0 - smoothstep(1.2, 1.5, su));
-        cover = max(cover, grains * past * step(abs(c), rH * 0.9) * 0.8);
+        // (only within the quad's margin past the head, so they are never cut off by its straight end)
+        cover = max(cover, grains * past * step(abs(c), rH * 0.9) * step((su - 1.0) * L, rH * 1.25) * 0.8);
 
         if (kind == KIND_FLAME)
         {
@@ -216,7 +226,10 @@ void main()
     if (vd.r > 0.0 && kind != KIND_SPARK && kind != KIND_FLAME)
     {
         float dv = near / vd.r;
-        cover *= mix(1.0, 0.12, smoothstep(0.4, 1.6, dFrag - dv));
+        // Spray fingers start inside the fireball: their inner part stays half visible over its glow (as in the
+        // reference, dark spikes cross the fire); loose debris and flakes behind it are hidden.
+        bool spray = kind == KIND_FINGER || kind == KIND_SNOWSPIKE;
+        cover *= spray ? mix(1.0, 0.55, smoothstep(1.0, 3.5, dFrag - dv)) : mix(1.0, 0.12, smoothstep(0.4, 1.6, dFrag - dv));
     }
     if (cover < 0.002)
         discard;
