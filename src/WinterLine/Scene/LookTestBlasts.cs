@@ -21,27 +21,46 @@ public static class LookTestBlasts
     public const float HeroStart = -0.6f;
     public const float HeroSpeed = 0.7f;
 
-    public static IReadOnlyList<VolumeInstance> Build(Func<float, float, float> ground)
-    {
-        VolumeInstance At(string asset, float x, float z, float yaw, float scale, float start, float speed, bool mirror, int seed) =>
-            new(asset, new Vector3(x, ground(x, z) - 0.15f * scale, z), yaw, scale, start, speed, mirror) { Seed = seed };
+    private readonly record struct Spec(string Asset, float X, float Z, float Yaw, float Scale, float Start, float Speed, bool Mirror, int Seed, bool Crater = true);
 
-        return
-        [
-            At(Blast, HeroXZ.X, HeroXZ.Y, HeroYaw, HeroScale, HeroStart, HeroSpeed, false, 1),
-            // Up by the trench bend, a fresh blast (ss1's top-right fireball).
-            At(Blast, 13f, -15f, 2.1f, 0.95f, -0.30f, 1.10f, true, 2),
-            // Among the trees on the right, cooling to embers.
-            At(Blast, 25f, 1f, 5.2f, 0.72f, -0.95f, 1.15f, true, 3),
-            // Near the bottom, just bursting.
-            At(Blast, 11f, 21f, 3.3f, 0.6f, -0.12f, 1.30f, false, 4),
-            // Old dark column by the tank at the upper left.
-            At(Blast, -21f, -13f, 4.0f, 0.8f, -2.55f, 1.0f, false, 5),
-            // White smoke: a cloud at the top and one drifting low on the right of the field.
-            At(Smoke, -3f, -21f, 1.0f, 0.95f, -2.2f, 0.6f, false, 6),
-            At(Smoke, 9f, -2f, 2.6f, 0.62f, -3.8f, 0.5f, true, 7),
-        ];
+    private static readonly Spec[] Specs =
+    [
+        new(Blast, HeroXZ.X, HeroXZ.Y, HeroYaw, HeroScale, HeroStart, HeroSpeed, false, 1),
+        // Up by the trench bend, a fresh blast (ss1's top-right fireball).
+        new(Blast, 13f, -15f, 2.1f, 0.95f, -0.30f, 1.10f, true, 2),
+        // Among the trees on the right, cooling to embers.
+        new(Blast, 25f, 1f, 5.2f, 0.72f, -0.95f, 1.15f, true, 3),
+        // Near the bottom, just bursting.
+        new(Blast, 11f, 21f, 3.3f, 0.6f, -0.12f, 1.30f, false, 4),
+        // Old dark column by the tank at the upper left.
+        // No crater: it would reach under the tank's tail (its tracks must stay bedded on the rutted snow).
+        new(Blast, -21f, -13f, 4.0f, 0.8f, -2.55f, 1.0f, false, 5, Crater: false),
+        // White smoke: a cloud at the top and one drifting low on the right of the field.
+        new(Smoke, -3f, -21f, 1.0f, 0.95f, -2.2f, 0.6f, false, 6),
+        new(Smoke, 9f, -2f, 2.6f, 0.62f, -3.8f, 0.5f, true, 7),
+    ];
+
+    /// <summary>Radius of the scorched crater a ground blast of this scale leaves (metres).</summary>
+    public static float CraterRadius(float scale) => 1.6f * scale;
+
+    /// <summary>
+    /// Digs a crater under every ground blast (not under white smoke, nor the old column at the tank's tail). Call it on the terrain before the scenery and
+    /// units are placed and before <see cref="Build"/>, so everything stands on the ground that is drawn.
+    /// </summary>
+    public static void DigCraters(Terrain terrain)
+    {
+        foreach (var s in Specs.Where(HasCrater))
+            terrain.AddCrater(new Vector2(s.X, s.Z), CraterRadius(s.Scale));
     }
+
+    private static bool HasCrater(Spec s) => s.Asset == Blast && s.Crater;
+
+    /// <summary>Ground positions (x, z) of the blasts that dig a crater.</summary>
+    public static IEnumerable<Vector2> CraterCentres => Specs.Where(HasCrater).Select(s => new Vector2(s.X, s.Z));
+
+    public static IReadOnlyList<VolumeInstance> Build(Func<float, float, float> ground) =>
+        Specs.Select(s => new VolumeInstance(s.Asset, new Vector3(s.X, ground(s.X, s.Z) - 0.15f * s.Scale, s.Z), s.Yaw,
+            s.Scale, s.Start, s.Speed, s.Mirror) { Seed = s.Seed }).ToList();
 
     /// <summary>The timing test scene: <paramref name="count"/> hero-sized blasts on a grid, all burning at once.</summary>
     public static IReadOnlyList<VolumeInstance> Bench(Func<float, float, float> ground, int count)

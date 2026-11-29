@@ -92,7 +92,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             int mw = (scene.Width + Divisor - 1) / Divisor, mh = (scene.Height + Divisor - 1) / Divisor;
             var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
             _marchColour = new GpuImage(gpu, mw, mh, VkFormat.R16G16B16A16SFloat, usage);
-            _marchDepth = new GpuImage(gpu, mw, mh, VkFormat.R32G32SFloat, usage);
+            _marchDepth = new GpuImage(gpu, mw, mh, VkFormat.R32G32B32A32SFloat, usage);
             gpu.SubmitAndWait(c =>
             {
                 foreach (var image in new[] { _marchColour, _marchDepth })
@@ -158,7 +158,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             _march = Pipelines.CreateCompute(gpu, _layout, "volume.comp");
             _composite = Pipelines.CreateCompute(gpu, _layout, "volume_composite.comp");
 
-            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 8) + (long)tableSize.Value;
+            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 16) + (long)tableSize.Value;
         }
         catch
         {

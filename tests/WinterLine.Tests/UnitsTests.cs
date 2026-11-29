@@ -8,7 +8,7 @@ namespace WinterLine.Tests;
 /// <summary>The tank and the soldiers: where they stand and that they rest on the ground (no GPU needed).</summary>
 public class UnitsTests
 {
-    private static readonly Terrain Terrain = Terrain.Generate(LookTest.Seed);
+    private static readonly Terrain Terrain = LookTest.CreateTerrain();
     private static readonly LookTestScene Scene = LookTestScene.Build(Terrain, LookTest.Seed);
     private static readonly SoldierContacts Contacts = SoldierContacts.Default;
 

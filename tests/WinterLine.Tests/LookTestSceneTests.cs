@@ -7,7 +7,7 @@ namespace WinterLine.Tests;
 
 public class LookTestSceneTests
 {
-    private static readonly Terrain Terrain = Terrain.Generate(LookTest.Seed);
+    private static readonly Terrain Terrain = LookTest.CreateTerrain();
     private static readonly LookTestScene Scene = LookTestScene.Build(Terrain, LookTest.Seed);
 
     private static string ModelPath(string name) => Path.Combine(AssetFolder.Find(), "models", name + ".glb");
@@ -15,7 +15,7 @@ public class LookTestSceneTests
     [Fact]
     public void Same_seed_gives_the_same_scene()
     {
-        var again = LookTestScene.Build(Terrain.Generate(LookTest.Seed), LookTest.Seed);
+        var again = LookTestScene.Build(LookTest.CreateTerrain(), LookTest.Seed);
         Assert.Equal(Scene.Placements.Count, again.Placements.Count);
         for (var i = 0; i < Scene.Placements.Count; i++)
             Assert.Equal(Scene.Placements[i], again.Placements[i]);
@@ -135,7 +135,7 @@ public class LookTestSceneTests
 
 public class TrenchDressingTests
 {
-    private static readonly Terrain Terrain = Terrain.Generate(LookTest.Seed);
+    private static readonly Terrain Terrain = LookTest.CreateTerrain();
     private static readonly Model Dressing = TrenchDressing.Build(Terrain,
         LookTestScene.Revetments.Select(n => GlbLoader.Load(Path.Combine(AssetFolder.Find(), "models", n + ".glb"))).ToList(),
         GlbLoader.Load(Path.Combine(AssetFolder.Find(), "models", "duckboard.glb")), LookTest.Seed);
@@ -199,7 +199,7 @@ public class CameraFadeTests
     [Fact]
     public void No_tree_or_bush_the_camera_is_in_or_whose_box_the_near_plane_touches_stays_solid()
     {
-        var terrain = Terrain.Generate(LookTest.Seed);
+        var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
         var folder = Path.Combine(AssetFolder.Find(), "models");
         var bounds = LookTestScene.Trees.Concat(LookTestScene.Bushes).ToDictionary(n => n,
@@ -241,7 +241,7 @@ public class CameraFadePolicyTests
     [Fact]
     public void Map_wide_and_code_made_models_never_fade()
     {
-        var terrain = Terrain.Generate(LookTest.Seed);
+        var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
         var wires = LookTestScene.WireModel(scene.Wires);
         // The reviewer's view: closest zoom, lowest pitch, just over the power line.

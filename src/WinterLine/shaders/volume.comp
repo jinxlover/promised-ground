@@ -11,7 +11,9 @@ layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(set = 1, binding = 7) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 8, rgba16f) uniform writeonly image2D marchColour;
-layout(set = 1, binding = 9, rg32f) uniform writeonly image2D marchDepth; // x scene depth used, y volume depth (0 = none)
+// x scene depth used, y volume depth (0 = none), z/w where smoke that is NOT glowing reaches 15% / 65% opacity
+// (0 = never). Particles use z/w: sparks inside the hot core show through it, but not through dark smoke in front.
+layout(set = 1, binding = 9, rgba32f) uniform writeonly image2D marchDepth;
 
 layout(push_constant) uniform Push
 {
@@ -33,6 +35,9 @@ float ign(vec2 p)
     p += float(int(frame.jitter.z) % 64) * vec2(47.0, 17.0);
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
+
+// Extinction of the material that is not glowing, summed by sampleVolume for the current step (see marchDepth.zw).
+float darkSigma = 0.0;
 
 // Density (extinction per metre) and the source radiance at world point p inside volume i.
 // Returns sigma; adds sigma-weighted scattering colour and emission to src.
@@ -88,7 +93,9 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // Hot and cooler patches across each fire lump, from the detail noise.
     float kelvin = raw.y * (0.78 + 0.44 * detail);
     float glow = volumeGlow(kelvin);
-    float sigma = dn * VOL_EXTINCTION * volumeExtinctionScale(i, glow) * mix(1.0, 0.5, sprayness);
+    // Sprays are thinned to a haze: the particle pass (debris fingers) draws the sharp spray, and the volume's own
+    // spray reads as a chain of soft beads (task 9).
+    float sigma = dn * VOL_EXTINCTION * volumeExtinctionScale(i, glow) * mix(1.0, 0.3, sprayness);
 
     // Colour: earthy dirt low down and in the sprays, brown-black soot above, greying as it ages; white smoke stays
     // white. Lumpy variation from the noise so it is never one flat brown.
@@ -142,6 +149,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     }
 
     src += sigma * scatter + sigma * emit / max(volumeExtinctionScale(i, glow), 0.2);
+    darkSigma += sigma * (1.0 - glow);
     return sigma;
 }
 
@@ -197,6 +205,7 @@ void main()
     vec3 light = vec3(0.0);
     float trans = 1.0;
     float volumeDepth = 0.0;
+    float darkTrans = 1.0, darkStart = 0.0, darkHalf = 0.0;
     if (hits > 0)
     {
         float baseStep = 0.11 * pc.params.z;
@@ -228,6 +237,7 @@ void main()
 
             float sigma = 0.0;
             vec3 src = vec3(0.0);
+            darkSigma = 0.0;
             for (int k = 0; k < hits; k++)
             {
                 if (t < hitSpan[k].x || t > hitSpan[k].y)
@@ -240,16 +250,20 @@ void main()
                 float a = 1.0 - exp(-sigma * segment);
                 light += trans * a * (src / sigma);
                 trans *= 1.0 - a;
+                vec4 clip = frame.viewProj * vec4(p, 1.0);
+                float here = clamp(clip.z / clip.w, 0.0, 1.0);
                 if (volumeDepth == 0.0 && trans < 0.5)
-                {
-                    vec4 clip = frame.viewProj * vec4(p, 1.0);
-                    volumeDepth = clamp(clip.z / clip.w, 0.0, 1.0);
-                }
+                    volumeDepth = here;
+                darkTrans *= exp(-darkSigma * segment);
+                if (darkStart == 0.0 && darkTrans < 0.85)
+                    darkStart = here;
+                if (darkHalf == 0.0 && darkTrans < 0.35)
+                    darkHalf = here;
             }
             t += dt;
         }
     }
 
     imageStore(marchColour, px, vec4(light, trans));
-    imageStore(marchDepth, px, vec4(depth, volumeDepth, 0.0, 0.0));
+    imageStore(marchDepth, px, vec4(depth, volumeDepth, darkStart, darkHalf));
 }

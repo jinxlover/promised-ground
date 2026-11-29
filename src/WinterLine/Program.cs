@@ -9,7 +9,8 @@ const string Usage =
     "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
     "                  [--pan METRES [--seconds S] [--fps N]]   (pan: writes out_0000.png... while the camera pans right)\n" +
     "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
-    "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)";
+    "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
+    "                  [--particles on|off]                     (debris, sparks and snow; default on)";
 
 CaptureOptions? capture;
 try
@@ -68,7 +69,7 @@ catch (Exception e)
 
 static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
 {
-    var terrain = Terrain.Generate(LookTest.Seed);
+    var terrain = LookTest.CreateTerrain();
     camera.Ground = terrain.Height;
     var aspect = capture.Width / (float)capture.Height;
 
@@ -107,6 +108,12 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         meshes.Draw(wires, [System.Numerics.Matrix4x4.Identity]);
         renderer.Opaque.Add(meshes);
         renderer.Casters.Add(meshes);
+        using var particles = new ParticlePass(gpu, renderer.Lighting, renderer.Scene) { Camera = camera, Aspect = aspect };
+        if (capture.Particles)
+        {
+            particles.AddBlasts(volumes, terrain.Height);
+            renderer.Particles = particles;
+        }
         var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
         // Explosion inspection views judge the effect itself, so depth of field is off there.
         if (OrbitCamera.IsVolumeInspection(capture.View))
@@ -180,6 +187,9 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
             $"Shadow cascades ({quality.ShadowResolution} px): texel {string.Join(" / ", Enumerable.Range(0, cascades.Radius.Length).Select(c => $"{cascades.TexelSize(c) * 100f:F1}"))} cm; depth of field {(post.DofPixels > 0 ? $"{post.DofPixels:F0} px per relative depth" : "off")}"));
         Console.WriteLine(FormattableString.Invariant(
             $"Volumes: {volumes.ActiveCount} of {volumes.Instances.Count} drawn at t = {volumeTime} s, {volumes.LastLights} blast lights, march 1/{volumes.Divisor} res; volume GPU memory {volumes.Bytes / 1048576.0:F0} MB (+ light grids {renderer.Lighting.VolumeLight.Bytes / 1048576.0:F0} MB; assets {string.Join(", ", volumes.Assets.Select(a => $"{a.Name} {a.Bytes / 1048576.0:F0} MB {(a.Burns ? "RG8" : "R8")}"))})"));
+        Console.WriteLine(capture.Particles
+            ? FormattableString.Invariant($"Particles: {particles.LastDebris} debris from {particles.Blasts.Count} blasts + {ParticlePass.MaxSnow} snow flakes; buffers {particles.Bytes / 1048576.0:F1} MB")
+            : "Particles: off");
         Console.WriteLine(FormattableString.Invariant(
             $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {meshes.InstanceCount} instances, {meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
     }
@@ -218,6 +228,14 @@ namespace WinterLine
     {
         /// <summary>The terrain seed every look-test capture uses, so sheets stay comparable.</summary>
         public const int Seed = 1;
+
+        /// <summary>The look-test ground: <see cref="Terrain.Generate"/> plus a crater under every ground blast.</summary>
+        public static Terrain CreateTerrain()
+        {
+            var terrain = Terrain.Generate(Seed);
+            LookTestBlasts.DigCraters(terrain);
+            return terrain;
+        }
     }
 
     /// <summary>What one offscreen capture should render. With <see cref="PanMetres"/> above 0 it renders a
@@ -226,7 +244,7 @@ namespace WinterLine
     /// <see cref="TimeSeconds"/>, each frame a full 16-frame capture (repeatable). <see cref="Blasts"/> above 0 replaces
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
-        float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0);
+        float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true);
 
     public static class Cli
     {
@@ -262,6 +280,12 @@ namespace WinterLine
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
                     case "--blasts": options = options with { Blasts = WholePositive(flag, value, 16) }; break;
+                    case "--particles": options = options with { Particles = value switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        _ => throw new ArgumentException($"--particles must be on or off, not '{value}'."),
+                    } }; break;
                     default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }

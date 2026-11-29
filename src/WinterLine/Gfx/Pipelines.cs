@@ -3,7 +3,19 @@ using Brutal.VulkanApi.Abstractions;
 
 namespace WinterLine.Gfx;
 
-/// <summary>How a graphics pipeline tests and writes depth, and how it rasterises.</summary>
+/// <summary>How a pipeline's colour output is combined with what is already in the target.</summary>
+public enum BlendMode
+{
+    /// <summary>Overwrite.</summary>
+    None,
+    /// <summary>
+    /// Premultiplied alpha "over": dst = src.rgb + dst.rgb * (1 - src.a). Output alpha 0 with colour makes it purely
+    /// additive (sparks, glow), so one pipeline draws both lit debris and emissive streaks. Alpha is not written.
+    /// </summary>
+    Premultiplied,
+}
+
+/// <summary>How a graphics pipeline tests and writes depth, how it rasterises and how it blends.</summary>
 /// <param name="DepthWrite">Write depth (only when there is a depth attachment).</param>
 /// <param name="DepthCompare">Reversed Z: GreaterOrEqual passes nearer or equal fragments.</param>
 /// <param name="DepthBiasConstant">Depth bias in depth-format units (0 = off). Negative pushes away from the viewer
@@ -13,11 +25,14 @@ public sealed record GraphicsOptions(
     bool DepthWrite = true,
     VkCompareOp DepthCompare = VkCompareOp.GreaterOrEqual,
     float DepthBiasConstant = 0f,
-    float DepthBiasSlope = 0f)
+    float DepthBiasSlope = 0f,
+    BlendMode Blend = BlendMode.None)
 {
     public static readonly GraphicsOptions Default = new();
     /// <summary>Main colour pass after the depth prepass: test against it, do not write.</summary>
     public static readonly GraphicsOptions TestOnly = new(DepthWrite: false);
+    /// <summary>Particles: depth tested against the scene but never written, premultiplied-alpha blending.</summary>
+    public static readonly GraphicsOptions Particles = new(DepthWrite: false, Blend: BlendMode.Premultiplied);
 }
 
 /// <summary>Graphics and compute pipelines for dynamic rendering with viewport and scissor set at draw time.</summary>
@@ -102,7 +117,24 @@ public static unsafe class Pipelines
             DynamicState = &dynamic,
             Layout = layout,
         };
-        info.ColorBlendState = hasColor ? Presets.BlendState.BlendNone : &noBlend;
+        var premultiplied = new VkPipelineColorBlendAttachmentState
+        {
+            BlendEnable = true,
+            SrcColorBlendFactor = VkBlendFactor.One,
+            DstColorBlendFactor = VkBlendFactor.OneMinusSrcAlpha,
+            ColorBlendOp = VkBlendOp.Add,
+            SrcAlphaBlendFactor = VkBlendFactor.Zero,
+            DstAlphaBlendFactor = VkBlendFactor.One,
+            AlphaBlendOp = VkBlendOp.Add,
+            ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit,
+        };
+        var premultipliedState = new VkPipelineColorBlendStateCreateInfo { AttachmentCount = 1, Attachments = &premultiplied };
+        if (!hasColor)
+            info.ColorBlendState = &noBlend;
+        else if (options.Blend == BlendMode.Premultiplied)
+            info.ColorBlendState = &premultipliedState;
+        else
+            info.ColorBlendState = Presets.BlendState.BlendNone;
         if (vertexInput is null)
             info.VertexInputState = &emptyInput;
         else

@@ -70,7 +70,10 @@ public sealed unsafe class DescriptorSets : IDisposable
     public void WriteStorage(int set, int binding, VkImageView view) =>
         WriteImage(set, binding, VkDescriptorType.StorageImage, view, VkImageLayout.General);
 
-    public void WriteUniform(int set, int binding, VkBuffer buffer, ByteSize64 size)
+    public void WriteUniform(int set, int binding, VkBuffer buffer, ByteSize64 size) =>
+        WriteBuffer(set, binding, VkDescriptorType.UniformBuffer, buffer, size);
+
+    public void WriteBuffer(int set, int binding, VkDescriptorType type, VkBuffer buffer, ByteSize64 size)
     {
         var info = new VkDescriptorBufferInfo { Buffer = buffer, Offset = new ByteSize64(0), Range = size };
         _gpu.Device.UpdateDescriptorSets(
@@ -78,7 +81,7 @@ public sealed unsafe class DescriptorSets : IDisposable
             new VkWriteDescriptorSet
             {
                 DstSet = Sets[set], DstBinding = binding, DescriptorCount = 1,
-                DescriptorType = VkDescriptorType.UniformBuffer, BufferInfo = &info,
+                DescriptorType = type, BufferInfo = &info,
             },
         ], []);
     }

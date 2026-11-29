@@ -51,13 +51,15 @@ public sealed unsafe class SceneTargets : IDisposable
             VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.SampledBit);
         ColorView = CreateView(Color, ColorFormat, ColorRange);
         DepthView = CreateView(Depth, DepthFormat, DepthRange);
-        VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32SFloat,
+        VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32G32B32A32SFloat,
             VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
     }
 
     /// <summary>
     /// Reversed-Z depth where the explosion volumes become mostly opaque (0 = no volume), General layout. TAA and depth
-    /// of field use max(scene depth, this) so smoke is reprojected and focused like a surface.
+    /// of field use max(scene depth, this) so smoke is reprojected and focused like a surface. G and B: where smoke
+    /// that is not glowing reaches 15% and 65% opacity (0 = never); particles fade behind those, so sparks inside a
+    /// blast show through its hot core but not through dark smoke in front of them.
     /// </summary>
     public GpuImage VolumeDepth { get; }
 

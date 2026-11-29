@@ -52,6 +52,19 @@ public interface IVolumeEffect
 }
 
 /// <summary>
+/// Particles (debris, sparks, falling snow) drawn after the volumes, before TAA. <see cref="Prepare"/> runs on the
+/// CPU before the frame is recorded; <see cref="RecordCompute"/> after the volume composite, outside any rendering
+/// scope (scene colour readable, VolumeDepth written); <see cref="Draw"/> inside the reopened scene scope (colour
+/// loaded, depth attached read-only: test, no writes; set 0 = FrameLighting).
+/// </summary>
+public interface IParticleEffect
+{
+    void Prepare(in FrameInfo frame);
+    void RecordCompute(CommandBuffer commands, in FrameInfo frame);
+    void Draw(CommandBuffer commands, in FrameInfo frame);
+}
+
+/// <summary>
 /// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass -> SSAO -> terrain ->
 /// <see cref="Opaque"/> meshes -> <see cref="Volumes"/> (compute, composited into the HDR colour) -> <see cref="Particles"/>
 /// (a reopened scene scope) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
@@ -79,11 +92,8 @@ public sealed class FrameRenderer : IDisposable
     public List<IOpaquePass> Opaque { get; } = [];
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
-    /// <summary>
-    /// Insertion point for particles (task 9), after the volumes: called inside a reopened scene scope (colour
-    /// loaded, depth attached read-only: test with GreaterOrEqual, no writes), set 0 (FrameLighting) available.
-    /// </summary>
-    public List<Action<CommandBuffer, FrameInfo>> Particles { get; } = [];
+    /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
+    public IParticleEffect? Particles { get; set; }
     public FrameLighting Lighting => _frame;
     public CascadeSet? LastCascades { get; private set; }
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
@@ -195,6 +205,7 @@ public sealed class FrameRenderer : IDisposable
 
         foreach (var pass in Opaque)
             pass.Prepare(info);
+        Particles?.Prepare(info);
         var settings = reset ? post with { TaaReset = true } : post;
         _gpu.SubmitAndWait(commands =>
         {
@@ -229,11 +240,11 @@ public sealed class FrameRenderer : IDisposable
                 Volumes.RecordComposite(commands, info);
                 _timer.Mark(commands, "volumes");
             }
-            if (Particles.Count > 0)
+            if (Particles is not null)
             {
+                Particles.RecordCompute(commands, info);
                 Scene.Resume(commands);
-                foreach (var pass in Particles)
-                    pass(commands, info);
+                Particles.Draw(commands, info);
                 Scene.End(commands);
                 _timer.Mark(commands, "particles");
             }

@@ -38,7 +38,16 @@ public class CliTests
         Assert.Equal((0f, 0), (d.ClipSeconds, d.Blasts));
     }
 
+    [Fact]
+    public void Particles_are_on_unless_switched_off()
+    {
+        Assert.True(Cli.ParseCapture(["--capture", "a.png"])!.Particles);
+        Assert.False(Cli.ParseCapture(["--capture", "a.png", "--particles", "off"])!.Particles);
+        Assert.True(Cli.ParseCapture(["--capture", "a.png", "--particles", "on"])!.Particles);
+    }
+
     [Theory]
+    [InlineData("--capture", "a.png", "--particles", "maybe")]
     [InlineData("--capture", "a.png", "--clip", "0")]
     [InlineData("--capture", "a.png", "--clip", "2", "--pan", "5")]
     [InlineData("--capture", "a.png", "--blasts", "17")]
