@@ -205,11 +205,12 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
         // Row width varies along the row and from row to row.
         float width = mix(0.16, 0.34, valueNoise(vec2(along * 0.6, row * 2.9 + 11.0))) * mix(0.8, 1.2, hash12(vec2(row, 3.0)));
         // Ragged edges: the row is a chain of soft soil clumps about 0.3 m long, not a ruled line.
-        float clumpy = valueNoise(vec2(along * 3.3, row * 7.1)) * 0.65 + valueNoise(p * 4.7) * 0.35;
-        float line = 1.0 - smoothstep(width * 0.25, width * mix(0.6, 1.1, clumpy), abs(toRidge + wobble));
+        float clumpy = fbm(vec2(along * 2.4, row * 7.1)) * 0.6 + fbm(p * 3.1) * 0.4;
+        float line = 1.0 - smoothstep(width * 0.1, width * mix(0.7, 1.2, clumpy), abs(toRidge + wobble));
         // Not a pen line: stubble and frozen clods poking through the snow along the ridge, as fine speckle, with
         // gaps where snow drifted over the row.
-        float speckle = smoothstep(0.25, 0.5, clumpy) * (0.65 + 0.35 * smoothstep(0.3, 0.6, valueNoise(p * 16.0 + row * 7.3)));
+        // Soft, organic breaks (fbm, wide ramps): up close the rows must not show stencil-like hard shapes.
+        float speckle = smoothstep(0.2, 0.6, clumpy) * (0.7 + 0.3 * fbm(p * 11.0 + row * 7.3));
         float drift = mix(0.35, 1.0, smoothstep(0.15, 0.4, valueNoise(vec2(along * 0.45, row * 5.1))));
         float rowTone = mix(0.6, 1.0, hash12(vec2(row, 17.0)));
         // A fainter second line in the trough between ridges: the field reads as dense fine rows.
@@ -217,8 +218,8 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
         float furrow = masks.a * max(line, trough * 0.2) * speckle * drift * rowTone;
         // Soft grey-blue soil and stubble, not black: lower contrast against the snow than a pen line.
         Material clod = mixSurface(dirt, thin, 0.4);
-        clod.albedo *= vec3(0.62, 0.68, 0.8);
-        s = mixSurface(s, clod, furrow * 0.95);
+        clod.albedo *= vec3(0.56, 0.62, 0.74);
+        s = mixSurface(s, clod, min(furrow * 1.1, 1.0));
         snowAmount -= furrow * 0.85;
         // Softer grey between rows where the plough turned soil under thin snow.
         s = mixSurface(s, thin, masks.a * (1.0 - smoothstep(0.1, 0.3, abs(toRidge + wobble))) * 0.2);
