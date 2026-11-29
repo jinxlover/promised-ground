@@ -12,6 +12,8 @@ layout(set = 1, binding = 0) uniform sampler2D sceneColour;
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 2) uniform sampler2D history;
 layout(set = 1, binding = 3, rgba16f) uniform writeonly image2D outColour;
+// Depth of the explosion volumes (0 = none): reprojection follows the smoke where it hides the ground.
+layout(set = 1, binding = 4) uniform sampler2D volumeDepth;
 
 layout(push_constant) uniform Push
 {
@@ -73,7 +75,8 @@ void main()
         m2 += c * c;
         if (x == 0 && y == 0)
             current = c;
-        float d = texelFetch(sceneDepth, clamp(q, ivec2(0), ivec2(frame.screen.xy) - 1), 0).r;
+        ivec2 qc = clamp(q, ivec2(0), ivec2(frame.screen.xy) - 1);
+        float d = max(texelFetch(sceneDepth, qc, 0).r, texelFetch(volumeDepth, qc, 0).r);
         if (d > closest) // reversed Z: larger is nearer
         {
             closest = d;

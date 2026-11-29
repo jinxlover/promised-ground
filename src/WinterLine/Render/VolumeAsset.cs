@@ -1,0 +1,226 @@
+using System.Numerics;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Brutal.VulkanApi.Vma;
+using WinterLine.Assets;
+using WinterLine.Gfx;
+
+namespace WinterLine.Render;
+
+/// <summary>
+/// A .wlvol sequence resident on the GPU: one 3D image with the frames stacked along Z (frame f fills Z slices
+/// f*DimZ .. f*DimZ + DimZ - 1), <see cref="MipCount"/> mips that never mix two frames (DimZ is a multiple of
+/// 2^(MipCount-1)), box-filtered on the CPU. RG8 (density, temperature), or R8 when the sequence never burns (temperature then reads 0).
+/// Per-frame emission totals and hot-centre positions are measured on the CPU for the blast's point light.
+/// </summary>
+public sealed unsafe class VolumeAsset : IDisposable
+{
+    public const int MipCount = 4;
+    private const long StagingBytes = 48L << 20;
+
+    private readonly GpuContext _gpu;
+
+    public string Name { get; }
+    public string Path { get; }
+    public int DimX { get; }
+    public int DimY { get; }
+    public int DimZ { get; }
+    public int FrameCount { get; }
+    public float Fps { get; }
+    public float VoxelMetres { get; }
+    public float DensityMax { get; }
+    public float TemperatureMax { get; }
+    public bool Burns { get; }
+    public Vector3 BoxMetres => new Vector3(DimX, DimY, DimZ) * VoxelMetres;
+    public float Life => FrameCount / Fps;
+    /// <summary>Per frame: sum over voxels of density * glow (0..1), in "fully glowing voxels".</summary>
+    public float[] Emission { get; }
+    /// <summary>Per frame: emission-weighted centre in unit box coordinates (pivot (0.5, 0, 0.5) when nothing glows).</summary>
+    public Vector3[] HotCentre { get; }
+    public GpuVolume Volume { get; }
+    public long Bytes => Volume.Bytes;
+
+    /// <summary>Glow of a temperature in kelvin: 0 below 900 K, 1 from 3100 K (the baked fire peaks near there) (shaders use the same curve).</summary>
+    public static float Glow(float kelvin) => kelvin <= 0f ? 0f : MathF.Pow(Math.Clamp((kelvin - 900f) / 2200f, 0f, 1f), 1.4f);
+
+    /// <summary>Reads and checks <paramref name="path"/> (throws <see cref="AssetException"/> naming it) before any GPU work.</summary>
+    public static VolumeSequence Read(string path) => VolumeFile.Load(path);
+
+    public VolumeAsset(GpuContext gpu, string name, string path, VolumeSequence seq)
+    {
+        _gpu = gpu;
+        Name = name;
+        Path = path;
+        DimX = seq.DimX;
+        DimY = seq.DimY;
+        DimZ = seq.DimZ;
+        FrameCount = seq.FrameCount;
+        Fps = seq.Fps;
+        VoxelMetres = seq.VoxelMetres;
+        DensityMax = seq.DensityMax;
+        TemperatureMax = seq.TemperatureMax;
+
+        var align = 1 << (MipCount - 1);
+        if (DimX % align != 0 || DimY % align != 0 || DimZ % align != 0)
+            throw new AssetException(path, $"volume {DimX}x{DimY}x{DimZ} must be a multiple of {align} on every side for its mips");
+        var limit = gpu.PhysicalDevice.GetProperties().Limits.MaxImageDimension3D;
+        if ((long)DimZ * FrameCount > limit)
+            throw new AssetException(path, $"{FrameCount} frames of depth {DimZ} exceed this GPU's 3D image limit of {limit}");
+
+        (Emission, HotCentre, Burns) = Measure(seq);
+        var format = Burns ? VkFormat.R8G8UNorm : VkFormat.R8UNorm;
+        const VkFormatFeatureFlags needed = VkFormatFeatureFlags.SampledImageFilterLinearBit | VkFormatFeatureFlags.SampledImageBit;
+        if ((gpu.PhysicalDevice.GetFormatProperties(format).OptimalTilingFeatures & needed) != needed)
+            throw new NotSupportedException($"This GPU cannot filter {format} images, which the volumes need.");
+
+        Volume = new GpuVolume(gpu, DimX, DimY, DimZ * FrameCount, format,
+            VkImageUsageFlags.TransferDstBit | VkImageUsageFlags.SampledBit, MipCount);
+        try
+        {
+            Upload(seq);
+        }
+        catch
+        {
+            Volume.Dispose();
+            throw;
+        }
+    }
+
+    private static (float[], Vector3[], bool) Measure(VolumeSequence seq)
+    {
+        var emission = new float[seq.FrameCount];
+        var centres = new Vector3[seq.FrameCount];
+        var burns = false;
+        var glowOfByte = new float[256];
+        for (var b = 0; b < 256; b++)
+            glowOfByte[b] = Glow(b / 255f * seq.TemperatureMax);
+        for (var f = 0; f < seq.FrameCount; f++)
+        {
+            var frame = seq.Frame(f);
+            double sum = 0, sx = 0, sy = 0, sz = 0;
+            var i = 0;
+            for (var z = 0; z < seq.DimZ; z++)
+            for (var y = 0; y < seq.DimY; y++)
+            for (var x = 0; x < seq.DimX; x++, i += 2)
+            {
+                var t = frame[i + 1];
+                if (t == 0)
+                    continue;
+                burns = true;
+                var w = frame[i] / 255.0 * glowOfByte[t];
+                sum += w;
+                sx += w * x;
+                sy += w * y;
+                sz += w * z;
+            }
+            emission[f] = (float)sum;
+            centres[f] = sum > 1e-6
+                ? new Vector3((float)((sx / sum + 0.5) / seq.DimX), (float)((sy / sum + 0.5) / seq.DimY), (float)((sz / sum + 0.5) / seq.DimZ))
+                : new Vector3(0.5f, 0f, 0.5f);
+        }
+        return (emission, centres, burns);
+    }
+
+    private void Upload(VolumeSequence seq)
+    {
+        // Mips are box-filtered on the CPU (a GPU blit of a tall 3D image lost the device on this driver). Frame by frame,
+        // so no mip mixes two frames. Staging holds a chunk of frames: all of level 0, then level 1, ...
+        var texel = Burns ? 2 : 1;
+        var levelBytes = new long[MipCount];
+        for (var l = 0; l < MipCount; l++)
+            levelBytes[l] = (long)(DimX >> l) * (DimY >> l) * (DimZ >> l) * texel;
+        var frameBytes = levelBytes.Sum();
+        var perChunk = (int)Math.Max(1, StagingBytes / frameBytes);
+        var chunkBytes = frameBytes * Math.Min(perChunk, seq.FrameCount);
+
+        Check(_gpu.Allocator.CreateBuffer(
+            new VkBufferCreateInfo { Size = new ByteSize((nuint)chunkBytes), Usage = VkBufferUsageFlags.TransferSrcBit },
+            new VmaAllocationCreateInfo
+            {
+                Usage = VmaMemoryUsage.Auto,
+                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+            },
+            out var staging, out var stagingAllocation, out var stagingInfo), "volume staging buffer");
+        try
+        {
+            var first = true;
+            for (var start = 0; start < seq.FrameCount; start += perChunk)
+            {
+                var count = Math.Min(perChunk, seq.FrameCount - start);
+                var dst = new Span<byte>((void*)stagingInfo.PMappedData, (int)(frameBytes * count));
+                var levelOffset = new long[MipCount];
+                for (var l = 1; l < MipCount; l++)
+                    levelOffset[l] = levelOffset[l - 1] + levelBytes[l - 1] * count;
+                for (var f = 0; f < count; f++)
+                {
+                    var src = seq.Frame(start + f);
+                    var level0 = dst.Slice((int)(levelOffset[0] + f * levelBytes[0]), (int)levelBytes[0]);
+                    if (Burns)
+                        src.CopyTo(level0);
+                    else
+                        for (var v = 0; v < seq.VoxelCount; v++)
+                            level0[v] = src[v * 2];
+                    for (var l = 1; l < MipCount; l++)
+                    {
+                        var above = dst.Slice((int)(levelOffset[l - 1] + f * levelBytes[l - 1]), (int)levelBytes[l - 1]);
+                        var here = dst.Slice((int)(levelOffset[l] + f * levelBytes[l]), (int)levelBytes[l]);
+                        Halve(above, here, DimX >> (l - 1), DimY >> (l - 1), DimZ >> (l - 1), texel);
+                    }
+                }
+                Check(_gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, new ByteSize((nuint)(frameBytes * count))), "staging flush");
+                var isFirst = first;
+                first = false;
+                var regions = new VkBufferImageCopy[MipCount];
+                for (var l = 0; l < MipCount; l++)
+                    regions[l] = new VkBufferImageCopy
+                    {
+                        BufferOffset = new ByteSize64((ulong)levelOffset[l]),
+                        ImageSubresource = GpuVolume.Range(l, 1).ToLayers(),
+                        ImageOffset = new VkOffset3D { X = 0, Y = 0, Z = start * (DimZ >> l) },
+                        ImageExtent = new VkExtent3D { Width = DimX >> l, Height = DimY >> l, Depth = count * (DimZ >> l) },
+                    };
+                _gpu.SubmitAndWait(commands =>
+                {
+                    if (isFirst)
+                        Volume.Transition(commands, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.TopOfPipeBit,
+                            VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+                    commands.CopyBufferToImage(staging, Volume.Image, VkImageLayout.TransferDstOptimal, regions);
+                });
+            }
+            _gpu.SubmitAndWait(commands =>
+                Volume.Transition(commands, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit,
+                    VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit));
+        }
+        finally
+        {
+            _gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
+        }
+    }
+
+    /// <summary>2x2x2 box filter of one frame's level into the next (rounded to nearest).</summary>
+    private static void Halve(ReadOnlySpan<byte> src, Span<byte> dst, int w, int h, int d, int texel)
+    {
+        int nw = w / 2, nh = h / 2, nd = d / 2;
+        for (var z = 0; z < nd; z++)
+        for (var y = 0; y < nh; y++)
+        for (var x = 0; x < nw; x++)
+        for (var c = 0; c < texel; c++)
+        {
+            var sum = 0;
+            for (var dz = 0; dz < 2; dz++)
+            for (var dy = 0; dy < 2; dy++)
+            for (var dx = 0; dx < 2; dx++)
+                sum += src[(((z * 2 + dz) * h + y * 2 + dy) * w + x * 2 + dx) * texel + c];
+            dst[((z * nh + y) * nw + x) * texel + c] = (byte)((sum + 4) / 8);
+        }
+    }
+
+    private static void Check(VkResult result, string what)
+    {
+        if (result != VkResult.Success)
+            throw new InvalidOperationException($"Could not create the {what}: {result}");
+    }
+
+    public void Dispose() => Volume.Dispose();
+}

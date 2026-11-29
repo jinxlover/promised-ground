@@ -29,7 +29,20 @@ public class CliTests
         Assert.Equal((0f, 5f, 30), (d.PanMetres, d.Seconds, d.Fps));
     }
 
+    [Fact]
+    public void Volume_options_are_read()
+    {
+        var o = Cli.ParseCapture(["--capture", "c.png", "--clip", "4.5", "--fps", "24", "--blasts", "8", "--time", "-0.5"])!;
+        Assert.Equal((4.5f, 24, 8, -0.5f), (o.ClipSeconds, o.Fps, o.Blasts, o.TimeSeconds));
+        var d = Cli.ParseCapture(["--capture", "a.png"])!;
+        Assert.Equal((0f, 0), (d.ClipSeconds, d.Blasts));
+    }
+
     [Theory]
+    [InlineData("--capture", "a.png", "--clip", "0")]
+    [InlineData("--capture", "a.png", "--clip", "2", "--pan", "5")]
+    [InlineData("--capture", "a.png", "--blasts", "17")]
+    [InlineData("--capture", "a.png", "--blasts", "x")]
     [InlineData("--capture", "a.png", "--fps", "0")]
     [InlineData("--capture", "a.png", "--seconds", "-1")]
     [InlineData("--capture", "a.png", "--pan", "far")]

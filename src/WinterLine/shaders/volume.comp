@@ -1,0 +1,256 @@
+#version 450
+
+// Ray march through every volume a pixel's ray crosses, front to back, stopping at the scene depth.
+// Output: rgb = light added (in-scattered sun, sky, snow bounce, fire glow, emission), a = transmittance of what is
+// behind. One invocation per march pixel (VolumePass.Divisor 1 = full resolution). The start is jittered per pixel
+// and frame so TAA turns the step pattern into smooth gradients (no slices or banding).
+#include "lighting.glsl"
+#include "volume_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 7) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 8, rgba16f) uniform writeonly image2D marchColour;
+layout(set = 1, binding = 9, rg32f) uniform writeonly image2D marchDepth; // x scene depth used, y volume depth (0 = none)
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x divisor, y active volume count, z step scale (1 = normal), w 0
+} pc;
+
+#define MAX_HITS 8
+#define MAX_STEPS 640
+
+float hgPhase(float c, float g)
+{
+    // Henyey-Greenstein normalised to 1 for an isotropic medium (4 pi times the usual).
+    float g2 = g * g;
+    return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5);
+}
+
+float ign(vec2 p)
+{
+    p += float(int(frame.jitter.z) % 64) * vec2(47.0, 17.0);
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+// Density (extinction per metre) and the source radiance at world point p inside volume i.
+// Returns sigma; adds sigma-weighted scattering colour and emission to src.
+float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
+{
+    Volume V = vols.v[i];
+    vec3 u = (V.worldToUnit * vec4(p, 1.0)).xyz;
+    vec2 raw = volumeRaw(i, u, 0.0);
+    float edge = volumeEdgeFade(u);
+    float d = raw.x * edge;
+    if (d < 0.004)
+        return 0.0;
+
+    float age = V.params.y;
+    float kind = V.look.x;
+    float scale = V.params.w;
+    vec3 box = V.box.xyz;
+    vec3 local = u * box / scale; // unscaled metres in the box, so a bigger copy has bigger lumps
+
+    // Sprays: thin isolated structures (little material at a coarse mip compared with here). Their bead chains are
+    // filled from a smoother mip so they read as streaks, and they are lighter, browner dirt.
+    float coarse = volumeRaw(i, u, 2.3).x * edge;
+    float iso = (1.0 - smoothstep(0.10, 0.45, coarse / max(d, 0.05))) * (1.0 - smoothstep(1.2, 2.4, age));
+    if (kind < 0.5 && iso > 0.01)
+    {
+        float mid = volumeRaw(i, u, 1.4).x * edge;
+        d = mix(d, max(d, mid * 1.9), iso);
+    }
+    // Early material thrown well out from the fireball is dirt spray too.
+    vec3 centre = vec3(0.5 * box.x, 1.5 * scale, 0.5 * box.z) / scale;
+    float thrown = smoothstep(3.5, 6.5, length(u * box / scale - centre)) * (1.0 - smoothstep(0.55, 1.3, age));
+    float sprayness = kind < 0.5 ? max(iso, thrown * 0.75) : 0.0;
+
+    // Detail noise, rising with the cloud and different for every copy (seed), sharper close to the camera.
+    vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;
+    float rise = age * (kind < 0.5 ? 0.9 : 0.5);
+    vec3 np = (local - vec3(0.0, rise, 0.0)) / 6.0 + seedOff;
+    vec4 n = textureLod(detailNoise, np, 0.0);
+    float detail = n.g * 0.62 + n.b * 0.38;
+    float near = 1.0 - smoothstep(10.0, 45.0, camDist);
+    if (near > 0.0)
+    {
+        vec4 n2 = textureLod(detailNoise, np * 3.7 + 0.31, 0.0);
+        detail = mix(detail, detail * 0.7 + n2.a * 0.3, near);
+    }
+    float erode = (kind < 0.5 ? 0.5 : 0.42) + (kind < 0.5 ? 0.4 : 0.2) * smoothstep(1.0, 3.2, age);
+    float x = erode * (1.0 - detail);
+    float dn = clamp((d - x) / max(1.0 - x, 0.05), 0.0, 1.0);
+    // Softer falloff toward the outside of each lump.
+    dn = pow(dn, 1.35);
+    dn = volumeFadeDensity(dn, V.frames.w);
+    if (dn < 0.002)
+        return 0.0;
+
+    // Hot and cooler patches across each fire lump, from the detail noise.
+    float kelvin = raw.y * (0.78 + 0.44 * detail);
+    float glow = volumeGlow(kelvin);
+    float sigma = dn * VOL_EXTINCTION * volumeExtinctionScale(i, glow) * mix(1.0, 0.5, sprayness);
+
+    // Colour: earthy dirt low down and in the sprays, brown-black soot above, greying as it ages; white smoke stays
+    // white. Lumpy variation from the noise so it is never one flat brown.
+    float hm = u.y * box.y / scale;
+    vec3 albedo;
+    if (kind < 0.5)
+    {
+        vec3 dirt = vec3(0.21, 0.145, 0.092);
+        vec3 soot = vec3(0.072, 0.064, 0.058);
+        vec3 ash = vec3(0.24, 0.228, 0.215);
+        vec3 spray = vec3(0.215, 0.15, 0.09);
+        float low = 1.0 - smoothstep(0.6, 5.5, hm);
+        albedo = mix(soot, dirt, low * 0.85);
+        albedo = mix(albedo, ash, smoothstep(1.3, 3.75, age) * (0.35 + 0.4 * smoothstep(3.0, 10.0, hm)));
+        albedo = mix(albedo, spray, sprayness);
+        // Gas that was burning a moment ago is the blackest soot.
+        albedo *= mix(1.0, 0.6, smoothstep(0.0, 0.25, raw.y / 4500.0) * (1.0 - glow));
+    }
+    else
+    {
+        albedo = vec3(0.80, 0.80, 0.81);
+    }
+    albedo *= 0.82 + 0.36 * n.r;
+
+    // Light: sun through the self-shadow grid with a multiple-scattering fill (Wrenninge octaves), sky from above,
+    // snow bounce from below, fire glow from inside.
+    vec4 lg = textureLod(volumeLight, volumeLightCoord(u, i), 0.0);
+    float t = lg.r;
+    float c = dot(rayDir, frame.sunDirection.xyz);
+    float phase = mix(hgPhase(c, 0.55), hgPhase(c, -0.2), 0.35);
+    // Dark smoke scatters little light onward (low albedo), so its fill is weaker than white smoke's.
+    float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 1.0;
+    float ms = t * phase + fill * (0.5 * pow(t, 0.3) * hgPhase(c, 0.25) + 0.25 * pow(t, 0.09));
+    vec3 sunL = frame.sunColour.rgb * ms * 0.85;
+    float up = clamp(hm / 8.0, 0.0, 1.0);
+    vec3 amb = frame.skyColour.rgb * (0.2 + 0.8 * lg.g) * mix(0.6, 1.0, fill)
+             + frame.groundColour.rgb * mix(0.7, 0.2, up) * (0.3 + 0.7 * t) * mix(0.6, 1.0, fill);
+    vec3 fire = blackbody(2100.0) * lg.b * 26.0 * V.look.z;
+    vec3 scatter = albedo * (sunL + amb + fire);
+
+    // Emission: white-yellow core, orange, dull red, bright enough to bloom.
+    vec3 emit = vec3(0.0);
+    if (glow > 0.0)
+    {
+        vec3 bb = blackbody(800.0 + 1.45 * max(kelvin - 800.0, 0.0));
+        bb = mix(bb, vec3(1.0, 0.9, 0.74), smoothstep(0.82, 1.0, glow)); // the hottest reads white-hot
+        // Lumpy hot spots from the noise; a steep rise to a blinding core that blooms.
+        float lumps = 0.55 + 0.9 * detail;
+        emit = bb * (glow * 30.0 + pow(glow, 6.0) * 170.0) * lumps * V.look.z;
+    }
+
+    src += sigma * scatter + sigma * emit / max(volumeExtinctionScale(i, glow), 0.2);
+    return sigma;
+}
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int divisor = int(pc.params.x);
+    ivec2 size = (ivec2(frame.screen.xy) + divisor - 1) / divisor;
+    if (any(greaterThanEqual(px, size)))
+        return;
+
+    // Which full-resolution pixel this march pixel stands for (rotates through the block each frame).
+    int phase = int(frame.jitter.z) % (divisor * divisor);
+    ivec2 full = min(px * divisor + ivec2(phase % divisor, phase / divisor), ivec2(frame.screen.xy) - 1);
+    vec2 uv = (vec2(full) + 0.5) * frame.screen.zw;
+    float depth = texelFetch(sceneDepth, full, 0).r;
+
+    vec3 eye = frame.camera.xyz;
+    vec4 nearH = frame.invViewProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(nearH.xyz / nearH.w - eye);
+    float sceneDist = 1e9;
+    if (depth > 0.0)
+    {
+        vec4 w = frame.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+        sceneDist = length(w.xyz / w.w - eye);
+    }
+    float nearDist = frame.skyColour.w;
+
+    // Which boxes the ray crosses, and where.
+    int hitIndex[MAX_HITS];
+    vec2 hitSpan[MAX_HITS];
+    int hits = 0;
+    float tStart = 1e9, tEnd = 0.0;
+    int count = int(pc.params.y);
+    for (int i = 0; i < count && i < MAX_VOLUMES && hits < MAX_HITS; i++)
+    {
+        vec3 o = (vols.v[i].worldToUnit * vec4(eye, 1.0)).xyz;
+        vec3 d = mat3(vols.v[i].worldToUnit) * dir;
+        d = mix(d, vec3(1e-7), lessThan(abs(d), vec3(1e-7)));
+        vec2 s = unitBoxInterval(o, d);
+        s.x = max(s.x, nearDist);
+        s.y = min(s.y, sceneDist);
+        if (s.y > s.x)
+        {
+            hitIndex[hits] = i;
+            hitSpan[hits] = s;
+            hits++;
+            tStart = min(tStart, s.x);
+            tEnd = max(tEnd, s.y);
+        }
+    }
+
+    vec3 light = vec3(0.0);
+    float trans = 1.0;
+    float volumeDepth = 0.0;
+    if (hits > 0)
+    {
+        float baseStep = 0.11 * pc.params.z;
+        float jitter = ign(vec2(full));
+        float t = tStart + baseStep * jitter;
+        for (int step = 0; step < MAX_STEPS && t < tEnd && trans > 0.004; step++)
+        {
+            float dt = max(baseStep, t * 0.0011 * pc.params.z);
+            vec3 p = eye + dir * t;
+
+            // Empty space: every box here is clear at the coarsest mip, so stride ahead.
+            bool any_ = false;
+            for (int k = 0; k < hits; k++)
+            {
+                if (t < hitSpan[k].x || t > hitSpan[k].y)
+                    continue;
+                vec3 u = (vols.v[hitIndex[k]].worldToUnit * vec4(p, 1.0)).xyz;
+                if (volumeRaw(hitIndex[k], u, 3.0).x > 0.002)
+                {
+                    any_ = true;
+                    break;
+                }
+            }
+            if (!any_)
+            {
+                t += dt * 4.0;
+                continue;
+            }
+
+            float sigma = 0.0;
+            vec3 src = vec3(0.0);
+            for (int k = 0; k < hits; k++)
+            {
+                if (t < hitSpan[k].x || t > hitSpan[k].y)
+                    continue;
+                sigma += sampleVolume(hitIndex[k], p, dir, t, src);
+            }
+            float segment = min(dt, tEnd - t);
+            if (sigma > 1e-5)
+            {
+                float a = 1.0 - exp(-sigma * segment);
+                light += trans * a * (src / sigma);
+                trans *= 1.0 - a;
+                if (volumeDepth == 0.0 && trans < 0.5)
+                {
+                    vec4 clip = frame.viewProj * vec4(p, 1.0);
+                    volumeDepth = clamp(clip.z / clip.w, 0.0, 1.0);
+                }
+            }
+            t += dt;
+        }
+    }
+
+    imageStore(marchColour, px, vec4(light, trans));
+    imageStore(marchDepth, px, vec4(depth, volumeDepth, 0.0, 0.0));
+}

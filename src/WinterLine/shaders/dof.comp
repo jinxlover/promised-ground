@@ -10,6 +10,8 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 1, binding = 0) uniform sampler2D colourIn;
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D colourOut;
+// Depth of the explosion volumes (where they become mostly opaque; 0 = none), so smoke is focused like a surface.
+layout(set = 1, binding = 3) uniform sampler2D volumeDepth;
 
 layout(push_constant) uniform Push
 {
@@ -31,7 +33,7 @@ void main()
         return;
     vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
     vec3 centre = textureLod(colourIn, uv, 0.0).rgb;
-    float centreDepth = texelFetch(sceneDepth, px, 0).r;
+    float centreDepth = max(texelFetch(sceneDepth, px, 0).r, texelFetch(volumeDepth, px, 0).r);
     float coc = blurAt(centreDepth);
     if (coc < 0.5)
     {
@@ -49,7 +51,7 @@ void main()
         vec2 o = vogelDisk(i, taps, phi) * coc;
         float dist = length(o);
         vec2 suv = uv + o * frame.screen.zw;
-        float sd = textureLod(sceneDepth, suv, 0.0).r;
+        float sd = max(textureLod(sceneDepth, suv, 0.0).r, textureLod(volumeDepth, suv, 0.0).r);
         float sampleCoc = blurAt(sd);
         float w = clamp(sampleCoc - dist + 1.0, 0.0, 1.0);
         if (viewDepth(sd) > centreZ)

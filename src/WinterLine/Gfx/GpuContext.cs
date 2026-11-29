@@ -156,7 +156,15 @@ public sealed unsafe class GpuContext : IDisposable
             return;
         _disposed = true;
 
-        Device.WaitIdle();
+        try
+        {
+            Device.WaitIdle();
+        }
+        catch (Exception e)
+        {
+            // A lost device: keep tearing down so the error that caused it is the one reported.
+            Console.Error.WriteLine($"GPU teardown: {e.Message}");
+        }
         Device.DestroyFence(_fence, null);
         Device.DestroyCommandPool(_commandPool, null);
         Device.DestroyVmaAllocator(Allocator);

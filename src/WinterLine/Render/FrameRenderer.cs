@@ -10,13 +10,16 @@ namespace WinterLine.Render;
 /// <summary>Render quality presets (the sheets say which one they used).</summary>
 /// <param name="LodPixels">Meshes use their full detail (LOD0) while their bounding sphere is at least this many
 /// pixels in radius on screen.</param>
-public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels)
+/// <param name="VolumeDivisor">Explosion ray march resolution divisor (1 = every pixel).</param>
+public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels, int VolumeDivisor = 1)
 {
     public static Quality Parse(string name) => name switch
     {
-        "normal" => new Quality("normal", 2048, 12, 48, 150f),
-        "high" => new Quality("high", 4096, 16, 64, 90f),
-        _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal or high.", nameof(name)),
+        "normal" => new Quality("normal", 2048, 12, 48, 150f, 1),
+        "high" => new Quality("high", 4096, 16, 64, 90f, 1),
+        // Normal with the explosion march at half resolution (a quarter of the rays), upsampled by depth.
+        "low" => new Quality("low", 2048, 12, 48, 150f, 2),
+        _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
     };
 }
 
@@ -36,8 +39,22 @@ public interface IOpaquePass
 }
 
 /// <summary>
-/// One frame, one submit: sun shadow cascades -> depth prepass -> SSAO -> terrain -> <see cref="Opaque"/> meshes -> (volumes, particles via
-/// <see cref="AfterOpaque"/>) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
+/// Ray-marched volumes (explosions, smoke). The renderer calls <see cref="Prepare"/> on the CPU before the frame
+/// constants are uploaded (write point lights and the volume table), <see cref="RecordLighting"/> before opaque
+/// shading (light grids that sunShadow() reads), and <see cref="RecordComposite"/> after the opaque scene scope has
+/// ended (scene colour in SceneTargets.ColorReadLayout, depth readable; leave colour in that layout).
+/// </summary>
+public interface IVolumeEffect
+{
+    void Prepare(in FrameInfo frame, ref FrameConstants constants);
+    void RecordLighting(CommandBuffer commands, in FrameInfo frame);
+    void RecordComposite(CommandBuffer commands, in FrameInfo frame);
+}
+
+/// <summary>
+/// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass -> SSAO -> terrain ->
+/// <see cref="Opaque"/> meshes -> <see cref="Volumes"/> (compute, composited into the HDR colour) -> <see cref="Particles"/>
+/// (a reopened scene scope) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
 /// </summary>
 public sealed class FrameRenderer : IDisposable
 {
@@ -60,11 +77,13 @@ public sealed class FrameRenderer : IDisposable
     public List<IDepthCaster> Casters { get; } = [];
     /// <summary>Opaque passes after the terrain, in order (meshes). They draw their own depth through <see cref="Casters"/>.</summary>
     public List<IOpaquePass> Opaque { get; } = [];
+    /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
+    public IVolumeEffect? Volumes { get; set; }
     /// <summary>
-    /// Insertion point for volumes then particles: called inside the scene scope after opaque shading, with depth
-    /// attached read-only (test with GreaterOrEqual, no writes) and set 0 (FrameLighting) available.
+    /// Insertion point for particles (task 9), after the volumes: called inside a reopened scene scope (colour
+    /// loaded, depth attached read-only: test with GreaterOrEqual, no writes), set 0 (FrameLighting) available.
     /// </summary>
-    public List<Action<CommandBuffer, FrameInfo>> AfterOpaque { get; } = [];
+    public List<Action<CommandBuffer, FrameInfo>> Particles { get; } = [];
     public FrameLighting Lighting => _frame;
     public CascadeSet? LastCascades { get; private set; }
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
@@ -170,9 +189,10 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height);
+        Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height);
         foreach (var pass in Opaque)
             pass.Prepare(info);
         var settings = reset ? post with { TaaReset = true } : post;
@@ -181,11 +201,17 @@ public sealed class FrameRenderer : IDisposable
             _timer.Begin(commands);
             _shadow.Record(commands, cascades, Casters);
             _timer.Mark(commands, "shadows");
+            if (Volumes is not null)
+            {
+                Volumes.RecordLighting(commands, info);
+                _timer.Mark(commands, "volume light");
+            }
 
             Scene.BeginDepthPrepass(commands);
             foreach (var caster in Casters)
                 caster.DrawDepth(commands, jittered, DepthPassKind.Prepass);
             Scene.EndDepthPrepass(commands);
+            Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");
 
             _ssao.Record(commands, enabled: true);
@@ -196,11 +222,21 @@ public sealed class FrameRenderer : IDisposable
             _timer.Mark(commands, "terrain");
             foreach (var pass in Opaque)
                 pass.Draw(commands, info);
-            _timer.Mark(commands, "meshes");
-            foreach (var pass in AfterOpaque)
-                pass(commands, info);
             Scene.End(commands);
-            _timer.Mark(commands, "volumes+particles");
+            _timer.Mark(commands, "meshes");
+            if (Volumes is not null)
+            {
+                Volumes.RecordComposite(commands, info);
+                _timer.Mark(commands, "volumes");
+            }
+            if (Particles.Count > 0)
+            {
+                Scene.Resume(commands);
+                foreach (var pass in Particles)
+                    pass(commands, info);
+                Scene.End(commands);
+                _timer.Mark(commands, "particles");
+            }
 
             _post.Record(commands, Output, settings);
             _timer.Mark(commands, "post (TAA, DoF, bloom, grade)");

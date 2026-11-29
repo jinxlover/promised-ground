@@ -1,0 +1,89 @@
+// Shared by volume_light.comp and volume.comp (include after lighting.glsl). Set 1 is VolumePass's set.
+#ifndef VOLUME_COMMON_GLSL
+#define VOLUME_COMMON_GLSL
+
+// Mirrors VolumePass.VolumeGpu (std140).
+struct Volume
+{
+    mat4 worldToUnit;
+    vec4 frames;  // x frame A, y frame B, z blend, w fade (1 .. 0 over the last fifth of life)
+    vec4 asset;   // x asset slot, y frame count, z voxels per frame along Z, w density max
+    vec4 params;  // x temperature max (K), y age (s of sequence), z seed, w scale
+    vec4 box;     // xyz world box size (scaled), w world voxel size (m)
+    vec4 look;    // x kind (0 blast, 1 white smoke), y life share (0..1), z glow flicker, w 1/scale
+};
+
+layout(set = 1, binding = 0) uniform VolumeTable { Volume v[MAX_VOLUMES]; } vols;
+layout(set = 1, binding = 1) uniform sampler3D asset0;
+layout(set = 1, binding = 2) uniform sampler3D asset1;
+layout(set = 1, binding = 3) uniform sampler3D asset2;
+layout(set = 1, binding = 4) uniform sampler3D asset3;
+layout(set = 1, binding = 5) uniform sampler3D detailNoise;
+
+// Extinction per metre of fully dense material (density 1 = the opaque inside of a lump).
+#define VOL_EXTINCTION 7.0
+
+vec2 assetFetch(int slot, vec3 c, float lod)
+{
+    if (slot == 0) return textureLod(asset0, c, lod).rg;
+    if (slot == 1) return textureLod(asset1, c, lod).rg;
+    if (slot == 2) return textureLod(asset2, c, lod).rg;
+    return textureLod(asset3, c, lod).rg;
+}
+
+// (density in material units, temperature in K) at unit box point u, blended between the two frames, at a mip.
+vec2 volumeRaw(int i, vec3 u, float lod)
+{
+    float dimZ = vols.v[i].asset.z;
+    float frames = vols.v[i].asset.y;
+    float h = 0.5 * exp2(lod) / dimZ; // half a texel at this mip, so filtering never reaches the next frame
+    float z = clamp(u.z, h, 1.0 - h);
+    int slot = int(vols.v[i].asset.x);
+    vec2 a = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.x + z) / frames), lod);
+    vec2 b = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.y + z) / frames), lod);
+    vec2 r = mix(a, b, vols.v[i].frames.z);
+    return vec2(r.x * vols.v[i].asset.w, r.y * vols.v[i].params.x);
+}
+
+// Fades density to 0 near the box's sides and top (and a little at the ground face) so no box edge can show.
+float volumeEdgeFade(vec3 u)
+{
+    vec3 lo = smoothstep(vec3(0.0, 0.0, 0.0), vec3(0.05, 0.012, 0.05), u);
+    vec3 hi = smoothstep(vec3(0.0), vec3(0.05, 0.06, 0.05), 1.0 - u);
+    return lo.x * lo.y * lo.z * hi.x * hi.y * hi.z;
+}
+
+// Glow of a temperature: 0 below 900 K, 1 from 3100 K (VolumeAsset.Glow matches).
+float volumeGlow(float kelvin)
+{
+    // The baked fire peaks near 3100 K, so that is treated as white-hot.
+    return kelvin <= 0.0 ? 0.0 : pow(clamp((kelvin - 900.0) / 2200.0, 0.0, 1.0), 1.4);
+}
+
+// Fade-out: edges eat in and the rest thins, reaching nothing at fade 0.
+float volumeFadeDensity(float d, float fade)
+{
+    float e = 0.55 * (1.0 - fade);
+    return clamp((d - e) / max(1.0 - e, 1e-3), 0.0, 1.0) * fade;
+}
+
+// Old smoke thins (so the late cloud is never a solid rock) ; fresh hot gas is thin too.
+float volumeExtinctionScale(int i, float glow)
+{
+    float age = vols.v[i].params.y;
+    float kind = vols.v[i].look.x;
+    float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
+    return old * mix(1.0, 0.6, glow);
+}
+
+// Approximate blackbody colour (linear, max channel 1) for 1000-6500 K.
+vec3 blackbody(float kelvin)
+{
+    float t = kelvin / 100.0;
+    float r = t <= 66.0 ? 1.0 : clamp(1.293 * pow(t - 60.0, -0.1332), 0.0, 1.0);
+    float g = t <= 66.0 ? clamp(0.390 * log(t) - 0.632, 0.0, 1.0) : clamp(1.130 * pow(t - 60.0, -0.0755), 0.0, 1.0);
+    float b = t >= 66.0 ? 1.0 : (t <= 19.0 ? 0.0 : clamp(0.543 * log(t - 10.0) - 1.196, 0.0, 1.0));
+    return pow(vec3(r, g, b), vec3(2.2));
+}
+
+#endif

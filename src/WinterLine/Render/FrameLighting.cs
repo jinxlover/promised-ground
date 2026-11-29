@@ -18,6 +18,9 @@ public struct Vector4x4 { private Vector4 _e; }
 [InlineArray(FrameLighting.MaxPointLights * 2)]
 public struct PointLightArray { private Vector4 _e; }
 
+[InlineArray(FrameLighting.MaxVolumes)]
+public struct VolumeMatrixArray { private Matrix4x4 _e; }
+
 /// <summary>
 /// Per-frame constants, std140, mirrored by <c>FrameUniforms</c> in shaders/lighting.glsl (set 0, binding 0).
 /// Matrices are System.Numerics row-vector matrices uploaded as-is (GLSL computes <c>m * vec4(p, 1)</c>).
@@ -53,6 +56,10 @@ public struct FrameConstants
     public Vector4 Jitter;
     /// <summary>Per light: xyz position + w radius (m), then rgb colour * intensity + w unused.</summary>
     public PointLightArray PointLights;
+    /// <summary>x number of volume instances (light atlas slots 0..x-1), yzw unused.</summary>
+    public Vector4 VolumeInfo;
+    /// <summary>Per volume slot: world to unit box coordinates (see VolumeInstance.WorldToUnit).</summary>
+    public VolumeMatrixArray VolumeToUnit;
 }
 
 /// <summary>
@@ -62,8 +69,18 @@ public struct FrameConstants
 public sealed unsafe class FrameLighting : IDisposable
 {
     public const int MaxPointLights = 8;
+    public const int MaxVolumes = 16;
+    /// <summary>Cells of one volume's light grid (x, y, z); slot i fills atlas Z slices i*LightZ .. i*LightZ+LightZ-1.</summary>
+    public const int LightX = 48, LightY = 64, LightZ = 48;
 
     private readonly GpuContext _gpu;
+    private readonly VkSampler _volumeSampler;
+
+    /// <summary>
+    /// Per volume slot: light grid of (transmittance to the sun, sky visibility, fire glow, unused), RGBA16F, kept in
+    /// General layout. Written by the volume pass before opaque shading; sunShadow() reads it so smoke shades the ground.
+    /// </summary>
+    public GpuVolume VolumeLight { get; } = null!;
     private readonly VkBuffer _buffer;
     private readonly VmaAllocation _allocation;
     private readonly nint _mapped;
@@ -104,8 +121,26 @@ public sealed unsafe class FrameLighting : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler),
+            new Binding(VkDescriptorType.CombinedImageSampler),
         ]);
         _sets.WriteUniform(0, 0, _buffer, new ByteSize64((ulong)(long)size));
+
+        // Light atlas: cleared to "fully lit, open sky, no glow" and left in General, so passes may sample it even
+        // in frames without volumes.
+        _volumeSampler = Sync.CreateSampler(gpu, VkFilter.Linear);
+        VolumeLight = new GpuVolume(gpu, LightX, LightY, LightZ * MaxVolumes, VkFormat.R16G16B16A16SFloat,
+            VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        gpu.SubmitAndWait(commands =>
+        {
+            VolumeLight.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
+                VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+            var clear = new VkClearColorValue { Float32 = new Brutal.Numerics.float4(1f, 1f, 0f, 0f) };
+            commands.ClearColorImage(VolumeLight.Image, VkImageLayout.General, &clear, [GpuVolume.Range(0, 1)]);
+            Sync.Memory(commands, VkPipelineStageFlags.TransferBit,
+                VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+                VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+        });
+        _sets.WriteSampled(0, 4, VolumeLight.View, _volumeSampler, VkImageLayout.General);
         }
         catch
         {
@@ -135,6 +170,8 @@ public sealed unsafe class FrameLighting : IDisposable
     {
         // Safe after a failed constructor.
         _sets?.Dispose();
+        VolumeLight?.Dispose();
+        if (!_volumeSampler.IsNull()) _gpu.Device.DestroySampler(_volumeSampler, null);
         if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);
         if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);
         if (!_linearSampler.IsNull()) _gpu.Device.DestroySampler(_linearSampler, null);

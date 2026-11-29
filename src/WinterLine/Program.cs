@@ -7,7 +7,9 @@ using WinterLine.Scene;
 
 const string Usage =
     "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
-    "                  [--pan METRES [--seconds S] [--fps N]]   (pan: writes out_0000.png... while the camera pans right)";
+    "                  [--pan METRES [--seconds S] [--fps N]]   (pan: writes out_0000.png... while the camera pans right)\n" +
+    "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
+    "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)";
 
 CaptureOptions? capture;
 try
@@ -78,10 +80,26 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
     var dressing = TrenchDressing.Build(terrain, LookTestScene.Revetments.Select(n => models[n]).ToList(), models["duckboard"], LookTest.Seed);
     var wires = LookTestScene.WireModel(scene.Wires);
 
+    // Explosion volumes are read and checked before the GPU starts too (a bad .wlvol: AssetException, exit 2).
+    var volumeFolder = Path.Combine(AssetFolder.Find(), "volumes");
+    var volumeAssets = new List<(string, string, VolumeSequence)>();
+    foreach (var name in new[] { LookTestBlasts.Blast, LookTestBlasts.Smoke })
+    {
+        var path = Path.Combine(volumeFolder, name + ".wlvol");
+        volumeAssets.Add((name, path, VolumeAsset.Read(path)));
+    }
+    var blasts = capture.Blasts > 0
+        ? LookTestBlasts.Bench(terrain.Height, capture.Blasts)
+        : LookTestBlasts.Build(terrain.Height);
+
     var gpu = GpuContext.CreateHeadless();
     try
     {
         using var renderer = new FrameRenderer(gpu, capture.Width, capture.Height, terrain, quality);
+        using var volumes = new VolumePass(gpu, renderer.Lighting, renderer.Scene, volumeAssets, quality.VolumeDivisor);
+        volumeAssets.Clear(); // the voxel data now lives on the GPU
+        volumes.Instances.AddRange(blasts);
+        renderer.Volumes = volumes;
         using var meshes = new MeshPass(gpu, renderer.Lighting) { LodPixels = quality.LodPixels };
         foreach (var group in scene.Placements.GroupBy(p => p.Model))
             meshes.Draw(models[group.Key], group.Select(p => p.Transform).ToArray(), LookTestScene.FadesNearCamera(group.Key));
@@ -90,6 +108,10 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         renderer.Opaque.Add(meshes);
         renderer.Casters.Add(meshes);
         var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
+        // Explosion inspection views judge the effect itself, so depth of field is off there.
+        if (OrbitCamera.IsVolumeInspection(capture.View))
+            post = post with { DofPixels = 0f };
+        var volumeTime = capture.TimeSeconds; // the time of the last frame drawn (for the summary line)
         // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
         renderer.ResetHistory();
         var sums = new Dictionary<string, double>();
@@ -127,17 +149,26 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
                 $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
             camera.Focus = start;
         }
+        else if (capture.ClipSeconds > 0f)
+        {
+            // A clip of the explosions over time: every frame is a full still capture at its own time, so the frames
+            // (and a video joined from them) are the same every run.
+            var frames = Math.Max(1, (int)MathF.Round(capture.ClipSeconds * capture.Fps));
+            var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(capture.OutPath))!,
+                Path.GetFileNameWithoutExtension(capture.OutPath));
+            for (var f = 0; f < frames; f++)
+            {
+                volumeTime = capture.TimeSeconds + f / (float)capture.Fps;
+                Accumulate(renderer, camera, volumeTime, post);
+                PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
+                    renderer.Output.ReadRgba8());
+            }
+            Console.WriteLine(FormattableString.Invariant(
+                $"Clip: {frames} frames at {capture.Fps} fps from t = {capture.TimeSeconds} s"));
+        }
         else
         {
-            // The capture: TAA accumulates jittered frames ending at the given time (a 60 fps run-up), averaging them
-            // evenly, so a single offscreen frame is anti-aliased and the same every run.
-            renderer.ResetHistory();
-            const int accumulate = FrameRenderer.TaaJitterPhases;
-            for (var i = 0; i < accumulate; i++)
-            {
-                var time = capture.TimeSeconds - (accumulate - 1 - i) / 60f;
-                renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
-            }
+            Accumulate(renderer, camera, capture.TimeSeconds, post);
             PngWriter.Save(capture.OutPath, capture.Width, capture.Height, renderer.Output.ReadRgba8());
         }
 
@@ -147,6 +178,8 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
             $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1}); quality {quality.Name}"));
         Console.WriteLine(FormattableString.Invariant(
             $"Shadow cascades ({quality.ShadowResolution} px): texel {string.Join(" / ", Enumerable.Range(0, cascades.Radius.Length).Select(c => $"{cascades.TexelSize(c) * 100f:F1}"))} cm; depth of field {(post.DofPixels > 0 ? $"{post.DofPixels:F0} px per relative depth" : "off")}"));
+        Console.WriteLine(FormattableString.Invariant(
+            $"Volumes: {volumes.ActiveCount} of {volumes.Instances.Count} drawn at t = {volumeTime} s, {volumes.LastLights} blast lights, march 1/{volumes.Divisor} res; volume GPU memory {volumes.Bytes / 1048576.0:F0} MB (+ light grids {renderer.Lighting.VolumeLight.Bytes / 1048576.0:F0} MB; assets {string.Join(", ", volumes.Assets.Select(a => $"{a.Name} {a.Bytes / 1048576.0:F0} MB {(a.Burns ? "RG8" : "R8")}"))})"));
         Console.WriteLine(FormattableString.Invariant(
             $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {meshes.InstanceCount} instances, {meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
     }
@@ -168,6 +201,17 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
     return 0;
 }
 
+// The capture: TAA accumulates 16 jittered frames at exactly this time, averaging them evenly, so a single
+// offscreen frame is anti-aliased, the explosions are caught at one instant (not smeared over a run-up), and the
+// result is the same every run.
+static void Accumulate(FrameRenderer renderer, OrbitCamera camera, float time, PostSettings post)
+{
+    renderer.ResetHistory();
+    const int accumulate = FrameRenderer.TaaJitterPhases;
+    for (var i = 0; i < accumulate; i++)
+        renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
+}
+
 namespace WinterLine
 {
     public static class LookTest
@@ -178,8 +222,11 @@ namespace WinterLine
 
     /// <summary>What one offscreen capture should render. With <see cref="PanMetres"/> above 0 it renders a
     /// panning sequence of <see cref="Seconds"/> at <see cref="Fps"/> instead of one frame.</summary>
+    /// <para>With <see cref="ClipSeconds"/> above 0 it renders that many seconds at <see cref="Fps"/> from
+    /// <see cref="TimeSeconds"/>, each frame a full 16-frame capture (repeatable). <see cref="Blasts"/> above 0 replaces
+    /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
-        float PanMetres = 0f, float Seconds = 5f, int Fps = 30);
+        float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0);
 
     public static class Cli
     {
@@ -213,10 +260,14 @@ namespace WinterLine
                     case "--pan": options = options with { PanMetres = NonNegative(flag, value) }; break;
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
+                    case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
+                    case "--blasts": options = options with { Blasts = WholePositive(flag, value, 16) }; break;
                     default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
 
+            if (options.ClipSeconds > 0f && options.PanMetres > 0f)
+                throw new ArgumentException("--clip and --pan cannot be used together.");
             return outPath is null
                 ? throw new ArgumentException("These options only work with --capture <out.png>.")
                 : options with { OutPath = outPath };

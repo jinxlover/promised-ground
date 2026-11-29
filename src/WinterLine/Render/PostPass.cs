@@ -82,12 +82,13 @@ public sealed unsafe class PostPass : IDisposable
         [
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
+            new Binding(VkDescriptorType.CombinedImageSampler), // volume depth
         ], 2);
         // Depth of field: set i reads history[i].
         _dofSets = new DescriptorSets(gpu,
         [
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
-            new Binding(VkDescriptorType.StorageImage),
+            new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.CombinedImageSampler), // volume depth
         ], 2);
         for (var i = 0; i < 2; i++)
         {
@@ -95,9 +96,11 @@ public sealed unsafe class PostPass : IDisposable
             _taaSets.WriteSampled(i, 1, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
             _taaSets.WriteSampled(i, 2, _history[1 - i].View, _linear, general);
             _taaSets.WriteStorage(i, 3, _history[i].View);
+            _taaSets.WriteSampled(i, 4, scene.VolumeDepth.View, _nearest, general);
             _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
             _dofSets.WriteSampled(i, 1, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
             _dofSets.WriteStorage(i, 2, _dof.View);
+            _dofSets.WriteSampled(i, 3, scene.VolumeDepth.View, _nearest, general);
         }
 
         // Bloom: sets 0..2 = first downsample from history[0], history[1], dof; then one per further step.

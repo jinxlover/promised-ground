@@ -1,0 +1,65 @@
+#version 450
+
+// Puts the marched volumes over the HDR scene: colour = scene * transmittance + light. At a march divisor above 1
+// the march image is upsampled with weights that prefer samples whose scene depth matches this pixel's, so smoke
+// does not bleed over the edges of nearer objects.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 7) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 8, rgba16f) uniform readonly image2D marchColour;
+layout(set = 1, binding = 9, rg32f) uniform readonly image2D marchDepth; // x scene depth, y volume depth
+layout(set = 1, binding = 10, rgba16f) uniform image2D sceneColour;
+layout(set = 1, binding = 11, r32f) uniform writeonly image2D volumeDepthOut;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x divisor
+} pc;
+
+float linearDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+        return;
+    int divisor = int(pc.params.x);
+    vec4 v;
+    float vd;
+    if (divisor <= 1)
+    {
+        v = imageLoad(marchColour, px);
+        vd = imageLoad(marchDepth, px).y;
+    }
+    else
+    {
+        ivec2 size = imageSize(marchColour);
+        float z = linearDepth(texelFetch(sceneDepth, px, 0).r);
+        vec2 pos = (vec2(px) + 0.5) / float(divisor) - 0.5;
+        ivec2 base = ivec2(floor(pos));
+        vec2 f = pos - vec2(base);
+        vec4 sum = vec4(0.0);
+        float wsum = 0.0;
+        vd = 0.0;
+        for (int j = 0; j <= 1; j++)
+        for (int i = 0; i <= 1; i++)
+        {
+            ivec2 q = clamp(base + ivec2(i, j), ivec2(0), size - 1);
+            float bw = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+            vec2 dq = imageLoad(marchDepth, q).xy;
+            float zq = linearDepth(dq.x);
+            vd = max(vd, dq.y);
+            float w = (bw + 1e-3) / (1e-3 + abs(z - zq) / max(z, 1e-3) * 40.0);
+            sum += imageLoad(marchColour, q) * w;
+            wsum += w;
+        }
+        v = sum / max(wsum, 1e-6);
+    }
+    imageStore(volumeDepthOut, px, vec4(vd));
+    if (any(isnan(v)) || any(isinf(v)))
+        return;
+    vec4 c = imageLoad(sceneColour, px);
+    imageStore(sceneColour, px, vec4(c.rgb * clamp(v.a, 0.0, 1.0) + max(v.rgb, vec3(0.0)), c.a));
+}

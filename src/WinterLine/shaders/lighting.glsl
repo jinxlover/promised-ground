@@ -14,6 +14,11 @@
 // A cascade is used only where max(|x|, |y|) is below this; ShadowCascades.UsableEdge must match (tested).
 #define CASCADE_USABLE_EDGE 0.96
 #define MAX_POINT_LIGHTS 8
+// FrameLighting.MaxVolumes and LightX/Y/Z must match (tested).
+#define MAX_VOLUMES 16
+#define LIGHT_X 48
+#define LIGHT_Y 64
+#define LIGHT_Z 48
 #define PI 3.14159265
 
 layout(set = 0, binding = 0) uniform FrameUniforms
@@ -33,11 +38,54 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 screen;              // w, h, 1/w, 1/h
     vec4 jitter;              // xy jitter (px), z frame index, w point light count
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
+    vec4 volumeInfo;          // x volume count
+    mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
 layout(set = 0, binding = 2) uniform sampler2DArray shadowMapRaw;
 layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
+// Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow (FrameLighting.VolumeLight).
+layout(set = 0, binding = 4) uniform sampler3D volumeLight;
+
+// Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).
+vec3 volumeLightCoord(vec3 u, int i)
+{
+    vec3 half_ = 0.5 / vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
+    vec3 c = clamp(u, half_, 1.0 - half_);
+    return vec3(c.x, c.y, (float(i) + c.z) / float(MAX_VOLUMES));
+}
+
+// Unit-space ray/box [0,1]^3 interval (tNear, tFar); empty when tNear > tFar.
+vec2 unitBoxInterval(vec3 o, vec3 d)
+{
+    vec3 inv = 1.0 / d;
+    vec3 t0 = (vec3(0.0) - o) * inv;
+    vec3 t1 = (vec3(1.0) - o) * inv;
+    vec3 lo = min(t0, t1), hi = max(t0, t1);
+    return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// How much sunlight reaches p through the explosion volumes (1 = none in the way). A point inside a box reads the
+// grid there; a point outside reads it where the ray toward the sun enters the box (the grid holds the
+// transmittance from each cell out to the sun).
+float volumeSunTransmittance(vec3 p)
+{
+    float t = 1.0;
+    int n = int(frame.volumeInfo.x);
+    for (int i = 0; i < n && i < MAX_VOLUMES; i++)
+    {
+        vec3 u = (frame.volumeToUnit[i] * vec4(p, 1.0)).xyz;
+        vec3 d = mat3(frame.volumeToUnit[i]) * frame.sunDirection.xyz;
+        d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+        vec2 span = unitBoxInterval(u, d);
+        if (span.y < max(span.x, 0.0))
+            continue;
+        vec3 q = u + d * max(span.x, 0.0);
+        t *= textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+    }
+    return t;
+}
 
 struct Surface
 {
@@ -108,9 +156,9 @@ float cascadeShadow(int c, vec3 p, float noise)
     return lit / 20.0;
 }
 
-// Sun visibility at p. The first cascade whose square holds p is used; near its edge the next cascade is picked
-// with a dithered chance so the change of resolution never shows as a line.
-float sunShadow(vec3 p, vec3 geometricNormal, float noise)
+// Sun visibility at p from the shadow cascades only. The first cascade whose square holds p is used; near its edge
+// the next cascade is picked with a dithered chance so the change of resolution never shows as a line.
+float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
 {
     vec3 l = frame.sunDirection.xyz;
     for (int c = 0; c < CASCADE_COUNT; c++)
@@ -135,6 +183,12 @@ float sunShadow(vec3 p, vec3 geometricNormal, float noise)
         }
     }
     return 1.0;
+}
+
+// Sun visibility at p: shadow cascades times the light let through by explosion and smoke volumes.
+float sunShadow(vec3 p, vec3 geometricNormal, float noise)
+{
+    return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p);
 }
 
 // GGX / Smith / Schlick, in the renderer's convention where diffuse is albedo * E * cos (no 1/pi).

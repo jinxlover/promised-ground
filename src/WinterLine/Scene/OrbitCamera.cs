@@ -147,8 +147,25 @@ public sealed class OrbitCamera
         "treeline" => new OrbitCamera { Focus = new Vector3(22f, 0f, 2f), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = MinViewWidth },
         // Inspection view (closer than a player can zoom) for judging the soldiers and the tank up close.
         "soldier" => new OrbitCamera { MinWidth = 4f, Focus = new Vector3(-16.6f, 0f, -18.5f), YawDeg = 0f, PitchDeg = 42f, ViewWidthMetres = 6.6f },
-        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium, extreme, treeline or soldier.", nameof(view)),
+        // Explosion checks (Review focus 2): a close-up of the hero blast, the camera inside its cloud, looking along a
+        // side face of its box (edge-on), and steeply from above.
+        "blast" => new OrbitCamera { Focus = Hero(3.5f), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 24f },
+        "near" => new OrbitCamera { Focus = Hero(3f), YawDeg = 0f, PitchDeg = 34f, ViewWidthMetres = MinViewWidth },
+        "inside" => new OrbitCamera { MinWidth = 3f, Focus = Hero(4.5f), YawDeg = 20f, PitchDeg = 30f, ViewWidthMetres = 3.5f },
+        "edge" => new OrbitCamera
+        {
+            Focus = LookTestBlasts.HeroSide(9f, 3f), YawDeg = LookTestBlasts.HeroYaw * 180f / MathF.PI, PitchDeg = MinPitch,
+            ViewWidthMetres = 16f,
+        },
+        "above" => new OrbitCamera { Focus = Hero(2f), YawDeg = 30f, PitchDeg = MaxPitch, ViewWidthMetres = 26f },
+        _ => throw new ArgumentException(
+            $"Unknown view '{view}'. Use wide, medium, extreme, treeline, soldier, blast, near, inside, edge or above.", nameof(view)),
     };
+
+    /// <summary>The explosion check views (captures turn depth of field off there).</summary>
+    public static bool IsVolumeInspection(string view) => view is "blast" or "near" or "inside" or "edge" or "above";
+
+    private static Vector3 Hero(float height) => new(LookTestBlasts.HeroXZ.X, height, LookTestBlasts.HeroXZ.Y);
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;
 }

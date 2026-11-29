@@ -51,6 +51,29 @@ public sealed unsafe class SceneTargets : IDisposable
             VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.SampledBit);
         ColorView = CreateView(Color, ColorFormat, ColorRange);
         DepthView = CreateView(Depth, DepthFormat, DepthRange);
+        VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32SFloat,
+            VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+    }
+
+    /// <summary>
+    /// Reversed-Z depth where the explosion volumes become mostly opaque (0 = no volume), General layout. TAA and depth
+    /// of field use max(scene depth, this) so smoke is reprojected and focused like a surface.
+    /// </summary>
+    public GpuImage VolumeDepth { get; }
+
+    /// <summary>Clears <see cref="VolumeDepth"/> to 0 (each frame, before the volumes write it).</summary>
+    public void ClearVolumeDepth(CommandBuffer commands)
+    {
+        if (VolumeDepth.Layout != VkImageLayout.General)
+            VolumeDepth.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+        else
+            Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit, VkAccessFlags.TransferWriteBit);
+        var clear = new VkClearColorValue { Float32 = new float4(0f, 0f, 0f, 0f) };
+        commands.ClearColorImage(VolumeDepth.Image, VkImageLayout.General, &clear, [VolumeDepth.FullRange]);
+        Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit,
+            VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
     }
 
     /// <summary>Clears depth and opens a depth-only scope (viewport and scissor set) for the prepass.</summary>
@@ -144,6 +167,53 @@ public sealed unsafe class SceneTargets : IDisposable
             VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
     }
 
+    /// <summary>After <see cref="End"/>: colour goes to General so compute passes (volumes) can read and write it.</summary>
+    public void ColorToGeneral(CommandBuffer commands) =>
+        Barrier(commands, Color, ColorRange, ColorReadLayout, VkImageLayout.General,
+            VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
+            VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+
+    /// <summary>Back from General (after compute writes) to <see cref="ColorReadLayout"/>, as <see cref="End"/> leaves it.</summary>
+    public void ColorFromGeneral(CommandBuffer commands) =>
+        Barrier(commands, Color, ColorRange, VkImageLayout.General, ColorReadLayout,
+            VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+            VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit);
+
+    /// <summary>
+    /// Reopens the shading scope after <see cref="End"/> without clearing (particles after volumes): colour loaded,
+    /// depth attached read-only. Close it with <see cref="End"/>.
+    /// </summary>
+    public void Resume(CommandBuffer commands)
+    {
+        Barrier(commands, Color, ColorRange, ColorReadLayout, VkImageLayout.ColorAttachmentOptimal,
+            VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ColorAttachmentOutputBit,
+            VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit,
+            VkAccessFlags.ColorAttachmentWriteBit | VkAccessFlags.ColorAttachmentReadBit);
+        var colorAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = ColorView,
+            ImageLayout = VkImageLayout.ColorAttachmentOptimal,
+            LoadOp = VkAttachmentLoadOp.Load,
+            StoreOp = VkAttachmentStoreOp.Store,
+        };
+        var depthAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = DepthView,
+            ImageLayout = DepthReadLayout,
+            LoadOp = VkAttachmentLoadOp.Load,
+            StoreOp = VkAttachmentStoreOp.None,
+        };
+        commands.BeginRendering(new VkRenderingInfo
+        {
+            RenderArea = new VkRect2D(Extent),
+            LayerCount = 1,
+            ColorAttachmentCount = 1,
+            ColorAttachments = &colorAttachment,
+            DepthAttachment = &depthAttachment,
+        });
+        SetViewport(commands);
+    }
+
     private void SetViewport(CommandBuffer commands)
     {
         commands.SetViewport(0, [new VkViewport { Width = Width, Height = Height, MinDepth = 0f, MaxDepth = 1f }]);
@@ -202,6 +272,7 @@ public sealed unsafe class SceneTargets : IDisposable
 
     public void Dispose()
     {
+        VolumeDepth?.Dispose();
         _gpu.Device.DestroyImageView(ColorView, null);
         _gpu.Device.DestroyImageView(DepthView, null);
         _gpu.Allocator.DestroyImage(Color, _colorAllocation);

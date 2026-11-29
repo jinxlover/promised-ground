@@ -1,0 +1,346 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Brutal.VulkanApi.Vma;
+using WinterLine.Assets;
+using WinterLine.Gfx;
+using WinterLine.Scene;
+
+namespace WinterLine.Render;
+
+[InlineArray(FrameLighting.MaxVolumes)]
+public struct VolumeGpuArray { private VolumePass.VolumeGpu _e; }
+
+/// <summary>
+/// Explosions and smoke: <see cref="Instances"/> of resident <see cref="VolumeAsset"/>s, ray-marched each frame.
+/// Per frame: <see cref="Prepare"/> picks frames (VolumeInstance.TryFrame), fills the volume table, the frame's
+/// volume matrices and the blast point lights; <see cref="RecordLighting"/> builds each active volume's light grid
+/// (volume_light.comp); <see cref="RecordComposite"/> marches (volume.comp) and composites over the HDR scene
+/// (volume_composite.comp), before particles and TAA.
+/// </summary>
+public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
+{
+    public const int MaxAssets = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct VolumeGpu
+    {
+        public Matrix4x4 WorldToUnit;
+        public Vector4 Frames;
+        public Vector4 Asset;
+        public Vector4 Params;
+        public Vector4 Box;
+        public Vector4 Look;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Push { public Vector4 Params; }
+
+    private readonly GpuContext _gpu;
+    private readonly FrameLighting _frame;
+    private readonly SceneTargets _scene;
+    private readonly List<VolumeAsset> _assets = [];
+    private readonly Dictionary<string, int> _assetSlots = [];
+    private readonly GpuVolume _noise = null!;
+    private readonly GpuImage _marchColour = null!, _marchDepth = null!;
+    private readonly VkSampler _assetSampler, _noiseSampler, _depthSampler;
+    private readonly VkBuffer _table;
+    private readonly VmaAllocation _tableAllocation;
+    private readonly nint _tableMapped;
+    private readonly DescriptorSets _sets = null!;
+    private readonly VkPipelineLayout _layout;
+    private readonly VkPipeline _light, _march, _composite;
+    private int _active;
+
+    /// <summary>March resolution divisor: 1 = every pixel, 2 = a quarter of the pixels, upsampled by depth.</summary>
+    public int Divisor { get; }
+    /// <summary>Ray step multiplier (1 = 11 cm near the camera).</summary>
+    public float StepScale { get; set; } = 1f;
+    public List<VolumeInstance> Instances { get; } = [];
+    public IReadOnlyList<VolumeAsset> Assets => _assets;
+    /// <summary>Volumes drawn in the last prepared frame.</summary>
+    public int ActiveCount => _active;
+    /// <summary>GPU memory held by the volume pass (assets, noise, march images, table), in bytes.</summary>
+    public long Bytes { get; }
+
+    /// <param name="assets">Up to <see cref="MaxAssets"/> sequences already read and checked (VolumeAsset.Read).</param>
+    public VolumePass(GpuContext gpu, FrameLighting frame, SceneTargets scene,
+        IReadOnlyList<(string Name, string Path, VolumeSequence Sequence)> assets, int divisor = 1)
+    {
+        if (assets.Count is < 1 or > MaxAssets)
+            throw new ArgumentException($"The volume pass takes 1 to {MaxAssets} assets, not {assets.Count}.", nameof(assets));
+        _gpu = gpu;
+        _frame = frame;
+        _scene = scene;
+        Divisor = Math.Clamp(divisor, 1, 4);
+        var device = gpu.Device;
+        try
+        {
+            foreach (var (name, path, seq) in assets)
+            {
+                _assetSlots[name] = _assets.Count;
+                _assets.Add(new VolumeAsset(gpu, name, path, seq));
+            }
+
+            _noise = new GpuVolume(gpu, VolumeNoise.Size, VolumeNoise.Size, VolumeNoise.Size, VkFormat.R8G8B8A8UNorm,
+                VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+            UploadNoise(VolumeNoise.Generate());
+
+            int mw = (scene.Width + Divisor - 1) / Divisor, mh = (scene.Height + Divisor - 1) / Divisor;
+            var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
+            _marchColour = new GpuImage(gpu, mw, mh, VkFormat.R16G16B16A16SFloat, usage);
+            _marchDepth = new GpuImage(gpu, mw, mh, VkFormat.R32G32SFloat, usage);
+            gpu.SubmitAndWait(c =>
+            {
+                foreach (var image in new[] { _marchColour, _marchDepth })
+                    image.Transition(c, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
+                        VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderWriteBit);
+            });
+
+            _assetSampler = device.CreateSampler(new VkSamplerCreateInfo
+            {
+                MagFilter = VkFilter.Linear, MinFilter = VkFilter.Linear, MipmapMode = VkSamplerMipmapMode.Linear,
+                AddressModeU = VkSamplerAddressMode.ClampToEdge, AddressModeV = VkSamplerAddressMode.ClampToEdge,
+                AddressModeW = VkSamplerAddressMode.ClampToEdge, MaxLod = VolumeAsset.MipCount - 1,
+            }, null);
+            _noiseSampler = device.CreateSampler(new VkSamplerCreateInfo
+            {
+                MagFilter = VkFilter.Linear, MinFilter = VkFilter.Linear, MipmapMode = VkSamplerMipmapMode.Nearest,
+                AddressModeU = VkSamplerAddressMode.Repeat, AddressModeV = VkSamplerAddressMode.Repeat,
+                AddressModeW = VkSamplerAddressMode.Repeat, MaxLod = 0f,
+            }, null);
+            _depthSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
+
+            var tableSize = ByteSize.Of<VolumeGpuArray>();
+            var result = gpu.Allocator.CreateBuffer(
+                new VkBufferCreateInfo { Size = tableSize, Usage = VkBufferUsageFlags.UniformBufferBit },
+                new VmaAllocationCreateInfo
+                {
+                    Usage = VmaMemoryUsage.Auto,
+                    Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+                },
+                out var table, out var tableAllocation, out var tableInfo);
+            if (result != VkResult.Success)
+                throw new InvalidOperationException($"Could not create the volume table buffer: {result}");
+            _table = table;
+            _tableAllocation = tableAllocation;
+            _tableMapped = (nint)tableInfo.PMappedData;
+
+            _sets = new DescriptorSets(gpu,
+            [
+                new Binding(VkDescriptorType.UniformBuffer),
+                new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+                new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+                new Binding(VkDescriptorType.CombinedImageSampler),
+                new Binding(VkDescriptorType.StorageImage),
+                new Binding(VkDescriptorType.CombinedImageSampler),
+                new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
+                new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
+            ]);
+            _sets.WriteUniform(0, 0, _table, new ByteSize64((ulong)(long)tableSize));
+            for (var s = 0; s < MaxAssets; s++)
+                _sets.WriteSampled(0, 1 + s, _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
+                    VkImageLayout.ShaderReadOnlyOptimal);
+            _sets.WriteSampled(0, 5, _noise.View, _noiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
+            _sets.WriteStorage(0, 6, frame.VolumeLight.View);
+            _sets.WriteSampled(0, 7, scene.DepthView, _depthSampler, SceneTargets.DepthReadLayout);
+            _sets.WriteStorage(0, 8, _marchColour.View);
+            _sets.WriteStorage(0, 9, _marchDepth.View);
+            _sets.WriteStorage(0, 10, scene.ColorView);
+            _sets.WriteStorage(0, 11, scene.VolumeDepth.View);
+
+            var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
+            _layout = device.CreatePipelineLayout([frame.Layout, _sets.Layout], [push], null);
+            _light = Pipelines.CreateCompute(gpu, _layout, "volume_light.comp");
+            _march = Pipelines.CreateCompute(gpu, _layout, "volume.comp");
+            _composite = Pipelines.CreateCompute(gpu, _layout, "volume_composite.comp");
+
+            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 8) + (long)tableSize.Value;
+        }
+        catch
+        {
+            Dispose(); // a missing shader or a bad asset: free what was made
+            throw;
+        }
+    }
+
+    public VolumeAsset AssetFor(VolumeInstance instance) =>
+        _assetSlots.TryGetValue(instance.Asset, out var slot)
+            ? _assets[slot]
+            : throw new ArgumentException($"No volume asset named '{instance.Asset}' is loaded.", nameof(instance));
+
+    private void UploadNoise(byte[] data)
+    {
+        var size = (ByteSize)data.Length;
+        var result = _gpu.Allocator.CreateBuffer(
+            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferSrcBit },
+            new VmaAllocationCreateInfo
+            {
+                Usage = VmaMemoryUsage.Auto,
+                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+            },
+            out var staging, out var stagingAllocation, out var info);
+        if (result != VkResult.Success)
+            throw new InvalidOperationException($"Could not create the noise staging buffer: {result}");
+        try
+        {
+            data.CopyTo(new Span<byte>((void*)info.PMappedData, data.Length));
+            _gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, size);
+            _gpu.SubmitAndWait(c =>
+            {
+                _noise.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.TopOfPipeBit,
+                    VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+                c.CopyBufferToImage(staging, _noise.Image, VkImageLayout.TransferDstOptimal,
+                [
+                    new VkBufferImageCopy
+                    {
+                        ImageSubresource = GpuVolume.Range(0, 1).ToLayers(),
+                        ImageExtent = new VkExtent3D { Width = _noise.Width, Height = _noise.Height, Depth = _noise.Depth },
+                    },
+                ]);
+                _noise.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit,
+                    VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
+            });
+        }
+        finally
+        {
+            _gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
+        }
+    }
+
+    /// <summary>Brightness of a blast's fire light over its life, 0..1 of the asset's brightest frame, with flicker.</summary>
+    public static float Flicker(float time, int seed)
+    {
+        var s = seed * 1.618f;
+        var f = 0.55f * MathF.Sin(time * 23.0f + s) + 0.3f * MathF.Sin(time * 41.7f + 2.1f * s) + 0.15f * MathF.Sin(time * 67.3f + 0.7f * s);
+        return 0.86f + 0.14f * f;
+    }
+
+    public void Prepare(in FrameInfo frame, ref FrameConstants constants)
+    {
+        var table = new VolumeGpuArray();
+        var lights = new List<(float Power, Vector3 Position, float Radius, Vector3 Colour)>();
+        _active = 0;
+        foreach (var instance in Instances)
+        {
+            if (_active >= FrameLighting.MaxVolumes)
+                break;
+            var asset = AssetFor(instance);
+            if (!instance.TryFrame(frame.Time, asset.FrameCount, asset.Fps, out var a, out var b, out var blend, out var fade))
+                continue;
+            var toUnit = instance.WorldToUnit(asset.BoxMetres);
+            var age = instance.Age(frame.Time, asset.Life);
+            var flicker = Flicker(frame.Time, instance.Seed);
+            table[_active] = new VolumeGpu
+            {
+                WorldToUnit = toUnit,
+                Frames = new Vector4(a, b, blend, fade),
+                Asset = new Vector4(_assetSlots[instance.Asset], asset.FrameCount, asset.DimZ, asset.DensityMax),
+                Params = new Vector4(asset.TemperatureMax, age, instance.Seed, instance.Scale),
+                Box = new Vector4(asset.BoxMetres * instance.Scale, asset.VoxelMetres * instance.Scale),
+                Look = new Vector4(asset.Burns ? 0f : 1f, age / asset.Life, flicker, 1f / instance.Scale),
+            };
+            constants.VolumeToUnit[_active] = toUnit;
+            _active++;
+
+            if (asset.Burns)
+            {
+                var peak = asset.Emission.Max();
+                var e = (asset.Emission[a] * (1f - blend) + asset.Emission[b] * blend) / MathF.Max(peak, 1e-6f);
+                if (e > 0.003f)
+                {
+                    Matrix4x4.Invert(toUnit, out var toWorld);
+                    var centre = Vector3.Lerp(asset.HotCentre[a], asset.HotCentre[b], blend);
+                    var position = Vector3.Transform(centre, toWorld) + new Vector3(0f, 0.5f * instance.Scale, 0f);
+                    var power = MathF.Pow(e, 0.6f) * fade * flicker;
+                    var colour = Vector3.Lerp(new Vector3(1f, 0.42f, 0.13f), new Vector3(1f, 0.72f, 0.42f), MathF.Min(e * 1.3f, 1f));
+                    var s2 = instance.Scale * instance.Scale;
+                    lights.Add((power, position, 34f * instance.Scale, colour * (340f * s2 * power)));
+                }
+            }
+        }
+        constants.VolumeInfo = new Vector4(_active, 0f, 0f, 0f);
+
+        // The brightest blasts get the point lights the frame has room for (shade() sums them).
+        var existing = (int)constants.Jitter.W;
+        var slot = existing;
+        foreach (var light in lights.OrderByDescending(l => l.Power))
+        {
+            if (slot >= FrameLighting.MaxPointLights)
+                break;
+            constants.PointLights[slot * 2] = new Vector4(light.Position, light.Radius);
+            constants.PointLights[slot * 2 + 1] = new Vector4(light.Colour, 0f);
+            slot++;
+        }
+        constants.Jitter.W = slot;
+        LastLights = slot - existing;
+
+        Unsafe.Write((void*)_tableMapped, table);
+        var flushed = _gpu.Allocator.FlushAllocation(_tableAllocation, ByteSize.Zero, ByteSize.Of<VolumeGpuArray>());
+        if (flushed != VkResult.Success)
+            throw new InvalidOperationException($"Could not flush the volume table: {flushed}");
+    }
+
+    /// <summary>Point lights the last <see cref="Prepare"/> added.</summary>
+    public int LastLights { get; private set; }
+
+    public void RecordLighting(CommandBuffer commands, in FrameInfo frame)
+    {
+        if (_active == 0)
+            return;
+        // Last frame's reads of the light grid (shading, march) finish before it is rewritten.
+        Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+            VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _light);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
+        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new Push { Params = new Vector4(_active, 0f, 0f, 0f) });
+        commands.Dispatch(FrameLighting.LightX / 4, FrameLighting.LightY / 4, FrameLighting.LightZ * _active / 4);
+        Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit,
+            VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.VertexShaderBit,
+            VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit);
+    }
+
+    public void RecordComposite(CommandBuffer commands, in FrameInfo frame)
+    {
+        if (_active == 0)
+            return;
+        // Last frame's composite read of the march images finishes before this frame's march writes them.
+        Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
+            VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _march);
+        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+            new Push { Params = new Vector4(Divisor, _active, StepScale, 0f) });
+        commands.Dispatch((_marchColour.Width + 7) / 8, (_marchColour.Height + 7) / 8, 1);
+        Sync.ComputeToRead(commands);
+
+        _scene.ColorToGeneral(commands);
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _composite);
+        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+            new Push { Params = new Vector4(Divisor, _active, StepScale, 0f) });
+        commands.Dispatch((_scene.Width + 7) / 8, (_scene.Height + 7) / 8, 1);
+        _scene.ColorFromGeneral(commands);
+    }
+
+    public void Dispose()
+    {
+        // Safe after a failed constructor: only what exists is destroyed.
+        var device = _gpu.Device;
+        foreach (var p in new[] { _light, _march, _composite })
+            if (!p.IsNull()) device.DestroyPipeline(p, null);
+        if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
+        _sets?.Dispose();
+        if (!_table.IsNull()) _gpu.Allocator.DestroyBuffer(_table, _tableAllocation);
+        foreach (var s in new[] { _assetSampler, _noiseSampler, _depthSampler })
+            if (!s.IsNull()) device.DestroySampler(s, null);
+        _marchColour?.Dispose();
+        _marchDepth?.Dispose();
+        _noise?.Dispose();
+        foreach (var a in _assets)
+            a.Dispose();
+        _assets.Clear();
+    }
+}
