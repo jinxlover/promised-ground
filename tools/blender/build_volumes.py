@@ -56,7 +56,8 @@ def run_limited(args, timeout_s, mem_gb, log_path):
         raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
     t = time.time()
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
-        p = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL)
+        # cwd on E: because Mantaflow writes waveletNoiseTile.bin into the working directory
+        p = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL, cwd=VOLUMES)
         h = k32.OpenProcess(0x1F0FFF, False, p.pid)
         k32.AssignProcessToJobObject(job, h)
         k32.CloseHandle(h)
