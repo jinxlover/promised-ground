@@ -34,6 +34,8 @@ public static class ShadowCascades
     public const float SplitLambda = 0.6f;
     /// <summary>Radii are rounded up to this step so float noise in the camera never changes the texel size.</summary>
     public const float RadiusStep = 0.125f;
+    /// <summary>lighting.glsl uses a cascade only where max(|x|, |y|) is below this (CASCADE_USABLE_EDGE).</summary>
+    public const float UsableEdge = 0.96f;
 
     public static Matrix4x4[] Fit(OrbitCamera cam, float aspect, SunLight sun, int count) =>
         FitDetailed(cam, aspect, sun, count, Resolution).ViewProj;
@@ -84,6 +86,8 @@ public static class ShadowCascades
             // Smallest sphere round the slice: its centre is on the view axis.
             var z = MathF.Min((a + b) * (1f + k) / 2f, b);
             var radius = MathF.Sqrt(MathF.Max((z - a) * (z - a) + k * a * a, (b - z) * (b - z) + k * b * b));
+            // Grow so the slice sits inside the part the shader uses (UsableEdge), with room for its normal offset.
+            radius /= UsableEdge - 4f * 2f / resolution;
             radius = MathF.Ceiling(radius / RadiusStep) * RadiusStep;
 
             var centre = Vector3.Transform(eye + forward * z, lightView);

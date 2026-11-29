@@ -70,7 +70,7 @@ public sealed unsafe class FrameLighting : IDisposable
     private readonly VkSampler _compareSampler;
     private readonly VkSampler _rawSampler;
     private readonly VkSampler _linearSampler;
-    private readonly DescriptorSets _sets;
+    private readonly DescriptorSets _sets = null!;
 
     public VkDescriptorSetLayout Layout => _sets.Layout;
     public VkDescriptorSet Set => _sets[0];
@@ -93,6 +93,8 @@ public sealed unsafe class FrameLighting : IDisposable
         _allocation = allocation;
         _mapped = (nint)info.PMappedData;
 
+        try
+        {
         _compareSampler = Sync.CreateSampler(gpu, VkFilter.Linear, compare: true);
         _rawSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _linearSampler = Sync.CreateSampler(gpu, VkFilter.Linear);
@@ -104,6 +106,12 @@ public sealed unsafe class FrameLighting : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler),
         ]);
         _sets.WriteUniform(0, 0, _buffer, new ByteSize64((ulong)(long)size));
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>Points the set at the shadow cascades (read-only depth) and the AO image (General layout).</summary>
@@ -125,10 +133,11 @@ public sealed unsafe class FrameLighting : IDisposable
 
     public void Dispose()
     {
-        _sets.Dispose();
-        _gpu.Device.DestroySampler(_compareSampler, null);
-        _gpu.Device.DestroySampler(_rawSampler, null);
-        _gpu.Device.DestroySampler(_linearSampler, null);
+        // Safe after a failed constructor.
+        _sets?.Dispose();
+        if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);
+        if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);
+        if (!_linearSampler.IsNull()) _gpu.Device.DestroySampler(_linearSampler, null);
         _gpu.Allocator.DestroyBuffer(_buffer, _allocation);
     }
 }

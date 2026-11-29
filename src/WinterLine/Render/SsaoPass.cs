@@ -17,13 +17,13 @@ public sealed unsafe class SsaoPass : IDisposable
     private struct Push { public Vector4 Params; }
 
     private readonly GpuContext _gpu;
-    private readonly GpuImage _raw;
+    private readonly GpuImage _raw = null!;
     private readonly VkSampler _depthSampler;
-    private readonly DescriptorSets _sets;
+    private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _pipeline;
 
-    public GpuImage Output { get; }
+    public GpuImage Output { get; } = null!;
     public float RadiusMetres { get; set; } = 0.55f;
     public float Power { get; set; } = 1.0f;
     public int Samples { get; set; } = 12;
@@ -31,6 +31,9 @@ public sealed unsafe class SsaoPass : IDisposable
     public SsaoPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
         _gpu = gpu;
+        _frameSet = frame.Set;
+        try
+        {
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
         _raw = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
         Output = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
@@ -48,7 +51,12 @@ public sealed unsafe class SsaoPass : IDisposable
             [new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }],
             null);
         _pipeline = Pipelines.CreateCompute(gpu, _layout, "ssao.comp");
-        _frameSet = frame.Set;
+        }
+        catch
+        {
+            Dispose(); // a missing shader: free what was made
+            throw;
+        }
     }
 
     private readonly VkDescriptorSet _frameSet;
@@ -87,13 +95,14 @@ public sealed unsafe class SsaoPass : IDisposable
         Sync.ComputeToRead(commands);
     }
 
+    /// <summary>Safe after a failed constructor.</summary>
     public void Dispose()
     {
-        _gpu.Device.DestroyPipeline(_pipeline, null);
-        _gpu.Device.DestroyPipelineLayout(_layout, null);
-        _sets.Dispose();
-        _gpu.Device.DestroySampler(_depthSampler, null);
-        _raw.Dispose();
-        Output.Dispose();
+        if (!_pipeline.IsNull()) _gpu.Device.DestroyPipeline(_pipeline, null);
+        if (!_layout.IsNull()) _gpu.Device.DestroyPipelineLayout(_layout, null);
+        _sets?.Dispose();
+        if (!_depthSampler.IsNull()) _gpu.Device.DestroySampler(_depthSampler, null);
+        _raw?.Dispose();
+        Output?.Dispose();
     }
 }

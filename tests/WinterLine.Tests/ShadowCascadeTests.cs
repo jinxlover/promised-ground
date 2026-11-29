@@ -30,6 +30,10 @@ public class ShadowCascadeTests
         return new Vector3(c.X, c.Y, c.Z) / c.W;
     }
 
+    // What lighting.glsl can actually use: a cascade counts only where max(|x|, |y|) < UsableEdge, and the lookup
+    // is first lifted by the normal offset (1.5 texels along the normal + 0.5 toward the sun = at most 2 texels).
+    private static readonly float ShaderMargin = 1f - ShadowCascades.UsableEdge + 2f * 2f / ShadowCascades.Resolution;
+
     private static bool Inside(Vector3 ndc, float margin = 0f) =>
         MathF.Abs(ndc.X) <= 1f - margin && MathF.Abs(ndc.Y) <= 1f - margin && ndc.Z >= 0f && ndc.Z <= 1f;
 
@@ -48,13 +52,14 @@ public class ShadowCascadeTests
         var camera = OrbitCamera.Preset(preset);
         var cascades = ShadowCascades.Fit(camera, Wide, SunLight.LookTest, Count);
 
-        // Trench floor, the ground, and the top of a low object (sandbags, a tank hull).
-        foreach (var height in new[] { -Terrain.TrenchDepth - 0.1f, 0f, 2.5f })
+        // From the bottom of the receiver slab (deep crater) through the trench floor and the ground to its top
+        // (sandbags, a tank): both ends of the split range must be reached.
+        foreach (var height in new[] { -ShadowCascades.ReceiverBelow, -Terrain.TrenchDepth - 0.1f, 0f, 2.5f, ShadowCascades.ReceiverAbove })
         for (var iy = 0; iy <= 8; iy++)
         for (var ix = 0; ix <= 8; ix++)
         {
             var p = ScreenToPlane(camera, Wide, ix / 4f - 1f, iy / 4f - 1f, height);
-            Assert.True(cascades.Any(m => Inside(ToCascade(m, p), 0.01f)),
+            Assert.True(cascades.Any(m => Inside(ToCascade(m, p), ShaderMargin)),
                 $"{preset}: screen ({ix / 4f - 1f:F2}, {iy / 4f - 1f:F2}) at y={height} -> {p} is in no cascade");
         }
     }
@@ -72,7 +77,7 @@ public class ShadowCascadeTests
             var receiver = ScreenToPlane(camera, Wide, sx, sy, 0f);
             // The top of a 20 m tree or smoke column whose shadow falls on the receiver.
             var caster = receiver + sun.Direction * (20f / sun.Direction.Y);
-            var cascade = cascades.First(m => Inside(ToCascade(m, receiver), 0.01f));
+            var cascade = cascades.First(m => Inside(ToCascade(m, receiver), ShaderMargin));
             var z = ToCascade(cascade, caster).Z;
             Assert.True(z is >= 0f and <= 1f, $"{preset}: caster above ({sx}, {sy}) has cascade depth {z}");
         }
@@ -120,6 +125,21 @@ public class ShadowCascadeTests
         // Default view: +X is screen right, +Z is toward the camera (screen bottom). Shadows run away from the sun.
         var shadow = -sun.Direction;
         Assert.True(shadow.X > 0f && shadow.Z > 0f, $"shadow direction {shadow}");
+    }
+
+    [Fact]
+    public void Shader_uses_the_same_usable_cascade_edge_as_the_fit()
+    {
+        string? path = null;
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null && path is null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "WinterLine", "shaders", "lighting.glsl");
+            if (File.Exists(candidate)) path = candidate;
+        }
+        var shader = File.ReadAllText(path ?? throw new FileNotFoundException("lighting.glsl"));
+        var edge = ShadowCascades.UsableEdge.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"#define CASCADE_USABLE_EDGE {edge}", shader);
+        Assert.DoesNotContain("0.96", shader.Replace($"#define CASCADE_USABLE_EDGE {edge}", ""));
     }
 
     [Fact]

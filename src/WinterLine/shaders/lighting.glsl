@@ -11,6 +11,8 @@
 #define LIGHTING_GLSL
 
 #define CASCADE_COUNT 4
+// A cascade is used only where max(|x|, |y|) is below this; ShadowCascades.UsableEdge must match (tested).
+#define CASCADE_USABLE_EDGE 0.96
 #define MAX_POINT_LIGHTS 8
 #define PI 3.14159265
 
@@ -118,16 +120,18 @@ float sunShadow(vec3 p, vec3 geometricNormal, float noise)
         vec3 q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
         vec4 sc = frame.cascade[c] * vec4(q, 1.0);
         float edge = max(abs(sc.x), abs(sc.y));
-        if (edge < 0.96 && sc.z >= 0.0 && sc.z <= 1.0)
+        if (edge < CASCADE_USABLE_EDGE && sc.z >= 0.0 && sc.z <= 1.0)
         {
-            int use = c;
-            if (c + 1 < CASCADE_COUNT && smoothstep(0.82, 0.96, edge) > fract(noise * 7.31 + 0.13))
+            if (c + 1 < CASCADE_COUNT && smoothstep(CASCADE_USABLE_EDGE - 0.14, CASCADE_USABLE_EDGE, edge) > fract(noise * 7.31 + 0.13))
             {
-                use = c + 1;
-                texel = frame.cascadeInfo[use].x;
-                q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
+                // Only hand over when the next cascade can really take this point.
+                float nextTexel = frame.cascadeInfo[c + 1].x;
+                vec3 nq = p + geometricNormal * (nextTexel * 1.5) + l * (nextTexel * 0.5);
+                vec4 nsc = frame.cascade[c + 1] * vec4(nq, 1.0);
+                if (max(abs(nsc.x), abs(nsc.y)) < CASCADE_USABLE_EDGE && nsc.z >= 0.0 && nsc.z <= 1.0)
+                    return cascadeShadow(c + 1, nq, noise);
             }
-            return cascadeShadow(use, q, noise);
+            return cascadeShadow(c, q, noise);
         }
     }
     return 1.0;

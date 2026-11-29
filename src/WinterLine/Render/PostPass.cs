@@ -47,10 +47,10 @@ public sealed unsafe class PostPass : IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly GpuImage[] _history = new GpuImage[2];
-    private readonly GpuImage _dof;
-    private readonly GpuImage _bloom;
+    private readonly GpuImage _dof = null!;
+    private readonly GpuImage _bloom = null!;
     private readonly VkSampler _linear, _nearest;
-    private readonly DescriptorSets _taaSets, _dofSets, _bloomSets, _gradeSets;
+    private readonly DescriptorSets _taaSets = null!, _dofSets = null!, _bloomSets = null!, _gradeSets = null!;
     private readonly VkPipelineLayout _computeLayout, _bloomLayout, _gradeLayout;
     private readonly VkPipeline _taa, _dofPipeline, _bloomPipeline, _grade;
     private int _current;
@@ -62,6 +62,8 @@ public sealed unsafe class PostPass : IDisposable
         _gpu = gpu;
         _frame = frame;
         var device = gpu.Device;
+        try
+        {
         int w = scene.Width, h = scene.Height;
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
         _history[0] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
@@ -139,6 +141,12 @@ public sealed unsafe class PostPass : IDisposable
             null);
         _grade = Pipelines.CreateGraphics(gpu, _gradeLayout, "present.vert", "grade.frag", null,
             OffscreenTarget.Format, VkFormat.Undefined, VkCullModeFlags.None);
+        }
+        catch
+        {
+            Dispose(); // a missing shader: free what was made
+            throw;
+        }
     }
 
     private readonly VkPipelineLayout _dofLayout;
@@ -222,20 +230,21 @@ public sealed unsafe class PostPass : IDisposable
 
     public void Dispose()
     {
+        // Safe after a failed constructor: only what exists is destroyed.
         var device = _gpu.Device;
         foreach (var p in new[] { _taa, _dofPipeline, _bloomPipeline, _grade })
-            device.DestroyPipeline(p, null);
+            if (!p.IsNull()) device.DestroyPipeline(p, null);
         foreach (var l in new[] { _computeLayout, _dofLayout, _bloomLayout, _gradeLayout })
-            device.DestroyPipelineLayout(l, null);
-        _taaSets.Dispose();
-        _dofSets.Dispose();
-        _bloomSets.Dispose();
-        _gradeSets.Dispose();
-        device.DestroySampler(_linear, null);
-        device.DestroySampler(_nearest, null);
-        _history[0].Dispose();
-        _history[1].Dispose();
-        _dof.Dispose();
-        _bloom.Dispose();
+            if (!l.IsNull()) device.DestroyPipelineLayout(l, null);
+        _taaSets?.Dispose();
+        _dofSets?.Dispose();
+        _bloomSets?.Dispose();
+        _gradeSets?.Dispose();
+        if (!_linear.IsNull()) device.DestroySampler(_linear, null);
+        if (!_nearest.IsNull()) device.DestroySampler(_nearest, null);
+        _history[0]?.Dispose();
+        _history[1]?.Dispose();
+        _dof?.Dispose();
+        _bloom?.Dispose();
     }
 }

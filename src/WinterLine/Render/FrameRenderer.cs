@@ -57,16 +57,25 @@ public sealed class FrameRenderer : IDisposable
     {
         _gpu = gpu;
         Quality = quality;
-        Output = new OffscreenTarget(gpu, width, height);
-        Scene = new SceneTargets(gpu, width, height);
-        _frame = new FrameLighting(gpu);
-        _shadow = new ShadowPass(gpu, quality.ShadowResolution);
-        _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
-        _frame.Bind(_shadow.Map, _ssao.Output);
-        Terrain = new TerrainPass(gpu, _frame, terrain);
-        _post = new PostPass(gpu, _frame, Scene);
-        _timer = new GpuTimer(gpu);
-        Casters.Add(Terrain);
+        try
+        {
+            Output = new OffscreenTarget(gpu, width, height);
+            Scene = new SceneTargets(gpu, width, height);
+            _frame = new FrameLighting(gpu);
+            _shadow = new ShadowPass(gpu, quality.ShadowResolution);
+            _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
+            _frame.Bind(_shadow.Map, _ssao.Output);
+            Terrain = new TerrainPass(gpu, _frame, terrain);
+            _post = new PostPass(gpu, _frame, Scene);
+            _timer = new GpuTimer(gpu);
+            Casters.Add(Terrain);
+        }
+        catch
+        {
+            // A missing texture or shader: free what was made, so the caller can name the file and stop cleanly.
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>Film settings that follow the camera: depth of field off at wide, visible at extreme zoom.</summary>
@@ -182,15 +191,16 @@ public sealed class FrameRenderer : IDisposable
     public static Vector3 GroundBounce(SunLight sun) =>
         (sun.Colour * MathF.Max(sun.Direction.Y, 0f) + sun.SkyColour) * 0.55f;
 
+    /// <summary>Safe after a failed constructor: disposes only what exists, newest first.</summary>
     public void Dispose()
     {
-        _timer.Dispose();
-        _post.Dispose();
-        Terrain.Dispose();
-        _ssao.Dispose();
-        _shadow.Dispose();
-        _frame.Dispose();
-        Scene.Dispose();
-        Output.Dispose();
+        _timer?.Dispose();
+        _post?.Dispose();
+        Terrain?.Dispose();
+        _ssao?.Dispose();
+        _shadow?.Dispose();
+        _frame?.Dispose();
+        Scene?.Dispose();
+        Output?.Dispose();
     }
 }
