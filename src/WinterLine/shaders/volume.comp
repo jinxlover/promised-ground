@@ -76,10 +76,14 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // Detail noise, rising with the cloud and different for every copy (seed), sharper close to the camera.
     vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;
     float rise = age * (kind < 0.5 ? 0.9 : 0.5);
-    vec3 np = (local - vec3(0.0, rise, 0.0)) / 6.0 + seedOff;
+    // White smoke takes finer noise (wisps a metre or two across, not 6 m lumps).
+    vec3 np = (local - vec3(0.0, rise, 0.0)) / (kind < 0.5 ? 6.0 : 3.6) + seedOff;
     vec4 n = textureLod(detailNoise, np, 0.0);
     float detail = n.g * 0.62 + n.b * 0.38;
     float near = 1.0 - smoothstep(10.0, 45.0, camDist);
+    // White smoke always takes the finer octave too: wispy texture instead of smooth spheres at every zoom.
+    if (kind >= 0.5)
+        near = max(near, 0.65);
     if (near > 0.0)
     {
         vec4 n2 = textureLod(detailNoise, np * 3.7 + 0.31, 0.0);
@@ -127,7 +131,9 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float c = dot(rayDir, frame.sunDirection.xyz);
     float phase = mix(hgPhase(c, 0.55), hgPhase(c, -0.2), 0.35);
     // Dark smoke scatters little light onward (low albedo), so its fill is weaker than white smoke's.
-    float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 1.0;
+    // White smoke's fill was 1.0, which lit its shadowed side almost as bright as its sunlit side (flat cotton wool);
+    // less fill shows its own shadow and the falloff of light into it.
+    float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 0.5;
     // The fill octaves read the blurred optical depth (lg.a), see volume_light.comp.
     float ms = t * phase + fill * (0.5 * exp(-0.3 * lg.a) * hgPhase(c, 0.25) + 0.25 * exp(-0.09 * lg.a));
     vec3 sunL = frame.sunColour.rgb * ms * 0.85;

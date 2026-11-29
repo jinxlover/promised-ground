@@ -83,10 +83,14 @@ float volumeShapeDensity(int i, float d, float edge, float detail)
 {
     float age = vols.v[i].params.y;
     bool blast = vols.v[i].look.x < 0.5;
-    float erode = (blast ? 0.5 : 0.42) + (blast ? 0.4 : 0.2) * smoothstep(1.0, 3.2, age);
+    // White smoke is eaten deeper by the noise than before (it read as smooth cotton-wool spheres).
+    float erode = (blast ? 0.5 : 0.56) + (blast ? 0.4 : 0.22) * smoothstep(1.0, 3.2, age);
     float x = min(erode * (1.0 - detail) + 0.6 * (1.0 - edge), 0.95);
     float dn = clamp((d * edge - x) / max(1.0 - x, 0.05), 0.0, 1.0);
     dn = pow(dn, 1.35);
+    // White smoke: the noise also thins the inside, so it is never a solid ball (wisps and see-through gaps).
+    if (!blast)
+        dn *= mix(0.25, 1.0, smoothstep(0.25, 0.75, detail));
     return volumeFadeDensity(dn, vols.v[i].frames.w);
 }
 
@@ -102,7 +106,8 @@ float volumeExtinctionScale(int i, float glow)
 {
     float age = vols.v[i].params.y;
     float kind = vols.v[i].look.x;
-    float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
+    // White smoke is thinner throughout so light passes into it and its edges read as translucent wisps.
+    float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : 0.38 * mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
     return old * mix(1.0, 0.6, glow);
 }
 
