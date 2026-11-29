@@ -9,11 +9,14 @@ Measurements (all from joint centres in world space, metres, ground at z = 0):
 - foot slide: a foot joint is planted when it is within 3 cm of its lowest height in the clip and moving
   slower than 0.5 m/s horizontally; the slide reported is the horizontal distance it still travels while
   planted (sum over each planted run; worst run and mean speed).
-- ground penetration: lowest height of any foot/toe joint centre. The toe joint centre sits about 2 cm above
-  the sole, so values under about +2 cm mean the shoe would dip into the ground.
-- jitter: mean and 99th percentile of the second difference of joint positions (mm per frame^2), plus the
-  share of frames whose acceleration flips direction compared to its neighbours on most joints.
-- travel: pelvis start-to-end distance on the ground, path length and mean speed.
+- ground penetration: lowest height of any foot/toe joint centre ("ground_penetration_cm") and of any joint at
+  all ("lowest_joint_any_cm", "lowest_joint_name"). These are joint centres, not a mesh surface: there is no
+  shoe or hand geometry here, so a value near or below 0 means the real mesh would sink in by at least that much.
+- jitter: mean and 99th percentile of the second difference (mm per frame^2) and third difference (mm per
+  frame^3) of all joint positions.
+- travel: pelvis start-to-end distance on the ground, path length, mean speed and pelvis heights.
+
+The whole run (import, measure, render) is stopped by a watchdog after --max-seconds (default 600).
 """
 
 import argparse
@@ -36,6 +39,7 @@ def parse_args():
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--size", default="960x540")
     p.add_argument("--no-render", action="store_true")
+    p.add_argument("--max-seconds", type=int, default=600, help="hard time limit for the whole run")
     p.add_argument("--frames", type=int, default=0, help="use only the first N frames (Unreal bakes add a repeated last frame)")
     return p.parse_args(argv)
 
@@ -303,6 +307,15 @@ def render_views(out_dir, name, size, target, travel_dir):
 
 def main():
     args = parse_args()
+    import threading
+
+    def _expire():
+        print("review_blender: time limit reached, exiting", flush=True)
+        os._exit(3)
+
+    timer = threading.Timer(args.max_seconds, _expire)
+    timer.daemon = True
+    timer.start()
     os.makedirs(args.out, exist_ok=True)
     clear_scene()
     arm, f0, f1 = import_clip(args.input, args.fps)

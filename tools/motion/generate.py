@@ -81,6 +81,7 @@ def main():
     import torch
     import kimodo_generate as kg
     from kimodo.tools import seed_everything
+    from kimodo.geometry import matrix_to_quaternion
 
     proc = psutil.Process()
     t0 = time.perf_counter()
@@ -137,7 +138,12 @@ def main():
 
         posed77 = output["posed_joints"][0].detach().cpu().numpy().astype(np.float32)
         contacts = output["foot_contacts"][0].detach().cpu().numpy().astype(np.float32)
+        root_positions = output["root_positions"][0].detach().cpu().numpy().astype(np.float32)
         output["local_rot_mats"] = skeleton.from_SOMASkeleton77(output["local_rot_mats"])
+        # Standard T-pose frame: identity local rotations + neutral_joints offsets = Kimodo's standard T-pose,
+        # with every bone's rest frame aligned to the world axes. This is what npz_to_bvh.py writes.
+        std_mats = output["local_rot_mats"][0].detach().cpu().double()
+        local_rot_std = matrix_to_quaternion(std_mats).numpy()[..., [1, 2, 3, 0]].astype(np.float32)  # (T,30,4) xyzw
         positions = np.empty((len(joint_names), num_frames, 3), dtype=np.float32)
         rotations = np.empty((len(joint_names), num_frames, 4), dtype=np.float32)
         kg._build_positions_array(output, skeleton, num_frames, 0, positions[1:])
@@ -151,6 +157,8 @@ def main():
             joint_names=np.array(joint_names), parents=np.array(parents, dtype=np.int32),
             positions=positions, rotations_xyzw=rotations, fps=np.float32(fps),
             posed_joints30=posed77[:, skel_slice], foot_contacts=contacts,
+            local_rot_std_xyzw=local_rot_std, root_positions=root_positions,
+            neutral_joints30=skeleton.neutral_joints.detach().cpu().numpy().astype(np.float32),
             prompt=np.array(attempt["prompt"]), seed=np.int32(attempt["seed"]),
             units=np.array("metres, Y up, Kimodo frame; heading 0 faces +Z"),
         )
