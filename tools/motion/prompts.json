@@ -1,0 +1,43 @@
+{
+  "_comment": "Task 1 motion-source test clips. Each clip has up to 4 attempts (prompt wording + seed). 'chosen' is the attempt index exported as <clip>.bvh. Settings match the Unreal Kimodo plugin defaults so both routes can use the same values.",
+  "fps": 30,
+  "settings": {
+    "diffusion_steps": 100,
+    "cfg_text_weight": 2.0,
+    "cfg_constraint_weight": 2.0,
+    "foot_contact_threshold": 0.5,
+    "root_margin": 0.04
+  },
+  "clips": {
+    "rifle_run": {
+      "seconds": 4.0,
+      "chosen": 1,
+      "attempts": [
+        {"prompt": "a soldier runs forward holding a rifle in both hands", "seed": 1},
+        {"prompt": "a person runs forward at a steady pace holding a rifle across their chest with both hands", "seed": 1},
+        {"prompt": "a soldier runs forward holding a rifle in both hands", "seed": 7},
+        {"prompt": "a person jogs forward carrying a rifle with both hands", "seed": 3}
+      ]
+    },
+    "crouch_walk": {
+      "seconds": 5.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier walks forward in a low crouch holding a rifle in both hands", "seed": 1},
+        {"prompt": "a person sneaks forward crouched low with bent knees, holding a rifle with both hands", "seed": 1},
+        {"prompt": "a soldier walks forward in a low crouch holding a rifle in both hands", "seed": 7},
+        {"prompt": "a person walks forward slowly while crouching", "seed": 3}
+      ]
+    },
+    "to_prone": {
+      "seconds": 4.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier standing holding a rifle drops to the ground and lies flat on their stomach", "seed": 1},
+        {"prompt": "a person standing quickly drops down onto the ground and lies face down on their stomach", "seed": 1},
+        {"prompt": "a soldier standing holding a rifle drops to the ground and lies flat on their stomach", "seed": 7},
+        {"prompt": "a person goes from standing to lying prone on the ground, face down", "seed": 3}
+      ]
+    }
+  }
+}
