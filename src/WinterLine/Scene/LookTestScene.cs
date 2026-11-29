@@ -32,6 +32,10 @@ public sealed class LookTestScene
     /// <summary>How far west of the main trench the wire runs.</summary>
     public const float WireOffset = 7f;
 
+    /// <summary>Whether a model dithers out when the camera is in or next to it: only trees and bushes (the things
+    /// tall enough for the camera to enter). Map-wide and code-made models never fade.</summary>
+    public static bool FadesNearCamera(string model) => Trees.Contains(model) || Bushes.Contains(model);
+
     public IReadOnlyList<Placement> Placements { get; }
     /// <summary>Power line spans: insulator to insulator, in world space.</summary>
     public IReadOnlyList<(Vector3 A, Vector3 B)> Wires { get; }

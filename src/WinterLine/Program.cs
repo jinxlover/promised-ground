@@ -84,7 +84,7 @@ static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         using var renderer = new FrameRenderer(gpu, capture.Width, capture.Height, terrain, quality);
         using var meshes = new MeshPass(gpu, renderer.Lighting) { LodPixels = quality.LodPixels };
         foreach (var group in scene.Placements.GroupBy(p => p.Model))
-            meshes.Draw(models[group.Key], group.Select(p => p.Transform).ToArray());
+            meshes.Draw(models[group.Key], group.Select(p => p.Transform).ToArray(), LookTestScene.FadesNearCamera(group.Key));
         meshes.Draw(dressing, [System.Numerics.Matrix4x4.Identity]);
         meshes.Draw(wires, [System.Numerics.Matrix4x4.Identity]);
         renderer.Opaque.Add(meshes);

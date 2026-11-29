@@ -76,6 +76,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         public float[] Scales = [];
         public byte[] Lod = [];
         public float[] Fade = [];
+        public bool FadesNearCamera;
     }
 
     private readonly GpuContext _gpu;
@@ -187,9 +188,11 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// Draws <paramref name="instances"/> of <paramref name="model"/> every frame from now on (replacing any list
     /// given before for that model; an empty list removes it). Uploads the model the first time. Instances use
     /// rotation, translation and uniform scale. Throws <see cref="AssetException"/> for a material outside the
-    /// library.
+    /// library. <paramref name="fadeNearCamera"/>: dither instances out of the camera passes when the eye is in or
+    /// next to their bounding box (trees, bushes). Leave it off for map-wide or code-made models (wires, trench
+    /// dressing): their box spans the map, so the whole model would vanish at once.
     /// </summary>
-    public void Draw(Model model, ReadOnlySpan<Matrix4x4> instances)
+    public void Draw(Model model, ReadOnlySpan<Matrix4x4> instances, bool fadeNearCamera = false)
     {
         if (!_entries.TryGetValue(model, out var entry))
         {
@@ -199,6 +202,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             entry = Upload(model);
             _entries[model] = entry;
         }
+        entry.FadesNearCamera = fadeNearCamera;
         entry.Instances = new Instance[instances.Length];
         entry.Scales = new float[instances.Length];
         entry.Lod = new byte[instances.Length];
@@ -298,7 +302,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var distance = MathF.Max(Vector3.Distance(eye, c), 0.1f);
                 var pixels = r / distance * pixelsPerRadian;
                 entry.Lod[i] = (byte)(pixels >= LodPixels || entry.Lods.Length == 1 ? 0 : 1);
-                entry.Fade[i] = CameraFade(eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
+                entry.Fade[i] = InstanceFade(entry.FadesNearCamera, eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
             }
         }
         // Worst case: every instance in all four cascades, the prepass and the colour pass.
@@ -408,6 +412,10 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         var t = Math.Clamp((distance - FadeNear) / (FadeFar - FadeNear), 0f, 1f);
         return t * t * (3f - 2f * t);
     }
+
+    /// <summary>The fade an instance gets: <see cref="CameraFade"/> for models drawn with fading on, else 1.</summary>
+    public static float InstanceFade(bool fadesNearCamera, Vector3 eye, Matrix4x4 instance, Vector3 boundsMin, Vector3 boundsMax) =>
+        fadesNearCamera ? CameraFade(eye, instance, boundsMin, boundsMax) : 1f;
 
     /// <summary>Planes (xyz normal pointing inside, w offset) of a reversed-Z view-projection (row vectors).</summary>
     public static void FrustumPlanes(Matrix4x4 m, Span<Vector4> planes)

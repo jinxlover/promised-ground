@@ -234,3 +234,32 @@ public class CameraFadeTests
         Assert.True(touched > 0, "no view put the camera inside a plant's box");
     }
 }
+
+public class CameraFadePolicyTests
+{
+    [Fact]
+    public void Map_wide_and_code_made_models_never_fade()
+    {
+        var terrain = Terrain.Generate(LookTest.Seed);
+        var scene = LookTestScene.Build(terrain, LookTest.Seed);
+        var wires = LookTestScene.WireModel(scene.Wires);
+        // The reviewer's view: closest zoom, lowest pitch, just over the power line.
+        var camera = new OrbitCamera { Focus = new Vector3(31f, terrain.Height(31f, 10f), 10f), PitchDeg = OrbitCamera.MinPitch, ViewWidthMetres = OrbitCamera.MinViewWidth, Ground = terrain.Height };
+        var eye = camera.Position(16f / 9f);
+        Assert.False(LookTestScene.FadesNearCamera("power_wires"));
+        Assert.False(LookTestScene.FadesNearCamera("trench_dressing"));
+        Assert.Equal(1f, MeshPass.InstanceFade(LookTestScene.FadesNearCamera("power_wires"), eye, Matrix4x4.Identity, wires.BoundsMin, wires.BoundsMax));
+        // Even with the eye inside the box, a model that does not fade stays solid.
+        var inside = (wires.BoundsMin + wires.BoundsMax) / 2f;
+        Assert.Equal(1f, MeshPass.InstanceFade(false, inside, Matrix4x4.Identity, wires.BoundsMin, wires.BoundsMax));
+        foreach (var name in new[] { "tank_trap", "wire_coil", "power_pole", "sandbag_a", "debris_crate", "snow_clump_a" })
+            Assert.False(LookTestScene.FadesNearCamera(name), name);
+    }
+
+    [Fact]
+    public void Trees_and_bushes_fade()
+    {
+        Assert.All(LookTestScene.Trees.Concat(LookTestScene.Bushes), n => Assert.True(LookTestScene.FadesNearCamera(n), n));
+        Assert.Equal(0f, MeshPass.InstanceFade(true, new Vector3(0f, 5f, 0f), Matrix4x4.Identity, new Vector3(-3f, 0f, -3f), new Vector3(3f, 12f, 3f)));
+    }
+}
