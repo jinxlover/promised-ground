@@ -61,7 +61,12 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Validation errors reported since this context was created. Stays readable after Dispose.</summary>
     public int ValidationErrorCount => Volatile.Read(ref _validationErrors);
 
-    /// <summary>Creates a context with no window and no surface. Validation is on when the layer is installed.</summary>
+    /// <summary>Turn the Khronos validation layer on for contexts created from now on (when it is installed). Off by
+    /// default: Program sets it from --validate or WINTERLINE_VALIDATE=1, so a layer registered on this PC later can
+    /// never slow down or stop a normal run.</summary>
+    public static bool ValidationRequested { get; set; }
+
+    /// <summary>Creates a context with no window and no surface. Validation is on when requested and installed.</summary>
     public static GpuContext CreateHeadless() => new(null);
 
     /// <summary>Creates a context that can also present to <paramref name="window"/> (GLFW must be initialised).</summary>
@@ -70,7 +75,7 @@ public sealed unsafe class GpuContext : IDisposable
     private GpuContext(GlfwWindow? window)
     {
         _validationErrors = 0;
-        ValidationEnabled = VulkanHelpers.Validation.IsSupported;
+        ValidationEnabled = ValidationRequested && VulkanHelpers.Validation.IsSupported;
 
         var extensions = new HashSet<string>();
         VulkanHelpers.AddPlatformRequiredExtensions(extensions);
@@ -216,7 +221,9 @@ public sealed unsafe class GpuContext : IDisposable
         Console.WriteLine($"GPU: {DeviceName}");
         Console.WriteLine(ValidationEnabled
             ? $"Vulkan validation: on (synchronization validation {(ShaderAccessSyncValidation ? "on, including shader accesses" : SyncValidationEnabled ? "on, WITHOUT shader accesses" : "NOT available")})"
-            : "Vulkan validation: off (the Khronos validation layer is not installed)");
+            : ValidationRequested
+                ? "Vulkan validation: off (asked for, but the Khronos validation layer is not installed; see README)"
+                : "Vulkan validation: off (turn on with --validate or WINTERLINE_VALIDATE=1)");
     }
 
     /// <summary>Records commands, submits them and blocks until the GPU has finished them.</summary>

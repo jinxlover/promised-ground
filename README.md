@@ -60,8 +60,11 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
 - `WinterLine.exe --bench` prints frame times (300 frames per run).
 - `powershell -ExecutionPolicy Bypass -File tools\make_review.ps1 [-Validate]` makes the comparison sheets and clips
   in `E:\WinterLine-data\review\<date>\`.
-- Vulkan validation: set `VK_LAYER_PATH` to Unreal 5.8's `Engine\Binaries\ThirdParty\Vulkan\Win64` for one run; the
-  first line then says `synchronization validation on, including shader accesses`.
+- Vulkan validation is **off unless asked for**, so a validation layer installed on this PC later cannot slow down or
+  stop a normal Play run. Turn it on for one run with `--validate` (any mode: `--capture`, `--smoke-test`, `--bench`)
+  or `WINTERLINE_VALIDATE=1`, and point `VK_LAYER_PATH` at Unreal 5.8's `Engine\Binaries\ThirdParty\Vulkan\Win64`
+  (the layer used for this project). The start-up line then says `Vulkan validation: on (synchronization validation
+  on, including shader accesses)`; any validation error makes the run exit 1. `make_review.ps1 -Validate` sets both.
 
 ## What is a stand-in (not the real thing yet)
 

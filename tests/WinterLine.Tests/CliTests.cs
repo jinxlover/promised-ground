@@ -47,6 +47,20 @@ public class CliTests
     }
 
     [Fact]
+    public void Validation_is_off_unless_asked_for_by_flag_or_environment()
+    {
+        Assert.False(Cli.TakeValidate([], null).Validate);
+        Assert.False(Cli.TakeValidate(["--quality", "low"], "0").Validate);
+        Assert.False(Cli.TakeValidate([], "").Validate);
+        var (on, rest) = Cli.TakeValidate(["--capture", "a.png", "--validate", "--view", "wide"], null);
+        Assert.True(on);
+        Assert.Equal(["--capture", "a.png", "--view", "wide"], rest);
+        Assert.True(Cli.TakeValidate(["--smoke-test"], "1").Validate);
+        Assert.True(Cli.TakeValidate([], " TRUE ").Validate);
+        Assert.Equal(new LiveOptions(LiveMode.SmokeTest), Cli.ParseLive(Cli.TakeValidate(["--validate", "--smoke-test"], null).Remaining));
+    }
+
+    [Fact]
     public void Without_capture_the_window_bench_and_smoke_test_are_picked()
     {
         Assert.Equal(new LiveOptions(LiveMode.Window), Cli.ParseLive([]));

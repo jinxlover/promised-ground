@@ -15,7 +15,11 @@ const string Usage =
     "                  [--optimisations on|off]                 (off: shadow cache and ground culling off, to compare pixels)\n" +
     "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
-    "                  [--particles on|off]                     (debris, sparks and snow; default on)";
+    "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
+    "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
+
+// Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
+(GpuContext.ValidationRequested, args) = Cli.TakeValidate(args, Environment.GetEnvironmentVariable("WINTERLINE_VALIDATE"));
 
 CaptureOptions? capture = null;
 LiveOptions? live = null;
@@ -243,6 +247,17 @@ namespace WinterLine
 
     public static class Cli
     {
+        /// <summary>
+        /// Whether Vulkan validation was asked for (a --validate flag anywhere, or the environment variable
+        /// WINTERLINE_VALIDATE set to 1, true, yes or on), and the arguments without the flag.
+        /// </summary>
+        public static (bool Validate, string[] Remaining) TakeValidate(string[] args, string? environment)
+        {
+            var rest = args.Where(a => a != "--validate").ToArray();
+            var fromEnvironment = environment?.Trim().ToLowerInvariant() is "1" or "true" or "yes" or "on";
+            return (rest.Length != args.Length || fromEnvironment, rest);
+        }
+
         /// <summary>
         /// Returns null when there are no arguments, which means "open the window".
         /// Throws <see cref="ArgumentException"/> for a command line it does not fully understand.

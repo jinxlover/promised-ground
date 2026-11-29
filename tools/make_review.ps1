@@ -64,7 +64,8 @@ function Invoke-Limited([string] $file, [string[]] $arguments, [int] $timeoutSec
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
     $psi.Environment['DOTNET_CLI_TELEMETRY_OPTOUT'] = '1'
-    if ($Validate) { $psi.Environment['VK_LAYER_PATH'] = $layer }
+    # Validation is opt-in in the game (WINTERLINE_VALIDATE); the layer is found through VK_LAYER_PATH only.
+    if ($Validate) { $psi.Environment['VK_LAYER_PATH'] = $layer; $psi.Environment['WINTERLINE_VALIDATE'] = '1' }
     $p = [System.Diagnostics.Process]::Start($psi)
     $stdout = $p.StandardOutput.ReadToEndAsync()
     $stderr = $p.StandardError.ReadToEndAsync()
