@@ -143,7 +143,8 @@ public sealed class OrbitCamera
         "wide" => new OrbitCamera { Focus = new Vector3(0f, 0f, 0f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 70f },
         // Framed like screenshot 3 (ss3_snow_road): the hero blast near the centre, a little below the middle.
         "medium" => new OrbitCamera { Focus = new Vector3(-6f, 0f, 5f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 40f },
-        "extreme" => new OrbitCamera { Focus = new Vector3(10f, 0f, -3f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 12f },
+        // Closest zoom on soldiers by cover (the tank), the nearest thing we have to the extreme reference's subject.
+        "extreme" => new OrbitCamera { Focus = new Vector3(-16.6f, 0f, -16.4f), YawDeg = 90f, PitchDeg = 40f, ViewWidthMetres = 12f },
         // Review check: closest zoom at the lowest pitch inside the tree line (the camera sits among the crowns).
         "treeline" => new OrbitCamera { Focus = new Vector3(22f, 0f, 2f), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = MinViewWidth },
         // Inspection view (closer than a player can zoom) for judging the soldiers and the tank up close.

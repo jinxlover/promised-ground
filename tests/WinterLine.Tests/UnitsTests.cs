@@ -221,7 +221,9 @@ public class UnitsTests
             });
         }
 
-        Assert.True(InFrame("extreme", Soldiers) >= 3, "the extreme view shows soldiers to judge");
+        // The extreme view is aimed at soldiers by cover (the tank), like the extreme reference frame.
+        Assert.True(InFrame("extreme", Soldiers) >= 2, "the extreme view shows soldiers to judge");
+        Assert.Equal(1, InFrame("extreme", Scene.Placements.Where(p => p.Model == "tank")));
         Assert.True(InFrame("soldier", Soldiers) >= 2, "the soldier view shows soldiers up close");
         Assert.True(InFrame("wide", Soldiers) >= 14, "the wide view shows the squads");
         // Tank in the upper-left quarter of the wide view (NDC y points down in this projection).

@@ -84,9 +84,9 @@ if ((Invoke-Limited 'dotnet' @('build', $project, '-c', 'Release', '--nologo', '
 }
 
 $views = @(
-    @{ Name = 'wide'; Ref = 'ss1_winter_trench.jpg' },
-    @{ Name = 'medium'; Ref = 'ss3_snow_road.jpg' },
-    @{ Name = 'extreme'; Ref = 'extreme_frame_a.png' }
+    @{ Name = 'wide'; Ref = 'ss1_winter_trench.jpg'; Note = '' },
+    @{ Name = 'medium'; Ref = 'ss3_snow_road.jpg'; Note = ' | reference is a different scene (a road), compare look not layout' },
+    @{ Name = 'extreme'; Ref = 'extreme_frame_a.png'; Note = ' | reference is a different scene (a street), compare look not layout' }
 )
 $summary = @()
 foreach ($v in $views) {
@@ -99,7 +99,7 @@ foreach ($v in $views) {
     if ($code -ne 0) { throw "The $name capture failed (exit $code); see $log." }
     if ($Validate -and $text -notmatch 'synchronization validation on, including shader accesses') { throw "Validation was not on for $name; see $log." }
     $fps = if ($text -match 'GPU frame time ([0-9.]+) ms = ([0-9]+) fps') { "$($Matches[2]) fps ($($Matches[1]) ms GPU)" } else { 'fps unknown' }
-    $label = "$name | normal | 1920x1080 | t=0 | $fps, still camera, GPU shared with other programs"
+    $label = "$name | normal | 1920x1080 | t=0 | $fps, still camera, GPU shared$($v.Note)"
     $sheet = Join-Path $out "sheet_$name.png"
     $ref = Join-Path $References $v.Ref
     if ((Invoke-Limited 'python' @((Join-Path $root 'tools\sheets.py'), '--ref', $ref, '--ours', $png, '--label', $label, '--out', $sheet) 120 (Join-Path $out "sheet_$name.txt")) -ne 0) {

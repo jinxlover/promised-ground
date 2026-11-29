@@ -141,7 +141,7 @@ public sealed class FrameRenderer : IDisposable
         return new PostSettings
         {
             FocusDistance = Vector3.Distance(camera.Position(aspect), camera.Focus),
-            DofPixels = strength * 60f * scale,
+            DofPixels = strength * 30f * scale,
             DofMaxPixels = 20f * scale,
             DofTaps = dofTaps,
         };
