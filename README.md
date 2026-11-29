@@ -9,9 +9,9 @@ Double-click **Play.cmd**. It builds the game if anything changed (the first bui
 about 15 seconds, then opens the window. If something goes wrong, the black console window stays open and says what
 to do.
 
-- **Play.cmd low**: the low quality setting, for when the graphics card is busy with something else. It renders at
-  1600x900 and scales up, marches the explosions at half resolution and uses fewer samples elsewhere. It runs at 60+
-  fps on this PC even while panning; normal does not always (see Speed below).
+- **Play low.cmd** (double-click it, or type `Play.cmd low`): the low quality setting, for when the graphics card is
+  busy with something else. It renders at 1600x900 and scales up, marches the explosions at half resolution and uses
+  fewer samples elsewhere. It runs at 60+ fps on this PC even while panning; normal does not always (see Speed below).
 
 ## Controls
 
