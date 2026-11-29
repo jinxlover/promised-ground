@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- GLSL is compiled at startup with ShaderC, so the sources ship next to the exe. -->
+    <None Include="shaders\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Ahwoo.Brutal.Core" Version="[2026.10.4]" />
     <PackageReference Include="Ahwoo.Brutal.Glfw" Version="[2026.10.5]" />
     <PackageReference Include="Ahwoo.Brutal.Vulkan" Version="[2026.10.3]" />

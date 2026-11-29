@@ -1,0 +1,417 @@
+using System.Numerics;
+
+namespace WinterLine.Scene;
+
+/// <summary>
+/// The look-test ground: a 100 x 70 m detailed patch (centred on the origin) inside a coarser 600 x 600 m
+/// surround, so no edge shows even at the widest zoom. A zig-zag trench winds through it from the top of the
+/// wide view to its lower right, as in the reference; a ploughed field lies west of it.
+/// Heights are in metres; X right, Z toward the camera at yaw 0, Y up.
+/// </summary>
+public sealed class Terrain
+{
+    public const float PatchHalfX = 50f;
+    public const float PatchHalfZ = 35f;
+    public const float OuterHalfX = 300f;
+    public const float OuterHalfZ = 300f;
+
+    /// <summary>Trench floor depth below the surrounding ground (before the spoil berm is added).</summary>
+    public const float TrenchDepth = 1.7f;
+    public const float TrenchFloorHalfWidth = 0.55f;
+    public const float TrenchTopHalfWidth = 1.0f;
+    /// <summary>Beyond this distance from a trench centreline the trench no longer shapes the ground.</summary>
+    public const float TrenchInfluence = 3.4f;
+    public const float FurrowSpacing = 1.2f;
+
+    private const float DistanceCap = 8f;
+    private const float BucketSize = 4f;
+    private const float PitFloorRadius = 1.0f;
+
+    private readonly int _seed;
+    private readonly List<Vector2[]> _trenches = [];
+    private readonly Vector2 _pitCentre;
+    private readonly SegmentIndex _trenchIndex;
+    private readonly SegmentIndex _rutIndex;
+    private readonly List<(Vector2 Centre, float Radius)> _craters = [];
+
+    // Along the furrows, as seen in screenshot 1 (rows run from upper left to lower right on screen).
+    private static readonly Vector2 FurrowAlong = Vector2.Normalize(new Vector2(0.523f, 0.852f));
+    private static readonly Vector2 FurrowAcross = new(FurrowAlong.Y, -FurrowAlong.X);
+
+    // The field's east edge, a line from the top of the wide view to its bottom.
+    private static readonly Vector2 FieldEdgeA = new(-12.4f, -30.7f);
+    private static readonly Vector2 FieldEdgeB = new(1.5f, 30.7f);
+
+    /// <summary>Every trench centreline: the main trench first, then the spur to the pit.</summary>
+    public IReadOnlyList<IReadOnlyList<Vector2>> Trenches => _trenches;
+
+    /// <summary>The main trench centreline, densely sampled (about every 0.25 m).</summary>
+    public IReadOnlyList<Vector2> TrenchCentreline => _trenches[0];
+
+    private Terrain(int seed)
+    {
+        _seed = seed;
+
+        // Control points were placed so the wide preset frames the trench like screenshot 1.
+        Vector2[] control =
+        [
+            new(-4.5f, -60f), new(-2.2f, -33f), new(0.7f, -22.2f), new(2.2f, -14.8f), new(6.9f, -8.5f),
+            new(11.3f, -3.4f), new(12.4f, 3.4f), new(15.3f, 10.2f), new(19.0f, 15.9f), new(19.5f, 23.3f),
+            new(19.8f, 30.7f), new(21f, 52f),
+        ];
+        var main = Resample(CatmullRom(control, 0.25f), 0.25f);
+        main = AddTraverses(main, [(-30f, -17f), (2f, 24f)]);
+        _trenches.Add(main);
+
+        // A short spur west to a round pit (a machine-gun position), joined at the main trench.
+        _pitCentre = new Vector2(3.3f, -2.3f);
+        var join = main.MinBy(p => Vector2.DistanceSquared(p, new Vector2(10.6f, -1.6f)));
+        _trenches.Add(Resample([join, Vector2.Lerp(join, _pitCentre, 0.5f) + new Vector2(0f, 0.6f), _pitCentre], 0.25f));
+
+        _trenchIndex = new SegmentIndex(_trenches);
+
+        // One vehicle's ruts across the field: two lines 2.6 m apart.
+        var rutPath = Resample(CatmullRom([new(-44f, 40f), new(-34f, 12f), new(-25f, -10f), new(-19f, -40f)], 0.5f), 0.5f);
+        _rutIndex = new SegmentIndex([Offset(rutPath, 1.3f), Offset(rutPath, -1.3f)]);
+    }
+
+    public static Terrain Generate(int seed)
+    {
+        var terrain = new Terrain(seed);
+
+        // A few old shell craters in the open, away from the trench.
+        var rng = new Rng(seed * 7919 + 17);
+        for (var placed = 0; placed < 4;)
+        {
+            var centre = new Vector2(rng.Range(-44f, 44f), rng.Range(-30f, 30f));
+            var radius = rng.Range(1.5f, 2.8f);
+            if (terrain.DistanceToTrench(centre.X, centre.Y) < radius * 2f + 3f)
+                continue;
+            terrain.AddCrater(centre, radius);
+            placed++;
+        }
+
+        return terrain;
+    }
+
+    /// <summary>Digs a shell crater: a bowl about 0.35 r deep with a raised rim, and scorches the ground.</summary>
+    public void AddCrater(Vector2 centre, float radius)
+    {
+        if (!(radius > 0f) || !float.IsFinite(centre.X) || !float.IsFinite(centre.Y))
+            throw new ArgumentOutOfRangeException(nameof(radius), "A crater needs a finite centre and a positive radius.");
+        _craters.Add((centre, radius));
+    }
+
+    public float Height(float x, float z)
+    {
+        var p = new Vector2(x, z);
+        var detail = PatchFade(x, z);
+
+        var h = 0.35f * (Noise(p / 40f, 1) - 0.5f) * 2f
+            + 0.12f * (Noise(p / 12f, 2) - 0.5f) * 2f
+            + detail * 0.04f * (Noise(p / 2.5f, 3) - 0.5f) * 2f;
+
+        // Ploughed furrows: low ridges, only on the detailed patch (the coarse surround cannot show them).
+        var furrow = FurrowMask(p);
+        if (furrow > 0f && detail > 0f)
+        {
+            var phase = Vector2.Dot(p, FurrowAcross) / FurrowSpacing * MathF.Tau;
+            h += detail * furrow * 0.07f * (0.5f + 0.5f * MathF.Cos(phase));
+        }
+
+        if (detail > 0f)
+            h -= detail * 0.08f * RutCore(p);
+
+        h += TrenchShape(p);
+
+        foreach (var (centre, radius) in _craters)
+        {
+            var s = Vector2.Distance(p, centre) / radius;
+            if (s > 2.2f)
+                continue;
+            var bowl = s < 1f ? -0.35f * radius * (1f - s * s) * (1f - s * s) : 0f;
+            var rimT = (s - 1.05f) / 0.28f;
+            h += bowl + 0.12f * radius * MathF.Exp(-rimT * rimT);
+        }
+
+        return h;
+    }
+
+    /// <summary>r = trench mud, g = wheel rut, b = crater / scorch, a = furrow strength; each in [0, 1].</summary>
+    public Vector4 Masks(float x, float z)
+    {
+        var p = new Vector2(x, z);
+        var d = DistanceToTrench(x, z);
+
+        var mud = 1f - SmoothStep(TrenchTopHalfWidth, TrenchTopHalfWidth + 0.3f, d);
+        var spoil = 0.45f * (1f - SmoothStep(1.1f, 2.6f, d)) * (0.5f + 0.5f * Noise(p / 1.5f, 4));
+        var trench = MathF.Max(mud, spoil);
+
+        var scorch = 0f;
+        foreach (var (centre, radius) in _craters)
+        {
+            var s = Vector2.Distance(p, centre) / radius;
+            var edge = 1.4f + 0.5f * Noise(p / 0.8f, 5);
+            scorch = MathF.Max(scorch, 1f - SmoothStep(1f, edge, s));
+        }
+
+        return new Vector4(Clamp01(trench), Clamp01(RutCore(p)), Clamp01(scorch), Clamp01(FurrowMask(p)));
+    }
+
+    /// <summary>Distance to the nearest trench floor centre (the pit counts as a disc); capped at 8 m.</summary>
+    public float DistanceToTrench(float x, float z)
+    {
+        var p = new Vector2(x, z);
+        var pit = MathF.Max(0f, Vector2.Distance(p, _pitCentre) - PitFloorRadius);
+        return MathF.Min(pit, _trenchIndex.Distance(p));
+    }
+
+    private float TrenchShape(Vector2 p)
+    {
+        var d = DistanceToTrench(p.X, p.Y);
+        if (d >= TrenchInfluence)
+            return 0f;
+
+        // Steep wall from the floor to the lip, then a low spoil berm that fades out.
+        var wall = SmootherStep(TrenchFloorHalfWidth, TrenchTopHalfWidth, d);
+        var cut = -TrenchDepth * (1f - wall);
+        var bermT = (d - TrenchTopHalfWidth) / (TrenchInfluence - TrenchTopHalfWidth);
+        var berm = bermT > 0f ? 0.12f * MathF.Sin(MathF.PI * bermT) * (0.6f + 0.4f * Noise(p / 3f, 6)) : 0f;
+        return cut + berm;
+    }
+
+    private float FurrowMask(Vector2 p)
+    {
+        // Positive west of the field edge.
+        var edge = FieldEdgeB - FieldEdgeA;
+        var west = (edge.X * (p.Y - FieldEdgeA.Y) - edge.Y * (p.X - FieldEdgeA.X)) / edge.Length();
+        var field = SmoothStep(0f, 3f, west);
+        var clearOfTrench = SmoothStep(1.5f, 4f, DistanceToTrench(p.X, p.Y));
+        return field * clearOfTrench;
+    }
+
+    private float RutCore(Vector2 p)
+    {
+        // Each rut is about 0.45 m wide.
+        return 1f - SmoothStep(0.15f, 0.3f, _rutIndex.Distance(p));
+    }
+
+    private static Vector2[] Offset(Vector2[] line, float by)
+    {
+        var result = new Vector2[line.Length];
+        for (var i = 0; i < line.Length; i++)
+        {
+            var t = Vector2.Normalize(line[Math.Min(i + 1, line.Length - 1)] - line[Math.Max(i - 1, 0)]);
+            result[i] = line[i] + new Vector2(-t.Y, t.X) * by;
+        }
+
+        return result;
+    }
+
+    /// <summary>1 inside the detailed patch, fading to 0 over its outer 5 m.</summary>
+    private static float PatchFade(float x, float z)
+    {
+        var inside = MathF.Min(PatchHalfX - MathF.Abs(x), PatchHalfZ - MathF.Abs(z));
+        return SmoothStep(0f, 5f, inside);
+    }
+
+    /// <summary>Polyline segments bucketed on a 4 m grid, for fast "distance to the nearest line, capped at 8 m".</summary>
+    private sealed class SegmentIndex
+    {
+        private readonly List<(Vector2 A, Vector2 B)> _segments = [];
+        private readonly List<int>?[] _buckets;
+        private readonly int _countX;
+        private readonly int _countZ;
+
+        public SegmentIndex(IEnumerable<IReadOnlyList<Vector2>> lines)
+        {
+            foreach (var line in lines)
+                for (var i = 0; i + 1 < line.Count; i++)
+                    _segments.Add((line[i], line[i + 1]));
+
+            _countX = (int)MathF.Ceiling(OuterHalfX * 2f / BucketSize);
+            _countZ = (int)MathF.Ceiling(OuterHalfZ * 2f / BucketSize);
+            _buckets = new List<int>?[_countX * _countZ];
+            for (var s = 0; s < _segments.Count; s++)
+            {
+                var (a, b) = _segments[s];
+                var min = Vector2.Min(a, b) - new Vector2(DistanceCap);
+                var max = Vector2.Max(a, b) + new Vector2(DistanceCap);
+                for (var bx = BucketX(min.X); bx <= BucketX(max.X); bx++)
+                for (var bz = BucketZ(min.Y); bz <= BucketZ(max.Y); bz++)
+                    (_buckets[bz * _countX + bx] ??= []).Add(s);
+            }
+        }
+
+        public float Distance(Vector2 p)
+        {
+            var best = DistanceCap;
+            if (MathF.Abs(p.X) >= OuterHalfX || MathF.Abs(p.Y) >= OuterHalfZ)
+                return best;
+            var bucket = _buckets[BucketZ(p.Y) * _countX + BucketX(p.X)];
+            if (bucket is null)
+                return best;
+            foreach (var s in bucket)
+            {
+                var (a, b) = _segments[s];
+                best = MathF.Min(best, SegmentDistance(p, a, b));
+            }
+
+            return best;
+        }
+
+        private int BucketX(float x) => Math.Clamp((int)((x + OuterHalfX) / BucketSize), 0, _countX - 1);
+        private int BucketZ(float z) => Math.Clamp((int)((z + OuterHalfZ) / BucketSize), 0, _countZ - 1);
+    }
+
+    /// <summary>Smooth value noise in [0, 1], different per seed and per layer.</summary>
+    private float Noise(Vector2 p, int layer)
+    {
+        var x0 = MathF.Floor(p.X);
+        var z0 = MathF.Floor(p.Y);
+        var fx = p.X - x0;
+        var fz = p.Y - z0;
+        var ix = (int)x0;
+        var iz = (int)z0;
+        var a = Hash(ix, iz, layer);
+        var b = Hash(ix + 1, iz, layer);
+        var c = Hash(ix, iz + 1, layer);
+        var d = Hash(ix + 1, iz + 1, layer);
+        var u = fx * fx * (3f - 2f * fx);
+        var v = fz * fz * (3f - 2f * fz);
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+
+    private float Hash(int x, int z, int layer)
+    {
+        unchecked
+        {
+            var h = (uint)(x * 374761393 + z * 668265263 + _seed * 1274126177 + layer * 1911520717);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= h >> 16;
+            return (h & 0xFFFFFF) / 16777216f;
+        }
+    }
+
+    private static List<Vector2> CatmullRom(Vector2[] points, float step)
+    {
+        var result = new List<Vector2>();
+        for (var i = 0; i + 1 < points.Length; i++)
+        {
+            var p0 = points[Math.Max(i - 1, 0)];
+            var p1 = points[i];
+            var p2 = points[i + 1];
+            var p3 = points[Math.Min(i + 2, points.Length - 1)];
+            var count = Math.Max(1, (int)(Vector2.Distance(p1, p2) / step * 2f));
+            for (var k = 0; k < count; k++)
+            {
+                var t = k / (float)count;
+                var t2 = t * t;
+                var t3 = t2 * t;
+                result.Add(0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2
+                    + (3f * p1 - p0 - 3f * p2 + p3) * t3));
+            }
+        }
+
+        result.Add(points[^1]);
+        return result;
+    }
+
+    /// <summary>Evenly spaced points along a polyline.</summary>
+    private static Vector2[] Resample(IReadOnlyList<Vector2> line, float step)
+    {
+        var result = new List<Vector2> { line[0] };
+        var carried = 0f;
+        for (var i = 0; i + 1 < line.Count; i++)
+        {
+            var a = line[i];
+            var b = line[i + 1];
+            var length = Vector2.Distance(a, b);
+            var at = step - carried;
+            while (at <= length)
+            {
+                result.Add(Vector2.Lerp(a, b, at / length));
+                at += step;
+            }
+
+            carried = length - (at - step);
+        }
+
+        if (Vector2.Distance(result[^1], line[^1]) > step * 0.25f)
+            result.Add(line[^1]);
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// Fire bays and traverses: on the given Z ranges the centreline steps sideways in a square-ish wave
+    /// (1.6 m each way, 3.5 m bays joined by 1.4 m slanted traverses).
+    /// </summary>
+    private static Vector2[] AddTraverses(Vector2[] line, (float FromZ, float ToZ)[] sections)
+    {
+        const float amplitude = 1.6f;
+        const float bay = 3.5f;
+        const float ramp = 1.4f;
+        const float period = 2f * (bay + ramp);
+
+        var result = new Vector2[line.Length];
+        var travelled = 0f;
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (i > 0)
+                travelled += Vector2.Distance(line[i], line[i - 1]);
+            var tangent = Vector2.Normalize(line[Math.Min(i + 1, line.Length - 1)] - line[Math.Max(i - 1, 0)]);
+            var normal = new Vector2(-tangent.Y, tangent.X);
+
+            var weight = 0f;
+            foreach (var (from, to) in sections)
+                weight = MathF.Max(weight, SmoothStep(from, from + 2f, line[i].Y) * (1f - SmoothStep(to - 2f, to, line[i].Y)));
+
+            var phase = travelled % period;
+            float wave;
+            if (phase < bay) wave = 1f;
+            else if (phase < bay + ramp) wave = 1f - 2f * (phase - bay) / ramp;
+            else if (phase < 2f * bay + ramp) wave = -1f;
+            else wave = -1f + 2f * (phase - 2f * bay - ramp) / ramp;
+
+            result[i] = line[i] + normal * (amplitude * wave * weight);
+        }
+
+        return Resample(result, 0.25f);
+    }
+
+    private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        var lengthSquared = ab.LengthSquared();
+        var t = lengthSquared > 0f ? Math.Clamp(Vector2.Dot(p - a, ab) / lengthSquared, 0f, 1f) : 0f;
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    private static float SmoothStep(float edge0, float edge1, float x)
+    {
+        var t = Clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static float SmootherStep(float edge0, float edge1, float x)
+    {
+        var t = Clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * t * (t * (t * 6f - 15f) + 10f);
+    }
+
+    private static float Clamp01(float x) => Math.Clamp(x, 0f, 1f);
+
+    /// <summary>Small deterministic generator (xorshift), so a seed means the same scene on every machine.</summary>
+    private struct Rng(int seed)
+    {
+        private uint _state = (uint)seed * 2654435761u | 1u;
+
+        public float Range(float min, float max)
+        {
+            _state ^= _state << 13;
+            _state ^= _state >> 17;
+            _state ^= _state << 5;
+            return min + (max - min) * ((_state & 0xFFFFFF) / 16777216f);
+        }
+    }
+}

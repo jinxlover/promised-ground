@@ -3,3 +3,4 @@ obj/
 *.blend1
 .superpowers/
 *.wlvol
+__pycache__/

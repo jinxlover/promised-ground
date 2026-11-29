@@ -1,6 +1,9 @@
 using System.Globalization;
+using Brutal.Numerics;
 using WinterLine;
 using WinterLine.Gfx;
+using WinterLine.Render;
+using WinterLine.Scene;
 
 const string Usage =
     "usage: WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]";
@@ -24,12 +27,55 @@ if (capture is null)
     return 2;
 }
 
+OrbitCamera camera;
+try
+{
+    camera = OrbitCamera.Preset(capture.View);
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return 2;
+}
+
+var terrain = Terrain.Generate(LookTest.Seed);
+camera.Ground = terrain.Height;
+var aspect = capture.Width / (float)capture.Height;
+
 var gpu = GpuContext.CreateHeadless();
 try
 {
     using var target = new OffscreenTarget(gpu, capture.Width, capture.Height);
-    target.Render(OffscreenTarget.Rgb(40, 60, 90));
+    using var scene = new SceneTargets(gpu, capture.Width, capture.Height);
+    using var terrainPass = new TerrainPass(gpu, terrain);
+    using var present = new PresentPass(gpu, scene);
+    var viewProj = camera.ViewProj(aspect);
+
+    // Frame order (later tasks slot in): opaque -> volumes -> particles -> TAA -> depth of field -> bloom -> grade.
+    void RenderFrame()
+    {
+        gpu.SubmitAndWait(commands =>
+        {
+            scene.Begin(commands, new float4(0.55f, 0.6f, 0.68f, 1f));
+            terrainPass.Draw(commands, viewProj);
+            scene.End(commands);
+        });
+        target.Render(new float4(0f, 0f, 0f, 1f), commands => present.Draw(commands, target.Extent));
+    }
+
+    RenderFrame(); // warm-up
+    const int timedFrames = 20;
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < timedFrames; i++)
+        RenderFrame();
+    var frameMs = clock.Elapsed.TotalMilliseconds / timedFrames;
+
     PngWriter.Save(capture.OutPath, target.Width, target.Height, target.ReadRgba8());
+    var position = camera.Position(aspect);
+    Console.WriteLine(FormattableString.Invariant(
+        $"View {capture.View}: width {camera.ViewWidthMetres} m, pitch {camera.PitchDeg} deg, yaw {camera.YawDeg} deg, camera at ({position.X:F1}, {position.Y:F1}, {position.Z:F1})"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"Terrain: {terrainPass.TriangleCount} triangles. Frame (submit and wait, no window): {frameMs:F2} ms = {1000.0 / frameMs:F0} fps"));
 }
 finally
 {
@@ -48,6 +94,12 @@ return 0;
 
 namespace WinterLine
 {
+    public static class LookTest
+    {
+        /// <summary>The terrain seed every look-test capture uses, so sheets stay comparable.</summary>
+        public const int Seed = 1;
+    }
+
     /// <summary>What one offscreen capture should render.</summary>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality);
 

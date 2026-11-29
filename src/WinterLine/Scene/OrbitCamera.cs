@@ -1,0 +1,141 @@
+using System.Numerics;
+
+namespace WinterLine.Scene;
+
+/// <summary>
+/// A camera that orbits a point on the ground at a fixed pitch, looking down through a narrow lens, like a
+/// top-down tactics game. Zoom changes how many metres the view spans across at the focus.
+/// Conventions: metres, Y up. Yaw 0 puts the camera on the +Z side looking toward -Z, with +X to the right.
+/// Matrices follow System.Numerics (row vectors); upload them as-is and GLSL reads <c>viewProj * vec4(p, 1)</c>.
+/// Depth is reversed (near = 1, infinitely far = 0) and NDC y points down, as Vulkan expects.
+/// </summary>
+public sealed class OrbitCamera
+{
+    public const float VerticalFovDeg = 18f;
+    public const float MinViewWidth = 12f;
+    public const float MaxViewWidth = 150f;
+    public const float MinPitch = 25f;
+    public const float MaxPitch = 65f;
+    public const float NearPlane = 0.5f;
+    /// <summary>Height the camera keeps above the ground directly below it when <see cref="Ground"/> is set.</summary>
+    public const float MinClearance = 3f;
+
+    private float _pitchDeg = 40f;
+    private float _viewWidth = 40f;
+
+    /// <summary>The point on the ground the camera looks at; it is the centre of the screen.</summary>
+    public Vector3 Focus { get; set; }
+
+    public float YawDeg { get; set; }
+
+    /// <summary>Angle below the horizon, clamped to [25, 65] degrees.</summary>
+    public float PitchDeg
+    {
+        get => _pitchDeg;
+        set => _pitchDeg = Math.Clamp(value, MinPitch, MaxPitch);
+    }
+
+    /// <summary>Horizontal span of the view at the focus distance, clamped to [12, 150] metres.</summary>
+    public float ViewWidthMetres
+    {
+        get => _viewWidth;
+        set => _viewWidth = Math.Clamp(value, MinViewWidth, MaxViewWidth);
+    }
+
+    /// <summary>
+    /// Optional ground height lookup (for example <see cref="Terrain.Height"/>). When set, the camera backs off
+    /// along its view line until it is at least <see cref="MinClearance"/> above the ground below it.
+    /// </summary>
+    public Func<float, float, float>? Ground { get; set; }
+
+    /// <summary>Multiplies the view width: above 1 zooms out, below 1 zooms in. The result is clamped.</summary>
+    public void Zoom(float factor) => ViewWidthMetres = _viewWidth * factor;
+
+    /// <summary>Unit vector from the focus toward the camera.</summary>
+    public Vector3 Backward
+    {
+        get
+        {
+            var yaw = Radians(YawDeg);
+            var pitch = Radians(_pitchDeg);
+            return new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        }
+    }
+
+    /// <summary>Horizontal unit vector pointing to the right of the screen.</summary>
+    public Vector3 Right
+    {
+        get
+        {
+            var yaw = Radians(YawDeg);
+            return new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+        }
+    }
+
+    /// <summary>Distance from the camera to the focus that makes the view span <see cref="ViewWidthMetres"/>.</summary>
+    public float Distance(float aspect) => _viewWidth / 2f / (MathF.Tan(Radians(VerticalFovDeg) / 2f) * aspect);
+
+    public Vector3 Position(float aspect)
+    {
+        var back = Backward;
+        var distance = Distance(aspect);
+        var position = Focus + back * distance;
+        if (Ground is null)
+            return position;
+
+        // Steep ground or a raised focus: step back along the view line (which keeps the framing direction)
+        // until the clearance holds. Bounded so a broken lookup cannot hang the frame.
+        for (var i = 0; i < 400 && position.Y < Ground(position.X, position.Z) + MinClearance; i++)
+        {
+            distance += 0.5f;
+            position = Focus + back * distance;
+        }
+
+        return position;
+    }
+
+    public Matrix4x4 View(float aspect) => Matrix4x4.CreateLookAt(Position(aspect), Focus, Vector3.UnitY);
+
+    /// <summary>Reversed-Z perspective with an infinite far plane and a Vulkan (y down) clip space.</summary>
+    public static Matrix4x4 Projection(float aspect)
+    {
+        var f = 1f / MathF.Tan(Radians(VerticalFovDeg) / 2f);
+        return new Matrix4x4(
+            f / aspect, 0f, 0f, 0f,
+            0f, -f, 0f, 0f,
+            0f, 0f, 0f, -1f,
+            0f, 0f, NearPlane, 0f);
+    }
+
+    public Matrix4x4 ViewProj(float aspect) => View(aspect) * Projection(aspect);
+
+    /// <summary>The four corners of the near plane in world space (top-left, top-right, bottom-right, bottom-left).</summary>
+    public Vector3[] NearPlaneCorners(float aspect)
+    {
+        var eye = Position(aspect);
+        var forward = -Backward;
+        var right = Right;
+        var up = Vector3.Cross(right, forward);
+        var halfHeight = NearPlane * MathF.Tan(Radians(VerticalFovDeg) / 2f);
+        var halfWidth = halfHeight * aspect;
+        var centre = eye + forward * NearPlane;
+        return
+        [
+            centre + up * halfHeight - right * halfWidth,
+            centre + up * halfHeight + right * halfWidth,
+            centre - up * halfHeight + right * halfWidth,
+            centre - up * halfHeight - right * halfWidth,
+        ];
+    }
+
+    /// <summary>The three look-test views: wide, medium and extreme.</summary>
+    public static OrbitCamera Preset(string view) => view switch
+    {
+        "wide" => new OrbitCamera { Focus = new Vector3(0f, 0f, 0f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 70f },
+        "medium" => new OrbitCamera { Focus = new Vector3(8f, 0f, -4f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 40f },
+        "extreme" => new OrbitCamera { Focus = new Vector3(10f, 0f, -3f), YawDeg = 0f, PitchDeg = 40f, ViewWidthMetres = 12f },
+        _ => throw new ArgumentException($"Unknown view '{view}'. Use wide, medium or extreme.", nameof(view)),
+    };
+
+    private static float Radians(float degrees) => degrees * MathF.PI / 180f;
+}
