@@ -335,3 +335,14 @@ them in game myself"
   (155 vs 81 mm differ), debris fall, engines and tracks, truck, fire, ammunition cook-off popping and secondary
   blast, wind, footsteps in snow.
 - Tests run muted. Captured proof clips include the sound (mixed offline from the same events, deterministic).
+
+## Change from the user, 2026-11-30: quiet by default (Task 8a and every clip with sound)
+"you always forget audio balancing and err on making things too loud, so make things quieter than you would normally"
+- Balance is part of Task 8a, not polish. Mix well below what seems right: the agent's starting targets are an
+  integrated loudness around -23 LUFS for a busy battle, true peak no higher than -6 dBTP, and master volume
+  defaulting to 50% with room to go up. If unsure, quieter.
+- Normalise every source file before mixing; set per-category levels in one table (ambience, footsteps, weapons,
+  vehicles, explosions, fire) with an in-game volume setting and mute; limiter on the master so stacked blasts and
+  the cook-off never clip or jump in level.
+- Measure, do not guess: loudness and peak of each captured clip (ffmpeg `ebur128`) go in the report, including the
+  loudest second (155 mm hit, cook-off secondary).
