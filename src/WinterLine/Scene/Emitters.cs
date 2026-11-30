@@ -53,7 +53,15 @@ public static class Emitters
     /// Debris for one ground blast of size <paramref name="scale"/> (1 = the baked blast's own size). Landers come down
     /// on <paramref name="ground"/> (world x, z to height; null = flat at the origin's height).
     /// </summary>
-    public static Particle[] BlastDebris(Vector3 origin, int seed, Func<float, float, float>? ground, float scale)
+    public static Particle[] BlastDebris(Vector3 origin, int seed, Func<float, float, float>? ground, float scale) =>
+        BlastDebris(origin, seed, ground, scale, DebrisStyle.Ground);
+
+    /// <summary>
+    /// Debris shaped by <paramref name="style"/> (from the munition table): counts per kind, the lean along the line of
+    /// flight, a steep column for buried bursts, fragments raining down from an airburst. <see cref="DebrisStyle.Ground"/>
+    /// gives exactly the stage 1 blast.
+    /// </summary>
+    public static Particle[] BlastDebris(Vector3 origin, int seed, Func<float, float, float>? ground, float scale, DebrisStyle style)
     {
         if (!(scale > 0f) || !float.IsFinite(scale))
             throw new ArgumentOutOfRangeException(nameof(scale), scale, "A blast's scale must be positive.");
@@ -63,6 +71,9 @@ public static class Emitters
         var list = new List<Particle>(620);
         // A shell comes in from one side, so most of the spray leans one way: a lobe about this azimuth.
         var lobe = rng.Range(0f, MathF.Tau);
+        if (style.LobeAzimuth is { } az)
+            lobe = az;
+        var airburst = style.Airburst;
 
         Vector3 StartPoint()
         {
@@ -70,13 +81,15 @@ public static class Emitters
             Vector3 o;
             do o = new Vector3(rng.Range(-1f, 1f), rng.Range(0f, 1f), rng.Range(-1f, 1f));
             while (o.LengthSquared() > 1f);
-            return origin + o * 0.42f;
+            return origin + o * (airburst ? 0.8f : 0.42f) - (airburst ? new Vector3(0f, 0.4f, 0f) : Vector3.Zero);
         }
 
         Vector3 Direction(float minElevationDeg, float maxElevationDeg, float bias, float lobeShare)
         {
             // Elevation biased toward the top of the range by `bias` (>1 = steeper). Azimuth: lobeShare of them within
             // about 75 degrees of the lobe (a triangular spread), the rest all round, so it is never a perfect star.
+            if (style.MinElevationDeg > minElevationDeg && !airburst)
+                minElevationDeg = MathF.Min(style.MinElevationDeg, maxElevationDeg - 2f);
             var e = minElevationDeg + (maxElevationDeg - minElevationDeg) * MathF.Pow(rng.Next(), 1f / bias);
             var a = rng.Next() < lobeShare ? lobe + (rng.Next() + rng.Next() - 1f) * 1.3f : rng.Range(0f, MathF.Tau);
             var el = e * MathF.PI / 180f;
@@ -86,6 +99,18 @@ public static class Emitters
         void Add(ParticleKind kind, int count, float elMin, float elMax, float bias, float vMin, float vMax,
             float kMin, float kMax, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float delayMax, float lobeShare = 0f)
         {
+            count = (int)MathF.Round(count * style.Count * kind switch
+            {
+                ParticleKind.Spark => style.Sparks,
+                ParticleKind.Finger or ParticleKind.Grain or ParticleKind.Clod => style.Dirt,
+                ParticleKind.SnowSpike or ParticleKind.SnowPuff => style.Snow,
+                ParticleKind.Flame => style.Flames,
+                _ => 1f,
+            });
+            if (style.LobeShare != DebrisStyle.Ground.LobeShare) // exact stage 1 numbers for the ground style
+                lobeShare = MathF.Min(1f, lobeShare * style.LobeShare / DebrisStyle.Ground.LobeShare);
+            if (airburst && kind != ParticleKind.Spark)
+                (elMin, elMax, bias) = (-85f, -5f, 1f); // fragments and grit driven down onto the snow
             for (var i = 0; i < count; i++)
             {
                 var start = StartPoint();

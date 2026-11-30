@@ -1,10 +1,10 @@
 namespace WinterLine.Scene;
 
 /// <summary>
-/// Scene time for the live window. It starts just before the hero blast goes off, runs with real time (P pauses it),
-/// and when every explosion has burnt out it wraps to before the first one starts, so the loop has no visible snap:
-/// the field is empty at both ends. <see cref="Replay"/> (Space) jumps back to just before the hero blast; that is a
-/// cut, so the caller restarts TAA.
+/// Scene time for the live window: the timeline's loop. It runs with real time (P pauses it) and wraps from the loop
+/// end to the loop start; soldiers, vehicles, falls and effects all read this one time, so the whole scene restarts
+/// together (no soldier left lying from the last pass). A wrap and <see cref="Replay"/> (Space) are cuts: the caller
+/// restarts TAA (<see cref="Advance"/> returns true on a wrap).
 /// </summary>
 public sealed class SceneClock
 {
@@ -17,10 +17,8 @@ public sealed class SceneClock
     public float Time { get; private set; }
     /// <summary>Scene seconds played since the start, never wrapped or replayed (for falling snow).</summary>
     public float Unwrapped { get; private set; }
-    /// <summary>The soldiers' scene time: equal to <see cref="Time"/> until the loop first wraps, then it runs on (the
-    /// squad finishes its script and holds, instead of jumping back with the explosions); <see cref="Replay"/> resets
-    /// it with <see cref="Time"/> (a cut).</summary>
-    public float SoldierTime { get; private set; }
+    /// <summary>The soldiers' and vehicles' time: the same as <see cref="Time"/> (the timeline owns the whole scene).</summary>
+    public float SoldierTime => Time;
     public bool Paused { get; set; }
 
     public SceneClock(float loopStart, float loopEnd, float replayAt)
@@ -31,43 +29,33 @@ public sealed class SceneClock
             throw new ArgumentException($"The replay time {replayAt} must lie inside the loop {loopStart} .. {loopEnd}.");
         (LoopStart, LoopEnd, ReplayAt) = (loopStart, loopEnd, replayAt);
         Time = replayAt;
-        SoldierTime = replayAt;
     }
 
-    /// <summary>
-    /// The loop for a set of explosions: from just before the first starts to one quiet second after the last has
-    /// faded out; replay lands <paramref name="leadIn"/> seconds before <paramref name="heroStart"/>.
-    /// </summary>
-    public static SceneClock For(IEnumerable<VolumeInstance> instances, Func<VolumeInstance, float> lifeSeconds, float heroStart,
-        float leadIn = 0.3f)
-    {
-        var list = instances.ToList();
-        if (list.Count == 0)
-            return new SceneClock(heroStart - leadIn, heroStart - leadIn + 10f, heroStart - leadIn);
-        var start = list.Min(v => v.StartTime) - 0.2f;
-        var end = list.Max(v => v.StartTime + lifeSeconds(v) / v.Speed) + 1f;
-        var replay = Math.Clamp(heroStart - leadIn, start, end - 0.01f);
-        return new SceneClock(start, end, replay);
-    }
+    /// <summary>The clock of a timeline: its loop, starting at its replay time.</summary>
+    public static SceneClock For(Timeline timeline) => new(timeline.LoopStart, timeline.LoopEnd, timeline.ReplayAt);
 
-    /// <summary>Moves time on by <paramref name="realSeconds"/> (capped at <see cref="MaxStep"/>) unless paused.</summary>
-    public void Advance(float realSeconds)
+    /// <summary>Moves time on by <paramref name="realSeconds"/> (capped at <see cref="MaxStep"/>) unless paused; true when
+    /// it wrapped to the loop start (a cut).</summary>
+    public bool Advance(float realSeconds)
     {
         if (Paused || !float.IsFinite(realSeconds) || realSeconds <= 0f)
-            return;
+            return false;
         Time += MathF.Min(realSeconds, MaxStep);
         Unwrapped += MathF.Min(realSeconds, MaxStep);
-        SoldierTime += MathF.Min(realSeconds, MaxStep);
         var length = LoopEnd - LoopStart;
+        var wrapped = false;
         while (Time >= LoopEnd)
+        {
             Time -= length;
+            wrapped = true;
+        }
+        return wrapped;
     }
 
-    /// <summary>Jumps back to just before the hero blast and plays (a paused clock starts again).</summary>
+    /// <summary>Jumps back to the replay time (the scene's start) and plays (a paused clock starts again).</summary>
     public void Replay()
     {
         Time = ReplayAt;
-        SoldierTime = ReplayAt;
         Paused = false;
     }
 }

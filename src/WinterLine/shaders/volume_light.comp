@@ -116,7 +116,7 @@ void main()
     g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(0, off.y, 0), 3.0).y * 2.5);
     g += 0.1 * volumeGlow(volumeRaw(slot, u + vec3(0, 0, off.z), 3.0).y * 2.5);
     g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(0, 0, off.z), 3.0).y * 2.5);
-    g *= vols.v[slot].frames.w;
+    g *= vols.v[slot].frames.w * vols.v[slot].tint.w;
 
     imageStore(lightGrid, cell, vec4(sun, sky, g, fillTau));
 }

@@ -114,7 +114,7 @@ namespace WinterLine
         public static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
-            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Soldiers);
+            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Soldiers, capture.Events, capture.Fx);
             camera.Ground = assets.Terrain.Height;
             var aspect = capture.Width / (float)capture.Height;
 
@@ -259,7 +259,7 @@ namespace WinterLine
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
         float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on",
-        int Soldiers = 0, System.Numerics.Vector3? Focus = null, float? FocusYawDeg = null);
+        int Soldiers = 0, System.Numerics.Vector3? Focus = null, float? FocusYawDeg = null, string Events = "look", BlastSystem? Fx = null);
 
     public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
@@ -311,6 +311,14 @@ namespace WinterLine
                         break;
                     case "--time": options = options with { TimeSeconds = Seconds(flag, value) }; break;
                     case "--quality": options = options with { Quality = value }; break;
+                    case "--events": options = options with { Events = value }; break;
+                    case "--fx": options = options with { Fx = value switch
+                    {
+                        "table" => null,
+                        "dynamic" => BlastSystem.Dynamic,
+                        "authored" => BlastSystem.Authored,
+                        _ => throw new ArgumentException($"--fx must be table, dynamic or authored, not '{value}'."),
+                    } }; break;
                     case "--pan": options = options with { PanMetres = NonNegative(flag, value) }; break;
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;

@@ -162,19 +162,22 @@ public class SceneClockTests
     }
 
     [Fact]
-    public void The_loop_is_empty_at_both_ends_for_the_look_test_blasts()
+    public void The_scene_clock_is_the_timeline_loop_and_soldiers_wrap_with_it()
     {
-        var blasts = LookTestBlasts.Build((_, _) => 0f);
-        const float life = 90f / 24f;
-        var clock = SceneClock.For(blasts, _ => life, LookTestBlasts.HeroStart);
-        foreach (var v in blasts)
-        {
-            Assert.False(v.TryFrame(clock.LoopStart, 90, 24f, out _, out _, out _, out _), "something burns at the loop start");
-            Assert.False(v.TryFrame(clock.LoopEnd - 0.001f, 90, 24f, out _, out _, out _, out _), "something burns at the loop end");
-        }
-        Assert.Equal(LookTestBlasts.HeroStart - 0.3f, clock.ReplayAt, 4);
-        // The hero is the first thing the player sees: it goes off 0.3 s after the window opens.
-        Assert.Equal(clock.ReplayAt, clock.Time);
+        var timeline = Timeline.Default();
+        var clock = SceneClock.For(timeline);
+        Assert.Equal(timeline.LoopStart, clock.LoopStart);
+        Assert.Equal(timeline.LoopEnd, clock.LoopEnd);
+        Assert.Equal(timeline.ReplayAt, clock.Time);
+        var wrapped = false;
+        for (var i = 0; i < 400 && !wrapped; i++)
+            wrapped = clock.Advance(0.1f);
+        Assert.True(wrapped);
+        Assert.True(clock.Time < timeline.LoopStart + 0.2f);
+        Assert.Equal(clock.Time, clock.SoldierTime); // soldiers restart with everything else
+        clock.Advance(1f);
+        clock.Replay();
+        Assert.Equal(timeline.ReplayAt, clock.SoldierTime);
     }
 
     [Fact]

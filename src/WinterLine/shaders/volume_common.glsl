@@ -11,6 +11,7 @@ struct Volume
     vec4 params;  // x temperature max (K), y age (s of sequence), z seed, w scale
     vec4 box;     // xyz world box size (scaled), w world voxel size (m)
     vec4 look;    // x kind (0 blast, 1 white smoke), y life share (0..1), z glow flicker, w 1/scale
+    vec4 tint;    // rgb albedo multiplier (surface, soot), w glow multiplier (muffled or bright flash)
 };
 
 layout(set = 1, binding = 0) uniform VolumeTable { Volume v[MAX_VOLUMES]; } vols;
@@ -18,6 +19,18 @@ layout(set = 1, binding = 1) uniform sampler3D asset0;
 layout(set = 1, binding = 2) uniform sampler3D asset1;
 layout(set = 1, binding = 3) uniform sampler3D asset2;
 layout(set = 1, binding = 4) uniform sampler3D asset3;
+layout(set = 1, binding = 12) uniform sampler3D asset4;
+layout(set = 1, binding = 13) uniform sampler3D asset5;
+layout(set = 1, binding = 14) uniform sampler3D asset6;
+layout(set = 1, binding = 15) uniform sampler3D asset7;
+layout(set = 1, binding = 16) uniform sampler3D asset8;
+layout(set = 1, binding = 17) uniform sampler3D asset9;
+layout(set = 1, binding = 18) uniform sampler3D asset10;
+layout(set = 1, binding = 19) uniform sampler3D asset11;
+layout(set = 1, binding = 20) uniform sampler3D asset12;
+layout(set = 1, binding = 21) uniform sampler3D asset13;
+layout(set = 1, binding = 22) uniform sampler3D asset14;
+layout(set = 1, binding = 23) uniform sampler3D asset15;
 layout(set = 1, binding = 5) uniform sampler3D detailNoise;
 
 // Extinction per metre of fully dense material (density 1 = the opaque inside of a lump).
@@ -28,7 +41,19 @@ vec2 assetFetch(int slot, vec3 c, float lod)
     if (slot == 0) return textureLod(asset0, c, lod).rg;
     if (slot == 1) return textureLod(asset1, c, lod).rg;
     if (slot == 2) return textureLod(asset2, c, lod).rg;
-    return textureLod(asset3, c, lod).rg;
+    if (slot == 3) return textureLod(asset3, c, lod).rg;
+    if (slot == 4) return textureLod(asset4, c, lod).rg;
+    if (slot == 5) return textureLod(asset5, c, lod).rg;
+    if (slot == 6) return textureLod(asset6, c, lod).rg;
+    if (slot == 7) return textureLod(asset7, c, lod).rg;
+    if (slot == 8) return textureLod(asset8, c, lod).rg;
+    if (slot == 9) return textureLod(asset9, c, lod).rg;
+    if (slot == 10) return textureLod(asset10, c, lod).rg;
+    if (slot == 11) return textureLod(asset11, c, lod).rg;
+    if (slot == 12) return textureLod(asset12, c, lod).rg;
+    if (slot == 13) return textureLod(asset13, c, lod).rg;
+    if (slot == 14) return textureLod(asset14, c, lod).rg;
+    return textureLod(asset15, c, lod).rg;
 }
 
 // (density in material units, temperature in K) at unit box point u, blended between the two frames, at a mip.

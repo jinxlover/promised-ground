@@ -19,6 +19,10 @@ public sealed class LookTestAssets
     public required Model Wires { get; init; }
     public required List<(string Name, string Path, VolumeSequence Data)> Volumes { get; init; }
     public required IReadOnlyList<VolumeInstance> Blasts { get; init; }
+    /// <summary>The scene's script: it owns time for soldiers, vehicles and effects.</summary>
+    public required Timeline Timeline { get; init; }
+    /// <summary>Debris of each burst (null: the bench, whose blasts take the stage 1 debris).</summary>
+    public IReadOnlyList<(VolumeInstance Instance, Particle[] Debris)>? Debris { get; init; }
     /// <summary>The skinned soldier of each faction ("a", "b": soldier_skinned[_b].glb) as its kit variants, and the
     /// clips the squad plays, by name; empty with the animated squad off.</summary>
     public Dictionary<string, IReadOnlyList<Model>> Soldiers { get; init; } = [];
@@ -33,7 +37,9 @@ public sealed class LookTestAssets
     /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly, with its statues).</param>
     /// <param name="crowd">Above 0: that many soldiers (<see cref="Squad.Crowd"/>) instead of the look-test squad;
     /// <see cref="Cli.LineupSoldiers"/>: the kit variants in a row.</param>
-    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0)
+    /// <param name="events">Named timeline (<see cref="Showcase"/>): "look" (the look-test scene) or a comparison scene.</param>
+    /// <param name="fx">Forces every derived blast onto one volume system (comparisons); null = the munition table's split.</param>
+    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0, string? events = null, BlastSystem? fx = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
@@ -47,16 +53,6 @@ public sealed class LookTestAssets
         var dressing = TrenchDressing.Build(terrain, LookTestScene.Revetments.Select(n => models[n]).ToList(), models["duckboard"], LookTest.Seed);
         var wires = LookTestScene.WireModel(scene.Wires);
         Startup.Step("models", watch);
-
-        var volumeFolder = Path.Combine(AssetFolder.Find(), "volumes");
-        var volumes = new List<(string, string, VolumeSequence)>();
-        foreach (var name in new[] { LookTestBlasts.Blast, LookTestBlasts.Smoke })
-        {
-            var path = Path.Combine(volumeFolder, name + ".wlvol");
-            volumes.Add((name, path, VolumeAsset.Read(path)));
-        }
-        Startup.Step("explosion volumes", watch);
-        var blasts = benchBlasts > 0 ? LookTestBlasts.Bench(terrain.Height, benchBlasts) : LookTestBlasts.Build(terrain.Height);
 
         // The animated squad: the skinned soldier and every clip it plays, checked against its skeleton (a missing or
         // damaged file is an AssetException naming it).
@@ -102,11 +98,78 @@ public sealed class LookTestAssets
             if (falls.Count > 0)
                 Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
         }
+        // The timeline: the look-test script (or a named showcase), its vehicle-attached events placed where the vehicles
+        // are at that time; then the volumes, lights and debris its events need, from the munition table.
+        var timeline = Showcase.Timeline(events ?? "look");
+        var units2 = vehicles;
+        timeline = units2.Count > 0
+            ? timeline.Bind((name, t) => VehicleAt(units2, name, t, terrain.Height), terrain.Height)
+            : timeline.With(timeline.Events.Where(e => e.Attach is null));
+        var volumeFolder = Path.Combine(AssetFolder.Find(), "volumes");
+        var volumes = new List<(string, string, VolumeSequence)>();
+        IReadOnlyList<VolumeInstance> blasts;
+        IReadOnlyList<(VolumeInstance, Particle[])>? debris = null;
+        if (benchBlasts > 0)
+        {
+            var path = Path.Combine(volumeFolder, LookTestBlasts.Blast + ".wlvol");
+            volumes.Add((LookTestBlasts.Blast, path, VolumeAsset.Read(path)));
+            blasts = LookTestBlasts.Bench(terrain.Height, benchBlasts);
+        }
+        else
+        {
+            var needed = Impacts.Build(timeline, terrain.Height, _ => 1f, fx, debris: false).Assets.ToList();
+            var lives = new Dictionary<string, float>();
+            var dynamicWatch = System.Diagnostics.Stopwatch.StartNew();
+            var dynamicCount = 0;
+            foreach (var name in needed.Where(n => !DynamicBlasts.IsDynamic(n)))
+            {
+                var path = Path.Combine(volumeFolder, name + ".wlvol");
+                var seq = VolumeAsset.Read(path);
+                volumes.Add((name, path, seq));
+                lives[name] = seq.FrameCount / seq.Fps;
+            }
+            Startup.Step($"explosion volumes ({volumes.Count} made in advance)", watch);
+            foreach (var name in needed.Where(DynamicBlasts.IsDynamic))
+            {
+                var (seq, cached) = DynamicFx.Load(name);
+                volumes.Add((name, DynamicFx.CachePath(name), seq));
+                lives[name] = seq.FrameCount / seq.Fps;
+                dynamicCount += cached ? 0 : 1;
+            }
+            if (needed.Any(DynamicBlasts.IsDynamic))
+            {
+                DynamicLoadSeconds = dynamicWatch.Elapsed.TotalSeconds;
+                Startup.Step($"dynamic small blasts ({needed.Count(DynamicBlasts.IsDynamic)}, {dynamicCount} simulated, the rest from the cache)", watch);
+            }
+            var set = Impacts.Build(timeline, terrain.Height, n => lives[n], fx);
+            blasts = set.Volumes;
+            debris = set.Debris;
+        }
         return new LookTestAssets
         {
             Terrain = terrain, Scene = scene, Models = models, Dressing = dressing, Wires = wires, Volumes = volumes, Blasts = blasts,
-            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls, Vehicles = vehicles,
+            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls, Vehicles = vehicles, Timeline = timeline, Debris = debris,
         };
+    }
+
+    /// <summary>Seconds the last load spent on dynamic blasts (simulating or reading the cache).</summary>
+    public static double DynamicLoadSeconds { get; private set; }
+
+    /// <summary>Where a vehicle (or its muzzle, "tank.muzzle") is at a time, and which way it points.</summary>
+    private static (System.Numerics.Vector3, System.Numerics.Vector3)? VehicleAt(IReadOnlyList<VehicleUnit> units, string name, float time,
+        Func<float, float, float> ground)
+    {
+        var parts = name.Split('.');
+        var unit = units.FirstOrDefault(u => u.Name == parts[0]);
+        if (unit is null)
+            return null;
+        var state = TankDrive.At(unit.Script, time, ground);
+        if (parts.Length > 1 && parts[1] == "muzzle")
+        {
+            var gun = unit.Rig.JointWorld(state, unit.Rig.Spec.Gun);
+            return (unit.Rig.MuzzleWorld(state), System.Numerics.Vector3.Normalize(System.Numerics.Vector3.TransformNormal(System.Numerics.Vector3.UnitX, gun)));
+        }
+        return (state.Chassis.Translation, System.Numerics.Vector3.Zero);
     }
 }
 
@@ -121,6 +184,7 @@ public sealed class LookTestWorld : IDisposable
     public ParticlePass Particles { get; }
     public bool ParticlesOn { get; }
     public Terrain Terrain { get; }
+    public Timeline Timeline { get; }
     public int Width => Renderer.Output.Width;
     public int Height => Renderer.Output.Height;
     public float Aspect => Width / (float)Height;
@@ -128,6 +192,7 @@ public sealed class LookTestWorld : IDisposable
     public LookTestWorld(GpuContext gpu, LookTestAssets assets, int width, int height, Quality quality, bool particles)
     {
         Terrain = assets.Terrain;
+        Timeline = assets.Timeline;
         ParticlesOn = particles;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -182,7 +247,11 @@ public sealed class LookTestWorld : IDisposable
             {
                 foreach (var v in _vehicles)
                     Particles.Sources.Add(new VehicleParticles(v, assets.Terrain.Height));
-                Particles.AddBlasts(Volumes, assets.Terrain.Height);
+                if (assets.Debris is { } debris)
+                    foreach (var (instance, parts) in debris)
+                        Particles.Blasts.Add(new ParticleBlast(instance, Volumes.AssetFor(instance).Life, parts));
+                else
+                    Particles.AddBlasts(Volumes, assets.Terrain.Height);
                 Renderer.Particles = Particles;
             }
         }
@@ -262,6 +331,12 @@ public sealed class LookTestWorld : IDisposable
         Action<Brutal.VulkanApi.CommandBuffer>? afterPost = null, PresentSync? sync = null, float? previousTime = null,
         float? soldierTime = null)
     {
+        // One time for everything, wrapped into the timeline's loop (a wrap between frames is a cut: no previous pose).
+        var w = Timeline.Wrap(time);
+        if (previousTime is { } p)
+            previousTime = Timeline.Wrap(p) is var pw && pw <= w && w - pw < 1f ? pw : null;
+        soldierTime = soldierTime is { } st ? Timeline.Wrap(st) : w;
+        time = w;
         Particles.Camera = camera;
         Particles.SourceTime = soldierTime ?? time;
         PoseSquad(camera, soldierTime ?? time, previousTime);

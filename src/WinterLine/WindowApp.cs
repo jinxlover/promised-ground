@@ -82,7 +82,7 @@ public static class WindowApp
             using var swapchain = new Swapchain(gpu, window.FramebufferSize.X, window.FramebufferSize.Y);
             var camera = OrbitCamera.Preset("wide");
             camera.Ground = world.Terrain.Height;
-            var clock = SceneClock.For(world.Volumes.Instances, world.LifeOf, LookTestBlasts.HeroStart);
+            var clock = SceneClock.For(assets.Timeline);
             if (!smoke)
                 window.Visible = true;
             var frameIndex = 0;
@@ -161,7 +161,8 @@ public static class WindowApp
                         input.Wheel, focused ? cursor : null, new Vector2(window.Size.X, window.Size.Y));
                 input.Wheel = 0f;
                 CameraInput.Apply(camera, controls, dt);
-                clock.Advance(dt);
+                if (clock.Advance(dt))
+                    world.Renderer.ResetHistory(); // the loop wrapped: a cut back to the scene's start
 
                 if (!swapchain.TryAcquire(out var imageIndex, out var suboptimal))
                 {
@@ -170,8 +171,8 @@ public static class WindowApp
                 }
                 var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
                 world.Particles.SnowTime = clock.Unwrapped;
-                // The soldiers play on their own clock (it does not wrap with the explosions); their last-frame pose comes
-                // from the last drawn frame's soldier time (none after a replay, which is a cut).
+                // One clock for the whole scene (the timeline's loop); the soldiers' last-frame pose comes from the last drawn
+                // frame's time (none after a replay or a wrap, which are cuts).
                 float? previousTime = lastDrawnTime is { } drawn && clock.SoldierTime >= drawn ? drawn : null;
                 lastDrawnTime = clock.SoldierTime;
                 world.Render(camera, clock.Time, frameIndex++, post,

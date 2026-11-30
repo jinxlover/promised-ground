@@ -63,6 +63,31 @@ public static class VolumeFile
         }
     }
 
+    /// <summary>Writes <paramref name="seq"/> in the format <see cref="Load"/> reads (via a temporary file, so a cut-off
+    /// write never leaves a damaged file under the real name).</summary>
+    public static void Save(string path, VolumeSequence seq)
+    {
+        var header = new byte[HeaderBytes];
+        var h = header.AsSpan();
+        Encoding.ASCII.GetBytes("WLVL").CopyTo(h);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[4..], Version);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[8..], (uint)seq.DimX);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[12..], (uint)seq.DimY);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[16..], (uint)seq.DimZ);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[20..], (uint)seq.FrameCount);
+        BinaryPrimitives.WriteSingleLittleEndian(h[24..], seq.Fps);
+        BinaryPrimitives.WriteSingleLittleEndian(h[28..], seq.VoxelMetres);
+        BinaryPrimitives.WriteSingleLittleEndian(h[32..], seq.DensityMax);
+        BinaryPrimitives.WriteSingleLittleEndian(h[36..], seq.TemperatureMax);
+        var temp = path + ".tmp";
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write))
+        {
+            stream.Write(header);
+            stream.Write(seq.Data.Span);
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+
     static (int, int, int, int, float, float, float, float, long) ParseHeader(string path, byte[] bytes)
     {
         if (Encoding.ASCII.GetString(bytes, 0, 4) != "WLVL")

@@ -43,7 +43,11 @@ public static class Bench
                 world.Volumes.Instances.Clear();
                 world.Volumes.Instances.AddRange(run.Blasts > 0 ? benchBlasts : lookTestBlasts);
                 world.Particles.Blasts.Clear();
-                world.Particles.AddBlasts(world.Volumes, world.Terrain.Height);
+                if (run.Blasts > 0 || assets.Debris is null)
+                    world.Particles.AddBlasts(world.Volumes, world.Terrain.Height);
+                else
+                    foreach (var (instance, parts) in assets.Debris)
+                        world.Particles.Blasts.Add(new ParticleBlast(instance, world.Volumes.AssetFor(instance).Life, parts));
 
                 var camera = OrbitCamera.Preset(run.View);
                 camera.Ground = world.Terrain.Height;

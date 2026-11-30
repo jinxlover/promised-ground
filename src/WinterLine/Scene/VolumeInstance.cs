@@ -21,6 +21,26 @@ public sealed record VolumeInstance(string Asset, Vector3 Position, float YawRad
     /// <summary>Varies the detail noise and the light flicker between copies so they do not read as clones.</summary>
     public int Seed { get; init; }
 
+    /// <summary>A loop made periodic in the asset (fires, smoke columns): no fade at the wrap, frame N-1 blends into
+    /// frame 0. It fades in over <see cref="FadeIn"/> scene seconds and out over the second before <see cref="EndTime"/>.</summary>
+    public bool Seamless { get; init; }
+    public float FadeIn { get; init; }
+    /// <summary>Scene time after which it is gone (infinity: never, within the loop).</summary>
+    public float EndTime { get; init; } = float.PositiveInfinity;
+    /// <summary>Seconds of fade before <see cref="EndTime"/>.</summary>
+    public const float EndFade = 1.5f;
+
+    /// <summary>Look from the munition table: albedo multiplier (surface colour), glow multiplier (muffled or bright
+    /// flash), point light gain and radius (0 = 34 m times the scale).</summary>
+    public Vector3 Tint { get; init; } = Vector3.One;
+    public float Glow { get; init; } = 1f;
+    public float LightGain { get; init; } = 1f;
+    public float LightRadius { get; init; }
+    /// <summary>Shading kind: null = by asset (burns: blast, else white smoke); 0 = blast/dark smoke, 1 = white smoke.</summary>
+    public float? Kind { get; init; }
+    /// <summary>Age the shader shapes it as (erosion, colour); null = its real age. Loops hold one look age.</summary>
+    public float? LookAge { get; init; }
+
     /// <summary>
     /// Which baked frames to show at scene <paramref name="time"/>: frames <paramref name="frameA"/> and
     /// <paramref name="frameB"/> mixed by <paramref name="blend"/> (0 = all A), times an overall
@@ -41,8 +61,19 @@ public sealed record VolumeInstance(string Asset, Vector3 Position, float YawRad
         blend = fade = 0f;
         var life = frameCount / fps;
         var age = (time - StartTime) * Speed;
-        if (!float.IsFinite(age) || age < 0f)
+        if (!float.IsFinite(age) || age < 0f || time >= EndTime)
             return false;
+        if (Seamless)
+        {
+            var g = age % life * fps;
+            frameA = Math.Min((int)MathF.Floor(g), frameCount - 1);
+            frameB = (frameA + 1) % frameCount;
+            blend = Math.Clamp(g - frameA, 0f, 1f);
+            var grow = FadeIn > 0f ? Math.Clamp((time - StartTime) / FadeIn, 0f, 1f) : 1f;
+            var end = float.IsFinite(EndTime) ? Math.Clamp((EndTime - time) / EndFade, 0f, 1f) : 1f;
+            fade = grow * end;
+            return true;
+        }
         if (age >= life)
         {
             if (!Loop)
@@ -63,7 +94,7 @@ public sealed record VolumeInstance(string Asset, Vector3 Position, float YawRad
     public float Age(float time, float life)
     {
         var age = (time - StartTime) * Speed;
-        return Loop && age >= life ? age % life : age;
+        return (Loop || Seamless) && age >= life ? age % life : age;
     }
 
     /// <summary>

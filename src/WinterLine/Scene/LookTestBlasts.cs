@@ -3,12 +3,79 @@ using System.Numerics;
 namespace WinterLine.Scene;
 
 /// <summary>
-/// Explosions and smoke for the look test, placed after screenshot 1: a big hero blast at the lower centre-left of the
-/// wide view, a second blast up by the trench and trees, smaller and older ones around it, and white smoke clouds.
-/// The two baked assets are reused with different yaw, mirror, scale, start and speed so no copy reads as a clone.
-/// Times are scene seconds; the default capture time 0 shows the hero blast 0.42 s into its sequence: a white-hot core,
-/// orange fire showing between dark lumps and dirt sprays still flying.
+/// The look-test scene's script. The first seven are the approved stage 1 blasts and smoke, kept exactly (named
+/// authored cases: same asset, turn, size, start and speed, so a capture at t = 0 is the approved look): a big hero
+/// blast at the lower centre-left of the wide view, a second blast up by the trench and trees, smaller and older ones
+/// around it, and white smoke clouds. After them the battle goes on through the loop: mortar bombs, an airburst, a
+/// grenade, autocannon hits, a delay-fuzed shell, the tank's main gun and its HE round, a smoke grenade, and an RPG
+/// that kills the troop carrier, which then burns with ammunition cooking off and a black smoke column.
 /// </summary>
+public static class LookTestEvents
+{
+    static TimelineEvent Stage1(string name, string munition, float x, float z, AuthoredPlacement p, float start, int seed) =>
+        new(start, EventKind.ShellImpact, new Vector3(x, 0f, z), Vector3.Zero, 1f, seed)
+        {
+            Name = name, Munition = munition, Authored = p, Life = 90f / 24f / p.Speed,
+        };
+
+    static TimelineEvent Shell(float t, Munition m, float x, float z, int seed, Fuze fuze = Fuze.PointDetonating,
+        Vector3? dir = null, Surface surface = Surface.SnowOverSoil, string? name = null) =>
+        new(t, EventKind.ShellImpact, new Vector3(x, 0f, z), dir ?? Vector3.Zero, 1f, seed)
+        {
+            Munition = m.Id, Fuze = fuze, Surface = surface, Name = name,
+        };
+
+    /// <summary>Where the carrier is hit (time); <see cref="KillAt"/> it catches fire.</summary>
+    public const float RpgLaunchAt = 13.3f, RpgHitAt = 13.9f, KillAt = 14.3f, TankMainGunAt = 11.0f;
+    public static readonly Vector3 RpgFrom = new(-24f, 0.9f, 20f);
+    public static readonly Vector2 TankTarget = new(1.8f, -16.5f);
+
+    public static IEnumerable<TimelineEvent> All()
+    {
+        var b = LookTestBlasts.Blast;
+        var s = LookTestBlasts.Smoke;
+        var h = LookTestBlasts.HeroXZ;
+        // The approved stage 1 set (do not change: the t = 0 still is the approved look).
+        yield return Stage1("hero", Munitions.Howitzer155.Id, h.X, h.Y,
+            new(b, LookTestBlasts.HeroYaw, LookTestBlasts.HeroScale, LookTestBlasts.HeroSpeed, false), LookTestBlasts.HeroStart, 1);
+        yield return Stage1("trench_bend", Munitions.Howitzer155.Id, 13f, -15f, new(b, 2.1f, 0.95f, 1.10f, true), -0.30f, 2);
+        yield return Stage1("trees_embers", Munitions.Howitzer155.Id, 25f, 1f, new(b, 5.2f, 0.72f, 1.15f, true), -0.95f, 3);
+        yield return Stage1("bottom_burst", Munitions.TankHe.Id, 11f, 21f, new(b, 3.3f, 0.6f, 1.30f, false), -0.12f, 4);
+        // No crater: it would reach under the tank's tail (its tracks must stay bedded on the rutted snow).
+        yield return Stage1("tank_column", Munitions.Howitzer155.Id, -21f, -13f, new(b, 4.0f, 0.8f, 1.0f, false, Crater: false), -2.55f, 5);
+        yield return Stage1("smoke_top", Munitions.Smoke81.Id, -3f, -21f, new(s, 1.0f, 0.95f, 0.6f, false, Crater: false), -2.2f, 6);
+        yield return Stage1("smoke_right", Munitions.Smoke81.Id, 9f, -2f, new(s, 2.6f, 0.62f, 0.5f, true, Crater: false), -3.8f, 7);
+
+        // The battle goes on (steep mortar fire, a gun line to the west for flat fire).
+        yield return Shell(3.0f, Munitions.Mortar81, 4f, 15f, 21);
+        yield return Shell(3.7f, Munitions.Mortar81, 7.5f, 18f, 22);
+        yield return Shell(5.4f, Munitions.Howitzer155, 18f, -5f, 23, Fuze.Airburst, new Vector3(-0.6f, -0.8f, 0f));
+        yield return Shell(6.8f, Munitions.Grenade, -1.5f, -11f, 24);
+        for (var i = 0; i < 4; i++)
+            yield return Shell(8.0f + 0.13f * i, Munitions.Autocannon30, 19f + 1.6f * i, 9f - 0.7f * i, 30 + i,
+                dir: new Vector3(-1f, -0.15f, 0.2f));
+        yield return Shell(9.5f, Munitions.Howitzer155, 28f, -14f, 25, Fuze.Delay, new Vector3(0.5f, -0.86f, 0f));
+        // The tank's main gun: muzzle blast at the barrel, the HE round lands along the trench to the north.
+        yield return new TimelineEvent(TankMainGunAt, EventKind.TankFire, Vector3.Zero, Vector3.Zero, 1f, 26) { Attach = "tank.muzzle", Munition = Munitions.TankHe.Id };
+        yield return Shell(TankMainGunAt + 0.15f, Munitions.TankHe, TankTarget.X, TankTarget.Y, 27, dir: new Vector3(1f, -0.06f, -0.16f));
+        yield return new TimelineEvent(12.5f, EventKind.SmokeGrenade, new Vector3(-14f, 0f, -5f), Vector3.Zero, 1f, 28)
+        { Munition = Munitions.SmokeGrenade.Id, Life = 11f };
+        // An RPG from the south-west kills the carrier (stopped since ~11 s); it burns to the end of the loop.
+        var carrierEnd = new Vector3(-12.4f, 1.2f, 1.5f);
+        var flight = Vector3.Normalize(carrierEnd - RpgFrom);
+        yield return new TimelineEvent(RpgLaunchAt, EventKind.RocketLaunch, RpgFrom, flight, 1f, 40) { Munition = Munitions.Rpg.Id };
+        yield return new TimelineEvent(RpgHitAt, EventKind.ShellImpact, new Vector3(0f, 1.3f, 0f), flight, 1f, 41)
+        { Munition = Munitions.Rpg.Id, Surface = Surface.VehicleHull, Attach = "carrier", Name = "rpg_hit" };
+        yield return new TimelineEvent(KillAt, EventKind.VehicleKill, new Vector3(0f, 0.8f, 0f), Vector3.Zero, 1f, 42)
+        { Munition = Munitions.FuelFire.Id, Attach = "carrier", Name = "carrier_kill" };
+        yield return Shell(16.6f, Munitions.Mortar81, -4f, 21f, 43);
+        yield return Shell(19.0f, Munitions.Mine, 31f, -8f, 44, Fuze.Delay);
+        yield return Shell(21.2f, Munitions.Howitzer155, 22f, 15f, 45, dir: new Vector3(0.6f, -0.8f, 0f));
+        yield return Shell(23.6f, Munitions.Mortar81, 14f, -20f, 46);
+    }
+}
+
+/// <summary>Stage 1 names and the hero blast's placement (soldiers and cameras refer to it).</summary>
 public static class LookTestBlasts
 {
     public const string Blast = "blast_ground";
@@ -21,46 +88,31 @@ public static class LookTestBlasts
     public const float HeroStart = -0.6f;
     public const float HeroSpeed = 0.7f;
 
-    private readonly record struct Spec(string Asset, float X, float Z, float Yaw, float Scale, float Start, float Speed, bool Mirror, int Seed, bool Crater = true);
-
-    private static readonly Spec[] Specs =
-    [
-        new(Blast, HeroXZ.X, HeroXZ.Y, HeroYaw, HeroScale, HeroStart, HeroSpeed, false, 1),
-        // Up by the trench bend, a fresh blast (ss1's top-right fireball).
-        new(Blast, 13f, -15f, 2.1f, 0.95f, -0.30f, 1.10f, true, 2),
-        // Among the trees on the right, cooling to embers.
-        new(Blast, 25f, 1f, 5.2f, 0.72f, -0.95f, 1.15f, true, 3),
-        // Near the bottom, just bursting.
-        new(Blast, 11f, 21f, 3.3f, 0.6f, -0.12f, 1.30f, false, 4),
-        // Old dark column by the tank at the upper left.
-        // No crater: it would reach under the tank's tail (its tracks must stay bedded on the rutted snow).
-        new(Blast, -21f, -13f, 4.0f, 0.8f, -2.55f, 1.0f, false, 5, Crater: false),
-        // White smoke: a cloud at the top and one drifting low on the right of the field.
-        new(Smoke, -3f, -21f, 1.0f, 0.95f, -2.2f, 0.6f, false, 6),
-        new(Smoke, 9f, -2f, 2.6f, 0.62f, -3.8f, 0.5f, true, 7),
-    ];
-
-    /// <summary>Radius of the scorched crater a ground blast of this scale leaves (metres).</summary>
+    /// <summary>Radius of the scorched crater a stage 1 ground blast of this scale leaves (metres).</summary>
     public static float CraterRadius(float scale) => 1.6f * scale;
 
+    private static IEnumerable<TimelineEvent> Dug(Timeline timeline) =>
+        timeline.Events.Where(e => e.Authored is { Crater: true } a && a.Asset == Blast);
+
     /// <summary>
-    /// Digs a crater under every ground blast (not under white smoke, nor the old column at the tank's tail). Call it on the terrain before the scenery and
-    /// units are placed and before <see cref="Build"/>, so everything stands on the ground that is drawn.
+    /// Digs the stage 1 craters (the approved ground; task 7 makes craters appear when their shell lands). Call it on
+    /// the terrain before the scenery and units are placed.
     /// </summary>
     public static void DigCraters(Terrain terrain)
     {
-        foreach (var s in Specs.Where(HasCrater))
-            terrain.AddCrater(new Vector2(s.X, s.Z), CraterRadius(s.Scale));
+        foreach (var e in Dug(Timeline.Default()))
+            terrain.AddCrater(new Vector2(e.Position.X, e.Position.Z), CraterRadius(e.Authored!.Scale));
     }
 
-    private static bool HasCrater(Spec s) => s.Asset == Blast && s.Crater;
-
     /// <summary>Ground positions (x, z) of the blasts that dig a crater.</summary>
-    public static IEnumerable<Vector2> CraterCentres => Specs.Where(HasCrater).Select(s => new Vector2(s.X, s.Z));
+    public static IEnumerable<Vector2> CraterCentres => Dug(Timeline.Default()).Select(e => new Vector2(e.Position.X, e.Position.Z));
 
-    public static IReadOnlyList<VolumeInstance> Build(Func<float, float, float> ground) =>
-        Specs.Select(s => new VolumeInstance(s.Asset, new Vector3(s.X, ground(s.X, s.Z) - 0.15f * s.Scale, s.Z), s.Yaw,
-            s.Scale, s.Start, s.Speed, s.Mirror) { Seed = s.Seed }).ToList();
+    /// <summary>The approved stage 1 blasts and smoke (the named authored events), placed as before.</summary>
+    public static IReadOnlyList<VolumeInstance> Build(Func<float, float, float> ground)
+    {
+        var t = Timeline.Default();
+        return Impacts.Build(t.With(t.Events.Where(e => e.Authored is not null)), ground, _ => 90f / 24f, debris: false).Volumes;
+    }
 
     /// <summary>The timing test scene: <paramref name="count"/> hero-sized blasts on a grid, all burning at once.</summary>
     public static IReadOnlyList<VolumeInstance> Bench(Func<float, float, float> ground, int count)

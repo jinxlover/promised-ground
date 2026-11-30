@@ -23,7 +23,10 @@ public struct VolumeGpuArray { private VolumePass.VolumeGpu _e; }
 /// </summary>
 public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
 {
-    public const int MaxAssets = 4;
+    public const int MaxAssets = 16;
+
+    /// <summary>Descriptor binding of asset slot <paramref name="slot"/> (1..4, then 12..23 after the pass's other bindings).</summary>
+    public static int BindingOf(int slot) => slot < 4 ? 1 + slot : 8 + slot;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct VolumeGpu
@@ -34,6 +37,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         public Vector4 Params;
         public Vector4 Box;
         public Vector4 Look;
+        public Vector4 Tint; // rgb albedo multiplier, w glow multiplier
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -139,10 +143,11 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 new Binding(VkDescriptorType.CombinedImageSampler),
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
+                .. Enumerable.Range(0, MaxAssets - 4).Select(_ => new Binding(VkDescriptorType.CombinedImageSampler)),
             ]);
             _sets.WriteUniform(0, 0, _table, new ByteSize64((ulong)(long)tableSize));
             for (var s = 0; s < MaxAssets; s++)
-                _sets.WriteSampled(0, 1 + s, _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
+                _sets.WriteSampled(0, BindingOf(s), _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
                     VkImageLayout.ShaderReadOnlyOptimal);
             _sets.WriteSampled(0, 5, _noise.View, _noiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
             _sets.WriteStorage(0, 6, frame.VolumeLight.View);
@@ -233,15 +238,18 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 continue;
             var toUnit = instance.WorldToUnit(asset.BoxMetres);
             var age = instance.Age(frame.Time, asset.Life);
+            var lookAge = instance.LookAge ?? age;
             var flicker = Flicker(frame.Time, instance.Seed);
+            var kind = instance.Kind ?? (asset.Burns ? 0f : 1f);
             table[_active] = new VolumeGpu
             {
                 WorldToUnit = toUnit,
                 Frames = new Vector4(a, b, blend, fade),
                 Asset = new Vector4(_assetSlots[instance.Asset], asset.FrameCount, asset.DimZ, asset.DensityMax),
-                Params = new Vector4(asset.TemperatureMax, age, instance.Seed, instance.Scale),
+                Params = new Vector4(asset.TemperatureMax, lookAge, instance.Seed, instance.Scale),
                 Box = new Vector4(asset.BoxMetres * instance.Scale, asset.VoxelMetres * instance.Scale),
-                Look = new Vector4(asset.Burns ? 0f : 1f, age / asset.Life, flicker, 1f / instance.Scale),
+                Look = new Vector4(kind, age / asset.Life, flicker, 1f / instance.Scale),
+                Tint = new Vector4(instance.Tint, instance.Glow),
             };
             constants.VolumeToUnit[_active] = toUnit;
             _active++;
@@ -250,15 +258,16 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             {
                 var peak = asset.Emission.Max();
                 var e = (asset.Emission[a] * (1f - blend) + asset.Emission[b] * blend) / MathF.Max(peak, 1e-6f);
-                if (e > 0.003f)
+                if (e > 0.003f && instance.Glow > 0f && instance.LightGain > 0f)
                 {
                     Matrix4x4.Invert(toUnit, out var toWorld);
                     var centre = Vector3.Lerp(asset.HotCentre[a], asset.HotCentre[b], blend);
                     var position = Vector3.Transform(centre, toWorld) + new Vector3(0f, 0.5f * instance.Scale, 0f);
-                    var power = MathF.Pow(e, 0.6f) * fade * flicker;
+                    var power = MathF.Pow(e, 0.6f) * fade * flicker * MathF.Min(instance.Glow, 1.5f);
                     var colour = Vector3.Lerp(new Vector3(1f, 0.42f, 0.13f), new Vector3(1f, 0.72f, 0.42f), MathF.Min(e * 1.3f, 1f));
                     var s2 = instance.Scale * instance.Scale;
-                    lights.Add((power, position, 34f * instance.Scale, colour * (340f * s2 * power)));
+                    var radius = instance.LightRadius > 0f ? instance.LightRadius : 34f * instance.Scale;
+                    lights.Add((power * instance.LightGain * s2, position, radius, colour * (340f * s2 * power * instance.LightGain)));
                 }
             }
         }

@@ -122,7 +122,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     {
         albedo = vec3(0.80, 0.80, 0.81);
     }
-    albedo *= 0.82 + 0.36 * n.r;
+    albedo *= (0.82 + 0.36 * n.r) * V.tint.rgb;
 
     // Light: sun through the self-shadow grid with a multiple-scattering fill (Wrenninge octaves), sky from above,
     // snow bounce from below, fire glow from inside.
@@ -140,7 +140,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float up = clamp(hm / 8.0, 0.0, 1.0);
     vec3 amb = frame.skyColour.rgb * (0.2 + 0.8 * lg.g) * mix(0.6, 1.0, fill)
              + frame.groundColour.rgb * mix(0.7, 0.2, up) * (0.3 + 0.7 * t) * mix(0.6, 1.0, fill);
-    vec3 fire = blackbody(2100.0) * lg.b * 26.0 * V.look.z;
+    vec3 fire = blackbody(2100.0) * lg.b * 26.0 * V.look.z * V.tint.w;
     vec3 scatter = albedo * (sunL + amb + fire);
 
     // Emission: white-yellow core, orange, dull red, bright enough to bloom.
@@ -151,7 +151,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         bb = mix(bb, vec3(1.0, 0.9, 0.74), smoothstep(0.82, 1.0, glow)); // the hottest reads white-hot
         // Lumpy hot spots from the noise; a steep rise to a blinding core that blooms.
         float lumps = 0.55 + 0.9 * detail;
-        emit = bb * (glow * 30.0 + pow(glow, 6.0) * 170.0) * lumps * V.look.z;
+        emit = bb * (glow * 30.0 + pow(glow, 6.0) * 170.0) * lumps * V.look.z * V.tint.w;
     }
 
     src += sigma * scatter + sigma * emit / max(volumeExtinctionScale(i, glow), 0.2);
