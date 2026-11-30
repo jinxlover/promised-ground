@@ -79,8 +79,9 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
 
 ## What is a stand-in (not the real thing yet)
 
-- Most soldiers and the tank do not move: they are posed statues. Six animated soldiers (lower left of the wide view)
-  play the stage 2 clips in place or along short straight lanes; real paths and the scripted squad come later.
+- The battle is a script, not a fight: the squad, the tank (drives its ruts, aims, fires short bursts) and the troop
+  carrier (moves off after the rushes) play the same moves every loop; no orders or AI yet. Vehicle ruts are the
+  stage 1 ones (new ruts as vehicles drive come later).
 - No missile or tracer trails (the white streaks in the reference pictures).
 - No battle, no AI, no orders, no sound, no menus.
 - The explosions are baked loops placed by hand; craters are dug before the blasts go off.
