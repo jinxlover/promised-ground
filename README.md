@@ -44,8 +44,10 @@ and final fix reports.
 
 Models, textures and explosions are all made by scripts (no downloaded game assets).
 
-- **Explosions** (`assets\volumes\*.wlvol`, large, so not kept in git): `python tools/blender/build_volumes.py --no-preview`
-  (about 2 minutes). It needs both a system Python 3 on PATH (the `python` command runs this script, which then drives
+- **Explosions** (`assets\volumes\*.wlvol`, large, so not kept in git): `python tools/blender/build_volumes.py all --no-preview`
+  (about 12 minutes; every preset: the stage 1 blast and smoke plus the task 6 set). The small blasts (grenade,
+  autocannon, RPG, 81 mm mortar) are not files: the game simulates them at start-up (about 2-3 s) and keeps them in
+  `E:\WinterLine-data\cache\dynamic` (delete that folder to make them again). It needs both a system Python 3 on PATH (the `python` command runs this script, which then drives
   Blender) and Blender 4.2 at `E:\Blender\4.2\blender.exe`.
 - **Models** (`assets\models\*.glb`): the `tools\blender\build_*.py` scripts (trees, obstacles, trench kit, tank,
   soldiers), run with Blender; see the top of each script. The soldiers also need the CC0 Blender Studio Human Base

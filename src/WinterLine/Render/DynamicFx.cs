@@ -18,7 +18,7 @@ namespace WinterLine.Render;
 public static class DynamicFx
 {
     /// <summary>Bump when the sim changes, so old cache files are not used.</summary>
-    public const int CodeVersion = 3;
+    public const int CodeVersion = 4;
     public const int NX = 40, NY = 56, NZ = 40;
     public const float Fps = 16f;
     private const int Sub = 3;
@@ -238,7 +238,7 @@ public static class DynamicFx
                         var sx = x - dt * u[i] / voxel; var sy = y - dt * v[i] / voxel; var sz = z - dt * w[i] / voxel;
                         u2[i] = Sample(u, sx, sy, sz); v2[i] = Sample(v, sx, sy, sz); w2[i] = Sample(w, sx, sy, sz);
                         var dd = Sample(d, sx, sy, sz); var tt = Sample(t, sx, sy, sz);
-                        tt *= MathF.Exp(-dt * (0.7f + tt / 3500f) / tS);
+                        tt *= MathF.Exp(-dt * (2.2f + tt / 1400f) / tS); // a brief flash: small charges burn out in tenths of a second
                         dd *= MathF.Exp(-dt * 0.03f);
                         if (x == 0 || y == NY - 1 || z == 0 || x == NX - 1 || z == NZ - 1) { dd *= 0.8f; tt *= 0.5f; }
                         d2[i] = dd; t2[i] = tt;
@@ -257,7 +257,7 @@ public static class DynamicFx
                 int x = i % NX, y = i / NX % NY, z = i / (NX * NY);
                 var e = MathF.Min(MathF.Min(Fade(x, NX, fade), Fade(z, NZ, fade)), MathF.Min(1f, (NY - 1 - y) / (float)fade));
                 e = e * e * (3f - 2f * e);
-                data[off0 + 2 * i] = (byte)Math.Clamp(d[i] * e * 1.4f / DensityMax * 255f + 0.5f, 0f, 255f);
+                data[off0 + 2 * i] = (byte)Math.Clamp(d[i] * e * 2.1f / DensityMax * 255f + 0.5f, 0f, 255f); // dense, opaque lumps (the experiment read thin)
                 data[off0 + 2 * i + 1] = (byte)Math.Clamp(t[i] * e / TemperatureMax * 255f + 0.5f, 0f, 255f);
             }
         }

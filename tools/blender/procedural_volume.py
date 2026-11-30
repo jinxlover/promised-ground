@@ -43,11 +43,11 @@ PRESETS = {
     "column": dict(dims=(64, 128, 64), voxel=0.1875, frames=80, fps=24, out="blast_column", seed=37),
     "airburst": dict(dims=(80, 64, 80), voxel=0.25, frames=64, fps=24, out="airburst", seed=41),
     "snowburst": dict(dims=(80, 32, 80), voxel=0.25, frames=48, fps=24, out="snow_burst", seed=43),
-    "muzzle": dict(dims=(64, 32, 32), voxel=0.15, frames=24, fps=24, out="muzzle_large", seed=47),
-    "fire": dict(dims=(48, 64, 48), voxel=0.125, frames=64, fps=16, out="vehicle_fire", seed=53, period=4.0),
+    "muzzle": dict(dims=(96, 48, 48), voxel=0.15, frames=24, fps=24, out="muzzle_large", seed=47),
+    "fire": dict(dims=(48, 80, 48), voxel=0.125, frames=64, fps=16, out="vehicle_fire", seed=53, period=4.0),
     "column_smoke": dict(dims=(64, 128, 64), voxel=0.25, frames=64, fps=8, out="black_smoke_column", seed=59, period=8.0),
-    "smoke_grenade": dict(dims=(64, 64, 64), voxel=0.2, frames=64, fps=8, out="smoke_grenade", seed=61, period=8.0),
-    "cookoff": dict(dims=(64, 64, 64), voxel=0.125, frames=40, fps=16, out="cookoff_fireball", seed=67),
+    "smoke_grenade": dict(dims=(96, 64, 96), voxel=0.2, frames=64, fps=8, out="smoke_grenade", seed=61, period=8.0),
+    "cookoff": dict(dims=(64, 96, 64), voxel=0.125, frames=40, fps=16, out="cookoff_fireball", seed=67),
 }
 
 
@@ -429,10 +429,16 @@ def build_column(rng):
         el = math.radians(rng.uniform(66, 89))
         d = unit(az, el)
         billows.append(Billow(rng, t0=rng.uniform(0.05, 0.5), start=d * rng.uniform(0.3, 1.0) + [0, 0.3, 0], direction=d,
-                              v0=rng.uniform(14, 26), drag=rng.uniform(1.3, 1.9), rise=rng.uniform(0.6, 1.6),
+                              v0=rng.uniform(10, 26), drag=rng.uniform(1.3, 1.9), rise=rng.uniform(0.05, 0.4),
                               r0=rng.uniform(0.5, 0.9), r1=rng.uniform(1.1, 2.0), grow=rng.uniform(0.08, 0.18),
                               heat=0.0, cool=1.0, dens=1.3, children=rng.integers(3, 6), rough=rng.uniform(0.45, 0.6),
-                              reach=rng.uniform(6.0, 13.0), roll=rng.uniform(-0.8, 0.8)))
+                              reach=rng.uniform(1.5, 12.0), roll=rng.uniform(-0.8, 0.8)))
+    # Round 2: the stem stays joined to the ground (round 1 lifted off as a ball): slow puffs filling the lower column.
+    for i in range(14):
+        d = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(75, 89)))
+        billows.append(Billow(rng, t0=rng.uniform(0.1, 0.7), start=d * 0.3 + [0, 0.5, 0], direction=d, v0=rng.uniform(4, 9),
+                              drag=2.0, rise=0.05, r0=0.6, r1=rng.uniform(1.0, 1.5), grow=0.12, heat=0.0, cool=1.0, dens=1.25,
+                              children=rng.integers(3, 5), rough=0.55, reach=rng.uniform(1.0, 4.5), roll=0.4))
     # A low ring of heavier earth falling back round the base.
     for i in range(16):
         az = 2 * math.pi * i / 16 + rng.uniform(-0.2, 0.2)
@@ -512,12 +518,13 @@ def build_muzzle(rng):
                               r0=0.3, r1=rng.uniform(0.6, 0.9), grow=0.0, heat=T_MAX, cool=0.05, dens=0.8,
                               children=2, rough=0.4, reach=1.8, roll=0.0))
     for i in range(30):
-        az = rng.normal(0, 0.45) if rng.random() < 0.75 else rng.choice([-1.0, 1.0]) * rng.uniform(1.2, 1.7)
+        forward = rng.random() < 0.75
+        az = rng.normal(0, 0.45) if forward else rng.choice([-1.0, 1.0]) * rng.uniform(1.2, 1.7)
         d = unit(az, rng.normal(0.05, 0.12))
         billows.append(Billow(rng, t0=rng.uniform(0.0, 0.06), start=m + d * 0.5, direction=d, v0=rng.uniform(16, 32),
                               drag=rng.uniform(5.0, 7.0), rise=rng.uniform(0.1, 0.4), r0=0.3, r1=rng.uniform(0.6, 1.1),
                               grow=0.25, heat=0.0, cool=1.0, dens=0.9, children=rng.integers(2, 4), rough=0.5,
-                              reach=rng.uniform(1.5, 4.0), roll=0.3, drift=(0.3, 0.0, 0.0)))
+                              reach=rng.uniform(1.5, 4.0) if forward else rng.uniform(0.8, 1.6), roll=0.3, drift=(0.3, 0.0, 0.0)))
 
     def frame(g, t):
         for b in billows:
@@ -546,9 +553,9 @@ def build_fire(rng, period):
     n = 110
     for i in range(n):
         lean = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(70, 88)))
-        b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-1.3, 1.3), 0.3, rng.uniform(-0.8, 0.8)),
-                   direction=lean, v0=rng.uniform(0.5, 1.5), drag=1.0, rise=rng.uniform(2.6, 4.2), r0=rng.uniform(0.22, 0.38),
-                   r1=rng.uniform(0.55, 0.95), grow=rng.uniform(0.25, 0.45), heat=T_MAX * rng.uniform(0.6, 0.75),
+        b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-1.1, 1.1), 0.3, rng.uniform(-0.7, 0.7)),
+                   direction=lean, v0=rng.uniform(0.5, 1.5), drag=1.0, rise=rng.uniform(2.2, 3.4), r0=rng.uniform(0.22, 0.38),
+                   r1=rng.uniform(0.45, 0.8), grow=rng.uniform(0.1, 0.2), heat=T_MAX * rng.uniform(0.6, 0.75),
                    cool=rng.uniform(0.35, 0.6), dens=0.75, children=rng.integers(2, 4), rough=0.55, reach=1.2,
                    roll=rng.uniform(2.0, 4.0) * rng.choice([-1, 1]), drift=(0.25, 0.0, 0.0))
         b.life_share = rng.uniform(0.32, 0.45)
@@ -564,9 +571,9 @@ def build_column_smoke(rng, period):
     for i in range(n):
         b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-0.8, 0.8), 0.6, rng.uniform(-0.8, 0.8)),
                    direction=(0.0, 1.0, 0.0), v0=0.0, drag=1.0, rise=rng.uniform(2.0, 2.8), r0=rng.uniform(0.7, 1.0),
-                   r1=rng.uniform(1.3, 1.8), grow=rng.uniform(0.28, 0.4), heat=0.0, cool=1.0, dens=1.15,
+                   r1=rng.uniform(1.3, 1.8), grow=rng.uniform(0.2, 0.28), heat=0.0, cool=1.0, dens=1.15,
                    children=rng.integers(4, 7), rough=rng.uniform(0.45, 0.58), reach=1.0, roll=rng.uniform(0.2, 0.5),
-                   drift=(rng.uniform(0.6, 0.9), 0.0, rng.uniform(-0.1, 0.15)))
+                   drift=(rng.uniform(0.35, 0.55), 0.0, rng.uniform(-0.08, 0.1)))
         billows.append(b)
     return _periodic(billows, period, life_share=0.98)
 
@@ -581,7 +588,7 @@ def build_smoke_grenade(rng, period):
                    drag=1.5, rise=rng.uniform(0.3, 0.7), r0=rng.uniform(0.25, 0.4), r1=rng.uniform(0.7, 1.0),
                    grow=rng.uniform(0.18, 0.28), heat=0.0, cool=1.0, dens=1.1, children=rng.integers(3, 6),
                    rough=rng.uniform(0.38, 0.48), reach=1.5, roll=rng.uniform(0.2, 0.6),
-                   drift=(rng.uniform(0.6, 0.9), 0.0, rng.uniform(-0.1, 0.1)))
+                   drift=(rng.uniform(0.5, 0.7), 0.0, rng.uniform(-0.1, 0.1)))
         billows.append(b)
     return _periodic(billows, period, life_share=0.98)
 
@@ -592,7 +599,7 @@ def build_cookoff(rng):
     billows = _hot_core(rng, 16, r0=(0.35, 0.55), r1=(0.9, 1.4), v0=(5, 9), reach=1.8, heat=(0.6, 0.75), cool=(0.5, 0.8),
                         el=(20, 85), t0=0.08)
     for b in billows:
-        b.rise *= 1.6
+        b.rise *= 1.15
     for i in range(18):
         d = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(30, 85)))
         billows.append(Billow(rng, t0=rng.uniform(0.25, 0.6), start=d * 0.4 + [0, 0.8, 0], direction=d, v0=rng.uniform(3, 6),

@@ -73,8 +73,8 @@ public static class Showcase
                     list.Add(new TimelineEvent(0.3f + 2.2f * i, EventKind.ShellImpact, new Vector3(x, s == Surface.VehicleHull ? 1.3f : 0f, 8f),
                         FlightOf(m), 1f, 60 + i) { Munition = m.Id, Fuze = f, Surface = s });
                 }
-                list.Add(new TimelineEvent(0.3f, EventKind.SmokeGrenade, new Vector3(-30f, 0f, 2f), Vector3.Zero, 1f, 80) { Munition = Munitions.SmokeGrenade.Id, Life = 30f });
-                list.Add(new TimelineEvent(1.0f, EventKind.VehicleKill, new Vector3(32f, 0.8f, 4f), Vector3.Zero, 1f, 81) { Munition = Munitions.FuelFire.Id });
+                list.Add(new TimelineEvent(0.3f, EventKind.SmokeGrenade, new Vector3(-29f, 0f, -6f), Vector3.Zero, 1f, 80) { Munition = Munitions.SmokeGrenade.Id, Life = 30f });
+                list.Add(new TimelineEvent(1.0f, EventKind.VehicleKill, new Vector3(27f, 0.8f, -5f), Vector3.Zero, 1f, 81) { Munition = Munitions.FuelFire.Id });
                 return new Timeline(list, -0.5f, 30f, -0.5f);
             }
         }
