@@ -46,9 +46,28 @@ public sealed record ModelLod(string Name, IReadOnlyList<ModelPart> Parts)
     public int TriangleCount => Parts.Sum(p => p.Indices.Length / 3);
 }
 
+/// <summary>
+/// One named node of a model file (task 5): its parent (index into <see cref="Model.Nodes"/>, -1 for a root), its
+/// transform relative to the parent, and its own meshes in its own frame (filled for models split into named parts,
+/// e.g. vehicles: Hull, Turret, Gun, wheels, track links, ramp; empty for markers such as seats, and for models made
+/// only of LOD nodes, whose meshes are in <see cref="Model.Lods"/>).
+/// </summary>
+public sealed record ModelNode(string Name, int Parent, Matrix4x4 Local, IReadOnlyList<ModelPart> Parts);
+
 /// <summary>A loaded model: CPU-side meshes in game space (metres, Y up), ready for MeshPass.</summary>
 public sealed class Model
 {
+    /// <summary>Every node in the file, parents before children (see <see cref="ModelNode"/>).</summary>
+    public IReadOnlyList<ModelNode> Nodes { get; init; } = [];
+    /// <summary>The node named <paramref name="name"/>, or -1.</summary>
+    public int NodeIndex(string name)
+    {
+        for (var i = 0; i < Nodes.Count; i++)
+            if (Nodes[i].Name == name)
+                return i;
+        return -1;
+    }
+
     public required string Path { get; init; }
     public required IReadOnlyList<ModelMaterial> Materials { get; init; }
     /// <summary>LOD0 first (the most detailed).</summary>
@@ -154,7 +173,9 @@ public static class GlbLoader
         // Find LOD nodes anywhere below the roots, with their world transforms.
         var lodNodes = new SortedDictionary<int, (int Node, Matrix4x4 World)>();
         var all = new List<(int Node, Matrix4x4 World)>();
+        var parentOfWalked = new List<int>(); // index into `all` of each walked node's parent (-1: root)
         var visited = new HashSet<int>();
+        var walkParent = -1;
         void Walk(int index, Matrix4x4 parent, int depth)
         {
             if (depth > 64 || index < 0 || index >= nodes.Length)
@@ -163,15 +184,23 @@ public static class GlbLoader
                 throw new AssetException(path, $"node {index} is reached twice (a loop or a shared child)");
             var world = LocalMatrix(nodes[index]) * parent;
             all.Add((index, world));
+            parentOfWalked.Add(walkParent);
+            var me = all.Count - 1;
             var name = nodes[index].Name ?? "";
             if (name.StartsWith("LOD", StringComparison.Ordinal) && int.TryParse(name.AsSpan(3), out var level) && level >= 0)
                 if (!lodNodes.TryAdd(level, (index, world)))
                     throw new AssetException(path, $"two nodes are named LOD{level}");
             foreach (var child in nodes[index].Children ?? [])
+            {
+                walkParent = me;
                 Walk(child, world, depth + 1);
+            }
         }
         foreach (var root in roots)
+        {
+            walkParent = -1;
             Walk(root, Matrix4x4.Identity, 0);
+        }
 
         // One skin per model (the soldier's): the skeleton every skinned primitive's joint indices refer to.
         var skinIndex = -1;
@@ -222,10 +251,24 @@ public static class GlbLoader
             radius = MathF.Max(radius, v.Position.Length());
         }
 
+        // Named nodes. Their own meshes (in their own frame) only for models split into named parts: a mesh on a node
+        // that is not a LOD node (vehicles); LOD-only models keep their meshes in the levels alone.
+        var split = skeleton is null && all.Any(a => nodes[a.Node].Mesh is not null && !IsLodName(nodes[a.Node].Name));
+        var named = new List<ModelNode>(all.Count);
+        for (var i = 0; i < all.Count; i++)
+        {
+            var n = nodes[all[i].Node];
+            var own = split && n.Mesh is { } mesh ? Merge(ReadMesh(mesh, Matrix4x4.Identity).ToList()) : [];
+            named.Add(new ModelNode(n.Name ?? $"node{all[i].Node}", parentOfWalked[i], LocalMatrix(n), own));
+        }
+
         return new Model
         {
             Path = path, Materials = materials, Lods = lods, BoundsMin = min, BoundsMax = max, Radius = radius, Skeleton = skeleton,
+            Nodes = named,
         };
+
+        static bool IsLodName(string? n) => n is not null && n.StartsWith("LOD", StringComparison.Ordinal) && int.TryParse(n.AsSpan(3), out _);
 
         void CollectMeshes(int node, Matrix4x4 world, List<ModelPart> parts, int depth)
         {

@@ -363,7 +363,7 @@ public sealed class Terrain
         }
     }
 
-    private static List<Vector2> CatmullRom(Vector2[] points, float step)
+    internal static List<Vector2> CatmullRom(Vector2[] points, float step)
     {
         var result = new List<Vector2>();
         for (var i = 0; i + 1 < points.Length; i++)
@@ -388,7 +388,7 @@ public sealed class Terrain
     }
 
     /// <summary>Evenly spaced points along a polyline.</summary>
-    private static Vector2[] Resample(IReadOnlyList<Vector2> line, float step)
+    internal static Vector2[] Resample(IReadOnlyList<Vector2> line, float step)
     {
         var result = new List<Vector2> { line[0] };
         var carried = 0f;
