@@ -63,7 +63,8 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // filled from a smoother mip so they read as streaks, and they are lighter, browner dirt.
     float coarse = volumeRaw(i, u, 2.3).x;
     float iso = (1.0 - smoothstep(0.10, 0.45, coarse / max(d, 0.05))) * (1.0 - smoothstep(1.2, 2.4, age));
-    if (kind < 0.5 && iso > 0.01)
+    // Kind 0.25 (fires, cook-offs): small flame tongues are not dirt sprays, so none of the spray treatment.
+    if (kind < 0.1 && iso > 0.01)
     {
         float mid = volumeRaw(i, u, 1.4).x;
         d = mix(d, max(d, mid * 1.9), iso);
@@ -71,7 +72,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // Early material thrown well out from the fireball is dirt spray too.
     vec3 centre = vec3(0.5 * box.x, 1.5 * scale, 0.5 * box.z) / scale;
     float thrown = smoothstep(3.5, 6.5, length(u * box / scale - centre)) * (1.0 - smoothstep(0.55, 1.3, age));
-    float sprayness = kind < 0.5 ? max(iso, thrown * 0.75) : 0.0;
+    float sprayness = kind < 0.1 ? max(iso, thrown * 0.75) : 0.0;
 
     // Detail noise, rising with the cloud and different for every copy (seed), sharper close to the camera.
     vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;

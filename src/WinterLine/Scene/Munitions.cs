@@ -109,7 +109,7 @@ public sealed record BlastLook(
             case FillType.Smoke:
                 return Plain("smoke_white", 0.8f, 0f, 6f, 9f, 9f, 0f);
             case FillType.Fuel:
-                return Plain("vehicle_fire", 1f, 0.3f, 3f, 6f, 30f, 1f) with { LightGain = 1.6f, LightRadius = 26f };
+                return Plain("vehicle_fire", 1f, 0.3f, 3f, 6f, 30f, 1f) with { LightGain = 0.35f, LightRadius = 16f };
             case FillType.Ammunition:
                 return Plain("cookoff_fireball", MathF.Max(0.6f, SizeOf(m.FillKgTnt) * ReferenceScale), 0.6f, 5f * k, 8f * k, 2.6f, 1.2f)
                     with { Debris = new DebrisStyle(0.6f, 3.5f, 0f, 0.2f, 1.5f, -20f, 0f, null, false), LightGain = 1.3f, LightRadius = 30f * k };

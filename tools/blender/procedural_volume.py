@@ -555,8 +555,8 @@ def build_fire(rng, period):
         lean = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(70, 88)))
         b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-1.1, 1.1), 0.3, rng.uniform(-0.7, 0.7)),
                    direction=lean, v0=rng.uniform(0.5, 1.5), drag=1.0, rise=rng.uniform(2.2, 3.4), r0=rng.uniform(0.22, 0.38),
-                   r1=rng.uniform(0.45, 0.8), grow=rng.uniform(0.1, 0.2), heat=T_MAX * rng.uniform(0.6, 0.75),
-                   cool=rng.uniform(0.35, 0.6), dens=0.75, children=rng.integers(2, 4), rough=0.55, reach=1.2,
+                   r1=rng.uniform(0.45, 0.8), grow=rng.uniform(0.1, 0.2), heat=T_MAX * rng.uniform(0.4, 0.5),  # orange, not white-hot
+                   cool=rng.uniform(0.35, 0.6), dens=1.4, children=rng.integers(2, 4), rough=0.55, reach=1.2,
                    roll=rng.uniform(2.0, 4.0) * rng.choice([-1, 1]), drift=(0.25, 0.0, 0.0))
         b.life_share = rng.uniform(0.32, 0.45)
         billows.append(b)
@@ -596,7 +596,7 @@ def build_smoke_grenade(rng, period):
 def build_cookoff(rng):
     """Ammunition or fuel going up in a burning vehicle: a rolling orange fireball (flame lasting longer than an HE
     flash) that rises and turns to black smoke."""
-    billows = _hot_core(rng, 16, r0=(0.35, 0.55), r1=(0.9, 1.4), v0=(5, 9), reach=1.8, heat=(0.6, 0.75), cool=(0.5, 0.8),
+    billows = _hot_core(rng, 16, r0=(0.35, 0.55), r1=(0.9, 1.4), v0=(5, 9), reach=1.8, heat=(0.48, 0.6), cool=(0.5, 0.8),
                         el=(20, 85), t0=0.08)
     for b in billows:
         b.rise *= 1.15

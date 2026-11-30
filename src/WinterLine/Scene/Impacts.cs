@@ -116,9 +116,11 @@ public static class Impacts
                     volumes.Add(new VolumeInstance("vehicle_fire", fireAt, Hash(e.Seed, 1) * MathF.Tau, e.Scale, e.Time, 1f, false)
                     {
                         Seed = e.Seed, Seamless = true, FadeIn = 3.5f, EndTime = end, LightGain = fire.LightGain, LightRadius = fire.LightRadius,
-                        LookAge = 1.0f,
+                        LookAge = 0.6f, Glow = 0.55f, Kind = VolumeInstance.FireKind, // a fuel fire reads orange in daylight; full glow bloomed it white
                     });
-                    volumes.Add(new VolumeInstance("black_smoke_column", new Vector3(x, g + 1.5f, z), Hash(e.Seed, 2) * MathF.Tau, e.Scale,
+                    // Above the flames and leaning downwind (the scene's wind blows toward +X, as in the baked drift; yaw 0
+                    // keeps it that way), so the flames are not buried under their own smoke.
+                    volumes.Add(new VolumeInstance("black_smoke_column", new Vector3(x + 1.2f * e.Scale, g + 3.4f * e.Scale, z), 0f, e.Scale,
                         e.Time + 0.8f, 1f, false)
                     { Seed = e.Seed + 1, Seamless = true, FadeIn = 5f, EndTime = end, Kind = 0f, LookAge = 2.2f, Tint = new Vector3(0.55f), Glow = 0f });
                     var cook = Munitions.AmmoCookoff;
@@ -132,7 +134,7 @@ public static class Impacts
                         var off = new Vector3(Hash(e.Seed + c, 4) - 0.5f, 0f, Hash(e.Seed + c, 5) - 0.5f) * 1.6f;
                         var v = new VolumeInstance("cookoff_fireball", fireAt + off - new Vector3(0f, 0.2f, 0f), Hash(e.Seed + c, 6) * MathF.Tau,
                             look.Scale * e.Scale, t, assetLife("cookoff_fireball") / look.CloudLife, Hash(e.Seed + c, 7) < 0.5f)
-                        { Seed = e.Seed + 10 + c, LightGain = look.LightGain, LightRadius = look.LightRadius, EndTime = end };
+                        { Seed = e.Seed + 10 + c, LightGain = look.LightGain, LightRadius = look.LightRadius, EndTime = end, Glow = 0.6f, Kind = VolumeInstance.FireKind };
                         volumes.Add(v);
                         if (debris)
                             bursts.Add((v, Emitters.BlastDebris(fireAt + off + new Vector3(0f, 0.6f, 0f), e.Seed * 31 + c, ground, look.DebrisReach * 0.7f, look.Debris)));

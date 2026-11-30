@@ -38,6 +38,8 @@ public sealed record VolumeInstance(string Asset, Vector3 Position, float YawRad
     public float LightRadius { get; init; }
     /// <summary>Shading kind: null = by asset (burns: blast, else white smoke); 0 = blast/dark smoke, 1 = white smoke.</summary>
     public float? Kind { get; init; }
+    /// <summary>Shading kind of fires and cook-offs: blast shading without the dirt-spray treatment of thin lumps.</summary>
+    public const float FireKind = 0.25f;
     /// <summary>Age the shader shapes it as (erosion, colour); null = its real age. Loops hold one look age.</summary>
     public float? LookAge { get; init; }
 
