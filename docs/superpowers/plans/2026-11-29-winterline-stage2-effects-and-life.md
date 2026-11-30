@@ -411,3 +411,13 @@ including stomring the beach and capturing the beach for now."
 See the design's "What done means" section. **Order (agent):** Task 8a sound; then replace the present-day forces with
 the 1944 US and German soldiers, weapons and vehicles that stage 2 needs; then Task 8b (the truck is now a 1944
 supply truck hit by a period anti-tank rocket), the D-Day showcase, Task 9, Task 10, stage 3, stage 4.
+
+## Change from the user, 2026-11-30: separate texture and texture-check agents
+"make sure models get a seperate agent to work on their textures and another agent to verify texture work is high
+quality"
+- For every new or reworked model, three different agents: one builds the model, a second does its textures, and a
+  third, which did neither, checks the textures. This covers soldiers, kit, weapons, vehicles and scenery.
+- The checker looks at renders up close and from the game camera (sharpness and texel density, seams, stretching,
+  materials that read correctly such as rubber, canvas, steel, wool and wood, period-accurate colours and markings,
+  wear and winter weathering, consistency across the faction). Faults go back to the texture agent; a model is not
+  done until the checker passes it. If it still fails after two rounds, report what is left rather than passing it.
