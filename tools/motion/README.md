@@ -116,3 +116,20 @@ repeated (read with `review_blender.py --frames N`); the default range adds 2 re
   import (default axes) the character walks towards -Y.
 - In the prone clip a thumb-tip marker dips about 7 cm under the ground when the hands rest on it (both routes);
   task 2's hand IK on the rifle grips replaces that hand pose anyway.
+
+## Soldier clips (stage 2, task 2)
+
+`tools/motion/clips.json` picks an attempt and settings per clip; `tools/blender/export_clips.py` (with
+`retarget.py`) turns them into `assets/anim/<clip>.wlanim` and `assets/models/soldier_skinned[_b].glb`:
+
+```powershell
+$b = 'E:\Blender\4.2\blender.exe'; $a = '-b','--factory-startup','--disable-autoexec','E:\WinterLine-data\blender\soldier.blend','--python','tools\blender\export_clips.py','--'
+& $b @a solve      # retarget -> E:\WinterLine-data\motion\retarget\<clip>.npz   (add --clip NAME, --force)
+& $b @a export     # glbs + .wlanim + checks (exit 1 and no .wlanim for a clip that fails); checks.json
+& $b @a render     # review\clips\<clip>.mp4 (game camera 40 deg down | side view); then: reel -> review\all_clips.mp4
+& $b @a attempts   # contact sheet of every generated attempt (review\attempts_t2\)
+```
+
+Retargeting follows the rule above (world-orientation transfer from the T-pose, then IK from world positions); the
+rifle is placed from the chest (ready / aim modes), not from Kimodo's hands, which are not a usable rifle frame. The
+.wlanim layout and game conventions are documented on `AnimClip` (src/WinterLine/Anim/AnimClip.cs).

@@ -1,0 +1,16 @@
+{
+  "_comment": "Retarget specs read by tools/blender/export_clips.py. source = attempt (bvh/direct/attempts/<source>.bvh + npz/direct/<source>.npz). frames = [first, last] source frames (for a loop, last closes the cycle); a loop without frames is searched for (loop_search = [earliest start, shortest, longest cycle] in frames). rifle = [[clip frame, mode]]: ready (low ready, stock in the shoulder pocket, rides the torso; ready_dir in the heading frame), aim (stock in the pocket; aim_from hands = toward the source's left hand, chest = level along the heading, aim_pitch degrees), carry (from the source hands), left (rifle in the left hand only, right arm free); blend = frames a mode change takes. right_hand = [[frame, weight]] limits the right hand's hold. rifle_clip false = no hands-on-grips check (the right hand is free).",
+  "clips": {
+    "idle_ready": {"source": "idle_ready_a1", "loop": true, "loop_search": [10, 60, 120], "rifle": [[0, "ready"]]},
+    "run": {"source": "run_a1", "loop": true, "loop_search": [12, 18, 46], "seam_fade": false, "rifle": [[0, "ready"]]},
+    "crouch_walk": {"source": "crouch_walk_a2", "loop": true, "loop_search": [10, 30, 90], "rifle": [[0, "ready"]], "ready_dir": [0.25, -1.0, -0.3], "look_up": 35},
+    "kneel_aim": {"source": "kneel_aim_a0", "loop": true, "loop_search": [10, 45, 120], "rifle": [[0, "aim"]]},
+    "kneel_fire": {"source": "kneel_fire_a0", "loop": false, "rifle": [[0, "aim"]]},
+    "prone_aim": {"source": "prone_aim_a1", "loop": true, "loop_search": [10, 45, 120], "rifle": [[0, "aim"]], "aim_from": "chest", "aim_pitch": 2},
+    "prone_crawl": {"source": "prone_crawl_a1", "loop": true, "loop_search": [10, 40, 130], "rifle": [[0, "crawl"]], "right_hand": [[0, 0.0]], "rifle_clip": false},
+    "to_prone": {"source": "to_prone_a0", "loop": false, "rifle": [[0, "ready"], [72, "aim"]], "blend": 20, "aim_from": "chest", "aim_pitch": 2},
+    "from_prone": {"source": "from_prone_a1", "loop": false, "rifle": [[0, "aim"], [50, "ready"]], "blend": 20, "aim_from": "chest", "aim_pitch": 2},
+    "dive": {"source": "dive_a2", "loop": false, "rifle": [[0, "ready"], [60, "aim"]], "blend": 16, "aim_from": "chest", "aim_pitch": 2},
+    "throw_grenade": {"source": "throw_grenade_a1", "loop": false, "rifle": [[0, "left"]], "rifle_clip": false}
+  }
+}

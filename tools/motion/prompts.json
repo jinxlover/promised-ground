@@ -38,6 +38,88 @@
         {"prompt": "a soldier standing holding a rifle drops to the ground and lies flat on their stomach", "seed": 7},
         {"prompt": "a person goes from standing to lying prone on the ground, face down", "seed": 3}
       ]
+    },
+    "run": {
+      "seconds": 5.0,
+      "chosen": 0,
+      "_task2": "run loop source (task 1's rifle_run wording, longer so a two-stride cycle can be cut)",
+      "attempts": [
+        {"prompt": "a person runs forward at a steady pace holding a rifle across their chest with both hands", "seed": 1},
+        {"prompt": "a soldier runs forward at a steady pace holding a rifle in both hands in front of the chest", "seed": 2},
+        {"prompt": "a person runs forward at a steady pace holding a rifle across their chest with both hands", "seed": 5}
+      ]
+    },
+    "idle_ready": {
+      "seconds": 5.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier stands still holding a rifle in both hands at the ready, looking around", "seed": 1},
+        {"prompt": "a person stands in place holding a rifle with both hands in front of the body, shifting weight slightly", "seed": 1},
+        {"prompt": "a soldier stands still holding a rifle in both hands at the ready, looking around", "seed": 4}
+      ]
+    },
+    "kneel_aim": {
+      "seconds": 5.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier is kneeling on one knee aiming a rifle forward and holding still", "seed": 1},
+        {"prompt": "a person kneels down on the right knee and aims a rifle forward", "seed": 1},
+        {"prompt": "a soldier is kneeling on one knee aiming a rifle forward and holding still", "seed": 6}
+      ]
+    },
+    "kneel_fire": {
+      "seconds": 4.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier kneeling on one knee fires a rifle forward several times", "seed": 1},
+        {"prompt": "a person kneeling on the right knee shoots a rifle forward, the rifle recoiling", "seed": 1},
+        {"prompt": "a soldier kneeling on one knee fires a rifle forward several times", "seed": 6}
+      ]
+    },
+    "prone_aim": {
+      "seconds": 5.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier lies on their stomach on the ground aiming a rifle forward", "seed": 1},
+        {"prompt": "a person lying face down on the ground propped on the elbows aims a rifle forward", "seed": 1},
+        {"prompt": "a soldier lies on their stomach on the ground aiming a rifle forward", "seed": 6}
+      ]
+    },
+    "prone_crawl": {
+      "seconds": 6.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier crawls forward on their stomach on the ground", "seed": 1},
+        {"prompt": "a person lying face down crawls forward on the elbows and knees, staying low", "seed": 1},
+        {"prompt": "a soldier crawls forward on their stomach on the ground", "seed": 6}
+      ]
+    },
+    "from_prone": {
+      "seconds": 4.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier lying on their stomach on the ground gets up to standing holding a rifle", "seed": 1},
+        {"prompt": "a person lying face down pushes up from the ground and stands up", "seed": 1},
+        {"prompt": "a soldier lying on their stomach on the ground gets up to standing holding a rifle", "seed": 6}
+      ]
+    },
+    "dive": {
+      "seconds": 3.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier runs forward and dives to the ground, landing on their stomach", "seed": 1},
+        {"prompt": "a person jumps forward and throws themselves flat onto the ground face down", "seed": 1},
+        {"prompt": "a soldier runs forward and dives to the ground, landing on their stomach", "seed": 6}
+      ]
+    },
+    "throw_grenade": {
+      "seconds": 3.0,
+      "chosen": 0,
+      "attempts": [
+        {"prompt": "a soldier throws a grenade overhand with the right hand while holding a rifle in the left hand", "seed": 1},
+        {"prompt": "a person throws a ball overhand far forward with the right arm", "seed": 1},
+        {"prompt": "a soldier throws a grenade overhand with the right hand while holding a rifle in the left hand", "seed": 6}
+      ]
     }
   }
 }

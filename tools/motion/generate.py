@@ -63,6 +63,7 @@ def main():
     parser.add_argument("--clip", action="append", help="clip name (repeatable); default all")
     parser.add_argument("--attempt", type=int, action="append", help="attempt index (repeatable); default the chosen one")
     parser.add_argument("--all-attempts", action="store_true")
+    parser.add_argument("--skip-existing", action="store_true", help="skip attempts whose NPZ already exists")
     parser.add_argument("--out", default=os.path.join(DATA_ROOT, "npz", "direct"))
     parser.add_argument("--cache", default=os.path.join(DATA_ROOT, "cache", "text_encoder"))
     args = parser.parse_args()
@@ -104,6 +105,8 @@ def main():
         else:
             indices = [clip["chosen"]]
         for index in indices:
+            if args.skip_existing and os.path.exists(os.path.join(args.out, f"{clip_name}_a{index}.npz")):
+                continue   # resumable: a cut-off run picks up where it stopped
             jobs.append((clip_name, clip, index))
 
     # Bone layout shared by every clip: synthetic floor root + the 30 SOMA joints.
