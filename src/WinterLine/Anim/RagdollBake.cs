@@ -55,8 +55,9 @@ public static class RagdollBake
     /// <param name="ground">Ground height at (x, z) in the same frame.</param>
     /// <param name="seed">Small per-soldier variation of the push.</param>
     /// <param name="obstacles">Vehicles (and later buildings) the body can hit, in the same frame.</param>
+    /// <param name="weapon">The held weapon's ragdoll capsule in the Rifle joint frame (null: the shipped rifle's).</param>
     public static BakedFall Run(Skeleton skeleton, Pose start, Pose previous, float dt, Vector3 impulse,
-        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null)
+        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null, Ragdoll.Capsule? weapon = null)
     {
         JoltRuntime.Ensure();
         var n = skeleton.Names.Length;
@@ -79,7 +80,7 @@ public static class RagdollBake
         var defs = Ragdoll.Bodies;
         var count = defs.Length;
         var bodyBone = defs.Select(d => Bone(d.Bone)).ToArray();
-        var shapes = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint)).ToArray();
+        var shapes = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, weapon)).ToArray();
 
         // Rest pose, for the anatomical hinge axes (knees bend back, elbows forward).
         var restQ = new Quaternion[n];

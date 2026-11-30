@@ -132,20 +132,6 @@ public class OwnSetTests
     }
 
     [Fact]
-    public void Weapon_inspection_leaves_the_merged_rifle_out_of_the_soldier()
-    {
-        var soldier = GlbLoader.Load(Path.Combine(AssetFolder.Find(), "models", "soldier_skinned.glb"));
-        var rifle = Array.IndexOf(soldier.Skeleton!.Names, "Rifle");
-        var without = Inspect.WithoutJoint(soldier, rifle);
-        var before = soldier.Lods[0].TriangleCount;
-        var after = without.Lods[0].TriangleCount;
-        Assert.InRange(before - after, 100, before / 3); // the rifle went, the body stayed
-        foreach (var p in without.Lods[0].Parts)
-            for (var t = 0; t < p.Indices.Length; t += 3)
-                Assert.False(Enumerable.Range(0, 3).All(k => p.Skin![p.Indices[t + k]].Joint0 == rifle && p.Skin[p.Indices[t + k]].Weights.X > 0.999f));
-    }
-
-    [Fact]
     public void Inspect_spot_is_open_flat_snow()
     {
         var terrain = Terrain.Generate(LookTest.Seed);

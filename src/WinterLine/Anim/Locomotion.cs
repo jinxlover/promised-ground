@@ -41,13 +41,19 @@ public sealed record SoldierTrack(int Id, string Faction, int Variant, IReadOnly
 public sealed record SoldierState(Vector3 Position, float Yaw, string Clip, float ClipTime, string? FromClip, float Blend,
     float FromClipTime = 0f);
 
-/// <summary>The clips by name from assets/anim (loaded once each; a missing or damaged one is an AssetException).</summary>
+/// <summary>The clips by name from assets/anim (loaded once each; a missing or damaged one is an AssetException). A
+/// name with no .wlanim but a still pose in assets/anim/poses (<see cref="StaticPose"/>) loads that, as a one-frame clip.</summary>
 public static class ClipLibrary
 {
     private static readonly ConcurrentDictionary<string, Lazy<AnimClip>> Clips = new();
 
     public static AnimClip Get(string name) =>
-        Clips.GetOrAdd(name, n => new Lazy<AnimClip>(() => AnimClip.Load(Path.Combine(AssetFolder.Find(), "anim", n + ".wlanim")))).Value;
+        Clips.GetOrAdd(name, n => new Lazy<AnimClip>(() =>
+        {
+            var clip = Path.Combine(AssetFolder.Find(), "anim", n + ".wlanim");
+            var pose = Path.Combine(StaticPose.Folder, n + ".json");
+            return !File.Exists(clip) && File.Exists(pose) ? StaticPose.Load(pose, StaticPose.ShippedSkeleton, Get) : AnimClip.Load(clip);
+        })).Value;
 }
 
 /// <summary>

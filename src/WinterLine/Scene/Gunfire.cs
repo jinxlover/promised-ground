@@ -124,9 +124,11 @@ public static class Gunfire
     /// <summary>A fire team leader (loads tracers to mark targets): one man in four of the attackers, one in five of the defenders.</summary>
     public static bool IsLeader(SoldierTrack t) => t.Id % (t.Faction == "a" ? 4 : 5) == 0;
 
-    /// <summary>Rifle rounds of every soldier while he plays the firing clip (none once he falls).</summary>
+    /// <summary>Rifle rounds of every soldier while he plays the firing clip (none once he falls). <paramref name="weapons"/>:
+    /// the weapon each soldier holds (its muzzle and stock points and hold offset place the round); null, or null for
+    /// him: the shipped rifle's points.</summary>
     public static IEnumerable<TimelineEvent> RifleShots(IReadOnlyList<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, Func<float, float, float>> heightAt, float loopStart, float loopEnd)
+        Func<float, Func<float, float, float>> heightAt, float loopStart, float loopEnd, Func<SoldierTrack, WeaponSpec?>? weapons = null)
     {
         var rifle = Array.IndexOf(skeleton.Names, Ragdoll.RifleBone);
         if (rifle < 0)
@@ -137,6 +139,8 @@ public static class Gunfire
         foreach (var track in tracks)
         {
             var weapon = track.Faction == "b" ? Weapons.RifleB : Weapons.RifleA;
+            var held = weapons?.Invoke(track);
+            var (muzzlePoint, stockPoint, hold) = held is null ? (Ragdoll.Muzzle, Ragdoll.Stock, Matrix4x4.Identity) : (held.Muzzle, held.Stock, held.Hold);
             var loading = Weapons.LoadingOf(weapon, IsLeader(track));
             // Rounds already fired from his first magazine before the loop starts (each man is at his own point in it).
             var round = (int)(HashU(track.Id, 77) % (uint)weapon.Magazine);
@@ -155,8 +159,10 @@ public static class Gunfire
                     Locomotion.Pose(state, clips, pose, scratch);
                     Pose.ModelMatrices(skeleton, pose, joints);
                     var world = joints[rifle] * Locomotion.Model(state);
-                    var muzzle = Vector3.Transform(Ragdoll.Muzzle, world);
-                    var dir = Vector3.Normalize(muzzle - Vector3.Transform(Ragdoll.Stock, world));
+                    if (held is not null)
+                        world = hold * world;
+                    var muzzle = Vector3.Transform(muzzlePoint, world);
+                    var dir = Vector3.Normalize(muzzle - Vector3.Transform(stockPoint, world));
                     var lift = muzzle.Y - ground(muzzle.X, muzzle.Z);
                     yield return new TimelineEvent(t, EventKind.GunMuzzle, new Vector3(muzzle.X, lift, muzzle.Z), dir, 1f, track.Id * 1000 + round)
                     {

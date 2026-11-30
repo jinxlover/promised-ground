@@ -1,0 +1,16 @@
+{
+ "id": "test",
+ "model": "weapon_test.glb",
+ "kind": "launcher",
+ "frame": "Rifle joint local (glTF) of soldier_skinned.glb: metres, bore +Y, top +Z, right +X",
+ "attach": "Rifle",
+ "hold_offset": { "translation": [0.055, 0.0, 0.0], "rotation_xyz_deg": [0.0, 0.0, 90.0], "note": "shape as written by build_weapons_1944.py" },
+ "points": { "muzzle": [0.0, 1.04, 0.064], "muzzle_dir": [0.0, 1.0, 0.0], "breech": [0.0, -0.6, 0.064], "grip_right": [0.0, 0.0, -0.05] },
+ "ragdoll_box": { "centre": [-0.065, 0.2042, 0.126], "half_extents": [0.18, 0.8358, 0.238], "note": "box in the model frame (before the hold offset)" },
+ "dimensions": { "length_m": 1.6716 },
+ "triangles": 2866,
+ "sound": "pzs_launch",
+ "magazine": 1,
+ "ballistics": "rocket_88",
+ "tracer": { "loading": "every_round", "colour": [1.0, 0.5, 0.2] }
+}

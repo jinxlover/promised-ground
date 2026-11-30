@@ -1,0 +1,20 @@
+{
+  "note": "Truck passenger on a 0.40 m seat (top), feet on the floor at y = 0, hands resting on the thighs. Turns are model space (+X forward, +Y up, +Z right), applied in order.",
+  "base": "rest",
+  "root": [0.0, 0.59, 0.0],
+  "turns": [
+    { "joint": "Spine", "axis": [0, 0, 1], "deg": -4 },
+    { "joint": "Neck", "axis": [0, 0, 1], "deg": -6 },
+    { "joint": "LeftUpLeg", "axis": [0, 0, 1], "deg": 90 },
+    { "joint": "RightUpLeg", "axis": [0, 0, 1], "deg": 90 },
+    { "joint": "LeftLeg", "axis": [0, 0, 1], "deg": -90 },
+    { "joint": "RightLeg", "axis": [0, 0, 1], "deg": -90 },
+    { "joint": "LeftArm", "axis": [0, 0, 1], "deg": 28 },
+    { "joint": "RightArm", "axis": [0, 0, 1], "deg": 28 },
+    { "joint": "LeftForeArm", "axis": [0, 0, 1], "deg": 12 },
+    { "joint": "RightForeArm", "axis": [0, 0, 1], "deg": 12 },
+    { "joint": "LeftArm", "axis": [0, 1, 0], "deg": -32 },
+    { "joint": "RightArm", "axis": [0, 1, 0], "deg": 32 }
+  ],
+  "seat": { "height": 0.40, "front": 0.20, "back": -0.25, "half_width": 0.25 }
+}

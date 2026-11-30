@@ -49,8 +49,10 @@ public static class Ragdoll
     // Rifle points in the Rifle joint's frame (task 2 report): stock end and muzzle.
     public static readonly Vector3 Stock = new(0f, -0.37f, 0.02f), Muzzle = new(0f, 0.69f, 0.042f);
 
-    /// <summary>The collision capsules of each body (world points from the start pose's joint positions).</summary>
-    public static Capsule[] Shapes(string bone, Func<string, Matrix4x4> joint)
+    /// <summary>The collision capsules of each body (world points from the start pose's joint positions).
+    /// <paramref name="weapon"/>: the held weapon's capsule in the Rifle joint frame (its data); null: the shipped
+    /// rifle's (stock to muzzle, 3.5 cm).</summary>
+    public static Capsule[] Shapes(string bone, Func<string, Matrix4x4> joint, Capsule? weapon = null)
     {
         Vector3 P(string name) => joint(name).Translation;
         Vector3 Past(string from, string to, float metres) => P(to) + Vector3.Normalize(P(to) - P(from)) * metres;
@@ -74,7 +76,9 @@ public static class Ragdoll
                 C((P(bone), P(Tip[bone])), 0.055f),
                 C((P(Side(bone) + "Foot"), Past(Side(bone) + "Foot", Side(bone) + "ToeBase", 0.05f)), 0.045f),
             ],
-            RifleBone => [C((Vector3.Transform(Stock, joint(RifleBone)), Vector3.Transform(Muzzle, joint(RifleBone))), 0.035f)],
+            RifleBone => weapon is { } w
+                ? [new Capsule(Vector3.Transform(w.A, joint(RifleBone)), Vector3.Transform(w.B, joint(RifleBone)), w.Radius)]
+                : [C((Vector3.Transform(Stock, joint(RifleBone)), Vector3.Transform(Muzzle, joint(RifleBone))), 0.035f)],
             _ => throw new ArgumentException($"no ragdoll shapes for bone {bone}", nameof(bone)),
         };
     }
@@ -237,12 +241,13 @@ public sealed class SquadFalls
     public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
         Func<float, float, float> height, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null) =>
         Bake(tracks, skeleton, clips, _ => height, obstacles);
-
     /// <param name="heightAt">The ground at a scene time (craters dug by then); each fall is baked against the ground
     /// just after it begins (<see cref="Scene.GroundMarks.GrowSeconds"/> later), so a shell that kills at its impact
     /// has its crater fully dug under the body; craters starting later are not picked up.</param>
+    /// <param name="weapons">Each soldier's held weapon capsule (null, or null for him: the shipped rifle's).</param>
     public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, Func<float, float, float>> heightAt, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null)
+        Func<float, Func<float, float, float>> heightAt, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null,
+        Func<SoldierTrack, Ragdoll.Capsule?>? weapons = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var falling = tracks.Where(t => t.Fall is not null).ToArray();
@@ -251,7 +256,7 @@ public sealed class SquadFalls
         // Each fall is its own single-threaded simulation, so baking them side by side changes no frame.
         try
         {
-            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, heightAt(falling[i].Fall!.Time + Scene.GroundMarks.GrowSeconds), obstacles?.Invoke()));
+            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, heightAt(falling[i].Fall!.Time + Scene.GroundMarks.GrowSeconds), obstacles?.Invoke(), weapons?.Invoke(falling[i])));
         }
         catch (AggregateException e) when (e.InnerExceptions.Count > 0)
         {
@@ -265,7 +270,7 @@ public sealed class SquadFalls
     }
 
     private static (BakedFall, Matrix4x4) BakeOne(SoldierTrack track, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, float, float> height, IReadOnlyList<RagdollObstacle>? world)
+        Func<float, float, float> height, IReadOnlyList<RagdollObstacle>? world, Ragdoll.Capsule? weapon)
     {
         var fall = track.Fall!;
         var n = skeleton.Names.Length;
@@ -298,7 +303,7 @@ public sealed class SquadFalls
             Pose = age => o.Pose(fall.Time + age) * toModel,
             MovesUntil = o.MovesUntil - fall.Time,
         }).ToList();
-        return (RagdollBake.Run(skeleton, start, previous, PreviousSeconds, impulse, Ground, track.Id, obstacles), model);
+        return (RagdollBake.Run(skeleton, start, previous, PreviousSeconds, impulse, Ground, track.Id, obstacles, weapon), model);
     }
 
     /// <summary>The ragdoll pose and model matrix of <paramref name="track"/> at <paramref name="time"/>; false when he

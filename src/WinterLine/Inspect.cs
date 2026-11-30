@@ -12,16 +12,18 @@ namespace WinterLine;
 /// <param name="State">intact, damaged or burnt: which state parts of a split model (vehicles) are shown.</param>
 /// <param name="View">close (four turns up close) or game (the default game camera).</param>
 /// <param name="OutDir">Folder the PNGs are written to (created).</param>
+/// <param name="Pose">The clip or still pose (assets/anim/poses) the inspected body or a weapon's holder takes (its first frame).</param>
 public record InspectOptions(string ModelPath, string State = "intact", string View = "close", string OutDir = "",
-    int Width = 1920, int Height = 1080, string Quality = "normal");
+    int Width = 1920, int Height = 1080, string Quality = "normal", string Pose = "idle_ready");
 
 /// <summary>
 /// The texture checker's tool: one model in the real renderer, on the look-test snow field under the look-test sun,
 /// nothing else in the scene but a soldier for scale. Close: four turns of the model (0, 90, 180, 270 degrees) up
 /// close, the sun over the camera's left shoulder, depth of field off. Game: the default game camera (the window's
 /// "wide" framing: yaw 0, pitch 40, 70 m across) centred on the model. A skinned model (a soldier body) stands in
-/// the first frame of idle_ready; a <c>weapon_*</c> model is held by the shipped soldier on his Rifle joint (its
-/// frame, with the merged rifle left out of his mesh); anything else stands on the ground at its origin.
+/// the first frame of idle_ready (or <c>--pose</c>, on its seat when the still pose declares one); a <c>weapon_*</c>
+/// model is held as the game holds it (<see cref="HeldWeapon"/>, with its .weapon.json hold offset) by the shipped
+/// soldier with his own rifle split off; anything else stands on the ground at its origin.
 /// </summary>
 public static class Inspect
 {
@@ -36,7 +38,7 @@ public static class Inspect
 
     /// <summary>
     /// Parses <c>--inspect &lt;glb&gt; [--state intact|damaged|burnt] [--view close|game] [--out FOLDER] [--width N]
-    /// [--height N] [--quality NAME]</c>. Throws <see cref="ArgumentException"/> for anything else.
+    /// [--height N] [--quality NAME] [--pose NAME]</c>. Throws <see cref="ArgumentException"/> for anything else.
     /// </summary>
     public static InspectOptions Parse(string[] args)
     {
@@ -57,7 +59,8 @@ public static class Inspect
                 "--width" => o with { Width = Size(flag, value) },
                 "--height" => o with { Height = Size(flag, value) },
                 "--quality" => o with { Quality = value },
-                _ => throw new ArgumentException($"Unknown option {flag} for --inspect (use --state, --view, --out, --width, --height, --quality)."),
+                "--pose" => o with { Pose = value },
+                _ => throw new ArgumentException($"Unknown option {flag} for --inspect (use --state, --view, --out, --width, --height, --quality, --pose)."),
             };
         }
         if (model is null)
@@ -133,26 +136,33 @@ public static class Inspect
         Skeleton = m.Skeleton, Nodes = m.Nodes,
     };
 
-    /// <summary>The skinned soldier without the triangles whose three corners all ride the joint
-    /// <paramref name="joint"/> alone (the merged rifle), so an inspected weapon is the only one in his hands.</summary>
-    public static Model WithoutJoint(Model soldier, int joint)
+    /// <summary>The seat a still pose declares, as a plank box in the soldier's model frame (top at the seat height).</summary>
+    public static Model SeatBox(StaticPose.Seat seat)
     {
-        var parts = new List<ModelPart>();
-        foreach (var p in soldier.Lods[0].Parts)
+        var min = new Vector3(seat.Back, 0f, -seat.HalfWidth);
+        var max = new Vector3(seat.Front, seat.Height, seat.HalfWidth);
+        var vertices = new List<MeshVertex>();
+        var indices = new List<uint>();
+        void Face(Vector3 n, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
-            bool Rides(uint v) => p.Skin![v].Joint0 == joint && p.Skin[v].Weights.X > 0.999f;
-            var indices = new List<uint>();
-            for (var t = 0; t + 2 < p.Indices.Length; t += 3)
-                if (!(Rides(p.Indices[t]) && Rides(p.Indices[t + 1]) && Rides(p.Indices[t + 2])))
-                    indices.AddRange([p.Indices[t], p.Indices[t + 1], p.Indices[t + 2]]);
-            if (indices.Count >= 3)
-                parts.Add(p with { Indices = indices.ToArray() });
+            var at = (uint)vertices.Count;
+            var t = Vector3.Normalize(b - a);
+            foreach (var p in new[] { a, b, c, d })
+                vertices.Add(new MeshVertex { Position = p, Normal = n, Tangent = new Vector4(t, 1f), Uv = new Vector2(Vector3.Dot(p, t), p.Y + p.Z), Color = new Vector4(0f, 0f, 1f, 1f) });
+            // Wound counter-clockwise seen from outside (n).
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0f)
+                indices.AddRange([at, at + 1, at + 2, at, at + 2, at + 3]);
+            else
+                indices.AddRange([at, at + 2, at + 1, at, at + 3, at + 2]);
         }
-        return new Model
-        {
-            Path = soldier.Path, Materials = soldier.Materials, Lods = [new ModelLod("LOD0", parts)],
-            BoundsMin = soldier.BoundsMin, BoundsMax = soldier.BoundsMax, Radius = soldier.Radius, Skeleton = soldier.Skeleton,
-        };
+        static Vector3 P(float x, float y, float z) => new(x, y, z);
+        Face(Vector3.UnitY, P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
+        Face(Vector3.UnitX, P(max.X, min.Y, min.Z), P(max.X, min.Y, max.Z), P(max.X, max.Y, max.Z), P(max.X, max.Y, min.Z));
+        Face(-Vector3.UnitX, P(min.X, min.Y, max.Z), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(min.X, max.Y, max.Z));
+        Face(Vector3.UnitZ, P(max.X, min.Y, max.Z), P(min.X, min.Y, max.Z), P(min.X, max.Y, max.Z), P(max.X, max.Y, max.Z));
+        Face(-Vector3.UnitZ, P(min.X, min.Y, min.Z), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(min.X, max.Y, min.Z));
+        return Model.FromParts("seat", [new ModelMaterial("planks", Vector4.One, 1f, 0f, false, 0.5f, false)],
+            [new ModelPart(0, vertices.ToArray(), indices.ToArray())]);
     }
 
     /// <summary>The flattest open snow of the look-test terrain near the middle: 8 m (the most DistanceToTrench reports) from
@@ -195,44 +205,64 @@ public static class Inspect
         foreach (var part in model.Lods[0].Parts)
             MeshPass.MaterialFor(model, part.Material); // bad material or missing own map stops here, before the GPU
         var isWeapon = model.Name.StartsWith("weapon_", StringComparison.Ordinal);
-        if (isWeapon && model.Skeleton is not null)
-            throw new AssetException(path, "a weapon model must not be skinned (it rides the soldier's Rifle joint)");
-
         var modelFolder = Path.Combine(AssetFolder.Find(), "models");
         var soldier = GlbLoader.Load(Path.Combine(modelFolder, "soldier_skinned.glb"));
         var skeleton = soldier.Skeleton ?? throw new AssetException(soldier.Path, "the soldier has no skin");
-        var rifle = Array.IndexOf(skeleton.Names, "Rifle");
+        var rifle = Array.IndexOf(skeleton.Names, Ragdoll.RifleBone);
         if (rifle < 0)
             throw new AssetException(soldier.Path, "the soldier has no Rifle joint");
         var idle = ClipLibrary.Get("idle_ready");
         skeleton.Require(idle, Path.Combine(AssetFolder.Find(), "anim", "idle_ready.wlanim"));
-        var holder = isWeapon ? WithoutJoint(soldier, rifle) : soldier;
+        // A weapon is held as the game holds it (HeldWeapon: its sidecar's hold offset, if it has one) by the shipped
+        // soldier with his own rifle split off.
+        HeldWeapon? weapon = null;
+        var holder = soldier;
+        if (isWeapon)
+        {
+            var sidecar = Path.ChangeExtension(path, ".weapon.json");
+            var spec = File.Exists(sidecar) ? WeaponSpec.Load(sidecar)
+                : WeaponSpec.ShippedRifle("rifle_a") with { Id = model.Name, Model = Path.GetFileName(path), ShippedCapsule = null };
+            weapon = HeldWeapon.Rigid(model, spec);
+            holder = HeldWeapon.Split(soldier, WeaponSpec.ShippedRifle("rifle_a")).Body;
+            Console.WriteLine(File.Exists(sidecar) ? $"Weapon data: {sidecar}" : "Weapon data: none (no .weapon.json): held without a hold offset");
+        }
+        // The pose of the inspected body or the weapon's holder: a clip's or still pose's first frame (default idle_ready).
+        var poseClip = ClipLibrary.Get(o.Pose);
+        skeleton.Require(poseClip, o.Pose);
+        var seat = File.Exists(Path.Combine(StaticPose.Folder, o.Pose + ".json")) ? StaticPose.SeatOf(o.Pose) : null;
 
         var terrain = Terrain.Generate(LookTest.Seed);
         var spot = Spot(terrain);
         var ground = terrain.Height(spot.X, spot.Y);
         Startup.Step($"{model.Name} ({o.State}, {model.Lods[0].TriangleCount} triangles), the soldier and the ground", watch);
 
-        // The soldier's pose: idle_ready's first frame, standing on the spot (the clip's own sideways root kept out).
-        var pose = new Pose(skeleton.Names.Length);
-        Pose.Sample(idle, 0f, pose);
-        pose.Root = new Vector3(0f, pose.Root.Y, 0f);
+        // Poses stand on the spot (the clip's own sideways root kept out): the scale soldier in idle_ready, the subject in o.Pose.
+        static Matrix4x4[] Palette(Skeleton s, AnimClip clip, Matrix4x4[]? joints = null)
+        {
+            var pose = new Pose(s.Names.Length);
+            Pose.Sample(clip, 0f, pose);
+            pose.Root = new Vector3(0f, pose.Root.Y, 0f);
+            if (joints is not null)
+                Pose.ModelMatrices(s, pose, joints);
+            var result = new Matrix4x4[s.Names.Length];
+            Pose.SkinMatrices(s, pose, result);
+            return result;
+        }
+        var palette = Palette(skeleton, idle);
         var joints = new Matrix4x4[skeleton.Names.Length];
-        Pose.ModelMatrices(skeleton, pose, joints);
-        var palette = new Matrix4x4[skeleton.Names.Length];
-        Pose.SkinMatrices(skeleton, pose, palette);
+        var holderPalette = Palette(skeleton, poseClip, joints);
         Matrix4x4[]? bodyPalette = null;
         if (model.Skeleton is { } bodySkeleton)
         {
             if (bodySkeleton.Names.Length != skeleton.Names.Length || !bodySkeleton.Names.SequenceEqual(skeleton.Names))
-                throw new AssetException(path, "its skeleton is not the shipped soldier's, so idle_ready cannot pose it");
-            bodyPalette = new Matrix4x4[bodySkeleton.Names.Length];
-            Pose.SkinMatrices(bodySkeleton, pose, bodyPalette);
+                throw new AssetException(path, "its skeleton is not the shipped soldier's, so the clips cannot pose it");
+            bodyPalette = Palette(bodySkeleton, poseClip);
         }
+        var seatModel = seat is null ? null : SeatBox(seat);
 
         // Where things stand. The subject's extent sets the close framing.
         var origin = new Vector3(spot.X, ground, spot.Y);
-        var (centre, size) = isWeapon ? Extent(model, joints[rifle]) : Extent(model, Matrix4x4.Identity);
+        var (centre, size) = weapon is not null ? Extent(weapon.Model, weapon.SkinMatrix(joints[rifle])) : Extent(model, Matrix4x4.Identity);
         // Wide and tall enough for the model's largest side with a margin, and the scale soldier beside it (a weapon:
         // as close as the camera goes, about its length across).
         var aspectRatio = o.Width / (float)o.Height;
@@ -266,15 +296,16 @@ public static class Inspect
                 {
                     var turn = Matrix4x4.CreateRotationY(turnDeg * MathF.PI / 180f);
                     var at = Matrix4x4.CreateTranslation(origin);
-                    if (isWeapon)
+                    var subject = Matrix4x4.CreateTranslation(-centre with { Y = 0f }) * turn * at;
+                    if (seatModel is not null)
+                        meshes.Draw(seatModel, [subject]);
+                    if (weapon is not null)
                     {
                         // The soldier turns with the weapon he holds.
-                        var body = Matrix4x4.CreateTranslation(-centre with { Y = 0f }) * turn * at;
-                        skinned.Draw(holder, [new SkinnedInstance(body, body, 0, 0, still)], palette);
-                        meshes.Draw(model, [joints[rifle] * body]);
+                        skinned.Draw(holder, [new SkinnedInstance(subject, subject, 0, 0, still)], holderPalette);
+                        skinned.Draw(weapon.Model, [new SkinnedInstance(subject, subject, 0, 0, still)], [weapon.SkinMatrix(joints[rifle])]);
                         return;
                     }
-                    var subject = Matrix4x4.CreateTranslation(-centre with { Y = 0f }) * turn * at;
                     if (bodyPalette is not null)
                         skinned.Draw(model, [new SkinnedInstance(subject, subject, 0, 0, still)], bodyPalette);
                     else

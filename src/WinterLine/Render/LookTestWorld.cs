@@ -28,6 +28,9 @@ public sealed class LookTestAssets
     public Dictionary<string, IReadOnlyList<Model>> Soldiers { get; init; } = [];
     public Dictionary<string, AnimClip> Clips { get; init; } = [];
     public Squad? Squad { get; init; }
+    /// <summary>Each faction's held weapon when the soldiers are drawn as body plus weapon (task 2: the shipped rifle
+    /// split off soldier_skinned[_b]); empty: the merged soldiers.</summary>
+    public Dictionary<string, HeldWeapon> HeldWeapons { get; init; } = [];
     /// <summary>The squad's ragdoll falls, baked at load (none without the squad).</summary>
     public SquadFalls Falls { get; init; } = SquadFalls.None;
     /// <summary>The driving tank and the troop carrier (task 5; none with the animated squad off).</summary>
@@ -39,7 +42,10 @@ public sealed class LookTestAssets
     /// <see cref="Cli.LineupSoldiers"/>: the kit variants in a row.</param>
     /// <param name="events">Named timeline (<see cref="Showcase"/>): "look" (the look-test scene) or a comparison scene.</param>
     /// <param name="fx">Forces every derived blast onto one volume system (comparisons); null = the munition table's split.</param>
-    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0, string? events = null, BlastSystem? fx = null)
+    /// <param name="splitWeapons">Draw each soldier as body plus held weapon (the rifle split off the shipped soldier and
+    /// attached to his Rifle joint); false: the merged soldier as before (comparisons).</param>
+    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0, string? events = null, BlastSystem? fx = null,
+        bool splitWeapons = true)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
@@ -57,6 +63,7 @@ public sealed class LookTestAssets
         // The animated squad: the skinned soldier and every clip it plays, checked against its skeleton (a missing or
         // damaged file is an AssetException naming it).
         var soldiers = new Dictionary<string, IReadOnlyList<Model>>();
+        var held = new Dictionary<string, HeldWeapon>();
         var clips = new Dictionary<string, AnimClip>();
         Squad? squad = null;
         var falls = SquadFalls.None;
@@ -79,6 +86,12 @@ public sealed class LookTestAssets
                     throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
                 foreach (var part in soldier.Lods[0].Parts)
                     MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
+                if (splitWeapons)
+                {
+                    var (body, weapon) = HeldWeapon.Split(soldier, WeaponSpec.ShippedRifle(faction == "b" ? Weapons.RifleB.Id : Weapons.RifleA.Id));
+                    soldier = body;
+                    held[faction] = weapon;
+                }
                 soldiers[faction] = SoldierKit.Variants(soldier);
             }
             // Every clip the squad can play, checked against the skeleton (a missing or damaged file names itself).
@@ -108,7 +121,8 @@ public sealed class LookTestAssets
         // as timeline events (muzzle, barrel, weapon, tracer or not), so flashes, tracers and later sound read one script.
         if (squad is not null && soldiers.Count > 0)
         {
-            var shots = Gunfire.RifleShots(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.HeightFunc, timeline.LoopStart, timeline.LoopEnd)
+            var shots = Gunfire.RifleShots(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.HeightFunc, timeline.LoopStart, timeline.LoopEnd,
+                    t => held.GetValueOrDefault(t.Faction)?.Spec)
                 .Concat(Gunfire.VehicleShots(vehicles, terrain.HeightFunc, timeline.LoopStart, timeline.LoopEnd)).ToList();
             timeline = timeline.With(timeline.Events.Concat(shots));
             Startup.Step($"gunfire ({string.Join(", ", Gunfire.Count(shots).Select(c => $"{c.Weapon} {c.Rounds} rounds / {c.Tracers} tracers"))})", watch);
@@ -117,7 +131,8 @@ public sealed class LookTestAssets
         {
             var units = vehicles;
             falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.HeightFunc,
-                () => units.SelectMany(v => new VehicleObstacleSource(v.Rig, v.Script, terrain.Height).Obstacles()).ToList());
+                () => units.SelectMany(v => new VehicleObstacleSource(v.Rig, v.Script, terrain.Height).Obstacles()).ToList(),
+                t => held.GetValueOrDefault(t.Faction)?.Spec.Capsule);
             if (falls.Count > 0)
                 Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
         }
@@ -164,7 +179,7 @@ public sealed class LookTestAssets
         return new LookTestAssets
         {
             Terrain = terrain, Scene = scene, Models = models, Dressing = dressing, Wires = wires, Volumes = volumes, Blasts = blasts,
-            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls, Vehicles = vehicles, Timeline = timeline, Debris = debris,
+            Soldiers = soldiers, HeldWeapons = held, Clips = clips, Squad = squad, Falls = falls, Vehicles = vehicles, Timeline = timeline, Debris = debris,
         };
     }
 
@@ -250,6 +265,21 @@ public sealed class LookTestWorld : IDisposable
                 _variantCount = assets.Soldiers["a"].Count;
                 _skeleton = _models[0].Skeleton!;
                 var joints = _skeleton.Names.Length;
+                // Held weapons (task 2): [faction a near, a far, b near, b far], each with its own one-matrix-per-pose palette.
+                if (assets.HeldWeapons.Count > 0)
+                {
+                    _weapons = new HeldWeapon[2];
+                    for (var f = 0; f < 2; f++)
+                    {
+                        var w = assets.HeldWeapons[f == 0 ? "a" : "b"];
+                        _weapons[f] = w;
+                        _weaponModels.Add(w.Model);
+                        _weaponModels.Add(w.FarModel);
+                    }
+                    _weaponPalettes = _weaponModels.Select(_ => new List<Matrix4x4>()).ToArray();
+                    _weaponGroups = _weaponModels.Select(_ => new List<SkinnedInstance>()).ToArray();
+                    _attach = Array.IndexOf(_skeleton.Names, _weapons[0].Spec.Attach);
+                }
                 _poses = _tracks.Select(_ => new Pose(joints)).ToArray();
                 _previousPoses = _tracks.Select(_ => new Pose(joints)).ToArray();
                 _scratch = new Pose(joints);
@@ -312,6 +342,12 @@ public sealed class LookTestWorld : IDisposable
     private readonly List<SkinnedInstance>[] _groups = [];
     private readonly SkinnedInstance[] _instances = [];
     private readonly Matrix4x4[] _matrices = [];
+    private readonly Matrix4x4[] _jointMatrices = new Matrix4x4[Anim.AnimClip.MaxBones];
+    private readonly HeldWeapon[]? _weapons;
+    private readonly List<Model> _weaponModels = [];
+    private readonly List<Matrix4x4>[] _weaponPalettes = [];
+    private readonly List<SkinnedInstance>[] _weaponGroups = [];
+    private readonly int _attach = -1;
 
     private readonly IReadOnlyList<VehicleUnit> _vehicles = [];
     private readonly Matrix4x4[][] _vehicleJoints = [], _vehiclePalettes = [];
@@ -381,6 +417,10 @@ public sealed class LookTestWorld : IDisposable
             g.Clear();
         foreach (var p in _palettes)
             p.Clear();
+        foreach (var g in _weaponGroups)
+            g.Clear();
+        foreach (var p in _weaponPalettes)
+            p.Clear();
         var far = 0;
         var ground = Terrain.HeightFunc(time);
         for (var k = 0; k < _tracks.Count; k++)
@@ -409,24 +449,39 @@ public sealed class LookTestWorld : IDisposable
             var index = (track.Faction == "b" ? 2 : 0) * _variantCount + (isFar ? _variantCount : 0) + track.Variant % _variantCount;
             var palette = _palettes[index];
             var poseIndex = palette.Count / joints;
-            AddPose(palette, skeleton, _poses[k]);
+            var weaponIndex = (track.Faction == "b" ? 2 : 0) + (isFar ? 1 : 0);
+            var weaponPalette = _weapons is null ? null : _weaponPalettes[weaponIndex];
+            var weaponPose = weaponPalette?.Count ?? 0;
+            AddPose(palette, skeleton, _poses[k], weaponPalette, track.Faction == "b" ? 1 : 0);
             if (previousTime is not null)
-                AddPose(palette, skeleton, _previousPoses[k]);
+                AddPose(palette, skeleton, _previousPoses[k], weaponPalette, track.Faction == "b" ? 1 : 0);
             var previousIndex = previousTime is null ? poseIndex : poseIndex + 1;
             _instances[k] = new SkinnedInstance(model, previousModel, poseIndex, previousIndex, SoldierKit.InstanceParams(track.Id),
                 falling ? _poses[k].Root : null);
             _groups[index].Add(_instances[k]);
+            if (weaponPalette is not null)
+                _weaponGroups[weaponIndex].Add(_instances[k] with { PoseIndex = weaponPose, PrevPoseIndex = previousTime is null ? weaponPose : weaponPose + 1 });
         }
         LastFarSoldiers = far;
         for (var m = 0; m < _models.Count; m++)
             Skinned.Draw(_models[m], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_groups[m]),
                 System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_palettes[m]));
+        for (var m = 0; m < _weaponModels.Count; m++)
+            Skinned.Draw(_weaponModels[m], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_weaponGroups[m]),
+                System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_weaponPalettes[m]));
     }
 
-    private void AddPose(List<Matrix4x4> palette, Anim.Skeleton skeleton, Pose pose)
+    /// <summary>One pose's skinning matrices into the body's palette and, with a held weapon, its matrix (from the
+    /// attach joint, the same model-space joint matrix the merged soldier was skinned with) into the weapon's.</summary>
+    private void AddPose(List<Matrix4x4> palette, Anim.Skeleton skeleton, Pose pose, List<Matrix4x4>? weaponPalette = null, int faction = 0)
     {
         Pose.SkinMatrices(skeleton, pose, _matrices);
         palette.AddRange(_matrices);
+        if (weaponPalette is null)
+            return;
+        var joints = _jointMatrices.AsSpan(0, skeleton.Names.Length);
+        Pose.ModelMatrices(skeleton, pose, joints);
+        weaponPalette.Add(_weapons![faction].SkinMatrix(joints[_attach]));
     }
 
     public void Dispose()
