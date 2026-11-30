@@ -1,5 +1,5 @@
 {
- "_comment": "Retarget specs read by tools/blender/export_clips.py. source = attempt (bvh/direct/attempts/<source>.bvh + npz/direct/<source>.npz). frames = [first, last] source frames (for a loop, last closes the cycle); a loop without frames is searched for (loop_search = [earliest start, shortest, longest cycle] in frames). rifle = [[clip frame, mode]]: ready (low ready, stock in the shoulder pocket, rides the torso; ready_dir in the heading frame), aim (stock in the pocket; aim_from hands = toward the source's left hand, chest = level along the heading, aim_pitch degrees), carry (from the source hands), left (rifle in the left hand only, right arm free); blend = frames a mode change takes. right_hand = [[frame, weight]] limits the right hand's hold. rifle_clip false = no hands-on-grips check (the right hand is free). align_aim: the clip is turned so the source's mean aim points forward (+X); aim_from forward = level along +X. exceptions = {check key: written reason}: a failing check is then recorded, not fatal. Task 2b keys: hold (rifle upright in the left hand at hold_grip from the right shoulder, hold_dir / hold_top in the level heading frame); blend_pivot left_grip + blend_out (mode changes turn about the left grip, butt swung out); ready_frame chest; spine_lift (degrees straightening the back); recoil {frames, pitch, spine}; airborne {frames, height} (flight parabola, no locks inside); locks geometry (lock on source geometric stance) + flat_feet + lock_at (where along a contact the foot plants); feet_keep_height (prone feet not lifted with the kit); crawl_dir forearm + crawl_out / crawl_cant / crawl_pitch; crawl_clear + crawl_roll_sign (roll the rifle about its bore until magazine/butt clear the left upper arm).",
+ "_comment": "Retarget specs read by tools/blender/export_clips.py. source = attempt (bvh/direct/attempts/<source>.bvh + npz/direct/<source>.npz). frames = [first, last] source frames (for a loop, last closes the cycle); a loop without frames is searched for (loop_search = [earliest start, shortest, longest cycle] in frames). rifle = [[clip frame, mode]]: ready (low ready, stock in the shoulder pocket, rides the torso; ready_dir in the heading frame), aim (stock in the pocket; aim_from hands = toward the source's left hand, chest = level along the heading, aim_pitch degrees), carry (from the source hands), left (rifle in the left hand only, right arm free); blend = frames a mode change takes. right_hand = [[frame, weight]] limits the right hand's hold. rifle_clip false = no hands-on-grips check (the right hand is free). align_aim: the clip is turned so the source's mean aim points forward (+X); aim_from forward = level along +X. exceptions = {check key: written reason}: a failing check is then recorded, not fatal. Task 2b keys: ready_frame (heading, chest, or a number = share of the chest's lean followed); pocket / ready_dir / aim_pocket (rifle placement); spine_lift (degrees straightening the back); recoil {frames, pitch, spine}; airborne {frames, height} (flight parabola, no locks inside); locks geometry (lock on source geometric stance) + flat_feet + lock_at (where along a contact the foot plants); feet_keep_height (prone feet not lifted with the kit); crawl_dir heading + crawl_out / crawl_cant / crawl_pitch, crawl_anchor (rifle dragged beside the body: handguard at [forward, left, height] from the left shoulder); body_clear (default on: head lifted, capped by head_lift_max degrees, and tilted by head_tilt; left elbow moved, until face and left forearm stay out of the receiver/stock; false turns it off).",
  "clips": {
   "idle_ready": {
    "source": "idle_ready_a1",
@@ -157,15 +157,18 @@
    "rifle_clip": false,
    "feet_keep_height": true,
    "locks": "geometry",
-   "crawl_dir": "forearm",
-   "crawl_out": -30.0,
-   "crawl_cant": -140.0,
-   "crawl_clear": 0.1,
-   "crawl_roll_sign": -1.0,
+   "crawl_dir": "heading",
+   "crawl_cant": 90.0,
    "lock_at": 0.9,
    "flat_feet": [
     "L"
-   ]
+   ],
+   "crawl_anchor": [
+    0.3,
+    0.28,
+    0.08
+   ],
+   "crawl_pitch": 8.0
   },
   "to_prone": {
    "source": "to_prone_a0",
@@ -210,7 +213,7 @@
      "ready"
     ],
     [
-     60,
+     46,
      "aim"
     ]
    ],
@@ -224,7 +227,9 @@
     ],
     "height": 0.33
    },
-   "locks": "geometry"
+   "locks": "geometry",
+   "head_lift_max": 15.0,
+   "head_tilt": -2.5
   },
   "throw_grenade": {
    "source": "throw_grenade_a1",
@@ -232,14 +237,6 @@
    "rifle": [
     [
      0,
-     "ready"
-    ],
-    [
-     14,
-     "hold"
-    ],
-    [
-     66,
      "ready"
     ]
    ],
@@ -267,18 +264,16 @@
      1.0
     ]
    ],
-   "blend_pivot": "left_grip",
-   "blend_out": 0.18,
-   "ready_frame": "chest",
-   "hold_dir": [
-    0.55,
-    -0.15,
-    1.0
+   "ready_frame": 0.5,
+   "pocket": [
+    0.05,
+    -0.12,
+    -0.05
    ],
-   "hold_grip": [
-    0.38,
-    -0.42,
-    0.12
+   "ready_dir": [
+    0.3,
+    -1.0,
+    -0.4
    ]
   }
  }
