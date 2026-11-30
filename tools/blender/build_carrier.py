@@ -110,10 +110,7 @@ def build_hull(m):
     box(b, (2.3, -1.3, 1.45), (0.5, 0.12, 0.16), m["steel"], bevel=0.02)
     for i in range(6):
         box(b, (2.1 + i * 0.08, -1.37, 1.45), (0.04, 0.01, 0.15), m["paint"])
-    # Spare wheel stowed flat on the rear roof, left; a tarp roll on the right (the front roof stays clear).
-    bt.lathe(b, [[(0.2, -0.17), (WHEEL_R - 0.06, -0.17), (WHEEL_R, -0.12), (WHEEL_R, 0.12), (WHEEL_R - 0.06, 0.17), (0.2, 0.17)]],
-             m["rubber"], Matrix.Translation((-2.75, 0.55, ROOF_Z + 0.17)) @ Matrix.Rotation(math.pi / 2, 4, "X"), sides=18,
-             colour_fn=bt.colour_low)
+    # A tarp roll on the rear roof, right (the front roof stays clear). No spare wheel: removed at the user's request.
     bt.cyl(b, (-2.9, -0.62, ROOF_Z + 0.14), (-2.1, -0.62, ROOF_Z + 0.14), 0.14, m["canvas"], sides=14)
     # Faction marks: a cream wedge each side and on the rear, the recognition diamond on the roof.
     for side in (1, -1):
