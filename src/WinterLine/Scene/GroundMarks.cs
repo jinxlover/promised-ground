@@ -268,7 +268,8 @@ public sealed class GroundMarks
             {
                 var r = Vector2.Distance(p, m.Centre);
                 var n = Noise(p / 1.3f, 8) - 0.5f;
-                var melt = 1f - SmoothStep(0.7f, 1f, r / m.Radius + 0.18f * n);
+                // Soft and partial (the user, 2026-11-30: slower and more subtle): wet, thinned snow more than bare ground.
+                var melt = MeltStrength * (1f - SmoothStep(0.45f, 1f, r / m.Radius + 0.18f * n));
                 var scorch = 0.9f * (1f - SmoothStep(0.45f, 1f, r / m.Scorch + 0.25f * n));
                 var pepper = 0.3f * (1f - SmoothStep(0.55f, 1f, r / m.PepperRadius + 0.2f * n));
                 return new Vector4(0f, 0f, MathF.Max(scorch, pepper), melt);
@@ -279,7 +280,10 @@ public sealed class GroundMarks
     // ------------------------------------------------------------------------------------------------ building marks
 
     /// <summary>Burn stamps round a burning wreck: every half second the melted ring grows toward its full size.</summary>
-    public const float BurnStep = 0.5f, MeltRadius = 5.2f, BurnScorch = 3.0f, BurnPepper = 7.5f;
+    public const float BurnStep = 0.5f, MeltRadius = 4.2f, BurnScorch = 3.0f, BurnPepper = 7.5f;
+    /// <summary>The melted ring starts at <see cref="MeltStart"/> of its full radius and grows toward it with this time
+    /// constant (seconds); its strongest melt is <see cref="MeltStrength"/>.</summary>
+    public const float MeltSeconds = 16f, MeltStart = 0.25f, MeltStrength = 0.75f;
 
     /// <summary>The marks of one timeline event (none for those that leave nothing, and for the approved stage 1
     /// placements, whose craters are dug at load: they exist before the reference time).</summary>
@@ -291,7 +295,7 @@ public sealed class GroundMarks
             for (var age = 0f; e.Time + age < loopEnd; age += BurnStep)
                 yield return new GroundMark(MarkKind.Burn, e.Time + age, at)
                 {
-                    Radius = MeltRadius * e.Scale * (0.3f + 0.7f * (1f - MathF.Exp(-age / 7f))),
+                    Radius = MeltRadius * e.Scale * (MeltStart + (1f - MeltStart) * (1f - MathF.Exp(-age / MeltSeconds))),
                     Scorch = BurnScorch * e.Scale, PepperRadius = BurnPepper * e.Scale,
                 };
             yield break;

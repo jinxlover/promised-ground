@@ -172,9 +172,12 @@ public class GroundMarksTests
         var burn = new GroundMarks(Ground, GroundMarks.FromEvent(kill, timeline.LoopEnd));
         var near = kill.Position with { Y = 0f };
         Assert.Equal(Vector4.Zero, burn.MaskAt(near.X + 3f, near.Z, kill.Time - 0.1f));
-        var early = burn.MaskAt(near.X + 3.5f, near.Z, kill.Time + 0.2f).W;
-        var late = burn.MaskAt(near.X + 3.5f, near.Z, timeline.LoopEnd - 0.5f).W;
-        Assert.True(late > 0.5f && late > early + 0.3f, $"the snow melts outward over time ({early} -> {late})");
+        var early = burn.MaskAt(near.X + 1.3f, near.Z, kill.Time + 0.2f).W;
+        var late = burn.MaskAt(near.X + 1.3f, near.Z, timeline.LoopEnd - 0.5f).W;
+        Assert.True(late > 0.3f && late > early + 0.2f, $"the snow melts outward over time ({early} -> {late})");
+        // Slowly and subtly: never fully bare, and far short of its full ring by the loop's end.
+        Assert.True(burn.MaskAt(near.X, near.Z, timeline.LoopEnd - 0.5f).W <= GroundMarks.MeltStrength + 0.01f);
+        Assert.True(burn.MaskAt(near.X + 3.6f, near.Z, timeline.LoopEnd - 0.5f).W < 0.1f, "the ring spreads slowly");
         Assert.True(burn.MaskAt(near.X, near.Z, kill.Time + 1f).Z > 0.8f, "scorched under the wreck");
     }
 

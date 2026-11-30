@@ -289,14 +289,16 @@ Material groundSurface(vec2 p, vec4 marks, out float snowAmount, out float wet)
     if (melt > 0.002)
     {
         float ragged = melt + (fbm(p * 1.3 + 40.0) - 0.5) * 0.35;
-        float bare = smoothstep(0.45, 0.8, ragged);
-        float slush = smoothstep(0.08, 0.45, ragged) * (1.0 - bare);
+        // Mostly wet, thinned snow; a little bare wet earth only where it melted most.
+        float bare = smoothstep(0.55, 0.85, ragged) * 0.55;
+        float slush = smoothstep(0.05, 0.6, ragged) * (1.0 - bare);
         Material wetEarth = mixSurface(mud, dirt, 0.35);
-        wetEarth.albedo *= 0.62;
-        s = mixSurface(s, thin, slush * 0.75);
+        wetEarth.albedo *= 0.75;
+        s = mixSurface(s, thin, slush * 0.6);
+        s.albedo *= mix(1.0, 0.72, slush); // wet snow is greyer
         s = mixSurface(s, wetEarth, bare);
-        wet = max(wet, max(bare * 0.85, slush * 0.5));
-        snowAmount -= bare + slush * 0.5;
+        wet = max(wet, max(bare * 0.7, slush * 0.45));
+        snowAmount -= bare + slush * 0.35;
     }
 
     // Soot: solid where the ground burnt (a surface burst's bowl, under a wreck), specks of fragments and debris at
