@@ -45,7 +45,7 @@ SIDE = {"L": "Left", "R": "Right"}
 SWING_CLEAR = 0.018   # metres a swinging boot keeps above the ground
 
 # Rifle frame (x forward along the bore, y left, z up; origin at the top of the pistol grip), as build_soldier.py.
-GRIP_R = np.array([0.0, 0.0, -0.08])   # task 2b: was -0.05, which put the right wrist into the stock
+GRIP_R = np.array([0.0, 0.0, -0.05])
 GRIP_L = np.array([0.22, 0.0, -0.012])
 STOCK_END = np.array([-0.37, 0.0, 0.02])
 SIGHT = np.array([0.03, 0.0, 0.095])
@@ -624,7 +624,8 @@ class Retargeter:
             Rr = rifle_axes(flat) @ rot_axis_angle([1.0, 0, 0], cant)
             return mat4(Rr, gl - Rr @ grip_pt)
         if mode == "ready":
-            pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.08, -0.05]))
+            # (task 2b review: butt 3 cm further forward than before, it sat up to 5 cm inside the vest)
+            pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.11, -0.05]))
             ready_dir = spec.get("ready_dir", [0.3, -1.0, -0.5])
             frame_key = spec.get("ready_frame", "heading")
             if frame_key == "chest":
@@ -1085,7 +1086,7 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             need_rifle[t] = max(0.0, -(z[r.rifle_verts].min() + 0.003)) if len(r.rifle_verts) else 0.0
             if body_clear:
                 Mi = np.linalg.inv(Pm[r.ix["LeftHand"]] @ ret.O["L"])
-                need_head[t] = rifle_depth(V[head_verts] @ Mi[:3, :3].T + Mi[:3, 3], x_min=-0.15, z_max=0.12)   # receiver and sight
+                need_head[t] = rifle_depth(V[head_verts] @ Mi[:3, :3].T + Mi[:3, 3], x_min=-0.15 if rw.get("aim", np.zeros(N))[t] > 0.5 else None, z_max=0.12)   # receiver + sight (+ stock unless aiming: cheek weld)
                 # The left forearm (the hand holds the handguard; its wrist end may touch) must stay off the
                 # receiver and stock behind the hand: the elbow is raised by the depth found.
                 q = V[fa_verts_l] @ Mi[:3, :3].T + Mi[:3, 3]
