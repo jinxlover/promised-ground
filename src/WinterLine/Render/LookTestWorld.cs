@@ -102,7 +102,7 @@ public sealed class LookTestAssets
             : timeline.With(timeline.Events.Where(e => e.Attach is null));
         // The marks the battle leaves (craters at their impacts, ruts, footprints, the burning wreck): the ground is a
         // function of time from here on, for drawing, grounding, falls and debris alike.
-        terrain.Marks = GroundMarks.Build(terrain, timeline, squad?.Tracks ?? [], ClipLibrary.Get, vehicles);
+        terrain.Marks = GroundMarks.Build(terrain, timeline, squad?.Tracks ?? [], ClipLibrary.Get, vehicles, GroundMarks.Anchors(scene));
         Startup.Step($"ground marks ({terrain.Marks.Marks.Count(m => m.Kind == MarkKind.Crater)} craters, {terrain.Marks.Marks.Count} marks)", watch);
         if (squad is not null && soldiers.Count > 0)
         {

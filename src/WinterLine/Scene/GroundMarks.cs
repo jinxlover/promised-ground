@@ -96,11 +96,17 @@ public sealed class GroundMarks
 
     private readonly Terrain _terrain;
     private readonly GroundMark[] _craters;
+    private readonly Dictionary<GroundMark, (Vector2 At, float Radius)[]> _anchors = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Craters leave this much ground untouched round each anchor (a prop standing there), fading to their full
+    /// depth over the next metres: the prop stays on its ground instead of floating over a new hole.</summary>
+    public const float AnchorFade = 0.9f;
 
     /// <summary>Every mark, ordered by the time it is complete (ties keep their given order).</summary>
     public IReadOnlyList<GroundMark> Marks { get; }
 
-    public GroundMarks(Terrain terrain, IEnumerable<GroundMark> marks)
+    /// <param name="anchors">Where props stand (ground point, radius of their base): craters keep the ground under them.</param>
+    public GroundMarks(Terrain terrain, IEnumerable<GroundMark> marks, IEnumerable<(Vector2 At, float Radius)>? anchors = null)
     {
         _terrain = terrain;
         Marks = marks.Select((m, i) => (m, i)).OrderBy(p => p.m.Complete).ThenBy(p => p.i).Select(p => p.m).ToArray();
@@ -108,7 +114,16 @@ public sealed class GroundMarks
             if (!float.IsFinite(m.Time) || !float.IsFinite(m.Centre.X) || !float.IsFinite(m.Centre.Y))
                 throw new ArgumentException($"A ground mark needs a finite time and place (got {m.Kind} at {m.Time} s, {m.Centre}).");
         _craters = Marks.Where(m => m.Kind == MarkKind.Crater).ToArray();
+        var anchorList = anchors?.ToArray() ?? [];
+        foreach (var c in _craters)
+        {
+            var reach = HeightReach(c);
+            _anchors[c] = anchorList.Where(a => Vector2.Distance(a.At, c.Centre) < reach + a.Radius + AnchorFade).ToArray();
+        }
     }
+
+    /// <summary>How far a crater changes the height.</summary>
+    public static float HeightReach(GroundMark m) => m.Radius * (2.2f * m.Stretch + 0.3f * (m.Stretch - 1f));
 
     public static GroundMarks None(Terrain terrain) => new(terrain, []);
 
@@ -177,7 +192,17 @@ public sealed class GroundMarks
         var bowl = s < 1f ? -m.Depth * (1f - s * s) * (1f - s * s) : 0f;
         var rimT = (s - 1.05f) / 0.28f;
         var h = bowl + m.Rim * MathF.Exp(-rimT * rimT);
-        return h == 0f ? 0f : h * Fade(x, z);
+        return h == 0f ? 0f : h * Fade(x, z) * AnchorFactor(m, x, z);
+    }
+
+    private float AnchorFactor(GroundMark m, float x, float z)
+    {
+        if (!_anchors.TryGetValue(m, out var anchors) || anchors.Length == 0)
+            return 1f;
+        var f = 1f;
+        foreach (var (at, radius) in anchors)
+            f = MathF.Min(f, SmoothStep(radius, radius + AnchorFade, Vector2.Distance(new Vector2(x, z), at)));
+        return f;
     }
 
     /// <summary>1 where craters may change the ground; 0 at the trench lip and inside it (walls and floor stay as built)
@@ -377,7 +402,7 @@ public sealed class GroundMarks
 
     /// <summary>Every mark of the scene: the timeline's impacts and wrecks, the vehicles' ruts and the squad's prints.</summary>
     public static GroundMarks Build(Terrain terrain, Timeline timeline, IEnumerable<SoldierTrack> tracks, Func<string, AnimClip> clips,
-        IEnumerable<VehicleUnit> vehicles)
+        IEnumerable<VehicleUnit> vehicles, IEnumerable<(Vector2 At, float Radius)>? anchors = null)
     {
         var marks = new List<GroundMark>();
         foreach (var e in timeline.Events)
@@ -389,8 +414,14 @@ public sealed class GroundMarks
         Parallel.For(0, trackList.Count, i => prints[i] = Footprints(trackList[i], clips, timeline.LoopStart, timeline.LoopEnd).ToList());
         foreach (var p in prints)
             marks.AddRange(p);
-        return new GroundMarks(terrain, marks);
+        return new GroundMarks(terrain, marks, anchors);
     }
+
+    /// <summary>The scenery's props as anchors (trees, bushes, clumps, debris, poles, traps): radius of each base.</summary>
+    public static IEnumerable<(Vector2 At, float Radius)> Anchors(LookTestScene scene) =>
+        scene.Placements.Where(p => !p.Model.StartsWith("soldier_", StringComparison.Ordinal))
+            .Select(p => (new Vector2(p.Transform.Translation.X, p.Transform.Translation.Z),
+                p.Model.StartsWith("tree", StringComparison.Ordinal) ? 0.7f : p.Model == "tank" ? 3.5f : 0.45f));
 
     // ------------------------------------------------------------------------------------------------ helpers
 
@@ -539,7 +570,7 @@ public sealed class GroundCanvas
     }
 
     private (GroundRect Height, GroundRect Mask) Rects(GroundMark m) =>
-        (m.Kind == MarkKind.Crater ? _hg.Cover(m.Centre, m.Radius * (2.2f * m.Stretch + 0.3f * (m.Stretch - 1f))) : default,
+        (m.Kind == MarkKind.Crater ? _hg.Cover(m.Centre, GroundMarks.HeightReach(m)) : default,
          _mg.Cover(m.Centre, m.Reach));
 
     /// <summary>Adds a mark (weight <paramref name="w"/>) into the given grids, optionally clipped to a rectangle.</summary>

@@ -177,4 +177,51 @@ public class GroundMarksTests
         Assert.True(late > 0.5f && late > early + 0.3f, $"the snow melts outward over time ({early} -> {late})");
         Assert.True(burn.MaskAt(near.X, near.Z, kill.Time + 1f).Z > 0.8f, "scorched under the wreck");
     }
+
+    [Fact]
+    public void Shader_grids_match_the_marks_grids()
+    {
+        var glsl = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "shaders", "ground_marks.glsl"));
+        string F(float v) => v.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
+        var h = GroundMarks.HeightGrid;
+        var m = GroundMarks.MaskGrid;
+        Assert.Contains($"MARKS_ORIGIN = vec2({F(h.OriginX)}, {F(h.OriginZ)})", glsl);
+        Assert.Contains($"MARKS_HEIGHT_STEP = {F(h.Step)};", glsl);
+        Assert.Contains($"MARKS_HEIGHT_SIZE = ivec2({h.Width}, {h.Height})", glsl);
+        Assert.Contains($"MARKS_MASK_STEP = {F(m.Step)};", glsl);
+        Assert.Contains($"MARKS_MASK_SIZE = vec2({m.Width}.0, {m.Height}.0)", glsl);
+        Assert.Equal(m.OriginX, h.OriginX);
+        Assert.Equal(m.OriginZ, h.OriginZ);
+        Assert.Equal(TerrainMesh.TileSize / TerrainMesh.PatchCells, h.Step); // one texel per terrain vertex
+    }
+
+    [Fact]
+    public void Look_test_craters_dig_under_no_prop_and_no_fallen_soldier()
+    {
+        // Props stand on the ground of t = 0 (stage 1; craters keep the ground under them) and fallen bodies are baked
+        // against the ground of their fall's time: a crater dug later must not reach under either, or they would float.
+        var terrain = LookTest.CreateTerrain();
+        var scene = LookTestScene.Build(terrain, LookTest.Seed);
+        var squad = Squad.LookTest(terrain, scene);
+        var timeline = Timeline.Default();
+        terrain.Marks = new GroundMarks(terrain, timeline.Events.SelectMany(e => GroundMarks.FromEvent(e, timeline.LoopEnd)),
+            GroundMarks.Anchors(scene));
+        Assert.Contains(terrain.Marks.Marks, m => m.Kind == MarkKind.Crater);
+        float MaxChange(Vector3 at, float radius, float from) => Enumerable.Range(0, 9).SelectMany(i => Enumerable.Range(0, 9).Select(j =>
+        {
+            var x = at.X + (i - 4) / 4f * radius;
+            var z = at.Z + (j - 4) / 4f * radius;
+            return MathF.Abs(terrain.HeightAt(x, z, timeline.LoopEnd - 0.01f) - terrain.HeightAt(x, z, from));
+        })).Max();
+        var floating = scene.Placements.Where(p => !p.Model.StartsWith("soldier_", StringComparison.Ordinal) && p.Model != "tank")
+            .Select(p => (p, Change: MaxChange(p.Transform.Translation, 0.3f, -3f))).Where(x => x.Change >= 0.02f)
+            .Select(x => $"{x.p.Model} at {x.p.Transform.Translation} ({x.Change:F2} m)").ToList();
+        Assert.True(floating.Count == 0, "props that would float or sink in a later crater: " + string.Join("; ", floating));
+        foreach (var t in squad.Tracks.Where(t => t.Fall is not null))
+        {
+            var at = WinterLine.Anim.Locomotion.At(t, t.Fall!.Time, terrain).Position;
+            var change = MaxChange(at, 2.5f, t.Fall.Time);
+            Assert.True(change < 0.02f, $"soldier {t.Id} falls at {at}; a crater dug later changes the ground under him by {change:F2} m");
+        }
+    }
 }
