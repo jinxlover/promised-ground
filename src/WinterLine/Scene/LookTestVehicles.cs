@@ -37,8 +37,8 @@ public static class LookTestVehicles
     public static readonly float[] Bursts = [0.9f, 4.6f, 9.2f];
     public const float RoundGap = 0.22f;
     /// <summary>Where the carrier waits (ground centre), which way it faces, and when it moves off.</summary>
-    public static readonly Vector2 CarrierAt = new(-24.5f, 6.5f);
-    public static readonly Vector2 CarrierHeading = Vector2.Normalize(new Vector2(1f, -0.12f));
+    public static readonly Vector2 CarrierAt = new(-21f, 8.5f);
+    public static readonly Vector2 CarrierHeading = Vector2.Normalize(new Vector2(1f, -0.45f));
     public const float CarrierGo = 6.5f, CarrierSpeed = 2.6f;
 
     /// <summary>Times of the three deaths at the carrier.</summary>
@@ -83,8 +83,8 @@ public static class LookTestVehicles
     {
         var h = CarrierHeading;
         var right = new Vector2(-h.Y, h.X);
-        // Moves off after the rushes, bearing a little right toward the trench.
-        Vector2[] path = [CarrierAt, CarrierAt + h * 6f, CarrierAt + h * 10f + right * 0.8f, CarrierAt + h * 13f + right * 2.4f];
+        // Moves off after the rushes, bearing a little left, round the hero shell's crater.
+        Vector2[] path = [CarrierAt, CarrierAt + h * 5.5f, CarrierAt + h * 8.5f - right * 0.5f, CarrierAt + h * 11f - right * 1.6f];
         return new TankScript(spec, [new TankMove(CarrierGo, path, CarrierSpeed, 0.8f)], [new TankAim(-2f, 0.25f, 0.05f), new TankAim(CarrierGo + 1f, -0.2f, 0.02f)]);
     }
 

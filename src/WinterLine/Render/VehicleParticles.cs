@@ -14,7 +14,7 @@ public sealed class VehicleParticles(VehicleUnit unit, Func<float, float, float>
 {
     public const float ExhaustEvery = 0.07f, ExhaustLife = 2.4f, SprayEvery = 0.035f, SprayLife = 1.1f, SmokeLife = 2.2f;
     private static readonly Vector3 Wind = new(0.35f, 0f, 0.15f);
-    private readonly Dictionary<float, Vector3> _muzzles = [];
+    private readonly Dictionary<float, (Vector3 Muzzle, Vector3 Barrel)> _muzzles = [];
     private readonly Vector3[] _sprayPoints = SprayPoints(unit.Rig.Spec);
 
     /// <summary>Where snow leaves the running gear (model frame): behind each track, or behind each rear wheel.</summary>
@@ -98,14 +98,14 @@ public sealed class VehicleParticles(VehicleUnit unit, Func<float, float, float>
             var age = time - shot;
             if (age < 0f || age > SmokeLife)
                 continue;
-            if (!_muzzles.TryGetValue(shot, out var muzzle))
+            if (!_muzzles.TryGetValue(shot, out var gun))
             {
-                var state = TankDrive.At(script, shot, height);
-                _muzzles[shot] = muzzle = unit.Rig.MuzzleWorld(state);
+                // Where the muzzle was and which way the barrel pointed when the round left (once per round).
+                var gunWorld = unit.Rig.JointWorld(TankDrive.At(script, shot, height), spec.Gun);
+                _muzzles[shot] = gun = (Vector3.Transform(spec.Muzzle, gunWorld),
+                    Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, gunWorld)));
             }
-            var stateDir = TankDrive.At(script, shot, height);
-            var gunWorld = unit.Rig.JointWorld(stateDir, spec.Gun);
-            var barrel = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, gunWorld));
+            var (muzzle, barrel) = gun;
             var k = (int)(shot * 1000f);
             if (age < 0.07f)
                 AddFlash(into, muzzle + barrel * 0.25f, barrel, age);

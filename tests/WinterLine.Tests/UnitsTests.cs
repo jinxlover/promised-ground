@@ -318,7 +318,9 @@ public class UnitsTests
             Assert.Contains(part, byName.Keys);
         int[] Children(string name) => nodes[byName[name]].TryGetProperty("children"u8, out var c) ? c.EnumerateArray().Select(e => e.GetInt32()).ToArray() : [];
         Assert.Contains(byName["Gun"], Children("Turret"));
-        Assert.All(new[] { "Hull", "Turret", "TrackL", "TrackR" }, p => Assert.Contains(byName[p], Children("LOD0")));
+        // Task 5: the turret rides on the hull (it rocks with it); tracks and wheels hang from LOD0 (they stay on the ground).
+        Assert.Contains(byName["Turret"], Children("Hull"));
+        Assert.All(new[] { "Hull", "TrackL", "TrackR", "Wheel_L1", "Wheel_R1" }, p => Assert.Contains(byName[p], Children("LOD0")));
         var model = GlbLoader.Load(ModelPath("tank"));
         Assert.InRange(model.Lods[0].TriangleCount, 20000, 80000);
         Assert.InRange(model.BoundsMax.X - model.BoundsMin.X, 6.2f, 9.5f);   // hull plus gun overhang
