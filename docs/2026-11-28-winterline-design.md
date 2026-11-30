@@ -302,3 +302,35 @@ Requirement for every vehicle and building from now on. Methods below are the ag
 project done btw, thats a final video clip to \"prove\" just do the work to get us tehre by that time."
 **The project is not done until the user accepts this clip**, whichever stage it is then in. "Looking correct" is
 judged by the user. It must be captured from the running game, not made in Blender or edited together.
+
+## Hit rate, accuracy and damage (approved by the user, 2026-11-30: "sure")
+Stage 3. Question: "what solution for calculatin soldier hit rate/accuracy and damage will we go with to provide
+the most accurate simulation for this?" Approved proposal:
+- **Every projectile is simulated**; no fixed hit percentage. The shooter aims at what they perceive (range and lead
+  errors). Dispersion comes from weapon plus soldier state: stance, support, skill, movement, fatigue, cold, injury,
+  suppression, aiming time, visibility; recoil in automatic fire.
+- **Flight:** travel time, drop, drag, wind; traced against ground, walls, vehicles and bodies. Material, angle and
+  speed decide stop, pass-through with less energy, or ricochet. Cover is its real shape and material. Near misses
+  suppress and reveal the fire's direction.
+- **Damage:** hit zones follow the animated skeleton; armour covers only its real areas against its rated threats;
+  wounds from location, energy and seeded chance become states (bleeding, aim penalty, limp, unconscious, dead), not
+  hit points. Bandages and medics treat some. Incapacitated or dead: ragdoll.
+- **Explosions:** blast pressure and fragments separately; cover, distance, posture and munition (the same table as
+  the effects) matter; fire, collapse and being thrown injure separately.
+- **Honesty and checks:** public sources with uncertainty marked in editable data files; range accuracy is not
+  combat accuracy; thousands of automated trials for dispersion, flight, penetration and outcomes; seeded and
+  repeatable; debug view of paths, impacts and wounds. No tissue-level simulation. Realism settings stay separate
+  from game-balance settings. Behaviour, stress and injury are the hardest parts to validate.
+
+## Tracers (user, 2026-11-30: "make sure the proper number of tracer rounds exist in combat not overly but not none")
+- A tracer is a real round in the weapon's **ammunition loading pattern**, not a random effect: each weapon's data
+  says which rounds in a belt or magazine are tracers, so the number seen follows from who fires what.
+- Research real loadings per weapon type before setting them. Starting points to verify: belt-fed machine guns
+  commonly mix about one tracer in every five rounds; riflemen mostly load few or none, apart from uses such as
+  marking targets for others or signalling a nearly empty magazine; autocannon rounds follow their own types. Allow
+  faction differences.
+- Look: only tracer rounds streak; they fly the simulated path (drop, ricochets), light up after leaving the muzzle,
+  burn out with range, differ in colour by ammunition type, and are fainter in bright daylight over snow than at
+  dusk. Other rounds show only flash, impact and sound.
+- Tracers reveal the shooter's position to the enemy (threat direction).
+- Checks: count tracers against rounds fired per weapon in a test battle; the user judges the look.

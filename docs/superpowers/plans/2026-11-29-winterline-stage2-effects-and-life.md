@@ -346,3 +346,7 @@ them in game myself"
   the cook-off never clip or jump in level.
 - Measure, do not guess: loudness and peak of each captured clip (ffmpeg `ebur128`) go in the report, including the
   loudest second (155 mm hit, cook-off secondary).
+
+## Change from the user, 2026-11-30: tracer amounts (Task 8)
+Follow the design's "Tracers" section for the scripted scene: per-weapon loading patterns (researched, sources in the
+report), only tracer rounds streak, neither overdone nor absent. Report rounds fired and tracers shown per weapon.
