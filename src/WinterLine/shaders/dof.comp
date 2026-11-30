@@ -11,6 +11,8 @@ layout(set = 1, binding = 0) uniform sampler2D colourIn;
 // max(scene depth, explosion volume depth) per pixel (dof_depth.comp), so smoke is focused like a surface.
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D colourOut;
+// This frame's velocity target (x = 30000 where nothing moving covers the pixel).
+layout(set = 1, binding = 3) uniform sampler2D velocityNow;
 
 layout(push_constant) uniform Push
 {
@@ -34,6 +36,17 @@ void main()
     vec3 centre = textureLod(colourIn, uv, 0.0).rgb;
     float centreDepth = texelFetch(sceneDepth, px, 0).r;
     float coc = blurAt(centreDepth);
+    // Next to something moving, this pixel's own blur is the smallest in its 3x3: depth is one jittered sample per
+    // pixel (not anti-aliased), so a moving soldier's anti-aliased edge would otherwise split into sharp and blurred
+    // pixels along a stair-stepped line that crawls as he moves. Still scenery keeps the stage 1 depth of field.
+    bool nearMoving = false;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
+        nearMoving = nearMoving || texelFetch(velocityNow, clamp(px + ivec2(x, y), ivec2(0), ivec2(frame.screen.xy) - 1), 0).x < 30000.0;
+    if (nearMoving)
+        for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+            coc = min(coc, blurAt(texelFetch(sceneDepth, clamp(px + ivec2(x, y), ivec2(0), ivec2(frame.screen.xy) - 1), 0).r));
     if (coc < 0.5)
     {
         imageStore(colourOut, px, vec4(centre, 1.0));

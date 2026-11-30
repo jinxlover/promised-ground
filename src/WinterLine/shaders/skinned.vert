@@ -1,6 +1,6 @@
 #version 450
 
-// Skinned meshes (SkinnedMeshPass colour pass): the soldiers, shaded by mesh.frag like every other mesh.
+// Skinned meshes (SkinnedMeshPass colour pass): the soldiers, shaded by skinned.frag (mesh_surface.glsl, as every mesh).
 #define SKIN_SET 2
 #define MESH_SKINNED 1
 #include "mesh_common.glsl"

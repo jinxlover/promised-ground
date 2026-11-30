@@ -124,6 +124,11 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
     public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
     public CascadeSet? LastCascades { get; private set; }
+    /// <summary>The last frame's velocity target (SceneTargets.Velocity index) and its jittered and unjittered
+    /// view-projection (velocity checks).</summary>
+    public int LastVelocitySlot { get; private set; }
+    public Matrix4x4 LastViewProj { get; private set; }
+    public Matrix4x4 LastJitteredViewProj { get; private set; }
     /// <summary>Whether the last frame kept the still casters' shadow cascades (moving casters drawn on top).</summary>
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
@@ -236,6 +241,9 @@ public sealed class FrameRenderer : IDisposable
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
         var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width);
+        LastVelocitySlot = _post.NextSlot;
+        LastViewProj = viewProj;
+        LastJitteredViewProj = jittered;
         Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 

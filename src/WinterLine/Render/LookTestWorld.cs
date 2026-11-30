@@ -60,6 +60,8 @@ public sealed class LookTestAssets
             soldier = GlbLoader.Load(Path.Combine(modelFolder, "soldier_skinned.glb"));
             if (soldier.Skeleton is null)
                 throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
+            foreach (var part in soldier.Lods[0].Parts)
+                MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
             squad = AnimatedSquad.LookTest(terrain, scene);
             foreach (var name in squad.Select(s => s.Clip).Distinct())
             {
@@ -146,6 +148,11 @@ public sealed class LookTestWorld : IDisposable
     /// <summary>Scene seconds of one volume instance's life.</summary>
     public float LifeOf(VolumeInstance instance) => Volumes.AssetFor(instance).Life;
 
+    /// <summary>Checks only: added to every soldier's last-frame model matrix translation (a known 1 m move).</summary>
+    public Vector3 TestPreviousOffset { get; set; }
+    /// <summary>Every soldier's model matrix in the last frame drawn (checks).</summary>
+    public IReadOnlyList<SkinnedInstance> LastSoldiers => _instances;
+
     private readonly Model? _soldier;
     private readonly Dictionary<string, AnimClip> _clips = [];
     private readonly IReadOnlyList<AnimatedSoldier> _squad = [];
@@ -182,7 +189,9 @@ public sealed class LookTestWorld : IDisposable
             Pose.SkinMatrices(skeleton, _poses[2 * k], _palette.AsSpan(2 * k * joints, joints));
             Pose.SkinMatrices(skeleton, _poses[2 * k + 1], _palette.AsSpan((2 * k + 1) * joints, joints));
             var variation = (k * 0.618034f) % 1f;
-            _instances[k] = new SkinnedInstance(now.Model, before.Model, 2 * k, 2 * k + 1, new Vector4(variation, 0f, 1f, 0f));
+            var previousModel = before.Model;
+            previousModel.Translation += TestPreviousOffset;
+            _instances[k] = new SkinnedInstance(now.Model, previousModel, 2 * k, 2 * k + 1, new Vector4(variation, 0f, 1f, 0f));
         }
         Skinned.Draw(_soldier, _instances, _palette);
     }

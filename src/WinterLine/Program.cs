@@ -9,7 +9,8 @@ const string Usage =
     "usage: WinterLine                                           (opens the window: see README.md for the controls)\n" +
     "       WinterLine [--quality normal|high|low]                (window at that quality)\n" +
     "       WinterLine --bench [--frames N] [--quality NAME]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
-    "       WinterLine --smoke-test                               (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
+    "       WinterLine --velocity-check                           (offscreen: GPU velocity of the animated squad vs its CPU definition; exit 0 = ok)\n" +
+    "       WinterLine --smoke-test                              (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
     "       WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
     "                  [--pan METRES [--seconds S] [--fps N] [--pan-yaw DEG] [--pan-zoom FACTOR]]  (pan: out_0000.png... while the camera moves)\n" +
     "                  [--realtime SECONDS [--fps N]]           (out_0000.png... as a player sees it: real-time TAA, time moving, camera still)\n" +
@@ -18,7 +19,7 @@ const string Usage =
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
     "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
-    "                  [--velocity on|off]                      (off: TAA ignores motion vectors, as in stage 1; to compare)\n" +
+    "                  [--velocity on|off|debug]                      (off: TAA ignores motion vectors, as in stage 1; debug: colour what TAA did)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
@@ -59,6 +60,7 @@ try
     return live!.Mode switch
     {
         LiveMode.Bench => Bench.Run(live, quality),
+        LiveMode.VelocityCheck => VelocityCheck.Run(quality),
         _ => WindowApp.Run(live, quality),
     };
 }
@@ -123,7 +125,7 @@ namespace WinterLine
                 // Explosion inspection views judge the effect itself, so depth of field is off there.
                 if (OrbitCamera.IsVolumeInspection(capture.View))
                     post = post with { DofPixels = 0f };
-                post = post with { TaaVelocity = capture.Velocity };
+                post = post with { TaaVelocity = capture.Velocity != "off", TaaDebug = capture.Velocity == "debug" };
                 var volumeTime = capture.TimeSeconds; // the time of the last frame drawn (for the summary line)
                 // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
                 renderer.ResetHistory();
@@ -151,14 +153,16 @@ namespace WinterLine
                     var stem = Stem(capture.OutPath);
                     renderer.ResetHistory();
                     for (var i = 0; i < FrameRenderer.TaaJitterPhases; i++) // settle TAA before the first saved frame
-                        world.Render(camera, capture.TimeSeconds, i, post);
+                        world.Render(camera, capture.TimeSeconds, i, post with { TaaDebug = false });
                     for (var f = 0; f < frames; f++)
                     {
                         camera.Focus = start + right * (capture.PanMetres * f / frames);
                         camera.YawDeg = startYaw + capture.PanYawDeg * f / frames;
                         camera.ViewWidthMetres = startWidth * MathF.Pow(capture.PanZoom, f / (float)frames);
                         // Last frame's time for the soldiers' velocity: the frame before (the settling frames hold still).
-                        world.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post,
+                        // The TAA debug view colours only the last frame (it would otherwise feed its colours back as history).
+                        var framePost = post.TaaDebug && f < frames - 1 ? post with { TaaDebug = false } : post;
+                        world.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, framePost,
                             previousTime: capture.TimeSeconds + Math.Max(f - 1, 0) / (float)capture.Fps);
                         PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
                             renderer.Output.ReadRgba8());
@@ -247,9 +251,9 @@ namespace WinterLine
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
-        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, bool Velocity = true);
+        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on");
 
-    public enum LiveMode { Window, SmokeTest, Bench }
+    public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
     /// <summary>The window, the hidden-window smoke test or the benchmark. <see cref="Width"/> x <see cref="Height"/>
     /// is the render size (the window scales it to fit).</summary>
@@ -299,12 +303,8 @@ namespace WinterLine
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
-                    case "--velocity": options = options with { Velocity = value switch
-                    {
-                        "on" => true,
-                        "off" => false,
-                        _ => throw new ArgumentException($"--velocity must be on or off, not '{value}'."),
-                    } }; break;
+                    case "--velocity": options = options with { Velocity = value is "on" or "off" or "debug"
+                        ? value : throw new ArgumentException($"--velocity must be on, off or debug, not '{value}'.") }; break;
                     case "--realtime": options = options with { Realtime = true, Seconds = Positive(flag, value) }; break;
                     case "--pan-yaw": options = options with { PanYawDeg = Seconds(flag, value) }; break;
                     case "--pan-zoom": options = options with { PanZoom = Positive(flag, value) }; break;
@@ -357,6 +357,7 @@ namespace WinterLine
                 {
                     case "--bench": options = options with { Mode = LiveMode.Bench }; modes++; continue;
                     case "--smoke-test": options = options with { Mode = LiveMode.SmokeTest }; modes++; continue;
+                    case "--velocity-check": options = options with { Mode = LiveMode.VelocityCheck }; modes++; continue;
                 }
                 if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"{flag} needs a value.");
@@ -371,7 +372,7 @@ namespace WinterLine
                 };
             }
             if (modes > 1)
-                throw new ArgumentException("Use --bench or --smoke-test, not both.");
+                throw new ArgumentException("Use one of --bench, --smoke-test and --velocity-check.");
             if (options.Frames != 300 && options.Mode != LiveMode.Bench)
                 throw new ArgumentException("--frames only works with --bench.");
             return options;

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Brutal;
 using Brutal.Numerics;
 using Brutal.VulkanApi;
@@ -48,14 +49,15 @@ public sealed unsafe class SceneTargets : IDisposable
             VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.StorageBit
             | VkImageUsageFlags.TransferSrcBit);
         (Depth, _depthAllocation) = CreateImage(DepthFormat,
-            VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.SampledBit);
+            VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferSrcBit);
         ColorView = CreateView(Color, ColorFormat, ColorRange);
         DepthView = CreateView(Depth, DepthFormat, DepthRange);
         VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32G32B32A32SFloat,
             VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
         for (var i = 0; i < 2; i++)
             Velocity[i] = new GpuImage(gpu, width, height, VelocityFormat,
-                VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+                VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit
+                | VkImageUsageFlags.TransferSrcBit);
         // Both start as "nothing moved" in their read layout, so the first frame's TAA can read last frame's target.
         gpu.SubmitAndWait(commands =>
         {
@@ -353,6 +355,74 @@ public sealed unsafe class SceneTargets : IDisposable
                 SubresourceRange = range,
             },
         ]);
+
+    /// <summary>Velocity target <paramref name="slot"/> after a frame (checks): x, y in pixels per texel, row by row.</summary>
+    public Vector2[] ReadVelocity(int slot)
+    {
+        var v = Velocity[slot];
+        var bytes = Read(v.Image, VelocityReadLayout, VkImageAspectFlags.ColorBit, 4);
+        var result = new Vector2[Width * Height];
+        for (var i = 0; i < result.Length; i++)
+            result[i] = new Vector2((float)BitConverter.ToHalf(bytes, i * 4), (float)BitConverter.ToHalf(bytes, i * 4 + 2));
+        return result;
+    }
+
+    /// <summary>The depth buffer after a frame (checks): reversed Z per texel, row by row.</summary>
+    public float[] ReadDepth()
+    {
+        var bytes = Read(Depth, DepthReadLayout, VkImageAspectFlags.DepthBit, 4);
+        var result = new float[Width * Height];
+        Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
+        return result;
+    }
+
+    /// <summary>Copies a whole image (in <paramref name="layout"/>, last used by shaders or depth tests) to the CPU and
+    /// leaves it in that layout. Between frames only.</summary>
+    private byte[] Read(VkImage image, VkImageLayout layout, VkImageAspectFlags aspect, int bytesPerTexel)
+    {
+        var size = (ByteSize)(Width * Height * bytesPerTexel);
+        var result = _gpu.Allocator.CreateBuffer(
+            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferDstBit },
+            new VmaAllocationCreateInfo
+            {
+                Usage = VmaMemoryUsage.Auto,
+                Flags = VmaAllocationCreateFlags.HostAccessRandomBit | VmaAllocationCreateFlags.MappedBit,
+            },
+            out var buffer, out var allocation, out var info);
+        if (result != VkResult.Success)
+            throw new InvalidOperationException($"Could not create the readback buffer: {result}");
+        var range = Subresources.Single(aspect);
+        var all = VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit
+            | VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit;
+        try
+        {
+            _gpu.SubmitAndWait(commands =>
+            {
+                Barrier(commands, image, range, layout, VkImageLayout.TransferSrcOptimal, all, VkPipelineStageFlags.TransferBit,
+                    VkAccessFlags.None, VkAccessFlags.TransferReadBit);
+                commands.CopyImageToBuffer(image, VkImageLayout.TransferSrcOptimal, buffer,
+                [
+                    new VkBufferImageCopy
+                    {
+                        ImageSubresource = range.ToLayers(),
+                        ImageExtent = new VkExtent3D { Width = Width, Height = Height, Depth = 1 },
+                    },
+                ]);
+                Barrier(commands, image, range, VkImageLayout.TransferSrcOptimal, layout, VkPipelineStageFlags.TransferBit, all,
+                    VkAccessFlags.None, VkAccessFlags.ShaderReadBit);
+                commands.PipelineBarrier(VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.HostBit, VkDependencyFlags.None,
+                    [new VkMemoryBarrier { SrcAccessMask = VkAccessFlags.TransferWriteBit, DstAccessMask = VkAccessFlags.HostReadBit }], [], []);
+            });
+            _gpu.Allocator.InvalidateAllocation(allocation, ByteSize.Zero, size);
+            var bytes = new byte[Width * Height * bytesPerTexel];
+            new ReadOnlySpan<byte>((void*)info.PMappedData, bytes.Length).CopyTo(bytes);
+            return bytes;
+        }
+        finally
+        {
+            _gpu.Allocator.DestroyBuffer(buffer, allocation);
+        }
+    }
 
     public void Dispose()
     {

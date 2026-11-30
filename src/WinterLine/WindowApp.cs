@@ -86,6 +86,7 @@ public static class WindowApp
             if (!smoke)
                 window.Visible = true;
             var frameIndex = 0;
+            float? lastDrawnTime = null; // scene time of the last frame actually drawn (the soldiers' previous pose)
             var clockWatch = Stopwatch.StartNew();
             var last = clockWatch.Elapsed.TotalSeconds;
             var titleWatch = Stopwatch.StartNew();
@@ -160,7 +161,6 @@ public static class WindowApp
                         input.Wheel, focused ? cursor : null, new Vector2(window.Size.X, window.Size.Y));
                 input.Wheel = 0f;
                 CameraInput.Apply(camera, controls, dt);
-                var timeBefore = clock.Time;
                 clock.Advance(dt);
 
                 if (!swapchain.TryAcquire(out var imageIndex, out var suboptimal))
@@ -170,8 +170,9 @@ public static class WindowApp
                 }
                 var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
                 world.Particles.SnowTime = clock.Unwrapped;
-                // The soldiers' last-frame pose comes from last frame's scene time (none across a loop wrap or replay).
-                float? previousTime = clock.Time >= timeBefore ? timeBefore : null;
+                // The soldiers' last-frame pose comes from the last drawn frame's scene time (none across a loop wrap).
+                float? previousTime = lastDrawnTime is { } drawn && clock.Time >= drawn ? drawn : null;
+                lastDrawnTime = clock.Time;
                 world.Render(camera, clock.Time, frameIndex++, post,
                     commands => swapchain.RecordBlit(commands, imageIndex, world.Renderer.Output), swapchain.SyncFor(imageIndex), previousTime);
                 if (!swapchain.Present(imageIndex) || suboptimal)

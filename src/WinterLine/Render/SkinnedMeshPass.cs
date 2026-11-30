@@ -19,7 +19,7 @@ namespace WinterLine.Render;
 public readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevModel, int PoseIndex, int PrevPoseIndex, Vector4 Params);
 
 /// <summary>
-/// GPU-skinned meshes (the soldiers): an opaque pass (shaded by mesh.frag with the scenery's materials, shared with
+/// GPU-skinned meshes (the soldiers): an opaque pass (shaded by skinned.frag, i.e. mesh_surface.glsl with the scenery's materials, shared with
 /// <see cref="MeshPass"/>), a sun shadow caster whose <see cref="ShadowVersion"/> changes with every new set of poses,
 /// and a moving pass whose camera prepass also writes the velocity target. Instances and the bone palette are given
 /// each frame on the CPU before rendering (host-visible buffers: one frame in flight, so the GPU has finished with
@@ -223,6 +223,9 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
             entry = Upload(model, joints);
             _entries[model] = entry;
         }
+        // Same instances and poses as before (a paused scene, a repeated still): the kept shadow cascades stay valid.
+        if (instances.SequenceEqual(entry.Instances) && bonePalette.SequenceEqual(entry.Palette))
+            return;
         entry.Instances = instances.ToArray();
         entry.Palette = bonePalette.ToArray();
         ShadowVersion++;

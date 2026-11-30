@@ -418,6 +418,8 @@ public static class GlbLoader
         var weightData = AccessorBytes(gltf, bin, path, weightsIndex, out var wa, out var weightStride, out _);
         if (ComponentCount(wa) != 4 || wa.Count != count)
             throw new AssetException(path, $"mesh {meshIndex}: WEIGHTS_0 must hold four weights for each of its {count} vertices");
+        if (wa.ComponentType != Brutal.GltfApi.Accessor.ComponentTypeEnum.Float && !wa.Normalized)
+            throw new AssetException(path, $"mesh {meshIndex}: integer WEIGHTS_0 must be normalized (glTF requires it)");
 
         var result = new SkinVertex[count];
         Span<int> j = stackalloc int[4];

@@ -17,6 +17,8 @@ public sealed record PostSettings
     public float TaaClipGamma { get; init; } = 1.25f;
     /// <summary>Reproject moving things by the velocity target (off: by depth and camera only, as in stage 1; for comparisons).</summary>
     public bool TaaVelocity { get; init; } = true;
+    /// <summary>TAA debug view: colours each pixel by what happened to its history (taa.comp, end of main).</summary>
+    public bool TaaDebug { get; init; }
     /// <summary>Focus distance in metres along the view axis (the orbit camera's focus).</summary>
     public float FocusDistance { get; init; } = 100f;
     /// <summary>Blur in output pixels per unit of relative depth from the focus; 0 = depth of field off.</summary>
@@ -96,11 +98,11 @@ public sealed unsafe class PostPass : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler), // velocity, this frame
             new Binding(VkDescriptorType.CombinedImageSampler), // velocity, last frame
         ], 2);
-        // Depth of field: set i reads history[i] and the combined depth.
+        // Depth of field: set i reads history[i], the combined depth and this frame's velocity target.
         _dofSets = new DescriptorSets(gpu,
         [
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
-            new Binding(VkDescriptorType.StorageImage),
+            new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.CombinedImageSampler),
         ], 2);
         // max(scene depth, volume depth) once per pixel for the depth of field (dof_depth.comp).
         _dofDepthSets = new DescriptorSets(gpu,
@@ -124,6 +126,7 @@ public sealed unsafe class PostPass : IDisposable
             _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
             _dofSets.WriteSampled(i, 1, _dofDepth.View, _nearest, general);
             _dofSets.WriteStorage(i, 2, _dof.View);
+            _dofSets.WriteSampled(i, 3, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
         }
 
         // Bloom: sets 0..2 = first downsample from history[0], history[1], dof; then one per further step.
@@ -205,7 +208,7 @@ public sealed unsafe class PostPass : IDisposable
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _computeLayout, 0, [_frame.Set, _taaSets[cur]], []);
         commands.PushConstants(_computeLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
             new Push1 { Params = new Vector4(settings.TaaReset ? 1f : settings.TaaBlend, settings.TaaReset ? 1f : 0f, settings.TaaClipGamma,
-                settings.TaaVelocity ? 0f : 1f) });
+                settings.TaaDebug ? 2f : settings.TaaVelocity ? 0f : 1f) });
         commands.Dispatch(gx, gy, 1);
         Sync.ComputeToRead(commands);
 
