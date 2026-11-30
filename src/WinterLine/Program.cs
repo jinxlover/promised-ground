@@ -19,6 +19,7 @@ const string Usage =
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
     "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
+    "                  [--squad look|review]                    (review: the clips task 2b changed: dive, crouch_walk, prone_crawl, kneel_fire, throw_grenade)\n" +
     "                  [--velocity on|off|debug]                      (off: TAA ignores motion vectors, as in stage 1; debug: colour what TAA did)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
@@ -107,7 +108,7 @@ namespace WinterLine
         public static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
-            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated);
+            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Squad == "review");
             camera.Ground = assets.Terrain.Height;
             var aspect = capture.Width / (float)capture.Height;
 
@@ -251,7 +252,8 @@ namespace WinterLine
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
-        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on");
+        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on",
+        string Squad = "look");
 
     public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
@@ -321,6 +323,8 @@ namespace WinterLine
                         "off" => false,
                         _ => throw new ArgumentException($"--animated must be on or off, not '{value}'."),
                     } }; break;
+                    case "--squad": options = options with { Squad = value is "look" or "review"
+                        ? value : throw new ArgumentException($"--squad must be look or review, not '{value}'.") }; break;
                     case "--particles": options = options with { Particles = value switch
                     {
                         "on" => true,

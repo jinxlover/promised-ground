@@ -27,7 +27,7 @@ public sealed class LookTestAssets
 
     /// <param name="benchBlasts">Above 0: that many hero-sized blasts at once instead of the look-test set.</param>
     /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly).</param>
-    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true)
+    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, bool reviewSquad = false)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
@@ -62,7 +62,7 @@ public sealed class LookTestAssets
                 throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
             foreach (var part in soldier.Lods[0].Parts)
                 MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
-            squad = AnimatedSquad.LookTest(terrain, scene);
+            squad = AnimatedSquad.LookTest(terrain, scene, reviewSquad);
             foreach (var name in squad.Select(s => s.Clip).Distinct())
             {
                 var path = Path.Combine(AssetFolder.Find(), "anim", name + ".wlanim");

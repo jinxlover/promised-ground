@@ -145,17 +145,19 @@ public class VelocityTests
         Assert.Equal(now.Model, previous.Model);
     }
 
-    [Fact]
-    public void The_look_test_squad_stands_on_open_flat_ground_clear_of_trenches_and_craters()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_look_test_squad_stands_on_open_flat_ground_clear_of_trenches_and_craters(bool review)
     {
         var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
-        var squad = AnimatedSquad.LookTest(terrain, scene);
+        var squad = AnimatedSquad.LookTest(terrain, scene, review);
         Assert.InRange(squad.Count, 4, 8);
-        Assert.Contains(squad, s => s.Clip == "run");
-        Assert.Contains(squad, s => s.Clip == "crouch_walk");
-        Assert.Contains(squad, s => s.Clip == "kneel_fire");
-        Assert.Contains(squad, s => s.Clip == "prone_aim");
+        foreach (var name in review
+            ? new[] { "dive", "crouch_walk", "prone_crawl", "kneel_fire", "throw_grenade" }
+            : new[] { "run", "crouch_walk", "kneel_fire", "prone_aim" })
+            Assert.Contains(squad, s => s.Clip == name);
         foreach (var s in squad)
         {
             var clip = Clip(s.Clip);

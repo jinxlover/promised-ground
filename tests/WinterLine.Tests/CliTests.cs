@@ -21,6 +21,14 @@ public class CliTests
     }
 
     [Fact]
+    public void Squad_option_picks_the_review_clips_and_rejects_other_names()
+    {
+        Assert.Equal("look", Cli.ParseCapture(["--capture", "a.png"])!.Squad);
+        Assert.Equal("review", Cli.ParseCapture(["--capture", "a.png", "--squad", "review"])!.Squad);
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--squad", "all"]));
+    }
+
+    [Fact]
     public void Pan_sequence_options_are_read()
     {
         var o = Cli.ParseCapture(["--capture", "pan.png", "--pan", "10.9375", "--seconds", "5", "--fps", "30"])!;

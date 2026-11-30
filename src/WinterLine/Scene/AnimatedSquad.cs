@@ -83,6 +83,17 @@ public static class AnimatedSquad
         ("idle_ready", new(-13f, 23.5f), 0.2f, 0, 0.5f, 0f),
     ];
 
+    /// <summary>The review squad (<c>--squad review</c>): the clips task 2b changed, on the same lanes, so the
+    /// "soldiers" view shows each one up close.</summary>
+    private static readonly (string Clip, Vector2 Start, float Yaw, int Cycles, float Phase, float Reach)[] ReviewPlan =
+    [
+        ("dive", new(-24f, 22.5f), 0f, 0, 0f, 4.2f),
+        ("crouch_walk", new(-23f, 25f), 0.05f, 4, 0.7f, 5f),
+        ("prone_crawl", new(-22f, 27.5f), -0.05f, 3, 1.1f, 2.6f),
+        ("kneel_fire", new(-16f, 25.5f), 0.1f, 0, 0.3f, 0f),
+        ("throw_grenade", new(-15.5f, 28f), -0.1f, 0, 0f, 0f),
+    ];
+
     /// <summary>Middle of the planned squad (the "soldiers" view looks here).</summary>
     public static readonly Vector2 Centre = new(-19f, 26.5f);
 
@@ -91,12 +102,12 @@ public static class AnimatedSquad
     /// is nudged (spiral search, deterministic) until its whole length, plus body room either side, is clear of the
     /// trenches, craters, blocking scenery and the other lanes, on gentle ground.
     /// </summary>
-    public static IReadOnlyList<AnimatedSoldier> LookTest(Terrain terrain, LookTestScene scene)
+    public static IReadOnlyList<AnimatedSoldier> LookTest(Terrain terrain, LookTestScene scene, bool review = false)
     {
         var blocking = scene.Placements.Where(p => Blocks(p.Model)).Select(p => new Vector2(p.Transform.M41, p.Transform.M43)).ToList();
         var taken = new List<Vector2>();
         var squad = new List<AnimatedSoldier>();
-        foreach (var (clip, start, yaw, cycles, phase, reach) in Plan)
+        foreach (var (clip, start, yaw, cycles, phase, reach) in review ? ReviewPlan : Plan)
         {
             var heading = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
             var side = new Vector2(heading.Y, -heading.X);

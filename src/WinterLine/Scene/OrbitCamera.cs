@@ -154,6 +154,11 @@ public sealed class OrbitCamera
         {
             MinWidth = 4f, Focus = new Vector3(AnimatedSquad.Centre.X, 0f, AnimatedSquad.Centre.Y), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 16f,
         },
+        // The same squad from the lowest pitch a player can use (heights such as a dive's flight read best here).
+        "soldiers_low" => new OrbitCamera
+        {
+            MinWidth = 4f, Focus = new Vector3(AnimatedSquad.Centre.X, 0f, AnimatedSquad.Centre.Y), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = 14f,
+        },
         // Explosion checks (Review focus 2): a close-up of the hero blast, the camera inside its cloud, looking along a
         // side face of its box (edge-on), and steeply from above.
         "blast" => new OrbitCamera { Focus = Hero(3.5f), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 24f },
@@ -170,7 +175,7 @@ public sealed class OrbitCamera
         },
         "above" => new OrbitCamera { Focus = Hero(2f), YawDeg = 30f, PitchDeg = MaxPitch, ViewWidthMetres = 26f },
         _ => throw new ArgumentException(
-            $"Unknown view '{view}'. Use wide, medium, extreme, treeline, soldier, soldiers, blast, near, inside, edge or above.", nameof(view)),
+            $"Unknown view '{view}'. Use wide, medium, extreme, treeline, soldier, soldiers, soldiers_low, blast, near, inside, edge or above.", nameof(view)),
     };
 
     /// <summary>The explosion check views (captures turn depth of field off there).</summary>
