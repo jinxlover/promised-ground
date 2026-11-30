@@ -294,3 +294,25 @@ forward for realism."
   particle system; per-munition and fuze settings; deterministic for any `--time`.
 - Verify with a side-by-side clip: each small type dynamic vs authored, plus large authored ones. The user judges
   which stays. If dynamic cannot meet the load limit or looks clearly worse, show it and ask.
+
+## Change from the user, 2026-11-30: final proof, supply truck rocket hit and cook-off
+Required before the project counts as done (design: "Final proof"). First version is delivered in stage 2; the
+user decides when it looks correct. Pieces are built inside the tasks that own them, assembled in Task 8b.
+
+- **Task 5 or 8b:** a supply truck (invented design): cab, canvas-covered bed, cargo crates and ammunition boxes,
+  fuel tank, wheels; collision shapes; damaged and burnt-out states, with panels, canvas, tyres and cargo that can
+  separate.
+- **Task 6:** RPG impact on a soft vehicle (munition table); ammunition and fuel cook-off volumes and a lasting
+  fire with a black smoke column.
+- **Task 7:** scorch, melted snow ring around the wreck, debris marks.
+- **Task 8:** rocket launch with backblast and a smoke trail that follows the real flight path.
+- **Task 8b (assemble and prove):** research real vehicle cook-off footage first and write down the sequence and
+  timings with sources. Expected shape, to be confirmed: the truck drives; rocket arrives; small sharp penetration
+  flash and sparks (not a huge blast); crew react; fire starts and grows at fuel or cargo; irregular popping and
+  crackling of ammunition with sparks, tracer-like streaks and fragments in random directions, jets of flame; bursts
+  of rising size at uneven intervals; possibly one large secondary explosion with a fireball and shock ring that
+  throws debris, doors and nearby soldiers (ragdolls colliding with the truck and ground); burning wreck, tyres
+  burning, canvas gone, snow melting, black column drifting with the wind. Light and shadows follow the flames.
+  Sound is outside the clip unless sound is in the project by then.
+- Deliverable: one uninterrupted in-game capture, about 25-40 s, at 1080p, from the game camera, plus one close
+  angle of the same event; deterministic and replayable in the live window. Fix what the user rejects.

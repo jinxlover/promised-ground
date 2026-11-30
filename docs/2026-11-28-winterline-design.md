@@ -296,3 +296,9 @@ Requirement for every vehicle and building from now on. Methods below are the ag
 - A body that would start inside geometry (shot while touching a wall or boarding) must not be flung out.
 - Acceptance: test cases for each (against hull, on deck, moving vehicle, wall, window, stairs, roof edge), plus a
   clip the user judges.
+
+## Final proof before the project is done (user, 2026-11-30)
+"We want to see a supply truck hit with a rocket and a subsequent cookoff looking correct before we consider this
+project done btw, thats a final video clip to \"prove\" just do the work to get us tehre by that time."
+**The project is not done until the user accepts this clip**, whichever stage it is then in. "Looking correct" is
+judged by the user. It must be captured from the running game, not made in Blender or edited together.
