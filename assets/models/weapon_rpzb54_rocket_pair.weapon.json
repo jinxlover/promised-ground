@@ -1,0 +1,81 @@
+{
+ "id": "pair",
+ "model": "weapon_rpzb54_rocket_pair.glb",
+ "kind": "carried",
+ "frame": "soldier model space at rest: metres, front +X, up +Y, right +Z, origin on the wearer's back",
+ "attach": "Spine2",
+ "hold_offset": {
+  "translation": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rotation_xyz_deg": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "points": {
+  "anchor": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rocket_left_nose": [
+   -0.062,
+   0.352,
+   -0.051
+  ],
+  "rocket_right_nose": [
+   -0.062,
+   0.352,
+   0.051
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   -0.04538,
+   0.0035,
+   0.0
+  ],
+  "half_extents": [
+   0.06662,
+   0.3485,
+   0.117
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 0.697,
+  "bounds_min": [
+   -0.112,
+   -0.345,
+   -0.117
+  ],
+  "bounds_max": [
+   0.02124,
+   0.352,
+   0.117
+  ]
+ },
+ "triangles": 1352,
+ "own_sets": {
+  "frame": {
+   "size": 1024,
+   "px_per_m": 1202
+  },
+  "rockets": {
+   "size": 1024,
+   "px_per_m": 1151
+  }
+ },
+ "research": "public figures, small details changed, unchecked this session unless noted in ww2-roster-1944.md",
+ "attach_point_model_rest": [
+  -0.17,
+  1.27,
+  0.0
+ ],
+ "attach_note": "Place the pack in soldier model space at rest with its origin at attach_point_model_rest (a point on the back of the shipped shell; refine on the loader body), then move it with the Spine2 skin matrix (posed joint @ inverse bind).",
+ "mass_kg": 8.1
+}

@@ -1,0 +1,107 @@
+{
+ "id": "m1",
+ "model": "weapon_m1.glb",
+ "kind": "rifle",
+ "frame": "Rifle joint local (glTF) of soldier_skinned.glb: metres, bore +Y, top +Z, right +X",
+ "attach": "Rifle",
+ "hold_offset": {
+  "translation": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rotation_xyz_deg": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "points": {
+  "muzzle": [
+   0.0,
+   0.752,
+   0.022
+  ],
+  "muzzle_dir": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "grip_right": [
+   0.0,
+   0.0,
+   -0.05
+  ],
+  "grip_left": [
+   0.0,
+   0.22,
+   -0.012
+  ],
+  "stock_end": [
+   0.0,
+   -0.364,
+   -0.027
+  ],
+  "sight_rear": [
+   0.0,
+   0.014,
+   0.077
+  ],
+  "sight_front": [
+   0.0,
+   0.735,
+   0.06
+  ],
+  "eject": [
+   0.0,
+   0.08,
+   0.052
+  ],
+  "eject_dir": [
+   0.35,
+   0.0,
+   0.94
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   0.008,
+   0.19425,
+   -0.0131
+  ],
+  "half_extents": [
+   0.033,
+   0.55775,
+   0.0901
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 1.1155,
+  "bounds_min": [
+   -0.025,
+   -0.3635,
+   -0.1032
+  ],
+  "bounds_max": [
+   0.041,
+   0.752,
+   0.077
+  ]
+ },
+ "triangles": 1360,
+ "own_sets": {
+  "metal": {
+   "size": 1024,
+   "px_per_m": 1841
+  },
+  "wood": {
+   "size": 1024,
+   "px_per_m": 1853
+  }
+ },
+ "research": "public figures, small details changed, unchecked this session unless noted in ww2-roster-1944.md",
+ "mass_kg": 4.3,
+ "calibre": ".30-06",
+ "real_length_m": 1.103
+}

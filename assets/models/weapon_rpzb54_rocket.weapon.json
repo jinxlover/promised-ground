@@ -1,0 +1,80 @@
+{
+ "id": "rocket",
+ "model": "weapon_rpzb54_rocket.glb",
+ "kind": "projectile",
+ "frame": "rocket local: metres, nose +Y, top +Z, origin at the nozzle exit",
+ "attach": null,
+ "hold_offset": {
+  "translation": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rotation_xyz_deg": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "points": {
+  "nose": [
+   0.0,
+   0.652,
+   0.0
+  ],
+  "nozzle": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "flame_dir": [
+   0.0,
+   -1.0,
+   0.0
+  ],
+  "centre_of_mass": [
+   0.0,
+   0.4,
+   0.0
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   0.0,
+   0.326,
+   0.0
+  ],
+  "half_extents": [
+   0.044,
+   0.326,
+   0.04333
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 0.652,
+  "bounds_min": [
+   -0.044,
+   0.0,
+   -0.04333
+  ],
+  "bounds_max": [
+   0.044,
+   0.652,
+   0.04333
+  ]
+ },
+ "triangles": 588,
+ "own_sets": {
+  "rocket": {
+   "size": 1024,
+   "px_per_m": 1473
+  }
+ },
+ "research": "public figures, small details changed, unchecked this session unless noted in ww2-roster-1944.md",
+ "mass_kg": 3.3,
+ "calibre": "88 mm",
+ "real_length_m": 0.65,
+ "speed_mps": 110,
+ "motor_burn_m": 2.0
+}

@@ -1,0 +1,129 @@
+{
+ "id": "rpzb54",
+ "model": "weapon_rpzb54.glb",
+ "kind": "launcher",
+ "frame": "Rifle joint local (glTF) of soldier_skinned.glb: metres, bore +Y, top +Z, right +X",
+ "attach": "Rifle",
+ "hold_offset": {
+  "translation": [
+   0.06,
+   0.0,
+   0.0
+  ],
+  "rotation_xyz_deg": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "note": "moves the tube 6 cm right of the clips' rifle line (onto the right shoulder; the gunner sights along the left side), so the grips sit 6 cm right of the clip hands. Clears the shipped head in idle_ready, crouch_walk and run; kneel_aim needs about 11 cm and kneel_fire about 16 cm, so aiming needs the pzs_aim static pose (plan, Task 2) or a larger offset",
+  "aim_needs_static_pose": true
+ },
+ "points": {
+  "muzzle": [
+   0.0,
+   1.04,
+   0.064
+  ],
+  "muzzle_dir": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "breech": [
+   0.0,
+   -0.6,
+   0.064
+  ],
+  "backblast_dir": [
+   0.0,
+   -1.0,
+   0.0
+  ],
+  "grip_right": [
+   0.0,
+   0.0,
+   -0.05
+  ],
+  "grip_left": [
+   0.0,
+   0.22,
+   -0.012
+  ],
+  "shoulder_rest": [
+   0.0,
+   -0.28,
+   -0.012
+  ],
+  "sight_rear": [
+   -0.071,
+   -0.1025,
+   0.124
+  ],
+  "sight_front": [
+   -0.071,
+   0.62,
+   0.104
+  ],
+  "window": [
+   -0.08,
+   0.42,
+   0.129
+  ],
+  "rocket_seat": [
+   0.0,
+   0.32,
+   0.064
+  ],
+  "contact_box": [
+   0.004,
+   -0.5,
+   0.1305
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   -0.065,
+   0.2042,
+   0.126
+  ],
+  "half_extents": [
+   0.18,
+   0.8358,
+   0.238
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 1.6716,
+  "bounds_min": [
+   -0.245,
+   -0.6316,
+   -0.112
+  ],
+  "bounds_max": [
+   0.115,
+   1.04,
+   0.364
+  ]
+ },
+ "triangles": 2866,
+ "own_sets": {
+  "parts": {
+   "size": 1024,
+   "px_per_m": 1225
+  },
+  "shield": {
+   "size": 1024,
+   "px_per_m": 1330
+  },
+  "tube": {
+   "size": 1024,
+   "px_per_m": 1087
+  }
+ },
+ "research": "public figures, small details changed, unchecked this session unless noted in ww2-roster-1944.md",
+ "mass_kg": 11.0,
+ "calibre": "88 mm",
+ "real_length_m": 1.64,
+ "rocket_model": "weapon_rpzb54_rocket.glb"
+}
