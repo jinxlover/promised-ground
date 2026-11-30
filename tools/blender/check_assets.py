@@ -3,11 +3,17 @@
 Run: python tools/blender/check_assets.py            (exit 1 if any asset fails)
      python tools/blender/check_assets.py --selftest (proves each check catches a broken file)
 
-Fails on: triangle budget (trees 60k / LOD1 20k, bushes 8k / 3k, the tank 80k / 20k, soldiers 30k / 8k,
-everything else 3k), loose (unused) vertices, non-unit scale or any node transform other than identity (named parts
-of a model in PARTS may be translated to their pivot, never rotated or scaled; they must sit under LOD0), missing or non-unit normals, missing or non-finite UVs,
-a primitive that is not indexed triangles, node names other than LOD0/LOD1, materials outside the game's
-library (or without their three texture maps), and a library that differs from MeshPass.MaterialLibrary.
+Fails on: triangle budget (trees 60k / LOD1 20k, bushes 8k / 3k, the tank 80k / 20k, the carrier and the truck
+40k / 12k, soldiers 30k / 8k, weapon_* 6k, cargo_* and debris_* 2k, everything else 3k), loose (unused) vertices,
+non-unit scale or any node transform other than identity (named parts of a model in PARTS may be translated to their
+pivot, never rotated or scaled; they must sit under LOD0; a skin's joints carry their bind pose), missing or non-unit
+normals, missing or non-finite UVs, a primitive that is not indexed triangles, node names other than LOD0/LOD1,
+materials outside the game's library (or without their three texture maps), and a library that differs from
+MeshPass.MaterialLibrary.
+Own texture sets (material own.<set>, docs/asset-conventions.md): the three maps exist in
+assets/textures/models/<model>/<set>/, are PNG, power of two, the same size, at most 2048 (truck, soldiers) or 1024
+(everything else); UV0 of those primitives inside 0..1 without gross overlap (UV area at most 1); texel density at
+least 512 px/m (soldiers), 1024 (weapons), 384 (truck); estimated VRAM of all model sets at most 0.8 GB.
 Runs with any Python 3 (no Blender needed).
 """
 import copy
@@ -18,6 +24,7 @@ import re
 import struct
 import sys
 import tempfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -34,11 +41,29 @@ COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 # Models whose LOD0 is split into named, separately movable parts (nodes under LOD0, with a mesh or empty markers):
 # the parts each needs exactly once, and the pattern every other part name must match (vehicles, task 5).
 PARTS = {"tank": ("Hull", "Turret", "Gun", "TrackL", "TrackR"),
-         "carrier": ("Hull", "Turret", "Gun", "Ramp", "Wheel_L1", "Wheel_R1")}
+         "carrier": ("Hull", "Turret", "Gun", "Ramp", "Wheel_L1", "Wheel_R1"),
+         "truck": ("Cab", "Hood", "Bed", "Wheel_L1", "Wheel_R1")}
+# The truck's state parts carry a suffix: Hood (intact), Hood_Damaged, Hood_Burnt (docs/asset-conventions.md).
+_TRUCK = (r"Cab|Hood|Bed|Canvas|Bows|Tailgate|Winch|FuelTank|SpareWheel|SteeringWheel|Wheel_[LR]\d+|Cargo_\w+"
+          r"|Door_\w+|Seat_\w+|Exit_\w+")
 PART_NAMES = {"tank": re.compile(r"^(Hull|Turret|Gun|Track[LR]|Wheel_[LR]\d+|Link_[LR]\d+)$"),
-              "carrier": re.compile(r"^(Hull|Turret|Gun|Ramp|Hatch_\w+|Door_\w+|Wheel_[LR]\d+|Seat_\w+|Exit_\w+)$")}
+              "carrier": re.compile(r"^(Hull|Turret|Gun|Ramp|Hatch_\w+|Door_\w+|Wheel_[LR]\d+|Seat_\w+|Exit_\w+)$"),
+              "truck": re.compile(rf"^({_TRUCK})(_(Damaged|Burnt))?$")}
 # Vehicles ship a sidecar <name>.vehicle.json: collision boxes (on existing nodes, positive sizes), wheel radii.
-VEHICLES = ("tank", "carrier")
+VEHICLES = ("tank", "carrier", "truck")
+
+# Own texture sets: material own.<set>, maps in assets/textures/models/<model>/<set>/.
+OWN_PREFIX = "own."
+OWN_SET = re.compile(r"^[a-z0-9_]+$")
+OWN_MAPS = ("Diffuse", "nor_gl", "arm")
+OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with a full mip chain)
+
+
+def model_kind(name):
+    """The rule family a model name belongs to (the truck may be named truck or truck_<variant>)."""
+    if name == "truck" or name.startswith("truck_"):
+        return "truck"
+    return name
 
 
 def library_name(material):
@@ -46,10 +71,18 @@ def library_name(material):
     return material.split(".", 1)[0] if material else material
 
 
+def own_set(material):
+    """The set name of an own.<set> material, or None for library materials."""
+    if material and material.startswith(OWN_PREFIX):
+        return material[len(OWN_PREFIX):]
+    return None
+
+
 def budget(name, lod):
-    if name == "tank":
+    kind = model_kind(name)
+    if kind == "tank":
         return 80000 if lod == "LOD0" else 20000
-    if name == "carrier":
+    if kind in ("carrier", "truck"):
         return 40000 if lod == "LOD0" else 12000
     if name.startswith("soldier_"):
         return 30000 if lod == "LOD0" else 8000
@@ -57,7 +90,100 @@ def budget(name, lod):
         return 60000 if lod == "LOD0" else 20000
     if name.startswith("bush_") and name != "bush_grass":
         return 8000 if lod == "LOD0" else 3000
+    if name.startswith("weapon_"):
+        return 6000
+    if name.startswith(("cargo_", "debris_")):
+        return 2000
     return 3000
+
+
+def own_max_size(name):
+    """Largest map side for a model's own sets."""
+    return 2048 if model_kind(name) == "truck" or name.startswith("soldier_") else 1024
+
+
+def own_min_density(name):
+    """Texel density floor in pixels per metre (LOD0, average over each set), or None."""
+    if name.startswith("soldier_"):
+        return 512
+    if name.startswith("weapon_"):
+        return 1024
+    if model_kind(name) == "truck":
+        return 384
+    return None
+
+
+def png_info(path):
+    """(width, height) from a PNG header; raises ValueError for anything that is not a PNG."""
+    with open(path, "rb") as fh:
+        head = fh.read(33)
+    if len(head) < 33 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        raise ValueError("not a PNG")
+    w, h = struct.unpack(">II", head[16:24])
+    return w, h
+
+
+def vram_bytes(w, h):
+    """RGBA8 with a full mip chain, as TextureLoad uploads it."""
+    return w * h * 4 * 4 // 3
+
+
+def power_of_two(n):
+    return n > 0 and n & (n - 1) == 0
+
+
+def check_own_set(name, set_name, textures=TEXTURES):
+    """Problems with one own set's maps, and the map size ((0, 0) if unknown)."""
+    if not OWN_SET.match(set_name):
+        return [f"own set name {set_name!r} must be lower case letters, digits and _"], (0, 0)
+    folder = os.path.join(textures, "models", name, set_name)
+    problems, sizes = [], []
+    for kind in OWN_MAPS:
+        path = os.path.join(folder, kind + ".png")
+        if not os.path.exists(path):
+            problems.append(f"own.{set_name}: {kind}.png missing in {folder}")
+            continue
+        try:
+            w, h = png_info(path)
+        except ValueError as e:
+            problems.append(f"own.{set_name}: {kind}.png unreadable ({e})")
+            continue
+        sizes.append((w, h))
+        if not (power_of_two(w) and power_of_two(h)):
+            problems.append(f"own.{set_name}: {kind}.png is {w}x{h}, not a power of two")
+        if max(w, h) > own_max_size(name):
+            problems.append(f"own.{set_name}: {kind}.png is {w}x{h}, above {own_max_size(name)} for {name}")
+    if len(set(sizes)) > 1:
+        problems.append(f"own.{set_name}: maps differ in size {sorted(set(sizes))}")
+    return problems, (sizes[0] if sizes else (0, 0))
+
+
+def own_vram(textures=TEXTURES):
+    """Estimated VRAM of every map under assets/textures/models, the sets found, and problems."""
+    root = os.path.join(textures, "models")
+    total, sets, problems = 0, [], []
+    if not os.path.isdir(root):
+        return 0, sets, problems
+    for model in sorted(os.listdir(root)):
+        mdir = os.path.join(root, model)
+        if not os.path.isdir(mdir):
+            continue
+        for set_name in sorted(os.listdir(mdir)):
+            sdir = os.path.join(mdir, set_name)
+            if not os.path.isdir(sdir):
+                continue
+            sets.append((model, set_name))
+            for kind in OWN_MAPS:
+                path = os.path.join(sdir, kind + ".png")
+                if os.path.exists(path):
+                    try:
+                        total += vram_bytes(*png_info(path))
+                    except ValueError:
+                        pass  # reported by the model's own check
+    if total > OWN_VRAM_LIMIT:
+        problems.append(f"model texture sets need about {total / 1024 ** 3:.2f} GB VRAM, limit "
+                        f"{OWN_VRAM_LIMIT / 1024 ** 3:.1f} GB")
+    return total, sets, problems
 
 
 def library():
@@ -109,11 +235,14 @@ def accessor(js, binary, index):
     return out
 
 
-def check_model(name, js, binary, lib):
+def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
     problems = []
     tris = {}
     nodes = js.get("nodes", [])
-    parts = PARTS.get(name, ())
+    kind = model_kind(name)
+    parts = PARTS.get(kind, ())
+    # A skin's joints hold the bind pose (rotation and translation); they may not carry meshes.
+    joints = {j for s in js.get("skins", []) for j in s.get("joints", [])}
     parent = {}
     for i, node in enumerate(nodes):
         for c in node.get("children", []):
@@ -131,7 +260,10 @@ def check_model(name, js, binary, lib):
 
     for i, node in enumerate(nodes):
         nn = node.get("name", "")
-        is_part = nn in parts or (name in PART_NAMES and bool(PART_NAMES[name].match(nn)))
+        is_part = nn in parts or (kind in PART_NAMES and bool(PART_NAMES[kind].match(nn)))
+        is_joint = i in joints
+        if is_joint and "mesh" in node:
+            problems.append(f"joint '{nn}' carries a mesh")
         if "mesh" in node and nn not in ("LOD0", "LOD1") and not is_part:
             problems.append(f"mesh node '{nn}' is not named LOD0 or LOD1")
         if is_part and lod_of(i) != "LOD0":
@@ -142,10 +274,10 @@ def check_model(name, js, binary, lib):
         if any(abs(s - 1.0) > 1e-5 for s in scale):
             problems.append(f"node '{nn}' has non-unit scale {scale}")
         rot = node.get("rotation", [0, 0, 0, 1])
-        if any(abs(a - b) > 1e-5 for a, b in zip(rot, [0, 0, 0, 1])):
+        if not is_joint and any(abs(a - b) > 1e-5 for a, b in zip(rot, [0, 0, 0, 1])):
             problems.append(f"node '{nn}' has a rotation {rot} (apply transforms)")
-        if not is_part and any(abs(t) > 1e-5 for t in node.get("translation", [0, 0, 0])):
-            problems.append(f"node '{nn}' has a translation (only named parts may)")
+        if not (is_part or is_joint) and any(abs(t) > 1e-5 for t in node.get("translation", [0, 0, 0])):
+            problems.append(f"node '{nn}' has a translation (only named parts and skin joints may)")
     if not any(n.get("name") == "LOD0" for n in nodes):
         problems.append("no LOD0 node")
     lod_names = [n.get("name") for n in nodes if n.get("name") in ("LOD0", "LOD1")]
@@ -155,12 +287,13 @@ def check_model(name, js, binary, lib):
     for part in parts:
         if present.count(part) != 1:
             problems.append(f"part '{part}' appears {present.count(part)} times (needs exactly one)")
-    if name in VEHICLES:
-        problems += check_vehicle(name, present)
+    if kind in VEHICLES:
+        problems += check_vehicle(name, present, vehicle_folder)
     if name.startswith("tree_") and "LOD1" not in lod_names:
         problems.append("a tree needs a LOD1")
 
     materials = js.get("materials", [])
+    own_bad_uv = set()
     for n_i, node in enumerate(nodes):
         if "mesh" not in node:
             continue
@@ -197,18 +330,103 @@ def check_model(name, js, binary, lib):
                     if not math.isfinite(ln) or abs(ln - 1.0) > 0.02:
                         problems.append(f"{where} vertex {k} normal length {ln:.3f}")
                         break
+            uvs = None
             if "TEXCOORD_0" in attrs:
-                if any(not all(math.isfinite(c) for c in uv) for uv in accessor(js, binary, attrs["TEXCOORD_0"])):
+                uvs = accessor(js, binary, attrs["TEXCOORD_0"])
+                if any(not all(math.isfinite(c) for c in uv) for uv in uvs):
                     problems.append(f"{where} has non-finite UVs")
+                    uvs = None
             mat = prim.get("material")
             mname = materials[mat]["name"] if mat is not None and mat < len(materials) else None
-            if library_name(mname) not in lib:
-                problems.append(f"{where} material {mname!r} is not in the library {lib}")
+            oset = own_set(mname)
+            if oset is None and library_name(mname) not in lib:
+                problems.append(f"{where} material {mname!r} is not in the library {lib} nor own.<set>")
+            if oset is not None and uvs is not None and oset not in own_bad_uv:
+                if any(not (-1e-4 <= c <= 1 + 1e-4) for i in used if i < len(uvs) for c in uvs[i]):
+                    own_bad_uv.add(oset)
+                    problems.append(f"{where} material {mname}: UVs outside 0..1 (own sets need a unique unwrap)")
         tris[lod] = tris.get(lod, 0) + count
     for lod, count in tris.items():
         if count > budget(name, lod):
             problems.append(f"{lod} has {count} triangles, budget {budget(name, lod)}")
+    try:
+        own_area = _own_areas(js, binary)
+    except (IndexError, KeyError, struct.error):
+        own_area = {}  # broken indices or accessors are reported above
+    for oset in sorted(({own_set(m.get("name")) for m in materials} - {None}) | {k[0] for k in own_area}):
+        set_problems, (w, h) = check_own_set(name, oset, textures)
+        problems += set_problems
+        floor = own_min_density(name)
+        for (s_, state), (uv_area, area) in sorted(own_area.items()):
+            if s_ != oset:
+                continue
+            label = f"own.{oset}" + (f" ({state} parts)" if state else "")
+            if uv_area > 1.02:
+                problems.append(f"{label}: UV area {uv_area:.2f} of the 0..1 square: islands overlap "
+                                "(own sets need a unique unwrap)")
+            if floor and w and area > 0:
+                density = math.sqrt(uv_area * w * h / area)
+                if density < floor:
+                    problems.append(f"{label}: texel density {density:.0f} px/m, floor {floor} for {name}")
     return tris, problems
+
+
+def own_density(name, js, binary, textures=TEXTURES):
+    """{set: px per metre} on LOD0 for reports (intact parts; a state's own figure is keyed "set Burnt")."""
+    out = {}
+    for (oset, state), (uv_area, area) in _own_areas(js, binary).items():
+        _, (w, h) = check_own_set(name, oset, textures)
+        if w and area > 0:
+            out[oset + (f" {state}" if state else "")] = math.sqrt(uv_area * w * h / area)
+    return out
+
+
+STATE = re.compile(r"_(Damaged|Burnt)$")
+
+
+def _own_areas(js, binary):
+    """{(set, state): [UV area, surface area m2]} over LOD0. A part named <Part>_Damaged or <Part>_Burnt counts in
+    its state's group, so it may reuse the UV islands of the intact part it replaces. A mesh used by several nodes
+    (instanced wheels) counts once per group: instances share their texels."""
+    areas = {}
+    materials = js.get("materials", [])
+    nodes = js.get("nodes", [])
+    lod0 = set()
+    stack = [i for i, n in enumerate(nodes) if n.get("name") == "LOD0"]
+    while stack:
+        i = stack.pop()
+        if i in lod0:
+            continue
+        lod0.add(i)
+        stack += nodes[i].get("children", [])
+    seen = set()
+    for i in sorted(lod0):
+        if "mesh" not in nodes[i]:
+            continue
+        m = STATE.search(nodes[i].get("name", ""))
+        state = m.group(1) if m else ""
+        if (nodes[i]["mesh"], state) in seen:
+            continue
+        seen.add((nodes[i]["mesh"], state))
+        for prim in js["meshes"][nodes[i]["mesh"]]["primitives"]:
+            mat = prim.get("material")
+            oset = own_set(materials[mat]["name"]) if mat is not None and mat < len(materials) else None
+            attrs = prim.get("attributes", {})
+            if oset is None or "TEXCOORD_0" not in attrs or "indices" not in prim:
+                continue
+            pos = accessor(js, binary, attrs["POSITION"])
+            uvs = accessor(js, binary, attrs["TEXCOORD_0"])
+            idx = [k[0] for k in accessor(js, binary, prim["indices"])]
+            acc = areas.setdefault((oset, state), [0.0, 0.0])
+            for t in range(0, len(idx) - 2, 3):
+                a, b, c = idx[t], idx[t + 1], idx[t + 2]
+                acc[0] += abs((uvs[b][0] - uvs[a][0]) * (uvs[c][1] - uvs[a][1])
+                              - (uvs[c][0] - uvs[a][0]) * (uvs[b][1] - uvs[a][1])) / 2
+                e1 = [pos[b][k] - pos[a][k] for k in range(3)]
+                e2 = [pos[c][k] - pos[a][k] for k in range(3)]
+                cr = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+                acc[1] += math.sqrt(sum(x * x for x in cr)) / 2
+    return areas
 
 
 def check_vehicle(name, nodes, folder=None):
@@ -251,7 +469,7 @@ def check_library(lib, py_names):
     return problems
 
 
-def run(folder=MODELS, quiet=False):
+def run(folder=MODELS, quiet=False, textures=TEXTURES):
     lib, py_names = library()
     failures = check_library(lib, py_names)
     for p in failures:
@@ -261,19 +479,35 @@ def run(folder=MODELS, quiet=False):
         print("FAIL: no .glb files in", folder)
         return 1
     bad = len(failures)
+    used_sets = set()
     for f in files:
         name = f[:-4]
+        density = {}
         try:
             js, binary = read_glb(open(os.path.join(folder, f), "rb").read())
-            tris, problems = check_model(name, js, binary, lib)
+            tris, problems = check_model(name, js, binary, lib, textures)
+            used_sets |= {(name, own_set(m.get("name"))) for m in js.get("materials", []) if own_set(m.get("name"))}
+            density = own_density(name, js, binary, textures)
         except Exception as e:  # damaged file
             tris, problems = {}, [f"unreadable: {e}"]
         status = "ok  " if not problems else "FAIL"
         if not quiet or problems:
-            print(f"{status} {f:24s} " + ", ".join(f"{k} {v} tris" for k, v in sorted(tris.items())))
+            line = f"{status} {f:24s} " + ", ".join(f"{k} {v} tris" for k, v in sorted(tris.items()))
+            if density:
+                line += "; own " + ", ".join(f"{s} {d:.0f} px/m" for s, d in sorted(density.items()))
+            print(line)
         for p in problems:
             print("       -", p)
         bad += bool(problems)
+    vram, sets, vram_problems = own_vram(textures)
+    for model, set_name in sets:
+        if (model, set_name) not in used_sets:
+            print(f"note: texture set models/{model}/{set_name} is not used by any model (still counted in VRAM)")
+    print(f"own texture sets: {len(sets)}, estimated VRAM {vram / 1024 ** 3:.3f} GB "
+          f"(limit {OWN_VRAM_LIMIT / 1024 ** 3:.1f} GB)")
+    for p in vram_problems:
+        print("FAIL textures:", p)
+    bad += len(vram_problems)
     print(f"{len(files)} assets checked, {bad} failing")
     return 1 if bad else 0
 
@@ -394,9 +628,195 @@ def selftest():
         budget = real
     over = any("budget 100" in p for p in probs)
     print(f"{'caught' if over else 'MISSED'}: over budget -> {probs[:1]}")
-    ok = all(results) and over
+    results.append(over)
+    results += selftest_skin(lib)
+    results += selftest_own(lib)
+    results += selftest_truck(lib)
+    ok = all(results)
     print("selftest", "passed" if ok else "FAILED")
     return 0 if ok else 1
+
+
+def selftest_skin(lib):
+    """The shipped skinned soldier passes (its joints hold the bind pose); a rotated non-joint node and a joint
+    with a mesh still fail."""
+    path = os.path.join(MODELS, "soldier_skinned.glb")
+    js, binary = read_glb(open(path, "rb").read())
+    _, probs = check_model("soldier_skinned", js, binary, lib)
+    clean = not probs
+    print(f"{'passed' if clean else 'FAILED'}: shipped soldier_skinned with its bind-pose joints -> {probs[:1]}")
+    out = [clean]
+    j = copy.deepcopy(js)
+    root = next(n for n in j["nodes"] if n.get("name") == "SoldierRig")
+    root["rotation"] = [0, 0.3826834, 0, 0.9238795]
+    _, probs = check_model("soldier_skinned", j, binary, lib)
+    ok = any("node 'SoldierRig' has a rotation" in p for p in probs)
+    print(f"{'caught' if ok else 'MISSED'}: rotated rig root (not a joint) -> {probs[:1]}")
+    out.append(ok)
+    j = copy.deepcopy(js)
+    head = next(n for n in j["nodes"] if n.get("name") == "Head")
+    head["mesh"] = 0
+    _, probs = check_model("soldier_skinned", j, binary, lib)
+    ok = any("joint 'Head' carries a mesh" in p for p in probs)
+    print(f"{'caught' if ok else 'MISSED'}: joint with a mesh -> {probs[:1]}")
+    out.append(ok)
+    return out
+
+
+def write_png_header(path, w, h):
+    """A PNG with only its header (enough for the checker, which reads the size, never the pixels)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(path, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                 + chunk(b"IEND", b""))
+
+
+def write_set(textures, model, set_name, sizes):
+    for kind, (w, h) in zip(OWN_MAPS, sizes):
+        write_png_header(os.path.join(textures, "models", model, set_name, kind + ".png"), w, h)
+
+
+def cube_glb(material, side, cells=(3, 2), margin=0.02, uv_shift=0.0, full=False, parts=None):
+    """A cube of `side` metres with one UV island per face in a cells grid (a unique unwrap), as glTF json and
+    binary. `parts` (names) makes an empty LOD0 with one translated cube node per part instead of one LOD0 mesh."""
+    s = side / 2
+    faces = [((1, 0, 0), [(s, -s, -s), (s, s, -s), (s, s, s), (s, -s, s)]),
+             ((-1, 0, 0), [(-s, s, -s), (-s, -s, -s), (-s, -s, s), (-s, s, s)]),
+             ((0, 1, 0), [(s, s, -s), (-s, s, -s), (-s, s, s), (s, s, s)]),
+             ((0, -1, 0), [(-s, -s, -s), (s, -s, -s), (s, -s, s), (-s, -s, s)]),
+             ((0, 0, 1), [(-s, -s, s), (s, -s, s), (s, s, s), (-s, s, s)]),
+             ((0, 0, -1), [(-s, s, -s), (s, s, -s), (s, -s, -s), (-s, -s, -s)])]
+    pos, nrm, uv, idx = [], [], [], []
+    cw, ch = 1 / cells[0], 1 / cells[1]
+    for f, (n, corners) in enumerate(faces):
+        cx, cy = (f % cells[0]) * cw, (f // cells[0]) * ch
+        box_uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        base = len(pos)
+        for (x, y, z), (a, b) in zip(corners, box_uv):
+            pos.append((x, y, z))
+            nrm.append(n)
+            if full:
+                uv.append((a, b))
+            else:
+                uv.append((cx + margin + a * (cw - 2 * margin) + uv_shift, cy + margin + b * (ch - 2 * margin)))
+        idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+    blobs = [b"".join(struct.pack("<3f", *p) for p in pos), b"".join(struct.pack("<3f", *p) for p in nrm),
+             b"".join(struct.pack("<2f", *p) for p in uv), b"".join(struct.pack("<H", i) for i in idx)]
+    binary, views = b"", []
+    for blob in blobs:
+        views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(blob)})
+        binary += blob + b"\0" * (-len(blob) % 4)
+    lo = [min(p[k] for p in pos) for k in range(3)]
+    hi = [max(p[k] for p in pos) for k in range(3)]
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(binary)}], "bufferViews": views,
+          "accessors": [{"bufferView": 0, "componentType": 5126, "count": len(pos), "type": "VEC3", "min": lo,
+                         "max": hi},
+                        {"bufferView": 1, "componentType": 5126, "count": len(pos), "type": "VEC3"},
+                        {"bufferView": 2, "componentType": 5126, "count": len(pos), "type": "VEC2"},
+                        {"bufferView": 3, "componentType": 5123, "count": len(idx), "type": "SCALAR"}],
+          "materials": [{"name": material}],
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3,
+                                      "material": 0}]}]}
+    if parts:
+        js["nodes"] = [{"name": "LOD0", "children": list(range(1, len(parts) + 1))}]
+        js["nodes"] += [{"name": p, "mesh": 0, "translation": [0, i * side * 2.0, 0]} for i, p in enumerate(parts)]
+    else:
+        js["nodes"] = [{"name": "LOD0", "mesh": 0}]
+    js["scenes"] = [{"nodes": [0]}]
+    return js, binary
+
+
+def selftest_own(lib):
+    """Own texture sets: a clean weapon-sized cube passes; each rule fails on a broken copy."""
+    out = []
+    with tempfile.TemporaryDirectory() as tex:
+        write_set(tex, "weapon_probe", "steel", [(1024, 1024)] * 3)
+        js, binary = cube_glb("own.steel", 0.3)
+        _, probs = check_model("weapon_probe", js, binary, lib, tex)
+        dens = own_density("weapon_probe", js, binary, tex)
+        clean = not probs and dens.get("steel", 0) > 1024
+        print(f"{'passed' if clean else 'FAILED'}: clean own set, {dens.get('steel', 0):.0f} px/m -> {probs[:1]}")
+        out.append(clean)
+
+        def case(label, expect, model="weapon_probe", glb=None, sizes=None, set_name="steel", material=None):
+            with tempfile.TemporaryDirectory() as t:
+                if sizes is not False:
+                    write_set(t, model, set_name, sizes or [(1024, 1024)] * 3)
+                j, b = glb or cube_glb(material or f"own.{set_name}", 0.3)
+                _, p = check_model(model, j, b, lib, t)
+            ok = any(expect in x for x in p)
+            print(f"{'caught' if ok else 'MISSED'}: {label} -> {p[:1]}")
+            out.append(ok)
+
+        case("own map missing", "arm.png missing", sizes=[(1024, 1024)] * 2)
+        case("no own set folder at all", "Diffuse.png missing", sizes=False)
+        case("map not a power of two", "not a power of two", sizes=[(1000, 1000)] * 3)
+        case("map too large for a weapon", "above 1024", sizes=[(2048, 2048)] * 3)
+        case("maps of different sizes", "maps differ in size", sizes=[(1024, 1024), (512, 512), (1024, 1024)])
+        case("UVs outside 0..1", "UVs outside 0..1", glb=cube_glb("own.steel", 0.3, uv_shift=0.5))
+        case("overlapping islands", "islands overlap", glb=cube_glb("own.steel", 0.3, full=True))
+        case("texel density below the weapon floor", "texel density", sizes=[(256, 256)] * 3)
+        case("soldier set below 512 px/m", "texel density", model="soldier_probe", sizes=[(512, 512)] * 3,
+             glb=cube_glb("own.wool", 1.0), set_name="wool")
+        case("bad own set name", "must be lower case", material="own.Steel")
+        case("not library and not own", "nor own.<set>", material="steel")
+        case("own set under the wrong model name", "Diffuse.png missing", model="weapon_other", sizes=False)
+
+    with tempfile.TemporaryDirectory() as tex:
+        for i in range(12):
+            write_set(tex, f"truck_probe{i}", "paint", [(2048, 2048)] * 3)
+        total, _, probs = own_vram(tex)
+        under = not probs
+        write_set(tex, "truck_probe12", "paint", [(2048, 2048)] * 3)
+        total2, _, probs2 = own_vram(tex)
+        ok = under and any("GB VRAM" in p for p in probs2)
+        print(f"{'caught' if ok else 'MISSED'}: model sets over 0.8 GB VRAM ({total / 1024 ** 3:.3f} GB passes, "
+              f"{total2 / 1024 ** 3:.3f} GB) -> {probs2[:1]}")
+        out.append(ok)
+    return out
+
+
+def selftest_truck(lib):
+    """Truck parts and the new budgets."""
+    out = []
+    names = ["Cab", "Hood", "Hood_Damaged", "Hood_Burnt", "Bed", "Wheel_L1", "Wheel_R1", "Wheel_L1_Burnt",
+             "Cargo_Jerrycan1", "Door_L", "Seat_Driver", "Tailgate_Burnt"]
+    with tempfile.TemporaryDirectory() as tmp:
+        write_set(tmp, "truck", "body", [(2048, 2048)] * 3)
+        write_set(tmp, "truck_cckw", "body", [(2048, 2048)] * 3)
+        with open(os.path.join(tmp, "truck.vehicle.json"), "w", encoding="utf-8") as fh:
+            json.dump({"collision": [{"node": "Cab", "half": [1, 1, 1]}], "wheels": {"Wheel_L1": 0.5},
+                       "contacts": [[0, 0, 0], [1, 0, 0], [0, 0, 1]]}, fh)
+
+        def truck(label, parts, expect=None, name="truck", own_mesh=()):
+            js, binary = cube_glb("own.body", 1.0, parts=parts)
+            for n in js["nodes"]:
+                if n.get("name") in own_mesh:   # a separate mesh with the same UV islands
+                    js["meshes"].append(copy.deepcopy(js["meshes"][0]))
+                    n["mesh"] = len(js["meshes"]) - 1
+            _, p = check_model(name, js, binary, lib, tmp, vehicle_folder=tmp)
+            ok = not p if expect is None else any(expect in x for x in p)
+            print(f"{('passed' if ok else 'FAILED') if expect is None else ('caught' if ok else 'MISSED')}: "
+                  f"{label} -> {p[:1]}")
+            out.append(ok)
+
+        truck("clean truck with state parts, instanced meshes", names)
+        truck("state parts reusing the intact part's islands", names, own_mesh=("Hood_Damaged",))
+        truck("two intact parts on the same islands", names, "islands overlap", own_mesh=("Hood",))
+        truck("unknown truck part", names + ["Bonnet"], "mesh node 'Bonnet' is not named")
+        truck("unknown state suffix", names + ["Hood_Wrecked"], "mesh node 'Hood_Wrecked' is not named")
+        truck("missing hood", [n for n in names if n != "Hood"], "part 'Hood' appears 0 times")
+        truck("truck variant without its sidecar", names, "vehicle sidecar", name="truck_cckw")
+    expect = {("truck_cckw", "LOD0"): 40000, ("truck", "LOD1"): 12000, ("soldier_us_rifleman", "LOD0"): 30000,
+              ("soldier_de_rifleman", "LOD1"): 8000, ("weapon_m1", "LOD0"): 6000, ("cargo_jerrycan", "LOD0"): 2000,
+              ("debris_truck_hood", "LOD0"): 2000, ("tank", "LOD0"): 80000, ("power_pole", "LOD0"): 3000}
+    wrong = {k: budget(*k) for k, v in expect.items() if budget(*k) != v}
+    print(f"{'passed' if not wrong else 'FAILED'}: budget table -> {wrong}")
+    out.append(not wrong)
+    return out
 
 
 if __name__ == "__main__":

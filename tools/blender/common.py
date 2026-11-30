@@ -8,11 +8,17 @@ Conventions every asset follows (check_assets.py enforces them on the exported .
 - Vertex colour COLOR_0: r = how much snow may settle (0..1), g = dirt / wetness (0..1), b = baked cavity
   occlusion (1 open .. 0 enclosed), a = 1.
 - Every vertex has a normal and a UV (texture coordinates in metres for tiling materials).
+- Own texture sets (docs/asset-conventions.md): a material named own.<set> uses the model's own maps in
+  assets/textures/models/<model>/<set>/{Diffuse, nor_gl, arm}.png, and its faces need a unique unwrap inside 0..1
+  (unwrap_own). Library materials keep working unchanged.
 """
 import math
 import os
 import random
+import re
+import struct
 import sys
+import zlib
 
 import bmesh
 import bpy
@@ -35,6 +41,42 @@ def library_name(name):
     return name.split(".", 1)[0]
 
 
+# Own texture sets: material own.<set>; maps in assets/textures/models/<model>/<set>/ (check_assets.py enforces).
+OWN_PREFIX = "own."
+OWN_MAPS = ("Diffuse", "nor_gl", "arm")
+_OWN_SET = re.compile(r"^[a-z0-9_]+$")
+
+
+def own_set(name):
+    """The set of an own.<set> material name, or None for a library material."""
+    return name[len(OWN_PREFIX):] if name and name.startswith(OWN_PREFIX) else None
+
+
+def own_set_dir(model, set_name):
+    """assets/textures/models/<model>/<set>: where the set's Diffuse.png, nor_gl.png and arm.png go. <model> is the
+    .glb's file name without .glb."""
+    return os.path.join(TEXTURES, "models", model, set_name)
+
+
+def own_material(set_name, double_sided=False):
+    """The material own.<set>. Its factors stay neutral (white base colour, roughness 1, metallic 1) because the maps
+    carry everything: Diffuse (sRGB albedo), nor_gl (OpenGL normal), arm (R ambient occlusion, G roughness,
+    B metal). The game multiplies the maps by these factors, so do not tint an own material."""
+    if not _OWN_SET.match(set_name):
+        raise ValueError(f"own set name {set_name!r} must be lower case letters, digits and _")
+    name = OWN_PREFIX + set_name
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        bsdf.inputs["Roughness"].default_value = 1.0
+        bsdf.inputs["Metallic"].default_value = 1.0
+        mat.use_backface_culling = not double_sided
+    return mat
+
+
 def script_args():
     """Arguments after `--` on the Blender command line."""
     argv = sys.argv
@@ -50,7 +92,10 @@ def reset_scene():
 
 def material(name, colour=(1.0, 1.0, 1.0, 1.0), roughness=1.0, metallic=0.0):
     """A named material; the exporter writes its name and factors, the game maps the name to textures and
-    multiplies them by the factors (white / 1 = the texture as is). Alpha testing follows the name (*_card)."""
+    multiplies them by the factors (white / 1 = the texture as is). Alpha testing follows the name (*_card).
+    own.<set> names go to own_material (the colour and factors are ignored)."""
+    if own_set(name) is not None:
+        return own_material(own_set(name))
     if library_name(name) not in MATERIALS:
         raise ValueError(f"unknown material {name}; add it to MATERIALS and MeshPass")
     mat = bpy.data.materials.get(name)
@@ -229,6 +274,147 @@ def triangle_count(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
+def _own_slots(obj):
+    """{set: [material slot indices]} for the own.* materials of a mesh object."""
+    out = {}
+    if obj.type != "MESH":
+        return out
+    for i, mat in enumerate(obj.data.materials):
+        s = own_set(mat.name) if mat else None
+        if s:
+            out.setdefault(s, []).append(i)
+    return out
+
+
+def unwrap_own(objects, margin_px=8, size=2048, angle_limit=66.0):
+    """Gives every face with an own.* material a unique unwrap inside 0..1, one 0..1 square per set shared by all
+    the given objects (so a truck's Cab and Hood on own.body never overlap): Smart UV Project, then a pack with
+    rotation and an island margin of `margin_px` pixels at `size`. Faces with library materials keep their metre
+    UVs. Pass LOD0 objects only; make LOD1 afterwards by decimating (it keeps the UVs). Returns the sets done."""
+    objects = [o for o in objects if o.type == "MESH"]
+    sets = {}
+    for obj in objects:
+        for s in _own_slots(obj):
+            sets.setdefault(s, []).append(obj)
+    if not sets:
+        return []
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    margin = margin_px / size
+    for s, objs in sorted(sets.items()):
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in objs:
+            if not obj.data.uv_layers:
+                obj.data.uv_layers.new(name="UVMap")
+            slots = _own_slots(obj)[s]
+            for poly in obj.data.polygons:
+                poly.select = poly.material_index in slots
+            for e in obj.data.edges:
+                e.select = False
+            for v in obj.data.vertices:
+                v.select = False
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle_limit), island_margin=margin, area_weight=0.0,
+                                 correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=margin)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    print(f"  unwrapped own sets {sorted(sets)} on {[o.name for o in objects]}")
+    return sorted(sets)
+
+
+def png_size(path):
+    """(width, height) from a PNG header."""
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{path} is not a PNG")
+    return struct.unpack(">II", head[16:24])
+
+
+def texel_density(objects, model, size=None):
+    """Prints and returns {set: px per metre} for the own sets on `objects` (LOD0): sqrt(UV area x pixels / surface
+    area). The map size is the set's Diffuse.png if it exists, else `size` (the planned size); a set with neither
+    is reported as None. Floors (check_assets): soldiers 512, weapons 1024, truck 384 px/m."""
+    areas = {}
+    for obj in objects:
+        slots = _own_slots(obj)
+        if not slots or not obj.data.uv_layers:
+            continue
+        mesh = obj.data
+        uv = mesh.uv_layers.active.data
+        mw = obj.matrix_world
+        by_slot = {i: s for s, idx in slots.items() for i in idx}
+        for poly in mesh.polygons:
+            s = by_slot.get(poly.material_index)
+            if s is None:
+                continue
+            loops = list(poly.loop_indices)
+            uvs = [uv[i].uv for i in loops]
+            uv_area = abs(sum(uvs[i].x * uvs[(i + 1) % len(uvs)].y - uvs[(i + 1) % len(uvs)].x * uvs[i].y
+                              for i in range(len(uvs)))) / 2
+            co = [mw @ mesh.vertices[mesh.loops[i].vertex_index].co for i in loops]
+            area = sum(((co[i] - co[0]).cross(co[i + 1] - co[0])).length / 2 for i in range(1, len(co) - 1))
+            a = areas.setdefault(s, [0.0, 0.0])
+            a[0] += uv_area
+            a[1] += area
+    out = {}
+    for s, (uv_area, area) in sorted(areas.items()):
+        path = os.path.join(own_set_dir(model, s), "Diffuse.png")
+        w, h = png_size(path) if os.path.exists(path) else ((size, size) if size else (0, 0))
+        out[s] = math.sqrt(uv_area * w * h / area) if w and area > 0 else None
+        shown = f"{out[s]:.0f} px/m at {w}x{h}" if out[s] else "no map size yet"
+        print(f"  {model} own.{s}: UV area {uv_area:.2f}, surface {area:.2f} m2, {shown}")
+    return out
+
+
+def check_own_uvs(objects, path):
+    """Fails the export when a face with an own.* material has a UV outside 0..1 (needs unwrap_own)."""
+    for obj in objects:
+        slots = {i for idx in _own_slots(obj).values() for i in idx}
+        if not slots:
+            continue
+        if not obj.data.uv_layers:
+            raise ValueError(f"{path}: {obj.name} has own.* materials but no UVs")
+        uv = obj.data.uv_layers.active.data
+        for poly in obj.data.polygons:
+            if poly.material_index in slots and any(
+                    not (-1e-4 <= c <= 1 + 1e-4) for i in poly.loop_indices for c in uv[i].uv):
+                mat = obj.data.materials[poly.material_index].name
+                raise ValueError(f"{path}: {obj.name} face {poly.index} ({mat}) has UVs outside 0..1; "
+                                 "run unwrap_own first")
+
+
+def write_png(path, width, height, rgba):
+    """A solid-colour 8-bit RGBA PNG."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    row = b"\0" + bytes(rgba) * width
+    raw = zlib.compress(row * height, 6)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(path, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+                 + chunk(b"IDAT", raw) + chunk(b"IEND", b""))
+
+
+def write_flat_set(model, set_name, size=1024, albedo=(128, 128, 128), roughness=0.8, metal=0.0, overwrite=False):
+    """Placeholder maps for an own set (flat albedo, flat OpenGL normal, AO 1): lets the builder's export pass
+    check_assets and load in the game before the texturer replaces them. Never overwrites unless asked."""
+    folder = own_set_dir(model, set_name)
+    maps = {"Diffuse": tuple(albedo) + (255,), "nor_gl": (128, 128, 255, 255),
+            "arm": (255, round(roughness * 255), round(metal * 255), 255)}
+    for kind, colour in maps.items():
+        path = os.path.join(folder, kind + ".png")
+        if overwrite or not os.path.exists(path):
+            write_png(path, size, size, colour)
+    return folder
+
+
 def bake_cavity(obj, rays=12, distance=0.6, seed=1):
     """Bakes a cheap ambient occlusion into the blue channel of the colour attribute by ray casting against
     the object itself (vertex positions offset along the normal)."""
@@ -289,6 +475,8 @@ def export_glb(objects, path, max_tris, lod1_max=None):
             raise ValueError(f"{path}: {obj.name} has {tris} triangles, budget {limit}")
         print(f"  {os.path.basename(path)} {obj.name}: {tris} triangles, materials "
               f"{[m.name for m in obj.data.materials]}")
+    check_own_uvs(objects, path)
+    texel_density([o for o in objects if o.name == "LOD0"], os.path.splitext(os.path.basename(path))[0])
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -343,6 +531,8 @@ def export_parts_glb(lod0, parts, path, max_tris):
     if total > max_tris:
         raise ValueError(f"{path}: {total} triangles, budget {max_tris}")
     print(f"  {os.path.basename(path)}: {len(parts)} parts, {total} triangles")
+    check_own_uvs(parts, path)
+    texel_density(parts, os.path.splitext(os.path.basename(path))[0])
     for obj in parts:
         if obj.type == "MESH":
             triangulate_ngons(obj)
