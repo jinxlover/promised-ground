@@ -397,3 +397,12 @@ including stomring the beach and capturing the beach for now."
 - **Confirmed by the user, 2026-11-30:** "the D day thing is just example footage shot in engine as a showcase". It is
   not gameplay: scripted storming and capture, no player control, soldier AI or capture rules needed. The real
   gameplay is stage 3 (design: Frontlines attack and defend).
+
+## Change from the user, 2026-11-30: run through to the end, videos only at the end
+"keep going with stage 2 until done then start on stage 3 dont show me final videos until all stages are done"
+- Finish stage 2 in the current order, then start stage 3 **without waiting for the user's approval of stage 2**
+  (replaces the design's rule that a stage waits for approval). No separate basic playable slice first.
+- **No final videos are sent until all stages are done** (the agent's reading: stages 3 and 4; this includes the
+  truck cook-off proof and the D-Day showcase). Still make and check them along the way and keep them under
+  E:\WinterLine-data\review\. The project is still not done until the user accepts the cook-off clip.
+- Report progress in words. Ask only when blocked or when a decision is truly the user's.
