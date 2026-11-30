@@ -130,7 +130,8 @@ public sealed class Terrain
         return terrain;
     }
 
-    /// <summary>Digs a shell crater: a bowl about 0.2 r deep with a raised rim, and scorches the ground.</summary>
+    /// <summary>Digs a shell crater that is there from the start (the approved stage 1 craters): a bowl about 0.2 r
+    /// deep with a raised rim, and scorches the ground. Craters made during the scene are <see cref="Marks"/>.</summary>
     public void AddCrater(Vector2 centre, float radius)
     {
         if (!(radius > 0f) || !float.IsFinite(centre.X) || !float.IsFinite(centre.Y))
@@ -138,9 +139,27 @@ public sealed class Terrain
         _craters.Add((centre, radius));
     }
 
-    /// <summary>The ground surface, trenches included: what the terrain and trench meshes draw together.</summary>
+    /// <summary>The ground surface, trenches included: what the terrain and trench meshes draw together, before any
+    /// mark of the battle (<see cref="HeightAt"/>).</summary>
     public float Height(float x, float z) =>
         GroundHeight(x, z) + TrenchCut(DistanceToTrench(x, z));
+
+    /// <summary>The marks the battle leaves (craters, tracks, burns), as a function of time; none until set.</summary>
+    public GroundMarks? Marks { get; set; }
+
+    /// <summary>
+    /// The ground at a time: <see cref="Height"/> plus the craters dug by then (<see cref="GroundMarks.HeightOffset"/>).
+    /// Drawing, grounding (soldiers, vehicles, falls) and debris all use it, so they agree at every time.
+    /// </summary>
+    public float HeightAt(float x, float z, float time) =>
+        Height(x, z) + (Marks?.HeightOffset(x, z, time) ?? 0f);
+
+    /// <summary><see cref="HeightAt"/> as a height function for one time.</summary>
+    public Func<float, float, float> HeightFunc(float time) =>
+        Marks is null ? Height : (x, z) => HeightAt(x, z, time);
+
+    /// <summary>The highest the ground ever is at a point over the loop (the camera keeps clear of it).</summary>
+    public float CameraHeight(float x, float z) => Height(x, z) + (Marks?.MaxRaise(x, z) ?? 0f);
 
     /// <summary>
     /// The ground as if every trench were roofed over at its lip: equal to <see cref="Height"/> wherever
