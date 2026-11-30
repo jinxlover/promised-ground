@@ -375,3 +375,46 @@ for the observed target, so the behaviour never looks like ignoring the order.
 **Checks:** automated cases (rifle squad ordered at a tank observes and requests; same squad with anti-tank
 attacks from a sensible angle; flank-only weapon moves first; no radio delays sharing; forced order overrides;
 support request approve and refuse; friendly-fire distance on fire missions), then the user playing.
+
+## Smart movement and cover (user, 2026-11-30)
+"this kind of "smart" behavior should factor in with move orders and taking cover as well look to how call to arms
+does it, defilade is saying they will do it etc and see if you cant do more or the same". Stage 3. Extends "Attack
+orders and self-preservation": every order is intent, carried out with self-preservation, and soldiers say why.
+
+**Reference (researched 2026-11-30; weak sources: player forum posts, a third-party copy of the manual, no official
+AI notes; may be outdated)**
+- Call to Arms: Gates of Hell: players describe stance settings (hold position by default, free movement) and fire
+  modes (fire at will, return fire, hold fire); cover shown on hovering over terrain; right-drag to spread a squad
+  into positions facing a chosen way; double right-click sprint that ignores threats. Complaints: pathfinding, some
+  soldiers lagging stuck in cover while the squad moves, poor cover chosen (low sandbags leaving torso exposed),
+  move orders stopping soldiers from shooting back or waypoints breaking under fire, units not watching their arcs.
+  Replies say cover use works reasonably, especially in free movement.
+  https://steamcommunity.com/app/400750/discussions/0/3117046824729497062/
+  https://www.scribd.com/document/786289864/CtA-GoH-Game-manual-1-0
+- Defilade (developer's claims, unverified): almost any object, vehicle or tree as cover; squads fight cover to cover
+  to the ordered point; fire teams cover each other; formations chosen for the ground; waypoints.
+
+**Match** (what both describe): cover from real objects with a preview; drag to set facing and spread; move, attack
+move, sprint, secure area, waypoints; fire modes; stance choice; fire teams bounding.
+
+**Aim to do better** (the agent's goals, aimed at the complaints above; not a promise until tested):
+- **Routes weigh danger,** not only distance: known fields of fire, cover along the way, open crossings, obstacles,
+  vehicles. Known lanes are avoided or crossed with smoke and covering fire. A preview shows the route and its risky
+  stretches before confirming.
+- **Move styles:** cautious (cover to cover, one team always covering), normal, rush, and force sprint (ignores
+  threats, only when ordered, with a warning). Quiet, hold-fire movement stays hidden.
+- **Contact on the way:** return fire, get to cover, report; then continue, wait or ask, according to the order and
+  how bad it is. The order and waypoints are kept and resumed. No soldier is silently left behind: stragglers
+  rejoin, or the squad says why (pinned, wounded, path blocked) and covers or helps.
+- **Cover that protects:** scored by how much of the body it hides from known threats in the posture used, its
+  material, firing ability from it, escape route and crowding; re-scored as threats, damage, craters and vehicles
+  change. If nothing is good, say so, go prone, use smoke or fall back.
+- **Arcs:** positions are shared out so the squad watches all threatened directions.
+- **Respect the player:** an exact spot chosen by the player is used (with a warning if exposed); small automatic
+  adjustments stay within a visible radius; hold position means hold.
+- **Pathfinding** that handles trenches, craters, doors and moving vehicles, with stuck detection and recovery.
+
+**Checks:** automated scenarios (machine gun covering the direct route leads to a covered one or smoke; contact
+mid-move then resume; no straggler without a reason; chosen cover hides more than the alternatives; blocked path;
+force sprint obeys), measured over many runs, and side-by-side judgement by the user. Comparisons with either game
+are only claimed for behaviour actually tested here.
