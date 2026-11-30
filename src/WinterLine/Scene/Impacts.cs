@@ -4,7 +4,7 @@ namespace WinterLine.Scene;
 
 /// <summary>What the timeline's events put in the scene: volume instances (each with its light from the volume pass)
 /// and the debris of each burst.</summary>
-public sealed record ImpactSet(IReadOnlyList<VolumeInstance> Volumes, IReadOnlyList<(VolumeInstance Instance, Particle[] Debris)> Debris)
+public sealed record ImpactSet(IReadOnlyList<VolumeInstance> Volumes, IReadOnlyList<(VolumeInstance Instance, Particle[] Debris, float? Rate)> Debris)
 {
     public IEnumerable<string> Assets => Volumes.Select(v => v.Asset).Distinct();
 }
@@ -49,7 +49,7 @@ public static class Impacts
         BlastSystem? force = null, bool debris = true)
     {
         var volumes = new List<VolumeInstance>();
-        var bursts = new List<(VolumeInstance, Particle[])>();
+        var bursts = new List<(VolumeInstance, Particle[], float?)>();
         for (var i = 0; i < timeline.Events.Count; i++)
         {
             var e = timeline.Events[i];
@@ -65,7 +65,7 @@ public static class Impacts
                     var v = new VolumeInstance(a.Asset, new Vector3(x, g - 0.15f * a.Scale, z), a.Yaw, a.Scale, e.Time, a.Speed, a.Mirror) { Seed = e.Seed };
                     volumes.Add(v);
                     if (debris && a.Asset == LookTestBlasts.Blast)
-                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g, z), e.Seed * 7919 + 13, ground, a.Scale)));
+                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g, z), e.Seed * 7919 + 13, ground, a.Scale), null)); // stage 1: as approved
                     break;
                 }
                 case EventKind.ShellImpact:
@@ -85,7 +85,7 @@ public static class Impacts
                     };
                     volumes.Add(v);
                     if (debris && look.Debris.Count > 0f)
-                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g + lift, z), e.Seed * 7919 + 13, ground, look.DebrisReach * e.Scale, look.Debris)));
+                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g + lift, z), e.Seed * 7919 + 13, ground, look.DebrisReach * e.Scale, look.Debris), 1f)); // real-time debris: gravity looks right whatever the cloud's speed
                     if (look.SnowLayer)
                         volumes.Add(new VolumeInstance("snow_burst", new Vector3(x, g - 0.1f, z), yaw + 1.3f, look.Radius / 6f, e.Time,
                             assetLife("snow_burst") / (look.CloudLife * 0.8f), !mirror) { Seed = e.Seed + 1, EndTime = end, Kind = 1f });
@@ -137,7 +137,7 @@ public static class Impacts
                         { Seed = e.Seed + 10 + c, LightGain = look.LightGain, LightRadius = look.LightRadius, EndTime = end, Glow = 0.6f, Kind = VolumeInstance.FireKind };
                         volumes.Add(v);
                         if (debris)
-                            bursts.Add((v, Emitters.BlastDebris(fireAt + off + new Vector3(0f, 0.6f, 0f), e.Seed * 31 + c, ground, look.DebrisReach * 0.7f, look.Debris)));
+                            bursts.Add((v, Emitters.BlastDebris(fireAt + off + new Vector3(0f, 0.6f, 0f), e.Seed * 31 + c, ground, look.DebrisReach * 0.7f, look.Debris), 1f));
                     }
                     break;
                 }

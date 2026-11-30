@@ -17,7 +17,12 @@ public interface IParticleSource
 }
 
 /// <summary>One ground blast's debris, following its volume's age (so loops and speed match the explosion).</summary>
-public sealed record ParticleBlast(VolumeInstance Instance, float Life, Particle[] Debris);
+/// <summary>Debris of one burst. <paramref name="Rate"/>: debris seconds per scene second from the instance's start
+/// (1 = real time); null = the instance's own speed (the approved stage 1 blasts).</summary>
+public sealed record ParticleBlast(VolumeInstance Instance, float Life, Particle[] Debris, float? Rate = null)
+{
+    public float Age(float time) => Rate is { } r ? (time - Instance.StartTime) * r : Instance.Age(time, Life);
+}
 
 /// <summary>
 /// Debris, sparks and falling snow. Per frame:
@@ -240,7 +245,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         foreach (var blast in Blasts)
         {
             var v = blast.Instance;
-            var age = v.Age(frame.Time, blast.Life);
+            var age = blast.Age(frame.Time);
             if (!(age >= 0f))
                 continue;
             // A looping copy fades its debris with its smoke (VolumeInstance.FadeShare), so the restart is invisible.

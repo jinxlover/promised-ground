@@ -46,8 +46,8 @@ public static class Bench
                 if (run.Blasts > 0 || assets.Debris is null)
                     world.Particles.AddBlasts(world.Volumes, world.Terrain.Height);
                 else
-                    foreach (var (instance, parts) in assets.Debris)
-                        world.Particles.Blasts.Add(new ParticleBlast(instance, world.Volumes.AssetFor(instance).Life, parts));
+                    foreach (var (instance, parts, rate) in assets.Debris)
+                        world.Particles.Blasts.Add(new ParticleBlast(instance, world.Volumes.AssetFor(instance).Life, parts, rate));
 
                 var camera = OrbitCamera.Preset(run.View);
                 camera.Ground = world.Terrain.Height;

@@ -109,4 +109,44 @@ public class MunitionTests
         var e = Assert.Throws<ArgumentException>(() => Munitions.Get("nope"));
         Assert.Contains("nope", e.Message);
     }
+
+    [Fact]
+    public void Forcing_dynamic_falls_back_to_authored_where_there_is_no_pool()
+    {
+        foreach (var m in Munitions.All)
+            foreach (var f in Enum.GetValues<Fuze>())
+                foreach (var s in Enum.GetValues<Surface>())
+                {
+                    var look = BlastLook.For(m, f, s, m.FallAngleDeg, BlastSystem.Dynamic);
+                    if (look.Asset.StartsWith("dyn_"))
+                        Assert.True(DynamicBlasts.Pools.ContainsKey(look.Asset), $"{m.Id} {f} {s}: {look.Asset}");
+                    else
+                        Assert.Equal(BlastSystem.Authored, look.System);
+                }
+        float Ground(float x, float z) => 0f;
+        foreach (var name in new[] { "look", "set", "kill", "single:howitzer_155_he", "single:tank_125_he", "single:mine_at" })
+        {
+            var set = Impacts.Build(Showcase.Timeline(name), Ground, _ => 3f, BlastSystem.Dynamic);
+            Assert.NotEmpty(set.Volumes);
+        }
+    }
+
+    [Fact]
+    public void Delay_fuze_uses_the_authored_column_even_for_dynamic_munitions()
+    {
+        var look = BlastLook.For(Munitions.Mortar81, Fuze.Delay, Surface.SnowOverSoil, 75f);
+        Assert.Equal("blast_column", look.Asset);
+        Assert.Equal(BlastSystem.Authored, look.System);
+    }
+
+    [Fact]
+    public void Debris_plays_in_real_time_except_the_approved_stage_1_blasts()
+    {
+        var set = Impacts.Build(Timeline.Default(), (_, _) => 0f, _ => 3.75f);
+        Assert.All(set.Debris.Where(d => d.Instance.Seed <= 7), d => Assert.Null(d.Rate));
+        Assert.All(set.Debris.Where(d => d.Instance.Seed > 7), d => Assert.Equal(1f, d.Rate));
+        var slow = set.Debris.First(d => d.Rate == 1f && MathF.Abs(d.Instance.Speed - 1f) > 0.1f);
+        var blast = new WinterLine.Render.ParticleBlast(slow.Instance, 3.75f, slow.Debris, slow.Rate);
+        Assert.Equal(1f, blast.Age(slow.Instance.StartTime + 1f), 4);
+    }
 }

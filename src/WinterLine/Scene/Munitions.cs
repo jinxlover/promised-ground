@@ -194,12 +194,16 @@ public sealed record BlastLook(
         depth *= craterSoil;
 
         var scale = ReferenceScale * k;
-        if (system == BlastSystem.Dynamic && !airburst)
+        // Dynamic only for kinds with a simulated pool, and not for airbursts or buried bursts (the tall narrow column
+        // is authored); anything else falls back to its authored preset.
+        if (system == BlastSystem.Dynamic && !airburst && !buried && DynamicBlasts.Pools.ContainsKey("dyn_" + m.Kind))
         {
             // Simulated at the munition's own size (DynamicFx), drawn at scale 1.
             asset = "dyn_" + m.Kind;
             scale = 1f;
         }
+        else
+            system = BlastSystem.Authored;
         var lightGain = (ReferenceScale * k / scale) * (ReferenceScale * k / scale) * emission;
         return new BlastLook(asset, system, scale, lift, radius, height, life, emission, tint, lightGain, 34f * ReferenceScale * k,
             crater, depth, ReferenceScale * k,

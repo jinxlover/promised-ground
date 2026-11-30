@@ -22,7 +22,7 @@ public sealed class LookTestAssets
     /// <summary>The scene's script: it owns time for soldiers, vehicles and effects.</summary>
     public required Timeline Timeline { get; init; }
     /// <summary>Debris of each burst (null: the bench, whose blasts take the stage 1 debris).</summary>
-    public IReadOnlyList<(VolumeInstance Instance, Particle[] Debris)>? Debris { get; init; }
+    public IReadOnlyList<(VolumeInstance Instance, Particle[] Debris, float? Rate)>? Debris { get; init; }
     /// <summary>The skinned soldier of each faction ("a", "b": soldier_skinned[_b].glb) as its kit variants, and the
     /// clips the squad plays, by name; empty with the animated squad off.</summary>
     public Dictionary<string, IReadOnlyList<Model>> Soldiers { get; init; } = [];
@@ -108,7 +108,7 @@ public sealed class LookTestAssets
         var volumeFolder = Path.Combine(AssetFolder.Find(), "volumes");
         var volumes = new List<(string, string, VolumeSequence)>();
         IReadOnlyList<VolumeInstance> blasts;
-        IReadOnlyList<(VolumeInstance, Particle[])>? debris = null;
+        IReadOnlyList<(VolumeInstance, Particle[], float?)>? debris = null;
         if (benchBlasts > 0)
         {
             var path = Path.Combine(volumeFolder, LookTestBlasts.Blast + ".wlvol");
@@ -248,8 +248,8 @@ public sealed class LookTestWorld : IDisposable
                 foreach (var v in _vehicles)
                     Particles.Sources.Add(new VehicleParticles(v, assets.Terrain.Height));
                 if (assets.Debris is { } debris)
-                    foreach (var (instance, parts) in debris)
-                        Particles.Blasts.Add(new ParticleBlast(instance, Volumes.AssetFor(instance).Life, parts));
+                    foreach (var (instance, parts, rate) in debris)
+                        Particles.Blasts.Add(new ParticleBlast(instance, Volumes.AssetFor(instance).Life, parts, rate));
                 else
                     Particles.AddBlasts(Volumes, assets.Terrain.Height);
                 Renderer.Particles = Particles;
