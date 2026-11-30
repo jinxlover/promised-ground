@@ -155,7 +155,8 @@ public static class RagdollBake
                     }
                 }
                 using var settings = J.BodyCreationSettings.Create(compound, V(origin), Q(rotation), J.MotionType.Dynamic, MovingLayer);
-                settings.SetCollisionGroup(J.CollisionGroup.Create(filter, 0, (uint)b));
+                using var group = J.CollisionGroup.Create(filter, 0, (uint)b);
+                settings.SetCollisionGroup(group);
                 settings.SetMotionQuality(J.MotionQuality.LinearCast);
                 settings.SetFriction(0.8f);
                 settings.SetRestitution(0f);
@@ -260,8 +261,12 @@ public static class RagdollBake
         }
         finally
         {
+            // Each Create handed us a reference of our own: drop it once the system has let go.
             foreach (var c in constraints)
+            {
                 system.RemoveConstraint(c);
+                c.Dispose();
+            }
             foreach (var id in ids)
             {
                 bodies.RemoveBody(id);

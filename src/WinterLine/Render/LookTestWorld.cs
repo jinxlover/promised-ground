@@ -264,7 +264,8 @@ public sealed class LookTestWorld : IDisposable
             if (previousTime is not null)
                 AddPose(palette, skeleton, _previousPoses[k]);
             var previousIndex = previousTime is null ? poseIndex : poseIndex + 1;
-            _instances[k] = new SkinnedInstance(model, previousModel, poseIndex, previousIndex, SoldierKit.InstanceParams(track.Id));
+            _instances[k] = new SkinnedInstance(model, previousModel, poseIndex, previousIndex, SoldierKit.InstanceParams(track.Id),
+                falling ? _poses[k].Root : null);
             _groups[index].Add(_instances[k]);
         }
         LastFarSoldiers = far;

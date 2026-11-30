@@ -229,4 +229,20 @@ public class RagdollTests
             }
         }
     }
+
+    [Fact]
+    public void A_thrown_body_is_culled_round_its_hips_not_where_the_fall_began()
+    {
+        var pose = new Pose(Skel.Names.Length);
+        var (_, fall, _, _) = Cases.Value.Single(c => c.Name == "thrown sideways");
+        fall.Sample(4f, pose);
+        var model = Matrix4x4.CreateRotationY(0.7f) * Matrix4x4.CreateTranslation(10f, 1f, -5f);
+        var hips = Vector3.Transform(pose.Root, model);
+        var oldWay = new WinterLine.Render.SkinnedInstance(model, model, 0, 0, Vector4.One);
+        Assert.True(Vector3.Distance(oldWay.CullPoint, hips) > WinterLine.Render.SkinnedMeshPass.CullRadius,
+            "the body should have travelled out of the fall-start cull sphere (else this checks nothing)");
+        var ragdoll = oldWay with { CullCentre = pose.Root };
+        Assert.True(Vector3.Distance(ragdoll.CullPoint, hips) < 1e-3f);
+        Assert.Equal(new Vector3(10f, 1f + WinterLine.Render.SkinnedMeshPass.CullHeight, -5f), oldWay.CullPoint);
+    }
 }

@@ -240,7 +240,15 @@ public sealed class SquadFalls
         _ = skeleton.RestLocalRotation; // derive the rest transforms once, before the threads read them
         var baked = new (BakedFall, Matrix4x4)[falling.Length];
         // Each fall is its own single-threaded simulation, so baking them side by side changes no frame.
-        Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, height));
+        try
+        {
+            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, height));
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            // Show the bake's own error (a missing jolt.dll reads as a RagdollUnavailableException), not "one or more errors".
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+        }
         var falls = new Dictionary<SoldierTrack, (BakedFall, Matrix4x4)>();
         for (var i = 0; i < falling.Length; i++)
             falls[falling[i]] = baked[i];

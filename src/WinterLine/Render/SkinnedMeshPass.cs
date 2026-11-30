@@ -14,9 +14,16 @@ namespace WinterLine.Render;
 /// pose in the bone palette given to <see cref="SkinnedMeshPass.Draw(Model, ReadOnlySpan{SkinnedInstance}, ReadOnlySpan{Matrix4x4})"/>
 /// (pose k = palette entries k * joints .. k * joints + joints - 1), and the mesh params (x variation 0..1, y snow
 /// bias, z camera fade, 1 = solid). Last frame's matrix and pose make the velocity (TAA); give the same as this
-/// frame's for no motion.
+/// frame's for no motion. <paramref name="CullCentre"/> is the point (in the model frame) the culling sphere is centred
+/// on; null: <see cref="SkinnedMeshPass.CullHeight"/> above the model origin. A ragdoll keeps its fall-start model
+/// matrix while the body travels metres away, so it gives its posed hips here.
 /// </summary>
-public readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevModel, int PoseIndex, int PrevPoseIndex, Vector4 Params);
+public readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevModel, int PoseIndex, int PrevPoseIndex, Vector4 Params,
+    Vector3? CullCentre = null)
+{
+    /// <summary>World centre of the culling sphere (every pass, shadow cascades included).</summary>
+    public Vector3 CullPoint => Vector3.Transform(CullCentre ?? new Vector3(0f, SkinnedMeshPass.CullHeight, 0f), Model);
+}
 
 /// <summary>
 /// GPU-skinned meshes (the soldiers): an opaque pass (shaded by skinned.frag, i.e. mesh_surface.glsl with the scenery's materials, shared with
@@ -344,7 +351,7 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
             var first = _instanceCursor;
             foreach (var i in entry.Instances)
             {
-                if (!MeshPass.SphereVisible(planes, i.Model.Translation + new Vector3(0f, CullHeight, 0f), CullRadius))
+                if (!MeshPass.SphereVisible(planes, i.CullPoint, CullRadius))
                     continue;
                 if (_instanceCursor >= _instanceCapacity)
                     break; // cannot happen: Prepare sized the buffer for the worst case
