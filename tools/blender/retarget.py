@@ -49,6 +49,7 @@ GRIP_R = np.array([0.0, 0.0, -0.05])
 GRIP_L = np.array([0.22, 0.0, -0.012])
 STOCK_END = np.array([-0.37, 0.0, 0.02])
 SIGHT = np.array([0.03, 0.0, 0.095])
+MAG_TIP = np.array([0.14, 0.0, -0.17])   # bottom of the magazine (rifle frame), from the mesh
 HAND_DIR = {"R": np.array([0.9, 0.0, -0.42]), "L": np.array([0.25, -0.85, 0.45])}   # finger direction, rifle frame
 PALM_N = {"R": np.array([0.0, 1.0, 0.0]), "L": np.array([0.0, 0.0, 1.0])}           # palm normal, rifle frame
 GRIP_OFFSET = 0.03
@@ -600,21 +601,47 @@ class Retargeter:
             Dh = R[ih] @ r.B[ih][:3, :3].T
             hf, hu = Dh @ np.array([0.0, -1.0, 0.0]), Dh @ np.array([0.0, 0.0, 1.0])
             flat = norm([hf[0] + hu[0], hf[1] + hu[1], 0.0])
-            Rr = rifle_axes(flat) @ rot_axis_angle([1.0, 0, 0], math.radians(spec.get("crawl_cant", -90.0)))
+            if spec.get("crawl_dir") == "forearm":
+                # Low crawl: the rifle lies along the left forearm (muzzle past the hand, butt trailing beside the
+                # arm), turned out by crawl_out degrees so the butt clears the upper arm, muzzle up crawl_pitch.
+                fa = Pm[r.ix["LeftHand"]][:3, 3] - Pm[r.ix["LeftForeArm"]][:3, 3]
+                fa = norm([fa[0], fa[1], 0.0]) if np.linalg.norm(fa[:2]) > 0.05 else flat
+                left = Dh @ np.array([1.0, 0.0, 0.0])
+                left = norm([left[0], left[1], 0.0])
+                o, pz = math.radians(spec.get("crawl_out", 15.0)), math.radians(spec.get("crawl_pitch", 4.0))
+                d = norm(fa * math.cos(o) + left * math.sin(o))
+                flat = norm(d * math.cos(pz) + np.array([0.0, 0.0, math.sin(pz)]))
+            cant = math.radians(spec.get("crawl_cant", -90.0))
             gl = self.palm_world(Pm, "L")
             f_dir = norm(HAND_DIR["L"])
             palm_n = norm(PALM_N["L"] - f_dir * np.dot(PALM_N["L"], f_dir))
             grip_pt = GRIP_L - palm_n * GRIP_OFFSET
+            Rr = rifle_axes(flat) @ rot_axis_angle([1.0, 0, 0], cant)
             return mat4(Rr, gl - Rr @ grip_pt)
-        if mode == "ready":
-            pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.08, -0.05]))
-            if spec.get("ready_frame", "heading") == "chest":
+        if mode in ("ready", "hold"):
+            # hold: held upright in the left hand alone in front of the left chest (right arm busy, e.g. throwing):
+            # the left grip rides the chest at "hold_grip" (from the right shoulder joint, chest rest frame), the
+            # muzzle points along "hold_dir" in the chest's level heading frame (upright whatever the lean, so the
+            # stock never swings into the thighs), sights toward "hold_top" (default: toward the body).
+            if mode == "hold":
+                flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])
+                zup = np.array([0.0, 0.0, 1.0])
+                F = np.stack([np.cross(zup, flat), -flat, zup], axis=1)
+                aim = norm(F @ norm(spec.get("hold_dir", [0.2, -0.2, 1.0])))
+                Rr = rifle_axes(aim, F @ norm(spec.get("hold_top", [0.0, 1.0, 0.0])))
+                grip = h[r.ix["RightArm"]] + D @ np.array(spec.get("hold_grip", [0.35, -0.43, 0.07]))
+                return mat4(Rr, grip - Rr @ GRIP_L)
+            else:
+                pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.08, -0.05]))
+                ready_dir = spec.get("ready_dir", [0.3, -1.0, -0.5])
+                frame_key = spec.get("ready_frame", "heading")
+            if frame_key == "chest":
                 F, rup = D, up
             else:   # the chest's heading only (level), so leaning does not tip the muzzle into the ground
                 flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])   # standing: chest front; lying: toward the head
                 zup = np.array([0.0, 0.0, 1.0])
                 F, rup = np.stack([np.cross(zup, flat), -flat, zup], axis=1), zup
-            aim = norm(F @ norm(spec.get("ready_dir", [0.3, -1.0, -0.5])))
+            aim = norm(F @ norm(ready_dir))
             Rr = rifle_axes(aim, rup)
             return mat4(Rr, pocket - Rr @ STOCK_END)
         pR, pL = self.palm_world(Pm, "R"), self.palm_world(Pm, "L")
@@ -722,11 +749,24 @@ def rifle_weights(spec, n):
     return out
 
 
+def recoil_curve(rc, n):
+    """Per-frame recoil 0..1 from {"frames": [shot frames], ...}: up to full in 2 frames, then back down
+    (e-folding 3.5 frames). None without shots."""
+    if not rc:
+        return None
+    k = np.zeros(n)
+    for s in rc["frames"]:
+        for t in range(int(s), n):
+            d = t - s
+            k[t] = max(k[t], d / 2.0 if d < 2 else math.exp(-(d - 2) / 3.5))
+    return k
+
+
 def slerp_mat(A, B, t):
     return exp_rot(log_rot(B @ A.T) * t) @ A
 
 
-def foot_targets(ret, Rfk, hips, heel, toe, s):
+def foot_targets(ret, Rfk, hips, heel, toe, s, lock_at=0.5):
     """One foot's wanted ankle position (x, y; height is solved later), lock weight, contact mask and world rotations
     of the foot and toe bones, from Kimodo's heel / toe contacts. Phases inside a contact: heel only (ankle fixed,
     the foot may still turn about the heel), flat (heel and toe: ankle fixed, foot and toe frozen), toe only (ball
@@ -800,7 +840,10 @@ def foot_targets(ret, Rfk, hips, heel, toe, s):
                 if mode is None:
                     o = off if m == "ball" else hoff
                     span = [u for u in range(t, b) if (phase[u] == 3) == (m == "ball")] or [t]
-                    point = np.mean([ank[u] + Rf_t[u] @ o for u in span], 0)
+                    pts_ = np.array([ank[u] + Rf_t[u] @ o for u in span])
+                    # lock_at: where along the contact the foot is planted (0.5 = its mean position; toward 1 =
+                    # where the source foot ends up, reachable when the body moves on over a dragging foot).
+                    point = pts_.mean(0) if lock_at == 0.5 else pts_[min(len(pts_) - 1, int(round(lock_at * (len(pts_) - 1))))]
                 elif m == "ball":    # heel lifts: keep the ball where the locked foot has it
                     point = point - Rf_t[t - 1] @ hoff + Rf_t[t - 1] @ off
                 else:                # heel comes down: keep the heel where the foot rolled back onto it
@@ -851,6 +894,42 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
         Rfk = np.einsum("ij,tkjl->tkil", Rz, Rfk)
         hips = hips @ Rz.T
         log(f"    turned {math.degrees(yaw):+.1f} deg so the aim points forward")
+    lift = spec.get("spine_lift", 0.0)
+    if lift:
+        # Straighten a rounded back (degrees of extension, split Spine 30 % / Spine1 35 % / Spine2 35 %); the hips
+        # and legs keep the source motion, the head and arms ride on the chest.
+        for t in range(N):
+            for bone, part in (("Spine", 0.3), ("Spine1", 0.35), ("Spine2", 0.35)):
+                D, _, _ = ret.chest_frame(Rfk[t])
+                axis = D @ np.array([-1.0, 0.0, 0.0])
+                old = Rfk[t, r.ix[bone]].copy()
+                Rfk[t, r.ix[bone]] = rot_axis_angle(axis, math.radians(lift * part)) @ old
+                ret.keep_children(Rfk[t], bone, old)
+    air = spec.get("airborne")
+    if air:
+        # A flight phase: between take-off and landing (clip frames a, b) the whole body rises on a parabola that
+        # peaks at air["height"] metres; no foot may be locked inside it.
+        a, b = air["frames"]
+        for t in range(a, b + 1):
+            hips[t, 2] += 4.0 * air["height"] * (t - a) * (b - t) / float((b - a) ** 2)
+        for s_ in "LR":
+            heel[s_] = heel[s_].copy(); toe[s_] = toe[s_].copy()
+            heel[s_][a + 1:b] = False; toe[s_][a + 1:b] = False
+    recoil = recoil_curve(spec.get("recoil"), N)
+    if recoil is not None and loop:
+        raise ValueError("recoil is for one-shot clips")
+    if recoil is not None:
+        # Each shot rocks the upper body back (Spine1 40 % / Spine2 60 % of recoil["spine"] degrees); the stock rides
+        # the shoulder pocket, so it comes back with it. The muzzle climb is added to the rifle below.
+        for t in range(N):
+            if recoil[t] < 1e-4:
+                continue
+            for bone, part in (("Spine1", 0.4), ("Spine2", 0.6)):
+                D, _, _ = ret.chest_frame(Rfk[t])
+                axis = D @ np.array([-1.0, 0.0, 0.0])
+                old = Rfk[t, r.ix[bone]].copy()
+                Rfk[t, r.ix[bone]] = rot_axis_angle(axis, math.radians(spec["recoil"]["spine"] * part * recoil[t])) @ old
+                ret.keep_children(Rfk[t], bone, old)
     look = spec.get("look_up", 0.0)
     if look:
         # Lift the head (degrees, split neck 40 % / head 60 %) where the source looks at its feet.
@@ -878,7 +957,7 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
         R_e, hips_e, heel_e, toe_e, sl = Rfk, hips, heel, toe, slice(0, N)
     feet = {}
     for s in "LR":
-        tgt, w, c, rf, rtoe = foot_targets(ret, R_e, hips_e, heel_e, toe_e, s)
+        tgt, w, c, rf, rtoe = foot_targets(ret, R_e, hips_e, heel_e, toe_e, s, spec.get("lock_at", 0.5))
         tgt, w, c, rf, rtoe = tgt[sl].copy(), w[sl], c[sl], rf[sl], rtoe[sl]
         if loop:
             # Rolling heel <-> toe inside one contact can leave a lock a little off after a whole cycle; spread that
@@ -892,13 +971,17 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
     N = len(hips)
 
     rw = rifle_weights(spec, N)
-    w_right = sum(rw[m] for m in rw if m != "left")
+    w_right = sum(rw[m] for m in rw if m not in ("left", "hold"))
     w_right = np.minimum(w_right, interp_keys(spec.get("right_hand"), N, 1.0))
     body_lift = np.zeros(N)
     rifle_lift = np.zeros(N)
+    rifle_roll = np.zeros(N)
+    clear = spec.get("crawl_clear", 0.0)
+    clear_pts = np.array([MAG_TIP, [-0.02, 0.0, -0.12], [-0.2, 0.0, -0.06], STOCK_END])
     out = None
     for it in range(4):
         out, need_body, need_rifle, diag = [], np.zeros(N), np.zeros(N), {"miss_r": np.zeros(N), "miss_l": np.zeros(N)}
+        need_roll = np.zeros(N)
         ret.prev_twist = {}
         for t in range(N):
             R = Rfk[t].copy()
@@ -912,6 +995,10 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
                 h = ret.heads(R, hh)
                 ank = h[i_foot].copy()
                 ank[:2] = tgt[t, :2]
+                if spec.get("feet_keep_height"):
+                    # Lying down the body rests on its thick kit (body_lift); the feet stay at the source's height
+                    # above the ground instead of being lifted with it (lifted, a prone soldier's boots hover).
+                    ank[2] -= body_lift[t]
                 lift = ret.sole_lift(s, Rf_world, Rt_world, ank)
                 # Planted: sole on the ground. Swinging: at least SWING_CLEAR above it (less while landing), so a
                 # low swing never scrapes along the snow.
@@ -923,14 +1010,44 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             # Rifle and arms.
             Pm, h = ret.mats(R, hh)
             wanted = None
+            grip_pt, grip_w = np.zeros(3), 0.0
             for m, wm in rw.items():
                 if wm[t] <= 1e-4:
                     continue
                 M = ret.wanted_rifle(m, Pm, R, h, spec)
                 wanted = M if wanted is None else blend_mats(wanted, M, wm[t] / max(sum(rw[k][t] for k in rw if k <= m), 1e-6))
+                grip_pt += wm[t] * (M[:3, :3] @ GRIP_L + M[:3, 3])
+                grip_w += wm[t]
             wanted = wanted.copy()
+            if recoil is not None and recoil[t] > 1e-4:
+                # Muzzle climb: the rifle turns up about its stock end by recoil["pitch"] degrees at the peak.
+                s_end = wanted[:3, :3] @ STOCK_END + wanted[:3, 3]
+                Q = rot_axis_angle(wanted[:3, :3] @ np.array([0.0, 1.0, 0.0]), -math.radians(spec["recoil"]["pitch"] * recoil[t]))
+                wanted[:3, :3] = Q @ wanted[:3, :3]
+                wanted[:3, 3] = s_end - wanted[:3, :3] @ STOCK_END
+            if spec.get("blend_pivot") == "left_grip":
+                # Mode changes turn the rifle about the left hand's grip (which moves straight between the modes'
+                # grips) instead of about the pistol grip, so the stock swings round the hand, clear of the torso.
+                g = grip_pt / grip_w
+                wanted[:3, 3] = g - wanted[:3, :3] @ GRIP_L
+                push = spec.get("blend_out", 0.0)
+                mix = 1.0 - max(rw[k][t] for k in rw) / grip_w     # 0 outside a change, 0.5 at its middle
+                if push and mix > 1e-4:
+                    # Also turn it about that grip so the stock end swings out in front of the chest (peak `push`
+                    # metres), not across the vest; the hand does not move, so reach is unchanged.
+                    _, fwd_c, _ = ret.chest_frame(R)
+                    s = wanted[:3, :3] @ STOCK_END + wanted[:3, 3]
+                    Q = rot_min(s - g, s + fwd_c * push * min(1.0, 4.0 * mix) - g)
+                    wanted[:3, :3] = Q @ wanted[:3, :3]
+                    wanted[:3, 3] = g - wanted[:3, :3] @ GRIP_L
             wanted[2, 3] += rifle_lift[t]
-            elbow_l = h[r.ix["LeftForeArm"]] + np.array([0.15, 0.1, -0.15])
+            if rifle_roll[t] > 1e-5:
+                # Roll about the bore through the left grip so the magazine / butt clear the left upper arm.
+                gp = wanted[:3, :3] @ GRIP_L + wanted[:3, 3]
+                Q = rot_axis_angle(wanted[:3, 0], spec.get("crawl_roll_sign", 1.0) * rifle_roll[t])
+                wanted[:3, :3] = Q @ wanted[:3, :3]
+                wanted[:3, 3] = gp - wanted[:3, :3] @ GRIP_L
+            elbow_l = h[r.ix["LeftForeArm"]] + np.array(spec.get("pole_l", [0.15, 0.1, -0.15]))
             target_l = wanted @ np.linalg.inv(ret.O["L"])
             w_left = 1.0   # "left" mode asks for the transferred hand itself (plus any lift), so IK keeps it
             diag["miss_l"][t] = ret.solve_arm(R, hh, "L", target_l, w_left, elbow_l)
@@ -957,11 +1074,23 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             mask[r.rifle_verts] = False
             need_body[t] = max(0.0, -(z[mask].min() + 0.005))
             need_rifle[t] = max(0.0, -(z[r.rifle_verts].min() + 0.003)) if len(r.rifle_verts) else 0.0
+            if clear:
+                # How far the magazine / grip / butt are from the left upper arm's bone line (the rifle frame is
+                # the one the left hand really holds); the shortfall becomes roll (lever of the magazine 0.17 m).
+                Mr = Pm[r.ix["LeftHand"]] @ ret.O["L"]
+                pw = clear_pts @ Mr[:3, :3].T + Mr[:3, 3]
+                a0, a1 = h[r.ix["LeftArm"]], h[r.ix["LeftForeArm"]]
+                u = np.clip((pw - a0) @ (a1 - a0) / max(np.dot(a1 - a0, a1 - a0), 1e-9), 0.0, 1.0)
+                g = float(np.linalg.norm(pw - (a0 + u[:, None] * (a1 - a0)), axis=1).min())
+                need_roll[t] = max(0.0, clear - g) / 0.17
             out.append(Pm)
-        if need_body.max() < 0.002 and need_rifle.max() < 0.002:
+        if need_body.max() < 0.002 and need_rifle.max() < 0.002 and need_roll.max() < 0.01:
             break
         body_lift = smooth_up(body_lift + need_body, cyclic=loop)
         rifle_lift = smooth_up(rifle_lift + need_rifle, cyclic=loop)
+        if clear:
+            rifle_roll = smooth_up(rifle_roll + need_roll, cyclic=loop)
+            log(f"    pass {it + 1}: rolling the rifle up to {math.degrees(rifle_roll.max()):.0f} deg clear of the left arm")
         log(f"    pass {it + 1}: lifting the body up to {body_lift.max() * 100:.1f} cm, the rifle up to {rifle_lift.max() * 100:.1f} cm")
     diag.update({"body_lift": body_lift, "rifle_lift": rifle_lift, "contacts": {s: feet[s][2] for s in "LR"},
                  "lock_weight": {s: feet[s][1] for s in "LR"}, "w_right": w_right,

@@ -147,6 +147,16 @@ def solve(rig, specs, names, force):
         bvh = os.path.join(MOTION, "bvh", "direct", "attempts", f"{src_name}.bvh")
         npz = os.path.join(MOTION, "npz", "direct", f"{src_name}.npz")
         src = rt.Source(bvh, npz, REFERENCE)
+        if spec.get("locks") == "geometry":
+            # Lock the feet where the source geometry shows them down and still (low and slow), not on Kimodo's
+            # contact labels: in a crawl the labels miss the feet resting on the ground between pushes.
+            src.heel, src.toe = src.geo_heel, src.geo_toe
+            for s_ in spec.get("flat_feet", []):
+                # Heel and toe stance merged into one flat lock for this foot: a crawling soldier's boot rests on
+                # its toes and is pushed against; it does not roll heel-to-toe (switching pivots slid it 3.2 cm).
+                m = src.geo_heel[s_] | src.geo_toe[s_]
+                src.heel = {**src.heel, s_: m}
+                src.toe = {**src.toe, s_: m}
         if NO_CONTACTS:
             src.heel = {k: np.zeros_like(v) for k, v in src.heel.items()}
             src.toe = {k: np.zeros_like(v) for k, v in src.toe.items()}
@@ -443,6 +453,18 @@ def interior_accel(quats):
     return worst
 
 
+RAY_DIRS = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+
+
+def enclosed(tree, p):
+    """A point inside the body has body surface in every direction. The nearest-face sign test alone is fooled near
+    open shells and edges (the kit is separate open pieces): throw_grenade's muzzle beside the helmet was counted
+    35-40 cm 'inside' the head, which is thinner than that. Such a point sees open space along at least one axis, so
+    it is not enclosed and not counted."""
+    from mathutils import Vector
+    return all(tree.ray_cast(Vector(p), Vector(d))[0] is not None for d in RAY_DIRS)
+
+
 def rifle_body_penetration(rig, mesh, P, pen=0.015, hand_clear=0.08):
     """Per frame, how many rifle vertices are more than `pen` inside the soldier's surface (signed distance to the
     nearest body face; rifle vertices within `hand_clear` of the hands are left out: the hands hold it)."""
@@ -468,7 +490,7 @@ def rifle_body_penetration(rig, mesh, P, pen=0.015, hand_clear=0.08):
             if np.min(np.linalg.norm(palms - p, axis=1)) < hand_clear:
                 continue
             loc, nrm, _, dist = tree.find_nearest(Vector(p))
-            if loc is not None and dist > pen and (Vector(p) - loc).dot(nrm) < 0:
+            if loc is not None and dist > pen and (Vector(p) - loc).dot(nrm) < 0 and enclosed(tree, p):
                 x = rx[j]
                 reg = "stock" if x < -0.15 else "receiver" if x < 0.20 else "front"
                 regions[reg] += 1

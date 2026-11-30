@@ -91,8 +91,17 @@
       "attempts": [
         {"prompt": "a soldier crawls forward on their stomach on the ground", "seed": 1},
         {"prompt": "a person lying face down crawls forward on the elbows and knees, staying low", "seed": 1},
-        {"prompt": "a soldier crawls forward on their stomach on the ground", "seed": 6}
-      ]
+        {"prompt": "a soldier crawls forward on their stomach on the ground", "seed": 6},
+        {"prompt": "a soldier performs a low crawl, lying flat on his stomach and pulling himself forward with his forearms while pushing with one bent leg, both legs staying flat on the ground", "seed": 1},
+        {"prompt": "a person army crawls forward on the stomach, dragging the legs flat along the ground behind them", "seed": 2},
+        {"prompt": "a soldier crawls forward flat on the ground on his elbows and knees, keeping his feet low on the ground", "seed": 3},
+        {"prompt": "a soldier performs a low crawl, lying flat on his stomach and pulling himself forward with his forearms while pushing with one bent leg, both legs staying flat on the ground", "seed": 4},
+        {"prompt": "a soldier crawls forward on his belly, pulling with his elbows and pushing with his knees, head down, legs flat", "seed": 5},
+        {"prompt": "a person crawls forward on the stomach like a commando, alternating arms and legs, staying low to the ground", "seed": 6},
+        {"prompt": "a soldier crawls forward on his belly, pulling with his elbows and pushing with his knees, head down, legs flat", "seed": 7},
+        {"prompt": "a person crawls forward on the stomach like a commando, alternating arms and legs, staying low to the ground", "seed": 8}
+      ],
+      "_task2b": "a3-a10: low-crawl wording (task 2b: legs flat, feet on the ground)"
     },
     "from_prone": {
       "seconds": 4.0,
@@ -109,8 +118,17 @@
       "attempts": [
         {"prompt": "a soldier runs forward and dives to the ground, landing on their stomach", "seed": 1},
         {"prompt": "a person jumps forward and throws themselves flat onto the ground face down", "seed": 1},
-        {"prompt": "a soldier runs forward and dives to the ground, landing on their stomach", "seed": 6}
-      ]
+        {"prompt": "a soldier runs forward and dives to the ground, landing on their stomach", "seed": 6},
+        {"prompt": "a soldier sprints forward and leaps headfirst, flying through the air before landing flat on his stomach", "seed": 1},
+        {"prompt": "a person runs and jumps forward into a dive, body horizontal in the air, then lands on the stomach", "seed": 2},
+        {"prompt": "a soldier sprints forward and leaps headfirst, flying through the air before landing flat on his stomach", "seed": 3},
+        {"prompt": "a person runs and jumps forward into a dive, body horizontal in the air, then lands on the stomach", "seed": 4},
+        {"prompt": "a person runs, jumps forward with both feet off the ground, flies through the air horizontally and lands on the chest and stomach", "seed": 5},
+        {"prompt": "a soldier running forward launches into a long flying dive, arms reaching forward, and slides to a stop on his belly", "seed": 6},
+        {"prompt": "a person runs, jumps forward with both feet off the ground, flies through the air horizontally and lands on the chest and stomach", "seed": 7},
+        {"prompt": "a soldier running forward launches into a long flying dive, arms reaching forward, and slides to a stop on his belly", "seed": 8}
+      ],
+      "_task2b": "a3-a10: airborne dive wording (task 2b)"
     },
     "throw_grenade": {
       "seconds": 3.0,
