@@ -316,3 +316,22 @@ user decides when it looks correct. Pieces are built inside the tasks that own t
   Sound is outside the clip unless sound is in the project by then.
 - Deliverable: one uninterrupted in-game capture, about 25-40 s, at 1080p, from the game camera, plus one close
   angle of the same event; deterministic and replayable in the live window. Fix what the user rejects.
+
+## Change from the user, 2026-11-30: sound (new Task 8a, before Task 8b)
+"creatively acquire the sound files yourself, youtube-mp3 for random sound fx etc, whatever you gotta do. I'll test
+them in game myself"
+- The agent gathers and makes all sound; the user only tests in game. Downloading **free-licensed** sound files is
+  approved without asking each time (this approval covers sound files and the BRUTAL audio package only). List every
+  file with source, size and licence in `assets\CREDITS.md`; keep raw packs on E:.
+- **Not used:** ripping YouTube audio or converter sites (against YouTube's terms, unclear rights, malware risk);
+  Defilade or other games' sounds. The user was told.
+- Sources, in order: CC0 or public-domain libraries (for example Kenney, OpenGameArt CC0, public-domain archive
+  recordings), free-for-games bundles whose licence allows it (for example Sonniss GDC), then synthesis and layering
+  with the local tools (`chirp`, SoundCraft CLI). Sites needing an account: skip, or ask.
+- Game audio: BRUTAL audio bindings (`Ahwoo.Brutal.OpenAl` or SDL mixer). Positional sound, distance falloff and
+  low-pass, delay by speed of sound, near and far versions, zoom-dependent mix, random variation, voice limit,
+  volume setting and mute key. Events come from the timeline so sound matches picture.
+- Needed: rifle and machine-gun fire, tank gun, autocannon, rocket launch and flight, explosions by munition
+  (155 vs 81 mm differ), debris fall, engines and tracks, truck, fire, ammunition cook-off popping and secondary
+  blast, wind, footsteps in snow.
+- Tests run muted. Captured proof clips include the sound (mixed offline from the same events, deterministic).
