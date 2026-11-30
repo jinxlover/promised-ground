@@ -411,6 +411,7 @@ class Rig:
         me = mesh_obj.data
         V = len(me.vertices)
         self.rest = np.array([v.co[:] for v in me.vertices])
+        self.polys = [tuple(pl.vertices) for pl in me.polygons]
         gname = {g.index: g.name for g in mesh_obj.vertex_groups}
         idx, wts = np.zeros((V, 4), int), np.zeros((V, 4))
         for v in me.vertices:
@@ -623,6 +624,18 @@ class Retargeter:
                 gl[2] = z_a
             Rr = rifle_axes(flat) @ rot_axis_angle([1.0, 0, 0], cant)
             return mat4(Rr, gl - Rr @ grip_pt)
+        if mode == "side":
+            # One-handed carry in the left hand along the left side (right arm busy, e.g. throwing): handguard at
+            # side_grip = [left, forward, up] from the left shoulder joint in the chest's level heading frame,
+            # muzzle forward and down by side_pitch degrees, sights up.
+            flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])
+            zup = np.array([0.0, 0.0, 1.0])
+            lft = np.cross(zup, flat)
+            sl, sf, su = spec.get("side_grip", [0.08, 0.2, -0.42])
+            grip = h[r.ix["LeftArm"]] + lft * sl + flat * sf + zup * su
+            pz = math.radians(spec.get("side_pitch", 30.0))
+            Rr = rifle_axes(flat * math.cos(pz) - zup * math.sin(pz))
+            return mat4(Rr, grip - Rr @ GRIP_L)
         if mode == "ready":
             # (task 2b review: butt 3 cm further forward than before, it sat up to 5 cm inside the vest)
             pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.11, -0.05]))
@@ -749,6 +762,108 @@ def rifle_weights(spec, n):
 # The rifle's stock and receiver as a box in the rifle frame (x along the bore, z up), from the rifle mesh: the
 # magazine and pistol grip below it are left out (the hands hold those).
 RIFLE_BOX = (np.array([-0.37, -0.018, -0.042]), np.array([0.20, 0.018, 0.066]))
+
+
+class RifleContactSolver:
+    """Rifle push-out for the solver (task 2b review), the same measure as export_clips.RifleContact: crossing
+    rifle / body faces (BVH overlap), depth = body corners inside the rifle face or rifle corners behind the body
+    face, capped by the distance to the other's nearest surface. Each pair deeper than it may be asks the rifle to
+    move: along the body face normal (rifle corner inside the body) or against the rifle face normal (body corner
+    inside the rifle). Allowed as in the gate, with margin: the hands that hold it and their wrists; the butt in the
+    pocket while the right hand holds it (3.5 cm); the cheek on the stock while aiming (2 cm); else 2 mm."""
+    ALLOW = {"pocket": 0.035, "cheek": 0.02, "other": 0.002}
+    POCKET = ("RightShoulder", "RightArm", "Spine2", "Spine1")
+    CHEEK = ("Head", "Neck")
+    HANDS = ("Hand", "HandIndex1", "HandIndex2", "HandThumb1")
+
+    def __init__(self, r):
+        self.r = r
+        rifle = set(int(i) for i in r.rifle_verts)
+        dom = r.vidx[:, 0]
+        self.body_polys, self.body_bone, self.rifle_polys = [], [], []
+        for vs in r.polys:
+            if any(v in rifle for v in vs):
+                if all(v in rifle for v in vs):
+                    self.rifle_polys.append(vs)
+            else:
+                self.body_polys.append(vs)
+                self.body_bone.append(r.names[int(np.bincount(dom[list(vs)]).argmax())])
+        Bf = r.B[r.ix["Rifle"]] @ mat4(Q_RIFLE_BONE.T, np.zeros(3))
+        xs = (np.linalg.inv(Bf) @ r.rest_h[r.rifle_verts].T)[0]
+        rx = {int(v): float(x) for v, x in zip(r.rifle_verts, xs)}
+        self.rifle_x = np.array([np.mean([rx[v] for v in vs]) for vs in self.rifle_polys])
+
+    @staticmethod
+    def _plane(P):
+        n = np.zeros(3)
+        for k in range(len(P)):
+            a, b = P[k], P[(k + 1) % len(P)]
+            n += np.array([(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])])
+        ln = np.linalg.norm(n)
+        return (n / ln if ln > 1e-12 else n), P.mean(0)
+
+    def _behind(self, pts, P, other):
+        from mathutils import Vector
+        n, c = self._plane(P)
+        best = 0.0
+        for q in pts:
+            d = float(np.dot(q - c, n))
+            if d >= 0:
+                continue
+            on = q - d * n
+            if all(np.dot(np.cross(P[(k + 1) % len(P)] - P[k], on - P[k]), n) >= -1e-9 for k in range(len(P))):
+                near = other.find_nearest(Vector(q))[3]
+                best = max(best, min(-d, near if near is not None else -d))
+        return best, n
+
+    def push(self, V, Pm, hold_r, aiming):
+        from mathutils.bvhtree import BVHTree
+        r = self.r
+        verts = [tuple(v) for v in V]
+        body = BVHTree.FromPolygons(verts, self.body_polys)
+        rifle = BVHTree.FromPolygons(verts, self.rifle_polys)
+        holding = ["L"] + (["R"] if hold_r else [])
+        hands = {f"{SIDE[s_]}{b}" for s_ in holding for b in self.HANDS}
+        wrists = {f"{SIDE[s_]}ForeArm": Pm[r.ix[f"{SIDE[s_]}Hand"]][:3, 3] for s_ in holding}
+        sh = Pm[r.ix["RightArm"]][:3, 3]
+        pos, neg = np.zeros(3), np.zeros(3)
+        for ri, bi in rifle.overlap(body):
+            bone = self.body_bone[bi]
+            if bone in hands:
+                continue
+            RP, BP = V[list(self.rifle_polys[ri])], V[list(self.body_polys[bi])]
+            if bone in wrists and np.linalg.norm(RP.mean(0) - wrists[bone]) < 0.08:
+                continue
+            d1, nr = self._behind(BP, RP, rifle)      # body corner inside the rifle: move the rifle against nr
+            d2, nb = self._behind(RP, BP, body)       # rifle corner inside the body: move the rifle along nb
+            stock = self.rifle_x[ri] < -0.15
+            allow = self.ALLOW["other"]
+            if stock and hold_r and bone in self.POCKET and np.linalg.norm(RP - sh, axis=1).min() < 0.16:
+                allow = self.ALLOW["pocket"]
+            elif stock and aiming and bone in self.CHEEK:
+                allow = self.ALLOW["cheek"]
+            for d, v in ((d1, -nr), (d2, nb)):
+                if d > allow:
+                    m = v * (d - allow)
+                    pos, neg = np.maximum(pos, m), np.minimum(neg, m)
+        return pos + neg
+
+
+def blur_cols(a, sigma=1.5, cyclic=False):
+    """Gaussian blur of each column over time (signed values; cyclic for loops)."""
+    k = np.exp(-0.5 * (np.arange(-4, 5) / sigma) ** 2)
+    k /= k.sum()
+    out = np.zeros_like(a)
+    for c in range(a.shape[1]):
+        x = a[:, c]
+        if cyclic:
+            core = x[:-1]
+            ext = np.concatenate([core[-4:], core, core[:4]])
+            sm = np.convolve(ext, k, mode="valid")
+            out[:, c] = np.append(sm, sm[0])
+        else:
+            out[:, c] = np.convolve(np.pad(x, 4, mode="edge"), k, mode="valid")
+    return out
 
 
 def rifle_depth(q, x_min=None, tol=0.006, z_max=None):
@@ -985,7 +1100,7 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
     N = len(hips)
 
     rw = rifle_weights(spec, N)
-    w_right = sum(rw[m] for m in rw if m != "left")
+    w_right = sum(rw[m] for m in rw if m not in ("left", "side"))
     w_right = np.minimum(w_right, interp_keys(spec.get("right_hand"), N, 1.0))
     body_lift = np.zeros(N)
     rifle_lift = np.zeros(N)
@@ -999,10 +1114,17 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
     head_lift = np.zeros(N)
     fa_verts_l = r.verts_of["LeftForeArm"]
     head_verts = np.concatenate([r.verts_of["Head"], r.verts_of["Neck"]])
+    # Rifle push-out (task 2b review): body vertices inside the rifle's body (box round stock + receiver, rifle
+    # frame) beyond what may touch move the rifle out, opposite to the face each would leave by; both arms then
+    # follow by IK to the grips. Allowed: the butt in the pocket while the right hand holds it (POCKET_*), the cheek on
+    # the stock while aiming; the hands that hold it and their wrists are left out.
+    push = np.zeros((N, 3))
+    contact = RifleContactSolver(r) if body_clear and spec.get("rifle_push", True) and len(r.rifle_verts) else None
     out = None
-    for it in range(4):
+    for it in range(7):
         out, need_body, need_rifle, diag = [], np.zeros(N), np.zeros(N), {"miss_r": np.zeros(N), "miss_l": np.zeros(N)}
         need_head, need_elbow_l = np.zeros(N), np.zeros(N)
+        need_push = np.zeros((N, 3))
         ret.prev_twist = {}
         for t in range(N):
             R = Rfk[t].copy()
@@ -1056,6 +1178,7 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
                 wanted[:3, :3] = Q @ wanted[:3, :3]
                 wanted[:3, 3] = s_end - wanted[:3, :3] @ STOCK_END
             wanted[2, 3] += rifle_lift[t]
+            wanted[:3, 3] += push[t]
             elbow_l = h[r.ix["LeftForeArm"]] + np.array(spec.get("pole_l", [0.15, 0.1, -0.15]))
             target_l = wanted @ np.linalg.inv(ret.O["L"])
             elbow_l = elbow_l + elbow_dir_l[t] * 4.0 * elbow_lift_l[t]
@@ -1085,7 +1208,11 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             need_body[t] = max(0.0, -(z[mask].min() + 0.005))
             need_rifle[t] = max(0.0, -(z[r.rifle_verts].min() + 0.003)) if len(r.rifle_verts) else 0.0
             if body_clear:
-                Mi = np.linalg.inv(Pm[r.ix["LeftHand"]] @ ret.O["L"])
+                Mr = Pm[r.ix["LeftHand"]] @ ret.O["L"]
+                Mi = np.linalg.inv(Mr)
+                if contact is not None:
+                    need_push[t] = contact.push(V, Pm, hold_r=w_right[t] > 0.5,
+                                                aiming=rw.get("aim", np.zeros(N))[t] > 0.5)
                 need_head[t] = rifle_depth(V[head_verts] @ Mi[:3, :3].T + Mi[:3, 3], x_min=-0.15 if rw.get("aim", np.zeros(N))[t] > 0.5 else None, z_max=0.12)   # receiver + sight (+ stock unless aiming: cheek weld)
                 # The left forearm (the hand holds the handguard; its wrist end may touch) must stay off the
                 # receiver and stock behind the hand: the elbow is raised by the depth found.
@@ -1101,12 +1228,18 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
                     Mr = Pm[r.ix["LeftHand"]] @ ret.O["L"]
                     elbow_dir_l[t] = norm(Mr[:3, :3] @ norm(side))
             out.append(Pm)
-        if (need_body.max() < 0.002 and need_rifle.max() < 0.002
+        if (need_body.max() < 0.002 and need_rifle.max() < 0.002 and np.abs(need_push).max() < 0.002
                 and need_head.max() < 0.003 and need_elbow_l.max() < 0.003):
             break
         if body_clear:
-            elbow_lift_l = smooth_up(elbow_lift_l + need_elbow_l, cyclic=loop)
+            push = blur_cols(push + need_push, cyclic=loop)
+            log(f"    pass {it + 1}: rifle pushed out of the body up to {np.linalg.norm(push, axis=1).max() * 100:.1f} cm")
+        if body_clear:
             head_lift = np.minimum(smooth_up(head_lift + need_head / 0.10, cyclic=loop), math.radians(spec.get("head_lift_max", 12.0)))
+        if it >= 3:
+            continue   # the lift / elbow passes keep their four rounds; extra rounds settle the push and the head
+        if body_clear:
+            elbow_lift_l = smooth_up(elbow_lift_l + need_elbow_l, cyclic=loop)
             log(f"    pass {it + 1}: left elbow moved up to {elbow_lift_l.max() * 400:.0f} cm, head up to {math.degrees(head_lift.max()):.0f} deg clear of the rifle")
         body_lift = smooth_up(body_lift + need_body, cyclic=loop)
         rifle_lift = smooth_up(rifle_lift + need_rifle, cyclic=loop)

@@ -42,7 +42,13 @@
      "reason": "boots hover 1-3 cm on the 2-3 frames per step where the source geometry is already down but Kimodo's contact (lock) labels are not; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
      "max_hover_cm": 3.5
     }
-   }
+   },
+   "pocket": [
+    0.05,
+    -0.11,
+    -0.1
+   ],
+   "head_lift_max": 40.0
   },
   "crouch_walk": {
    "source": "crouch_walk_a2",
@@ -132,7 +138,8 @@
      "reason": "the left boot rests 1.35 cm (p95) above the ground because the body is lifted by its thick kit; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
      "max_hover_cm": 2.0
     }
-   }
+   },
+   "head_lift_max": 20.0
   },
   "prone_crawl": {
    "source": "prone_crawl_a8",
@@ -185,7 +192,13 @@
    ],
    "blend": 20,
    "aim_from": "forward",
-   "aim_pitch": 0
+   "aim_pitch": 0,
+   "head_lift_max": 25.0,
+   "pocket": [
+    0.05,
+    -0.11,
+    -0.1
+   ]
   },
   "from_prone": {
    "source": "from_prone_a1",
@@ -237,6 +250,14 @@
    "rifle": [
     [
      0,
+     "ready"
+    ],
+    [
+     14,
+     "side"
+    ],
+    [
+     66,
      "ready"
     ]
    ],
