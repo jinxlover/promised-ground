@@ -213,7 +213,8 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
     /// Draws <paramref name="instances"/> of the skinned <paramref name="model"/> from now on (replacing any list given
     /// before for it; an empty list stops drawing it), posed by <paramref name="bonePalette"/>: skinning matrices
     /// (Pose.SkinMatrices) of whole poses, one block of the model's joints per pose. Uploads the model the first time.
-    /// Throws <see cref="AssetException"/> for a model without a skin or with a material outside the library, and
+    /// Throws <see cref="AssetException"/> for a model without a skin, with a material outside the library or an own set
+    /// whose maps are missing (own sets load through <see cref="MeshPass.Resolve"/>, shared with the still meshes), and
     /// <see cref="ArgumentException"/> for a palette that is not whole poses or a pose index outside it.
     /// </summary>
     public void Draw(Model model, ReadOnlySpan<SkinnedInstance> instances, ReadOnlySpan<Matrix4x4> bonePalette)
@@ -248,7 +249,7 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
         var parts = new List<GpuPart>();
         foreach (var part in model.Lods[0].Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))
         {
-            var (library, push, doubleSided) = MeshPass.MaterialFor(model, part.Material);
+            var (library, push, doubleSided) = _materials.Resolve(model, part.Material);
             push.Material.Y += 8f; // flag 8: skinned (skinned.frag takes texture patterns from the bind pose)
             parts.Add(new GpuPart(indices.Count, part.Indices.Length, vertices.Count, library, push, doubleSided));
             vertices.AddRange(part.Vertices);

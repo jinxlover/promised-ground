@@ -42,6 +42,46 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// <summary>The texture folder (under assets/textures) of a library material.</summary>
     public static string FolderFor(string material) => Folders.GetValueOrDefault(material, material);
 
+    /// <summary>Material names starting with this use the model's own texture set (docs/asset-conventions.md):
+    /// <c>own.&lt;set&gt;</c> reads <c>textures/models/&lt;model&gt;/&lt;set&gt;/{Diffuse,nor_gl,arm}.png</c> on the model's
+    /// unique UV unwrap.</summary>
+    public const string OwnPrefix = "own.";
+    /// <summary>Own sets one MeshPass can hold (descriptor sets are made up front, after the library's).</summary>
+    public const int MaxOwnSets = 64;
+
+    public static bool IsOwn(string material) => material.StartsWith(OwnPrefix, StringComparison.Ordinal);
+
+    /// <summary>The set name of an own material ("own.body" -> "body"), or null when the name is not a valid own name
+    /// (set: lower case letters, digits and '_', as tools/blender/check_assets.py requires).</summary>
+    public static string? OwnSetName(string material)
+    {
+        if (!IsOwn(material))
+            return null;
+        var set = material[OwnPrefix.Length..];
+        return set.Length > 0 && set.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') ? set : null;
+    }
+
+    /// <summary>
+    /// The folder of a model's own texture set: <c>&lt;root&gt;/textures/models/&lt;model&gt;/&lt;set&gt;</c>, where the root
+    /// is the folder above the .glb's folder when that holds the set (assets/models/x.glb -> assets/textures/models/x;
+    /// test fixtures keep the same layout), else the game's assets folder.
+    /// </summary>
+    public static string OwnSetFolder(Model model, string set)
+    {
+        if (!model.Path.StartsWith("generated:", StringComparison.Ordinal))
+        {
+            var modelsDir = Path.GetDirectoryName(Path.GetFullPath(model.Path));
+            var root = modelsDir is null ? null : Path.GetDirectoryName(modelsDir);
+            if (root is not null)
+            {
+                var local = Path.Combine(root, "textures", "models", model.Name, set);
+                if (Directory.Exists(local))
+                    return local;
+            }
+        }
+        return Path.Combine(AssetFolder.Find(), "textures", "models", model.Name, set);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct Push
     {
@@ -90,6 +130,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly List<Texture> _textures = [];
+    private readonly List<Texture> _ownTextures = [];
+    /// <summary>Own sets loaded so far: folder (full path, lower case) -> descriptor set index.</summary>
+    private readonly Dictionary<string, int> _ownSets = [];
     private readonly DescriptorSets? _materials;
     private readonly VkPipelineLayout _layout, _depthLayout;
     private readonly VkPipeline _colour, _colourTwoSided, _shadow, _prepass, _prepassTwoSided;
@@ -138,7 +181,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
 
             var image = new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit);
-            _materials = new DescriptorSets(gpu, [image, image, image, image, image, image, image], MaterialLibrary.Length);
+            // The library's sets first, then room for the own sets of models drawn later (written as they arrive).
+            _materials = new DescriptorSets(gpu, [image, image, image, image, image, image, image], MaterialLibrary.Length + MaxOwnSets);
             for (var m = 0; m < MaterialLibrary.Length; m++)
             {
                 int[] sources = [m * 3, m * 3 + 1, m * 3 + 2, snow, snow + 1, snow + 2, earth];
@@ -263,7 +307,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var parts = new List<GpuPart>();
                 foreach (var part in lod.Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))
                 {
-                    var (library, push, doubleSided) = MaterialFor(model, part.Material);
+                    var (library, push, doubleSided) = Resolve(model, part.Material);
                     parts.Add(new GpuPart(indices.Count, part.Indices.Length, vertices.Count, library, push, doubleSided));
                     vertices.AddRange(part.Vertices);
                     indices.AddRange(part.Indices);
@@ -300,17 +344,93 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     }
 
     /// <summary>The material descriptor sets (one per <see cref="MaterialLibrary"/> entry: albedo, normal, ARM, snow maps,
-    /// earth), shared with <see cref="SkinnedMeshPass"/> so the textures are loaded once.</summary>
+    /// earth; then one per own set loaded), shared with <see cref="SkinnedMeshPass"/> so the textures are loaded once.</summary>
     public DescriptorSets MaterialSets => _materials!;
 
+    /// <summary>GPU memory of the library's textures and of the own sets loaded so far (RGBA8 with every mip level).</summary>
+    public long LibraryTextureBytes => _textures.Sum(TextureBytes);
+    public long OwnTextureBytes => _ownTextures.Sum(TextureBytes);
+    public int OwnSetCount => _ownSets.Count;
+    /// <summary>One line for start-up logs: texture memory of the model materials, library and own sets (the ground's
+    /// textures are not counted).</summary>
+    public string TextureSummary => FormattableString.Invariant(
+        $"Model texture VRAM: {(LibraryTextureBytes + OwnTextureBytes) / 1048576.0:F0} MB (library {LibraryTextureBytes / 1048576.0:F0} MB, own sets {OwnTextureBytes / 1048576.0:F1} MB in {OwnSetCount} sets)");
+
+    public static long TextureBytes(Texture t)
+    {
+        long bytes = 0;
+        for (int level = 0, w = t.Width, h = t.Height; level < t.MipLevels; level++, w = Math.Max(1, w / 2), h = Math.Max(1, h / 2))
+            bytes += (long)w * h * 4;
+        return bytes;
+    }
+
     /// <summary>
-    /// A model material's library entry and push constants (alpha cutoff, flags, roughness, metallic, tint), and whether
-    /// it is double sided. Throws <see cref="AssetException"/> for a material outside the library. Skinned meshes add
-    /// flag 8 (patterns from the bind pose) themselves.
+    /// A model material's descriptor set index (library entry, or the model's own set, loaded the first time it is
+    /// asked for) with its push constants and sidedness: <see cref="MaterialFor"/> for the pass. Throws
+    /// <see cref="AssetException"/> for a material outside the library, a bad own name or a missing own map.
+    /// </summary>
+    public (int Set, Push Push, bool DoubleSided) Resolve(Model model, int materialIndex)
+    {
+        var (library, push, doubleSided) = MaterialFor(model, materialIndex);
+        if (library >= 0)
+            return (library, push, doubleSided);
+        var folder = OwnSetFolder(model, OwnSetName(model.Materials[materialIndex].Name)!);
+        var key = Path.GetFullPath(folder).ToLowerInvariant();
+        if (!_ownSets.TryGetValue(key, out var set))
+        {
+            if (_ownSets.Count >= MaxOwnSets)
+                throw new AssetException(model.Path, $"more than {MaxOwnSets} own texture sets are loaded at once");
+            set = MaterialLibrary.Length + _ownSets.Count;
+            var loaded = new List<Texture>();
+            try
+            {
+                foreach (var map in Maps)
+                    loaded.Add(TextureLoad.FromFile(_gpu, Path.Combine(folder, map + ".png"), map == "Diffuse"));
+            }
+            catch
+            {
+                foreach (var t in loaded)
+                    t.Dispose();
+                throw;
+            }
+            _ownTextures.AddRange(loaded);
+            // Between frames (draws are given before a frame is recorded), so the set is not in use yet.
+            var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
+            var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
+            Texture[] sources = [loaded[0], loaded[1], loaded[2], _textures[snow], _textures[snow + 1], _textures[snow + 2], _textures[earth]];
+            for (var b = 0; b < sources.Length; b++)
+                _materials!.WriteSampled(set, b, sources[b].View, sources[b].Sampler, Texture.Layout);
+            _ownSets[key] = set;
+        }
+        return (set, push, doubleSided);
+    }
+
+    /// <summary>
+    /// A model material's library entry (-1 for an own set) and push constants (alpha cutoff, flags, roughness,
+    /// metallic, tint), and whether it is double sided. Own sets (<c>own.&lt;set&gt;</c>) take colour, roughness and metal
+    /// from their maps as they are (tint white, factors 1: Blender writes no factors for them) and get the snow layer.
+    /// Throws <see cref="AssetException"/> for a material outside the library, a bad own set name, or an own set whose
+    /// maps are missing (so a capture's pre-GPU check stops on it). Skinned meshes add flag 8 (patterns from the bind
+    /// pose) themselves.
     /// </summary>
     public static (int Library, Push Push, bool DoubleSided) MaterialFor(Model model, int materialIndex)
     {
         var material = model.Materials[materialIndex];
+        if (IsOwn(material.Name))
+        {
+            var set = OwnSetName(material.Name)
+                ?? throw new AssetException(model.Path, $"material '{material.Name}' is not a valid own set name (own.<set>, set = a-z, 0-9, _)");
+            var folder = OwnSetFolder(model, set);
+            foreach (var map in Maps)
+                if (!File.Exists(Path.Combine(folder, map + ".png")))
+                    throw new AssetException(model.Path, $"material '{material.Name}' needs {Path.Combine(folder, map + ".png")}, which is missing");
+            var ownPush = new Push
+            {
+                Material = new Vector4(material.AlphaTested ? material.AlphaCutoff : 0f, 1f + (material.DoubleSided ? 2f : 0f), 1f, 1f),
+                Tint = new Vector4(1f, 1f, 1f, material.BaseColor.W),
+            };
+            return (-1, ownPush, material.DoubleSided);
+        }
         var library = Array.IndexOf(MaterialLibrary, LibraryName(material.Name));
         if (library < 0)
             throw new AssetException(model.Path,
@@ -543,5 +663,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         foreach (var t in _textures)
             t.Dispose();
         _textures.Clear();
+        foreach (var t in _ownTextures)
+            t.Dispose();
+        _ownTextures.Clear();
+        _ownSets.Clear();
     }
 }

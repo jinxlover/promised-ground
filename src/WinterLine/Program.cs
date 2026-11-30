@@ -25,6 +25,8 @@ const string Usage =
     "       WinterLine --audio-mix <out.wav> [--from S] [--to S] [--view NAME | --focus X,Z,WIDTH[,YAW]] [--events NAME] [--volume PERCENT]\n" +
     "                                                            (offline sound of the scene for that time range; nothing is played)\n" +
     "       WinterLine --build-sounds <staging folder>            (rebuild assets/audio: tools/audio/README.md)\n" +
+    "       WinterLine --inspect <model.glb> [--state intact|damaged|burnt] [--view close|game] [--out FOLDER]\n" +
+    "                  [--width N] [--height N] [--quality NAME]  (one model on the snow field: 4 close turns or the game camera; docs/asset-conventions.md)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
@@ -64,6 +66,41 @@ if (WinterLine.Audio.AudioRun.Handles(args))
     {
         Console.Error.WriteLine(e.Message);
         return 2;
+    }
+}
+
+// The texture checker's capture: one model in the real renderer (Inspect.cs).
+if (args.Length >= 1 && args[0] == "--inspect")
+{
+    InspectOptions inspect;
+    try
+    {
+        inspect = Inspect.Parse(args);
+    }
+    catch (ArgumentException e)
+    {
+        Console.Error.WriteLine(e.Message);
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
+    try
+    {
+        return Inspect.Run(inspect);
+    }
+    catch (Exception e) when (e is AssetException or ArgumentException)
+    {
+        Console.Error.WriteLine(e.Message);
+        return 2;
+    }
+    catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
+    {
+        Console.Error.WriteLine(e.Message);
+        return 1;
+    }
+    catch (Exception e)
+    {
+        Console.Error.WriteLine($"Winter Line stopped: {e.Message}");
+        return 1;
     }
 }
 
@@ -256,6 +293,7 @@ namespace WinterLine
                     : "Particles: off");
                 Console.WriteLine(FormattableString.Invariant(
                     $"Animated soldiers: {world.Skinned.InstanceCount} ({world.Skinned.LastTriangles} triangles drawn); still shadow cascades {(renderer.LastStaticShadowKept ? "kept" : "redrawn")} on the last frame"));
+                Console.WriteLine(world.Meshes.TextureSummary);
                 Console.WriteLine(FormattableString.Invariant(
                     $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {world.Meshes.InstanceCount} instances, {world.Meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
             }
@@ -289,6 +327,15 @@ namespace WinterLine
             const int accumulate = FrameRenderer.TaaJitterPhases;
             for (var i = 0; i < accumulate; i++)
                 world.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
+        }
+
+        /// <summary>The same 16-frame accumulation straight on a renderer whose passes already have their draws.</summary>
+        public static void Accumulate(FrameRenderer renderer, OrbitCamera camera, float time, PostSettings post)
+        {
+            renderer.ResetHistory();
+            const int accumulate = FrameRenderer.TaaJitterPhases;
+            for (var i = 0; i < accumulate; i++)
+                renderer.Render(camera, time, i, post with { TaaBlend = MathF.Max(1f / (i + 1), 1f / accumulate) });
         }
     }
 

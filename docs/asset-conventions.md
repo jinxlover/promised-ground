@@ -83,6 +83,37 @@ The truck is exported like the carrier (`common.export_parts_glb`): an empty `LO
 - `export_glb` and `export_parts_glb` keep `own.*` names, refuse faces of an own set with UVs outside 0..1 and print
   the density.
 
+## In the game
+- An own set is loaded once per model and shared by the still and skinned passes. Colour, roughness and metal come
+  from the maps as they are (tint white, factors 1); the snow layer, dirt (g), cavity (b) and edge wear (a) masks
+  and the per-soldier tone, snow and mud work as on library materials. A missing map or a bad set name stops the
+  game before the GPU starts (exit 2, naming the file).
+- Start-up and capture logs print `Model texture VRAM: ... (library ..., own sets ... in N sets)`.
+
 ## Checking
 `python tools/blender/check_assets.py` (all models, own sets, VRAM) and `--selftest` (breaks a file for each rule).
-In-game look: `--inspect` (Task 1b).
+
+### In-game look: `--inspect` (the texture checker's tool)
+Build once (`dotnet build src/WinterLine -c Release`, from the project folder), then, one run at a time (each takes
+about 10 s and 0.4 GB; no window opens, nothing is played):
+
+```
+src\WinterLine\bin\Release\net10.0\WinterLine.exe --inspect assets\models\<model>.glb [--view close|game] [--state intact|damaged|burnt] [--out FOLDER] [--width N] [--height N]
+```
+
+- `--view close` (default): four PNGs, `<model>[_<state>]_close_000/090/180/270.png`, the model turned 0, 90, 180 and
+  270 degrees, the sun over the camera's left shoulder, no depth of field. The log gives the screen pixels per metre;
+  use `--width 3840 --height 2160` to see a 1024 px/m set at full detail.
+- `--view game`: one PNG, `<model>[_<state>]_game.png`, from the default game camera (yaw 0, pitch 40, 70 m across).
+- `--state damaged|burnt`: split models (the truck) show `X_Damaged` / `X_Burnt` instead of `X` where they exist.
+- `--out`: default `E:\WinterLine-data\out\inspect`. The log names every file written and exits 0; exit 2 is a bad
+  model, map or argument (the message names it).
+- Scene: the look-test snow field and sun, nothing else but a soldier for scale. Skinned bodies stand in the first
+  frame of `idle_ready`; `weapon_*` models are held on the shipped soldier's Rifle joint (his merged rifle left out);
+  anything else stands at its origin.
+- What to look for: the right way up and round (lettering, stencils), colour not washed out or too dark (sRGB),
+  bumps lit from the sun's side (OpenGL normal), metal only where meant, seams, stretching, density.
+- Reference: `tests/WinterLine.Tests/fixtures/own/models/own_checker.glb` is a correct test panel (red F upright in
+  its top left, domes lit from the upper left, the gamma patch's two halves equally bright, a darker metal patch at
+  bottom left); `own_checker_wrong.glb` shows each fault (F upside down, darker with mismatched gamma halves, domes
+  lit from below). Rebuild them with `tests/WinterLine.Tests/fixtures/own/make_own_checker.py` in Blender.

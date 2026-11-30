@@ -228,6 +228,7 @@ public sealed class LookTestWorld : IDisposable
             Meshes.Draw(assets.Dressing, [System.Numerics.Matrix4x4.Identity]);
             Meshes.Draw(assets.Wires, [System.Numerics.Matrix4x4.Identity]);
             Startup.Step("scenery on the GPU", watch);
+            Console.WriteLine(Meshes.TextureSummary);
             Renderer.Opaque.Add(Meshes);
             Renderer.Casters.Add(Meshes);
             Skinned = new SkinnedMeshPass(gpu, Renderer.Lighting, Meshes);
