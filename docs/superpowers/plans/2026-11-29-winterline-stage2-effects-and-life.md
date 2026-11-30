@@ -277,3 +277,20 @@ howitzer shell is expected to produce a larger shell than a small morter 155mm v
   point-detonating; mapping is deterministic.
 - Verify with one side-by-side clip: same camera and ground, 155 mm vs 81 mm, and the three fuzes.
 - Stage 3 weapons use the same table. Gameplay damage numbers are stage 3.
+
+## Change from the user, 2026-11-30: dynamic small blasts, authored large blasts (Task 6 test)
+"You can make the smaller ones dynamic explosions and keep the large ones hand made animations too as a test going
+forward for realism."
+- **Small (agent's split):** hand grenade, autocannon hits, RPG, 81/82 mm mortar use the **dynamic generated**
+  system. **Large:** 155 mm howitzer, tank gun HE, mine or demolition charge, ammunition or fuel fire use the
+  **authored** volumes (made in advance by `procedural_volume.py`; the current approved hero look stays one of them).
+  The split lives in the munition table, with a switch to force either system for comparison.
+- Starting point: branch `exp/dynamic-explosions` (worktree `E:\WinterLine-data\experiments\dynamic-fx`, commits up
+  to `e423950`). Port the code; do not merge the branch blindly. Its known faults: about 13 s load per seed (CPU
+  sim), thin and short-lived next to authored ones, no dirt fingers, dull early fire, seeds 7 and 8 straight edges.
+- Required for adoption: small blasts use a smaller grid; added load time for the whole small-blast set at most
+  about 5 s (smaller grids, parallel baking, a disk cache keyed by seed and settings, or moving the sim to the GPU);
+  a fixed pool of vetted seeds (bad ones excluded) with random turn and mirror; dirt and snow spray from the
+  particle system; per-munition and fuze settings; deterministic for any `--time`.
+- Verify with a side-by-side clip: each small type dynamic vs authored, plus large authored ones. The user judges
+  which stays. If dynamic cannot meet the load limit or looks clearly worse, show it and ask.
