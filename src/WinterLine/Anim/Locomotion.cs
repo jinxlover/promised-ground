@@ -98,6 +98,10 @@ public static class Locomotion
     }
 
     /// <summary>Seconds since the soldier's <see cref="SoldierTrack.Fall"/> began (null: not falling at this time).</summary>
+    /// <summary>What the soldier plays from when to when (the beats after planning, still spans included).</summary>
+    public static IReadOnlyList<(float Start, float End, string Clip)> ClipSpans(SoldierTrack track) =>
+        PlanFor(track, ClipLibrary.Get).Select(s => (s.Start, s.End, s.Clip)).ToList();
+
     public static float? FallAge(SoldierTrack track, float time) =>
         track.Fall is { } f && time >= f.Time ? time - f.Time : null;
 
@@ -215,14 +219,16 @@ public static class Locomotion
             {
                 var length = PathFollow.Length(path!);
                 var arrive = beat.Start + length / clip.GroundSpeed;
-                var stop = MathF.Min(end, arrive);
+                // Stand still only when the path runs out a whole blend before the next beat; a shorter gap (float rounding
+                // of a scripted arrival, or a real sliver) would pop, since blends do not chain: he keeps his clip
+                // (held at the path end) until the next beat instead.
+                var still = end - arrive >= BlendSeconds;
+                var stop = still ? arrive : end;
                 var segment = new Segment(beat.Start, stop, beat.Clip, true, path, position, yaw);
                 list.Add(segment);
-                (position, yaw) = Place(segment, stop - beat.Start, clips);
-                if (arrive < end)
-                {
+                (position, yaw) = Place(segment, MathF.Min(stop, arrive) - beat.Start, clips);
+                if (still)
                     list.Add(new Segment(arrive, end, StillClip, false, null, position, yaw));
-                }
             }
             else
             {

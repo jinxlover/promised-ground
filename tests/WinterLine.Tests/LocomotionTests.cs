@@ -139,6 +139,37 @@ public class LocomotionTests
     }
 
     [Fact]
+    public void No_scripted_clip_lasts_less_than_a_blend_so_every_change_blends_from_a_settled_clip()
+    {
+        // A clip shorter than the blend (such as a sliver of standing still where a rush meets the next beat) would
+        // pop: blends do not chain, so the soldier would snap to it and then blend away.
+        var scene = LookTestScene.Build(Ground, LookTest.Seed);
+        foreach (var squad in new[] { Squad.LookTest(Ground, scene), Squad.Crowd(Ground, scene, 120) })
+            foreach (var track in squad.Tracks)
+            {
+                var spans = Locomotion.ClipSpans(track);
+                for (var i = 0; i < spans.Count - 1; i++)
+                    Assert.True(spans[i].End - spans[i].Start >= Locomotion.BlendSeconds,
+                        $"soldier {track.Id}: {spans[i].Clip} lasts {(spans[i].End - spans[i].Start) * 1000:F3} ms from {spans[i].Start} s");
+            }
+    }
+
+    [Fact]
+    public void A_path_that_runs_out_just_before_the_next_beat_does_not_stop_to_stand()
+    {
+        var run = Clip("run");
+        var near = 5f / run.GroundSpeed;
+        var track = new SoldierTrack(6, "a", 0,
+        [
+            new SoldierBeat(0f, "run", [Open, Open + new Vector2(5f, 0f)]),
+            new SoldierBeat(near + 0.1f, "kneel_fire", null),
+        ]);
+        Assert.All(Locomotion.ClipSpans(track), s => Assert.NotEqual(Locomotion.StillClip, s.Clip));
+        var change = Locomotion.At(track, near + 0.1f + 1e-3f, Ground);
+        Assert.Equal("run", change.FromClip);
+    }
+
+    [Fact]
     public void The_look_test_squad_plays_the_screenshot_1_actions_on_clear_ground()
     {
         var scene = LookTestScene.Build(Ground, LookTest.Seed);
