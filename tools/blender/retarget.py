@@ -628,14 +628,48 @@ class Retargeter:
             # One-handed carry in the left hand along the left side (right arm busy, e.g. throwing): handguard at
             # side_grip = [left, forward, up] from the left shoulder joint in the chest's level heading frame,
             # muzzle forward and down by side_pitch degrees, sights up.
+            # side_frame "hips": heading and anchor from the pelvis (the hips joint) instead of the chest and the
+            # left shoulder, so a twisting upper body (a throw) does not swing the rifle into the torso.
+            zup = np.array([0.0, 0.0, 1.0])
+            if spec.get("side_frame") == "hips":
+                ih = r.ix["Hips"]
+                Dh = R[ih] @ r.B[ih][:3, :3].T
+                hf, hu = Dh @ np.array([0.0, -1.0, 0.0]), Dh @ np.array([0.0, 0.0, 1.0])
+                flat = norm([hf[0] + hu[0], hf[1] + hu[1], 0.0])
+                anchor = h[ih]
+            else:
+                flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])
+                anchor = h[r.ix["LeftArm"]]
+            lft = np.cross(zup, flat)
+            sl, sf, su = spec.get("side_grip", [0.08, 0.2, -0.42])
+            grip = anchor + lft * sl + flat * sf + zup * su
+            if spec.get("side_yaw"):
+                # muzzle turned in toward the centre line (positive) by side_yaw degrees: the stock, behind the
+                # left-hand grip, swings out away from the body
+                yw = math.radians(spec["side_yaw"])
+                flat = norm(flat * math.cos(yw) - lft * math.sin(yw))
+            pz = math.radians(spec.get("side_pitch", 30.0))
+            Rr = rifle_axes(flat * math.cos(pz) - zup * math.sin(pz))
+            if spec.get("side_cant"):
+                # rolled about the bore by side_cant degrees (positive: sights toward the left)
+                Rr = Rr @ rot_axis_angle([1.0, 0, 0], -math.radians(spec["side_cant"]))
+            return mat4(Rr, grip - Rr @ GRIP_L)
+        if mode == "off":
+            # Held off the shoulder (going down to / getting up from prone, task 2b round 4): the stock end at
+            # off_stock = [left, forward, up] from the right shoulder joint in the chest's level heading frame
+            # (standing: in front of the shoulder; lying: beside the face, toward the head), bore along the heading
+            # turned off_yaw degrees to the left and pitched off_pitch degrees (negative = muzzle down), sights up.
+            # Nothing of the body sits in front of the shoulder there, so the rifle stays clear while the head and
+            # chest close down toward the ground.
             flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])
             zup = np.array([0.0, 0.0, 1.0])
             lft = np.cross(zup, flat)
-            sl, sf, su = spec.get("side_grip", [0.08, 0.2, -0.42])
-            grip = h[r.ix["LeftArm"]] + lft * sl + flat * sf + zup * su
-            pz = math.radians(spec.get("side_pitch", 30.0))
-            Rr = rifle_axes(flat * math.cos(pz) - zup * math.sin(pz))
-            return mat4(Rr, grip - Rr @ GRIP_L)
+            ol, of, ou = spec.get("off_stock", [-0.02, 0.14, -0.04])
+            stock = h[r.ix["RightArm"]] + lft * ol + flat * of + zup * ou
+            yw, pz = math.radians(spec.get("off_yaw", 6.0)), math.radians(spec.get("off_pitch", -8.0))
+            d = norm(flat * math.cos(yw) + lft * math.sin(yw))
+            Rr = rifle_axes(d * math.cos(pz) + zup * math.sin(pz))
+            return mat4(Rr, stock - Rr @ STOCK_END)
         if mode == "ready":
             # (task 2b review: butt 3 cm further forward than before, it sat up to 5 cm inside the vest)
             pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", [0.05, -0.11, -0.05]))
@@ -1100,6 +1134,8 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
     N = len(hips)
 
     rw = rifle_weights(spec, N)
+    # blend_bulge: 4 w (1 - w) of the mode weights (1 halfway through a change, 0 outside changes)
+    bulge = (np.max([4 * w * (1 - w) for w in rw.values()], axis=0) if spec.get("blend_bulge") else None)
     w_right = sum(rw[m] for m in rw if m not in ("left", "side"))
     w_right = np.minimum(w_right, interp_keys(spec.get("right_hand"), N, 1.0))
     body_lift = np.zeros(N)
@@ -1171,6 +1207,14 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
                 M = ret.wanted_rifle(m, Pm, R, h, spec)
                 wanted = M if wanted is None else blend_mats(wanted, M, wm[t] / max(sum(rw[k][t] for k in rw if k <= m), 1e-6))
             wanted = wanted.copy()
+            if bulge is not None and bulge[t] > 1e-4:
+                # Mode change: the rifle swings out by blend_bulge (chest's level heading frame, as "pocket": x left,
+                # y back (negative = forward), z up), peaking halfway, so the stock goes round the body, not through.
+                _, fwd_b, up_b = ret.chest_frame(R)
+                flat = norm([fwd_b[0] + up_b[0], fwd_b[1] + up_b[1], 0.0])
+                zup = np.array([0.0, 0.0, 1.0])
+                Fh = np.stack([np.cross(zup, flat), -flat, zup], axis=1)
+                wanted[:3, 3] += Fh @ np.array(spec["blend_bulge"]) * bulge[t]
             if recoil is not None and recoil[t] > 1e-4:
                 # Muzzle climb: the rifle turns up about its stock end by recoil["pitch"] degrees at the peak.
                 s_end = wanted[:3, :3] @ STOCK_END + wanted[:3, 3]
@@ -1181,6 +1225,10 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             wanted[:3, 3] += push[t]
             elbow_l = h[r.ix["LeftForeArm"]] + np.array(spec.get("pole_l", [0.15, 0.1, -0.15]))
             target_l = wanted @ np.linalg.inv(ret.O["L"])
+            if spec.get("pole_l_rifle"):
+                # elbow pole as a point in the wanted rifle's frame (x along the bore, y left, z up), so the
+                # forearm comes in from that side of the rifle instead of lying along it
+                elbow_l = (wanted @ np.append(spec["pole_l_rifle"], 1.0))[:3]
             elbow_l = elbow_l + elbow_dir_l[t] * 4.0 * elbow_lift_l[t]
             w_left = 1.0   # "left" mode asks for the transferred hand itself (plus any lift), so IK keeps it
             diag["miss_l"][t] = ret.solve_arm(R, hh, "L", target_l, w_left, elbow_l)
@@ -1188,6 +1236,9 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
             rifle = Pm[r.ix["LeftHand"]] @ ret.O["L"]
             target_r = rifle @ np.linalg.inv(ret.O["R"])
             elbow_r = h[r.ix["RightForeArm"]] + np.array([-0.15, 0.1, -0.15])
+            if spec.get("pole_r_rifle"):
+                # elbow pole in the rifle's frame (as pole_l_rifle): the right forearm off the stock
+                elbow_r = (rifle @ np.append(spec["pole_r_rifle"], 1.0))[:3]
             ret.solve_arm(R, hh, "R", target_r, w_right[t], elbow_r)
             ret.set_fingers(R, "L", "grip")
             ret.set_fingers(R, "R", "grip" if w_right[t] > 0.5 else "free")
