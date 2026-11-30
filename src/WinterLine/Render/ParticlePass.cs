@@ -9,6 +9,13 @@ using WinterLine.Scene;
 
 namespace WinterLine.Render;
 
+/// <summary>Particles made afresh each frame as a pure function of time (vehicle exhaust, track spray, gun smoke),
+/// drawn and lit with the debris.</summary>
+public interface IParticleSource
+{
+    void Emit(float time, List<ParticlePass.DebrisGpu> into);
+}
+
 /// <summary>One ground blast's debris, following its volume's age (so loops and speed match the explosion).</summary>
 public sealed record ParticleBlast(VolumeInstance Instance, float Life, Particle[] Debris);
 
@@ -68,6 +75,10 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
     private int _debris;
 
     public List<ParticleBlast> Blasts { get; } = [];
+    /// <summary>Particle sources evaluated each frame at <see cref="SourceTime"/> (null: the frame time).</summary>
+    public List<IParticleSource> Sources { get; } = [];
+    public float? SourceTime { get; set; }
+    private readonly List<DebrisGpu> _emitted = [];
     /// <summary>The camera the snow tiles follow (its focus and zoom).</summary>
     public OrbitCamera? Camera { get; set; }
     public float Aspect { get; set; } = 16f / 9f;
@@ -249,6 +260,21 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
                 var g = Appearance(p, age, fade, head, tail, Emitters.Widths(p, age));
                 _staging[n] = g;
                 _keys[n] = -Vector3.DistanceSquared(eye, 0.5f * (head + tail)); // far first
+                n++;
+            }
+        }
+        var sourceTime = SourceTime ?? frame.Time;
+        foreach (var source in Sources)
+        {
+            _emitted.Clear();
+            source.Emit(sourceTime, _emitted);
+            foreach (var g in _emitted)
+            {
+                if (n >= MaxDebris)
+                    break;
+                _staging[n] = g;
+                var mid = 0.5f * (new Vector3(g.Head.X, g.Head.Y, g.Head.Z) + new Vector3(g.Tail.X, g.Tail.Y, g.Tail.Z));
+                _keys[n] = -Vector3.DistanceSquared(eye, mid);
                 n++;
             }
         }

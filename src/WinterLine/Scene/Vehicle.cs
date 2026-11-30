@@ -74,41 +74,41 @@ public sealed class VehicleSpec
             static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
             Dictionary<string, T> Map<T>(string name, Func<JsonElement, T> read) =>
                 r.TryGetProperty(name, out var m) ? m.EnumerateObject().ToDictionary(p => p.Name, p => read(p.Value)) : [];
-            var boxes = r.GetProperty("collision").EnumerateArray().Select(b =>
+            var boxes = r.GetProperty("collision"u8).EnumerateArray().Select(b =>
             {
-                var q = b.GetProperty("rotation");
-                var box = new VehicleBox(b.GetProperty("node").GetString()!, V(b.GetProperty("centre")), V(b.GetProperty("half")),
+                var q = b.GetProperty("rotation"u8);
+                var box = new VehicleBox(b.GetProperty("node"u8).GetString()!, V(b.GetProperty("centre"u8)), V(b.GetProperty("half"u8)),
                     Quaternion.Normalize(new Quaternion(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle(), q[3].GetSingle())));
                 if (!(box.Half.X > 0f && box.Half.Y > 0f && box.Half.Z > 0f))
                     throw new InvalidDataException($"collision box on {box.Node} has a size that is not positive");
                 return box;
             }).ToList();
-            var tracks = r.TryGetProperty("tracks", out var t)
-                ? t.EnumerateArray().Select(x => new TrackLoop(x.GetProperty("side").GetString()!, x.GetProperty("z").GetSingle(),
-                    x.GetProperty("pitch").GetSingle(), x.GetProperty("links").GetInt32(), x.GetProperty("length").GetSingle(),
-                    x.GetProperty("loop").EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray())).ToList()
+            var tracks = r.TryGetProperty("tracks"u8, out var t)
+                ? t.EnumerateArray().Select(x => new TrackLoop(x.GetProperty("side"u8).GetString()!, x.GetProperty("z"u8).GetSingle(),
+                    x.GetProperty("pitch"u8).GetSingle(), x.GetProperty("links"u8).GetInt32(), x.GetProperty("length"u8).GetSingle(),
+                    x.GetProperty("loop"u8).EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray())).ToList()
                 : [];
             var wheels = Map("wheels", e => e.GetSingle());
             if (wheels.Values.Any(w => !(w > 0f)))
                 throw new InvalidDataException("a wheel radius is not positive");
-            var contacts = r.GetProperty("contacts").EnumerateArray().Select(V).ToArray();
+            var contacts = r.GetProperty("contacts"u8).EnumerateArray().Select(V).ToArray();
             if (contacts.Length < 3)
                 throw new InvalidDataException("fewer than three ground contacts");
             return new VehicleSpec
             {
-                Kind = r.GetProperty("kind").GetString()!,
-                Sink = r.TryGetProperty("sink", out var sink) ? sink.GetSingle() : 0f,
+                Kind = r.GetProperty("kind"u8).GetString()!,
+                Sink = r.TryGetProperty("sink"u8, out var sink) ? sink.GetSingle() : 0f,
                 Contacts = contacts,
                 Wheels = wheels,
                 WheelSide = Map("wheel_side", e => e.GetString()!),
                 Steer = Map("steer", e => e.GetSingle()),
-                Wheelbase = r.TryGetProperty("wheelbase", out var wb) ? wb.GetSingle() : 0f,
+                Wheelbase = r.TryGetProperty("wheelbase"u8, out var wb) ? wb.GetSingle() : 0f,
                 Tracks = tracks,
-                Turret = r.TryGetProperty("turret", out var tu) ? tu.GetString()! : "Turret",
-                Gun = r.TryGetProperty("gun", out var gu) ? gu.GetString()! : "Gun",
-                Muzzle = r.TryGetProperty("muzzle", out var mz) ? V(mz) : Vector3.Zero,
-                Exhausts = r.TryGetProperty("exhaust", out var ex) ? ex.EnumerateArray().Select(V).ToArray() : [],
-                ExhaustDirection = r.TryGetProperty("exhaust_dir", out var ed) ? Vector3.Normalize(V(ed)) : Vector3.UnitY,
+                Turret = r.TryGetProperty("turret"u8, out var tu) ? tu.GetString()! : "Turret",
+                Gun = r.TryGetProperty("gun"u8, out var gu) ? gu.GetString()! : "Gun",
+                Muzzle = r.TryGetProperty("muzzle"u8, out var mz) ? V(mz) : Vector3.Zero,
+                Exhausts = r.TryGetProperty("exhaust"u8, out var ex) ? ex.EnumerateArray().Select(V).ToArray() : [],
+                ExhaustDirection = r.TryGetProperty("exhaust_dir"u8, out var ed) ? Vector3.Normalize(V(ed)) : Vector3.UnitY,
                 Collision = boxes,
             };
         }
@@ -339,7 +339,7 @@ public sealed class VehicleObstacleSource(VehicleRig rig, TankScript script, Fun
         {
             if (time != cachedTime)
             {
-                var state = TankDrive.At(Script, time, height);
+                var state = TankDrive.At(Script, time, Height);
                 Rig.Pose(state, joints);
                 chassis = state.Chassis;
                 cachedTime = time;

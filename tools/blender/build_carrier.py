@@ -66,15 +66,8 @@ def build_hull(m):
     b = MeshBuilder()
     bt.loft(b, hull_sections(), m["paint"])
     rng = random.Random(11)
-    # Wheel arch lips and mud flaps over each wheel (thin plates following the side).
+    # Mud flaps behind the rear wheels.
     for side in (1, -1):
-        for x in AXLES:
-            for k in range(5):
-                a = math.pi * (0.15 + 0.7 * k / 4)
-                p = Vector((x + math.cos(a) * (WHEEL_R + 0.1), side * 1.2, 0.0 + WHEEL_R + math.sin(a) * (WHEEL_R + 0.1)))
-                if p.z > 1.33:
-                    continue
-                box(b, (0, 0, 0), (0.32, 0.36, 0.03), m["paint"], matrix=bt.place(p.x, p.y, p.z, pitch=-(a - math.pi / 2)), bevel=0.006)
         box(b, (-1.55, side * 1.25, 0.72), (0.03, 0.34, 0.4), m["rubber"])  # mud flap behind the rear wheels
     # Stowage boxes on the upper sides between the wheels, a jerry can rack at the rear, grab rails on the roof edge.
     for side in (1, -1):
@@ -133,8 +126,9 @@ def build_wheel(m, name, x, side):
     yc = side * TRACK / 2
     frame = Matrix.Translation((x, yc, WHEEL_R))
     hw = WHEEL_W / 2
-    tyre = [[(0.34, hw), (WHEEL_R - 0.07, hw), (WHEEL_R - 0.015, hw - 0.03), (WHEEL_R, hw - 0.08), (WHEEL_R, -hw + 0.08),
-             (WHEEL_R - 0.015, -hw + 0.03), (WHEEL_R - 0.07, -hw), (0.34, -hw)]]
+    # Written from the -y wall round the tread to the +y wall, so lathe() turns each normal out of the tyre.
+    tyre = [list(reversed([(0.34, hw), (WHEEL_R - 0.07, hw), (WHEEL_R - 0.015, hw - 0.03), (WHEEL_R, hw - 0.08),
+                           (WHEEL_R, -hw + 0.08), (WHEEL_R - 0.015, -hw + 0.03), (WHEEL_R - 0.07, -hw), (0.34, -hw)]))]
     bt.lathe(b, tyre, m["rubber"], frame, sides=26)
     hub = [[(0.34, hw), (0.3, hw + 0.01), (0.18, hw + 0.04), (0.1, hw + 0.09), (0.0, hw + 0.09)]]
     if side < 0:

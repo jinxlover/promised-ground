@@ -152,9 +152,18 @@ public sealed class Squad
 
     // ------------------------------------------------------------------------------------------------ placement
 
-    /// <summary>Checks tracks against the ground, the scenery and the soldiers already placed.</summary>
-    private sealed class Field(Terrain terrain, LookTestScene scene)
+    /// <summary>Checks tracks against the ground, the scenery, the vehicles (wherever they are at each moment, and
+    /// over all their driving before the scripts start, when every soldier waits where his script begins) and the
+    /// soldiers already placed.</summary>
+    private sealed class Field(Terrain terrain, LookTestScene scene, IReadOnlyList<VehicleUnit>? vehicles = null)
     {
+        /// <summary>How long before <see cref="ScriptStart"/> vehicle driving is checked against waiting soldiers.</summary>
+        private const float VehicleLead = 30f;
+        private readonly (VehicleUnit Unit, (Vector2, float)[] During, (Vector2, float)[] Before)[] _vehicles =
+            (vehicles ?? []).Select(v => (v,
+                Enumerable.Range(0, Samples).Select(i => TankDrive.Ground(v.Script, ScriptStart + i * Step)).ToArray(),
+                Enumerable.Range(1, (int)(VehicleLead / Step)).Select(i => TankDrive.Ground(v.Script, ScriptStart - i * Step)).ToArray())).ToArray();
+
         private readonly List<Vector2> _blocking = scene.Placements.Where(p => Blocks(p.Model))
             .Select(p => new Vector2(p.Transform.M41, p.Transform.M43)).ToList();
         private readonly List<Vector2[]> _taken = [];
@@ -181,6 +190,13 @@ public sealed class Squad
                 foreach (var other in _taken)
                     if (Vector2.Distance(other[i], q) < 1.9f) // a prone body reaches 0.9 m either side of his hips
                         return null;
+                foreach (var (unit, during, before) in _vehicles)
+                {
+                    if (unit.Covers(during[i], q, 1.2f))
+                        return null;
+                    if (i == 0 && before.Any(g => unit.Covers(g, q, 1.2f)))
+                        return null;
+                }
                 var slope = MathF.Abs(terrain.Height(q.X + 0.5f, q.Y) - terrain.Height(q.X - 0.5f, q.Y))
                     + MathF.Abs(terrain.Height(q.X, q.Y + 0.5f) - terrain.Height(q.X, q.Y - 0.5f));
                 if (slope > 0.3f)
@@ -191,6 +207,13 @@ public sealed class Squad
         }
 
         public void Take(Vector2[] samples) => _taken.Add(samples);
+
+        /// <summary>Takes a scripted track's ground without checking it (the men placed by hand at the vehicles).</summary>
+        public void Force(SoldierTrack track) => Take(Enumerable.Range(0, Samples).Select(i =>
+        {
+            var s = Locomotion.At(track, ScriptStart + i * Step, ClipLibrary.Get, terrain.Height).Position;
+            return new Vector2(s.X, s.Z);
+        }).ToArray());
 
         /// <summary>The first variation of the role (nudged place, turned heading, shorter rushes) that is clear.</summary>
         public SoldierTrack? Place(Role role, int id, string faction, int variant, Vector2 spot, float yaw, float jitter, int tries = 120)
@@ -217,9 +240,14 @@ public sealed class Squad
     /// The look-test squad on the stage 1 spots (<see cref="LookTestUnits.Squads"/>): each soldier is near his spot,
     /// in a pose like his stage 1 one, around t = 0 (the default capture time, 0.6 s after the hero shell lands).
     /// </summary>
-    public static Squad LookTest(Terrain terrain, LookTestScene scene)
+    public static Squad LookTest(Terrain terrain, LookTestScene scene, IReadOnlyList<VehicleUnit>? vehicles = null)
     {
-        var field = new Field(terrain, scene);
+        var field = new Field(terrain, scene, vehicles);
+        // The men who die at the carrier are placed by hand first, so the others keep clear of them.
+        var atCarrier = vehicles?.FirstOrDefault(v => v.Name == "carrier") is { } carrier
+            ? LookTestVehicles.CarrierCasualties(carrier, terrain, 100) : [];
+        foreach (var t in atCarrier)
+            field.Force(t);
         var spots = LookTestUnits.Squads(terrain, SoldierContacts.Default, (_, _) => true, WinterLine.LookTest.Seed);
         var hero = LookTestBlasts.HeroXZ;
         // The attackers nearest the hero blast are thrown by it; the next two dive for cover.
@@ -260,7 +288,7 @@ public sealed class Squad
             }
             tracks.Add(track);
         }
-        return new Squad(ShotCasualties(tracks, terrain));
+        return new Squad(ShotCasualties(tracks, terrain).Concat(atCarrier).ToList());
     }
 
     /// <summary>When the two shot casualties of the look-test squad fall (scene seconds).</summary>
@@ -320,9 +348,9 @@ public sealed class Squad
     /// <paramref name="count"/> soldiers for timing runs (<c>--soldiers</c>): attackers on a jittered grid over the
     /// field, every role mixed, and a fifth of them defending behind the main trench. Deterministic.
     /// </summary>
-    public static Squad Crowd(Terrain terrain, LookTestScene scene, int count)
+    public static Squad Crowd(Terrain terrain, LookTestScene scene, int count, IReadOnlyList<VehicleUnit>? vehicles = null)
     {
-        var field = new Field(terrain, scene);
+        var field = new Field(terrain, scene, vehicles);
         var rng = new Random(9173);
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         var tracks = new List<SoldierTrack>();

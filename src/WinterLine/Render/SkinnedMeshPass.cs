@@ -19,8 +19,10 @@ namespace WinterLine.Render;
 /// matrix while the body travels metres away, so it gives its posed hips here.
 /// </summary>
 public readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevModel, int PoseIndex, int PrevPoseIndex, Vector4 Params,
-    Vector3? CullCentre = null)
+    Vector3? CullCentre = null, float CullRadius = 0f)
 {
+    /// <summary>Radius of the culling sphere (0: <see cref="SkinnedMeshPass.CullRadius"/>, a soldier's; vehicles give their own).</summary>
+    public float Radius => CullRadius > 0f ? CullRadius : SkinnedMeshPass.CullRadius;
     /// <summary>World centre of the culling sphere (every pass, shadow cascades included).</summary>
     public Vector3 CullPoint => Vector3.Transform(CullCentre ?? new Vector3(0f, SkinnedMeshPass.CullHeight, 0f), Model);
 }
@@ -351,7 +353,7 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
             var first = _instanceCursor;
             foreach (var i in entry.Instances)
             {
-                if (!MeshPass.SphereVisible(planes, i.CullPoint, CullRadius))
+                if (!MeshPass.SphereVisible(planes, i.CullPoint, i.Radius))
                     continue;
                 if (_instanceCursor >= _instanceCapacity)
                     break; // cannot happen: Prepare sized the buffer for the worst case

@@ -49,6 +49,9 @@ public sealed class LookTestScene
     public IEnumerable<string> ModelNames => Placements.Select(p => p.Model).Distinct();
 
     /// <summary>The same scene without the stage 1 soldier statues (the animated squad takes their place).</summary>
+    /// <summary>The scene without the still tank (task 5: it drives, drawn as a vehicle).</summary>
+    public LookTestScene WithoutTank() => new(Placements.Where(p => p.Model != "tank").ToList(), Wires.ToList());
+
     public LookTestScene WithoutSoldiers() =>
         new(Placements.Where(p => !p.Model.StartsWith("soldier_", StringComparison.Ordinal)).ToList(), Wires.ToList());
 

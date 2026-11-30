@@ -26,6 +26,8 @@ public sealed class LookTestAssets
     public Squad? Squad { get; init; }
     /// <summary>The squad's ragdoll falls, baked at load (none without the squad).</summary>
     public SquadFalls Falls { get; init; } = SquadFalls.None;
+    /// <summary>The driving tank and the troop carrier (task 5; none with the animated squad off).</summary>
+    public IReadOnlyList<VehicleUnit> Vehicles { get; init; } = [];
 
     /// <param name="benchBlasts">Above 0: that many hero-sized blasts at once instead of the look-test set.</param>
     /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly, with its statues).</param>
@@ -37,7 +39,7 @@ public sealed class LookTestAssets
         var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
         if (animated)
-            scene = scene.WithoutSoldiers(); // the animated squad takes the statues' place
+            scene = scene.WithoutSoldiers().WithoutTank(); // the animated squad and the driving tank take the statues' place
         Startup.Step("ground and scene layout", watch);
         var modelFolder = Path.Combine(AssetFolder.Find(), "models");
         var models = scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct()
@@ -62,8 +64,18 @@ public sealed class LookTestAssets
         var clips = new Dictionary<string, AnimClip>();
         Squad? squad = null;
         var falls = SquadFalls.None;
+        IReadOnlyList<VehicleUnit> vehicles = [];
         if (animated)
         {
+            VehicleRig Rig(string name) => new(GlbLoader.Load(Path.Combine(modelFolder, name + ".glb")),
+                VehicleSpec.Load(Path.Combine(modelFolder, name + ".vehicle.json")));
+            var tank = Rig("tank");
+            var carrier = Rig("carrier");
+            foreach (var rig in new[] { tank, carrier })
+                foreach (var part in rig.Skinned.Lods[0].Parts)
+                    MeshPass.MaterialFor(rig.Skinned, part.Material); // a material outside the library stops here
+            vehicles = LookTestVehicles.Build(terrain, tank, carrier);
+            Startup.Step("vehicles (tank, troop carrier)", watch);
             foreach (var (faction, file) in new[] { ("a", "soldier_skinned.glb"), ("b", "soldier_skinned_b.glb") })
             {
                 var soldier = GlbLoader.Load(Path.Combine(modelFolder, file));
@@ -81,16 +93,19 @@ public sealed class LookTestAssets
                 soldiers["a"][0].Skeleton!.Require(clip, Path.Combine(AssetFolder.Find(), "anim", name + ".wlanim"));
                 clips[name] = clip;
             }
-            squad = crowd == Cli.LineupSoldiers ? Squad.Lineup() : crowd > 0 ? Squad.Crowd(terrain, scene, crowd) : Squad.LookTest(terrain, scene);
+            squad = crowd == Cli.LineupSoldiers ? Squad.Lineup() : crowd > 0 ? Squad.Crowd(terrain, scene, crowd, vehicles)
+                : Squad.LookTest(terrain, scene, vehicles);
             Startup.Step($"animated soldiers ({squad.Tracks.Count}, {soldiers["a"].Count} kit variants per faction)", watch);
-            falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.Height);
+            var units = vehicles;
+            falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.Height,
+                () => units.SelectMany(v => new VehicleObstacleSource(v.Rig, v.Script, terrain.Height).Obstacles()).ToList());
             if (falls.Count > 0)
                 Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
         }
         return new LookTestAssets
         {
             Terrain = terrain, Scene = scene, Models = models, Dressing = dressing, Wires = wires, Volumes = volumes, Blasts = blasts,
-            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls,
+            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls, Vehicles = vehicles,
         };
     }
 }
@@ -159,9 +174,14 @@ public sealed class LookTestWorld : IDisposable
                 _instances = new SkinnedInstance[_tracks.Count];
                 _matrices = new Matrix4x4[joints];
             }
+            _vehicles = assets.Vehicles;
+            _vehicleJoints = _vehicles.Select(v => new Matrix4x4[v.Rig.JointCount]).ToArray();
+            _vehiclePalettes = _vehicles.Select(v => new Matrix4x4[2 * v.Rig.JointCount]).ToArray();
             Particles = new ParticlePass(gpu, Renderer.Lighting, Renderer.Scene) { Aspect = Aspect };
             if (particles)
             {
+                foreach (var v in _vehicles)
+                    Particles.Sources.Add(new VehicleParticles(v, assets.Terrain.Height));
                 Particles.AddBlasts(Volumes, assets.Terrain.Height);
                 Renderer.Particles = Particles;
             }
@@ -201,7 +221,35 @@ public sealed class LookTestWorld : IDisposable
     private readonly SkinnedInstance[] _instances = [];
     private readonly Matrix4x4[] _matrices = [];
 
+    private readonly IReadOnlyList<VehicleUnit> _vehicles = [];
+    private readonly Matrix4x4[][] _vehicleJoints = [], _vehiclePalettes = [];
+
+    /// <summary>The vehicles' states in the last frame drawn (checks).</summary>
+    public IReadOnlyList<TankState> LastVehicles => _lastVehicles;
+    private readonly List<TankState> _lastVehicles = [];
+
     private AnimClip ClipNamed(string name) => _clips[name];
+
+    /// <summary>Each vehicle at this frame's time and last frame's (velocity), drawn through the skinned pass.</summary>
+    private void PoseVehicles(float time, float? previousTime)
+    {
+        _lastVehicles.Clear();
+        for (var i = 0; i < _vehicles.Count; i++)
+        {
+            var v = _vehicles[i];
+            var n = v.Rig.JointCount;
+            var now = TankDrive.At(v.Script, time, Terrain.Height);
+            var before = previousTime is { } pt ? TankDrive.At(v.Script, pt, Terrain.Height) : now;
+            _lastVehicles.Add(now);
+            var palette = _vehiclePalettes[i];
+            v.Rig.SkinMatrices(now, _vehicleJoints[i], palette.AsSpan(0, n));
+            v.Rig.SkinMatrices(before, _vehicleJoints[i], palette.AsSpan(n, n));
+            var previous = before.Chassis;
+            previous.Translation += TestPreviousOffset;
+            var instance = new SkinnedInstance(now.Chassis, previous, 0, 1, new Vector4(0.5f, 0f, 1f, 0.35f), v.Rig.CullCentre, v.Rig.CullRadius);
+            Skinned.Draw(v.Rig.Skinned, [instance], palette);
+        }
+    }
 
     /// <summary>
     /// Draws one frame for <paramref name="camera"/> at scene <paramref name="time"/>. The soldiers play at
@@ -215,7 +263,9 @@ public sealed class LookTestWorld : IDisposable
         float? soldierTime = null)
     {
         Particles.Camera = camera;
+        Particles.SourceTime = soldierTime ?? time;
         PoseSquad(camera, soldierTime ?? time, previousTime);
+        PoseVehicles(soldierTime ?? time, previousTime);
         Renderer.Render(camera, time, frameIndex, post, afterPost, sync);
     }
 

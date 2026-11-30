@@ -232,8 +232,10 @@ public sealed class SquadFalls
 
     public static SquadFalls None { get; } = new([], TimeSpan.Zero);
 
+    /// <param name="obstacles">Makes the world's obstacles (vehicles; scene time to world pose), called once per fall
+    /// so each bake has its own (a vehicle obstacle caches its last pose); null: none.</param>
     public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, float, float> height)
+        Func<float, float, float> height, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var falling = tracks.Where(t => t.Fall is not null).ToArray();
@@ -242,7 +244,7 @@ public sealed class SquadFalls
         // Each fall is its own single-threaded simulation, so baking them side by side changes no frame.
         try
         {
-            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, height));
+            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, height, obstacles?.Invoke()));
         }
         catch (AggregateException e) when (e.InnerExceptions.Count > 0)
         {
@@ -256,7 +258,7 @@ public sealed class SquadFalls
     }
 
     private static (BakedFall, Matrix4x4) BakeOne(SoldierTrack track, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, float, float> height)
+        Func<float, float, float> height, IReadOnlyList<RagdollObstacle>? world)
     {
         var fall = track.Fall!;
         var n = skeleton.Names.Length;
@@ -283,7 +285,13 @@ public sealed class SquadFalls
             var w = Vector3.Transform(new Vector3(x, 0f, z), model);
             return height(w.X, w.Z) - model.M42;
         }
-        return (RagdollBake.Run(skeleton, start, previous, PreviousSeconds, impulse, Ground, track.Id), model);
+        // Obstacles in the fall's frame, by age (the fall's own clock).
+        var obstacles = world?.Select(o => o with
+        {
+            Pose = age => o.Pose(fall.Time + age) * toModel,
+            MovesUntil = o.MovesUntil - fall.Time,
+        }).ToList();
+        return (RagdollBake.Run(skeleton, start, previous, PreviousSeconds, impulse, Ground, track.Id, obstacles), model);
     }
 
     /// <summary>The ragdoll pose and model matrix of <paramref name="track"/> at <paramref name="time"/>; false when he

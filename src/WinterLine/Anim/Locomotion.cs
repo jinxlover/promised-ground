@@ -27,6 +27,9 @@ public sealed record SoldierTrack(int Id, string Faction, int Variant, IReadOnly
 {
     /// <summary>Task 4b: when this soldier is killed or thrown (null: never).</summary>
     public SoldierFall? Fall { get; init; }
+    /// <summary>Task 5: the ground he stands on when it is not the terrain (a soldier on a vehicle's roof): world x, z
+    /// to height. Null: the height the caller gives (the terrain).</summary>
+    public Func<float, float, float>? Height { get; init; }
 }
 
 /// <summary>
@@ -71,6 +74,7 @@ public static class Locomotion
 
     public static SoldierState At(SoldierTrack track, float time, Func<string, AnimClip> clips, Func<float, float, float> height)
     {
+        height = track.Height ?? height;
         var segments = PlanFor(track, clips);
         var first = segments[0];
         if (time < first.Start)

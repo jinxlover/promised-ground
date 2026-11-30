@@ -182,6 +182,13 @@ public static class TankDrive
         return (leg.Path.Point(s), leg.Path.YawAt(s));
     }
 
+    /// <summary>Ground position, yaw, speed and acceleration at <paramref name="time"/> (no terrain; cheap, for effects).</summary>
+    public static (Vector2 Position, float Yaw, float Speed, float Acceleration) Motion(TankScript script, float time)
+    {
+        var (leg, s, v, a) = Locate(PlanFor(script), time);
+        return (leg.Path.Point(s), leg.Path.YawAt(s), v, a);
+    }
+
     private static (Leg Leg, float S, float V, float A) Locate(Plan plan, float time)
     {
         var legs = plan.Legs;
