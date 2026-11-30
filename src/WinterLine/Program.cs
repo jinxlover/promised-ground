@@ -8,7 +8,7 @@ using WinterLine.Scene;
 const string Usage =
     "usage: WinterLine                                           (opens the window: see README.md for the controls)\n" +
     "       WinterLine [--quality normal|high|low]                (window at that quality)\n" +
-    "       WinterLine --bench [--frames N] [--quality NAME]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
+    "       WinterLine --bench [--frames N] [--quality NAME] [--soldiers N]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
     "       WinterLine --velocity-check                           (offscreen: GPU velocity of the animated squad vs its CPU definition; exit 0 = ok)\n" +
     "       WinterLine --smoke-test                              (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
     "       WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
@@ -19,7 +19,7 @@ const string Usage =
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
     "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
-    "                  [--squad look|review]                    (review: the clips task 2b changed: dive, crouch_walk, prone_crawl, kneel_fire, throw_grenade)\n" +
+    "                  [--soldiers N]                           (N soldiers in a crowd instead of the scripted squad, for timing; lineup: the kit variants in a row)\n" +
     "                  [--velocity on|off|debug]                      (off: TAA ignores motion vectors, as in stage 1; debug: colour what TAA did)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
@@ -108,7 +108,7 @@ namespace WinterLine
         public static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
-            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Squad == "review");
+            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Soldiers);
             camera.Ground = assets.Terrain.Height;
             var aspect = capture.Width / (float)capture.Height;
 
@@ -253,13 +253,13 @@ namespace WinterLine
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
         float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on",
-        string Squad = "look");
+        int Soldiers = 0);
 
     public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
     /// <summary>The window, the hidden-window smoke test or the benchmark. <see cref="Width"/> x <see cref="Height"/>
     /// is the render size (the window scales it to fit).</summary>
-    public record LiveOptions(LiveMode Mode, string Quality = "normal", int Width = 1920, int Height = 1080, int Frames = 300);
+    public record LiveOptions(LiveMode Mode, string Quality = "normal", int Width = 1920, int Height = 1080, int Frames = 300, int Soldiers = 0);
 
     public static class Cli
     {
@@ -323,8 +323,7 @@ namespace WinterLine
                         "off" => false,
                         _ => throw new ArgumentException($"--animated must be on or off, not '{value}'."),
                     } }; break;
-                    case "--squad": options = options with { Squad = value is "look" or "review"
-                        ? value : throw new ArgumentException($"--squad must be look or review, not '{value}'.") }; break;
+                    case "--soldiers": options = options with { Soldiers = value == "lineup" ? LineupSoldiers : WholePositive(flag, value, 2000) }; break;
                     case "--particles": options = options with { Particles = value switch
                     {
                         "on" => true,
@@ -372,15 +371,19 @@ namespace WinterLine
                     "--width" => options with { Width = Pixels(flag, value) },
                     "--height" => options with { Height = Pixels(flag, value) },
                     "--frames" => options with { Frames = WholePositive(flag, value, 100000) },
-                    _ => throw new ArgumentException($"Unknown option {flag} (without --capture only --quality, --width, --height, --bench, --frames and --smoke-test work)."),
+                    "--soldiers" => options with { Soldiers = WholePositive(flag, value, 2000) },
+                    _ => throw new ArgumentException($"Unknown option {flag} (without --capture only --quality, --width, --height, --bench, --frames, --soldiers and --smoke-test work)."),
                 };
             }
             if (modes > 1)
                 throw new ArgumentException("Use one of --bench, --smoke-test and --velocity-check.");
-            if (options.Frames != 300 && options.Mode != LiveMode.Bench)
-                throw new ArgumentException("--frames only works with --bench.");
+            if ((options.Frames != 300 || options.Soldiers != 0) && options.Mode != LiveMode.Bench)
+                throw new ArgumentException("--frames and --soldiers only work with --bench (or --capture).");
             return options;
         }
+
+        /// <summary>--soldiers lineup: every kit variant in a row (<see cref="Squad.Lineup"/>).</summary>
+        public const int LineupSoldiers = -1;
 
         // 16384 is a sanity limit well above any capture we need, and keeps the byte count inside an int.
         private static int Pixels(string flag, string value) => WholePositive(flag, value, 16384);

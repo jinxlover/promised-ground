@@ -263,3 +263,118 @@ public static class LookTestUnits
         return hi - lo < 0.2f;
     }
 }
+
+/// <summary>
+/// Kit variants of the skinned soldier, made in memory from soldier_skinned[_b].glb: the same skeleton, bind and mesh
+/// (so every clip fits unchanged), with kit parts left off (assault pack, bedroll, pouches) and other colours for the
+/// helmet cover, face mask, smock, trousers, vest and gloves. Per soldier, the instance params add tone, snow and mud
+/// on top (<see cref="InstanceParams"/>). Also the distance LOD, a vertex-clustered copy for soldiers far away.
+/// </summary>
+public static class SoldierKit
+{
+    private sealed record Kit(string[] Drop, (string Material, Vector3 Tint)[] Tints);
+
+    // Linear tints (the cloth texture is about 0.7 linear, so 0.8 reads as off-white snow kit).
+    private static readonly Vector3 SnowWhite = new(0.80f, 0.81f, 0.79f);
+    private static readonly Vector3 Black = new(0.035f, 0.035f, 0.035f);
+
+    private static readonly Kit[] FactionA =
+    [
+        new([], []),
+        new(["cloth.pack", "cloth.roll"], [("cloth.helmet", SnowWhite), ("cloth.gaiter", new(0.42f, 0.42f, 0.40f))]),
+        new([], [("cloth.jacket", SnowWhite), ("cloth.helmet", SnowWhite), ("cloth.gaiter", new(0.62f, 0.62f, 0.60f))]),
+        new(["cloth.pouch"], [("cloth.gaiter", new(0.24f, 0.15f, 0.085f)), ("leather.gloves", Black), ("cloth.helmet", new(0.085f, 0.095f, 0.055f))]),
+        new(["cloth.roll"], [("cloth.vest", new(0.36f, 0.28f, 0.16f)), ("cloth.pouch", new(0.34f, 0.27f, 0.155f)), ("cloth.gaiter", new(0.30f, 0.30f, 0.30f))]),
+        new(["cloth.pack", "cloth.roll"], [("cloth.trousers", new(0.70f, 0.71f, 0.69f)), ("cloth.helmet", SnowWhite), ("cloth.gaiter", Black), ("leather.gloves", new(0.45f, 0.44f, 0.40f))]),
+    ];
+
+    private static readonly Kit[] FactionB =
+    [
+        new([], []),
+        new(["cloth.pack", "cloth.roll"], [("cloth.helmet", SnowWhite), ("cloth.gaiter", Black)]),
+        new([], [("cloth.jacket", SnowWhite), ("cloth.helmet", SnowWhite), ("cloth.gaiter", new(0.55f, 0.55f, 0.53f))]),
+        new(["cloth.pouch"], [("cloth.helmet", new(0.15f, 0.17f, 0.10f)), ("cloth.gaiter", new(0.24f, 0.15f, 0.085f)), ("leather.gloves", new(0.30f, 0.22f, 0.13f))]),
+        new(["cloth.roll"], [("cloth.jacket", new(0.16f, 0.17f, 0.19f)), ("cloth.trousers", new(0.15f, 0.16f, 0.18f)), ("cloth.gaiter", Black)]),
+        new(["cloth.pack", "cloth.roll"], [("cloth.trousers", new(0.70f, 0.71f, 0.69f)), ("cloth.gaiter", new(0.30f, 0.34f, 0.40f)), ("leather.gloves", new(0.20f, 0.18f, 0.14f))]),
+    ];
+
+    /// <summary>The kit variants of one faction's skinned soldier (variant 0 is the glb as built).</summary>
+    public static IReadOnlyList<Model> Variants(Model soldier)
+    {
+        var kits = soldier.Name.EndsWith("_b", StringComparison.Ordinal) ? FactionB : FactionA;
+        return kits.Select(kit =>
+        {
+            var materials = soldier.Materials.Select(m =>
+                kit.Tints.FirstOrDefault(t => t.Material == m.Name) is { Material: not null } t
+                    ? m with { BaseColor = new Vector4(t.Tint, m.BaseColor.W) }
+                    : m).ToList();
+            var parts = soldier.Lods[0].Parts.Where(p => !kit.Drop.Contains(soldier.Materials[p.Material].Name)).ToList();
+            return new Model
+            {
+                Path = soldier.Path, Materials = materials, Lods = [new ModelLod("LOD0", parts)],
+                BoundsMin = soldier.BoundsMin, BoundsMax = soldier.BoundsMax, Radius = soldier.Radius, Skeleton = soldier.Skeleton,
+            };
+        }).ToList();
+    }
+
+    /// <summary>
+    /// The far LOD: per part, vertices merged on a <paramref name="cell"/> grid in the bind pose (one vertex kept per cell
+    /// and facing, so the thin layers of kit over the body stay apart), triangles that collapse dropped.
+    /// </summary>
+    public static Model DistanceLod(Model soldier, float cell = 0.045f)
+    {
+        var parts = new List<ModelPart>();
+        foreach (var part in soldier.Lods[0].Parts)
+        {
+            var cells = new Dictionary<(int, int, int, int), uint>();
+            var vertices = new List<MeshVertex>();
+            var skin = new List<SkinVertex>();
+            var remap = new uint[part.Vertices.Length];
+            for (var i = 0; i < part.Vertices.Length; i++)
+            {
+                var v = part.Vertices[i];
+                var n = v.Normal;
+                var a = Vector3.Abs(n);
+                var facing = a.X >= a.Y && a.X >= a.Z ? (n.X > 0 ? 0 : 1) : a.Y >= a.Z ? (n.Y > 0 ? 2 : 3) : (n.Z > 0 ? 4 : 5);
+                var key = ((int)MathF.Floor(v.Position.X / cell), (int)MathF.Floor(v.Position.Y / cell), (int)MathF.Floor(v.Position.Z / cell), facing);
+                if (!cells.TryGetValue(key, out var index))
+                {
+                    index = (uint)vertices.Count;
+                    cells[key] = index;
+                    vertices.Add(v);
+                    skin.Add(part.Skin![i]);
+                }
+                remap[i] = index;
+            }
+            var indices = new List<uint>();
+            for (var t = 0; t + 2 < part.Indices.Length; t += 3)
+            {
+                uint a = remap[part.Indices[t]], b = remap[part.Indices[t + 1]], c = remap[part.Indices[t + 2]];
+                if (a != b && b != c && a != c)
+                    indices.AddRange([a, b, c]);
+            }
+            if (indices.Count >= 3)
+                parts.Add(new ModelPart(part.Material, vertices.ToArray(), indices.ToArray(), skin.ToArray()));
+        }
+        return new Model
+        {
+            Path = soldier.Path, Materials = soldier.Materials, Lods = [new ModelLod("LOD0", parts)],
+            BoundsMin = soldier.BoundsMin, BoundsMax = soldier.BoundsMax, Radius = soldier.Radius, Skeleton = soldier.Skeleton,
+        };
+    }
+
+    /// <summary>Per-soldier instance params from his id: x tone (0..1, also shifts the snow and dirt patterns), y snow
+    /// (some carry more from lying in it), z camera fade (1), w mud and grime (0..1).</summary>
+    public static Vector4 InstanceParams(int id)
+    {
+        static float H(int id, int salt)
+        {
+            var h = (uint)(id * 73856093) ^ (uint)(salt * 19349663);
+            h ^= h >> 13;
+            h *= 0x5bd1e995;
+            h ^= h >> 15;
+            return (h & 0xffffff) / (float)0x1000000;
+        }
+        return new Vector4(H(id, 1), -0.05f + 0.3f * H(id, 2), 1f, H(id, 3));
+    }
+}

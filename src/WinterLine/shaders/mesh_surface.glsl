@@ -100,6 +100,9 @@ void main()
     // Dirt and wet mud splashed up from the ground (vertex colour g).
     vec3 earth = texture(earthAlbedoMap, PATTERN_AT.xz / 1.7).rgb * vec3(0.62, 0.55, 0.5);
     float dirt = clamp(vertexColor.g * (0.75 + 0.5 * valueNoise(PATTERN_AT * 6.0)), 0.0, 1.0);
+    // Per soldier (params.w, 0 for still meshes): mud worked further up the legs and smeared in patches over the kit.
+    float grime = params.w * (0.6 * smoothstep(0.55, 0.0, PATTERN_AT.y) + 0.45 * smoothstep(0.55, 0.8, valueNoise(PATTERN_AT * 3.0)));
+    dirt = clamp(dirt * (1.0 + params.w) + grime, 0.0, 1.0);
     albedo = mix(albedo, earth, dirt * 0.8);
     roughness = mix(roughness, 0.55, dirt * 0.5);
     metallic *= 1.0 - dirt;

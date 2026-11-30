@@ -48,6 +48,10 @@ public sealed class LookTestScene
 
     public IEnumerable<string> ModelNames => Placements.Select(p => p.Model).Distinct();
 
+    /// <summary>The same scene without the stage 1 soldier statues (the animated squad takes their place).</summary>
+    public LookTestScene WithoutSoldiers() =>
+        new(Placements.Where(p => !p.Model.StartsWith("soldier_", StringComparison.Ordinal)).ToList(), Wires.ToList());
+
     public static LookTestScene Build(Terrain terrain, int seed)
     {
         var rng = new Random(seed * 1013 + 5);

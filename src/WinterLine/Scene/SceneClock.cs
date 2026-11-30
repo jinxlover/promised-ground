@@ -17,6 +17,10 @@ public sealed class SceneClock
     public float Time { get; private set; }
     /// <summary>Scene seconds played since the start, never wrapped or replayed (for falling snow).</summary>
     public float Unwrapped { get; private set; }
+    /// <summary>The soldiers' scene time: equal to <see cref="Time"/> until the loop first wraps, then it runs on (the
+    /// squad finishes its script and holds, instead of jumping back with the explosions); <see cref="Replay"/> resets
+    /// it with <see cref="Time"/> (a cut).</summary>
+    public float SoldierTime { get; private set; }
     public bool Paused { get; set; }
 
     public SceneClock(float loopStart, float loopEnd, float replayAt)
@@ -27,6 +31,7 @@ public sealed class SceneClock
             throw new ArgumentException($"The replay time {replayAt} must lie inside the loop {loopStart} .. {loopEnd}.");
         (LoopStart, LoopEnd, ReplayAt) = (loopStart, loopEnd, replayAt);
         Time = replayAt;
+        SoldierTime = replayAt;
     }
 
     /// <summary>
@@ -52,6 +57,7 @@ public sealed class SceneClock
             return;
         Time += MathF.Min(realSeconds, MaxStep);
         Unwrapped += MathF.Min(realSeconds, MaxStep);
+        SoldierTime += MathF.Min(realSeconds, MaxStep);
         var length = LoopEnd - LoopStart;
         while (Time >= LoopEnd)
             Time -= length;
@@ -61,6 +67,7 @@ public sealed class SceneClock
     public void Replay()
     {
         Time = ReplayAt;
+        SoldierTime = ReplayAt;
         Paused = false;
     }
 }

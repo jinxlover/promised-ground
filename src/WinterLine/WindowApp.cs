@@ -170,11 +170,13 @@ public static class WindowApp
                 }
                 var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
                 world.Particles.SnowTime = clock.Unwrapped;
-                // The soldiers' last-frame pose comes from the last drawn frame's scene time (none across a loop wrap).
-                float? previousTime = lastDrawnTime is { } drawn && clock.Time >= drawn ? drawn : null;
-                lastDrawnTime = clock.Time;
+                // The soldiers play on their own clock (it does not wrap with the explosions); their last-frame pose comes
+                // from the last drawn frame's soldier time (none after a replay, which is a cut).
+                float? previousTime = lastDrawnTime is { } drawn && clock.SoldierTime >= drawn ? drawn : null;
+                lastDrawnTime = clock.SoldierTime;
                 world.Render(camera, clock.Time, frameIndex++, post,
-                    commands => swapchain.RecordBlit(commands, imageIndex, world.Renderer.Output), swapchain.SyncFor(imageIndex), previousTime);
+                    commands => swapchain.RecordBlit(commands, imageIndex, world.Renderer.Output), swapchain.SyncFor(imageIndex), previousTime,
+                    clock.SoldierTime);
                 if (!swapchain.Present(imageIndex) || suboptimal)
                     input.SizeChanged = true;
                 script?.After(iteration, swapchain, camera, clock);

@@ -21,11 +21,14 @@ public class CliTests
     }
 
     [Fact]
-    public void Squad_option_picks_the_review_clips_and_rejects_other_names()
+    public void Soldiers_option_sets_the_crowd_size()
     {
-        Assert.Equal("look", Cli.ParseCapture(["--capture", "a.png"])!.Squad);
-        Assert.Equal("review", Cli.ParseCapture(["--capture", "a.png", "--squad", "review"])!.Squad);
-        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--squad", "all"]));
+        Assert.Equal(0, Cli.ParseCapture(["--capture", "a.png"])!.Soldiers);
+        Assert.Equal(120, Cli.ParseCapture(["--capture", "a.png", "--soldiers", "120"])!.Soldiers);
+        Assert.Equal(120, Cli.ParseLive(["--bench", "--soldiers", "120"]).Soldiers);
+        Assert.Throws<ArgumentException>(() => Cli.ParseLive(["--soldiers", "120"]));
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--soldiers", "0"]));
+        Assert.Equal(Cli.LineupSoldiers, Cli.ParseCapture(["--capture", "a.png", "--soldiers", "lineup"])!.Soldiers);
     }
 
     [Fact]

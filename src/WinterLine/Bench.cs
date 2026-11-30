@@ -17,7 +17,7 @@ public static class Bench
     public static int Run(LiveOptions options, Quality quality)
     {
         PrintGpuUse();
-        var assets = LookTestAssets.Load();
+        var assets = LookTestAssets.Load(crowd: options.Soldiers);
         var lookTestBlasts = assets.Blasts;
         var benchBlasts = LookTestBlasts.Bench(assets.Terrain.Height, 8);
         RunSpec[] runs =

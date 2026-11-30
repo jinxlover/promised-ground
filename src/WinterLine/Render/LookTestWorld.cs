@@ -19,19 +19,23 @@ public sealed class LookTestAssets
     public required Model Wires { get; init; }
     public required List<(string Name, string Path, VolumeSequence Data)> Volumes { get; init; }
     public required IReadOnlyList<VolumeInstance> Blasts { get; init; }
-    /// <summary>The skinned soldier (assets/models/soldier_skinned.glb) and the clips the squad plays, by name; null and
-    /// empty with the animated squad off.</summary>
-    public Model? SkinnedSoldier { get; init; }
+    /// <summary>The skinned soldier of each faction ("a", "b": soldier_skinned[_b].glb) as its kit variants, and the
+    /// clips the squad plays, by name; empty with the animated squad off.</summary>
+    public Dictionary<string, IReadOnlyList<Model>> Soldiers { get; init; } = [];
     public Dictionary<string, AnimClip> Clips { get; init; } = [];
-    public IReadOnlyList<AnimatedSoldier> Squad { get; init; } = [];
+    public Squad? Squad { get; init; }
 
     /// <param name="benchBlasts">Above 0: that many hero-sized blasts at once instead of the look-test set.</param>
-    /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly).</param>
-    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, bool reviewSquad = false)
+    /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly, with its statues).</param>
+    /// <param name="crowd">Above 0: that many soldiers (<see cref="Squad.Crowd"/>) instead of the look-test squad;
+    /// <see cref="Cli.LineupSoldiers"/>: the kit variants in a row.</param>
+    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
+        if (animated)
+            scene = scene.WithoutSoldiers(); // the animated squad takes the statues' place
         Startup.Step("ground and scene layout", watch);
         var modelFolder = Path.Combine(AssetFolder.Find(), "models");
         var models = scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct()
@@ -52,30 +56,35 @@ public sealed class LookTestAssets
 
         // The animated squad: the skinned soldier and every clip it plays, checked against its skeleton (a missing or
         // damaged file is an AssetException naming it).
-        Model? soldier = null;
+        var soldiers = new Dictionary<string, IReadOnlyList<Model>>();
         var clips = new Dictionary<string, AnimClip>();
-        IReadOnlyList<AnimatedSoldier> squad = [];
+        Squad? squad = null;
         if (animated)
         {
-            soldier = GlbLoader.Load(Path.Combine(modelFolder, "soldier_skinned.glb"));
-            if (soldier.Skeleton is null)
-                throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
-            foreach (var part in soldier.Lods[0].Parts)
-                MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
-            squad = AnimatedSquad.LookTest(terrain, scene, reviewSquad);
-            foreach (var name in squad.Select(s => s.Clip).Distinct())
+            foreach (var (faction, file) in new[] { ("a", "soldier_skinned.glb"), ("b", "soldier_skinned_b.glb") })
             {
-                var path = Path.Combine(AssetFolder.Find(), "anim", name + ".wlanim");
-                var clip = AnimClip.Load(path);
-                soldier.Skeleton.Require(clip, path);
+                var soldier = GlbLoader.Load(Path.Combine(modelFolder, file));
+                if (soldier.Skeleton is null)
+                    throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
+                foreach (var part in soldier.Lods[0].Parts)
+                    MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
+                soldiers[faction] = SoldierKit.Variants(soldier);
+            }
+            // Every clip the squad can play, checked against the skeleton (a missing or damaged file names itself).
+            foreach (var name in new[] { "idle_ready", "run", "crouch_walk", "kneel_aim", "kneel_fire", "prone_aim", "prone_crawl",
+                         "to_prone", "from_prone", "dive", "throw_grenade" })
+            {
+                var clip = ClipLibrary.Get(name);
+                soldiers["a"][0].Skeleton!.Require(clip, Path.Combine(AssetFolder.Find(), "anim", name + ".wlanim"));
                 clips[name] = clip;
             }
-            Startup.Step($"animated soldiers ({squad.Count}: {string.Join(", ", squad.Select(s => FormattableString.Invariant($"{s.Clip} at ({s.Start.X:F1}, {s.Start.Y:F1})")))})", watch);
+            squad = crowd == Cli.LineupSoldiers ? Squad.Lineup() : crowd > 0 ? Squad.Crowd(terrain, scene, crowd) : Squad.LookTest(terrain, scene);
+            Startup.Step($"animated soldiers ({squad.Tracks.Count}, {soldiers["a"].Count} kit variants per faction)", watch);
         }
         return new LookTestAssets
         {
             Terrain = terrain, Scene = scene, Models = models, Dressing = dressing, Wires = wires, Volumes = volumes, Blasts = blasts,
-            SkinnedSoldier = soldier, Clips = clips, Squad = squad,
+            Soldiers = soldiers, Clips = clips, Squad = squad,
         };
     }
 }
@@ -121,15 +130,27 @@ public sealed class LookTestWorld : IDisposable
             Renderer.Opaque.Add(Skinned);
             Renderer.Casters.Add(Skinned);
             Renderer.Moving.Add(Skinned);
-            _soldier = assets.SkinnedSoldier;
             _clips = assets.Clips;
-            _squad = assets.Squad;
-            if (_soldier is not null)
+            if (assets.Squad is { } squad && assets.Soldiers.Count > 0)
             {
-                var joints = _soldier.Skeleton!.Names.Length;
-                _poses = _squad.SelectMany(_ => new[] { new Pose(joints), new Pose(joints) }).ToArray();
-                _palette = new Matrix4x4[_poses.Length * joints];
-                _instances = new SkinnedInstance[_squad.Count];
+                _tracks = squad.Tracks;
+                // Each kit variant and its distance LOD is a model of its own: [faction a variants, a LODs, b variants, b LODs].
+                foreach (var faction in new[] { "a", "b" })
+                {
+                    var variants = assets.Soldiers[faction];
+                    _models.AddRange(variants);
+                    _models.AddRange(variants.Select(v => SoldierKit.DistanceLod(v)));
+                }
+                _variantCount = assets.Soldiers["a"].Count;
+                _skeleton = _models[0].Skeleton!;
+                var joints = _skeleton.Names.Length;
+                _poses = _tracks.Select(_ => new Pose(joints)).ToArray();
+                _previousPoses = _tracks.Select(_ => new Pose(joints)).ToArray();
+                _scratch = new Pose(joints);
+                _palettes = _models.Select(_ => new List<Matrix4x4>()).ToArray();
+                _groups = _models.Select(_ => new List<SkinnedInstance>()).ToArray();
+                _instances = new SkinnedInstance[_tracks.Count];
+                _matrices = new Matrix4x4[joints];
             }
             Particles = new ParticlePass(gpu, Renderer.Lighting, Renderer.Scene) { Aspect = Aspect };
             if (particles)
@@ -150,50 +171,96 @@ public sealed class LookTestWorld : IDisposable
 
     /// <summary>Checks only: added to every soldier's last-frame model matrix translation (a known 1 m move).</summary>
     public Vector3 TestPreviousOffset { get; set; }
-    /// <summary>Every soldier's model matrix in the last frame drawn (checks).</summary>
+    /// <summary>Every soldier's instance in the last frame drawn (checks), in track order.</summary>
     public IReadOnlyList<SkinnedInstance> LastSoldiers => _instances;
+    /// <summary>Soldiers drawn with the distance LOD in the last frame.</summary>
+    public int LastFarSoldiers { get; private set; }
 
-    private readonly Model? _soldier;
+    /// <summary>A soldier shorter than this on screen (pixels) is drawn with the distance LOD.</summary>
+    public const float FarLodPixels = 60f;
+    /// <summary>Standing height used for that test (metres).</summary>
+    private const float SoldierHeight = 1.8f;
+
     private readonly Dictionary<string, AnimClip> _clips = [];
-    private readonly IReadOnlyList<AnimatedSoldier> _squad = [];
-    private readonly Pose[] _poses = [];
-    private Matrix4x4[] _palette = [];
-    private SkinnedInstance[] _instances = [];
+    private readonly IReadOnlyList<SoldierTrack> _tracks = [];
+    private readonly List<Model> _models = [];
+    private readonly int _variantCount;
+    private readonly Anim.Skeleton? _skeleton;
+    private readonly Pose[] _poses = [], _previousPoses = [];
+    private readonly Pose? _scratch;
+    private readonly List<Matrix4x4>[] _palettes = [];
+    private readonly List<SkinnedInstance>[] _groups = [];
+    private readonly SkinnedInstance[] _instances = [];
+    private readonly Matrix4x4[] _matrices = [];
+
+    private AnimClip ClipNamed(string name) => _clips[name];
 
     /// <summary>
-    /// Draws one frame for <paramref name="camera"/> at scene <paramref name="time"/>. <paramref name="previousTime"/>
-    /// is the scene time of the frame TAA blends with (null: none, a cut or a still capture): the soldiers' last-frame
-    /// poses for the velocity target are sampled at that time, never taken from what was drawn before, so a capture
-    /// repeats exactly.
+    /// Draws one frame for <paramref name="camera"/> at scene <paramref name="time"/>. The soldiers play at
+    /// <paramref name="soldierTime"/> (default: the same time; the window gives them a clock that does not wrap with
+    /// the explosion loop). <paramref name="previousTime"/> is the soldiers' time in the frame TAA blends with (null:
+    /// none, a cut or a still capture): their last-frame poses for the velocity target are sampled at that time, never
+    /// taken from what was drawn before, so a capture repeats exactly.
     /// </summary>
     public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post,
-        Action<Brutal.VulkanApi.CommandBuffer>? afterPost = null, PresentSync? sync = null, float? previousTime = null)
+        Action<Brutal.VulkanApi.CommandBuffer>? afterPost = null, PresentSync? sync = null, float? previousTime = null,
+        float? soldierTime = null)
     {
         Particles.Camera = camera;
-        PoseSquad(time, previousTime);
+        PoseSquad(camera, soldierTime ?? time, previousTime);
         Renderer.Render(camera, time, frameIndex, post, afterPost, sync);
     }
 
-    /// <summary>This frame's and last frame's pose of every animated soldier into the bone palette.</summary>
-    private void PoseSquad(float time, float? previousTime)
+    /// <summary>This frame's and last frame's pose of every soldier, grouped by the model (kit variant, near or far) he is
+    /// drawn with; each model gets its own bone palette.</summary>
+    private void PoseSquad(OrbitCamera camera, float time, float? previousTime)
     {
-        if (_soldier is null || _squad.Count == 0)
+        if (_tracks.Count == 0)
             return;
-        var skeleton = _soldier.Skeleton!;
+        var skeleton = _skeleton!;
         var joints = skeleton.Names.Length;
-        for (var k = 0; k < _squad.Count; k++)
+        var eye = camera.Position(Aspect);
+        var pixelsPerRadian = Height / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        foreach (var g in _groups)
+            g.Clear();
+        foreach (var p in _palettes)
+            p.Clear();
+        var far = 0;
+        for (var k = 0; k < _tracks.Count; k++)
         {
-            var soldier = _squad[k];
-            var (now, before, _) = AnimatedSquad.NowAndPrevious(soldier, _clips[soldier.Clip], time, previousTime, Terrain.Height,
-                _poses[2 * k], _poses[2 * k + 1]);
-            Pose.SkinMatrices(skeleton, _poses[2 * k], _palette.AsSpan(2 * k * joints, joints));
-            Pose.SkinMatrices(skeleton, _poses[2 * k + 1], _palette.AsSpan((2 * k + 1) * joints, joints));
-            var variation = (k * 0.618034f) % 1f;
-            var previousModel = before.Model;
+            var track = _tracks[k];
+            var now = Locomotion.At(track, time, ClipNamed, Terrain.Height);
+            var before = previousTime is { } t ? Locomotion.At(track, t, ClipNamed, Terrain.Height) : now;
+            var model = Locomotion.Model(now);
+            var previousModel = Locomotion.Model(before);
             previousModel.Translation += TestPreviousOffset;
-            _instances[k] = new SkinnedInstance(now.Model, previousModel, 2 * k, 2 * k + 1, new Vector4(variation, 0f, 1f, 0f));
+            var distance = Vector3.Distance(eye, now.Position + new Vector3(0f, 0.9f, 0f));
+            var isFar = SoldierHeight * pixelsPerRadian / MathF.Max(distance, 0.1f) < FarLodPixels;
+            far += isFar ? 1 : 0;
+            var index = (track.Faction == "b" ? 2 : 0) * _variantCount + (isFar ? _variantCount : 0) + track.Variant % _variantCount;
+            var palette = _palettes[index];
+            var poseIndex = palette.Count / joints;
+            Locomotion.Pose(now, ClipNamed, _poses[k], _scratch!);
+            AddPose(palette, skeleton, _poses[k]);
+            if (previousTime is not null)
+            {
+                Locomotion.Pose(before, ClipNamed, _previousPoses[k], _scratch!);
+                AddPose(palette, skeleton, _previousPoses[k]);
+            }
+            var previousIndex = previousTime is null ? poseIndex : poseIndex + 1;
+            _instances[k] = new SkinnedInstance(model, previousModel, poseIndex, previousIndex, SoldierKit.InstanceParams(track.Id));
+            _groups[index].Add(_instances[k]);
         }
-        Skinned.Draw(_soldier, _instances, _palette);
+        LastFarSoldiers = far;
+        for (var m = 0; m < _models.Count; m++)
+            Skinned.Draw(_models[m], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_groups[m]),
+                System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_palettes[m]));
+    }
+
+    private void AddPose(List<Matrix4x4> palette, Anim.Skeleton skeleton, Pose pose)
+    {
+        Pose.SkinMatrices(skeleton, pose, _matrices);
+        palette.AddRange(_matrices);
     }
 
     public void Dispose()

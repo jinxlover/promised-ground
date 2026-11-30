@@ -60,8 +60,9 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
 - `WinterLine.exe --capture out.png [--view wide|medium|extreme|...] [--time S]` renders one still offscreen.
   `--realtime S` writes out_0000.png... as a player sees it (real-time TAA, scene time moving, still camera);
   `--view soldiers` frames the animated squad (`soldiers_low`: the same from the lowest player pitch);
-  `--squad review` swaps in the clips task 2b changed (dive, crouch_walk, prone_crawl, kneel_fire, throw_grenade);
-  `--animated off` leaves the squad out (the stage 1 scene);
+  `--soldiers 120` swaps the scripted squad for a crowd of that many (also with `--bench`), `--soldiers lineup` with
+  `--view lineup` stands every kit variant in a row;
+  `--animated off` leaves the squad out (the stage 1 scene, with its still soldiers);
   `--velocity off` makes TAA ignore motion vectors (stage 1 TAA, for comparison).
 - `WinterLine.exe --smoke-test` runs the window code in a hidden window with scripted input, resizes and a minimise,
   and exits 0 when everything worked. It never shows a window.
