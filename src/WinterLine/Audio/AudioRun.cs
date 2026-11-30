@@ -44,7 +44,8 @@ public static class AudioRun
                 "--to" => o with { To = Number(args[i], v) },
                 "--view" => o with { View = v },
                 "--events" => o with { Events = v },
-                "--volume" => o with { Volume = Math.Clamp(Number(args[i], v), 0f, 100f) / 100f },
+                "--volume" => o with { Volume = Number(args[i], v) is var pct and >= 0f and <= 100f
+                    ? pct / 100f : throw new ArgumentException($"--volume must be a number from 0 to 100, not '{v}'.") },
                 "--focus" => Focus(o, v),
                 "--only" => o with { Only = Enum.TryParse<SoundCategory>(v, true, out var c) ? c : throw new ArgumentException($"--only must be one of {string.Join(", ", Enum.GetNames<SoundCategory>())}, not '{v}'.") },
                 _ => throw new ArgumentException($"Unknown option {args[i]} for --audio-mix."),
@@ -57,8 +58,12 @@ public static class AudioRun
 
     static MixOptions Focus(MixOptions o, string value)
     {
-        var p = value.Split(',').Select(s => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
-        if (p.Length is not (3 or 4) || p[2] <= 0f)
+        var parts = value.Split(',');
+        var p = new float[parts.Length];
+        var ok = parts.Length is 3 or 4;
+        for (var i = 0; ok && i < parts.Length; i++)
+            ok = float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out p[i]) && float.IsFinite(p[i]);
+        if (!ok || p[2] <= 0f)
             throw new ArgumentException($"--focus must be X,Z,WIDTH[,YAW], not '{value}'.");
         return o with { Focus = new Vector3(p[0], p[1], p[2]), FocusYaw = p.Length == 4 ? p[3] : null };
     }

@@ -167,8 +167,29 @@ public sealed class LiveAudio : IDisposable
         }
     }
 
-    /// <summary>Renders one buffer, following the posted clock: a new epoch is a cut (seek); otherwise the mixer's time is
-    /// steered gently toward where the picture will be when this buffer plays, and re-seeked only after a big drift.</summary>
+    /// <summary>A posted clock older than this (a minimised window, a title-bar drag or resize holding the event loop, a
+    /// long hitch) is treated as paused: the sound fades out and freezes instead of running ahead and re-seeking.</summary>
+    public const float StaleSeconds = 0.2f;
+    /// <summary>Drift (scene seconds) past which a running clock is re-seeked.</summary>
+    public const float MaxDrift = 0.3f;
+
+    /// <summary>How the sound follows the picture's clock for one block (pure; tested): seek to a time (a cut, or a big
+    /// drift on a live clock) or not, and the scene rate to render at (0 = fade out and freeze).</summary>
+    public static (float? SeekTo, float Rate) Follow(float mixerTime, float postedTime, float postedRate, bool newEpoch, float since)
+    {
+        var stale = since > StaleSeconds;
+        var rate = stale ? 0f : postedRate;
+        var target = postedTime + MathF.Min(since, StaleSeconds) * rate + Latency * rate;
+        if (newEpoch)
+            return (target, rate);
+        if (rate <= 0f)
+            return (null, 0f); // paused or stale: hold still, never seek (no restarting sounds)
+        if (MathF.Abs(mixerTime - target) > MaxDrift)
+            return (target, rate);
+        return (null, rate * (1f + Math.Clamp((target - mixerTime) * 0.5f, -0.05f, 0.05f)));
+    }
+
+    /// <summary>Renders one buffer, following the posted clock (<see cref="Follow"/>).</summary>
     private void Fill(short[] pcm, float[] block)
     {
         var start = Stopwatch.GetTimestamp();
@@ -178,15 +199,10 @@ public sealed class LiveAudio : IDisposable
             {
                 var (time, rate, epoch, listener, stamp) = _posted;
                 var since = (float)Stopwatch.GetElapsedTime(stamp).TotalSeconds;
-                var target = time + MathF.Min(since, 0.1f) * rate + Latency * rate;
-                if (epoch != _epochSeen)
-                {
-                    _epochSeen = epoch;
-                    _mixer.Seek(target, listener);
-                }
-                else if (MathF.Abs(_mixer.SceneTime - target) > 0.3f && rate > 0f)
-                    _mixer.Seek(target, listener);
-                var steer = rate > 0f ? rate * (1f + Math.Clamp((target - _mixer.SceneTime) * 0.5f, -0.05f, 0.05f)) : 0f;
+                var (seekTo, steer) = Follow(_mixer.SceneTime, time, rate, epoch != _epochSeen, since);
+                _epochSeen = epoch;
+                if (seekTo is { } t)
+                    _mixer.Seek(t, listener);
                 _mixer.Render(block, steer, listener);
                 for (var i = 0; i < block.Length; i++)
                     pcm[k * Mixer.Block * 2 + i] = (short)MathF.Round(Math.Clamp(block[i], -1f, 1f) * 32767f);

@@ -89,7 +89,9 @@ public static class WindowApp
             var clock = SceneClock.For(assets.Timeline);
             // Sound: the player's volume and mute (default 50%); automated runs are muted and go to a silent loopback
             // device, so nothing ever reaches the speakers from a test.
-            var settings = smoke ? new AudioSettings(Muted: true) : AudioSettings.Load();
+            // The saved setting stays apart from this run's launch options (--mute, --volume), which are never saved.
+            var saved = smoke ? new AudioSettings(Muted: true) : AudioSettings.Load();
+            var settings = saved;
             if (options.Volume is { } volume) settings = settings with { Volume = volume };
             if (options.Mute) settings = settings with { Muted = true };
             float Aspect() => window.Size.Y > 0 ? window.Size.X / (float)window.Size.Y : 16f / 9f;
@@ -132,14 +134,14 @@ public static class WindowApp
                         case GlfwKey.RightBracket: clock.ChangeSpeed(1); break;
                         case GlfwKey.M:
                             audio.Muted = !audio.Muted;
-                            settings = settings with { Muted = audio.Muted };
-                            if (!smoke) settings.Save();
+                            saved = AudioSettings.AfterKey(saved, options.Mute, options.Volume is not null, muted: audio.Muted);
+                            if (!smoke) saved.Save();
                             break;
                         case GlfwKey.Minus or GlfwKey.KpSubtract or GlfwKey.Equal or GlfwKey.KpAdd:
                             var up = key is GlfwKey.Equal or GlfwKey.KpAdd;
                             audio.Volume = MathF.Round((audio.Volume + (up ? 0.1f : -0.1f)) * 10f) / 10f;
-                            settings = settings with { Volume = audio.Volume };
-                            if (!smoke) settings.Save();
+                            saved = AudioSettings.AfterKey(saved, options.Mute, options.Volume is not null, volume: audio.Volume);
+                            if (!smoke) saved.Save();
                             break;
                         case GlfwKey.Number1 or GlfwKey.Number2 or GlfwKey.Number3:
                         case GlfwKey.Kp1 or GlfwKey.Kp2 or GlfwKey.Kp3:
@@ -158,6 +160,7 @@ public static class WindowApp
                     if (swapchain.IsUsable)
                         swapchain.Rebuild(0, 0);
                     script?.SkippedWhileMinimised(iteration);
+                    audio.Update(clock.Time, 0f, clock.Cuts, Listener.From(camera, Aspect())); // no picture: the sound holds still
                     if (script is null)
                         Glfw.WaitEventsTimeout(0.1);
                     last = clockWatch.Elapsed.TotalSeconds; // the scene does not jump forward after a long wait
@@ -168,6 +171,7 @@ public static class WindowApp
                     input.SizeChanged = false;
                     if (!swapchain.Rebuild(size.X, size.Y))
                     {
+                        audio.Update(clock.Time, 0f, clock.Cuts, Listener.From(camera, Aspect()));
                         if (script is null)
                             Glfw.WaitEventsTimeout(0.05); // the surface has no area yet: wait instead of spinning
                         continue;

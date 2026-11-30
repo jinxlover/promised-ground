@@ -207,6 +207,87 @@ public class AudioTests
         Assert.InRange(m.SceneTime - before, 0.19f, 0.22f);
     }
 
+    [Fact]
+    public void A_stale_clock_freezes_the_sound_instead_of_restarting_it()
+    {
+        // The window stops posting (minimised, a title-bar drag, a hitch): the last post said "playing at 1x".
+        var mixerTime = 5f + LiveAudio.Latency;
+        var seeks = 0;
+        const float block = Mixer.Block / (float)Mixer.Rate;
+        for (var since = 0f; since < 3f; since += block)
+        {
+            var (seekTo, rate) = LiveAudio.Follow(mixerTime, 5f, 1f, newEpoch: false, since);
+            if (seekTo is { } t) { seeks++; mixerTime = t; }
+            mixerTime += rate * block;
+        }
+        Assert.Equal(0, seeks);
+        Assert.InRange(mixerTime - (5f + LiveAudio.Latency), 0f, LiveAudio.StaleSeconds * 1.1f);
+        Assert.Equal((null, 0f), LiveAudio.Follow(mixerTime, 5f, 1f, false, 1f));
+        // The window comes back with the scene where it was: the sound carries on from there, no seek, no burst.
+        var (again, resumed) = LiveAudio.Follow(mixerTime, 5f, 1f, false, 0f);
+        Assert.Null(again);
+        Assert.True(resumed > 0.9f);
+        // A cut still seeks, a live clock that drifted far still re-seeks, and pause never seeks.
+        Assert.NotNull(LiveAudio.Follow(mixerTime, 12f, 1f, true, 0.5f).SeekTo);
+        Assert.NotNull(LiveAudio.Follow(mixerTime, 12f, 1f, false, 0f).SeekTo);
+        Assert.Null(LiveAudio.Follow(mixerTime, 12f, 0f, false, 0f).SeekTo);
+    }
+
+    [Fact]
+    public void Loops_are_never_stolen_and_a_silent_one_comes_back()
+    {
+        var bank = ClickBank(2f);
+        var moving = 1f; // the vehicle stands still until 1 s
+        var gear = new Cue(SoundTable.Vehicles["tank"].Gear, 0f, new Vector3(30f, 0f, 0f), 1, "tracks")
+        {
+            Control = t => new CueControl(new Vector3(30f, 0f, 0f), t < moving ? 0f : 1f, 1f),
+        };
+        var fires = Enumerable.Range(0, 30).Select(i => new Cue(SoundTable.Fire, 0f, new Vector3(40f + i, 0f, 0f), 10 + i, $"fire {i}")).ToList();
+        var blasts = Enumerable.Range(0, 200).Select(i =>
+            new Cue(SoundTable.Munitions["mortar_81_he"] with { MaxVoices = 1000 }, 0.2f + i * 0.002f, new Vector3(3f, 0f, i * 0.1f), 100 + i, $"b {i}"));
+        var m = new Mixer(bank, fires.Append(gear).Concat(blasts));
+        m.Seek(0f, Origin);
+        Render(m, 1.5f, Origin);
+        var playing = m.Playing.Select(p => p.Label).ToList();
+        Assert.Contains("tracks", playing);
+        Assert.Equal(30, playing.Count(l => l.StartsWith("fire", StringComparison.Ordinal)));
+        Assert.Equal(Mixer.MaxVoices, playing.Count(l => l.StartsWith("b ", StringComparison.Ordinal)));
+        // Only the tracks, now moving: it is heard.
+        var solo = new Mixer(bank, [gear with { Control = t => new CueControl(new Vector3(30f, 0f, 0f), t < 0.5f ? 0f : 1f, 1f) }]);
+        solo.Seek(0f, Origin);
+        var quiet = Render(solo, 0.45f, Origin);
+        var heard = Render(solo, 2f, Origin); // the click loop comes round again at 2 s
+        Assert.True(quiet.Max(MathF.Abs) < 1e-6f && heard.Max(MathF.Abs) > 1e-3f);
+    }
+
+    [Fact]
+    public void Launch_volume_and_mute_are_never_saved_by_the_keys()
+    {
+        var saved = new AudioSettings(0.5f, false);
+        // Launched with --volume 100: the volume keys change this run only.
+        Assert.Equal(0.5f, AudioSettings.AfterKey(saved, launchMute: false, launchVolume: true, volume: 0.9f).Volume);
+        Assert.True(AudioSettings.AfterKey(saved, false, true, muted: true).Muted);
+        // Launched with --mute: M does not save.
+        Assert.False(AudioSettings.AfterKey(saved, true, false, muted: false).Muted);
+        // A plain run saves what the player sets.
+        Assert.Equal(0.6f, AudioSettings.AfterKey(saved, false, false, volume: 0.6f).Volume);
+        var path = Path.Combine(Path.GetTempPath(), $"wl-audio-{Guid.NewGuid():N}.txt");
+        try
+        {
+            new AudioSettings(0.3f, true).Save(path);
+            Assert.Equal(new AudioSettings(0.3f, true), AudioSettings.Load(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("--focus", "a,b,c")]
+    [InlineData("--focus", "1,2")]
+    [InlineData("--volume", "150")]
+    [InlineData("--from", "soon")]
+    public void Bad_mix_options_give_a_clear_message(string flag, string value) =>
+        Assert.Throws<ArgumentException>(() => AudioRun.ParseMix(["--audio-mix", "x.wav", flag, value]));
+
     // ------------------------------------------------------------------------------------------------ master
 
     [Fact]

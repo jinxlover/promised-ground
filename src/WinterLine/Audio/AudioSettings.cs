@@ -33,6 +33,18 @@ public sealed record AudioSettings(float Volume = Mixer.DefaultVolume, bool Mute
         }
     }
 
+    /// <summary>
+    /// What to remember after the player changes mute or volume in the window. Launch options (--mute, --volume) are
+    /// for that run only: while one is in force, the matching key changes this run's sound but never the saved
+    /// setting (so a --volume 100 run cannot make later runs loud).
+    /// </summary>
+    public static AudioSettings AfterKey(AudioSettings saved, bool launchMute, bool launchVolume, bool? muted = null, float? volume = null) =>
+        saved with
+        {
+            Muted = muted is { } m && !launchMute ? m : saved.Muted,
+            Volume = volume is { } v && !launchVolume ? Math.Clamp(v, 0f, 1f) : saved.Volume,
+        };
+
     public void Save(string? path = null)
     {
         try

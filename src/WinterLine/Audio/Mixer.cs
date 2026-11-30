@@ -25,6 +25,8 @@ public sealed class Mixer
     public const int Rate = SoundBank.Rate;
     public const int Block = 256;
     public const int MaxVoices = 48;
+    /// <summary>Loops heard at once; beyond this the quietest are muted (kept running) until they are among the loudest.</summary>
+    public const int MaxLoops = 24;
     /// <summary>Limiter ceiling (dB, sample and estimated between-sample peaks): keeps the true peak under -6 dBTP.</summary>
     public const float CeilingDb = -7.5f;
     /// <summary>Default volume setting (0..1); 0.5 is the calibrated level, 1 is +6 dB.</summary>
@@ -44,6 +46,8 @@ public sealed class Mixer
         public OnePole2 Filter;
         public float GainL, GainR;
         public bool Stopping, Primed;
+        /// <summary>A loop over <see cref="MaxLoops"/>: it keeps running silently.</summary>
+        public bool Virtual;
         public float Loudness;
         public int Length => Math.Max(Near.Length, Far?.Length ?? 0);
     }
@@ -146,11 +150,20 @@ public sealed class Mixer
         {
             if (rate > 0f)
                 Trigger(t0, t1, rate, l);
+            var loops = _voices.Where(v => v.Cue.Def.Loop && !v.Stopping).ToList();
+            foreach (var v in loops)
+                v.Virtual = false;
+            if (loops.Count > MaxLoops)
+                foreach (var v in loops.OrderByDescending(v => v.Loudness).ThenBy(v => v.CueIndex).Skip(MaxLoops))
+                    v.Virtual = true;
             for (var i = 0; i < _voices.Count; i++)
                 if (!RenderVoice(_voices[i], t0, l))
                     _voices.RemoveAt(i--);
             Stats.PeakVoices = Math.Max(Stats.PeakVoices, _voices.Count);
         }
+        // Down (pause, mute) within one block; back up over about 40 ms, so a resume never bursts in.
+        if (target > _outGain)
+            target = MathF.Min(target, _outGain + MathF.Max(target, 1e-3f) / 8f);
         for (var f = 0; f < Block; f++)
         {
             var g = _outGain + (target - _outGain) * (f + 1) / Block;
@@ -200,10 +213,11 @@ public sealed class Mixer
         var position = PositionOf(c, MathF.Max(now, c.Time));
         var loudness = Spatial.Gain(c.Def, c.GainDb + jitterDb, Vector3.Distance(position, l.Position), l.Zoom, c.Positional)
             * (c.Control is { } ctl ? ctl(MathF.Max(now, c.Time)).Gain : 1f);
-        // Voice limit: per sound group, then the whole mixer. The quietest (by level left to play) gives way, if the
-        // newcomer is louder; otherwise the newcomer is dropped.
-        if (!MakeRoom(v => v.Cue.Def.Near == c.Def.Near, c.Def.MaxVoices, loudness)
-            || !MakeRoom(v => !v.Cue.Persistent, MaxVoices, loudness))
+        // Voice limit for one-shots: per sound group, then the whole mixer. The quietest one-shot (by level left to
+        // play) gives way, if the newcomer is louder; otherwise the newcomer is dropped. Loops (engines, tracks, fire,
+        // wind) are never stolen or dropped: they are limited separately (MaxLoops) by muting the quietest for a while.
+        if (!c.Def.Loop && (!MakeRoom(v => !v.Cue.Def.Loop && v.Cue.Def.Near == c.Def.Near, c.Def.MaxVoices, loudness)
+            || !MakeRoom(v => !v.Cue.Def.Loop, MaxVoices, loudness)))
         {
             Stats.Dropped++;
             return;
@@ -265,6 +279,8 @@ public sealed class Mixer
         }
         var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope;
         v.Loudness = gain / MathF.Max(envelope, 1e-3f);
+        if (v.Virtual)
+            gain = 0f;
         var farWeight = v.Far is not null && c.Positional ? Spatial.FarWeight(distance) : 0f;
         v.Filter.SetCutoff(c.Positional ? Spatial.CutoffHz(distance) : 20000f, Rate);
         var (pl, pr) = Spatial.PanGains(c.Positional ? Spatial.Pan(l, position) : c.Pan);
