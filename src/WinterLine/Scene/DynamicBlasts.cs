@@ -13,13 +13,15 @@ public static class DynamicBlasts
     /// <param name="Dirt">Earth jets and dirt weight (0 = a hit on a hull).</param>
     public sealed record Spec(string Kind, float BoxWidth, float Life, float Fire, float Dirt);
 
-    /// <summary>Seeds that passed the straight-edge check and a look (task-6-report.md); bad ones are left out.</summary>
+    /// <summary>Seeds that passed the straight-edge check (WinterLine --dynamic-fx-vet 10: under 18% of the smoke in
+    /// the side band at the end; seeds 6 and 8 are the worst at 30-42%) and a look; the rest are left out. Seeds 1-10
+    /// were checked; the pool is kept small so all small blasts fit the volume pass's 16 assets.</summary>
     public static readonly IReadOnlyDictionary<string, int[]> Pools = new Dictionary<string, int[]>
     {
-        ["dyn_mortar"] = [1, 2],
-        ["dyn_grenade"] = [3],
+        ["dyn_mortar"] = [4, 10],
+        ["dyn_grenade"] = [4],
         ["dyn_rpg"] = [4],
-        ["dyn_autocannon"] = [5],
+        ["dyn_autocannon"] = [4],
     };
 
     public static Spec SpecFor(string kind)

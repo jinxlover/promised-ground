@@ -3,6 +3,8 @@ runs at below-normal priority inside a Windows job object (it dies with this scr
 Python error (--python-exit-code 1).
 
     python tools/blender/build_volumes.py [blast] [smoke] [--no-preview]
+    python tools/blender/build_volumes.py all --no-preview     (every procedural preset, task 6 set included)
+    python tools/blender/build_volumes.py directional column airburst snowburst muzzle fire column_smoke smoke_grenade cookoff --no-preview
     python tools/blender/build_volumes.py proof|mfblast|mfsmoke [--no-preview] [--export-only]
 
 Default: blast and smoke, made by procedural_volume.py -> assets/volumes/blast_ground.wlvol and smoke_white.wlvol
@@ -22,9 +24,13 @@ BLENDER = r"E:\Blender\4.2\blender.exe"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 VOLUMES = r"E:\WinterLine-data\volumes"
-PROCEDURAL = {"blast": "blast_ground", "smoke": "smoke_white"}
+PROCEDURAL = {"blast": "blast_ground", "smoke": "smoke_white", "directional": "blast_directional", "column": "blast_column",
+              "airburst": "airburst", "snowburst": "snow_burst", "muzzle": "muzzle_large", "fire": "vehicle_fire",
+              "column_smoke": "black_smoke_column", "smoke_grenade": "smoke_grenade", "cookoff": "cookoff_fireball"}
 MANTAFLOW = {"proof": "proof", "mfblast": "mf_blast_ground", "mfsmoke": "mf_smoke_white"}
-LIMITS = {"blast": (1800, 16), "smoke": (1800, 16), "proof": (600, 8), "mfblast": (5400, 24), "mfsmoke": (5400, 24)}
+LIMITS = {"blast": (1800, 16), "smoke": (1800, 16),
+          **{k: (1800, 12) for k in ("directional", "column", "airburst", "snowburst", "muzzle", "fire", "column_smoke",
+                                     "smoke_grenade", "cookoff")}, "proof": (600, 8), "mfblast": (5400, 24), "mfsmoke": (5400, 24)}
 BELOW_NORMAL = 0x00004000
 
 
@@ -124,7 +130,7 @@ def remove_stale(preset):
 
 def main():
     args = sys.argv[1:]
-    presets = [a for a in args if a in LIMITS] or ["blast", "smoke"]
+    presets = list(PROCEDURAL) if "all" in args else [a for a in args if a in LIMITS] or ["blast", "smoke"]
     for preset in presets:
         print(f"{preset}:", flush=True)
         remove_stale(preset)

@@ -38,6 +38,16 @@ T_MAX = 4500.0  # kelvin at byte 255 (white-yellow; ~2000 K reads orange, ~1000 
 PRESETS = {
     "blast": dict(dims=(96, 128, 96), voxel=0.1875, frames=90, fps=24, out="blast_ground", seed=7),
     "smoke": dict(dims=(96, 64, 96), voxel=20.0 / 96.0, frames=90, fps=24, out="smoke_white", seed=23),
+    # Task 6 set (HE ones sized for the 155 mm reference charge at instance scale 1.25, like the hero).
+    "directional": dict(dims=(128, 96, 80), voxel=0.1875, frames=72, fps=24, out="blast_directional", seed=31),
+    "column": dict(dims=(64, 128, 64), voxel=0.1875, frames=80, fps=24, out="blast_column", seed=37),
+    "airburst": dict(dims=(80, 64, 80), voxel=0.25, frames=64, fps=24, out="airburst", seed=41),
+    "snowburst": dict(dims=(80, 32, 80), voxel=0.25, frames=48, fps=24, out="snow_burst", seed=43),
+    "muzzle": dict(dims=(64, 32, 32), voxel=0.15, frames=24, fps=24, out="muzzle_large", seed=47),
+    "fire": dict(dims=(48, 64, 48), voxel=0.125, frames=64, fps=16, out="vehicle_fire", seed=53, period=4.0),
+    "column_smoke": dict(dims=(64, 128, 64), voxel=0.25, frames=64, fps=8, out="black_smoke_column", seed=59, period=8.0),
+    "smoke_grenade": dict(dims=(64, 64, 64), voxel=0.2, frames=64, fps=8, out="smoke_grenade", seed=61, period=8.0),
+    "cookoff": dict(dims=(64, 64, 64), voxel=0.125, frames=40, fps=16, out="cookoff_fireball", seed=67),
 }
 
 
@@ -177,13 +187,14 @@ class Billow:
     """A rising, rolling lump of smoke (with child lumps) that may start as fire."""
 
     def __init__(self, rng, *, t0, start, direction, v0, drag, rise, r0, r1, grow, heat, cool, dens, children,
-                 rough, reach, roll):
+                 rough, reach, roll, drift=(0.0, 0.0, 0.0)):
         self.t0, self.start, self.dir = t0, np.asarray(start, float), np.asarray(direction, float)
         self.v0, self.k, self.rise, self.r0, self.r1, self.grow = v0, drag, rise, r0, r1, grow
         self.heat, self.cool, self.dens, self.rough, self.reach = heat, cool, dens, rough, reach
         self.seed = tuple(rng.uniform(0, 64, 3))
         self.axis = perpendicular(self.dir)
         self.roll = roll
+        self.drift = np.asarray(drift, float)  # steady sideways travel (wind), m/s
         self.kids = []
         for _ in range(children):
             off = rng.normal(size=3)
@@ -202,7 +213,7 @@ class Billow:
         tr = 0.6
         lift = self.rise * (tau - tr * (1 - math.exp(-tau / tr)))
         r = self.r0 + (self.r1 - self.r0) * (1 - math.exp(-tau / 0.45)) + self.grow * tau
-        c = self.start + self.dir * travel + np.array([0.0, lift, 0.0])
+        c = self.start + self.dir * travel + np.array([0.0, lift, 0.0]) + self.drift * tau
         c[1] = max(c[1], r * 0.55)  # sits on the ground, never below it
         temp = self.heat * math.exp(-tau / self.cool) if self.heat else 0.0
         return tau, c, r, temp
@@ -359,17 +370,263 @@ def build_smoke(rng):
     return frame
 
 
+# ----------------------------------------------------------------------------------------------------- task 6 set
+def _hot_core(rng, n, *, r0, r1, v0, reach, heat, cool, el=(10, 80), az=None, spread=None, t0=0.05, children=(3, 6)):
+    out = []
+    for _ in range(n):
+        a = rng.uniform(0, 2 * math.pi) if az is None else az + rng.uniform(-spread, spread)
+        d = unit(a, math.radians(rng.uniform(*el)))
+        out.append(Billow(rng, t0=rng.uniform(0.0, t0), start=d * rng.uniform(0.2, 0.6) + [0, 0.5, 0], direction=d,
+                          v0=rng.uniform(*v0), drag=3.2, rise=rng.uniform(1.2, 2.4), r0=rng.uniform(*r0), r1=rng.uniform(*r1),
+                          grow=0.1, heat=T_MAX * rng.uniform(*heat), cool=rng.uniform(*cool), dens=1.1,
+                          children=rng.integers(*children), rough=0.5, reach=reach, roll=rng.uniform(0.6, 1.4)))
+    return out
+
+
+def build_directional(rng):
+    """Flat fire (tank HE, gun-line 155): dirt and smoke thrown along +X (the line of flight), a brief smaller fireball."""
+    billows = _hot_core(rng, 8, r0=(0.6, 0.9), r1=(1.3, 1.9), v0=(10, 15), reach=3.6, heat=(0.85, 1.0), cool=(0.25, 0.4),
+                        el=(8, 55), az=0.0, spread=1.0)
+    for i in range(50):
+        az = rng.normal(0.0, 0.55)
+        el = math.radians(rng.uniform(6, 50))
+        d = unit(az, el)
+        billows.append(Billow(rng, t0=rng.uniform(0.08, 0.45), start=d * rng.uniform(0.5, 1.5) + [0, 0.4, 0], direction=d,
+                              v0=rng.uniform(9, 18), drag=rng.uniform(1.6, 2.4), rise=rng.uniform(0.4, 1.8),
+                              r0=rng.uniform(0.5, 0.9), r1=rng.uniform(1.2, 2.4), grow=rng.uniform(0.1, 0.22),
+                              heat=T_MAX * 0.6 if rng.random() < 0.2 else 0.0, cool=0.25, dens=1.2,
+                              children=rng.integers(3, 6), rough=rng.uniform(0.45, 0.6),
+                              reach=rng.uniform(4.0, 8.5) * max(0.4, math.cos(az)), roll=rng.uniform(-1.0, 1.0)))
+    jets = []
+    for i in range(16):
+        az = rng.normal(0.0, 0.5)
+        el = math.radians(rng.uniform(14, 52))
+        speed = rng.uniform(42, 56)
+        drag = max(3.0, speed * math.cos(el) / 9.0)  # reach up to ~9 m along the flight
+        jets.append(Jet(rng, direction=unit(az, el), speed=speed, clumps=36, drag=drag, size=rng.uniform(0.28, 0.4),
+                        t0=rng.uniform(0.0, 0.04)))
+    base_seed = tuple(rng.uniform(0, 64, 3))
+
+    def frame(g, t):
+        if t < 0.5:
+            g.splat((0.6, 0.7, 0.0), 1.3 + 0.8 * (1 - math.exp(-t / 0.15)), 0.5 * (1 - ease(0.2, 0.5, t)),
+                    T_MAX * math.exp(-t / 0.18), base_seed, rough=0.6, freq=9.0, sy=0.7)
+        fade = 0.35 * ease(2.0, 3.0, t)
+        erode = 0.35 * ease(1.7, 3.0, t)
+        for b in billows:
+            b.draw(g, t, fade, erode)
+        for j in jets:
+            j.draw(g, t, fade_start=0.9, fade_len=1.4)
+    return frame
+
+
+def build_column(rng):
+    """Delay fuze or buried charge: a tall narrow earth column, little sideways spray, a muffled flash."""
+    billows = _hot_core(rng, 4, r0=(0.5, 0.7), r1=(1.0, 1.4), v0=(6, 9), reach=1.5, heat=(0.45, 0.6), cool=(0.12, 0.2),
+                        el=(60, 88))
+    for i in range(44):
+        az = rng.uniform(0, 2 * math.pi)
+        el = math.radians(rng.uniform(66, 89))
+        d = unit(az, el)
+        billows.append(Billow(rng, t0=rng.uniform(0.05, 0.5), start=d * rng.uniform(0.3, 1.0) + [0, 0.3, 0], direction=d,
+                              v0=rng.uniform(14, 26), drag=rng.uniform(1.3, 1.9), rise=rng.uniform(0.6, 1.6),
+                              r0=rng.uniform(0.5, 0.9), r1=rng.uniform(1.1, 2.0), grow=rng.uniform(0.08, 0.18),
+                              heat=0.0, cool=1.0, dens=1.3, children=rng.integers(3, 6), rough=rng.uniform(0.45, 0.6),
+                              reach=rng.uniform(6.0, 13.0), roll=rng.uniform(-0.8, 0.8)))
+    # A low ring of heavier earth falling back round the base.
+    for i in range(16):
+        az = 2 * math.pi * i / 16 + rng.uniform(-0.2, 0.2)
+        d = unit(az, math.radians(rng.uniform(8, 25)))
+        billows.append(Billow(rng, t0=rng.uniform(0.3, 0.9), start=d * 0.6 + [0, 0.4, 0], direction=d, v0=rng.uniform(5, 8),
+                              drag=2.5, rise=0.2, r0=0.6, r1=rng.uniform(1.0, 1.5), grow=0.15, heat=0.0, cool=1.0, dens=1.2,
+                              children=rng.integers(2, 5), rough=0.55, reach=rng.uniform(2.5, 3.8), roll=0.5))
+    jets = []
+    for i in range(14):
+        az = rng.uniform(0, 2 * math.pi)
+        el = math.radians(rng.uniform(70, 88))
+        jets.append(Jet(rng, direction=unit(az, el), speed=rng.uniform(34, 48), clumps=40, drag=rng.uniform(2.0, 2.6),
+                        size=rng.uniform(0.34, 0.48), t0=rng.uniform(0.0, 0.06)))
+
+    def frame(g, t):
+        fade = 0.35 * ease(2.3, 3.3, t)
+        erode = 0.35 * ease(2.0, 3.3, t)
+        for b in billows:
+            b.draw(g, t, fade, erode)
+        for j in jets:
+            j.draw(g, t, fade_start=1.1, fade_len=1.6)
+    return frame
+
+
+def build_airburst(rng):
+    """Burst above the ground (the box bottom is in the air): a short flash and a dark, ragged puff, no earth."""
+    centre = np.array([0.0, 4.2, 0.0])
+    billows = []
+    for i in range(10):
+        d = rng.normal(size=3)
+        d /= np.linalg.norm(d)
+        billows.append(Billow(rng, t0=rng.uniform(0.0, 0.03), start=centre + d * 0.3, direction=d, v0=rng.uniform(10, 16),
+                              drag=5.0, rise=0.3, r0=0.5, r1=rng.uniform(1.0, 1.4), grow=0.05, heat=T_MAX * rng.uniform(0.9, 1.0),
+                              cool=rng.uniform(0.06, 0.1), dens=0.9, children=rng.integers(2, 4), rough=0.5, reach=1.6, roll=1.0))
+    for i in range(46):
+        d = rng.normal(size=3)
+        d[1] *= 0.8
+        d /= np.linalg.norm(d)
+        billows.append(Billow(rng, t0=rng.uniform(0.02, 0.2), start=centre + d * 0.5, direction=d, v0=rng.uniform(12, 22),
+                              drag=rng.uniform(4.0, 5.5), rise=rng.uniform(0.15, 0.5), r0=rng.uniform(0.5, 0.8),
+                              r1=rng.uniform(1.1, 1.9), grow=rng.uniform(0.15, 0.3), heat=0.0, cool=1.0, dens=1.15,
+                              children=rng.integers(3, 6), rough=rng.uniform(0.5, 0.62), reach=rng.uniform(2.4, 4.2),
+                              roll=rng.uniform(-0.6, 0.6), drift=(0.5, 0.0, 0.1)))
+
+    def frame(g, t):
+        fade = 0.4 * ease(1.7, 2.65, t)
+        erode = 0.45 * ease(1.2, 2.65, t)
+        for b in billows:
+            b.draw(g, t, fade, erode)
+    return frame
+
+
+def build_snowburst(rng):
+    """Powder snow thrown out low along the ground (a shell in deep snow): a white ring that settles."""
+    billows = []
+    for i in range(40):
+        az = rng.uniform(0, 2 * math.pi)
+        d = unit(az, math.radians(rng.uniform(2, 18)))
+        billows.append(Billow(rng, t0=rng.uniform(0.0, 0.15), start=d * 0.8 + [0, 0.3, 0], direction=d, v0=rng.uniform(12, 18),
+                              drag=rng.uniform(2.0, 2.8), rise=rng.uniform(0.1, 0.4), r0=0.5, r1=rng.uniform(1.0, 1.8),
+                              grow=0.2, heat=0.0, cool=1.0, dens=1.0, children=rng.integers(3, 6), rough=0.45,
+                              reach=rng.uniform(4.5, 7.0), roll=rng.uniform(-0.5, 0.5)))
+
+    def frame(g, t):
+        for b in billows:
+            b.draw(g, t, 0.5 * ease(1.2, 2.0, t), 0.4 * ease(0.8, 2.0, t))
+    return frame
+
+
+def build_muzzle(rng):
+    """Tank gun muzzle blast: the muzzle at the box centre 1.2 m up, a white-hot flash and grey smoke thrown along +X."""
+    m = np.array([0.0, 1.2, 0.0])
+    billows = []
+    for i in range(6):
+        d = unit(rng.normal(0, 0.25), rng.normal(0, 0.2))
+        billows.append(Billow(rng, t0=0.0, start=m + d * 0.4, direction=d, v0=rng.uniform(25, 35), drag=9.0, rise=0.0,
+                              r0=0.3, r1=rng.uniform(0.6, 0.9), grow=0.0, heat=T_MAX, cool=0.05, dens=0.8,
+                              children=2, rough=0.4, reach=1.8, roll=0.0))
+    for i in range(30):
+        az = rng.normal(0, 0.45) if rng.random() < 0.75 else rng.choice([-1.0, 1.0]) * rng.uniform(1.2, 1.7)
+        d = unit(az, rng.normal(0.05, 0.12))
+        billows.append(Billow(rng, t0=rng.uniform(0.0, 0.06), start=m + d * 0.5, direction=d, v0=rng.uniform(16, 32),
+                              drag=rng.uniform(5.0, 7.0), rise=rng.uniform(0.1, 0.4), r0=0.3, r1=rng.uniform(0.6, 1.1),
+                              grow=0.25, heat=0.0, cool=1.0, dens=0.9, children=rng.integers(2, 4), rough=0.5,
+                              reach=rng.uniform(1.5, 4.0), roll=0.3, drift=(0.3, 0.0, 0.0)))
+
+    def frame(g, t):
+        for b in billows:
+            b.draw(g, t, 0.6 * ease(0.5, 1.0, t), 0.5 * ease(0.3, 1.0, t))
+    return frame
+
+
+def _periodic(billows, period, life_share=0.92):
+    """Draws billows on a loop of `period` seconds: each billow is at age (t - t0) mod period and gone before it wraps,
+    so frame N would equal frame 0 (a seamless loop)."""
+    def frame(g, t):
+        for b in billows:
+            tau = (t - b.t0) % period
+            life = period * life_share * b.life_share
+            if tau >= life:
+                continue
+            fade = ease(0.55 * life, life, tau)
+            b.draw(g, b.t0 + tau, fade, 0.5 * fade)
+    return frame
+
+
+def build_fire(rng, period):
+    """Burning wreck (fuel and cargo): tongues of flame rising and curling (fast roll of the child lumps) from a
+    2.6 x 1.6 m bed, cooling into soot at the top (the black column takes it from there). Seamless loop."""
+    billows = []
+    n = 110
+    for i in range(n):
+        lean = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(70, 88)))
+        b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-1.3, 1.3), 0.3, rng.uniform(-0.8, 0.8)),
+                   direction=lean, v0=rng.uniform(0.5, 1.5), drag=1.0, rise=rng.uniform(2.6, 4.2), r0=rng.uniform(0.22, 0.38),
+                   r1=rng.uniform(0.55, 0.95), grow=rng.uniform(0.25, 0.45), heat=T_MAX * rng.uniform(0.6, 0.75),
+                   cool=rng.uniform(0.35, 0.6), dens=0.75, children=rng.integers(2, 4), rough=0.55, reach=1.2,
+                   roll=rng.uniform(2.0, 4.0) * rng.choice([-1, 1]), drift=(0.25, 0.0, 0.0))
+        b.life_share = rng.uniform(0.32, 0.45)
+        billows.append(b)
+    return _periodic(billows, period)
+
+
+def build_column_smoke(rng, period):
+    """Thick black smoke from a burning vehicle: a column that widens as it rises and leans with the wind (+X).
+    Seamless loop; no heat (the game draws it as dark smoke)."""
+    billows = []
+    n = 70
+    for i in range(n):
+        b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(rng.uniform(-0.8, 0.8), 0.6, rng.uniform(-0.8, 0.8)),
+                   direction=(0.0, 1.0, 0.0), v0=0.0, drag=1.0, rise=rng.uniform(2.0, 2.8), r0=rng.uniform(0.7, 1.0),
+                   r1=rng.uniform(1.3, 1.8), grow=rng.uniform(0.28, 0.4), heat=0.0, cool=1.0, dens=1.15,
+                   children=rng.integers(4, 7), rough=rng.uniform(0.45, 0.58), reach=1.0, roll=rng.uniform(0.2, 0.5),
+                   drift=(rng.uniform(0.6, 0.9), 0.0, rng.uniform(-0.1, 0.15)))
+        billows.append(b)
+    return _periodic(billows, period, life_share=0.98)
+
+
+def build_smoke_grenade(rng, period):
+    """A burning smoke grenade: dense white smoke pouring from the ground and drifting with the wind (+X). Seamless loop."""
+    billows = []
+    n = 64
+    for i in range(n):
+        b = Billow(rng, t0=period * (i + rng.uniform(0, 1)) / n, start=(0.0, 0.25, 0.0),
+                   direction=unit(rng.uniform(-0.6, 0.6), math.radians(rng.uniform(10, 50))), v0=rng.uniform(1.0, 2.0),
+                   drag=1.5, rise=rng.uniform(0.3, 0.7), r0=rng.uniform(0.25, 0.4), r1=rng.uniform(0.7, 1.0),
+                   grow=rng.uniform(0.18, 0.28), heat=0.0, cool=1.0, dens=1.1, children=rng.integers(3, 6),
+                   rough=rng.uniform(0.38, 0.48), reach=1.5, roll=rng.uniform(0.2, 0.6),
+                   drift=(rng.uniform(0.6, 0.9), 0.0, rng.uniform(-0.1, 0.1)))
+        billows.append(b)
+    return _periodic(billows, period, life_share=0.98)
+
+
+def build_cookoff(rng):
+    """Ammunition or fuel going up in a burning vehicle: a rolling orange fireball (flame lasting longer than an HE
+    flash) that rises and turns to black smoke."""
+    billows = _hot_core(rng, 16, r0=(0.35, 0.55), r1=(0.9, 1.4), v0=(5, 9), reach=1.8, heat=(0.6, 0.75), cool=(0.5, 0.8),
+                        el=(20, 85), t0=0.08)
+    for b in billows:
+        b.rise *= 1.6
+    for i in range(18):
+        d = unit(rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(30, 85)))
+        billows.append(Billow(rng, t0=rng.uniform(0.25, 0.6), start=d * 0.4 + [0, 0.8, 0], direction=d, v0=rng.uniform(3, 6),
+                              drag=2.0, rise=rng.uniform(2.0, 3.0), r0=0.4, r1=rng.uniform(0.9, 1.3), grow=0.15, heat=0.0,
+                              cool=1.0, dens=1.1, children=rng.integers(3, 5), rough=0.55, reach=1.5, roll=0.8))
+
+    def frame(g, t):
+        for b in billows:
+            b.draw(g, t, 0.45 * ease(1.6, 2.5, t), 0.4 * ease(1.3, 2.5, t))
+    return frame
+
+
+Billow.life_share = 1.0  # share of a loop's period a billow lives (periodic presets set their own)
+
+BUILDERS = {
+    "blast": build_blast, "smoke": build_smoke, "directional": build_directional, "column": build_column,
+    "airburst": build_airburst, "snowburst": build_snowburst, "muzzle": build_muzzle, "fire": build_fire,
+    "column_smoke": build_column_smoke, "smoke_grenade": build_smoke_grenade, "cookoff": build_cookoff,
+}
+
+
 def generate(preset, frames=None):
     p = PRESETS[preset]
     rng = np.random.default_rng(p["seed"])
     noise = make_noise(64, 4, seed=p["seed"])
     g = Grid(p["dims"], p["voxel"], noise)
-    frame = {"blast": build_blast, "smoke": build_smoke}[preset](rng)
+    build = BUILDERS[preset]
+    period = p.get("period")
+    frame = build(rng, period) if period else build(rng)
     n = frames or p["frames"]
     dens, temp = [], []
     t_all = time.time()
     for f in range(n):
-        t = (f + 1) / p["fps"]
+        t = f / p["fps"] if period else (f + 1) / p["fps"]  # a loop's frame N would be its frame 0
         g.clear()
         frame(g, t)
         d, k = g.result()

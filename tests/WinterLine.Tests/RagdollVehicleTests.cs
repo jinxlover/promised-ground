@@ -119,6 +119,9 @@ public class RagdollVehicleTests
         var r = Bake("kneel_fire", 0.8f, new Vector3(-0.8f, 0f, 0.2f), TankAt(1.6f, 0f, floor: -1.8f, drive: 8f, driveAt: 2f), ground: -1.8f);
         Assert.True(DeepestInside(r).Depth < 0.03f, DeepestInside(r).Where);
         var lying = Hips(r.Fall, 1.9f);
+        // Before the drive starts (2 s) he lies on the deck (deck top at y 0, the ground 1.8 m below), not beside the tank.
+        Assert.InRange(lying.Y, 0.0f, 0.5f);
+        Assert.InRange(lying.X, -2.0f, 4.5f);
         var end = Hips(r.Fall, r.Fall.Length);
         var rode = end.X - lying.X > 4f && end.Y > 0f;
         var slid = end.Y < -1.2f;
@@ -153,7 +156,12 @@ public class RagdollVehicleTests
         }
         var touching = Bake("kneel_fire", 0.8f, new Vector3(0f, 0f, 0.6f), TankAt(0f, 2.05f));
         var free = Bake("kneel_fire", 0.8f, new Vector3(0f, 0f, 0.6f), TankAt(0f, 40f));
-        Assert.True(DeepestInsideAt(touching, 0f) > 0f, "the start pose should touch the hull for this check");
+        // The start pose really overlaps the hull: a joint within 8 cm of a box (limbs are thicker than that), so the
+        // body's shapes start inside it.
+        Assert.True(DeepestInsideAt(touching, 0f) - 0.15f > -0.08f, $"the start pose should overlap the hull ({DeepestInsideAt(touching, 0f) - 0.15f:F3} m)");
+        // The hull changed the fall (a bake that ignored the tank would end exactly where the free one does).
+        var apart = Vector3.Distance(Hips(touching.Fall, touching.Fall.Length), Hips(free.Fall, free.Fall.Length));
+        Assert.True(apart > 0.1f, $"the fall against the hull ends only {apart:F3} m from the free fall: was the tank ignored?");
         Assert.True(Peak(touching.Fall) < Peak(free.Fall) + 1f, $"peak body speed {Peak(touching.Fall):F2} m/s against {Peak(free.Fall):F2} m/s with no tank");
     }
 

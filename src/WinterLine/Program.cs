@@ -26,6 +26,23 @@ const string Usage =
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
 (GpuContext.ValidationRequested, args) = Cli.TakeValidate(args, Environment.GetEnvironmentVariable("WINTERLINE_VALIDATE"));
 
+// --dynamic-fx-vet [N]: simulate every dynamic blast kind with seeds 1..N (no GPU, no cache), print time and the
+// straight-edge share per seed (how the seed pools in DynamicBlasts were vetted).
+if (args.Length >= 1 && args[0] == "--dynamic-fx-vet")
+{
+    var seeds = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 6;
+    foreach (var kind in DynamicBlasts.Pools.Keys)
+        for (var seed = 1; seed <= seeds; seed++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var name = $"{kind}#{seed}";
+            var seq = DynamicFx.Simulate(DynamicBlasts.SpecFor(kind), seed, name);
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name}: {watch.Elapsed.TotalSeconds:F2} s, {seq.FrameCount} frames, box {seq.DimX * seq.VoxelMetres:F1} m, edge share {DynamicFx.EdgeShare[name]:P1}"));
+        }
+    return 0;
+}
+
 CaptureOptions? capture = null;
 LiveOptions? live = null;
 OrbitCamera? camera = null;
