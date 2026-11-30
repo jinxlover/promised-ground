@@ -241,3 +241,43 @@ place defences in the preparation phase; V toggles hold fire; hovering over cove
 **General (stage 3):** Space jumps to the latest alert; Tab or M opens the front map; P pauses, and orders can be
 given while paused; Esc cancels the current order, then opens the menu; on-screen command card showing each key, with
 tooltips; selection rings, health and suppression marks, minimap clicks move the camera or give orders.
+
+## Vehicle mount, dismount and fighting from behind vehicles (user, 2026-11-30)
+"For vehicles a mount/dismount system including intelligent dismounting away from direction of enemy fire with
+vehicle as protection from small arms fire and peeking behind transport and firing like real life tactics".
+Stage 3 (it needs orders, soldier AI and a transport that moves). Details below are the agent's proposal.
+
+**Mount and dismount**
+- Right-click a transport to mount; a dismount command and key; seats and capacity per vehicle; each seat has a
+  door, hatch or ramp it uses. Soldiers queue and use doors one at a time; crew stay or leave separately.
+- The squad can only use exits that exist on that vehicle and are not blocked by terrain or walls.
+
+**Knowing where the fire comes from**
+- Threat direction is built from incoming hits, near misses, seen muzzle flashes and sighted enemies, weighted
+  towards the newest, with memory that fades. Only what the squad could know.
+- **Dismount on the protected side:** pick exits and a gathering side that put the vehicle between soldiers and the
+  main threat. With only a rear ramp, exit and swing to the safe side. If the only exit faces the fire, the driver
+  turns the vehicle first, or the squad throws smoke, before dismounting.
+- Threat unknown: dismount and cover all round. Two threat directions: use the corner that shields from both, or
+  say the vehicle is not safe cover and move to other cover.
+- Under threat the transport may halt side-on or angled to give more cover, and hull-down behind ground.
+
+**The vehicle as cover**
+- It blocks **small-arms fire** where the real geometry blocks it: heavier cover at the engine and wheels or tracks,
+  gaps underneath and through windows. It is not protection from anti-tank weapons or heavier guns; if such a threat
+  is known, soldiers do not bunch against it, and spread to other cover.
+- Positions along the safe side: both ends, wheel or engine positions, over the hood or deck, kneeling or prone to
+  see underneath. Numbers per position are limited so they do not stack inside each other.
+- **Peek and fire:** lean out from an end (left and right versions), rise over the deck, fire from low underneath;
+  duck back, reload behind it; suppression applies. One covers each end and the rear.
+
+**Moving with it**
+- "Advance with vehicle": soldiers walk on the protected side, keeping pace, leaving room for tracks and a reverse;
+  they warn and step clear when it reverses or turns; they switch sides when the threat moves.
+- If it is hit, burns or speeds off: leave it, move to other cover; crew bail out and become soldiers.
+- Remount when ordered, the rest covering while others board.
+
+**Needs:** troop carrier with doors, ramp and hatches (stage 2 builds the vehicle only), cover reading on moving
+objects, threat memory, and the animations in the catalogue (section 14, plus the cover peeks in section 4).
+**Checks:** automated cases (fire from each side leads to exit and positions on the other; ramp-only vehicle; two
+threats; vehicle moves or burns), then the user watching.
