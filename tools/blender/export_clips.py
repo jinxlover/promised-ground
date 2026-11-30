@@ -454,54 +454,152 @@ def interior_accel(quats):
 
 
 RAY_DIRS = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+HAND_BONES = ("Hand", "HandIndex1", "HandIndex2", "HandThumb1")
+# Where the stock may press when the rifle is shouldered: the pocket (collar, upper arm, the vest front under the
+# collarbone, whose lower edge is skinned to Spine1) and the cheek. The belly (Spine) and hips are not pocket.
+POCKET_BONES = ("RightShoulder", "RightArm", "Spine2", "Spine1", "Neck", "Head")
+CROSS_LIMIT = 2                  # rifle faces crossing the body surface that fail a frame (grazes of 1-2 faces pass)
+TOUCH_TOL = 0.008                # metres: the crossing test uses the rifle inset by this much (a touch is not a crossing)
 
 
 def enclosed(tree, p):
-    """A point inside the body has body surface in every direction. The nearest-face sign test alone is fooled near
-    open shells and edges (the kit is separate open pieces): throw_grenade's muzzle beside the helmet was counted
-    35-40 cm 'inside' the head, which is thinner than that. Such a point sees open space along at least one axis, so
-    it is not enclosed and not counted."""
+    """True when body surface lies in all six axis directions from p (used with the nearest-face sign test, which
+    alone calls points in the gaps between the open kit shells and the face 'inside')."""
     from mathutils import Vector
     return all(tree.ray_cast(Vector(p), Vector(d))[0] is not None for d in RAY_DIRS)
 
 
-def rifle_body_penetration(rig, mesh, P, pen=0.015, hand_clear=0.08):
-    """Per frame, how many rifle vertices are more than `pen` inside the soldier's surface (signed distance to the
-    nearest body face; rifle vertices within `hand_clear` of the hands are left out: the hands hold it)."""
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    rifle = set(int(i) for i in rig.rifle_verts)
-    polys = [tuple(p.vertices) for p in mesh.data.polygons if not any(v in rifle for v in p.vertices)]
-    hands = np.concatenate([rig.verts_of[f"{rt.SIDE[s]}{b}"] for s in "LR"
-                            for b in ("Hand", "HandIndex1", "HandIndex2", "HandThumb1")])
-    # Rifle-frame x of each rifle vertex (along the bore, 0 at the grip). Behind x = -0.15 is the stock, which rests
-    # in the shoulder pocket and against the cheek when aiming: pressing into the padding there is intended.
-    Bf = rig.B[rig.ix["Rifle"]] @ rt.mat4(rt.Q_RIFLE_BONE.T, np.zeros(3))
-    rx = (np.linalg.inv(Bf) @ rig.rest_h[rig.rifle_verts].T)[0]
-    out = []
-    regions = {"stock": 0, "receiver": 0, "front": 0}
-    for t in range(len(P)):
-        V = rig.skin(P[t])
-        tree = BVHTree.FromPolygons([tuple(v) for v in V], polys)
-        palms = V[hands]
-        n = 0
-        for j, i in enumerate(rig.rifle_verts):
-            p = V[i]
-            if np.min(np.linalg.norm(palms - p, axis=1)) < hand_clear:
+class RifleContact:
+    """Rifle-in-body measure, two parts per frame:
+    crossings: rifle faces whose triangles intersect body triangles (BVH overlap). This catches any crossing,
+               thin ones too (a barrel through a forearm), and needs no closed surface, so open kit shells (pouches,
+               pack) cannot hide it;
+    inside:    rifle vertices more than `pen` inside the body (nearest-face sign test and enclosed()), for a rifle
+               part buried without crossing faces.
+    Exempt: faces of a hand that holds the rifle on that frame (the left hand always, the right while it holds), and
+    the stock (behind x = -0.15 along the bore) against the shoulder pocket / cheek bones. A free hand is not exempt."""
+
+    def __init__(self, rig, mesh):
+        self.rig = rig
+        rifle = set(int(i) for i in rig.rifle_verts)
+        dom = rig.vidx[:, 0]
+        self.body_polys, self.body_bone, self.rifle_polys = [], [], []
+        for p in mesh.data.polygons:
+            vs = tuple(p.vertices)
+            if any(v in rifle for v in vs):
+                if all(v in rifle for v in vs):
+                    self.rifle_polys.append(vs)
+            else:
+                self.body_polys.append(vs)
+                self.body_bone.append(rig.names[int(np.bincount(dom[list(vs)]).argmax())])
+        self.body_bone = np.array(self.body_bone)
+        Bf = rig.B[rig.ix["Rifle"]] @ rt.mat4(rt.Q_RIFLE_BONE.T, np.zeros(3))
+        xs = (np.linalg.inv(Bf) @ rig.rest_h[rig.rifle_verts].T)[0]
+        self.rx_of = {int(v): float(x) for v, x in zip(rig.rifle_verts, xs)}
+        self.rifle_poly_x = np.array([np.mean([self.rx_of[v] for v in vs]) for vs in self.rifle_polys])
+        # Inset rifle for the crossing test: every rifle vertex pulled TOUCH_TOL toward the bore (its rifle-frame
+        # y and z shrink by that much), in the Rifle bone's rest frame, so contact up to that depth (a sleeve
+        # resting on the stock, a cheek on the comb) is not a crossing while anything going through still is.
+        loc = (np.linalg.inv(Bf) @ rig.rest_h[rig.rifle_verts].T)[:3].T
+        yz = loc[:, 1:]
+        loc[:, 1:] = np.sign(yz) * np.maximum(np.abs(yz) - TOUCH_TOL, 0.0)
+        Bbone = rig.B[rig.ix["Rifle"]]
+        self.rifle_inset_bone = (np.linalg.inv(Bbone) @ Bf @ np.concatenate([loc, np.ones((len(loc), 1))], 1).T).T
+        self.rifle_index = {int(v): k for k, v in enumerate(rig.rifle_verts)}
+        self.hand_verts = {s: np.concatenate([rig.verts_of[f"{rt.SIDE[s]}{b}"] for b in HAND_BONES]) for s in "LR"}
+
+    def frame(self, V, hold_r, P, pen=0.015, hand_clear=0.08):
+        self.rifle_pose = P[self.rig.ix["Rifle"]]
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        verts = [tuple(v) for v in V]
+        body = BVHTree.FromPolygons(verts, self.body_polys)
+        Vi = V.copy()   # rifle vertices replaced by the inset rifle, carried by the Rifle bone like the real one
+        rv = self.rig.rifle_verts
+        Vi[rv] = (self.rifle_pose @ self.rifle_inset_bone.T).T[:, :3]
+        rifle = BVHTree.FromPolygons([tuple(v) for v in Vi], self.rifle_polys)
+        holding = {"L"} | ({"R"} if hold_r else set())
+        exempt_hand = {f"{rt.SIDE[s]}{b}" for s in holding for b in HAND_BONES}
+        wrist = {f"{rt.SIDE[s]}ForeArm": P[self.rig.ix[f"{rt.SIDE[s]}Hand"]][:3, 3] for s in holding}   # wrist joints
+        crossing, hit_bones = set(), {}
+        for ri, bi in rifle.overlap(body):
+            bone = str(self.body_bone[bi])
+            if bone in exempt_hand:
                 continue
-            loc, nrm, _, dist = tree.find_nearest(Vector(p))
-            if loc is not None and dist > pen and (Vector(p) - loc).dot(nrm) < 0 and enclosed(tree, p):
-                x = rx[j]
-                reg = "stock" if x < -0.15 else "receiver" if x < 0.20 else "front"
-                regions[reg] += 1
-                if reg != "stock":
-                    n += 1
-        out.append(n)
-    log(f"    rifle vertices inside the body, summed over frames, by part: {regions}")
-    return np.array(out)
+            if bone in wrist and np.linalg.norm(V[list(self.rifle_polys[ri])].mean(0) - wrist[bone]) < hand_clear:
+                continue   # the wrist of a hand that grips the rifle wraps round the grip
+            if self.rifle_poly_x[ri] < -0.15 and bone in POCKET_BONES:
+                continue
+            crossing.add(ri)
+            hit_bones[bone] = hit_bones.get(bone, 0) + 1
+        palms = V[np.concatenate([self.hand_verts[s] for s in sorted(holding)])]
+        inside = 0
+        for i in self.rig.rifle_verts:
+            p = V[i]
+            if self.rx_of[int(i)] < -0.15 or np.min(np.linalg.norm(palms - p, axis=1)) < hand_clear:
+                continue
+            loc, nrm, _, dist = body.find_nearest(Vector(p))
+            if loc is not None and dist > pen and (Vector(p) - loc).dot(nrm) < 0 and enclosed(body, p):
+                inside += 1
+        return len(crossing), inside, hit_bones
 
 
-def run_checks(name, spec, solved, root, quats, S_blender, glb, info, stance, pen_counts):
+def rifle_body_penetration(rig, mesh, P, hold_r, contact=None):
+    """Per frame (crossing rifle faces, rifle vertices inside); the worst frame is logged."""
+    contact = contact or RifleContact(rig, mesh)
+    cross, inside, worst = np.zeros(len(P), int), np.zeros(len(P), int), (0, None, {})
+    for t in range(len(P)):
+        c, n, bones = contact.frame(rig.skin(P[t]), bool(hold_r[t]), P[t])
+        cross[t], inside[t] = c, n
+        if c > worst[0]:
+            worst = (c, t, bones)
+    log(f"    rifle faces crossing the body: max {cross.max()} (frame {worst[1]}, {worst[2]}); vertices inside: max {inside.max()}")
+    return cross, inside
+
+
+def gate_selftest(arm, mesh, rig):
+    """Known-bad placements must fail the rifle-in-body gate and the clean pose must pass: a kneel_aim pose with the
+    rifle moved so its bore passes clearly through the right forearm, a hip pouch, the pack edge and the left thigh."""
+    contact = RifleContact(rig, mesh)
+    P0 = np.load(os.path.join(RETARGET_DIR, "kneel_aim.npz"))["P"][0].copy()
+    V0 = rig.skin(P0)
+    ix = rig.ix
+    dom = rig.vidx[:, 0]
+    centre = V0.mean(0)
+
+    def head(b):
+        return P0[ix[b]][:3, 3]
+
+    def kit_point(bones, score):
+        vs = np.setdiff1d(np.nonzero(np.isin(dom, [ix[b] for b in bones]))[0], rig.rifle_verts)
+        p = V0[vs[np.argmax(score(V0[vs]))]]
+        inward = rt.norm(np.array([centre[0] - p[0], centre[1] - p[1], 0.0]))
+        return p + inward * 0.02, rt.norm(np.cross(inward, [0.0, 0.0, 1.0]))
+    targets = {
+        "right forearm": ((head("RightForeArm") + head("RightHand")) / 2,
+                          rt.norm(np.cross(head("RightHand") - head("RightForeArm"), [0.0, 0.0, 1.0]))),
+        "left thigh": ((head("LeftUpLeg") + head("LeftLeg")) / 2,
+                       rt.norm(np.cross(head("LeftLeg") - head("LeftUpLeg"), [1.0, 0.0, 0.0]))),
+        "hip pouch": kit_point(["Hips"], lambda v: np.abs(v[:, 0] - centre[0]) - 0.3 * np.abs(v[:, 2] - head("Hips")[2])),
+        "pack edge": kit_point(["Spine1", "Spine2"], lambda v: v[:, 1] + v[:, 2]),
+    }
+    c, n, bones0 = contact.frame(V0, True, P0)
+    ok = c <= CROSS_LIMIT and n <= PEN_VERTS
+    log(f"gate self-test: clean kneel_aim pose -> {c} crossing faces {bones0}, {n} inside: {'passes (right)' if ok else 'FAILS (wrong)'}")
+    ir = ix["Rifle"]
+    for name, (pt, d) in targets.items():
+        P = P0.copy()
+        Rr = rt.rifle_axes(d)
+        M = rt.mat4(Rr, pt - Rr @ np.array([0.1, 0.0, 0.0]))   # receiver front (x = 0.1) at the target
+        P[ir] = M @ rt.mat4(rt.Q_RIFLE_BONE, np.zeros(3))
+        c, n, bones = contact.frame(rig.skin(P), True, P)
+        bad = c > CROSS_LIMIT or n > PEN_VERTS
+        log(f"gate self-test: rifle through the {name} -> {c} crossing faces {bones}, {n} inside: {'fails (right)' if bad else 'PASSES (wrong)'}")
+        ok = ok and bad
+    return ok
+
+
+def run_checks(name, spec, solved, root, quats, S_blender, glb, info, stance, pen):
     loops = bool(solved["loop"])
     S_game = decode_like_game(root, quats, glb)
     probe = np.linspace(0, len(root) - 1, 6).astype(int)
@@ -599,12 +697,15 @@ def run_checks(name, spec, solved, root, quats, S_blender, glb, info, stance, pe
         checks.append(("aim_pitch", wp > AIM_PITCH_LIMIT, f"muzzle {wp:.1f} degrees off level while aiming"))
         checks.append(("stock_to_shoulder", stock[aim].max() > STOCK_LIMIT,
                        f"stock {stock[aim].max() * 100:.1f} cm from the right shoulder joint while aiming"))
-    res["rifle_in_body_max_verts"] = int(pen_counts.max())
-    res["rifle_in_body_frames"] = int((pen_counts > PEN_VERTS).sum())
-    res["rifle_in_body_worst_frame"] = int(np.argmax(pen_counts))
-    measured["rifle_in_body"] = (float(pen_counts.max()), "max")
-    checks.append(("rifle_in_body", bool((pen_counts > PEN_VERTS).any()),
-                   f"rifle inside the body on {int((pen_counts > PEN_VERTS).sum())} frames (up to {int(pen_counts.max())} vertices)"))
+    cross, inside = pen
+    bad = (cross > CROSS_LIMIT) | (inside > PEN_VERTS)
+    res["rifle_crossing_faces_max"] = int(cross.max())
+    res["rifle_in_body_max_verts"] = int(inside.max())
+    res["rifle_in_body_frames"] = int(bad.sum())
+    res["rifle_in_body_worst_frame"] = int(np.argmax(cross * 100 + inside))
+    measured["rifle_in_body"] = (float(max(cross.max(), inside.max())), "max")
+    checks.append(("rifle_in_body", bool(bad.any()),
+                   f"rifle in the body on {int(bad.sum())} frames (up to {int(cross.max())} crossing faces, {int(inside.max())} vertices inside)"))
     checks.append(("decode", match > MATCH_LIMIT, f"decoded clip differs from Blender's skinning by {match * 1000:.2f} mm"))
     checks.append(("ground", ground < -GROUND_LIMIT, f"a vertex is {-ground * 100:.1f} cm below the ground"))
     checks.append(("slide", slide.max() >= SLIDE_LIMIT, f"a planted boot vertex slides {slide.max() * 100:.1f} cm"))
@@ -712,7 +813,7 @@ def export_all(arm, mesh, rig, specs, names, force):
             root[-1, 1] = root[0, 1]
             S[-1] = decode_like_game(root[-1:], quats[-1:], glb)[0]
         spec = specs["clips"][name]
-        pen = rifle_body_penetration(rig, mesh, solved["P"])
+        pen = rifle_body_penetration(rig, mesh, solved["P"], solved["w_right"] > 0.5)
         res = run_checks(name, spec, solved, root, quats, S, glb, info, clip_stance(solved, len(root)), pen)
         res["source"] = str(solved["source"])
         res["source_frames"] = [int(v) for v in solved["frames"]]
@@ -959,6 +1060,12 @@ def main():
                 P, _ = rt.solve_clip(rt.Retargeter(rig, src), spec, W, hips, heel, toe, False, log=lambda *a: None)
                 fd, _ = render_clip(arm, mesh, rig, f"{name}__{src_name}", P, False, sheet=True, size=(480, 360))
                 log(f"wrote {make_video(f'{name}__{src_name}', fd, src_name + ' : ' + str(spec['source']), sheet=True)}")
+    elif stage == "gatetest":
+        if not gate_selftest(arm, mesh, rig):
+            log("gate self-test FAILED")
+            sys.stdout.flush()
+            os._exit(1)
+        log("gate self-test passed")
     elif stage == "reel":
         make_reel(names, specs)
     else:

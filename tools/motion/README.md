@@ -135,9 +135,16 @@ rifle is placed from the chest (ready / aim modes), not from Kimodo's hands, whi
 .wlanim layout and game conventions are documented on `AnimClip` (src/WinterLine/Anim/AnimClip.cs).
 
 Task 2b (fixing weak clips) added scripted corrections on top of the generated motion, each a clips.json key listed
-in its `_comment`: `hold` (rifle upright in the left hand while the right arm throws), `spine_lift` (straighter
-back), `recoil` (per-shot muzzle climb and upper-body rock), `airborne` (a flight parabola between take-off and
-landing), `locks: geometry` / `flat_feet` / `lock_at` / `feet_keep_height` (feet planted from the source geometry,
-for the crawl) and the `crawl_*` keys (rifle along the left forearm, rolled clear of the upper arm). prone_crawl and
-dive also use new Kimodo attempts (prompts.json, `_task2b`). The rifle-in-body check counts a vertex only when the
-body surrounds it on all six axes (the nearest-face sign test alone flagged points beside the helmet / face mask).
+in its `_comment`: `ready_frame` / `pocket` / `ready_dir` (throw: low ready held in the left hand alone),
+`spine_lift` (straighter back), `recoil` (per-shot muzzle climb and upper-body rock), `airborne` (a flight parabola
+between take-off and landing), `locks: geometry` / `flat_feet` / `lock_at` / `feet_keep_height` (feet planted from
+the source geometry) and the `crawl_*` keys (rifle dragged on the ground beside the left shoulder, `crawl_anchor`).
+`body_clear` (on for every clip) lifts / tilts the head and moves the left elbow until face and forearm stay out of
+the receiver and stock; the right pistol-grip point sits 3 cm lower (`GRIP_R`) so the right wrist clears the stock.
+prone_crawl and dive also use new Kimodo attempts (prompts.json, `_task2b`).
+
+Rifle-in-body check (export_clips.py `RifleContact`): rifle faces crossing body faces (BVH triangle overlap, the
+rifle inset 8 mm so a touch is not a crossing) plus rifle vertices buried in the body. Exempt: the hands (and
+wrists, 8 cm) that hold the rifle on that frame, and the stock against the shoulder pocket / cheek. A free hand is
+never exempt. `export_clips.py ... gatetest` proves it: a clean pose passes, the rifle through a forearm, a thigh, a
+hip pouch and the pack edge each fail.
