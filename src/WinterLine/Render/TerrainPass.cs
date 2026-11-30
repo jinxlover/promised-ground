@@ -52,7 +52,8 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
     private readonly List<Texture> _textures = [];
     private readonly DescriptorSets? _materials;
     private readonly VkPipelineLayout _layout;
-    private readonly VkPipelineLayout _depthLayout;
+    private readonly VkPipelineLayout _depthLayout, _groundDepthLayout;
+    private readonly GroundMarksGpu? _marks;
     private readonly VkPipeline _groundPipeline, _trenchPipeline;
     private readonly VkPipeline _groundShadow, _trenchShadow, _groundPrepass, _trenchPrepass;
     private GpuBuffer? _groundVertices, _groundIndices, _trenchVertices, _trenchIndices;
@@ -64,8 +65,25 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
 
     public int TriangleCount => (_groundIndexCount + _trenchIndexCount) / 3;
 
-    /// <summary>Changes when the ground meshes are rebuilt (see <see cref="IDepthCaster.ShadowVersion"/>).</summary>
-    public long ShadowVersion { get; private set; }
+    /// <summary>Changes when the ground meshes are rebuilt or a crater changes the ground (see
+    /// <see cref="IDepthCaster.ShadowVersion"/>); footprints, ruts, scorch and melt only change the shading.</summary>
+    public long ShadowVersion => _meshVersion + (_marks?.HeightVersion ?? 0);
+    private long _meshVersion;
+
+    /// <summary>The battle's marks drawn on the ground (null: none). Set once the scene's marks are known.</summary>
+    public GroundMarks? Marks
+    {
+        get => _marksSource;
+        set
+        {
+            _marksSource = value;
+            _marks?.SetMarks(value);
+        }
+    }
+    private GroundMarks? _marksSource;
+
+    /// <summary>Texels of the marks uploaded for the last frame.</summary>
+    public long LastMarksUploadTexels => _marks?.LastUploadTexels ?? 0;
 
     /// <summary>Loads the ground textures from <c>assets/textures</c>; a missing or broken file throws, naming it.</summary>
     public TerrainPass(GpuContext gpu, FrameLighting frame, Terrain terrain)
@@ -86,11 +104,13 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
                 _materials.WriteImage(0, 0, VkDescriptorType.CombinedImageSampler, _textures[i].View, Texture.Layout,
                     _textures[i].Sampler, i);
 
+            _marks = new GroundMarksGpu(gpu);
             _layout = device.CreatePipelineLayout(
-                [frame.Layout, _materials.Layout],
+                [frame.Layout, _materials.Layout, _marks.Layout],
                 [PushRange(ByteSize.Of<Push>())],
                 null);
             _depthLayout = device.CreatePipelineLayout([], [PushRange(ByteSize.Of<DepthPush>())], null);
+            _groundDepthLayout = device.CreatePipelineLayout([_marks.Layout], [PushRange(ByteSize.Of<DepthPush>())], null);
 
             var groundInput = new VertexInput(1, 4)
                 .AddBinding(0, ByteSize.Of<TerrainVertex>(), VkVertexInputRate.Vertex)
@@ -121,16 +141,17 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
                 .AddBinding(0, ByteSize.Of<TrenchVertex>(), VkVertexInputRate.Vertex)
                 .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<TrenchVertex>(nameof(TrenchVertex.Position)))
                 .AddAttribute(1, 0, VkFormat.R32G32SFloat, ByteSize.OffsetOf<TrenchVertex>(nameof(TrenchVertex.Cut)));
-            _groundShadow = Pipelines.CreateGraphics(gpu, _depthLayout, "shadow.vert", "shadow.frag", groundDepthInput,
+            _groundShadow = Pipelines.CreateGraphics(gpu, _groundDepthLayout, "terrain_depth.vert", "shadow.frag", groundDepthInput,
                 VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
             _trenchShadow = Pipelines.CreateGraphics(gpu, _depthLayout, "shadow.vert", "shadow.frag", trenchDepthInput,
                 VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
-            _groundPrepass = Pipelines.CreateGraphics(gpu, _depthLayout, "shadow.vert", "shadow.frag", groundDepthInput,
+            _groundPrepass = Pipelines.CreateGraphics(gpu, _groundDepthLayout, "terrain_depth.vert", "shadow.frag", groundDepthInput,
                 VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.BackBit);
             _trenchPrepass = Pipelines.CreateGraphics(gpu, _depthLayout, "shadow.vert", "shadow.frag", trenchDepthInput,
                 VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.BackBit);
 
             Upload(terrain);
+            Marks = terrain.Marks;
         }
         catch
         {
@@ -165,7 +186,8 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
 
         push.Params = new Vector4(0f, TrenchParams.X, TrenchParams.Y, TrenchParams.Z);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, shadow ? _groundShadow : _groundPrepass);
-        commands.PushConstants(_depthLayout, stages, ByteSize.Zero, push);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _groundDepthLayout, 0, [_marks!.Set], []);
+        commands.PushConstants(_groundDepthLayout, stages, ByteSize.Zero, push);
         DrawGround(commands, planes);
 
         push.Params.X = 1f;
@@ -177,7 +199,7 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
     public void Draw(CommandBuffer commands, Matrix4x4 viewProj)
     {
         var push = new Push { ViewProj = viewProj, Trench = TrenchParams };
-        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _materials![0]], []);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _materials![0], _marks!.Set], []);
         commands.PushConstants(_layout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, ByteSize.Zero, push);
 
         Span<Vector4> planes = stackalloc Vector4[6];
@@ -227,9 +249,15 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
         return indices / 3;
     }
 
+    /// <summary>Brings the marks to the frame's time on the CPU (before the frame is recorded).</summary>
+    public void PrepareMarks(float time) => _marks?.Prepare(time);
+
+    /// <summary>Uploads what changed in the marks (first in the frame, outside any rendering scope).</summary>
+    public void RecordMarks(CommandBuffer commands) => _marks?.Record(commands);
+
     private void Upload(Terrain terrain)
     {
-        ShadowVersion++;
+        _meshVersion++;
         // Both meshes are split into ground cells so each pass draws only what its frustum holds.
         var ground = TerrainMesh.Build(terrain);
         var (groundIndices, groundChunks) = MeshChunks.Build(i => ground.Vertices[i].Position, ground.Indices, ChunkMetres);
@@ -262,6 +290,8 @@ public sealed unsafe class TerrainPass : IDepthCaster, IDisposable
         foreach (var p in new[] { _trenchPrepass, _groundPrepass, _trenchShadow, _groundShadow, _trenchPipeline, _groundPipeline })
             if (!p.IsNull()) device.DestroyPipeline(p, null);
         if (!_depthLayout.IsNull()) device.DestroyPipelineLayout(_depthLayout, null);
+        if (!_groundDepthLayout.IsNull()) device.DestroyPipelineLayout(_groundDepthLayout, null);
+        _marks?.Dispose();
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _materials?.Dispose();
         foreach (var texture in _textures)

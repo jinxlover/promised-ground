@@ -235,7 +235,13 @@ public sealed class SquadFalls
     /// <param name="obstacles">Makes the world's obstacles (vehicles; scene time to world pose), called once per fall
     /// so each bake has its own (a vehicle obstacle caches its last pose); null: none.</param>
     public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
-        Func<float, float, float> height, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null)
+        Func<float, float, float> height, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null) =>
+        Bake(tracks, skeleton, clips, _ => height, obstacles);
+
+    /// <param name="heightAt">The ground at a scene time (craters dug by then); each fall is baked against the ground
+    /// at the moment it begins.</param>
+    public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
+        Func<float, Func<float, float, float>> heightAt, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var falling = tracks.Where(t => t.Fall is not null).ToArray();
@@ -244,7 +250,7 @@ public sealed class SquadFalls
         // Each fall is its own single-threaded simulation, so baking them side by side changes no frame.
         try
         {
-            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, height, obstacles?.Invoke()));
+            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, heightAt(falling[i].Fall!.Time), obstacles?.Invoke()));
         }
         catch (AggregateException e) when (e.InnerExceptions.Count > 0)
         {

@@ -7,6 +7,7 @@
 // snow bounce, SSAO).
 
 #include "lighting.glsl"
+#include "ground_marks.glsl"
 
 layout(push_constant) uniform Push
 {
@@ -143,7 +144,7 @@ vec3 desaturate(vec3 c, float amount)
 
 // ---------------------------------------------------------------- ground (kind 0)
 
-Material groundSurface(vec2 p, out float snowAmount, out float wet)
+Material groundSurface(vec2 p, vec4 marks, out float snowAmount, out float wet)
 {
     float floorHalf = pc.trench.x;
     float topHalf = pc.trench.y;
@@ -187,10 +188,21 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
     float thinPatch = smoothstep(0.62, 0.8, large * 0.6 + medium * 0.4) * 0.35;
     s = mixSurface(s, thin, thinPatch * (1.0 - masks.a));
 
-    // Wheel ruts: packed snow with soil, a darker core.
-    float rut = masks.g;
+    // Wheel ruts: packed snow with soil, a darker core; footprints and new ruts (marks.y) trodden the same way, their
+    // edges catching the low sun.
+    float rut = max(masks.g, marks.y);
+    if (marks.y > 0.01)
+    {
+        vec2 e2 = vec2(MARKS_MASK_STEP, 0.0);
+        vec2 grad = vec2(groundMarksAt(p + e2.xy).y - groundMarksAt(p - e2.xy).y,
+                         groundMarksAt(p + e2.yx).y - groundMarksAt(p - e2.yx).y) / (2.0 * MARKS_MASK_STEP);
+        // Trodden 4 cm down: the print's walls tilt the normal (x along +X, y along -Z).
+        s.normal.xy += vec2(grad.x, -grad.y) * 0.06;
+    }
     s = mixSurface(s, thin, smoothstep(0.05, 0.6, rut) * 0.8);
     s = mixSurface(s, mud, smoothstep(0.75, 1.0, rut) * smoothstep(0.35, 0.75, fine) * 0.55);
+    // Trodden snow is packed and greyer than the loose snow round it.
+    s.albedo *= mix(1.0, 0.66, smoothstep(0.1, 0.7, marks.y));
 
     // Ploughed field: dirt along the ridge tops, broken into dashes, about FURROW_SPACING apart.
     if (masks.a > 0.01)
@@ -254,7 +266,7 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
     // Craters: scorched wet earth in the bowl, then a ragged ring of thrown clods in the snow.
     // Not a clean donut: a brown splat of thrown earth with a ragged, warped edge and loose clumps beyond it, a
     // brown bowl with darker scorched patches (screenshot 3's craters).
-    float crater = masks.b;
+    float crater = max(masks.b, marks.x);
     if (crater > 0.001)
     {
         float warp = (fbm(p * 0.9 + 21.0) - 0.5) * 0.55 + (valueNoise(p * 3.7) - 0.5) * 0.3;
@@ -270,6 +282,38 @@ Material groundSurface(vec2 p, out float snowAmount, out float wet)
         s.albedo *= mix(1.0, 0.6, scorch) * mix(1.0, 0.85, bowl);
         wet = max(wet, bowl * 0.4);
         snowAmount -= splat + clods + bowl;
+    }
+
+    // Snow melted round a burning wreck: slush at the edge, bare wet earth inside.
+    float melt = marks.w;
+    if (melt > 0.002)
+    {
+        float ragged = melt + (fbm(p * 1.3 + 40.0) - 0.5) * 0.35;
+        float bare = smoothstep(0.45, 0.8, ragged);
+        float slush = smoothstep(0.08, 0.45, ragged) * (1.0 - bare);
+        Material wetEarth = mixSurface(mud, dirt, 0.35);
+        wetEarth.albedo *= 0.62;
+        s = mixSurface(s, thin, slush * 0.75);
+        s = mixSurface(s, wetEarth, bare);
+        wet = max(wet, max(bare * 0.85, slush * 0.5));
+        snowAmount -= bare + slush * 0.5;
+    }
+
+    // Soot: solid where the ground burnt (a surface burst's bowl, under a wreck), specks of fragments and debris at
+    // low values (an airburst's peppered snow, round craters and the wreck).
+    float soot = marks.z;
+    if (soot > 0.004)
+    {
+        // Specks about 6 cm across, sparse: a grey peppering at the game camera, single dark bits up close.
+        vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p * 9.0;
+        vec2 cell = floor(q);
+        vec2 f = fract(q) - 0.25 - 0.5 * hash22(cell);
+        float speck = step(1.0 - min(0.6, soot * 1.2), hash12(cell + 13.0))
+            * (1.0 - smoothstep(0.16, 0.24, length(f) * mix(0.8, 1.5, hash12(cell + 7.0))));
+        float solid = smoothstep(0.42, 0.85, soot + (fbm(p * 1.8 + 5.0) - 0.5) * 0.3);
+        float dark = max(solid * 0.85, speck * 0.75);
+        s.albedo = mix(s.albedo, s.albedo * vec3(0.2, 0.18, 0.16), dark);
+        snowAmount -= dark;
     }
     snowAmount = clamp(snowAmount, 0.0, 1.0);
 
@@ -363,7 +407,7 @@ void main()
     {
         // The trench is drawn by its own mesh; the ground overlaps the wall top by 1.5 cm so no gap shows.
         visible = cutDistance.x >= topHalf - 0.015;
-        s = groundSurface(p, snowAmount, wet);
+        s = groundSurface(p, groundMarksAt(p), snowAmount, wet);
     }
     else
     {

@@ -92,11 +92,6 @@ public sealed class LookTestAssets
             squad = crowd == Cli.LineupSoldiers ? Squad.Lineup() : crowd > 0 ? Squad.Crowd(terrain, scene, crowd, vehicles)
                 : Squad.LookTest(terrain, scene, vehicles);
             Startup.Step($"animated soldiers ({squad.Tracks.Count}, {soldiers["a"].Count} kit variants per faction)", watch);
-            var units = vehicles;
-            falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.Height,
-                () => units.SelectMany(v => new VehicleObstacleSource(v.Rig, v.Script, terrain.Height).Obstacles()).ToList());
-            if (falls.Count > 0)
-                Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
         }
         // The timeline: the look-test script (or a named showcase), its vehicle-attached events placed where the vehicles
         // are at that time; then the volumes, lights and debris its events need, from the munition table.
@@ -105,6 +100,18 @@ public sealed class LookTestAssets
         timeline = units2.Count > 0
             ? timeline.Bind((name, t) => VehicleAt(units2, name, t, terrain.Height), terrain.Height)
             : timeline.With(timeline.Events.Where(e => e.Attach is null));
+        // The marks the battle leaves (craters at their impacts, ruts, footprints, the burning wreck): the ground is a
+        // function of time from here on, for drawing, grounding, falls and debris alike.
+        terrain.Marks = GroundMarks.Build(terrain, timeline, squad?.Tracks ?? [], ClipLibrary.Get, vehicles);
+        Startup.Step($"ground marks ({terrain.Marks.Marks.Count(m => m.Kind == MarkKind.Crater)} craters, {terrain.Marks.Marks.Count} marks)", watch);
+        if (squad is not null && soldiers.Count > 0)
+        {
+            var units = vehicles;
+            falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.HeightFunc,
+                () => units.SelectMany(v => new VehicleObstacleSource(v.Rig, v.Script, terrain.Height).Obstacles()).ToList());
+            if (falls.Count > 0)
+                Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
+        }
         var volumeFolder = Path.Combine(AssetFolder.Find(), "volumes");
         var volumes = new List<(string, string, VolumeSequence)>();
         IReadOnlyList<VolumeInstance> blasts;
@@ -141,7 +148,7 @@ public sealed class LookTestAssets
                 DynamicLoadSeconds = dynamicWatch.Elapsed.TotalSeconds;
                 Startup.Step($"dynamic small blasts ({needed.Count(DynamicBlasts.IsDynamic)}, {dynamicCount} simulated, the rest from the cache)", watch);
             }
-            var set = Impacts.Build(timeline, terrain.Height, n => lives[n], fx);
+            var set = Impacts.Build(timeline, terrain.Height, n => lives[n], fx, groundAt: terrain.HeightFunc);
             blasts = set.Volumes;
             debris = set.Debris;
         }
@@ -307,8 +314,8 @@ public sealed class LookTestWorld : IDisposable
         {
             var v = _vehicles[i];
             var n = v.Rig.JointCount;
-            var now = TankDrive.At(v.Script, time, Terrain.Height);
-            var before = previousTime is { } pt ? TankDrive.At(v.Script, pt, Terrain.Height) : now;
+            var now = TankDrive.At(v.Script, time, Terrain.HeightFunc(time));
+            var before = previousTime is { } pt ? TankDrive.At(v.Script, pt, Terrain.HeightFunc(pt)) : now;
             _lastVehicles.Add(now);
             var palette = _vehiclePalettes[i];
             v.Rig.SkinMatrices(now, _vehicleJoints[i], palette.AsSpan(0, n));
@@ -359,12 +366,13 @@ public sealed class LookTestWorld : IDisposable
         foreach (var p in _palettes)
             p.Clear();
         var far = 0;
+        var ground = Terrain.HeightFunc(time);
         for (var k = 0; k < _tracks.Count; k++)
         {
             var track = _tracks[k];
             // Killed or thrown soldiers play their baked ragdoll fall (in the frame he had when it began).
-            var now = Locomotion.At(track, time, ClipNamed, Terrain.Height);
-            var before = previousTime is { } t ? Locomotion.At(track, t, ClipNamed, Terrain.Height) : now;
+            var now = Locomotion.At(track, time, ClipNamed, ground);
+            var before = previousTime is { } t ? Locomotion.At(track, t, ClipNamed, Terrain.HeightFunc(t)) : now;
             var falling = _falls.TryPose(track, time, _poses[k], out var model);
             if (!falling)
             {

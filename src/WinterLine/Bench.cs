@@ -50,7 +50,7 @@ public static class Bench
                         world.Particles.Blasts.Add(new ParticleBlast(instance, world.Volumes.AssetFor(instance).Life, parts, rate));
 
                 var camera = OrbitCamera.Preset(run.View);
-                camera.Ground = world.Terrain.Height;
+                camera.Ground = world.Terrain.CameraHeight;
                 var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
                 world.Renderer.ResetHistory();
                 for (var i = 0; i < 20; i++) // warm-up: pipelines, caches, TAA history

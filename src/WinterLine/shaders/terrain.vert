@@ -1,14 +1,16 @@
 #version 450
 
-// The ground with the trenches roofed over (TerrainVertex). Shares its outputs and push block with trench.vert,
-// so terrain.frag shades both meshes.
+// The ground with the trenches roofed over (TerrainVertex), lowered and raised by the battle's craters
+// (ground_marks.glsl). Shares its outputs and push block with trench.vert, so terrain.frag shades both meshes.
 layout(push_constant) uniform Push
 {
     mat4 viewProj;
     vec4 trench; // x floor half width, y top half width, z depth
 } pc;
 
-// Same expression as shadow.vert, so the colour pass lands exactly on the prepass depth.
+#include "ground_marks.glsl"
+
+// Same expression as terrain_depth.vert, so the colour pass lands exactly on the prepass depth.
 invariant gl_Position;
 
 layout(location = 0) in vec3 inPosition;
@@ -26,13 +28,14 @@ layout(location = 6) flat out float kind;
 
 void main()
 {
-    worldPosition = inPosition;
-    worldNormal = inNormal;
+    vec3 position = markedPosition(inPosition);
+    worldPosition = position;
+    worldNormal = markedNormal(inPosition, inNormal);
     masks = inMasks;
     // U along +X, V along +Z; the bitangent (-V) is -Z = cross(+Y, +X).
     tangent = vec4(1.0, 0.0, 0.0, 1.0);
     uv = inPosition.xz;
     cutDistance = vec2(inTrenchDistance, 1000.0);
     kind = 0.0;
-    gl_Position = pc.viewProj * vec4(inPosition, 1.0);
+    gl_Position = pc.viewProj * vec4(position, 1.0);
 }

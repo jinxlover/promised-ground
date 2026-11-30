@@ -293,7 +293,7 @@ public sealed class GroundMarks
             Radius = r, Depth = look.CraterDepth * ApparentDepth * e.Scale, Rim = (buried ? 0.17f : 0.12f) * r,
             Azimuth = e.Azimuth, Stretch = stretch, Lobe = lobe,
             // A buried burst throws its earth up and it falls round the hole; a surface burst scorches its bowl.
-            DirtReach = buried ? 1.25f : 1f, Scorch = buried ? 0.3f : 0.85f * MathF.Min(1f, look.Emission),
+            DirtReach = buried ? 1.25f : 1f, Scorch = buried ? 0.3f : 0.7f * MathF.Min(1f, look.Emission),
         };
     }
 
@@ -368,7 +368,7 @@ public sealed class GroundMarks
             {
                 yield return new GroundMark(MarkKind.Track, t, p + side * (left ? 0.11f : -0.11f))
                 {
-                    Yaw = heading, HalfLength = 0.16f, HalfWidth = 0.07f, Strength = 0.6f,
+                    Yaw = heading, HalfLength = 0.16f, HalfWidth = 0.08f, Strength = 0.75f,
                 };
                 left = !left;
             }

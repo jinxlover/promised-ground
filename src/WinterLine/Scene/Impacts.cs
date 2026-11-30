@@ -45,8 +45,10 @@ public static class Impacts
 
     /// <param name="assetLife">Seconds of a loaded volume asset's sequence (speeds are set so each plays its look's cloud life).</param>
     /// <param name="force">Forces every derived blast onto one volume system (comparisons); null = the table's split.</param>
+    /// <param name="groundAt">The ground at a scene time (craters dug by then): debris lands on the ground just after its
+    /// own blast dug its crater. Null: <paramref name="ground"/> for everything.</param>
     public static ImpactSet Build(Timeline timeline, Func<float, float, float> ground, Func<string, float> assetLife,
-        BlastSystem? force = null, bool debris = true)
+        BlastSystem? force = null, bool debris = true, Func<float, Func<float, float, float>>? groundAt = null)
     {
         var volumes = new List<VolumeInstance>();
         var bursts = new List<(VolumeInstance, Particle[], float?)>();
@@ -57,6 +59,7 @@ public static class Impacts
             var x = e.Position.X;
             var z = e.Position.Z;
             var g = ground(x, z);
+            var landing = groundAt?.Invoke(e.Time + 0.1f) ?? ground;
             switch (e.Kind)
             {
                 case EventKind.ShellImpact or EventKind.SnowBurst when e.Authored is { } a:
@@ -85,7 +88,7 @@ public static class Impacts
                     };
                     volumes.Add(v);
                     if (debris && look.Debris.Count > 0f)
-                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g + lift, z), e.Seed * 7919 + 13, ground, look.DebrisReach * e.Scale, look.Debris), 1f)); // real-time debris: gravity looks right whatever the cloud's speed
+                        bursts.Add((v, Emitters.BlastDebris(new Vector3(x, g + lift, z), e.Seed * 7919 + 13, landing, look.DebrisReach * e.Scale, look.Debris), 1f)); // real-time debris: gravity looks right whatever the cloud's speed
                     if (look.SnowLayer)
                         volumes.Add(new VolumeInstance("snow_burst", new Vector3(x, g - 0.1f, z), yaw + 1.3f, look.Radius / 6f, e.Time,
                             assetLife("snow_burst") / (look.CloudLife * 0.8f), !mirror) { Seed = e.Seed + 1, EndTime = end, Kind = 1f });
@@ -137,7 +140,7 @@ public static class Impacts
                         { Seed = e.Seed + 10 + c, LightGain = look.LightGain, LightRadius = look.LightRadius, EndTime = end, Glow = 0.6f, Kind = VolumeInstance.FireKind };
                         volumes.Add(v);
                         if (debris)
-                            bursts.Add((v, Emitters.BlastDebris(fireAt + off + new Vector3(0f, 0.6f, 0f), e.Seed * 31 + c, ground, look.DebrisReach * 0.7f, look.Debris), 1f));
+                            bursts.Add((v, Emitters.BlastDebris(fireAt + off + new Vector3(0f, 0.6f, 0f), e.Seed * 31 + c, groundAt?.Invoke(t) ?? ground, look.DebrisReach * 0.7f, look.Debris), 1f));
                     }
                     break;
                 }

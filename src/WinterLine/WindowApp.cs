@@ -81,7 +81,7 @@ public static class WindowApp
             using var world = new LookTestWorld(gpu, assets, renderWidth, renderHeight, quality, particles: true);
             using var swapchain = new Swapchain(gpu, window.FramebufferSize.X, window.FramebufferSize.Y);
             var camera = OrbitCamera.Preset("wide");
-            camera.Ground = world.Terrain.Height;
+            camera.Ground = world.Terrain.CameraHeight;
             var clock = SceneClock.For(assets.Timeline);
             if (!smoke)
                 window.Visible = true;
@@ -120,7 +120,7 @@ public static class WindowApp
                         case GlfwKey.Kp1 or GlfwKey.Kp2 or GlfwKey.Kp3:
                             var number = key is GlfwKey.Number1 or GlfwKey.Kp1 ? 1 : key is GlfwKey.Number2 or GlfwKey.Kp2 ? 2 : 3;
                             camera = OrbitCamera.Preset(LiveViews.ForKey(number)!);
-                            camera.Ground = world.Terrain.Height;
+                            camera.Ground = world.Terrain.CameraHeight;
                             world.Renderer.ResetHistory();
                             break;
                     }

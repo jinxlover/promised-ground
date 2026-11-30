@@ -25,7 +25,7 @@ public static class VelocityCheck
         {
             using var world = new LookTestWorld(gpu, assets, 1920, 1080, quality, particles: false);
             var camera = OrbitCamera.Preset("soldiers");
-            camera.Ground = world.Terrain.Height;
+            camera.Ground = world.Terrain.CameraHeight;
             var post = FrameRenderer.SettingsFor(camera, world.Aspect, world.Height, quality.DofTaps);
             const float time = 0.5f;
 

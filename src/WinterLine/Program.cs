@@ -132,7 +132,7 @@ namespace WinterLine
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
             var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Soldiers, capture.Events, capture.Fx);
-            camera.Ground = assets.Terrain.Height;
+            camera.Ground = assets.Terrain.CameraHeight;
             var aspect = capture.Width / (float)capture.Height;
 
             var gpu = GpuContext.CreateHeadless();

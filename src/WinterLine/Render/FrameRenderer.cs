@@ -247,6 +247,7 @@ public sealed class FrameRenderer : IDisposable
         Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 
+        Terrain.PrepareMarks(time);
         foreach (var pass in Opaque)
             pass.Prepare(info);
         Particles?.Prepare(info);
@@ -254,6 +255,7 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
+            Terrain.RecordMarks(commands);
             _shadow.Record(commands, cascades, Casters);
             _timer.Mark(commands, "shadows");
             if (Volumes is not null)
