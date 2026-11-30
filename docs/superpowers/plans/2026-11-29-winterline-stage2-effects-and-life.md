@@ -350,3 +350,17 @@ them in game myself"
 ## Change from the user, 2026-11-30: tracer amounts (Task 8)
 Follow the design's "Tracers" section for the scripted scene: per-weapon loading patterns (researched, sources in the
 report), only tracer rounds streak, neither overdone nor absent. Report rounds fired and tracers shown per weapon.
+
+## Change from the user, 2026-11-30: 60 fps is a final gate, after everything is combined
+"make sure the entire thing meets stringent performacy checks of 60fps while keeping fidelity, thats for the final
+checks though not until everything is combined do you try to adjust for that"
+- **Order:** Tasks 8, 8a and 8b come first. No optimisation work before then; earlier tasks only report frame times.
+  Task 9 runs once everything is combined, then Task 10's hand-over. This replaces any "offer low quality instead"
+  route: **the low setting does not count as passing.**
+- **Gate (the agent's definition of stringent):** 1920x1080, normal quality, on the RTX 3060 with no other heavy
+  program using it; the whole combined game including sound and the supply-truck cook-off; the worst scenarios (8
+  explosions with about 120 soldiers), camera still and moving, plus full loops and the live window. The **slowest 1%
+  of frames must take 16.7 ms or less**, not only the average, counting processor and graphics time, with no
+  long hitches at blasts, loop restarts or loading new effects.
+- **Fidelity kept:** each optimisation is shown with before/after images and clips; no visible loss. If the gate
+  cannot be met without a visible loss, stop and show the user the numbers and the choices; do not cut quietly.
