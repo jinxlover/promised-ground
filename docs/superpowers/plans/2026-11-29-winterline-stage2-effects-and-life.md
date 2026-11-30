@@ -316,6 +316,15 @@ user decides when it looks correct. Pieces are built inside the tasks that own t
   Sound is outside the clip unless sound is in the project by then.
 - Deliverable: one uninterrupted in-game capture, about 25-40 s, at 1080p, from the game camera, plus one close
   angle of the same event; deterministic and replayable in the live window. Fix what the user rejects.
+- **Never just invisible** (the user, 2026-11-30: "cant just make stuff invisible"): a destroyed or detached part
+  is never just removed or made invisible. A blown-off or destroyed wheel leaves a modelled wrecked wheel well/hub
+  (broken hub, torn tyre remains); the same for tracks, hatches, panels and other parts (a modelled stump, mount or
+  hole). Build these models here (truck; the carrier's burnt state if it loses wheels).
+- **Real counterparts** (the user, 2026-11-30: "base vehicle models off of real life counterparts for logical sense
+  but change minute details for protections against stealing copyright"): the supply truck is based on a real
+  military truck (public dimensions and layout only; our own details and markings; docs/crater-cover-and-vehicle-
+  damage.md section 2b). **Before Task 8b:** give the tank the same pass (pick its real counterpart; size, running
+  gear, turret and hatch layout from it; small details ours). The carrier was done in Task 7's fix round.
 
 ## Change from the user, 2026-11-30: sound (new Task 8a, before Task 8b)
 "creatively acquire the sound files yourself, youtube-mp3 for random sound fx etc, whatever you gotta do. I'll test

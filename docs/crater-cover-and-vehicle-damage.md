@@ -74,6 +74,26 @@ recovery or towing later, abandonment and capture.
 
 **Interface:** a small vehicle diagram showing each damaged part and why it cannot move or fire.
 
+- **Nothing is just removed or made invisible** (the user, 2026-11-30: "if thats meant to be destroyed wheels we
+  need a destroyed wheel well /hub model to replace destroyed wheels cant just make stuff invisible"). A destroyed
+  or detached part is never just removed or hidden: a blown-off or destroyed wheel leaves a modelled wrecked wheel
+  well/hub (broken hub, torn tyre remains); the same for tracks, hatches, panels and other parts (a modelled stump,
+  mount or hole). The replacement models are built with Task 8b (truck, and the carrier's burnt state if it loses
+  wheels).
+
+## 2b. Vehicles are based on real counterparts
+
+The user, 2026-11-30: "base vehicle models off of real life counterparts for logical sense but change minute details
+for protections against stealing copyright".
+- Each vehicle takes its size, proportions, wheel/track layout, steering, and where the engine, exhaust, driver,
+  hatches, ramp and weapon sit from one real vehicle (public dimensions and layout only: no one's 3D models,
+  textures, drawings or game assets are copied, nothing downloaded). It is not a scale replica.
+- Small details are our own: panel lines, stowage, lights, hatch and sight shapes, markings. No real names, logos or
+  unit insignia.
+- The troop carrier: an 8x8 of the Stryker / LAV III family (done 2026-11-30, task-7-report.md). The tank gets the
+  same pass before Task 8b. The Task 8b supply truck is based on a real military truck. The D-Day landing craft and
+  vehicles follow their 1944 counterparts.
+
 ## 3. How it stays honest and testable
 - Parts, positions, armour and effects live in editable data per vehicle, with sources and uncertainty marked.
   Public information only; real armour and vulnerability figures are often unknown, so many values will be

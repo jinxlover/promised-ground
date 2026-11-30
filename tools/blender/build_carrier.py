@@ -1,16 +1,21 @@
-"""The look test's troop carrier (task 5): an invented wheeled 6x6 armoured carrier, built here from primitives.
+"""The look test's troop carrier (task 5): an invented wheeled 8x8 armoured carrier, built here from primitives.
 
 Run: blender -b --factory-startup --python tools/blender/build_carrier.py
 Writes assets/models/carrier.glb, assets/models/carrier.vehicle.json and E:\\WinterLine-data\\blender\\carrier.blend.
 
-A boat-shaped hull on six big wheels: sloped lower and upper sides, a long flat roof over the troop compartment, a
+Based on a real 8x8 infantry carrier of the Stryker / LAV III family for logical sense (user rule 2026-11-30: real
+counterparts, minute details changed): about 6.8 x 2.7 m, roof about 2 m with a remote gun mount on top, 12.00 R20
+size tyres (r 0.56 m), four axles with a wider middle gap, front two axles steering, driver front left, engine front
+right with its grille and side exhaust, troops in the rear on benches facing in, two roof troop hatches, a rear ramp.
+Our own: hull lines, stowage, lights, hatch and vision-block shapes, the spare wheel and tarp on the roof, markings.
+A boat-shaped hull on eight big wheels (four axles, front two steering): sloped lower and upper sides, a long flat roof over the troop compartment, a
 short sloped glacis, a rear ramp (hinged at the bottom, with a door in it), two roof hatches over the troops, driver's
 and commander's hatches, a small remote gun mount, stowage boxes, grab rails, lights, tow hooks, the exhaust on the
 right, the faction's cream wedge marks and the red-orange recognition diamond on the roof.
 
 Model space as build_tank.py (Blender Z up, front +X, left +Y; origin on the ground under the hull centre).
 Nodes under LOD0: Hull -> Turret -> Gun; Ramp (pivot on its hinge), Hatch_1 / Hatch_2 (pivots on their hinges);
-Wheel_L1..3 / Wheel_R1..3 (front to rear, pivots on the axles); empty markers Seat_1..8 (troop benches, facing
+Wheel_L1..4 / Wheel_R1..4 (front to rear, pivots on the axles); empty markers Seat_1..8 (troop benches, facing
 in), Seat_Driver, Seat_Commander, Seat_Gunner, and Exit_Rear / Exit_Hatch_1 / Exit_Hatch_2 (where soldiers leave)
 for stage 3's mount and dismount. Collision boxes, wheel radii and contacts go into the sidecar json.
 """
@@ -31,7 +36,8 @@ import build_tank as bt  # noqa: E402  (shared helpers: loft, cyl, lathe, place,
 WHEEL_R = 0.56
 WHEEL_W = 0.38
 TRACK = 2.24                 # wheel centre to wheel centre across
-AXLES = [2.0, 0.55, -0.9]    # front to rear
+AXLES = [2.05, 0.82, -0.82, -2.05]   # front to rear: 1.23 / 1.64 / 1.23 m (wider middle gap, as on real 8x8 carriers);
+                                     # 0.11 m between neighbouring tyres; the rear tyre ends 0.75 m ahead of the ramp hinge
 ROOF_Z = 2.0
 TURRET_PIVOT = Vector((0.75, 0.0, ROOF_Z))
 GUN_PIVOT_LOCAL = Vector((0.12, 0.0, 0.36))
@@ -68,7 +74,7 @@ def build_hull(m):
     rng = random.Random(11)
     # Mud flaps behind the rear wheels.
     for side in (1, -1):
-        box(b, (-1.55, side * 1.25, 0.72), (0.03, 0.34, 0.4), m["rubber"])  # mud flap behind the rear wheels
+        box(b, (AXLES[-1] - WHEEL_R - 0.1, side * 1.25, 0.72), (0.03, 0.34, 0.4), m["rubber"])  # mud flap behind the rear wheels
     # Stowage boxes on the upper sides between the wheels, a jerry can rack at the rear, grab rails on the roof edge.
     for side in (1, -1):
         for x0, x1 in ((-2.95, -1.75), (-0.4, 0.35)):
@@ -210,7 +216,8 @@ def collision():
     down = Vector((math.sin(slope), 0, -math.cos(slope))) * 0.3
     boxes.append(g("Hull", mid + down, (2.02, 2.5, 0.6), pitch=slope))
     for side in (1, -1):
-        boxes.append(g("Hull", (0.55, side * TRACK / 2, 0.6), (4.1, WHEEL_W, 1.04)))  # the wheel row, z 0.08..1.12
+        row = AXLES[0] - AXLES[-1] + 2 * WHEEL_R
+        boxes.append(g("Hull", ((AXLES[0] + AXLES[-1]) / 2, side * TRACK / 2, 0.6), (row, WHEEL_W, 1.04)))  # the wheel row, z 0.08..1.12
     boxes.append(g("Turret", TURRET_PIVOT + Vector((0, 0, 0.25)), (0.9, 0.9, 0.5), origin=TURRET_PIVOT))
     boxes.append(g("Ramp", RAMP_HINGE + Vector((-0.04, 0, 0.58)), (0.08, 1.7, 1.16), origin=RAMP_HINGE))
     for name, hinge in HATCHES.items():
@@ -291,8 +298,10 @@ def build():
         "contacts": contacts,
         "wheels": radii,
         "wheel_side": {k: k[6] for k in radii},
-        "steer": {"Wheel_L1": 1.0, "Wheel_R1": 1.0, "Wheel_L2": 0.45, "Wheel_R2": 0.45},
-        "wheelbase": AXLES[0] - AXLES[-1],
+        # Front two axles steer, in proportion to their distance ahead of the turning centre (between the rear two).
+        "steer": {f"Wheel_{s}{i + 1}": round((AXLES[i] - (AXLES[2] + AXLES[3]) / 2) / (AXLES[0] - (AXLES[2] + AXLES[3]) / 2), 3)
+                  for s in "LR" for i in (0, 1)},
+        "wheelbase": AXLES[0] - (AXLES[2] + AXLES[3]) / 2,  # front axle to the turning centre
         "tracks": [],
         "turret": "Turret", "gun": "Gun",
         "muzzle": bt.game(Vector((1.38, 0, 0.01))),
