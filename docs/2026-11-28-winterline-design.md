@@ -334,3 +334,44 @@ the most accurate simulation for this?" Approved proposal:
   dusk. Other rounds show only flash, impact and sound.
 - Tracers reveal the shooter's position to the enemy (threat direction).
 - Checks: count tracers against rounds fired per weapon in a test battle; the user judges the look.
+
+## Attack orders and self-preservation (user, 2026-11-30)
+"troops ordered to attack another unit intelligentally do so, if they have no equipment to effectively engage they
+simply set up eyes on target and watch it, reporting to other teammates and requesting for proper supplies, fire
+mission or units to assist so intelligent units that listen to your guidance but value their lives".
+Stage 3. The details below are the agent's proposal.
+
+**An attack order states intent** ("deal with that target"), and the squad chooses how.
+1. **Assess, using only what it knows:** what the target seems to be (with uncertainty), whether anything the squad
+   carries can hurt it from a reachable angle and range (same weapon, armour and parts data as the combat model),
+   ammunition left, strength, wounded, cover on the way, other threats, friends nearby.
+2. **Choose:**
+   - **Can hurt it, acceptable risk:** attack properly: find a position, suppress with some while others flank, hit
+     weak faces, use cover, break off if it turns bad.
+   - **Can hurt it only from elsewhere:** move to flank, rear or high ground first, or wait for a better moment.
+   - **Can only partly help:** damage what is reachable (optics, tyres, tracks, infantry with it) or pin it, only if
+     it does not give them away for little gain.
+   - **Cannot hurt it:** do not attack. Move to a **hidden observation position** with a way out, hold fire, keep
+     eyes on it, report, and request what is needed. Relocate if spotted; fall back if it closes in.
+3. **Report to teammates:** type, position, heading, strength, state, last-seen time. Reports travel by voice nearby
+   or by radio with a short delay; no radio means a runner or nothing. Other units and the AI commander know only
+   what has reached them; contacts fade and show as old.
+4. **Request:** anti-tank team or weapon, ammunition or a supply drop, artillery or mortar fire mission (with
+   friendly-distance check and adjustment from what the observer sees), vehicle or infantry support, medics. The
+   player sees the request with the squad's reason and can **approve, send something, or refuse** in one click; an
+   option lets squads call some support themselves within set limits. When help arrives, the observers guide it and
+   attack together.
+
+**They value their lives:** each choice weighs expected effect against expected loss; morale, suppression, losses,
+experience and isolation change how much risk they take. They will not walk into the open for no effect.
+
+**They listen to you:** orders set the goal, area, urgency and stance, which shift how much risk is accepted:
+cautious, normal, or **press the attack**. A separate forced order makes them try anyway after warning that they
+expect it to fail; badly broken troops may still hold back. Hold fire and observe-only are orders too.
+
+**They say why:** a short line and icon on the squad ("can't penetrate it: watching, need anti-tank"), and a marker
+for the observed target, so the behaviour never looks like ignoring the order.
+
+**Checks:** automated cases (rifle squad ordered at a tank observes and requests; same squad with anti-tank
+attacks from a sensible angle; flank-only weapon moves first; no radio delays sharing; forced order overrides;
+support request approve and refuse; friendly-fire distance on fire missions), then the user playing.
