@@ -20,6 +20,18 @@ public sealed class SceneClock
     /// <summary>The soldiers' and vehicles' time: the same as <see cref="Time"/> (the timeline owns the whole scene).</summary>
     public float SoldierTime => Time;
     public bool Paused { get; set; }
+    /// <summary>Scene seconds per real second (the [ and ] keys: 0.25 to 2).</summary>
+    public float Speed { get; private set; } = 1f;
+    public static readonly float[] Speeds = [0.25f, 0.5f, 1f, 2f];
+    /// <summary>Bumped on every cut (a wrap or a replay), so the sound knows to start over at the new time.</summary>
+    public int Cuts { get; private set; }
+
+    /// <summary>One step slower (-1) or faster (+1) through <see cref="Speeds"/>.</summary>
+    public void ChangeSpeed(int direction)
+    {
+        var i = Array.IndexOf(Speeds, Speed);
+        Speed = Speeds[Math.Clamp(i + Math.Sign(direction), 0, Speeds.Length - 1)];
+    }
 
     public SceneClock(float loopStart, float loopEnd, float replayAt)
     {
@@ -40,8 +52,8 @@ public sealed class SceneClock
     {
         if (Paused || !float.IsFinite(realSeconds) || realSeconds <= 0f)
             return false;
-        Time += MathF.Min(realSeconds, MaxStep);
-        Unwrapped += MathF.Min(realSeconds, MaxStep);
+        Time += MathF.Min(realSeconds, MaxStep) * Speed;
+        Unwrapped += MathF.Min(realSeconds, MaxStep) * Speed;
         var length = LoopEnd - LoopStart;
         var wrapped = false;
         while (Time >= LoopEnd)
@@ -49,6 +61,8 @@ public sealed class SceneClock
             Time -= length;
             wrapped = true;
         }
+        if (wrapped)
+            Cuts++;
         return wrapped;
     }
 
@@ -57,5 +71,6 @@ public sealed class SceneClock
     {
         Time = ReplayAt;
         Paused = false;
+        Cuts++;
     }
 }

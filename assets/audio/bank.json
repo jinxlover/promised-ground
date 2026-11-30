@@ -1,0 +1,1114 @@
+[
+  {
+    "Group": "shot_556_near",
+    "File": "shot_556_near__0.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_556_near",
+    "File": "shot_556_near__1.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_556_auto",
+    "File": "shot_556_auto__0.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_556_auto",
+    "File": "shot_556_auto__1.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_556_far",
+    "File": "shot_556_far__0.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2188333
+  },
+  {
+    "Group": "shot_556_far",
+    "File": "shot_556_far__1.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.399979
+  },
+  {
+    "Group": "shot_556_far",
+    "File": "shot_556_far__2.wav",
+    "Source": "Free Firearm Sound Library: AR-15 (5.56x45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2120209
+  },
+  {
+    "Group": "shot_762x39_near",
+    "File": "shot_762x39_near__0.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762x39_near",
+    "File": "shot_762x39_near__1.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762x39_near",
+    "File": "shot_762x39_near__2.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762x39_near",
+    "File": "shot_762x39_near__3.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762x39_auto",
+    "File": "shot_762x39_auto__0.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762x39_auto",
+    "File": "shot_762x39_auto__1.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762x39_auto",
+    "File": "shot_762x39_auto__2.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762x39_auto",
+    "File": "shot_762x39_auto__3.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762x39_far",
+    "File": "shot_762x39_far__0.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.399979
+  },
+  {
+    "Group": "shot_762x39_far",
+    "File": "shot_762x39_far__1.wav",
+    "Source": "Free Firearm Sound Library: AK-47 (7.62x39), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.399979
+  },
+  {
+    "Group": "shot_3006_near",
+    "File": "shot_3006_near__0.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_3006_near",
+    "File": "shot_3006_near__1.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_3006_auto",
+    "File": "shot_3006_auto__0.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_3006_auto",
+    "File": "shot_3006_auto__1.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_3006_far",
+    "File": "shot_3006_far__0.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2096041
+  },
+  {
+    "Group": "shot_3006_far",
+    "File": "shot_3006_far__1.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.399979
+  },
+  {
+    "Group": "shot_3006_far",
+    "File": "shot_3006_far__2.wav",
+    "Source": "Free Firearm Sound Library: Springfield 1917 (.30-06), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2113125
+  },
+  {
+    "Group": "shot_762r_near",
+    "File": "shot_762r_near__0.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762r_near",
+    "File": "shot_762r_near__1.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762r_near",
+    "File": "shot_762r_near__2.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762r_near",
+    "File": "shot_762r_near__3.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_762r_auto",
+    "File": "shot_762r_auto__0.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762r_auto",
+    "File": "shot_762r_auto__1.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762r_auto",
+    "File": "shot_762r_auto__2.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762r_auto",
+    "File": "shot_762r_auto__3.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_762r_far",
+    "File": "shot_762r_far__0.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2577083
+  },
+  {
+    "Group": "shot_762r_far",
+    "File": "shot_762r_far__1.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.282375
+  },
+  {
+    "Group": "shot_762r_far",
+    "File": "shot_762r_far__2.wav",
+    "Source": "Free Firearm Sound Library: Mosin Nagant (7.62x54R), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2823334
+  },
+  {
+    "Group": "shot_9mm_near",
+    "File": "shot_9mm_near__0.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_9mm_near",
+    "File": "shot_9mm_near__1.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_9mm_near",
+    "File": "shot_9mm_near__2.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_9mm_auto",
+    "File": "shot_9mm_auto__0.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_9mm_auto",
+    "File": "shot_9mm_auto__1.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_9mm_auto",
+    "File": "shot_9mm_auto__2.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_9mm_far",
+    "File": "shot_9mm_far__0.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2691667
+  },
+  {
+    "Group": "shot_9mm_far",
+    "File": "shot_9mm_far__1.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2693125
+  },
+  {
+    "Group": "shot_9mm_far",
+    "File": "shot_9mm_far__2.wav",
+    "Source": "Free Firearm Sound Library: Carl Gustav M45 (9 mm), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.399979
+  },
+  {
+    "Group": "shot_45_near",
+    "File": "shot_45_near__0.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_45_near",
+    "File": "shot_45_near__1.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), near",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "shot_45_auto",
+    "File": "shot_45_auto__0.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_45_auto",
+    "File": "shot_45_auto__1.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), near, tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "shot_45_far",
+    "File": "shot_45_far__0.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "shot_45_far",
+    "File": "shot_45_far__1.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2069167
+  },
+  {
+    "Group": "shot_45_far",
+    "File": "shot_45_far__2.wav",
+    "Source": "Free Firearm Sound Library: Colt 1911 (.45), mid distance, low-passed with added echo",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.7648542
+  },
+  {
+    "Group": "shot_50_near",
+    "File": "shot_50_near__0.wav",
+    "Source": "made from the .30-06 recording (slowed) \u002B synthesised thump",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1538334
+  },
+  {
+    "Group": "shot_50_auto",
+    "File": "shot_50_auto__0.wav",
+    "Source": "made from the .30-06 recording (slowed), tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.3
+  },
+  {
+    "Group": "shot_50_near",
+    "File": "shot_50_near__1.wav",
+    "Source": "made from the .30-06 recording (slowed) \u002B synthesised thump",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1538334
+  },
+  {
+    "Group": "shot_50_auto",
+    "File": "shot_50_auto__1.wav",
+    "Source": "made from the .30-06 recording (slowed), tail shortened",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.3
+  },
+  {
+    "Group": "shot_50_far",
+    "File": "shot_50_far__0.wav",
+    "Source": "made from the .30-06 mid-distance recording (slowed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4605
+  },
+  {
+    "Group": "shot_50_far",
+    "File": "shot_50_far__1.wav",
+    "Source": "made from the .30-06 mid-distance recording (slowed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.986625
+  },
+  {
+    "Group": "clip_ping",
+    "File": "clip_ping__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "clip_ping",
+    "File": "clip_ping__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "strike_snow",
+    "File": "strike_snow__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.12
+  },
+  {
+    "Group": "strike_snow",
+    "File": "strike_snow__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.12
+  },
+  {
+    "Group": "strike_snow",
+    "File": "strike_snow__2.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.12
+  },
+  {
+    "Group": "strike_snow",
+    "File": "strike_snow__3.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.12
+  },
+  {
+    "Group": "exp_155_near",
+    "File": "exp_155_near__0.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording (slowed) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "exp_155_near",
+    "File": "exp_155_near__1.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording (slowed) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "exp_155_near",
+    "File": "exp_155_near__2.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording (slowed) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "exp_155_far",
+    "File": "exp_155_far__0.wav",
+    "Source": "synthesised \u002B \u0027Muffled Distant Explosion\u0027 recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 6.5
+  },
+  {
+    "Group": "exp_155_far",
+    "File": "exp_155_far__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 6.5
+  },
+  {
+    "Group": "exp_81_near",
+    "File": "exp_81_near__0.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.5999792
+  },
+  {
+    "Group": "exp_81_near",
+    "File": "exp_81_near__1.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.5999792
+  },
+  {
+    "Group": "exp_81_near",
+    "File": "exp_81_near__2.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.5999792
+  },
+  {
+    "Group": "exp_81_far",
+    "File": "exp_81_far__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 3.5
+  },
+  {
+    "Group": "exp_81_far",
+    "File": "exp_81_far__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 3.5
+  },
+  {
+    "Group": "exp_tankhe_near",
+    "File": "exp_tankhe_near__0.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4
+  },
+  {
+    "Group": "exp_tankhe_near",
+    "File": "exp_tankhe_near__1.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4
+  },
+  {
+    "Group": "exp_grenade_near",
+    "File": "exp_grenade_near__0.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "exp_grenade_near",
+    "File": "exp_grenade_near__1.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "exp_grenade_near",
+    "File": "exp_grenade_near__2.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "exp_mine_near",
+    "File": "exp_mine_near__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "exp_mine_near",
+    "File": "exp_mine_near__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "exp_delay_near",
+    "File": "exp_delay_near__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "exp_delay_near",
+    "File": "exp_delay_near__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "exp_airburst_near",
+    "File": "exp_airburst_near__0.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "exp_airburst_near",
+    "File": "exp_airburst_near__1.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "exp_airburst_far",
+    "File": "exp_airburst_far__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "exp_30mm_hit",
+    "File": "exp_30mm_hit__0.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.1
+  },
+  {
+    "Group": "exp_30mm_hit",
+    "File": "exp_30mm_hit__1.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.1
+  },
+  {
+    "Group": "exp_30mm_hit",
+    "File": "exp_30mm_hit__2.wav",
+    "Source": "synthesised \u002B fireworks bang recording as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.1
+  },
+  {
+    "Group": "exp_rpg_hull",
+    "File": "exp_rpg_hull__0.wav",
+    "Source": "synthesised \u002B Kenney metal impact (CC0) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "exp_rpg_hull",
+    "File": "exp_rpg_hull__1.wav",
+    "Source": "synthesised \u002B Kenney metal impact (CC0) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "debris_earth",
+    "File": "debris_earth__0.wav",
+    "Source": "synthesised grit \u002B Kenney soft impacts (CC0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "debris_earth",
+    "File": "debris_earth__1.wav",
+    "Source": "synthesised grit \u002B Kenney soft impacts (CC0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "debris_earth",
+    "File": "debris_earth__2.wav",
+    "Source": "synthesised grit \u002B Kenney soft impacts (CC0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "debris_metal",
+    "File": "debris_metal__0.wav",
+    "Source": "Kenney metal impacts (CC0) scattered \u002B synthesised grit",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "debris_metal",
+    "File": "debris_metal__1.wav",
+    "Source": "Kenney metal impacts (CC0) scattered \u002B synthesised grit",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "debris_metal",
+    "File": "debris_metal__2.wav",
+    "Source": "Kenney metal impacts (CC0) scattered \u002B synthesised grit",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "snow_whumpf",
+    "File": "snow_whumpf__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "snow_whumpf",
+    "File": "snow_whumpf__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "gun_tank_near",
+    "File": "gun_tank_near__0.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording (slowed) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "gun_tank_near",
+    "File": "gun_tank_near__1.wav",
+    "Source": "synthesised \u002B fireworks-cannon recording (slowed) as a layer",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "gun_tank_far",
+    "File": "gun_tank_far__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 5
+  },
+  {
+    "Group": "rocket_launch",
+    "File": "rocket_launch__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "rocket_launch",
+    "File": "rocket_launch__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "rocket_flight",
+    "File": "rocket_flight__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "engine_tank",
+    "File": "engine_tank__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 4
+  },
+  {
+    "Group": "engine_truck",
+    "File": "engine_truck__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 4
+  },
+  {
+    "Group": "tracks",
+    "File": "tracks__0.wav",
+    "Source": "synthesised \u002B Kenney metal impacts (CC0) slowed",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 3
+  },
+  {
+    "Group": "tyres_snow",
+    "File": "tyres_snow__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 3
+  },
+  {
+    "Group": "fire",
+    "File": "fire__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 6
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__0.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_01 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0342916
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__1.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_02 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8946667
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__2.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_03 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0900625
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__3.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_04 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0855
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__4.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_05 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1089375
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__5.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_06 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3637708
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__6.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_07 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9185625
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__7.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_08 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.87297916
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__8.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_09 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1074375
+  },
+  {
+    "Group": "cookoff_pop",
+    "File": "cookoff_pop__9.wav",
+    "Source": "25 CC0 bang/firework SFX: bang_10 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3760625
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__2.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__3.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__4.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_crackle",
+    "File": "cookoff_crackle__5.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "cookoff_secondary",
+    "File": "cookoff_secondary__0.wav",
+    "Source": "synthesised \u002B Kenney metal impacts (CC0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 6
+  },
+  {
+    "Group": "cookoff_secondary",
+    "File": "cookoff_secondary__1.wav",
+    "Source": "synthesised \u002B Kenney metal impacts (CC0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 6
+  },
+  {
+    "Group": "smoke_pop",
+    "File": "smoke_pop__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.2
+  },
+  {
+    "Group": "smoke_hiss",
+    "File": "smoke_hiss__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 3
+  },
+  {
+    "Group": "wind",
+    "File": "wind__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 12
+  },
+  {
+    "Group": "wind",
+    "File": "wind__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 12
+  },
+  {
+    "Group": "step_snow",
+    "File": "step_snow__0.wav",
+    "Source": "Kenney Impact Sounds: footstep_snow_000 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.37133333
+  },
+  {
+    "Group": "step_snow",
+    "File": "step_snow__1.wav",
+    "Source": "Kenney Impact Sounds: footstep_snow_001 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.37133333
+  },
+  {
+    "Group": "step_snow",
+    "File": "step_snow__2.wav",
+    "Source": "Kenney Impact Sounds: footstep_snow_002 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.37133333
+  },
+  {
+    "Group": "step_snow",
+    "File": "step_snow__3.wav",
+    "Source": "Kenney Impact Sounds: footstep_snow_003 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.37133333
+  },
+  {
+    "Group": "step_snow",
+    "File": "step_snow__4.wav",
+    "Source": "Kenney Impact Sounds: footstep_snow_004 (recording)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.37133333
+  },
+  {
+    "Group": "crawl_snow",
+    "File": "crawl_snow__0.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "crawl_snow",
+    "File": "crawl_snow__1.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "crawl_snow",
+    "File": "crawl_snow__2.wav",
+    "Source": "synthesised",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.45
+  }
+]

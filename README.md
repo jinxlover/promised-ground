@@ -23,7 +23,13 @@ to do.
 | 1 / 2 / 3 | wide / medium / close view (the three comparison views) |
 | Space | replay the big explosion |
 | P | pause (the camera still moves) |
+| [ / ] | slower / faster (0.25x, 0.5x, 1x, 2x) |
+| M | sound on / off |
+| - / = | sound quieter / louder (starts at 50%; remembered) |
 | Esc | quit |
+
+Sound starts at 50% volume, deliberately quiet; the = key turns it up (`WinterLine.exe --volume 70` or `--mute` from a
+command line also work). The volume and mute are remembered in `%LOCALAPPDATA%\WinterLine\audio.txt`.
 
 The window title shows the frame rate, the quality and whether time is paused. The explosions play in a loop: when
 the last one has faded, the field is quiet for a second and the sequence starts again.
@@ -55,6 +61,11 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
   it is not in git). Without it `build_soldier.py` cannot run; the soldier models already in `assets\models` still work.
 - **Textures**: CC0 photos from Poly Haven plus noise textures from `tools\blender\build_textures.py`. Credits:
   `assets\CREDITS.md`.
+- **Sound** (`assets\audio`): `bash tools/audio/stage_sources.sh` (converts the CC0 downloads kept in
+  `E:\WinterLine-data\audio` to WAV), then `WinterLine.exe --build-sounds E:\WinterLine-data\audio\stage` (a few
+  seconds). The balance is one table in `src\WinterLine\Audio\SoundTable.cs`. To hear a stretch of the scene without
+  the window (and to measure it): `WinterLine.exe --audio-mix out.wav --from 0 --to 10 [--view wide]`, then
+  `ffmpeg -i out.wav -af ebur128=peak=true -f null -`.
 
 ## For developers
 

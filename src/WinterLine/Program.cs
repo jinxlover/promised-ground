@@ -21,6 +21,10 @@ const string Usage =
     "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
     "                  [--soldiers N]                           (N soldiers in a crowd instead of the scripted squad, for timing; lineup: the kit variants in a row)\n" +
     "                  [--velocity on|off|debug]                      (off: TAA ignores motion vectors, as in stage 1; debug: colour what TAA did)\n" +
+    "       WinterLine [--mute] [--volume PERCENT]                 (window with the sound muted / at that volume; default 50)\n" +
+    "       WinterLine --audio-mix <out.wav> [--from S] [--to S] [--view NAME | --focus X,Z,WIDTH[,YAW]] [--events NAME] [--volume PERCENT]\n" +
+    "                                                            (offline sound of the scene for that time range; nothing is played)\n" +
+    "       WinterLine --build-sounds <staging folder>            (rebuild assets/audio: tools/audio/README.md)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
@@ -41,6 +45,26 @@ if (args.Length >= 1 && args[0] == "--dynamic-fx-vet")
                 $"{name}: {watch.Elapsed.TotalSeconds:F2} s, {seq.FrameCount} frames, box {seq.DimX * seq.VoxelMetres:F1} m, edge share {DynamicFx.EdgeShare[name]:P1}"));
         }
     return 0;
+}
+
+// Sound modes (no window, no GPU, nothing played aloud): build the bank, or write the offline mix of a time range.
+if (WinterLine.Audio.AudioRun.Handles(args))
+{
+    try
+    {
+        return WinterLine.Audio.AudioRun.Run(args);
+    }
+    catch (ArgumentException e)
+    {
+        Console.Error.WriteLine(e.Message);
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
+    catch (AssetException e)
+    {
+        Console.Error.WriteLine(e.Message);
+        return 2;
+    }
 }
 
 CaptureOptions? capture = null;
@@ -282,7 +306,8 @@ namespace WinterLine
 
     /// <summary>The window, the hidden-window smoke test or the benchmark. <see cref="Width"/> x <see cref="Height"/>
     /// is the render size (the window scales it to fit).</summary>
-    public record LiveOptions(LiveMode Mode, string Quality = "normal", int Width = 1920, int Height = 1080, int Frames = 300, int Soldiers = 0);
+    public record LiveOptions(LiveMode Mode, string Quality = "normal", int Width = 1920, int Height = 1080, int Frames = 300, int Soldiers = 0,
+        bool Mute = false, float? Volume = null);
 
     public static class Cli
     {
@@ -396,6 +421,7 @@ namespace WinterLine
                     case "--bench": options = options with { Mode = LiveMode.Bench }; modes++; continue;
                     case "--smoke-test": options = options with { Mode = LiveMode.SmokeTest }; modes++; continue;
                     case "--velocity-check": options = options with { Mode = LiveMode.VelocityCheck }; modes++; continue;
+                    case "--mute": options = options with { Mute = true }; continue;
                 }
                 if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"{flag} needs a value.");
@@ -407,7 +433,8 @@ namespace WinterLine
                     "--height" => options with { Height = Pixels(flag, value) },
                     "--frames" => options with { Frames = WholePositive(flag, value, 100000) },
                     "--soldiers" => options with { Soldiers = WholePositive(flag, value, 2000) },
-                    _ => throw new ArgumentException($"Unknown option {flag} (without --capture only --quality, --width, --height, --bench, --frames, --soldiers and --smoke-test work)."),
+                    "--volume" => options with { Volume = Percent(flag, value) },
+                    _ => throw new ArgumentException($"Unknown option {flag} (without --capture only --quality, --width, --height, --bench, --frames, --soldiers, --mute, --volume and --smoke-test work)."),
                 };
             }
             if (modes > 1)
@@ -416,6 +443,12 @@ namespace WinterLine
                 throw new ArgumentException("--frames and --soldiers only work with --bench (or --capture).");
             return options;
         }
+
+        /// <summary>A volume from 0 to 100 (per cent) as 0..1.</summary>
+        private static float Percent(string flag, string value) =>
+            float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v >= 0f && v <= 100f
+                ? v / 100f
+                : throw new ArgumentException($"{flag} must be a number from 0 to 100, not '{value}'.");
 
         /// <summary>--soldiers lineup: every kit variant in a row (<see cref="Squad.Lineup"/>).</summary>
         public const int LineupSoldiers = -1;

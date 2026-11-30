@@ -28,7 +28,8 @@ if errorlevel 1 goto :buildfailed
 
 echo Starting. Loading takes about 15 seconds; the window opens when it is ready.
 echo Controls: WASD or arrows or screen edge pan, Q/E rotate, mouse wheel zoom,
-echo           1/2/3 wide/medium/close views, Space replay the blast, P pause, Esc quit.
+echo           1/2/3 wide/medium/close views, Space replay the blast, P pause, [ ] speed,
+echo           M sound on/off, - = quieter/louder ^(starts at 50%%^), Esc quit.
 echo.
 "src\WinterLine\bin\Release\net10.0\WinterLine.exe" --quality %QUALITY%
 if errorlevel 1 goto :stopped

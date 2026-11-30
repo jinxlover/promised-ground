@@ -3,6 +3,7 @@ using System.Numerics;
 using Brutal.GlfwApi;
 using Brutal.Numerics;
 using Brutal.VulkanApi;
+using WinterLine.Audio;
 using WinterLine.Gfx;
 using WinterLine.Render;
 using WinterLine.Scene;
@@ -19,13 +20,16 @@ namespace WinterLine;
 public static class WindowApp
 {
     private const string Title = "Winter Line - look test";
-    private const string Controls = "WASD/arrows or screen edge: pan | Q/E: rotate | wheel: zoom | 1/2/3: views | Space: replay | P: pause | Esc: quit";
+    private const string Controls = "WASD/arrows or screen edge: pan | Q/E: rotate | wheel: zoom | 1/2/3: views | Space: replay | P: pause | [ ]: speed | M: mute | -/=: volume | Esc: quit";
 
     public static int Run(LiveOptions options, Quality quality)
     {
         var smoke = options.Mode == LiveMode.SmokeTest;
         // Scenery and volumes are read before anything opens, so a bad file stops the run with its name.
         var assets = LookTestAssets.Load();
+        // The sound bank and the scene's cues (from the same timeline as the picture), also checked before anything opens.
+        var bank = SoundBank.Load();
+        var cues = OfflineMix.CuesOf(assets);
 
         if (!Glfw.Init())
         {
@@ -36,7 +40,7 @@ public static class WindowApp
         _ = Vulkan.GetInstanceProcAddr;
         try
         {
-            return Loop(options, quality, assets, smoke);
+            return Loop(options, quality, assets, smoke, bank, cues);
         }
         finally
         {
@@ -52,7 +56,7 @@ public static class WindowApp
         public readonly Queue<GlfwKey> Pressed = new();
     }
 
-    private static int Loop(LiveOptions options, Quality quality, LookTestAssets assets, bool smoke)
+    private static int Loop(LiveOptions options, Quality quality, LookTestAssets assets, bool smoke, SoundBank bank, IReadOnlyList<Cue> cues)
     {
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API);
         Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE);
@@ -83,6 +87,14 @@ public static class WindowApp
             var camera = OrbitCamera.Preset("wide");
             camera.Ground = world.Terrain.CameraHeight;
             var clock = SceneClock.For(assets.Timeline);
+            // Sound: the player's volume and mute (default 50%); automated runs are muted and go to a silent loopback
+            // device, so nothing ever reaches the speakers from a test.
+            var settings = smoke ? new AudioSettings(Muted: true) : AudioSettings.Load();
+            if (options.Volume is { } volume) settings = settings with { Volume = volume };
+            if (options.Mute) settings = settings with { Muted = true };
+            float Aspect() => window.Size.Y > 0 ? window.Size.X / (float)window.Size.Y : 16f / 9f;
+            using var audio = LiveAudio.Start(bank, cues, Listener.From(camera, Aspect()), clock.Time, silent: smoke, settings.Volume, settings.Muted);
+            script?.Attach(audio);
             if (!smoke)
                 window.Visible = true;
             var frameIndex = 0;
@@ -116,6 +128,19 @@ public static class WindowApp
                         case GlfwKey.Escape: window.ShouldClose = true; break;
                         case GlfwKey.Space: clock.Replay(); world.Renderer.ResetHistory(); break;
                         case GlfwKey.P: clock.Paused = !clock.Paused; break;
+                        case GlfwKey.LeftBracket: clock.ChangeSpeed(-1); break;
+                        case GlfwKey.RightBracket: clock.ChangeSpeed(1); break;
+                        case GlfwKey.M:
+                            audio.Muted = !audio.Muted;
+                            settings = settings with { Muted = audio.Muted };
+                            if (!smoke) settings.Save();
+                            break;
+                        case GlfwKey.Minus or GlfwKey.KpSubtract or GlfwKey.Equal or GlfwKey.KpAdd:
+                            var up = key is GlfwKey.Equal or GlfwKey.KpAdd;
+                            audio.Volume = MathF.Round((audio.Volume + (up ? 0.1f : -0.1f)) * 10f) / 10f;
+                            settings = settings with { Volume = audio.Volume };
+                            if (!smoke) settings.Save();
+                            break;
                         case GlfwKey.Number1 or GlfwKey.Number2 or GlfwKey.Number3:
                         case GlfwKey.Kp1 or GlfwKey.Kp2 or GlfwKey.Kp3:
                             var number = key is GlfwKey.Number1 or GlfwKey.Kp1 ? 1 : key is GlfwKey.Number2 or GlfwKey.Kp2 ? 2 : 3;
@@ -163,6 +188,7 @@ public static class WindowApp
                 CameraInput.Apply(camera, controls, dt);
                 if (clock.Advance(dt))
                     world.Renderer.ResetHistory(); // the loop wrapped: a cut back to the scene's start
+                audio.Update(clock.Time, clock.Paused ? 0f : clock.Speed, clock.Cuts, Listener.From(camera, Aspect()));
 
                 if (!swapchain.TryAcquire(out var imageIndex, out var suboptimal))
                 {
@@ -187,7 +213,8 @@ public static class WindowApp
                 if (titleWatch.Elapsed.TotalSeconds >= 0.5)
                 {
                     var fps = titleFrames / titleWatch.Elapsed.TotalSeconds;
-                    var paused = clock.Paused ? " | PAUSED" : "";
+                    var paused = (clock.Paused ? " | PAUSED" : "") + (clock.Speed != 1f ? FormattableString.Invariant($" | speed {clock.Speed}x") : "")
+                        + (audio.Muted ? " | sound off (M)" : FormattableString.Invariant($" | volume {audio.Volume * 100f:F0}%"));
                     window.Title = FormattableString.Invariant(
                         $"{Title} | {fps:F0} fps (GPU {titleGpuMs / titleFrames:F1} ms) | {quality.Name}{paused} | {Controls}");
                     titleWatch.Restart();
@@ -243,6 +270,21 @@ public static class WindowApp
 
         public bool Done(int i) => i >= 330;
 
+        private LiveAudio? _audio;
+        private int _seeksBeforeReplay, _audioChecks;
+        public void Attach(LiveAudio audio) => _audio = audio;
+
+        /// <summary>Sound after a cut, a pause or a speed change: every cue plays at most once (nothing doubled).</summary>
+        private void CheckAudio(int i)
+        {
+            if (_audio is null)
+                return;
+            var playing = _audio.Playing();
+            var doubled = playing.GroupBy(p => p.Cue).Where(g => g.Count() > 1).Select(g => g.First().Label).ToList();
+            Check(doubled.Count == 0, $"frame {i}: sound playing twice: {string.Join(", ", doubled)}");
+            _audioChecks++;
+        }
+
         public void Before(int i, InputState input, Swapchain swapchain)
         {
             _panX = _rotate = _wheel = 0f;
@@ -256,8 +298,12 @@ public static class WindowApp
                 case 100: input.Pressed.Enqueue(GlfwKey.P); break;
                 case 120: input.Pressed.Enqueue(GlfwKey.P); break;
                 case 125: input.Pressed.Enqueue(GlfwKey.P); break; // pause, then Space must replay and play
-                case 130: input.Pressed.Enqueue(GlfwKey.Space); break;
+                case 130: _seeksBeforeReplay = _audio?.State().Seeks ?? 0; input.Pressed.Enqueue(GlfwKey.Space); break;
+                case 136: input.Pressed.Enqueue(GlfwKey.RightBracket); break; // 2x speed
                 case 140: window.Size = new int2(1280, 720); break;
+                case 150: input.Pressed.Enqueue(GlfwKey.LeftBracket); break; // back to 1x
+                case 152: input.Pressed.Enqueue(GlfwKey.M); break;           // mute off and on again (silent device)
+                case 153: input.Pressed.Enqueue(GlfwKey.M); break;
                 case 165: swapchain.RequestCapture(); break;
                 case 170: window.Size = new int2(801, 333); break;
                 case 195: swapchain.RequestCapture(); break;
@@ -293,6 +339,10 @@ public static class WindowApp
                 case 75: Check(camera.ViewWidthMetres == 40f, $"key 2 did not pick the medium view ({camera.ViewWidthMetres} m)"); break;
                 case 85: Check(camera.ViewWidthMetres == 12f, $"key 3 did not pick the extreme view ({camera.ViewWidthMetres} m)"); break;
                 case 95: Check(camera.ViewWidthMetres == 70f && camera.Focus == Vector3.Zero, "key 1 did not pick the wide view"); break;
+                case 50 or 110 or 128 or 145 or 158 or 250 or 300: CheckAudio(i); break;
+                case 137: Check(clock.Speed == 2f, $"] did not double the speed ({clock.Speed}x)"); break;
+                case 151: Check(clock.Speed == 1f, $"[ did not bring the speed back ({clock.Speed}x)"); break;
+                case 154: Check(_audio?.Muted == true, "M twice did not leave the sound muted"); break;
                 case 101: _pausedTime = clock.Time; Check(clock.Paused, "P did not pause"); break;
                 case 119: Check(clock.Time == _pausedTime, $"time moved while paused ({_pausedTime} -> {clock.Time})"); break;
                 case 121: Check(!clock.Paused && clock.Time > _pausedTime, "P did not resume"); break;
@@ -343,6 +393,17 @@ public static class WindowApp
             Check(_drawnWhileMinimised == 0, $"{_drawnWhileMinimised} frames were drawn while minimised");
             Check(_skippedWhileMinimised >= 30, $"only {_skippedWhileMinimised} loop turns were skipped while minimised");
             Check(_drawn >= 290, $"only {_drawn} frames drawn");
+            if (_audio is { } audio)
+            {
+                var (sceneTime, seeks, voices, stats) = audio.State();
+                Check(audio.Failure is null, $"sound failed: {audio.Failure}");
+                Check(audio.BlocksRendered > 100, $"the sound thread rendered only {audio.BlocksRendered} blocks");
+                Check(seeks > _seeksBeforeReplay, $"Space did not cut the sound (seeks {_seeksBeforeReplay} -> {seeks})");
+                Check(_audioChecks >= 7, $"only {_audioChecks} sound checks ran");
+                Console.WriteLine(FormattableString.Invariant(
+                    $"Sound: {audio.Device}, muted {audio.Muted}, {audio.BlocksRendered} blocks rendered ({audio.RenderSeconds / Math.Max(audio.BlocksRendered, 1) * 1000:F3} ms each, {Mixer.Block / (double)Mixer.Rate * 1000:F2} ms of sound), ") +
+                    FormattableString.Invariant($"{seeks} cuts, {stats.Started} voices started, {stats.Stolen} gave way, {stats.Dropped} dropped, at most {stats.PeakVoices}, {audio.Underruns} underruns, scene time {sceneTime:F2}"));
+            }
             Console.WriteLine($"Smoke test: {frames} frames drawn, {_skippedWhileMinimised} turns skipped while minimised (0 drawn), " +
                 $"swapchain built {swapchain.Builds} times ({swapchain.Format}, {swapchain.PresentMode}, {swapchain.ImageCount} images), window visible: {window.Visible}");
         }
