@@ -246,3 +246,34 @@ Task 5 also does this (see the design's "Ragdolls with vehicles and buildings"):
   through; a fall starting in contact gets no launch (peak speed bounded).
 - [ ] Falls near vehicles in the scripted scene are baked against them; one short clip shows it.
 Buildings do not exist yet; the same obstacle interface must take static building shapes later.
+
+## Change from the user, 2026-11-30: realistic explosions by munition (Tasks 6, 7 and 4b/8 inputs)
+"different shells/explosives produce different explosions based on fuze/size/explosives etc realisitically Large
+howitzer shell is expected to produce a larger shell than a small morter 155mm vs 80mm"
+
+- Task 6 gets a data table: `record Munition(string Id, string Kind, float CalibreMm, float FillKgTnt, FillType Fill)`
+  and every impact event carries `Munition`, `Fuze { PointDetonating, Delay, Airburst }`, surface type, impact
+  direction and angle. The look is derived from these, in one place. Do not fake a type by only rescaling another.
+- **Research first:** before setting numbers, check real references (footage descriptions and published filler
+  weights) and record sources in the report. Starting points to verify: 155 mm howitzer HE carries roughly ten times
+  the explosive of an 81/82 mm mortar bomb; linear blast dimensions grow about with the cube root of charge, so
+  expect roughly twice or more the size in each direction (far more by volume), plus a longer-lasting cloud.
+- **Fuze:** point-detonating = surface burst, wide spray, shallow wide crater; delay = bursts under ground, tall
+  narrow earth column, muffled flash, deeper crater, less sideways spray; airburst = flash and dark puff above
+  ground, fragments peppering the snow below, no crater.
+- **Angle:** steep mortar fall gives a near-round pattern; flatter gun and howitzer fire throws it along the line
+  of flight.
+- **Types to cover:** 155 mm howitzer HE, 81/82 mm mortar HE, tank gun HE, tank gun anti-armour hit on a vehicle
+  (small sharp flash and sparks), autocannon hits, RPG, hand grenade, mine or demolition charge, smoke round, fuel
+  or ammunition fire. Real high-explosive bursts show a brief flash more than a long orange fireball; big rolling
+  flames belong mainly to fuel and ammunition. Keep the approved hero look as one named case and say if realism
+  would change it.
+- **Surface:** snow over soil, deep snow, frozen ground, trench wall, vehicle hull, building (later), water (later)
+  change colour, debris and crater.
+- Everything scales from the same data: flash and light, debris count and reach, crater and scorch size (Task 7),
+  smoke life, ground snow shock ring, camera-visible shock, ragdoll impulse and reach (Task 4b).
+- Tests: for the same fuze and surface, 155 mm exceeds 81 mm in radius, height, crater, debris reach, light and
+  cloud life; airburst makes no crater; delay makes a taller, narrower column and deeper crater than
+  point-detonating; mapping is deterministic.
+- Verify with one side-by-side clip: same camera and ground, 155 mm vs 81 mm, and the three fuzes.
+- Stage 3 weapons use the same table. Gameplay damage numbers are stage 3.
