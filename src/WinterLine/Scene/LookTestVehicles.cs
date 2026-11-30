@@ -38,7 +38,7 @@ public static class LookTestVehicles
     public const float RoundGap = 0.22f;
     /// <summary>Where the carrier waits (ground centre), which way it faces, and when it moves off.</summary>
     public static readonly Vector2 CarrierAt = new(-21f, 8.5f);
-    public static readonly Vector2 CarrierHeading = Vector2.Normalize(new Vector2(1f, -0.45f));
+    public static readonly Vector2 CarrierHeading = Vector2.Normalize(new Vector2(1f, -0.6f));
     public const float CarrierGo = 6.5f, CarrierSpeed = 2.6f;
 
     /// <summary>Times of the three deaths at the carrier.</summary>
@@ -129,7 +129,8 @@ public static class LookTestVehicles
         ])
         {
             Height = (_, _) => roofY + Grounding.SoldierSink,
-            Fall = new SoldierFall(RiderShotAt, new Vector3(-forward.X - right.X * 0.4f, 0f, -forward.Y - right.Y * 0.4f) * 1.1f),
+            // Pushed back and toward the roof's middle, so he falls onto the roof, not off it.
+            Fall = new SoldierFall(RiderShotAt, new Vector3(-forward.X * 0.3f + right.X * 0.5f, 0f, -forward.Y * 0.3f + right.Y * 0.5f)),
         };
 
         // Beside its right side (the side the look test's camera sees), facing out, kneeling to fire; shot from the
@@ -151,7 +152,7 @@ public static class LookTestVehicles
         var (from, _) = OnCarrier(carrier, new Vector3(5.6f, 0f, -6f), height);
         var (to, _) = OnCarrier(carrier, new Vector3(5.6f, 0f, 6f), height);
         var run = ClipLibrary.Get("run").GroundSpeed;
-        var crossAt = FrontShotAt - (6f - 2.7f) / run; // 2.7 m left of the middle at FrontShotAt: he falls across the left wheels' line
+        var crossAt = FrontShotAt - (6f - 4.4f) / run; // 4.4 m left of the middle at FrontShotAt: his run carries him onto the left wheels' line
         var frontMan = new SoldierTrack(firstId + 2, "a", 1, [
             new SoldierBeat(crossAt, "run", [Ground(from), Ground(to)]),
         ])
