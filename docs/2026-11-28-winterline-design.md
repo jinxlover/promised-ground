@@ -211,3 +211,13 @@ Each stage ends with something the user looks at. A stage does not start until t
 
 ## Left to the builder
 Code structure, libraries beyond BRUTAL, file formats, exact numbers, interface layout (original art).
+
+## Saved for stage 3 (user, 2026-11-29: "save all that for stage 3")
+Medic carry and evacuation work, both the movements and the behaviour, in this suggested order (agent's call):
+1. Dragging a casualty: crouched backwards walk, medic's hands locked to the vest straps, ragdoll body pulled along.
+2. Two-person stretcher: carriers in step, hands locked to the handles, casualty resting on it; if one carrier is
+   hit, the other puts it down and drags.
+3. Armoured ambulance with an opening rear door (same driving system as other vehicles), including loading. New.
+4. Over-the-shoulder carry (kneel, lift, walk, lower); casualty posed to match, only limited ragdoll motion. New.
+5. Picking someone up: matched two-person animation, with hand edits likely.
+None of this is in stage 2. A fully loose ragdoll is not suitable for lifting or shoulder carries.
