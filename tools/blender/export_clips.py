@@ -782,8 +782,11 @@ def run_checks(name, spec, solved, root, quats, S_blender, glb, info, stance, pe
     res["rifle_in_body_frames"] = int(bad.sum())
     res["rifle_in_body_worst_frame"] = int(np.argmax(depth + buried))
     measured["rifle_in_body"] = (float(depth.max()) * 100, "max")
-    checks.append(("rifle_in_body", bool(bad.any()),
-                   f"rifle in the body on {int(bad.sum())} frames (up to {depth.max() * 100:.1f} cm deep, {int(buried.max())} vertices buried)"))
+    # Report only (the user, 2026-11-30: small rifle clipping is accepted; it no longer fails a clip).
+    res["rifle_in_body_report"] = (f"rifle in the body on {int(bad.sum())} frames (up to {depth.max() * 100:.1f} cm deep, "
+                                   f"{int(buried.max())} vertices buried)")
+    if bad.any():
+        log(f"    note (not a failure): {res['rifle_in_body_report']}")
     checks.append(("decode", match > MATCH_LIMIT, f"decoded clip differs from Blender's skinning by {match * 1000:.2f} mm"))
     checks.append(("ground", ground < -GROUND_LIMIT, f"a vertex is {-ground * 100:.1f} cm below the ground"))
     checks.append(("slide", slide.max() >= SLIDE_LIMIT, f"a planted boot vertex slides {slide.max() * 100:.1f} cm"))

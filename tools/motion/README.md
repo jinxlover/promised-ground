@@ -142,7 +142,7 @@ the source geometry) and the `crawl_*` keys (rifle dragged on the ground beside 
 `body_clear` (on for every clip) lifts / tilts the head and moves the left elbow until face and forearm stay out of
 the receiver and stock; prone_crawl and dive also use new Kimodo attempts (prompts.json, `_task2b`).
 
-Rifle-in-body check (export_clips.py `RifleContact`): every pair of crossing faces (BVH triangle overlap) is
+Rifle-in-body check (export_clips.py `RifleContact`; report only since 2026-11-30, the user accepts small clipping, so it no longer fails a clip): every pair of crossing faces (BVH triangle overlap) is
 measured by penetration depth (body corners inside the rifle, rifle corners behind the body face, each capped by the
 distance to the other's nearest surface); deeper than 4 mm fails. Allowed only: the hands (and wrists, 8 cm) that
 hold the rifle on that frame; a shouldered butt in the pocket (right hand holding, within 16 cm of the right

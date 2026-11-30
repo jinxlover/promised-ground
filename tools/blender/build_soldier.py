@@ -66,15 +66,18 @@ FACTIONS = {
           "cloth.pack": (0.150, 0.160, 0.095), "cloth.roll": (0.20, 0.19, 0.14),
           "leather.boots": (0.16, 0.12, 0.085), "leather.gloves": (0.20, 0.18, 0.14),
           "leather.straps": (0.13, 0.13, 0.085), "skin": (1.0, 1.0, 1.0),
-          "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058)},
+          "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058), "leather.eye": (0.07, 0.06, 0.055)},
     "b": {"cloth.jacket": (0.34, 0.38, 0.42), "cloth.trousers": (0.30, 0.33, 0.37),
           "cloth.vest": (0.40, 0.30, 0.18), "cloth.pouch": (0.38, 0.285, 0.17),
           "cloth.helmet": (0.36, 0.28, 0.17), "cloth.band": (0.85, 0.85, 0.82), "cloth.gaiter": (0.22, 0.22, 0.22),
           "cloth.pack": (0.36, 0.27, 0.16), "cloth.roll": (0.12, 0.13, 0.12),
           "leather.boots": (0.18, 0.12, 0.08), "leather.gloves": (0.09, 0.09, 0.09),
           "leather.straps": (0.33, 0.25, 0.15), "skin": (1.0, 1.0, 1.0),
-          "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058)},
+          "paint.gun": (0.045, 0.045, 0.045), "leather.polymer": (0.06, 0.06, 0.058), "leather.eye": (0.07, 0.06, 0.055)},
 }
+
+SKIN_VIEW = (0.36, 0.23, 0.17)
+EYE_R, EYE_BACK = 0.0125, 0.011   # eyeball radius and how far behind the eye face set's centre it sits   # linear mean of assets/textures/skin/Diffuse (for flat review renders only)
 
 BONES = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"]
 for _s in ("Left", "Right"):
@@ -530,6 +533,23 @@ def build_layers(body, W, seg, factions_mats):
         off += 0.002 * noise3(p * 40, 2)
         return off
 
+    # Balaclava (stage 2 task 2b round 5; replaces the neck gaiter and the bare scalp): knitted, covering the head,
+    # ears, mouth and neck under the helmet, with an oval opening for the eyes and nose whose edge is snapped to a
+    # smooth curve (the face polygons are coarse, so a per-face cut was ragged). The skin layer is the face inside
+    # the opening plus a margin, so nothing shows through the balaclava's rolled edge.
+    eye_c = (j["eye_L"] + j["eye_R"]) / 2
+    # (the user, 2026-11-30: cover the faces with masks) the opening is a narrow band round the eyes only.
+    open_c = V(0.0, eye_c.y, eye_c.z + 0.004)
+    open_a = abs(j["eye_L"].x - j["eye_R"].x) / 2 + 0.028
+    open_b = 0.024
+    head_y = j["head"].y
+
+    def opening_r(c):
+        """Normalised distance from the opening's centre in the front view (1 = on its edge); 9 behind the face."""
+        if c[1] > head_y - 0.035:
+            return 9.0
+        return math.hypot((c[0] - open_c.x) / open_a, (c[2] - open_c.z) / open_b)
+
     # Assign faces.
     jacket = Garment(body, "jacket")
     trousers = Garment(body, "trousers")
@@ -541,14 +561,14 @@ def build_layers(body, W, seg, factions_mats):
         c = v0[list(f)].mean(0)
         z = c[2]
         if reg == "head":
-            if under_helmet(c):
-                continue  # scalp under the helmet shell
             if z < collar_z - 0.005:
                 jacket.add(fi, m["cloth.jacket"])
-            elif z < gaiter_top:
-                gaiter.add(fi, m["cloth.gaiter"])
-            else:
+                continue
+            r_open = opening_r(c)
+            if r_open < 1.45:
                 face.add(fi, m["skin"])
+            if r_open > 1.0:
+                gaiter.add(fi, m["cloth.gaiter"])
         elif reg in ("chest", "belly") or reg.startswith(("uparm", "fore")):
             jacket.add(fi, m["cloth.jacket"])
         elif reg == "pelvis":
@@ -570,19 +590,77 @@ def build_layers(body, W, seg, factions_mats):
                 trousers.add(fi, m["cloth.trousers"])
         # Feet and the shins inside the boots are dropped: the boots are modelled (build_boots).
 
+    def balaclava_offset(vi):
+        p = v0[vi]
+        if under_helmet(p):
+            return 0.005                      # thin under the shell, so it never shows through it
+        off = 0.008
+        if p[2] < j["mouth_z"] - 0.01:        # gathered round the neck: soft folds
+            t = min(1.0, (j["mouth_z"] - 0.01 - p[2]) / 0.04)
+            off += t * (0.005 + 0.003 * fold_wave(p[2] / 0.02 * 2 * math.pi, math.atan2(p[1], p[0]) * 3))
+        return off
+
+    body_bvh = BVHTree.FromPolygons([tuple(p) for p in v0], [tuple(f) for f in body.f])
+
+    def snap_opening(bm):
+        """Moves the open edge round the face onto the smooth oval (r = 1), on the cloth surface."""
+        moved, flips = 0, 0
+        normals_before = {fc.index: fc.normal.copy() for fc in bm.faces}
+        for e in bm.edges:
+            if not e.is_boundary:
+                continue
+            for bv in e.verts:
+                c = bv.co
+                if c.z < open_c.z - open_b - 0.03 or c.y > head_y - 0.02 or bv.tag:
+                    continue
+                th = math.atan2((c.z - open_c.z) / open_b, (c.x - open_c.x) / open_a)
+                x, z = open_c.x + open_a * math.cos(th), open_c.z + open_b * math.sin(th)
+                hit, n, _, _ = body_bvh.ray_cast(V(x, head_y - 0.4, z), V(0, 1, 0), 1.0)
+                if hit is None:
+                    continue
+                bv.co = hit + n * 0.008
+                bv.tag = True
+                moved += 1
+        # Relax the two rings of cloth behind the snapped edge (a boundary vertex that moved past its neighbour left
+        # a sawtooth): Laplacian steps, each put back on the cloth surface; the edge itself stays on the oval.
+        edge = [bv for bv in bm.verts if bv.tag]
+        ring, seen = set(), set(edge)
+        front = edge
+        for _ in range(2):
+            nxt = {o for bv in front for e_ in bv.link_edges for o in [e_.other_vert(bv)] if o not in seen}
+            ring |= nxt
+            seen |= nxt
+            front = nxt
+        for _ in range(6):
+            new = {}
+            for bv in ring:
+                nb_ = [e_.other_vert(bv).co for e_ in bv.link_edges]
+                avg = sum(nb_, V(0, 0, 0)) / len(nb_)
+                loc, n, _, _ = body_bvh.find_nearest(bv.co * 0.5 + avg * 0.5)
+                new[bv] = loc + n * 0.008
+            for bv, co in new.items():
+                bv.co = co
+        bm.normal_update()
+        for fc in bm.faces:
+            if fc.index in normals_before and fc.normal.dot(normals_before[fc.index]) < 0:
+                flips += 1
+        print(f"  balaclava opening: {moved} edge vertices on the oval, {flips} faces flipped")
+        if flips:
+            raise RuntimeError("balaclava opening snap folded the cloth")
+
     specs = [
-        (jacket, jacket_offset, 0.024, True),
-        (trousers, trouser_offset, 0.0, False),
-        (gloves, lambda vi: 0.004, 0.0, False),
-        (face, lambda vi: 0.0, 0.0, False),
-        (gaiter, lambda vi: 0.013 + 0.003 * fold_wave(v0[vi][2] / 0.02 * 2 * math.pi, math.atan2(v0[vi][1], v0[vi][0]) * 3), 0.01, True),
+        (jacket, jacket_offset, 0.024, True, None),
+        (trousers, trouser_offset, 0.0, False, None),
+        (gloves, lambda vi: 0.004, 0.0, False, None),
+        (face, lambda vi: 0.0, 0.0, False, None),
+        (gaiter, balaclava_offset, 0.008, True, snap_opening),
     ]
-    for garment, off_fn, lip, close in specs:
-        layers.append(garment_layer(body, garment, off_fn, W, lip if close else 0.0))
+    for garment, off_fn, lip, close, edge_fn in specs:
+        layers.append(garment_layer(body, garment, off_fn, W, lip if close else 0.0, edge_fn))
     return layers
 
 
-def garment_layer(body, garment, off_fn, W, lip):
+def garment_layer(body, garment, off_fn, W, lip, edge_fn=None):
     """Makes a layer: copies of the garment's body vertices pushed out along the normal (smoothed offsets), body UVs,
     and an inward lip along open edges (hem, cuffs, collar, boot tops) so the cloth has thickness.
     New (lip) vertices take the weights of the nearest original vertex."""
@@ -613,6 +691,9 @@ def garment_layer(body, garment, off_fn, W, lip):
         for loop, uv in zip(face.loops, body.fuv[fi]):
             loop[uv_layer].uv = uv
     original = [(bv.co.copy(), W[used[k]]) for k, bv in enumerate(bverts)]
+    if edge_fn is not None:
+        bm.faces.index_update()
+        edge_fn(bm)
     if lip > 0:
         boundary = [e for e in bm.edges if e.is_boundary]
         if boundary:
@@ -712,19 +793,51 @@ def build_gear(body, layers_bvh, m):
     for k in range(segs):
         b.face([a_ids[k], a_ids[k + 1], b_ids[k + 1], b_ids[k]], m["cloth.band"])
     # Side rails, front mount, rear counterweight pouch, chin strap.
+    # Side rails seated on the shell above the ear cut (round 5: they hung 4 cm below the shell, beside the face):
+    # centred 70 degrees down from the crown, turned to lie along the shell, sunk 3 mm so the short straight rail
+    # touches the curved shell along its length.
+    el = math.radians(68)
     for sx in (1, -1):
-        p = hc + V(sx * (rx + 0.004), 0.0, -0.035)
-        common.box(b, (0, 0, 0), (0.012, 0.11, 0.022), m["leather.polymer"], matrix=Matrix.Translation(p) @ Matrix.Rotation(sx * 0.12, 4, "Y"), colour=(0.3, 0.05, 1, 1))
+        nx, nz = math.sin(el) / rx, math.cos(el) / rz
+        tilt = math.atan2(nz, nx)
+        p = hc + V(sx * (math.sin(el) * rx + 0.006 - 0.003), 0.0, math.cos(el) * rz)
+        common.box(b, (0, 0, 0), (0.012, 0.085, 0.02), m["leather.polymer"],
+                   matrix=Matrix.Translation(p) @ Matrix.Rotation(-sx * tilt, 4, "Y"), colour=(0.3, 0.05, 1, 1))
     common.box(b, hc + V(0, -ry - 0.004, 0.03), (0.06, 0.016, 0.04), m["leather.polymer"], colour=(0.3, 0.05, 1, 1), bevel=0.004)
     common.box(b, hc + V(0, ry - 0.01, -0.02), (0.08, 0.03, 0.05), m["cloth.pouch"], colour=(0.3, 0.05, 1, 1), bevel=0.008)
-    strap = [hc + V(sx * (rx * 0.9), -0.02, -0.075) for sx in (1, -1)]
+    # Chin strap (round 5: it was a hoop standing off in front of the face): from under the shell in front of each
+    # ear, down the cheek and jaw and under the chin, lying on the balaclava (body surface + cloth + strap radius).
+    head_bvh = BVHTree.FromPolygons([tuple(p_) for p_ in body.v], [tuple(f) for f in body.f])
+    chin_z = j["mouth_z"] - 0.035
+    guide = []
+    for k in range(25):
+        a = math.pi * k / 24                     # 0: right temple, pi/2: under the chin, pi: left temple
+        x = -math.cos(a) * 0.085
+        y = j["head"].y - 0.025 - math.sin(a) * 0.07
+        z = (hc.z + 0.005) - math.sin(a) * (hc.z + 0.005 - chin_z + 0.02)
+        guide.append(V(x, y, z))
     pts = []
-    for k in range(13):
-        a = math.pi * k / 12
-        drop = hc.z - 0.06 - (j["mouth_z"] - 0.045)
-        pts.append(V(hc.x + math.cos(a) * rx * 0.86, hc.y - 0.015 - math.sin(a) * ry * 0.62, hc.z - 0.06 - math.sin(a) * drop))
-    common.tube(b, pts, [0.006] * len(pts), m["leather.straps"], 4, uv_scale=4.0)
-    del strap
+    for g in guide:
+        loc, n, _, _ = head_bvh.find_nearest(g)
+        pts.append(loc + n * (0.008 + 0.0045))
+    # light smoothing along the strap (the base mesh is coarse), keeping the ends
+    for _ in range(3):
+        pts = [pts[0]] + [(pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4 for i in range(1, len(pts) - 1)] + [pts[-1]]
+    common.tube(b, pts, [0.0045] * len(pts), m["leather.straps"], 6, uv_scale=4.0)
+    # Eyes (round 5): the base mesh's eye sockets are open; a dark eyeball fills each one.
+    for s in ("L", "R"):
+        c = j[f"eye_{s}"] + V(0, EYE_BACK, 0)
+        rows, cols = 8, 12
+        ids = []
+        for i in range(rows + 1):
+            th = math.pi * i / rows
+            ids.append([b.vertex(c + V(math.sin(th) * math.cos(2 * math.pi * k / cols) * EYE_R,
+                                         math.sin(th) * math.sin(2 * math.pi * k / cols) * EYE_R, math.cos(th) * EYE_R),
+                                 V(math.sin(th) * math.cos(2 * math.pi * k / cols), math.sin(th) * math.sin(2 * math.pi * k / cols), math.cos(th)),
+                                 (k / cols, i / rows), (0.0, 0.0, 0.6, 1)) for k in range(cols + 1)])
+        for i in range(rows):
+            for k in range(cols):
+                b.face([ids[i][k], ids[i + 1][k], ids[i + 1][k + 1], ids[i][k + 1]], m["leather.eye"])
     gear.append((b, "Head"))
 
     # --- Plate carrier: front and back plates projected onto the jacket, cummerbund, shoulder straps, pouches.
@@ -1720,7 +1833,9 @@ def set_faction(materials, faction):
     for name, mat in materials.items():
         col = FACTIONS[faction][name]
         mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*col, 1.0)
-        mat.diffuse_color = (*col, 1.0)
+        # Viewport / workbench colour (the review videos): skin's colour lives in its texture (tint white), so the
+        # flat review colour is the texture's mean tone instead of white.
+        mat.diffuse_color = (*(SKIN_VIEW if name == "skin" else col), 1.0)
 
 
 def make_materials():
