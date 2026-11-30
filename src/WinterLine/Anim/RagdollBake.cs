@@ -5,6 +5,20 @@ using JVec = Brutal.Numerics.float3;
 
 namespace WinterLine.Anim;
 
+/// <summary>A box of an obstacle, in the obstacle's own frame (centre, half sizes, rotation).</summary>
+public readonly record struct ObstacleBox(Vector3 Centre, Vector3 Half, Quaternion Rotation);
+
+/// <summary>
+/// Something a ragdoll hits besides the ground (task 5): a vehicle part, later a building's walls, floors and roof.
+/// <paramref name="Pose"/> gives the obstacle's frame (in the fall's frame) at each age of the fall (seconds since it
+/// began); it is followed as a kinematic body, so a moving one shoves bodies and carries those lying on it. A
+/// <paramref name="Static"/> obstacle (a building) is placed once at age 0 and never moves.
+/// <paramref name="MovesUntil"/>: the age after which it no longer moves (the bake keeps going until then, so a body
+/// that has come to rest is still shoved by a vehicle arriving later); infinity: up to RagdollBake.MaxSecondsMoving.
+/// </summary>
+public sealed record RagdollObstacle(string Name, IReadOnlyList<ObstacleBox> Boxes, Func<float, Matrix4x4> Pose,
+    bool Static = false, float MovesUntil = float.PositiveInfinity);
+
 /// <summary>Jolt (the physics library under the ragdolls) could not be loaded; the message says what to do.</summary>
 public sealed class RagdollUnavailableException(string message, Exception inner) : Exception(message, inner);
 
@@ -25,7 +39,12 @@ public static class RagdollBake
     public const int GroundSamples = 128;
     public const float GroundSpacing = 0.08f;
 
-    private const ushort StaticLayer = 0, MovingLayer = 1;
+    /// <summary>Longest bake when a moving obstacle (a driving vehicle) comes near the fall (seconds).</summary>
+    public const float MaxSecondsMoving = 16f;
+    /// <summary>Obstacles whose frame never comes this close to the fall's start (metres) are left out.</summary>
+    public const float ObstacleReach = 14f;
+
+    private const ushort StaticLayer = 0, MovingLayer = 1, ObstacleLayer = 2;
 
     /// <summary>Sign of Jolt's hinge angle relative to "flexion" (the elbow/knee bending the right way).</summary>
     internal const float HingeSign = 1f;
@@ -35,8 +54,9 @@ public static class RagdollBake
     /// <param name="impulse">Extra velocity (m/s) the push gives, mostly to the pelvis and legs.</param>
     /// <param name="ground">Ground height at (x, z) in the same frame.</param>
     /// <param name="seed">Small per-soldier variation of the push.</param>
+    /// <param name="obstacles">Vehicles (and later buildings) the body can hit, in the same frame.</param>
     public static BakedFall Run(Skeleton skeleton, Pose start, Pose previous, float dt, Vector3 impulse,
-        Func<float, float, float> ground, int seed)
+        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null)
     {
         JoltRuntime.Ensure();
         var n = skeleton.Names.Length;
@@ -77,15 +97,17 @@ public static class RagdollBake
 
         using var temp = J.TempAllocatorImpl.Create(8 * 1024 * 1024);
         using var jobs = J.JobSystemSingleThreaded.Create(1024);
-        using var broadPhaseLayers = J.BroadPhaseLayerInterfaceTable.Create(2, 2);
+        using var broadPhaseLayers = J.BroadPhaseLayerInterfaceTable.Create(3, 3);
         broadPhaseLayers.MapObjectToBroadPhaseLayer(StaticLayer, 0);
         broadPhaseLayers.MapObjectToBroadPhaseLayer(MovingLayer, 1);
-        using var pairFilter = J.ObjectLayerPairFilterTable.Create(2);
+        broadPhaseLayers.MapObjectToBroadPhaseLayer(ObstacleLayer, 2);
+        using var pairFilter = J.ObjectLayerPairFilterTable.Create(3);
         pairFilter.EnableCollision(StaticLayer, MovingLayer);
         pairFilter.EnableCollision(MovingLayer, MovingLayer);
-        using var broadPhaseFilter = J.ObjectVsBroadPhaseLayerFilterTable.Create(broadPhaseLayers, 2, pairFilter, 2);
+        pairFilter.EnableCollision(ObstacleLayer, MovingLayer); // obstacles hit bodies, never the ground or each other
+        using var broadPhaseFilter = J.ObjectVsBroadPhaseLayerFilterTable.Create(broadPhaseLayers, 3, pairFilter, 3);
         using var system = J.PhysicsSystem.Create();
-        system.Init(64, 0, 1024, 1024, broadPhaseLayers, broadPhaseFilter, pairFilter);
+        system.Init(128, 0, 2048, 2048, broadPhaseLayers, broadPhaseFilter, pairFilter);
         var bodies = system.GetBodyInterface();
         var keep = new List<IDisposable>();
         var ids = new List<uint>();
@@ -113,6 +135,42 @@ public static class RagdollBake
                 groundSettings.SetFriction(0.9f);
                 ids.Add(bodies.CreateAndAddBody(groundSettings, J.Activation.DontActivate));
             }
+
+            // Obstacles near the fall: kinematic bodies (static for buildings) made of their boxes.
+            var hipsStart = p0[bodyBone[0]];
+            var moving = new List<(uint Id, RagdollObstacle Obstacle)>();
+            var holdUntil = 0f;
+            foreach (var obstacle in obstacles ?? [])
+            {
+                var until = obstacle.Static ? 0f : MathF.Min(obstacle.MovesUntil, MaxSecondsMoving);
+                var near = false;
+                for (var age = 0f; age <= MathF.Max(until, 0f) + 0.01f && !near; age += 0.25f)
+                    near = Vector3.Distance(obstacle.Pose(age).Translation, hipsStart) < ObstacleReach;
+                if (!near || obstacle.Boxes.Count == 0)
+                    continue;
+                var shape = J.StaticCompoundShapeSettings.Create();
+                keep.Add(shape);
+                foreach (var box in obstacle.Boxes)
+                {
+                    var radius = MathF.Min(0.02f, 0.5f * MathF.Min(box.Half.X, MathF.Min(box.Half.Y, box.Half.Z)));
+                    var b = J.BoxShapeSettings.Create(V(box.Half), radius, null!);
+                    keep.Add(b);
+                    shape.AddShape(V(box.Centre), Q(box.Rotation), b);
+                }
+                Matrix4x4.Decompose(obstacle.Pose(0f), out _, out var rotation0, out var position0);
+                using var obstacleSettings = J.BodyCreationSettings.Create(shape, V(position0), Q(Quaternion.Normalize(rotation0)),
+                    obstacle.Static ? J.MotionType.Static : J.MotionType.Kinematic, ObstacleLayer);
+                obstacleSettings.SetFriction(0.8f);
+                obstacleSettings.SetRestitution(0f);
+                var id = bodies.CreateAndAddBody(obstacleSettings, obstacle.Static ? J.Activation.DontActivate : J.Activation.Activate);
+                ids.Add(id);
+                if (!obstacle.Static)
+                {
+                    moving.Add((id, obstacle));
+                    holdUntil = MathF.Max(holdUntil, until);
+                }
+            }
+            var firstBody = ids.Count;
 
             // Which body pairs may touch: never jointed neighbours, nor pairs already overlapping in the start pose
             // (arms tucked against the chest around the rifle), nor the rifle and its owner.
@@ -230,14 +288,20 @@ public static class RagdollBake
             }
 
             // Step and record. Stop once everything has gone to sleep (Jolt's rest test) and hold that frame.
-            var maxFrames = (int)(MaxSeconds * Rate) + 1;
+            var maxFrames = (int)(MathF.Max(MaxSeconds, MathF.Min(holdUntil + 3f, MaxSecondsMoving)) * Rate) + 1;
             var rotations = new List<Quaternion>(maxFrames * count);
             var positions = new List<Vector3>(maxFrames * count);
-            var bodyIds = ids.Skip(1).ToArray();
+            var bodyIds = ids.Skip(firstBody).ToArray();
             for (var frame = 0; frame < maxFrames; frame++)
             {
                 if (frame > 0)
                 {
+                    // Moving obstacles head for where they are at the end of this step.
+                    foreach (var (id, obstacle) in moving)
+                    {
+                        Matrix4x4.Decompose(obstacle.Pose(frame / Rate), out _, out var r, out var p);
+                        bodies.MoveKinematic(id, V(p), Q(Quaternion.Normalize(r)), 1f / Rate);
+                    }
                     var error = system.Update(1f / Rate, 1, temp, jobs);
                     if (error != default)
                         throw new InvalidOperationException($"Jolt reported {error} while baking a ragdoll fall.");
@@ -248,7 +312,7 @@ public static class RagdollBake
                     positions.Add(new Vector3(position.X, position.Y, position.Z));
                     rotations.Add(Quaternion.Normalize(new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W)));
                 }
-                if (frame > Rate && bodyIds.All(id => !bodies.IsActive(id)))
+                if (frame > Rate && frame / Rate > holdUntil && bodyIds.All(id => !bodies.IsActive(id)))
                     break;
             }
             // Frame 0 is exactly the start pose (Jolt stores rotations as given, but keep the pose bit-exact).

@@ -256,6 +256,22 @@ public static class TankDrive
         };
     }
 
+    /// <summary>Scene time after which the vehicle no longer moves at all (drives ended, suspension settled, turret
+    /// still, last round's rock gone).</summary>
+    public static float StillAfter(TankScript script)
+    {
+        var plan = PlanFor(script);
+        var end = float.NegativeInfinity;
+        foreach (var leg in plan.Legs)
+            if (float.IsFinite(leg.Move.Start))
+                end = MathF.Max(end, leg.Move.Start + leg.Duration + 3f);
+        foreach (var aim in script.Aims ?? [])
+            end = MathF.Max(end, aim.Start + 6f);
+        foreach (var shot in script.Shots ?? [])
+            end = MathF.Max(end, shot + 3f);
+        return end;
+    }
+
     /// <summary>Recoil travel <paramref name="age"/> seconds after a round: back fast, forward again more slowly.</summary>
     public static float RecoilAt(float age) =>
         age < 0f ? 0f : age < 0.025f ? RecoilTravel * age / 0.025f : RecoilTravel * MathF.Exp(-(age - 0.025f) / 0.09f);

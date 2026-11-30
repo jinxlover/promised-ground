@@ -315,3 +315,42 @@ public sealed class VehicleRig
     /// <summary>The muzzle in the world for a state.</summary>
     public Vector3 MuzzleWorld(TankState state) => Vector3.Transform(Spec.Muzzle, JointWorld(state, Spec.Gun));
 }
+
+/// <summary>
+/// A vehicle as ragdoll obstacles (task 5): one kinematic body per node that has collision boxes (hull, turret, gun,
+/// ramp, hatches), each following its node over the vehicle's script. <see cref="Obstacles"/> makes a fresh set (each
+/// with its own cache of the last pose asked for, so one fall's bake evaluates the vehicle once per step), safe to
+/// call from several baking threads at once. Times are scene seconds; poses are world matrices.
+/// </summary>
+public sealed class VehicleObstacleSource(VehicleRig rig, TankScript script, Func<float, float, float> height)
+{
+    public VehicleRig Rig { get; } = rig;
+    public TankScript Script { get; } = script;
+    public Func<float, float, float> Height { get; } = height;
+    /// <summary>Scene time after which the vehicle no longer moves.</summary>
+    public float StillAfter { get; } = TankDrive.StillAfter(script);
+
+    public IReadOnlyList<Anim.RagdollObstacle> Obstacles()
+    {
+        var joints = new Matrix4x4[Rig.JointCount];
+        var cachedTime = float.NaN;
+        var chassis = Matrix4x4.Identity;
+        Matrix4x4 World(int joint, float time)
+        {
+            if (time != cachedTime)
+            {
+                var state = TankDrive.At(Script, time, height);
+                Rig.Pose(state, joints);
+                chassis = state.Chassis;
+                cachedTime = time;
+            }
+            return joints[joint] * chassis;
+        }
+        return Rig.Spec.Collision.GroupBy(b => b.Node).Select(g =>
+        {
+            var joint = Rig.JointIndex(g.Key);
+            var boxes = g.Select(b => new Anim.ObstacleBox(b.Centre, b.Half, b.Rotation)).ToList();
+            return new Anim.RagdollObstacle($"{Rig.Source.Name}.{g.Key}", boxes, t => World(joint, t), MovesUntil: StillAfter);
+        }).ToList();
+    }
+}
