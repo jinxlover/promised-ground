@@ -406,3 +406,8 @@ including stomring the beach and capturing the beach for now."
   truck cook-off proof and the D-Day showcase). Still make and check them along the way and keep them under
   E:\WinterLine-data\review\. The project is still not done until the user accepts the cook-off clip.
 - Report progress in words. Ask only when blocked or when a decision is truly the user's.
+
+## Change from the user, 2026-11-30: 1944 USA and Germany
+See the design's "What done means" section. **Order (agent):** Task 8a sound; then replace the present-day forces with
+the 1944 US and German soldiers, weapons and vehicles that stage 2 needs; then Task 8b (the truck is now a 1944
+supply truck hit by a period anti-tank rocket), the D-Day showcase, Task 9, Task 10, stage 3, stage 4.

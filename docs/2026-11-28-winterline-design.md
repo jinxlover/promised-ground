@@ -424,3 +424,19 @@ move, sprint, secure area, waypoints; fire modes; stance choice; fire teams boun
 mid-move then resume; no straggler without a reason; chosen cover hides more than the alternatives; blocked path;
 force sprint obeys), measured over many runs, and side-by-side judgement by the user. Comparisons with either game
 are only claimed for behaviour actually tested here.
+
+## What "done" means, and the factions (user, 2026-11-30)
+"Done is considered done with full scale axis forces vs full scale allied forces, start with 1 faction each USA and
+Germany (best because those assets will be used in d day scene) stay period accurate game will feature multiple
+periods, wars, factions when fully finished but for now we zoom in."
+- **Done:** a full-scale Axis force against a full-scale Allied force, starting with **Germany** and the **USA**,
+  period accurate. With D-Day this means 1944. The cook-off clip is still required as well.
+- **Later (not now):** more periods, wars and factions. So factions, units, weapons, vehicles, uniforms and sounds
+  are data that can be added, not hard-coded.
+- **The agent's reading (change if wrong):** "full scale" is each side's whole fighting force for that period
+  (infantry and support weapons, mortars and artillery, anti-tank, tanks, half-tracks, trucks, and the air or naval
+  support the battles used), listed in `docs/ww2-roster-1944.md` with what is built first. The present-day soldiers,
+  weapons and vehicles are placeholders to be replaced. The winter battlefield can stay as a winter 1944 map.
+  Effects, ground, ragdoll, vehicle and sound systems carry over.
+- Own models based on the real equipment with small details changed; no swastikas, SS runes or other hate symbols,
+  even for accuracy (military crosses and unit-neutral markings only).
