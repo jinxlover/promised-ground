@@ -140,11 +140,13 @@ in its `_comment`: `ready_frame` / `pocket` / `ready_dir` (throw: low ready held
 between take-off and landing), `locks: geometry` / `flat_feet` / `lock_at` / `feet_keep_height` (feet planted from
 the source geometry) and the `crawl_*` keys (rifle dragged on the ground beside the left shoulder, `crawl_anchor`).
 `body_clear` (on for every clip) lifts / tilts the head and moves the left elbow until face and forearm stay out of
-the receiver and stock; the right pistol-grip point sits 3 cm lower (`GRIP_R`) so the right wrist clears the stock.
-prone_crawl and dive also use new Kimodo attempts (prompts.json, `_task2b`).
+the receiver and stock; prone_crawl and dive also use new Kimodo attempts (prompts.json, `_task2b`).
 
-Rifle-in-body check (export_clips.py `RifleContact`): rifle faces crossing body faces (BVH triangle overlap, the
-rifle inset 8 mm so a touch is not a crossing) plus rifle vertices buried in the body. Exempt: the hands (and
-wrists, 8 cm) that hold the rifle on that frame, and the stock against the shoulder pocket / cheek. A free hand is
-never exempt. `export_clips.py ... gatetest` proves it: a clean pose passes, the rifle through a forearm, a thigh, a
-hip pouch and the pack edge each fail.
+Rifle-in-body check (export_clips.py `RifleContact`): every pair of crossing faces (BVH triangle overlap) is
+measured by penetration depth (body corners inside the rifle, rifle corners behind the body face, each capped by the
+distance to the other's nearest surface); deeper than 4 mm fails. Allowed only: the hands (and wrists, 8 cm) that
+hold the rifle on that frame; a shouldered butt in the pocket (right hand holding, within 16 cm of the right
+shoulder joint, up to 4.5 cm) and the cheek on the stock while aiming (up to 3 cm), both bounded by close crops
+where that contact stays hidden. `export_clips.py ... gatetest`: the clean pose passes; the rifle through a forearm,
+a thigh, a hip pouch, the pack edge, a free hand, a free arm under the stock, the butt into belly or thigh, a pouch
+corner 2 cm into one receiver face and the barrel 6 mm into a forearm or thigh each fail.
