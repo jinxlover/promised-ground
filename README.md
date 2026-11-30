@@ -58,6 +58,9 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
 
 - `dotnet test WinterLine.sln` runs the tests (no graphics card needed).
 - `WinterLine.exe --capture out.png [--view wide|medium|extreme|...] [--time S]` renders one still offscreen.
+  `--realtime S` writes out_0000.png... as a player sees it (real-time TAA, scene time moving, still camera);
+  `--view soldiers` frames the animated squad; `--animated off` leaves the squad out (the stage 1 scene);
+  `--velocity off` makes TAA ignore motion vectors (stage 1 TAA, for comparison).
 - `WinterLine.exe --smoke-test` runs the window code in a hidden window with scripted input, resizes and a minimise,
   and exits 0 when everything worked. It never shows a window.
 - `WinterLine.exe --bench` prints frame times (300 frames per run).
@@ -71,7 +74,8 @@ Models, textures and explosions are all made by scripts (no downloaded game asse
 
 ## What is a stand-in (not the real thing yet)
 
-- The soldiers and the tank do not move: they are posed statues.
+- Most soldiers and the tank do not move: they are posed statues. Six animated soldiers (lower left of the wide view)
+  play the stage 2 clips in place or along short straight lanes; real paths and the scripted squad come later.
 - No missile or tracer trails (the white streaks in the reference pictures).
 - No battle, no AI, no orders, no sound, no menus.
 - The explosions are baked loops placed by hand; craters are dug before the blasts go off.

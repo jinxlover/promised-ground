@@ -5,11 +5,12 @@
 layout(push_constant) uniform MeshPush
 {
     mat4 viewProj;
-    vec4 material; // x alpha cutoff (0 = opaque), y flags (1 = snow layer, 2 = double sided, 4 = snow material), z roughness factor, w metallic factor
+    vec4 material; // x alpha cutoff (0 = opaque), y flags (1 = snow layer, 2 = double sided, 4 = snow material, 8 = skinned), z roughness factor, w metallic factor
     vec4 tint;     // rgb base colour factor, a unused
 } pc;
 
-#ifdef STAGE_VERTEX
+// Skinned vertex shaders (skinned_common.glsl) declare their own inputs and read instances from a buffer.
+#if defined(STAGE_VERTEX) && !defined(MESH_SKINNED)
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
 layout(location = 2) in vec4 inTangent;

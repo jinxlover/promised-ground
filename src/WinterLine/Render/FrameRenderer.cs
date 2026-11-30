@@ -32,8 +32,23 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 }
 
 /// <summary>What later passes (volumes, particles) get when they draw into the HDR scene.</summary>
+/// <param name="ViewProjNoJitter">This frame's view-projection without the TAA jitter (velocity).</param>
+/// <param name="PrevViewProj">Last frame's unjittered view-projection (this frame's after a cut), as TAA reprojects with.</param>
 public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
-    int ScreenHeight = 1080);
+    int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920);
+
+/// <summary>
+/// Something that moves (the skinned soldiers): a shadow caster whose <see cref="IDepthCaster.ShadowVersion"/> changes
+/// while it animates (ShadowPass draws it over the kept still cascades), and which draws its camera prepass depth in
+/// <see cref="DrawVelocityPrepass"/> instead of <see cref="IDepthCaster.DrawDepth"/>, writing the velocity target too
+/// (colour attachment SceneTargets.VelocityFormat, depth SceneTargets.DepthFormat with writes).
+/// </summary>
+public interface IMovingPass : IDepthCaster
+{
+    /// <summary>Anything to draw this frame.</summary>
+    bool HasContent { get; }
+    void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame);
+}
 
 /// <summary>
 /// An opaque pass drawn after the terrain inside the scene scope (depth attached read-only: test, no writes; set 0 =
@@ -73,7 +88,8 @@ public interface IParticleEffect
 }
 
 /// <summary>
-/// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass -> SSAO -> terrain ->
+/// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass (still casters, then moving ones
+/// with the velocity target) -> SSAO -> terrain ->
 /// <see cref="Opaque"/> meshes -> <see cref="Volumes"/> (compute, composited into the HDR colour) -> <see cref="Particles"/>
 /// (a reopened scene scope) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
 /// </summary>
@@ -98,6 +114,8 @@ public sealed class FrameRenderer : IDisposable
     public List<IDepthCaster> Casters { get; } = [];
     /// <summary>Opaque passes after the terrain, in order (meshes). They draw their own depth through <see cref="Casters"/>.</summary>
     public List<IOpaquePass> Opaque { get; } = [];
+    /// <summary>Moving things (also in <see cref="Casters"/> for shadows): their prepass writes depth and velocity.</summary>
+    public List<IMovingPass> Moving { get; } = [];
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
@@ -106,6 +124,8 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
     public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
     public CascadeSet? LastCascades { get; private set; }
+    /// <summary>Whether the last frame kept the still casters' shadow cascades (moving casters drawn on top).</summary>
+    public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
 
     public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality)
@@ -215,7 +235,7 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width);
         Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 
@@ -236,7 +256,12 @@ public sealed class FrameRenderer : IDisposable
 
             Scene.BeginDepthPrepass(commands);
             foreach (var caster in Casters)
-                caster.DrawDepth(commands, jittered, DepthPassKind.Prepass);
+                if (caster is not IMovingPass)
+                    caster.DrawDepth(commands, jittered, DepthPassKind.Prepass);
+            // Moving things last, with the velocity target (cleared to "nothing moved" even when there are none).
+            Scene.BeginVelocityPrepass(commands, _post.NextSlot);
+            foreach (var moving in Moving)
+                moving.DrawVelocityPrepass(commands, info);
             Scene.EndDepthPrepass(commands);
             Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");

@@ -12,10 +12,13 @@ const string Usage =
     "       WinterLine --smoke-test                               (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
     "       WinterLine --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
     "                  [--pan METRES [--seconds S] [--fps N] [--pan-yaw DEG] [--pan-zoom FACTOR]]  (pan: out_0000.png... while the camera moves)\n" +
+    "                  [--realtime SECONDS [--fps N]]           (out_0000.png... as a player sees it: real-time TAA, time moving, camera still)\n" +
     "                  [--optimisations on|off]                 (off: shadow cache and ground culling off, to compare pixels)\n" +
     "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
+    "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
+    "                  [--velocity on|off]                      (off: TAA ignores motion vectors, as in stage 1; to compare)\n" +
     "       any mode + --validate (or WINTERLINE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
@@ -64,6 +67,8 @@ catch (AssetException e)
     Console.Error.WriteLine(e.Message);
     if (e.Message.Contains(".wlvol", StringComparison.OrdinalIgnoreCase))
         Console.Error.WriteLine("The explosion volumes are rebuilt with: python tools/blender/build_volumes.py (see README.md).");
+    if (e.Message.Contains(".wlanim", StringComparison.OrdinalIgnoreCase) || e.Message.Contains("soldier_skinned", StringComparison.OrdinalIgnoreCase))
+        Console.Error.WriteLine("The soldier clips and the skinned soldier are rebuilt with tools/blender/export_clips.py (README.md, \"Soldier clips\").");
     return 2;
 }
 catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
@@ -100,7 +105,7 @@ namespace WinterLine
         public static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
-            var assets = LookTestAssets.Load(capture.Blasts);
+            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated);
             camera.Ground = assets.Terrain.Height;
             var aspect = capture.Width / (float)capture.Height;
 
@@ -118,6 +123,7 @@ namespace WinterLine
                 // Explosion inspection views judge the effect itself, so depth of field is off there.
                 if (OrbitCamera.IsVolumeInspection(capture.View))
                     post = post with { DofPixels = 0f };
+                post = post with { TaaVelocity = capture.Velocity };
                 var volumeTime = capture.TimeSeconds; // the time of the last frame drawn (for the summary line)
                 // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
                 renderer.ResetHistory();
@@ -133,7 +139,7 @@ namespace WinterLine
                 }
                 var frameMs = sums.Values.Sum();
 
-                if (capture.PanMetres > 0f)
+                if (capture.PanMetres > 0f || capture.Realtime)
                 {
                     // A pan as a player would see it: TAA running at its real-time blend, the camera moving right at a
                     // steady speed. Frames are numbered from 0000 next to the given path.
@@ -151,12 +157,14 @@ namespace WinterLine
                         camera.Focus = start + right * (capture.PanMetres * f / frames);
                         camera.YawDeg = startYaw + capture.PanYawDeg * f / frames;
                         camera.ViewWidthMetres = startWidth * MathF.Pow(capture.PanZoom, f / (float)frames);
-                        world.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post);
+                        // Last frame's time for the soldiers' velocity: the frame before (the settling frames hold still).
+                        world.Render(camera, capture.TimeSeconds + f / (float)capture.Fps, FrameRenderer.TaaJitterPhases + f, post,
+                            previousTime: capture.TimeSeconds + Math.Max(f - 1, 0) / (float)capture.Fps);
                         PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), capture.Width, capture.Height,
                             renderer.Output.ReadRgba8());
                     }
                     Console.WriteLine(FormattableString.Invariant(
-                        $"Pan: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
+                        $"{(capture.Realtime ? "Real time" : "Pan")}: {frames} frames, {capture.PanMetres} m to the right over {capture.Seconds} s ({capture.PanMetres / frames * capture.Width / camera.ViewWidthMetres:F3} px per frame at the focus)"));
                     camera.Focus = start;
                     camera.YawDeg = startYaw;
                     camera.ViewWidthMetres = startWidth;
@@ -195,6 +203,8 @@ namespace WinterLine
                     ? FormattableString.Invariant($"Particles: {particles.LastDebris} debris from {particles.Blasts.Count} blasts + {ParticlePass.MaxSnow} snow flakes; buffers {particles.Bytes / 1048576.0:F1} MB")
                     : "Particles: off");
                 Console.WriteLine(FormattableString.Invariant(
+                    $"Animated soldiers: {world.Skinned.InstanceCount} ({world.Skinned.LastTriangles} triangles drawn); still shadow cascades {(renderer.LastStaticShadowKept ? "kept" : "redrawn")} on the last frame"));
+                Console.WriteLine(FormattableString.Invariant(
                     $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {world.Meshes.InstanceCount} instances, {world.Meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));
             }
             finally
@@ -209,8 +219,8 @@ namespace WinterLine
                 return 1;
             }
 
-            Console.WriteLine(capture.PanMetres > 0f
-                ? $"Wrote the pan frames next to {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})"
+            Console.WriteLine(capture.PanMetres > 0f || capture.Realtime
+                ? $"Wrote the frames next to {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})"
                 : $"Wrote {Path.GetFullPath(capture.OutPath)} ({capture.Width}x{capture.Height})");
             return 0;
         }
@@ -237,7 +247,7 @@ namespace WinterLine
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
-        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true);
+        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, bool Velocity = true);
 
     public enum LiveMode { Window, SmokeTest, Bench }
 
@@ -289,6 +299,13 @@ namespace WinterLine
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
+                    case "--velocity": options = options with { Velocity = value switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        _ => throw new ArgumentException($"--velocity must be on or off, not '{value}'."),
+                    } }; break;
+                    case "--realtime": options = options with { Realtime = true, Seconds = Positive(flag, value) }; break;
                     case "--pan-yaw": options = options with { PanYawDeg = Seconds(flag, value) }; break;
                     case "--pan-zoom": options = options with { PanZoom = Positive(flag, value) }; break;
                     case "--optimisations": options = options with { Optimisations = value switch
@@ -298,6 +315,12 @@ namespace WinterLine
                         _ => throw new ArgumentException($"--optimisations must be on or off, not '{value}'."),
                     } }; break;
                     case "--blasts": options = options with { Blasts = WholePositive(flag, value, 16) }; break;
+                    case "--animated": options = options with { Animated = value switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        _ => throw new ArgumentException($"--animated must be on or off, not '{value}'."),
+                    } }; break;
                     case "--particles": options = options with { Particles = value switch
                     {
                         "on" => true,
@@ -310,8 +333,10 @@ namespace WinterLine
 
             if ((options.PanYawDeg != 0f || options.PanZoom != 1f) && options.PanMetres <= 0f)
                 throw new ArgumentException("--pan-yaw and --pan-zoom need --pan.");
-            if (options.ClipSeconds > 0f && options.PanMetres > 0f)
-                throw new ArgumentException("--clip and --pan cannot be used together.");
+            if (options.ClipSeconds > 0f && (options.PanMetres > 0f || options.Realtime))
+                throw new ArgumentException("--clip cannot be used with --pan or --realtime.");
+            if (options.Realtime && options.PanMetres > 0f)
+                throw new ArgumentException("--realtime is a still camera; for a moving one use --pan.");
             return outPath is null
                 ? throw new ArgumentException("These options only work with --capture <out.png>.")
                 : options with { OutPath = outPath };

@@ -1,7 +1,4 @@
-using System.Buffers.Binary;
 using System.Numerics;
-using System.Text;
-using System.Text.Json.Nodes;
 using WinterLine.Anim;
 using WinterLine.Assets;
 
@@ -16,36 +13,9 @@ public class ShippedClipTests
 
     static string ClipPath(string name) => Path.Combine(AssetFolder.Find(), "anim", name + ".wlanim");
 
-    /// <summary>The skin of soldier_skinned.glb read straight from the file (joint names, parents, inverse binds).</summary>
-    internal static Skeleton SkinnedSkeleton(string file = "soldier_skinned.glb")
-    {
-        var bytes = File.ReadAllBytes(Path.Combine(AssetFolder.Find(), "models", file));
-        var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12));
-        var json = JsonNode.Parse(Encoding.UTF8.GetString(bytes, 20, jsonLength))!;
-        var binStart = 20 + jsonLength + 8;
-        var nodes = json["nodes"]!.AsArray();
-        var skin = json["skins"]![0]!;
-        var joints = skin["joints"]!.AsArray().Select(j => (int)j!).ToArray();
-        var parentOf = new Dictionary<int, int>();
-        for (var i = 0; i < nodes.Count; i++)
-            foreach (var c in nodes[i]!["children"]?.AsArray() ?? [])
-                parentOf[(int)c!] = i;
-        var names = joints.Select(j => (string)nodes[j]!["name"]!).ToArray();
-        var parents = joints.Select(j => parentOf.TryGetValue(j, out var p) ? Array.IndexOf(joints, p) : -1).ToArray();
-        var acc = json["accessors"]![(int)skin["inverseBindMatrices"]!]!;
-        var view = json["bufferViews"]![(int)acc["bufferView"]!]!;
-        var at = binStart + ((int?)view["byteOffset"] ?? 0) + ((int?)acc["byteOffset"] ?? 0);
-        var ibm = new Matrix4x4[joints.Length];
-        for (var k = 0; k < joints.Length; k++)
-        {
-            // glTF stores column-major; read in order it fills System.Numerics' row-vector layout (translation in M41..M43).
-            var f = new float[16];
-            for (var e = 0; e < 16; e++)
-                f[e] = BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(at + (k * 16 + e) * 4));
-            ibm[k] = new Matrix4x4(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15]);
-        }
-        return new Skeleton(names, parents, ibm);
-    }
+    /// <summary>The skin of soldier_skinned.glb as GlbLoader reads it (joint names, parents, inverse binds).</summary>
+    internal static Skeleton SkinnedSkeleton(string file = "soldier_skinned.glb") =>
+        GlbLoader.Load(Path.Combine(AssetFolder.Find(), "models", file)).Skeleton!;
 
     [Fact]
     public void Every_clip_loads_and_matches_the_skinned_soldier()

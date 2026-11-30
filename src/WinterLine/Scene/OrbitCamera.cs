@@ -149,6 +149,11 @@ public sealed class OrbitCamera
         "treeline" => new OrbitCamera { Focus = new Vector3(22f, 0f, 2f), YawDeg = 0f, PitchDeg = MinPitch, ViewWidthMetres = MinViewWidth },
         // Inspection view (closer than a player can zoom) for judging the soldiers and the tank up close.
         "soldier" => new OrbitCamera { MinWidth = 4f, Focus = new Vector3(-16.6f, 0f, -18.5f), YawDeg = 0f, PitchDeg = 42f, ViewWidthMetres = 6.6f },
+        // The animated squad (stage 2 task 3) up close: the run lane crosses the frame.
+        "soldiers" => new OrbitCamera
+        {
+            MinWidth = 4f, Focus = new Vector3(AnimatedSquad.Centre.X, 0f, AnimatedSquad.Centre.Y), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 16f,
+        },
         // Explosion checks (Review focus 2): a close-up of the hero blast, the camera inside its cloud, looking along a
         // side face of its box (edge-on), and steeply from above.
         "blast" => new OrbitCamera { Focus = Hero(3.5f), YawDeg = 0f, PitchDeg = 38f, ViewWidthMetres = 24f },
@@ -165,7 +170,7 @@ public sealed class OrbitCamera
         },
         "above" => new OrbitCamera { Focus = Hero(2f), YawDeg = 30f, PitchDeg = MaxPitch, ViewWidthMetres = 26f },
         _ => throw new ArgumentException(
-            $"Unknown view '{view}'. Use wide, medium, extreme, treeline, soldier, blast, near, inside, edge or above.", nameof(view)),
+            $"Unknown view '{view}'. Use wide, medium, extreme, treeline, soldier, soldiers, blast, near, inside, edge or above.", nameof(view)),
     };
 
     /// <summary>The explosion check views (captures turn depth of field off there).</summary>

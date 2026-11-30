@@ -15,6 +15,8 @@ public sealed record PostSettings
     /// <summary>Drop the history (first frame, or after a cut).</summary>
     public bool TaaReset { get; init; }
     public float TaaClipGamma { get; init; } = 1.25f;
+    /// <summary>Reproject moving things by the velocity target (off: by depth and camera only, as in stage 1; for comparisons).</summary>
+    public bool TaaVelocity { get; init; } = true;
     /// <summary>Focus distance in metres along the view axis (the orbit camera's focus).</summary>
     public float FocusDistance { get; init; } = 100f;
     /// <summary>Blur in output pixels per unit of relative depth from the focus; 0 = depth of field off.</summary>
@@ -61,6 +63,9 @@ public sealed unsafe class PostPass : IDisposable
 
     public int BloomMips { get; }
 
+    /// <summary>The velocity target (SceneTargets.Velocity index) the next <see cref="Record"/> reads as this frame's.</summary>
+    public int NextSlot => _current ^ 1;
+
     public PostPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
         _gpu = gpu;
@@ -88,6 +93,8 @@ public sealed unsafe class PostPass : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
             new Binding(VkDescriptorType.CombinedImageSampler), // volume depth
+            new Binding(VkDescriptorType.CombinedImageSampler), // velocity, this frame
+            new Binding(VkDescriptorType.CombinedImageSampler), // velocity, last frame
         ], 2);
         // Depth of field: set i reads history[i] and the combined depth.
         _dofSets = new DescriptorSets(gpu,
@@ -111,6 +118,9 @@ public sealed unsafe class PostPass : IDisposable
             _taaSets.WriteSampled(i, 2, _history[1 - i].View, _linear, general);
             _taaSets.WriteStorage(i, 3, _history[i].View);
             _taaSets.WriteSampled(i, 4, scene.VolumeDepth.View, _nearest, general);
+            // Set i runs on frames whose velocity went into target i (see NextSlot); the other holds last frame's.
+            _taaSets.WriteSampled(i, 5, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
+            _taaSets.WriteSampled(i, 6, scene.Velocity[1 - i].View, _nearest, SceneTargets.VelocityReadLayout);
             _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
             _dofSets.WriteSampled(i, 1, _dofDepth.View, _nearest, general);
             _dofSets.WriteStorage(i, 2, _dof.View);
@@ -194,7 +204,8 @@ public sealed unsafe class PostPass : IDisposable
         commands.BindPipeline(VkPipelineBindPoint.Compute, _taa);
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _computeLayout, 0, [_frame.Set, _taaSets[cur]], []);
         commands.PushConstants(_computeLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-            new Push1 { Params = new Vector4(settings.TaaReset ? 1f : settings.TaaBlend, settings.TaaReset ? 1f : 0f, settings.TaaClipGamma, 0f) });
+            new Push1 { Params = new Vector4(settings.TaaReset ? 1f : settings.TaaBlend, settings.TaaReset ? 1f : 0f, settings.TaaClipGamma,
+                settings.TaaVelocity ? 0f : 1f) });
         commands.Dispatch(gx, gy, 1);
         Sync.ComputeToRead(commands);
 

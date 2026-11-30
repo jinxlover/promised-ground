@@ -28,8 +28,17 @@ public struct MeshVertex
 public sealed record ModelMaterial(string Name, Vector4 BaseColor, float Roughness, float Metallic, bool AlphaTested,
     float AlphaCutoff, bool DoubleSided);
 
-/// <summary>Triangles of one material.</summary>
-public sealed record ModelPart(int Material, MeshVertex[] Vertices, uint[] Indices);
+/// <summary>Per-vertex skin data (JOINTS_0 / WEIGHTS_0): four joints (indices into <see cref="Model.Skeleton"/>) and
+/// their weights, normalised to sum to 1 (24 bytes; SkinnedMeshPass reads it as a second vertex stream).</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct SkinVertex
+{
+    public ushort Joint0, Joint1, Joint2, Joint3;
+    public Vector4 Weights;
+}
+
+/// <summary>Triangles of one material. <paramref name="Skin"/> (one entry per vertex) when the mesh is skinned.</summary>
+public sealed record ModelPart(int Material, MeshVertex[] Vertices, uint[] Indices, SkinVertex[]? Skin = null);
 
 /// <summary>One level of detail (node LOD0, LOD1, ...).</summary>
 public sealed record ModelLod(string Name, IReadOnlyList<ModelPart> Parts)
@@ -49,6 +58,8 @@ public sealed class Model
     /// <summary>Radius of a sphere round the model's origin holding every level.</summary>
     public float Radius { get; init; }
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
+    /// <summary>The skin's joints when the model is skinned (every part then has <see cref="ModelPart.Skin"/>).</summary>
+    public WinterLine.Anim.Skeleton? Skeleton { get; init; }
 
     /// <summary>A model made in code (trench dressing, wires): one level, bounds computed from the parts. Parts
     /// with no vertices or no triangles are dropped (a model with no parts left draws nothing).</summary>
@@ -75,8 +86,11 @@ public sealed class Model
 /// <summary>
 /// Reads binary glTF (.glb) files written by tools/blender (common.export_glb). Levels of detail are the nodes
 /// named LOD0, LOD1, ... (with their children); a file without such nodes is one level made of every mesh in
-/// the scene. Node transforms are applied. Every problem (missing, truncated, malformed, no normals) throws an
-/// <see cref="AssetException"/> naming the file.
+/// the scene. Node transforms are applied, except to skinned meshes (glTF: their vertices are already in model
+/// space). A skinned file (tools/blender/export_clips.py) gives <see cref="Model.Skeleton"/> from its one skin
+/// (joint order, parents, inverse binds) and <see cref="ModelPart.Skin"/> from JOINTS_0 / WEIGHTS_0, weights
+/// normalised. Every problem (missing, truncated, malformed, no normals, a joint index outside the skin, weights
+/// that cannot be normalised) throws an <see cref="AssetException"/> naming the file.
 /// </summary>
 public static class GlbLoader
 {
@@ -159,6 +173,17 @@ public static class GlbLoader
         foreach (var root in roots)
             Walk(root, Matrix4x4.Identity, 0);
 
+        // One skin per model (the soldier's): the skeleton every skinned primitive's joint indices refer to.
+        var skinIndex = -1;
+        foreach (var (node, _) in all)
+            if (nodes[node].Skin is { } s && nodes[node].Mesh is not null)
+            {
+                if (skinIndex >= 0 && s != skinIndex)
+                    throw new AssetException(path, $"meshes use two different skins ({skinIndex} and {s})");
+                skinIndex = s;
+            }
+        var skeleton = skinIndex >= 0 ? ReadSkin(gltf, bin, path, skinIndex) : null;
+
         var lods = new List<ModelLod>();
         if (lodNodes.Count > 0)
         {
@@ -182,6 +207,8 @@ public static class GlbLoader
 
         if (lods.Any(l => l.Parts.Count == 0))
             throw new AssetException(path, $"{lods.First(l => l.Parts.Count == 0).Name} has no triangles");
+        if (skeleton is not null && lods.Any(l => l.Parts.Any(p => p.Skin is null)))
+            throw new AssetException(path, "it mixes skinned and unskinned meshes");
         if (defaultMaterial >= 0)
             materials.Add(new ModelMaterial("default", Vector4.One, 1f, 0f, false, 0.5f, false));
 
@@ -195,7 +222,10 @@ public static class GlbLoader
             radius = MathF.Max(radius, v.Position.Length());
         }
 
-        return new Model { Path = path, Materials = materials, Lods = lods, BoundsMin = min, BoundsMax = max, Radius = radius };
+        return new Model
+        {
+            Path = path, Materials = materials, Lods = lods, BoundsMin = min, BoundsMax = max, Radius = radius, Skeleton = skeleton,
+        };
 
         void CollectMeshes(int node, Matrix4x4 world, List<ModelPart> parts, int depth)
         {
@@ -215,8 +245,6 @@ public static class GlbLoader
         {
             if (meshIndex < 0 || meshIndex >= meshes.Length)
                 throw new AssetException(path, $"mesh {meshIndex} is out of range");
-            Matrix4x4.Invert(world, out var inverse);
-            var normalMatrix = Matrix4x4.Transpose(inverse);
             foreach (var primitive in meshes[meshIndex].Primitives ?? [])
             {
                 if (primitive.Mode != Brutal.GltfApi.MeshPrimitive.ModeEnum.Triangles)
@@ -237,6 +265,24 @@ public static class GlbLoader
                     (colours is not null && colours.Length != count * 4) || (tangents is not null && tangents.Length != count * 4))
                     throw new AssetException(path, $"mesh {meshIndex} has attributes of different lengths");
 
+                // Skinned: joints and weights per vertex; the node transform does not apply (glTF skinning rule).
+                SkinVertex[]? skin = null;
+                var hasJoints = attributes.TryGetValue("JOINTS_0", out var jointsAccessor);
+                var hasWeights = attributes.TryGetValue("WEIGHTS_0", out var weightsAccessor);
+                if (hasJoints != hasWeights)
+                    throw new AssetException(path, $"mesh {meshIndex} has JOINTS_0 without WEIGHTS_0 or the other way round");
+                if (attributes.ContainsKey("JOINTS_1") || attributes.ContainsKey("WEIGHTS_1"))
+                    throw new AssetException(path, $"mesh {meshIndex} has more than four joints per vertex (JOINTS_1), which is not supported");
+                if (hasJoints)
+                {
+                    if (skeleton is null)
+                        throw new AssetException(path, $"mesh {meshIndex} has joints and weights but its node has no skin");
+                    skin = ReadSkinVertices(gltf, bin, path, meshIndex, jointsAccessor, weightsAccessor, count, skeleton.Names.Length);
+                }
+                var transform = skin is null ? world : Matrix4x4.Identity;
+                Matrix4x4.Invert(transform, out var inverse);
+                var normalMatrix = Matrix4x4.Transpose(inverse);
+
                 var indices = primitive.Indices is { } indexAccessor
                     ? ReadIndices(gltf, bin, path, indexAccessor)
                     : Enumerable.Range(0, count).Select(i => (uint)i).ToArray();
@@ -248,7 +294,7 @@ public static class GlbLoader
                 var vertices = new MeshVertex[count];
                 for (var i = 0; i < count; i++)
                 {
-                    var p = Vector3.Transform(new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]), world);
+                    var p = Vector3.Transform(new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]), transform);
                     var n = Vector3.TransformNormal(new Vector3(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]), normalMatrix);
                     if (!(n.LengthSquared() > 1e-12f) || !float.IsFinite(p.X + p.Y + p.Z))
                         throw new AssetException(path, $"mesh {meshIndex} has a vertex with no normal or a non-finite position");
@@ -261,7 +307,7 @@ public static class GlbLoader
                     };
                     if (tangents is not null)
                     {
-                        var t = Vector3.TransformNormal(new Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2]), world);
+                        var t = Vector3.TransformNormal(new Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2]), transform);
                         vertices[i].Tangent = new Vector4(t.LengthSquared() > 1e-12f ? Vector3.Normalize(t) : Vector3.UnitX,
                             tangents[i * 4 + 3] < 0f ? -1f : 1f);
                     }
@@ -279,12 +325,13 @@ public static class GlbLoader
                 }
                 else
                     throw new AssetException(path, $"mesh {meshIndex} uses material {primitive.Material}, which does not exist");
-                yield return new ModelPart(material, vertices, indices);
+                yield return new ModelPart(material, vertices, indices, skin);
             }
         }
     }
 
-    /// <summary>Joins parts that share a material, so each level draws once per material.</summary>
+    /// <summary>Joins parts that share a material, so each level draws once per material (skin data stays with
+    /// its vertices; a merged part is skinned only if all its sources are).</summary>
     private static List<ModelPart> Merge(List<ModelPart> parts) =>
         parts.GroupBy(p => p.Material).Select(g =>
         {
@@ -292,14 +339,125 @@ public static class GlbLoader
                 return g.First();
             var vertices = new List<MeshVertex>();
             var indices = new List<uint>();
+            var skinned = g.All(p => p.Skin is not null);
+            var skin = new List<SkinVertex>();
             foreach (var part in g)
             {
                 var start = (uint)vertices.Count;
                 vertices.AddRange(part.Vertices);
                 indices.AddRange(part.Indices.Select(i => i + start));
+                if (skinned)
+                    skin.AddRange(part.Skin!);
             }
-            return new ModelPart(g.Key, vertices.ToArray(), indices.ToArray());
+            return new ModelPart(g.Key, vertices.ToArray(), indices.ToArray(), skinned ? skin.ToArray() : null);
         }).ToList();
+
+    /// <summary>
+    /// The skin's joints in skin order: names, parents (index of the parent joint, -1 for a joint whose parent is not
+    /// in the skin; parents must come first, as Pose.ModelMatrices needs) and inverse bind matrices (identity when
+    /// the file has none). glTF stores matrices column-major; read in file order they fill System.Numerics'
+    /// row-vector layout directly.
+    /// </summary>
+    private static WinterLine.Anim.Skeleton ReadSkin(Brutal.GltfApi.Gltf gltf, byte[] bin, string path, int skinIndex)
+    {
+        var skins = gltf.Skins ?? [];
+        if (skinIndex < 0 || skinIndex >= skins.Length)
+            throw new AssetException(path, $"skin {skinIndex} is out of range");
+        var nodes = gltf.Nodes ?? [];
+        var joints = skins[skinIndex].Joints ?? [];
+        if (joints.Length == 0 || joints.Length > ushort.MaxValue)
+            throw new AssetException(path, $"skin {skinIndex} has {joints.Length} joints");
+        if (joints.Any(j => j < 0 || j >= nodes.Length) || joints.Distinct().Count() != joints.Length)
+            throw new AssetException(path, $"skin {skinIndex} names a joint node that is out of range or twice");
+
+        var parentOf = new Dictionary<int, int>();
+        for (var i = 0; i < nodes.Length; i++)
+            foreach (var c in nodes[i].Children ?? [])
+                parentOf[c] = i;
+        var names = new string[joints.Length];
+        var parents = new int[joints.Length];
+        for (var k = 0; k < joints.Length; k++)
+        {
+            names[k] = nodes[joints[k]].Name ?? $"joint{k}";
+            parents[k] = parentOf.TryGetValue(joints[k], out var p) ? Array.IndexOf(joints, p) : -1;
+            if (parents[k] >= k)
+                throw new AssetException(path, $"joint {names[k]} comes before its parent in the skin (parents must come first)");
+        }
+
+        var inverseBind = new Matrix4x4[joints.Length];
+        if (skins[skinIndex].InverseBindMatrices is { } accessor)
+        {
+            var f = ReadFloats(gltf, bin, path, accessor, 16);
+            if (f.Length != joints.Length * 16)
+                throw new AssetException(path, $"skin {skinIndex} has {f.Length / 16} inverse bind matrices for {joints.Length} joints");
+            for (var k = 0; k < joints.Length; k++)
+            {
+                var o = k * 16;
+                var m = new Matrix4x4(f[o], f[o + 1], f[o + 2], f[o + 3], f[o + 4], f[o + 5], f[o + 6], f[o + 7],
+                    f[o + 8], f[o + 9], f[o + 10], f[o + 11], f[o + 12], f[o + 13], f[o + 14], f[o + 15]);
+                var det = m.GetDeterminant();
+                if (!float.IsFinite(det) || MathF.Abs(det) < 1e-12f)
+                    throw new AssetException(path, $"joint {names[k]} has an inverse bind matrix that cannot be inverted");
+                inverseBind[k] = m;
+            }
+        }
+        else
+            Array.Fill(inverseBind, Matrix4x4.Identity);
+        return new WinterLine.Anim.Skeleton(names, parents, inverseBind);
+    }
+
+    /// <summary>JOINTS_0 (unsigned byte or short) and WEIGHTS_0 (float, or normalised unsigned byte or short), four
+    /// per vertex. Every joint index must be inside the skin (even with weight 0); weights must be finite, not
+    /// negative and not all zero, and are normalised to sum to 1.</summary>
+    private static SkinVertex[] ReadSkinVertices(Brutal.GltfApi.Gltf gltf, byte[] bin, string path, int meshIndex,
+        int jointsIndex, int weightsIndex, int count, int jointCount)
+    {
+        var jointData = AccessorBytes(gltf, bin, path, jointsIndex, out var ja, out var jointStride, out _);
+        if (ComponentCount(ja) != 4 || ja.Count != count)
+            throw new AssetException(path, $"mesh {meshIndex}: JOINTS_0 must hold four joints for each of its {count} vertices");
+        var weightData = AccessorBytes(gltf, bin, path, weightsIndex, out var wa, out var weightStride, out _);
+        if (ComponentCount(wa) != 4 || wa.Count != count)
+            throw new AssetException(path, $"mesh {meshIndex}: WEIGHTS_0 must hold four weights for each of its {count} vertices");
+
+        var result = new SkinVertex[count];
+        Span<int> j = stackalloc int[4];
+        Span<float> w = stackalloc float[4];
+        for (var i = 0; i < count; i++)
+        {
+            var jat = jointData[(i * jointStride)..];
+            var wat = weightData[(i * weightStride)..];
+            for (var c = 0; c < 4; c++)
+            {
+                j[c] = ja.ComponentType switch
+                {
+                    Brutal.GltfApi.Accessor.ComponentTypeEnum.UnsignedByte => jat[c],
+                    Brutal.GltfApi.Accessor.ComponentTypeEnum.UnsignedShort => BitConverter.ToUInt16(jat[(c * 2)..]),
+                    _ => throw new AssetException(path, $"mesh {meshIndex}: JOINTS_0 must be unsigned bytes or shorts"),
+                };
+                w[c] = wa.ComponentType switch
+                {
+                    Brutal.GltfApi.Accessor.ComponentTypeEnum.Float => BitConverter.ToSingle(wat[(c * 4)..]),
+                    Brutal.GltfApi.Accessor.ComponentTypeEnum.UnsignedByte => wat[c] / 255f,
+                    Brutal.GltfApi.Accessor.ComponentTypeEnum.UnsignedShort => BitConverter.ToUInt16(wat[(c * 2)..]) / 65535f,
+                    _ => throw new AssetException(path, $"mesh {meshIndex}: WEIGHTS_0 must be floats or normalised unsigned bytes or shorts"),
+                };
+                if (j[c] >= jointCount)
+                    throw new AssetException(path, $"mesh {meshIndex}: vertex {i} uses joint {j[c]}, but the skin has {jointCount} joints");
+                if (!float.IsFinite(w[c]) || w[c] < 0f)
+                    throw new AssetException(path, $"mesh {meshIndex}: vertex {i} has a negative or non-finite weight ({w[c]})");
+            }
+            var sum = w[0] + w[1] + w[2] + w[3];
+            if (!(sum > 1e-6f))
+                throw new AssetException(path, $"mesh {meshIndex}: vertex {i} has no weight on any joint");
+            result[i] = new SkinVertex
+            {
+                Joint0 = (ushort)j[0], Joint1 = (ushort)j[1], Joint2 = (ushort)j[2], Joint3 = (ushort)j[3],
+                Weights = new Vector4(w[0], w[1], w[2], w[3]) / sum,
+            };
+        }
+        return result;
+    }
+
 
     private static (string Json, byte[] Bin) SplitChunks(string path, byte[] bytes)
     {
@@ -453,6 +611,7 @@ public static class GlbLoader
         Brutal.GltfApi.Accessor.TypeEnum.Vec2 => 2,
         Brutal.GltfApi.Accessor.TypeEnum.Vec3 => 3,
         Brutal.GltfApi.Accessor.TypeEnum.Vec4 => 4,
+        Brutal.GltfApi.Accessor.TypeEnum.Mat4 => 16,
         _ => 0,
     };
 

@@ -53,6 +53,77 @@ public sealed unsafe class SceneTargets : IDisposable
         DepthView = CreateView(Depth, DepthFormat, DepthRange);
         VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32G32B32A32SFloat,
             VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        for (var i = 0; i < 2; i++)
+            Velocity[i] = new GpuImage(gpu, width, height, VelocityFormat,
+                VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        // Both start as "nothing moved" in their read layout, so the first frame's TAA can read last frame's target.
+        gpu.SubmitAndWait(commands =>
+        {
+            var clear = new VkClearColorValue { Float32 = new float4(Render.Velocity.None, 0f, 0f, 0f) };
+            foreach (var v in Velocity)
+            {
+                v.Transition(commands, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
+                    VkAccessFlags.None, VkAccessFlags.TransferWriteBit, discard: true);
+                commands.ClearColorImage(v.Image, VkImageLayout.TransferDstOptimal, &clear, [v.FullRange]);
+                v.Transition(commands, VelocityReadLayout, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit,
+                    VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
+            }
+        });
+    }
+
+    /// <summary>Screen-space velocity of moving surfaces (Render/Velocity.cs), two targets used in turn: this frame's
+    /// and last frame's (TAA reads both). Written in the depth prepass, then in <see cref="VelocityReadLayout"/>.</summary>
+    public GpuImage[] Velocity { get; } = new GpuImage[2];
+    public const VkFormat VelocityFormat = VkFormat.R16G16SFloat;
+    public const VkImageLayout VelocityReadLayout = VkImageLayout.ShaderReadOnlyOptimal;
+    private int _velocitySlot = -1;
+
+    /// <summary>
+    /// After the still casters' prepass (<see cref="BeginDepthPrepass"/>): closes it and opens a scope with the same
+    /// depth (loaded) plus velocity target <paramref name="slot"/> cleared to <see cref="Render.Velocity.None"/>, for the
+    /// moving casters. <see cref="EndDepthPrepass"/> closes it.
+    /// </summary>
+    public void BeginVelocityPrepass(CommandBuffer commands, int slot)
+    {
+        commands.EndRendering();
+        // The still casters' depth writes come before the moving casters' tests and writes.
+        Barrier(commands, Depth, DepthRange,
+            VkImageLayout.DepthStencilAttachmentOptimal, VkImageLayout.DepthStencilAttachmentOptimal,
+            VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit,
+            VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit,
+            VkAccessFlags.DepthStencilAttachmentWriteBit,
+            VkAccessFlags.DepthStencilAttachmentReadBit | VkAccessFlags.DepthStencilAttachmentWriteBit);
+        var velocity = Velocity[slot];
+        // Last read by TAA two frames ago (compute); its contents are replaced.
+        velocity.Transition(commands, VkImageLayout.ColorAttachmentOptimal, VkPipelineStageFlags.ComputeShaderBit,
+            VkPipelineStageFlags.ColorAttachmentOutputBit, VkAccessFlags.None,
+            VkAccessFlags.ColorAttachmentWriteBit | VkAccessFlags.ColorAttachmentReadBit, discard: true);
+        _velocitySlot = slot;
+
+        var colorAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = velocity.View,
+            ImageLayout = VkImageLayout.ColorAttachmentOptimal,
+            LoadOp = VkAttachmentLoadOp.Clear,
+            StoreOp = VkAttachmentStoreOp.Store,
+            ClearValue = new VkClearColorValue { Float32 = new float4(Render.Velocity.None, 0f, 0f, 0f) },
+        };
+        var depthAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = DepthView,
+            ImageLayout = VkImageLayout.DepthStencilAttachmentOptimal,
+            LoadOp = VkAttachmentLoadOp.Load,
+            StoreOp = VkAttachmentStoreOp.Store,
+        };
+        commands.BeginRendering(new VkRenderingInfo
+        {
+            RenderArea = new VkRect2D(Extent),
+            LayerCount = 1,
+            ColorAttachmentCount = 1,
+            ColorAttachments = &colorAttachment,
+            DepthAttachment = &depthAttachment,
+        });
+        SetViewport(commands);
     }
 
     /// <summary>
@@ -121,6 +192,12 @@ public sealed unsafe class SceneTargets : IDisposable
             | VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit,
             VkAccessFlags.DepthStencilAttachmentWriteBit,
             VkAccessFlags.ShaderReadBit | VkAccessFlags.DepthStencilAttachmentReadBit);
+        if (_velocitySlot >= 0)
+        {
+            Velocity[_velocitySlot].Transition(commands, VelocityReadLayout, VkPipelineStageFlags.ColorAttachmentOutputBit,
+                VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
+            _velocitySlot = -1;
+        }
     }
 
     /// <summary>
@@ -280,6 +357,8 @@ public sealed unsafe class SceneTargets : IDisposable
     public void Dispose()
     {
         VolumeDepth?.Dispose();
+        foreach (var v in Velocity)
+            v?.Dispose();
         _gpu.Device.DestroyImageView(ColorView, null);
         _gpu.Device.DestroyImageView(DepthView, null);
         _gpu.Allocator.DestroyImage(Color, _colorAllocation);

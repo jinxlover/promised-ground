@@ -263,19 +263,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 var parts = new List<GpuPart>();
                 foreach (var part in lod.Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))
                 {
-                    var material = model.Materials[part.Material];
-                    var library = Array.IndexOf(MaterialLibrary, LibraryName(material.Name));
-                    if (library < 0)
-                        throw new AssetException(model.Path,
-                            $"material '{material.Name}' is not in the material library ({string.Join(", ", MaterialLibrary)})");
-                    var flags = (SnowLayer.Contains(LibraryName(material.Name)) ? 1f : 0f) + (material.DoubleSided ? 2f : 0f) +
-                        (LibraryName(material.Name) == "snow" ? 4f : 0f);
-                    var push = new Push
-                    {
-                        Material = new Vector4(material.AlphaTested ? material.AlphaCutoff : 0f, flags, material.Roughness, material.Metallic),
-                        Tint = material.BaseColor,
-                    };
-                    parts.Add(new GpuPart(indices.Count, part.Indices.Length, vertices.Count, library, push, material.DoubleSided));
+                    var (library, push, doubleSided) = MaterialFor(model, part.Material);
+                    parts.Add(new GpuPart(indices.Count, part.Indices.Length, vertices.Count, library, push, doubleSided));
                     vertices.AddRange(part.Vertices);
                     indices.AddRange(part.Indices);
                 }
@@ -308,6 +297,32 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             Centre = centre,
             Radius = Vector3.Distance(centre, model.BoundsMax),
         };
+    }
+
+    /// <summary>The material descriptor sets (one per <see cref="MaterialLibrary"/> entry: albedo, normal, ARM, snow maps,
+    /// earth), shared with <see cref="SkinnedMeshPass"/> so the textures are loaded once.</summary>
+    public DescriptorSets MaterialSets => _materials!;
+
+    /// <summary>
+    /// A model material's library entry and push constants (alpha cutoff, flags, roughness, metallic, tint), and whether
+    /// it is double sided. Throws <see cref="AssetException"/> for a material outside the library. Skinned meshes add
+    /// flag 8 (patterns from the bind pose) themselves.
+    /// </summary>
+    public static (int Library, Push Push, bool DoubleSided) MaterialFor(Model model, int materialIndex)
+    {
+        var material = model.Materials[materialIndex];
+        var library = Array.IndexOf(MaterialLibrary, LibraryName(material.Name));
+        if (library < 0)
+            throw new AssetException(model.Path,
+                $"material '{material.Name}' is not in the material library ({string.Join(", ", MaterialLibrary)})");
+        var flags = (SnowLayer.Contains(LibraryName(material.Name)) ? 1f : 0f) + (material.DoubleSided ? 2f : 0f) +
+            (LibraryName(material.Name) == "snow" ? 4f : 0f);
+        var push = new Push
+        {
+            Material = new Vector4(material.AlphaTested ? material.AlphaCutoff : 0f, flags, material.Roughness, material.Metallic),
+            Tint = material.BaseColor,
+        };
+        return (library, push, material.DoubleSided);
     }
 
     public void Prepare(in FrameInfo frame)

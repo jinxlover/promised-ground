@@ -4,6 +4,11 @@
 // Catmull-Rom filter at the position the closest depth in the 3x3 neighbourhood came from last frame, then clipped
 // toward the neighbourhood's colour box (variance clipping in YCoCg) so moving things do not ghost. Colours are
 // weighted by 1/(1+luma) while blending so single bright pixels (sparkle) do not flicker.
+// Moving things (the skinned soldiers) write a velocity target: where the closest surface in the neighbourhood has a
+// velocity, the history is fetched where that surface was last frame instead (the camera reprojection would leave a
+// trail). History that does not fit is dropped: a still pixel where something moving was last frame (it has just been
+// uncovered) and a moving pixel where nothing moving was near last frame. Everything else (terrain, scenery, volumes,
+// particles) is reprojected exactly as before.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -14,10 +19,15 @@ layout(set = 1, binding = 2) uniform sampler2D history;
 layout(set = 1, binding = 3, rgba16f) uniform writeonly image2D outColour;
 // Depth of the explosion volumes (0 = none): reprojection follows the smoke where it hides the ground.
 layout(set = 1, binding = 4) uniform sampler2D volumeDepth;
+// Velocity target of this frame and of last frame (Render/Velocity.cs): previous minus current position in pixels,
+// x = VELOCITY_NONE where nothing moving covers the pixel.
+layout(set = 1, binding = 5) uniform sampler2D velocityNow;
+layout(set = 1, binding = 6) uniform sampler2D velocityBefore;
+#define VELOCITY_NONE 30000.0
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x blend weight of the new frame, y 1 = no history (reset), z clip gamma
+    vec4 params; // x blend weight of the new frame, y 1 = no history (reset), z clip gamma, w 1 = ignore velocity (stage 1 TAA)
 } pc;
 
 vec3 toYCoCg(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -87,28 +97,71 @@ void main()
     vec3 result = current;
     if (pc.params.y < 0.5)
     {
-        // Where that surface was last frame (homogeneous, so points at infinity work too).
-        vec2 cuv = (vec2(closestPx) + 0.5) * frame.screen.zw;
-        vec4 world = frame.invViewProjNoJitter * vec4(cuv * 2.0 - 1.0, closest, 1.0);
-        vec4 prev = frame.prevViewProj * world;
-        vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5 + (uv - cuv);
-
-        if (all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0))))
+        ivec2 screenMax = ivec2(frame.screen.xy) - 1;
+        ivec2 closestAt = clamp(closestPx, ivec2(0), screenMax);
+        vec2 velocity = texelFetch(velocityNow, closestAt, 0).xy;
+        bool closestIsVolume = texelFetch(volumeDepth, closestAt, 0).r > texelFetch(sceneDepth, closestAt, 0).r;
+        // Smoke in front keeps its own (depth) reprojection, as before.
+        bool ignoreVelocity = pc.params.w > 0.5;
+        bool moving = !ignoreVelocity && !closestIsVolume && velocity.x < VELOCITY_NONE;
+        if (!moving)
         {
-            vec3 mean = m1 / 9.0;
-            vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
-            vec3 boxMin = mean - pc.params.z * sigma;
-            vec3 boxMax = mean + pc.params.z * sigma;
-            vec3 h = toYCoCg(weigh(sampleHistory(prevUv)));
-            // Clip toward the box centre (keeps hue better than clamping each channel).
-            vec3 centre = 0.5 * (boxMax + boxMin);
-            vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
-            vec3 offset = h - centre;
-            vec3 unit = abs(offset / extent);
-            float maxUnit = max(unit.x, max(unit.y, unit.z));
-            if (maxUnit > 1.0)
-                h = centre + offset / maxUnit;
-            result = mix(h, current, pc.params.x);
+            // Still surface: the stage 1 reprojection, kept to the letter (the same picture where nothing moves).
+            // Where that surface was last frame (homogeneous, so points at infinity work too).
+            vec2 cuv = (vec2(closestPx) + 0.5) * frame.screen.zw;
+            vec4 world = frame.invViewProjNoJitter * vec4(cuv * 2.0 - 1.0, closest, 1.0);
+            vec4 prev = frame.prevViewProj * world;
+            vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5 + (uv - cuv);
+            // History that a moving thing covered last frame does not belong here (it has just been uncovered).
+            bool fits = ignoreVelocity
+                || texelFetch(velocityBefore, clamp(ivec2(prevUv * frame.screen.xy), ivec2(0), screenMax), 0).x >= VELOCITY_NONE;
+
+            if (fits && all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0))))
+            {
+                vec3 mean = m1 / 9.0;
+                vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
+                vec3 boxMin = mean - pc.params.z * sigma;
+                vec3 boxMax = mean + pc.params.z * sigma;
+                vec3 h = toYCoCg(weigh(sampleHistory(prevUv)));
+                // Clip toward the box centre (keeps hue better than clamping each channel).
+                vec3 centre = 0.5 * (boxMax + boxMin);
+                vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
+                vec3 offset = h - centre;
+                vec3 unit = abs(offset / extent);
+                float maxUnit = max(unit.x, max(unit.y, unit.z));
+                if (maxUnit > 1.0)
+                    h = centre + offset / maxUnit;
+                result = mix(h, current, pc.params.x);
+            }
+        }
+        else
+        {
+            // Moving surface: fetch where it was last frame. That spot must have held something moving (at or next to
+            // it: edge pixels take the motion of the soldier beside them), else the history belongs to the background.
+            vec2 prevUv = uv + velocity * frame.screen.zw;
+            ivec2 prevPx = clamp(ivec2(prevUv * frame.screen.xy), ivec2(0), screenMax);
+            bool fits = false;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+                fits = fits || texelFetch(velocityBefore, clamp(prevPx + ivec2(x, y), ivec2(0), screenMax), 0).x < VELOCITY_NONE;
+            if (fits && all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0))))
+            {
+                // It changes shading as it turns: a tighter colour box keeps its history from smearing.
+                float gamma = min(pc.params.z, 1.0);
+                vec3 mean = m1 / 9.0;
+                vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
+                vec3 boxMin = mean - gamma * sigma;
+                vec3 boxMax = mean + gamma * sigma;
+                vec3 h = toYCoCg(weigh(sampleHistory(prevUv)));
+                vec3 centre = 0.5 * (boxMax + boxMin);
+                vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
+                vec3 offset = h - centre;
+                vec3 unit = abs(offset / extent);
+                float maxUnit = max(unit.x, max(unit.y, unit.z));
+                if (maxUnit > 1.0)
+                    h = centre + offset / maxUnit;
+                result = mix(h, current, pc.params.x);
+            }
         }
     }
 

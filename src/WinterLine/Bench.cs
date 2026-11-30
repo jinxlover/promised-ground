@@ -61,7 +61,7 @@ public static class Bench
                     if (run.PanViewsPerSecond > 0f)
                         camera.Focus += camera.Right * (camera.ViewWidthMetres * run.PanViewsPerSecond / 60f) * (f < options.Frames / 2 ? 1f : -1f);
                     watch.Restart();
-                    world.Render(camera, run.StartTime + f / 60f, 20 + f, post);
+                    world.Render(camera, run.StartTime + f / 60f, 20 + f, post, previousTime: run.StartTime + Math.Max(f - 1, 0) / 60f);
                     wallMs[f] = watch.Elapsed.TotalMilliseconds;
                     foreach (var (name, ms) in world.Renderer.LastTimings)
                     {
