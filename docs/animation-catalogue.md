@@ -5,6 +5,16 @@ peeking behind window, around doorway, breach, high ready, low ready, etc, think
 A planning document. Nothing here is built unless marked **have**. Grouping, methods and order are the agent's
 proposals. Medic carries, stretchers and the ambulance are already saved for stage 3 (see the design document).
 
+## The user's quality rule (2026-11-29)
+"No hand editing expected to come, so do it yourself make sure the challenges are overcome no shortcomings are to
+be accepted."
+- **The agent does all animation editing** (scripted or keyframed in Blender). The user is never asked to edit.
+- A known visible fault means the clip is **not done**. It is not shipped as a "listed weakness".
+- If one method fails, change method (different generation prompts and constraints, scripted keyframes, IK, physics
+  blend, pose-matched pairs, rig or kit changes) and keep going.
+- If something still cannot be made right, report it as **not finished**, with video, what was tried and what could
+  solve it. Never quietly lower a check or call it done. The user decides what happens next.
+
 ## How to keep this affordable: layers, not one clip per combination
 Stance x situation x direction x weapon would be thousands of clips. Instead a soldier's pose is built from:
 1. **Base body clip** (stance and movement): stand, crouch, kneel, prone, and their moves.
@@ -15,8 +25,8 @@ Stance x situation x direction x weapon would be thousands of clips. Instead a s
 6. **Physics:** ragdoll for the limp and dead.
 7. **Matched pairs** only where two bodies must line up.
 
-Method key: **G** generate with Kimodo and retarget; **L** layer or procedural code; **H** hand edit or keyframe in
-Blender is likely; **R** ragdoll; **P** matched pair.
+Method key: **G** generate with Kimodo and retarget; **L** layer or procedural code; **H** the agent has to edit or
+keyframe it in Blender; **R** ragdoll; **P** matched pair.
 Needs key: **C** cover reading from geometry; **W** windows, doors, buildings (not in the current slice);
 **N** a weapon or prop that does not exist yet.
 
@@ -168,4 +178,4 @@ All of this beyond stage 2's current list belongs in stage 3 or later unless the
 Preview from the game camera and from the side; rifle never through the body or the cover it uses; feet and hands
 planted where they should be; transitions in and out checked, not only the clip; both corner sides checked; seen
 in the game on snow before it counts. Kimodo is expected to be weak at precise hand work, two-person contact and
-poses that touch scenery: plan hand edits there.
+poses that touch scenery: budget the agent's own editing there.

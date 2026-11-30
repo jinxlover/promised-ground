@@ -219,3 +219,15 @@ Falls are simulated once at load with a fixed time step and played back, so any 
 
 Still animated, not ragdoll (stage 3): badly hurt soldiers who keep acting (crawl, limp, bandage), being dragged or
 carried, getting back up.
+
+## Change from the user, 2026-11-29: no accepted shortcomings
+"No hand editing expected to come, so do it yourself make sure the challenges are overcome no shortcomings are to
+be accepted". The agent does all editing; a visible fault means not done (see `docs/animation-catalogue.md`,
+"The user's quality rule"). Applies to the rest of the project, not only animation.
+
+### Task 2b: Fix every weak soldier clip (after Task 3, so they are judged in game; before Task 4)
+Fix, with before/after videos in game: `throw_grenade` (rifle through hip pouches, odd rifle angles while thrown);
+`prone_crawl` (rifle under the chest or hidden, frog-like legs, foot hover); `dive` (no airborne phase, boots up to
+about 13 cm off on stance frames); `crouch_walk` (hunched); `kneel_fire` (mild recoil, high muzzle);
+`from_prone` and `kneel_fire` rifle-penetration exceptions. Remove each `clips.json` exception by fixing the motion
+or by showing the measure is wrong for that case. The user likes the other motion: do not change what has no fault.
