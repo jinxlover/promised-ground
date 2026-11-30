@@ -1,18 +1,26 @@
-"""The look test's tracked fighting vehicle (task 6): an invented design, built here from primitives.
+"""The look test's main battle tank, built here from primitives.
 
 Run: blender -b --factory-startup --python tools/blender/build_tank.py [-- --preview [--gpu]]
 Writes assets/models/tank.glb and E:\\WinterLine-data\\blender\\tank.blend (previews in ...\\previews\\tank_*.png).
 
-A low infantry fighting vehicle: long shallow glacis, flat deck, sloped sponsons over the tracks, side skirts that
-leave the lower road wheels showing, a small faceted turret with an autocannon, smoke launchers, cupola, stowage
-basket, rear doors, engine grilles, tools, tow cable, jerry cans, spare track links, small invented faction marks
-(a cream wedge and bars, no real insignia). Six dual road wheels a side, front sprocket, rear idler, three return
-rollers, individually modelled track links with grousers and guide horns.
+Based on a real counterpart for logical sense (user rule 2026-11-30: real counterparts, minute details changed): a
+Soviet-pattern 125 mm main battle tank of the T-72 family (public figures only: about 6.9 m hull, 9.5-9.7 m with the
+gun forward, 2.2 m to the turret roof, 0.49 m ground clearance, 0.58 m tracks; six large road wheels and three return
+rollers a side, idler at the front, drive sprocket at the rear; three crew: driver centre front, gunner left of the
+gun, commander right under a cupola with a 12.7 mm machine gun; coaxial 7.62 mm machine gun right of the main gun;
+low rounded cast turret in the middle of the hull; engine at the rear under a grilled deck, exhaust out of the left
+side above the track; smoke grenade launchers on the turret front; fender stowage; rubber side skirts over the upper
+running gear). Nothing copied: no one's models, drawings, textures or game assets; dimensions and layout only.
+Our own (deliberately different): track centres 2.6 m apart (the game's rut lines) so it is a little narrower;
+a faceted turret outline; a shallower glacis; four smoke tubes a side; fender boxes, turret-rear bin and canvas, deck
+panels, lights and periscopes of our own shapes; no rear fuel drums, unditching log or searchlight; the snorkel on the
+turret rear; our faction's cream wedge marks and red-orange recognition diamond (no real names or insignia).
 
-Model space: Blender Z up, front = +X, origin on the ground under the hull centre (the exporter turns Z up into the
-game's Y up; +X stays +X). Track centres 2.6 m apart (matching Terrain's rut lines), 0.48 m wide.
-Nodes: LOD0 -> Hull, TrackL (left = +Y in Blender = -Z in game), TrackR, Turret (pivot on the turret ring) -> Gun
-(pivot on the trunnions). Turret and Gun carry only a translation, so later tasks can traverse / elevate them.
+Model space: Blender Z up, front = +X, left = +Y, origin on the ground under the hull centre (the exporter turns Z up
+into the game's Y up; +X stays +X).
+Nodes: LOD0 -> Hull -> Turret (pivot on the turret ring) -> Gun (pivot on the trunnions); LOD0 -> Wheel_L1..11 /
+Wheel_R1..11 (road wheels 1..6 rear to front, sprocket 7 at the rear, idler 8 at the front, return rollers 9-11);
+LOD0 -> TrackL / TrackR (empties) -> Link_L0..n / Link_R0..n. Turret and Gun carry only a translation.
 Vertex colour: r snow allowance, g dirt, b baked cavity (common.py conventions).
 """
 import math
@@ -28,23 +36,28 @@ sys.path.insert(0, os.path.dirname(__file__))
 import common  # noqa: E402
 from common import MeshBuilder, box  # noqa: E402
 
-GAUGE = 2.6           # track centre to centre
-TRACK_W = 0.48
-LINK_PITCH = 0.155
+GAUGE = 2.6           # track centre to centre (the terrain's rut lines; the real tank is about 2.8)
+TRACK_W = 0.58
+LINK_PITCH = 0.15
 LINK_T = 0.035        # shoe thickness
-WHEEL_R = 0.36
-WHEEL_X = [-1.95 + 0.78 * i for i in range(6)]
+WHEEL_R = 0.375       # 750 mm road wheels
+WHEEL_HW = 0.15       # one disc's width
+WHEEL_GAP = 0.09      # between the two discs (guide horns run in it)
+WHEEL_X = [-2.06 + 0.824 * i for i in range(6)]
 WHEEL_Z = WHEEL_R + LINK_T
-SPROCKET = (2.72, 0.74, 0.31)   # x, z, radius (front, raised)
-IDLER = (-2.78, 0.6, 0.3)
-ROLLERS = [(-1.2, 0.93, 0.09), (0.0, 0.95, 0.09), (1.2, 0.94, 0.09)]
-DECK_Z = 1.80
-TURRET_PIVOT = Vector((0.45, 0.0, DECK_Z))
-GUN_PIVOT_LOCAL = Vector((0.98, 0.0, 0.34))
+SPROCKET = (-3.02, 0.66, 0.32)  # x, z, radius (rear, raised: the drive)
+IDLER = (3.0, 0.58, 0.29)       # front
+ROLLERS = [(-1.25, 0.97, 0.1), (0.0, 0.99, 0.1), (1.25, 0.98, 0.1)]
+DECK_Z = 1.50
+FENDER_Z = 1.10
+TURRET_PIVOT = Vector((0.15, 0.0, DECK_Z))
+GUN_PIVOT_LOCAL = Vector((0.95, 0.0, 0.36))
+MUZZLE_X = 5.0       # gun frame
+COAX = Vector((0.62, -0.34, -0.03))   # coaxial MG muzzle, gun frame (right of the main gun)
 
 # Faction A (the attackers in the look test): dark green paint with olive drab canvas; linear tints (the paint
 # texture is a bright neutral, so these factors are close to the final colour divided by ~0.6).
-PAINT = (0.105, 0.14, 0.06, 1.0)   # task 5: a clearer green that still reads at the wide view
+PAINT = (0.105, 0.14, 0.06, 1.0)
 DARK_METAL = (0.30, 0.30, 0.30, 1.0)
 RUBBER = (0.07, 0.07, 0.07, 1.0)
 CANVAS = (0.20, 0.19, 0.12, 1.0)
@@ -67,13 +80,12 @@ def mats():
 
 def colour_hull(co, n):
     """Snow settles on tops (full allowance up high), dirt rises from the ground, thick on the lower hull."""
-    # A vehicle that has been driving: little snow stays on it (patches on flat tops, almost none on the warm
-    # engine deck at the rear).
-    snow = 0.1 if co.z > 1.1 else 0.05
-    if co.x < -1.5 and co.z > 1.7:
+    # A vehicle that has been driving: little snow stays on it (patches on flat tops, none on the warm engine deck).
+    snow = 0.1 if co.z > 1.05 else 0.05
+    if co.x < -1.0 and co.z > 1.42 and co.z < 1.75:
         snow = 0.0
-    dirt = max(0.0, min(1.0, (1.25 - co.z) / 0.9)) * 0.85
-    if n.z > 0.7 and co.z > 1.1:
+    dirt = max(0.0, min(1.0, (1.2 - co.z) / 0.9)) * 0.85
+    if n.z > 0.7 and co.z > 1.05:
         dirt *= 0.3
     return (snow, dirt, 1.0, 1.0)
 
@@ -207,21 +219,35 @@ def place(x, y, z, yaw=0.0, pitch=0.0, roll=0.0):
 
 # ---------------------------------------------------------------------------------------------- hull
 
+GLACIS_X0, GLACIS_X1, NOSE_Z = 1.55, 3.40, 0.98
+
+
+def glacis(x):
+    """Height of the upper glacis at x (deck edge at GLACIS_X0 down to the nose at GLACIS_X1)."""
+    return DECK_Z + (x - GLACIS_X0) * (NOSE_Z - DECK_Z) / (GLACIS_X1 - GLACIS_X0)
+
+
+GLACIS_SLOPE = math.atan2(DECK_Z - NOSE_Z, GLACIS_X1 - GLACIS_X0)
+
+
 def hull_sections():
-    """Cross-sections along x: (x, bottom z, fender z, sponson-side top z, deck z, lower half width, fender half
-    width, deck half width). Front: lower nose plate then a long shallow upper glacis to the deck."""
+    """Cross-sections along x: (x, bottom z, fender z, upper side top z, deck z, lower half width, upper half
+    width, deck half width). The upper hull reaches out over the inner half of each track; the fender shelves
+    (separate plates, build_hull) carry on over the outer half. The upper glacis runs long and shallow from the deck
+    to a short lower nose plate."""
     rows = [
-        (-3.18, 0.70, 1.12, 1.34, 1.66, 0.98, 1.50, 1.36),
-        (-3.08, 0.52, 1.12, 1.40, 1.76, 1.00, 1.56, 1.40),
-        (-2.95, 0.48, 1.13, 1.42, DECK_Z, 1.02, 1.58, 1.42),
-        (1.05, 0.48, 1.15, 1.42, DECK_Z, 1.02, 1.58, 1.42),
-        (2.35, 0.50, 1.16, 1.42, 1.50, 1.02, 1.58, 1.42),
-        (3.05, 0.62, 1.16, 1.24, 1.26, 1.02, 1.58, 1.46),
-        (3.32, 0.98, 1.10, 1.12, 1.14, 0.98, 1.50, 1.44),
+        (-3.36, 0.66, 1.08, 1.30, 1.40, 0.96, 1.34, 1.24),
+        (-3.28, 0.50, 1.08, 1.36, DECK_Z, 0.98, 1.36, 1.28),
+        (GLACIS_X0, 0.49, FENDER_Z, 1.40, DECK_Z, 0.98, 1.36, 1.28),
+        (2.45, 0.49, 1.07, 1.20, glacis(2.45), 0.98, 1.36, 1.28),
+        (2.95, 0.52, 1.02, 1.06, glacis(2.95), 0.98, 1.36, 1.28),
+        (3.25, 0.68, 0.97, 0.99, glacis(3.25), 0.96, 1.34, 1.26),
+        (GLACIS_X1, 0.88, 0.95, 0.96, NOSE_Z - 0.0, 0.94, 1.32, 1.24),
     ]
     out = []
     for x, zb, zf, zs, zt, wl, wf, wd in rows:
-        zs = min(zs, zt - 0.02)
+        zs = min(zs, zt - 0.015)
+        zf = min(zf, zs - 0.01)
         sec = [(-wl, zb), (wl, zb), (wl, zf), (wf, zf), (wf, zs), (wd, zt), (-wd, zt), (-wf, zs), (-wf, zf), (-wl, zf)]
         out.append([Vector((x, y, z)) for y, z in sec])
     return out
@@ -234,110 +260,107 @@ def build_hull(m, extra=None):
         b.append(extra)
     rng = random.Random(7)
 
-    # Side skirts: four panels a side hanging from the fender, covering the upper wheels and the top track run.
+    # Fender shelves over the outer half of each track: flat to the glacis, then dropping to the front mud guards.
     for side in (1, -1):
-        y = side * 1.605
-        for i, (x0, x1) in enumerate(((-2.95, -1.55), (-1.5, -0.1), (-0.05, 1.35), (1.4, 2.6))):
-            drop = 0.66 + 0.03 * rng.random()
+        box(b, (-0.9, side * 1.535, FENDER_Z - 0.012), (4.92, 0.4, 0.024), m["paint"], bevel=0.004)
+        drop = math.atan2(FENDER_Z - 0.95, 3.45 - GLACIS_X0)
+        ln = math.hypot(FENDER_Z - 0.95, 3.45 - GLACIS_X0)
+        box(b, (0, 0, 0), (ln, 0.4, 0.024), m["paint"], matrix=place((GLACIS_X0 + 3.45) / 2, side * 1.535, (FENDER_Z + 0.95) / 2 - 0.012,
+            pitch=drop), bevel=0.004)
+        box(b, (-0.9, side * 1.73, FENDER_Z - 0.03), (4.92, 0.012, 0.05), m["paint"])  # turned-down edge
+    # Rubber side skirts: five panels a side hanging from the fender over the upper road wheels and the top run.
+    for side in (1, -1):
+        y = side * 1.715
+        for x0, x1 in ((-3.25, -2.0), (-1.95, -0.7), (-0.65, 0.65), (0.7, 2.0), (2.05, 2.95)):
+            drop = 0.5 + 0.03 * rng.random()
             tilt = rng.uniform(-0.02, 0.02)
-            mat = place((x0 + x1) / 2, y, 1.15 - drop / 2, roll=side * (0.05 + tilt))
-            box(b, (0, 0, 0), (x1 - x0, 0.022, drop), m["paint"], matrix=mat, bevel=0.006)
-            # Bolt strip along the top edge.
-            box(b, (0, side * 0.012, drop / 2 - 0.04), (x1 - x0 - 0.06, 0.012, 0.03), m["paint"], matrix=mat)
-        # Front mud guard angled down over the sprocket.
-        box(b, (0, 0, 0), (0.55, 0.02, 0.32), m["paint"], matrix=place(2.95, y - side * 0.01, 1.02, pitch=0.6), bevel=0.005)
+            mat = place((x0 + x1) / 2, y, FENDER_Z - 0.03 - drop / 2, roll=side * (0.03 + tilt))
+            box(b, (0, 0, 0), (x1 - x0, 0.02, drop), m["rubber"], matrix=mat, bevel=0.005)
+            box(b, (0, side * 0.012, drop / 2 - 0.035), (x1 - x0 - 0.05, 0.012, 0.035), m["paint"], matrix=mat)  # clamp strip
+        # Front mud guard angled down over the idler.
+        box(b, (0, 0, 0), (0.3, 0.4, 0.02), m["paint"], matrix=place(3.5, side * 1.535, 0.9, pitch=0.35), bevel=0.005)
 
-    # Rear plate: two troop doors with hinges and handles, a step, lights.
+    # Rear plate: louvred engine air outlet, tail lights, tow hooks, a stowage box of our own across it.
+    box(b, (-3.37, 0, 1.18), (0.03, 1.5, 0.22), m["steel"])
+    for i in range(7):
+        box(b, (-3.39, 0, 1.09 + i * 0.03), (0.02, 1.46, 0.012), m["paint"])
     for side in (1, -1):
-        door = place(-3.13, side * 0.42, 1.12, pitch=-0.07)
-        box(b, (0, 0, 0), (0.035, 0.68, 0.86), m["paint"], matrix=door, bevel=0.008)
-        for hz in (-0.3, 0.3):
-            cyl(b, door @ Vector((-0.03, side * 0.36, hz - 0.07)), door @ Vector((-0.03, side * 0.36, hz + 0.07)), 0.025,
-                m["paint"], sides=8)
-        box(b, (-0.04, -side * 0.24, 0.05), (0.04, 0.03, 0.14), m["steel"], matrix=door)
-        cyl(b, (-3.17, side * 1.22, 1.32), (-3.22, side * 1.22, 1.32), 0.055, m["glass"], sides=10)
-        box(b, (-3.17, side * 1.22, 1.32), (0.04, 0.16, 0.14), m["paint"], bevel=0.005)
-    box(b, (-3.24, 0, 0.62), (0.18, 1.7, 0.04), m["steel"], bevel=0.006)  # step
-    for side in (1, -1):  # rear tow hooks
-        box(b, (-3.24, side * 0.75, 0.78), (0.16, 0.08, 0.16), m["steel"], bevel=0.02)
-
-    # Front: tow hooks, headlights with guards, spare track links on the glacis, a splash board.
-    for side in (1, -1):
-        box(b, (3.33, side * 0.7, 0.9), (0.16, 0.08, 0.16), m["steel"], bevel=0.02)
-        hl = Vector((2.92, side * 1.22, 1.32))
-        cyl(b, hl, hl + Vector((0.14, 0, -0.02)), 0.07, m["paint"], sides=14)
-        cyl(b, hl + Vector((0.14, 0, -0.02)), hl + Vector((0.15, 0, -0.022)), 0.058, m["glass"], sides=14)
-        for dy in (-0.09, 0.09):
-            box(b, hl + Vector((0.12, dy, 0.05)), (0.26, 0.012, 0.012), m["steel"])
-        box(b, hl + Vector((0.24, 0, 0.05)), (0.012, 0.2, 0.012), m["steel"])
-    glacis = lambda x: 1.80 + (x - 1.05) * (1.50 - 1.80) / (2.35 - 1.05)  # noqa: E731
-    slope = math.atan2(1.80 - 1.50, 2.35 - 1.05)
+        box(b, (-3.38, side * 1.08, 1.25), (0.04, 0.16, 0.1), m["paint"], bevel=0.005)
+        box(b, (-3.405, side * 1.08, 1.25), (0.01, 0.12, 0.06), m["glass"])
+        box(b, (-3.42, side * 0.7, 0.72), (0.16, 0.08, 0.16), m["steel"], bevel=0.02)
+    box(b, (-3.47, -0.6, 1.36), (0.18, 0.9, 0.3), m["paint"], bevel=0.02)  # rear box (our own; no fuel drums)
+    for dy in (-0.25, 0.25):
+        box(b, (-3.565, -0.6 + dy, 1.4), (0.012, 0.06, 0.05), m["steel"])
+    # Spare track links on the rear plate.
     for i in range(3):
-        x = 1.72 + 0.17 * i
-        box(b, (0, 0, 0), (0.15, TRACK_W, 0.035), m["steel"], matrix=place(x, -0.8, glacis(x) + 0.02, pitch=slope), bevel=0.006)
-        box(b, (0, 0, 0.026), (0.03, TRACK_W * 0.9, 0.02), m["steel"], matrix=place(x, -0.8, glacis(x) + 0.02, pitch=slope))
-    box(b, (0, 0, 0), (0.05, 2.2, 0.16), m["paint"], matrix=place(2.6, 0, glacis(2.6) + 0.03, pitch=slope - 0.9), bevel=0.01)
+        box(b, (-3.4, 0.75 + 0.17 * i, 0.9), (0.035, 0.15, 0.45), m["steel"], bevel=0.006)
 
-    # Driver's hatch and periscopes (front left), a second hatch, engine deck grilles and access panels.
-    hatch = Vector((1.25, 0.62, DECK_Z))
-    cyl(b, hatch, hatch + Vector((0, 0, 0.06)), 0.33, m["paint"], sides=20)
-    cyl(b, hatch + Vector((0, 0, 0.06)), hatch + Vector((0, 0, 0.1)), 0.29, m["paint"], sides=20)
-    box(b, hatch + Vector((-0.05, 0.0, 0.12)), (0.06, 0.2, 0.04), m["steel"])
-    for k, a in enumerate((-0.5, 0.0, 0.5)):
-        p = hatch + Vector((0.3 * math.cos(a), 0.3 * math.sin(a), 0.08))
-        box(b, (0, 0, 0), (0.06, 0.13, 0.08), m["paint"], matrix=place(p.x, p.y, p.z, yaw=a))
-        box(b, (0.031, 0, 0.0), (0.004, 0.1, 0.05), m["glass"], matrix=place(p.x, p.y, p.z, yaw=a))
-    cyl(b, (-0.85, -0.7, DECK_Z), (-0.85, -0.7, DECK_Z + 0.05), 0.3, m["paint"], sides=18)
-    box(b, (-0.85, -0.7, DECK_Z + 0.07), (0.08, 0.3, 0.03), m["steel"])
-    # Engine grilles: slats across a recessed frame at the rear deck.
-    box(b, (-2.15, 0.0, DECK_Z + 0.015), (1.1, 1.9, 0.03), m["paint"], bevel=0.008)
-    for i in range(14):
-        x = -2.62 + i * 0.072
-        box(b, (x, 0.47, DECK_Z + 0.04), (0.035, 0.82, 0.02), m["steel"])
-        box(b, (x, -0.47, DECK_Z + 0.04), (0.035, 0.82, 0.02), m["steel"])
-    for x0 in (-1.45, -0.2):
-        box(b, (x0, 0.55, DECK_Z + 0.012), (0.7, 0.5, 0.024), m["paint"], bevel=0.006)
-        for dx in (-0.3, 0.3):
-            for dy in (-0.2, 0.2):
-                cyl(b, (x0 + dx, 0.55 + dy, DECK_Z + 0.024), (x0 + dx, 0.55 + dy, DECK_Z + 0.036), 0.015, m["steel"], sides=6)
-    # Exhaust on the right sponson with a heat shield.
-    box(b, (-1.6, -1.5, 1.52), (0.5, 0.12, 0.16), m["steel"], bevel=0.02)
-    for i in range(6):
-        box(b, (-1.8 + i * 0.08, -1.57, 1.52), (0.04, 0.01, 0.15), m["paint"])
-
-    # Stowage: jerry cans at the rear corners, a toolbox on the left fender, shovel and crowbar on the right.
+    # Front: tow hooks, headlights with guards at the top corners of the glacis, splash board, spare links,
+    # and the folded dozer blade under the nose.
     for side in (1, -1):
-        for k in range(2):
-            c = Vector((-2.92 + k * 0.0, side * (1.18 - 0.0), DECK_Z - 0.18 + 0.0))
-            can = place(-2.85 + k * 0.36, side * 1.4, 1.34, yaw=math.pi / 2)
-            box(b, (0, 0, 0.18), (0.34, 0.16, 0.46), m["paint"], matrix=can, bevel=0.025)
-            box(b, (0, 0, 0.18), (0.36, 0.06, 0.42), m["paint"], matrix=can, bevel=0.01)
-            box(b, (0.1, 0, 0.43), (0.08, 0.04, 0.05), m["paint"], matrix=can)
-        box(b, (-2.75, side * 1.4, 1.27), (0.85, 0.24, 0.02), m["steel"])
-    box(b, (0.4, 1.45, 1.53), (1.1, 0.24, 0.24), m["paint"], bevel=0.02)
-    for dx in (-0.35, 0.35):
-        box(b, (0.4 + dx, 1.58, 1.58), (0.06, 0.02, 0.05), m["steel"])
-    cyl(b, (-0.2, -1.45, 1.56), (0.9, -1.45, 1.56), 0.022, m["paint"], sides=8)
-    box(b, (1.05, -1.45, 1.56), (0.3, 0.2, 0.025), m["steel"], bevel=0.004)
-    cyl(b, (-0.9, -1.38, 1.6), (0.6, -1.38, 1.6), 0.016, m["steel"], sides=6)
-    # Tow cable looped along the left sponson side.
-    pts = [Vector((x, 1.585, 1.36 + 0.04 * math.sin(x * 2.4))) for x in [-2.5 + 0.12 * i for i in range(36)]]
+        box(b, (3.36, side * 0.62, 0.74), (0.16, 0.08, 0.14), m["steel"], bevel=0.02)
+        hl = Vector((2.95, side * 1.1, glacis(2.95) + 0.08))
+        cyl(b, hl, hl + Vector((0.12, 0, 0)), 0.065, m["paint"], sides=14)
+        cyl(b, hl + Vector((0.12, 0, 0)), hl + Vector((0.13, 0, 0)), 0.052, m["glass"], sides=14)
+        box(b, hl + Vector((0.1, 0, 0.09)), (0.22, 0.16, 0.012), m["steel"])
+    box(b, (0, 0, 0), (0.05, 2.4, 0.13), m["paint"], matrix=place(2.25, 0, glacis(2.25) + 0.05, pitch=GLACIS_SLOPE - 1.0),
+        bevel=0.01)
+    for i in range(3):
+        x = 2.55 + 0.165 * i
+        box(b, (0, 0, 0), (0.14, TRACK_W * 0.9, 0.035), m["steel"], matrix=place(x, 0.85, glacis(x) + 0.02, pitch=GLACIS_SLOPE),
+            bevel=0.006)
+        box(b, (0, 0, 0.026), (0.03, TRACK_W * 0.8, 0.02), m["steel"], matrix=place(x, 0.85, glacis(x) + 0.02, pitch=GLACIS_SLOPE))
+    box(b, (3.22, 0, 0.58), (0.08, 2.3, 0.2), m["paint"], bevel=0.01)
+
+    # Driver's hatch on the centre line just ahead of the turret, with a periscope ahead of it on the glacis.
+    hatch = Vector((1.62, 0.0, glacis(1.62)))
+    cyl(b, hatch, hatch + Vector((0, 0, 0.06)), 0.3, m["paint"], sides=20)
+    cyl(b, hatch + Vector((0, 0, 0.06)), hatch + Vector((0, 0, 0.09)), 0.26, m["paint"], sides=20)
+    box(b, hatch + Vector((-0.04, 0.0, 0.11)), (0.05, 0.18, 0.04), m["steel"])
+    p = Vector((1.95, 0.0, glacis(1.95) + 0.05))
+    box(b, p, (0.12, 0.22, 0.1), m["paint"], bevel=0.01)
+    box(b, p + Vector((0.061, 0, 0)), (0.004, 0.17, 0.06), m["glass"])
+
+    # Engine deck at the rear: two big grilles across, access panels with bolts, a raised air intake.
+    for x0, w in ((-2.95, 0.6), (-2.25, 0.6)):
+        box(b, (x0, 0.0, DECK_Z + 0.012), (w, 2.1, 0.024), m["paint"], bevel=0.006)
+        for i in range(8):
+            box(b, (x0 - w / 2 + 0.05 + i * (w - 0.1) / 7, 0.0, DECK_Z + 0.03), (0.03, 2.0, 0.02), m["steel"])
+    for x0, y0 in ((-1.35, 0.75), (-1.35, -0.75)):
+        box(b, (x0, y0, DECK_Z + 0.012), (0.75, 0.6, 0.024), m["paint"], bevel=0.006)
+        for dx in (-0.3, 0.3):
+            for dy in (-0.24, 0.24):
+                cyl(b, (x0 + dx, y0 + dy, DECK_Z + 0.024), (x0 + dx, y0 + dy, DECK_Z + 0.036), 0.015, m["steel"], sides=6)
+    box(b, (-1.6, 1.25, DECK_Z + 0.09), (0.7, 0.3, 0.18), m["paint"], bevel=0.02)   # air intake box (left)
+    for i in range(6):
+        box(b, (-1.88 + i * 0.11, 1.25, DECK_Z + 0.185), (0.05, 0.26, 0.012), m["steel"])
+
+    # Exhaust: a louvred outlet on the left hull side above the track, toward the rear.
+    box(b, (-1.55, 1.37, 1.25), (0.55, 0.04, 0.2), m["steel"], bevel=0.01)
+    for i in range(5):
+        box(b, (-1.77 + i * 0.11, 1.39, 1.25), (0.05, 0.01, 0.17), m["paint"])
+
+    # Fender stowage: boxes along both fenders (our own sizes and spacing), a tool rack and the tow cable.
+    for side, spots in ((1, (-0.4, 0.55, 1.3)), (-1, (-2.4, -1.5, -0.4, 0.55, 1.3))):
+        for k, x in enumerate(spots):
+            ln = 0.78 if k % 2 == 0 else 0.7
+            h = 0.3 + 0.03 * (k % 3)
+            box(b, (x, side * 1.53, FENDER_Z + h / 2), (ln, 0.36, h), m["paint"], bevel=0.02)
+            box(b, (x, side * 1.685, FENDER_Z + h - 0.06), (0.06, 0.012, 0.05), m["steel"])
+            for dx in (-ln / 2 + 0.06, ln / 2 - 0.06):
+                box(b, (x + dx, side * 1.5, FENDER_Z + h / 2), (0.03, 0.38, h + 0.01), m["paint"])  # straps
+    cyl(b, (-3.0, 1.55, FENDER_Z + 0.06), (-2.0, 1.55, FENDER_Z + 0.06), 0.025, m["paint"], sides=8)  # crowbar
+    box(b, (-2.45, 1.55, FENDER_Z + 0.03), (1.1, 0.24, 0.05), m["steel"])
+    pts = [Vector((x, 1.56, FENDER_Z + 0.12 + 0.03 * math.sin(x * 2.4))) for x in [-0.95 + 0.11 * i for i in range(26)]]
     common.tube(b, pts, [0.018] * len(pts), m["steel"], 6, uv_scale=4.0, colour_fn=lambda co, d, t: colour_hull(co, d))
-    for x in (-2.55, 1.75):
-        box(b, (x, 1.585, 1.36), (0.08, 0.05, 0.07), m["steel"])
-        box(b, (x + (0.1 if x < 0 else -0.1), 1.585, 1.36), (0.14, 0.04, 0.04), m["steel"])
-    # Tarp roll on the right rear deck.
-    cyl(b, (-1.9, -1.15, DECK_Z + 0.15), (-0.7, -1.15, DECK_Z + 0.15), 0.15, m["canvas"], sides=14)
-    for x in (-1.6, -1.0):
-        cyl(b, (x, -1.15, DECK_Z + 0.15), (x + 0.04, -1.15, DECK_Z + 0.15), 0.157, m["rubber"], sides=14)
-    # Faction marks: a cream wedge and two bars on the left front of the hull, a small plate number box.
-    mark_m = place(3.08, 0.9, 1.255, pitch=-(math.pi / 2 - math.atan2(0.27, 0.7)))
-    wedge(b, m["mark"], place(1.6, 1.0, glacis(1.6) + 0.004, pitch=slope), 0.22)
+    del pts
+
+    # Faction marks: a cream wedge and two bars on the glacis.
+    wedge(b, m["mark"], place(2.15, 1.0, glacis(2.15) + 0.004, pitch=GLACIS_SLOPE), 0.22)
     for k in range(2):
-        box(b, (0, 0, 0), (0.05, 0.2, 0.002), m["mark"], matrix=place(1.6 + 0.2 + 0.07 * k, -1.0, glacis(1.6 + 0.2 + 0.07 * k) + 0.004, pitch=slope))
-    del mark_m
-    obj = b.build("Hull")
-    return obj
+        x = 2.35 + 0.07 * k
+        box(b, (0, 0, 0), (0.05, 0.2, 0.002), m["mark"], matrix=place(x, -1.0, glacis(x) + 0.004, pitch=GLACIS_SLOPE))
+    return b.build("Hull")
 
 
 def wedge(b, mat, matrix, size):
@@ -355,19 +378,17 @@ def wedge(b, mat, matrix, size):
 
 # ---------------------------------------------------------------------------------------------- running gear
 
-def wheel_profile(r):
+def wheel_profile(r, hw=WHEEL_HW, gap=WHEEL_GAP):
     """Dual road wheel (two discs with a gap for the guide horns): rubber tyres, dished steel discs, a hub.
     Lines are written for the +y disc so each normal (direction turned by -90 degrees in (r, y)) points out of the
     solid; the -y disc is the mirror image."""
-    hw = 0.1   # one disc's width
-    gap = 0.07
-    tyre = r - 0.055
+    tyre = r - 0.06
     y0 = gap / 2
     y1 = gap / 2 + hw
     plus = [
         [(tyre, y0), (r - 0.012, y0), (r, y0 + 0.015), (r, y1 - 0.015), (r - 0.012, y1), (tyre, y1)],
-        [(tyre, y1), (tyre - 0.02, y1 + 0.01), (0.16, y1 + 0.035), (0.11, y1 + 0.035)],
-        [(0.11, y1 + 0.035), (0.10, y1 + 0.075), (0.0, y1 + 0.08)],
+        [(tyre, y1), (tyre - 0.02, y1 + 0.01), (0.17, y1 + 0.04), (0.12, y1 + 0.04)],
+        [(0.12, y1 + 0.04), (0.11, y1 + 0.08), (0.0, y1 + 0.085)],
         [(0.08, y0), (tyre, y0)],
     ]
     return plus + mirror_profile(plus)
@@ -385,12 +406,13 @@ def part(builder, name, origin):
 
 def build_track(m, side, arms):
     """One side's running gear as separately turning parts: road wheels Wheel_<S>1..6 (rear to front), sprocket
-    Wheel_<S>7, idler Wheel_<S>8, return rollers Wheel_<S>9..11, each with its pivot on its axle; and the track
-    links Link_<S><k> (pivot at the link's centre on the loop) under an empty Track<S>. Suspension arms go into
-    `arms` (the hull). Returns (track empty, wheels, links, wheel radii by name)."""
+    Wheel_<S>7 (rear), idler Wheel_<S>8 (front), return rollers Wheel_<S>9..11, each with its pivot on its axle; and
+    the track links Link_<S><k> (pivot at the link's centre on the loop) under an empty Track<S>. Suspension arms go
+    into `arms` (the hull). Returns (track empty, wheels, links, wheel radii by name, track loop)."""
     s = "L" if side > 0 else "R"
     yc = side * GAUGE / 2
     wheels, radii = [], {}
+    y0, y1 = WHEEL_GAP / 2, WHEEL_GAP / 2 + WHEEL_HW
 
     def frame(x, z):
         return Matrix.Translation((x, yc, z))
@@ -398,35 +420,35 @@ def build_track(m, side, arms):
     for i, x in enumerate(WHEEL_X):
         b = MeshBuilder()
         lathe(b, wheel_profile(WHEEL_R), m["paint"], frame(x, WHEEL_Z), sides=22)
-        band = [[(WHEEL_R - 0.05, 0.035), (WHEEL_R + 0.002, 0.047), (WHEEL_R + 0.002, 0.123), (WHEEL_R - 0.05, 0.135)]]
+        band = [[(WHEEL_R - 0.055, y0 + 0.0), (WHEEL_R + 0.002, y0 + 0.012), (WHEEL_R + 0.002, y1 - 0.012), (WHEEL_R - 0.055, y1)]]
         lathe(b, band + mirror_profile(band), m["rubber"], frame(x, WHEEL_Z), sides=22)
-        for k in range(6):  # hub bolts
-            a = 2 * math.pi * k / 6
-            p = frame(x, WHEEL_Z) @ Vector((0.075 * math.cos(a), side * 0.22, 0.075 * math.sin(a)))
+        for k in range(8):  # hub bolts
+            a = 2 * math.pi * k / 8
+            p = frame(x, WHEEL_Z) @ Vector((0.08 * math.cos(a), side * (y1 + 0.085), 0.08 * math.sin(a)))
             cyl(b, p, p + Vector((0, side * 0.02, 0)), 0.012, m["steel"], sides=6, colour_fn=colour_low)
         name = f"Wheel_{s}{i + 1}"
         wheels.append(part(b, name, (x, yc, WHEEL_Z)))
         radii[name] = WHEEL_R + LINK_T
-        # Suspension arm to the hull (does not turn).
-        box(arms, (0.16, -side * 0.2, 0.08), (0.42, 0.08, 0.1), m["paint"], matrix=frame(x, WHEEL_Z),
+        # Trailing suspension arm to the hull (pivot ahead of the wheel; does not turn).
+        box(arms, (0.2, -side * 0.26, 0.1), (0.46, 0.09, 0.11), m["paint"], matrix=frame(x, WHEEL_Z),
             colour=colour_low(Vector((0, 0, 0.5)), Vector((0, 0, 1))))
 
-    # Sprocket (front): toothed rings either side of the guide gap, with a hub.
+    # Sprocket (rear, the drive): toothed rings either side of the guide gap, with a hub.
     sx, sz, sr = SPROCKET
     b = MeshBuilder()
-    sprocket = [[(0.1, 0.04), (sr - 0.07, 0.04)], [(sr - 0.07, 0.04), (sr - 0.07, 0.16)],
-                [(sr - 0.07, 0.16), (0.12, 0.18), (0.0, 0.2)]]
+    sprocket = [[(0.1, 0.05), (sr - 0.07, 0.05)], [(sr - 0.07, 0.05), (sr - 0.07, 0.2)],
+                [(sr - 0.07, 0.2), (0.13, 0.22), (0.0, 0.24)]]
     lathe(b, sprocket + mirror_profile(sprocket), m["paint"], frame(sx, sz), sides=20)
     for sgn in (-1, 1):
-        for k in range(12):
-            a = 2 * math.pi * (k + 0.5) / 12
-            c = frame(sx, sz) @ Vector(((sr - 0.03) * math.cos(a), sgn * 0.1, (sr - 0.03) * math.sin(a)))
-            box(b, (0, 0, 0), (0.07, 0.11, 0.06), m["steel"], matrix=Matrix.Translation(c) @ Matrix.Rotation(-a, 4, "Y"), bevel=0.01)
-    cyl(b, frame(sx, sz) @ Vector((0, -side * 0.25, 0)), frame(sx, sz) @ Vector((0, side * 0.25, 0)), 0.09, m["paint"], sides=12,
+        for k in range(14):  # 14 teeth
+            a = 2 * math.pi * (k + 0.5) / 14
+            c = frame(sx, sz) @ Vector(((sr - 0.03) * math.cos(a), sgn * 0.125, (sr - 0.03) * math.sin(a)))
+            box(b, (0, 0, 0), (0.06, 0.13, 0.06), m["steel"], matrix=Matrix.Translation(c) @ Matrix.Rotation(-a, 4, "Y"), bevel=0.01)
+    cyl(b, frame(sx, sz) @ Vector((0, -side * 0.3, 0)), frame(sx, sz) @ Vector((0, side * 0.3, 0)), 0.1, m["paint"], sides=12,
         colour_fn=colour_low)
     wheels.append(part(b, f"Wheel_{s}7", (sx, yc, sz)))
     radii[f"Wheel_{s}7"] = sr + LINK_T / 2
-    # Idler (rear): a plain dual wheel.
+    # Idler (front): a plain dual wheel.
     ix, iz, ir = IDLER
     b = MeshBuilder()
     lathe(b, wheel_profile(ir), m["paint"], frame(ix, iz), sides=20)
@@ -435,9 +457,9 @@ def build_track(m, side, arms):
     # Return rollers.
     for k, (rx, rz, rr) in enumerate(ROLLERS):
         b = MeshBuilder()
-        lathe(b, [[(0.0, -0.13), (rr - 0.01, -0.13), (rr, -0.12), (rr, 0.12), (rr - 0.01, 0.13), (0.0, 0.13)]], m["rubber"],
+        lathe(b, [[(0.0, -0.16), (rr - 0.01, -0.16), (rr, -0.15), (rr, 0.15), (rr - 0.01, 0.16), (0.0, 0.16)]], m["rubber"],
               frame(rx, rz), sides=12)
-        cyl(b, frame(rx, rz) @ Vector((0, -side * 0.24, 0)), frame(rx, rz) @ Vector((0, 0, 0)), 0.04, m["paint"], sides=8,
+        cyl(b, frame(rx, rz) @ Vector((0, -side * 0.3, 0)), frame(rx, rz) @ Vector((0, 0, 0)), 0.045, m["paint"], sides=8,
             colour_fn=colour_low)
         name = f"Wheel_{s}{9 + k}"
         wheels.append(part(b, name, (rx, yc, rz)))
@@ -473,15 +495,14 @@ def build_track(m, side, arms):
 
 def link(b, m, mat):
     lc = colour_low
-    c = lambda: lc(mat @ Vector((0, 0, 0)), (mat.to_3x3() @ Vector((0, 0, 1))))  # noqa: E731
-    col = c()
+    col = lc(mat @ Vector((0, 0, 0)), (mat.to_3x3() @ Vector((0, 0, 1))))
     # Shoe plate.
     box(b, (0, 0, -LINK_T / 2), (LINK_PITCH * 0.86, TRACK_W, LINK_T), m["steel"], matrix=mat, colour=col, bevel=0.006, uv_scale=2.0)
     # Grouser bar across the outer face.
     box(b, (0.02, 0, 0.012), (0.03, TRACK_W * 0.92, 0.024), m["steel"], matrix=mat, colour=col, uv_scale=2.0)
-    # Rubber pad inside the outer face halves (gives the dark/light pattern seen from above).
-    box(b, (-0.035, TRACK_W * 0.25, 0.006), (0.05, TRACK_W * 0.38, 0.012), m["rubber"], matrix=mat, colour=col)
-    box(b, (-0.035, -TRACK_W * 0.25, 0.006), (0.05, TRACK_W * 0.38, 0.012), m["rubber"], matrix=mat, colour=col)
+    # Two raised pads on the outer face halves (gives the dark/light pattern seen from above).
+    box(b, (-0.035, TRACK_W * 0.25, 0.006), (0.05, TRACK_W * 0.36, 0.012), m["steel"], matrix=mat, colour=col)
+    box(b, (-0.035, -TRACK_W * 0.25, 0.006), (0.05, TRACK_W * 0.36, 0.012), m["steel"], matrix=mat, colour=col)
     # Guide horn on the inner face, end connectors.
     box(b, (0, 0, -LINK_T - 0.04), (0.07, 0.05, 0.08), m["steel"], matrix=mat, colour=col, bevel=0.008)
     for sgn in (-1, 1):
@@ -489,7 +510,8 @@ def link(b, m, mat):
 
 
 def track_path():
-    """The track's centre loop (shoe mid-plane) in (x, z), clockwise when seen from +Y (top run going forward)."""
+    """The track's centre loop (shoe mid-plane) in (x, z), clockwise when seen from +Y (top run going forward...
+    i.e. bottom run rear to front, round the front idler, back over the rollers, down round the rear sprocket)."""
     half = LINK_T / 2
     pts = []
 
@@ -498,31 +520,25 @@ def track_path():
             a = a0 + (a1 - a0) * i / n
             pts.append(Vector((cx + r * math.cos(a), cz + r * math.sin(a))))
 
-    # Bottom run under the road wheels (rear to front), up round the sprocket, back along the top over the
-    # rollers (sagging between them), down round the idler.
-    first, last = WHEEL_X[0], WHEEL_X[-1]
+    first = WHEEL_X[0]
     pts.append(Vector((first - 0.25, half)))
     for x in WHEEL_X:
         pts.append(Vector((x, half)))
-    sx, sz, sr = SPROCKET
-    rr = sr + half
-    # Tangent from the last wheel's bottom to the sprocket: approximate with an arc from below.
-    arc(sx, sz, rr, -math.pi / 2 - 0.55, math.pi / 2, 28)
-    top = [Vector((sx - 0.05, sz + rr))]
-    xs = [r[0] for r in ROLLERS][::-1]
-    prev_x, prev_z = sx, sz + rr
+    fx, fz, fr = IDLER
+    rr = fr + half
+    arc(fx, fz, rr, -math.pi / 2 - 0.5, math.pi / 2, 28)
+    top = []
+    prev_x, prev_z = fx, fz + rr
     for rx, rz, rad in reversed(ROLLERS):
         zt = rz + rad + half
-        mid = ((prev_x + rx) / 2, min(prev_z, zt) - 0.03)
-        top.append(Vector(mid))
+        top.append(Vector(((prev_x + rx) / 2, min(prev_z, zt) - 0.03)))
         top.append(Vector((rx, zt)))
         prev_x, prev_z = rx, zt
-    ix, iz, ir = IDLER
-    irr = ir + half
-    top.append(Vector(((prev_x + ix) / 2, min(prev_z, iz + irr) - 0.03)))
+    bx, bz, br = SPROCKET
+    brr = br + half
+    top.append(Vector(((prev_x + bx) / 2, min(prev_z, bz + brr) - 0.03)))
     pts.extend(top)
-    arc(ix, iz, irr, math.pi / 2, math.pi * 1.5 - 0.35, 24)
-    del xs
+    arc(bx, bz, brr, math.pi / 2, math.pi * 1.5 - 0.4, 24)
     return pts
 
 
@@ -542,124 +558,134 @@ def sample_loop(path, s):
 # ---------------------------------------------------------------------------------------------- turret and gun
 
 def turret_sections():
-    """Turret cross-sections along local x: (x, base half width, shoulder half width, top half width, z bottom,
-    z shoulder, z top)."""
+    """Turret cross-sections along local x (pivot at the ring centre): (x, base half width, side half width, top half
+    width, z base, z side, z top). A low rounded turret, widest a little ahead of the ring centre, its front cheeks
+    curving in to the gun, a short rounded rear. Eight points a section, so it reads rounded (cast) yet faceted."""
     rows = [
-        (-1.12, 0.62, 0.66, 0.56, 0.06, 0.22, 0.56),
-        (-0.95, 0.80, 0.86, 0.66, 0.0, 0.22, 0.6),
-        (0.45, 0.92, 0.96, 0.66, 0.0, 0.24, 0.62),
-        (0.88, 0.70, 0.74, 0.46, 0.02, 0.22, 0.56),
-        (1.02, 0.40, 0.42, 0.30, 0.06, 0.22, 0.46),
+        (-1.22, 0.52, 0.56, 0.34, 0.06, 0.28, 0.5),
+        (-1.06, 0.84, 0.88, 0.58, 0.0, 0.3, 0.62),
+        (-0.6, 1.02, 1.06, 0.74, 0.0, 0.32, 0.7),
+        (0.2, 1.1, 1.13, 0.78, 0.0, 0.33, 0.72),
+        (0.75, 1.02, 1.05, 0.68, 0.0, 0.32, 0.69),
+        (1.08, 0.78, 0.8, 0.46, 0.02, 0.3, 0.62),
+        (1.27, 0.42, 0.44, 0.26, 0.06, 0.28, 0.52),
     ]
     out = []
-    for x, wb, ws, wt, zb, zs, zt in rows:
-        sec = [(-wb, zb), (wb, zb), (ws, zs), (wt, zt), (-wt, zt), (-ws, zs)]
+    for x, wb, wm, wt, zb, zm, zt in rows:
+        wu = wt + 0.62 * (wm - wt)
+        zu = zm + 0.6 * (zt - zm)
+        sec = [(-wb, zb), (wb, zb), (wm, zm), (wu, zu), (wt, zt), (-wt, zt), (-wu, zu), (-wm, zm)]
         out.append([Vector((x, y, z)) for y, z in sec])
     return out
 
 
 def build_turret(m):
     b = MeshBuilder()
-    # Built in turret-local space (pivot at the origin); colours use world height.
-    off = Matrix.Translation(TURRET_PIVOT)
 
-    def colour_t(co, n):
+    def colour_t(co, n):  # built in turret-local space; colours use world height
         return colour_hull(co + TURRET_PIVOT, n)
 
-    loft(b, turret_sections(), m["paint"], colour_fn=colour_t)
+    loft(b, turret_sections(), m["paint"], colour_fn=colour_t, bevel=0.02)
     # Ring collar.
-    lathe(b, [[(0.86, -0.04), (0.9, -0.02), (0.9, 0.04), (0.86, 0.06)]], m["paint"], Matrix.Rotation(math.pi / 2, 4, "X"),
+    lathe(b, [[(1.0, -0.04), (1.04, -0.02), (1.04, 0.04), (1.0, 0.06)]], m["paint"], Matrix.Rotation(math.pi / 2, 4, "X"),
           sides=32, colour_fn=colour_t)
-    # Commander's cupola (left rear) with periscopes and an open-able hatch, gunner's hatch right.
-    cup = Vector((-0.35, 0.42, 0.6))
-    cyl(b, cup, cup + Vector((0, 0, 0.14)), 0.33, m["paint"], sides=22, colour_fn=colour_t)
-    cyl(b, cup + Vector((0, 0, 0.14)), cup + Vector((0, 0, 0.19)), 0.29, m["paint"], sides=22, colour_fn=colour_t, r2=0.26)
-    box(b, cup + Vector((0.0, 0.0, 0.21)), (0.05, 0.22, 0.03), m["steel"])
-    for k in range(6):
-        a = 2 * math.pi * k / 6 + 0.3
-        p = cup + Vector((0.31 * math.cos(a), 0.31 * math.sin(a), 0.08))
-        box(b, (0, 0, 0), (0.05, 0.12, 0.07), m["paint"], matrix=place(p.x, p.y, p.z, yaw=a), colour=colour_t(p, Vector((0, 0, 1))))
-        box(b, (0.026, 0, 0), (0.004, 0.09, 0.045), m["glass"], matrix=place(p.x, p.y, p.z, yaw=a))
-    gh = Vector((-0.2, -0.42, 0.62))
-    cyl(b, gh, gh + Vector((0, 0, 0.06)), 0.27, m["paint"], sides=18, colour_fn=colour_t)
+    # Gun opening: a recessed collar round the gun's root in the turret front.
+    box(b, (1.2, 0, 0.36), (0.16, 0.5, 0.36), m["paint"], bevel=0.03, colour=colour_t(Vector((1.2, 0, 0.36)), Vector((1, 0, 0))))
+    # Commander's cupola (right), with vision blocks, a hatch and the 12.7 mm machine gun on a ring mount.
+    cup = Vector((-0.2, -0.5, 0.68))
+    cyl(b, cup, cup + Vector((0, 0, 0.13)), 0.36, m["paint"], sides=22, colour_fn=colour_t)
+    cyl(b, cup + Vector((0, 0, 0.13)), cup + Vector((0, 0, 0.18)), 0.3, m["paint"], sides=22, colour_fn=colour_t, r2=0.27)
+    box(b, cup + Vector((-0.03, 0.0, 0.2)), (0.05, 0.22, 0.03), m["steel"])
+    for k in range(5):
+        a = -1.2 + 0.6 * k
+        p = cup + Vector((0.34 * math.cos(a), 0.34 * math.sin(a), 0.08))
+        box(b, (0, 0, 0), (0.05, 0.11, 0.07), m["paint"], matrix=place(p.x, p.y, p.z, yaw=a), colour=colour_t(p, Vector((0, 0, 1))))
+        box(b, (0.026, 0, 0), (0.004, 0.08, 0.045), m["glass"], matrix=place(p.x, p.y, p.z, yaw=a))
+    mg = cup + Vector((0.12, 0.2, 0.2))
+    box(b, mg + Vector((0.0, 0, 0.06)), (0.08, 0.06, 0.12), m["steel"])                        # cradle post
+    box(b, mg + Vector((0.12, 0, 0.14)), (0.42, 0.11, 0.1), m["steel"], bevel=0.01)            # receiver
+    box(b, mg + Vector((0.08, -0.1, 0.12)), (0.16, 0.1, 0.12), m["paint"], bevel=0.01)         # ammunition box
+    cyl(b, mg + Vector((0.33, 0, 0.15)), mg + Vector((1.1, 0, 0.15)), 0.022, m["steel"], sides=8, colour_fn=colour_t)
+    cyl(b, mg + Vector((1.02, 0, 0.15)), mg + Vector((1.12, 0, 0.15)), 0.03, m["steel"], sides=8, colour_fn=colour_t)
+    # Gunner's hatch (left) with the gunner's sight box ahead of it on the roof.
+    gh = Vector((-0.25, 0.5, 0.7))
+    cyl(b, gh, gh + Vector((0, 0, 0.06)), 0.28, m["paint"], sides=18, colour_fn=colour_t)
     box(b, gh + Vector((0, 0, 0.08)), (0.05, 0.2, 0.03), m["steel"])
-    # Gunner's sight box on the roof, front right, with a glass window and armoured doors.
-    box(b, (0.55, -0.42, 0.72), (0.32, 0.26, 0.22), m["paint"], bevel=0.02, colour=(1, 0.1, 1, 1))
-    box(b, (0.715, -0.42, 0.72), (0.01, 0.2, 0.13), m["glass"])
-    for dy in (-0.115, 0.115):
-        box(b, (0.69, -0.42 + dy, 0.72), (0.06, 0.012, 0.16), m["paint"])
-    # Smoke launchers: three tubes each side on the front cheeks, angled out and up.
+    box(b, (0.55, 0.48, 0.76), (0.34, 0.24, 0.2), m["paint"], bevel=0.02, colour=(1, 0.1, 1, 1))
+    box(b, (0.725, 0.48, 0.76), (0.01, 0.18, 0.1), m["glass"])
+    for dy in (-0.105, 0.105):
+        box(b, (0.7, 0.48 + dy, 0.76), (0.06, 0.012, 0.15), m["paint"])
+    # Smoke grenade launchers: four tubes each side on the front cheeks, angled out and up.
     for side in (1, -1):
-        base = Vector((0.55, side * 0.86, 0.3))
-        box(b, base, (0.32, 0.12, 0.2), m["paint"], bevel=0.015)
-        for k in range(3):
-            p = base + Vector((-0.1 + 0.1 * k, side * 0.02, 0.06))
-            d = Vector((0.55, side * 0.6, 0.6)).normalized()
-            cyl(b, p, p + d * 0.24, 0.04, m["paint"], sides=10, colour_fn=colour_t)
-            cyl(b, p + d * 0.24, p + d * 0.245, 0.032, m["steel"], sides=10, colour_fn=colour_t)
-    # Rear stowage basket: a tube frame with a canvas bundle and a rope.
-    frame = []
-    for side in (1, -1):
-        frame.append([Vector((-0.95, side * 0.72, 0.25)), Vector((-1.38, side * 0.7, 0.25)), Vector((-1.4, side * 0.55, 0.25)),
-                      Vector((-1.4, 0, 0.25))])
-        common.tube(b, [Vector((-0.95, side * 0.72, 0.5)), Vector((-1.38, side * 0.7, 0.5)), Vector((-1.4, side * 0.55, 0.5)),
-                        Vector((-1.4, 0, 0.5))], [0.016] * 4, m["paint"], 6)
-        for x in (-1.1, -1.38):
-            cyl(b, (x, side * 0.7, 0.24), (x, side * 0.7, 0.5), 0.014, m["paint"], sides=6, colour_fn=colour_t)
-    for pts in frame:
-        common.tube(b, pts, [0.016] * 4, m["paint"], 6)
-    box(b, (-1.17, 0, 0.27), (0.42, 1.36, 0.03), m["steel"])
+        base = Vector((0.82, side * 0.92, 0.5))
+        box(b, base, (0.38, 0.12, 0.12), m["paint"], bevel=0.015)
+        for k in range(4):
+            p = base + Vector((-0.14 + 0.095 * k, side * 0.02, 0.05))
+            d = Vector((0.6, side * 0.55, 0.6)).normalized()
+            cyl(b, p, p + d * 0.22, 0.04, m["paint"], sides=10, colour_fn=colour_t)
+            cyl(b, p + d * 0.22, p + d * 0.225, 0.032, m["steel"], sides=10, colour_fn=colour_t)
+    # Rear stowage bin across the turret rear (our shape), a canvas bundle on it, the snorkel tube beside it.
+    box(b, (-1.42, 0, 0.32), (0.4, 1.5, 0.42), m["paint"], bevel=0.025, colour=colour_t(Vector((-1.42, 0, 0.5)), Vector((0, 0, 1))))
+    for dy in (-0.5, 0.0, 0.5):
+        box(b, (-1.625, dy, 0.38), (0.012, 0.05, 0.08), m["steel"])
     bundle = MeshBuilder()
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=3, use_grid_fill=True)
     rng = random.Random(3)
     for v in bm.verts:
-        v.co = Vector((v.co.x * 0.4, v.co.y * 1.25, v.co.z * 0.22))
+        v.co = Vector((v.co.x * 0.36, v.co.y * 1.1, v.co.z * 0.2))
         v.co += Vector((rng.uniform(-1, 1) * 0.015, rng.uniform(-1, 1) * 0.02, rng.uniform(-1, 1) * 0.015))
     bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.03, segments=1, affect="EDGES", clamp_overlap=True)
-    common.bmesh_into(bundle, bm, m["canvas"], Matrix.Translation((-1.17, 0, 0.4)), colour_fn=colour_t, smooth=False)
+    common.bmesh_into(bundle, bm, m["canvas"], Matrix.Translation((-1.38, 0.12, 0.6)), colour_fn=colour_t, smooth=False)
     bm.free()
     b.append(bundle)
-    # Antennas with bases.
-    for y in (0.62, -0.62):
-        cyl(b, (-0.85, y, 0.6), (-0.85, y, 0.68), 0.04, m["paint"], sides=10, colour_fn=colour_t)
-        cyl(b, (-0.85, y, 0.68), (-0.87, y, 2.4 if y > 0 else 1.6), 0.007, m["steel"], sides=5, colour_fn=colour_t, caps=False)
-    # Marks: a cream wedge on each turret side and the turret number bars.
+    cyl(b, (-1.66, -0.62, 0.22), (-1.66, 0.62, 0.22), 0.07, m["paint"], sides=12, colour_fn=colour_t)   # snorkel tube
+    for y in (-0.45, 0.45):
+        box(b, (-1.64, y, 0.22), (0.06, 0.05, 0.17), m["steel"])
+    # Antenna on the rear left of the roof.
+    cyl(b, (-0.85, 0.55, 0.62), (-0.85, 0.55, 0.7), 0.04, m["paint"], sides=10, colour_fn=colour_t)
+    cyl(b, (-0.85, 0.55, 0.7), (-0.88, 0.55, 2.3), 0.007, m["steel"], sides=5, colour_fn=colour_t, caps=False)
+    # Marks: a cream wedge and the turret number bars on each side.
     for side in (1, -1):
-        y = side * 0.955
-        ang = math.atan2(0.04, 0.02)
-        mat = Matrix.Translation((0.1, side * 0.962, 0.12)) @ Matrix.Rotation(-side * math.pi / 2, 4, "X")
+        mat = Matrix.Translation((0.05, side * 1.135, 0.2)) @ Matrix.Rotation(-side * math.pi / 2, 4, "X")
         wedge(b, m["mark"], mat, 0.2)
         for k in range(3):
-            box(b, (0, 0, 0), (0.035, 0.004, 0.13), m["mark"], matrix=Matrix.Translation((-0.25 + 0.07 * k, side * 0.96, 0.12)))
-        del ang
+            box(b, (0, 0, 0), (0.035, 0.004, 0.13), m["mark"], matrix=Matrix.Translation((-0.32 + 0.07 * k, side * 1.13, 0.2)))
     # Recognition diamond on the roof between the hatches (reads from above, where the player's camera is).
-    box(b, (0, 0, 0), (0.4, 0.4, 0.006), m["recog"], matrix=place(-0.12, 0.0, 0.616, yaw=math.pi / 4))
-    obj = b.build("Turret")
-    del off
-    return obj
+    box(b, (0, 0, 0), (0.4, 0.4, 0.006), m["recog"], matrix=place(-0.62, 0.0, 0.632, yaw=math.pi / 4))
+    return b.build("Turret")
 
 
 def build_gun(m):
-    """Autocannon (about 30 mm) with a mantlet, a coaxial machine gun and a muzzle brake; local origin = trunnions."""
+    """125 mm smoothbore with a thermal sleeve in sections and a bore evacuator, no muzzle brake; the coaxial 7.62 mm
+    machine gun's barrel out of the gun shield to its right. Local origin = trunnions."""
     b = MeshBuilder()
 
     def colour_g(co, n):
         return colour_hull(co + TURRET_PIVOT + GUN_PIVOT_LOCAL, n)
 
-    mant = [[Vector((x, y, z)) for y, z in ((-0.3, -0.16), (0.3, -0.16), (0.32, 0.12), (-0.32, 0.12))] for x in (-0.05, 0.16)]
-    mant.append([Vector((0.26, y * 0.7, z * 0.7)) for y, z in ((-0.3, -0.16), (0.3, -0.16), (0.32, 0.12), (-0.32, 0.12))])
-    loft(b, mant, m["paint"], colour_fn=colour_g, bevel=0.015)
-    cyl(b, (0.24, 0.0, 0.0), (0.85, 0.0, 0.0), 0.075, m["paint"], sides=16, colour_fn=colour_g)  # barrel jacket
-    cyl(b, (0.85, 0.0, 0.0), (0.92, 0.0, 0.0), 0.075, m["paint"], sides=16, colour_fn=colour_g, r2=0.045)
-    cyl(b, (0.92, 0.0, 0.0), (2.55, 0.0, 0.0), 0.042, m["paint"], sides=14, colour_fn=colour_g, r2=0.036)
-    cyl(b, (2.55, 0.0, 0.0), (2.75, 0.0, 0.0), 0.055, m["steel"], sides=14, colour_fn=colour_g)
-    for k in range(4):  # muzzle brake ports
-        x = 2.59 + 0.045 * k
-        box(b, (x, 0.0, 0.0), (0.02, 0.12, 0.03), m["glass"])
-    cyl(b, (0.2, -0.22, -0.05), (0.62, -0.22, -0.05), 0.022, m["steel"], sides=8, colour_fn=colour_g)  # coax
-    box(b, (0.22, -0.22, -0.05), (0.1, 0.07, 0.07), m["paint"], bevel=0.01)
+    # Gun shield (a short armoured collar round the root).
+    shield = [[Vector((x, y, z)) for y, z in ((-0.26, -0.2), (0.26, -0.2), (0.28, 0.16), (-0.28, 0.16))] for x in (0.12, 0.34)]
+    shield.append([Vector((0.44, y * 0.62, z * 0.62)) for y, z in ((-0.26, -0.2), (0.26, -0.2), (0.28, 0.16), (-0.28, 0.16))])
+    loft(b, shield, m["paint"], colour_fn=colour_g, bevel=0.015)
+    # Barrel: a slow taper from the shield to the muzzle, sleeve bands, the evacuator about 40 % out.
+    r0, r1 = 0.105, 0.078
+    x0, x1 = 0.42, MUZZLE_X
+    rad = lambda x: r0 + (r1 - r0) * (x - x0) / (x1 - x0)  # noqa: E731
+    ev0, ev1 = 2.05, 2.7
+    cyl(b, (x0, 0, 0), (ev0, 0, 0), rad(x0), m["paint"], sides=16, colour_fn=colour_g, r2=rad(ev0))
+    cyl(b, (ev0, 0, 0), (ev0 + 0.08, 0, 0), rad(ev0), m["paint"], sides=16, colour_fn=colour_g, r2=0.145)
+    cyl(b, (ev0 + 0.08, 0, 0), (ev1 - 0.08, 0, 0), 0.145, m["paint"], sides=16, colour_fn=colour_g)
+    cyl(b, (ev1 - 0.08, 0, 0), (ev1, 0, 0), 0.145, m["paint"], sides=16, colour_fn=colour_g, r2=rad(ev1))
+    cyl(b, (ev1, 0, 0), (x1, 0, 0), rad(ev1), m["paint"], sides=16, colour_fn=colour_g, r2=r1)
+    for x in (1.1, 1.7, 3.4, 4.15):  # sleeve section bands
+        cyl(b, (x, 0, 0), (x + 0.05, 0, 0), rad(x) + 0.012, m["paint"], sides=16, colour_fn=colour_g)
+    cyl(b, (x1 - 0.06, 0, 0), (x1, 0, 0), r1 + 0.01, m["steel"], sides=16, colour_fn=colour_g)  # muzzle ring
+    cyl(b, (x1 - 0.001, 0, 0), (x1 + 0.002, 0, 0), 0.0625, m["glass"], sides=12, colour_fn=colour_g)  # the dark bore
+    # Coaxial machine gun: its port in the shield and the short barrel.
+    box(b, (0.36, COAX.y, COAX.z), (0.16, 0.09, 0.09), m["paint"], bevel=0.012)
+    cyl(b, (0.3, COAX.y, COAX.z), (COAX.x, COAX.y, COAX.z), 0.017, m["steel"], sides=8, colour_fn=colour_g)
     return b.build("Gun")
 
 
@@ -681,24 +707,25 @@ def gbox(node, centre, size, pitch=0.0, origin=(0, 0, 0)):
 
 
 def collision():
-    """Simple shapes ragdolls and dropped rifles hit (task 5): lower hull, upper hull and sponsons, the glacis, the
-    running gear each side (skirts down to near the ground), the turret with its basket, the gun barrel."""
+    """Simple shapes ragdolls and dropped rifles hit: lower hull between the tracks, upper hull over the tracks to the
+    deck at 1.50, the glacis, the running gear each side (skirts down to near the ground), the turret (body, front,
+    rear bin, cupola) and the gun barrel."""
     boxes = [
-        gbox("Hull", (-1.06, 0, 0.84), (4.24, 2.04, 0.72)),           # lower hull, rear and middle
-        gbox("Hull", (-0.65, 0, 1.48), (5.1, 3.0, 0.64)),             # upper hull over the sponsons, flat deck at 1.80
-        gbox("Hull", (2.2, 0, 0.82), (2.3, 2.04, 0.6)),               # nose under the glacis
+        gbox("Hull", (-0.1, 0, 0.8), (6.4, 1.96, 0.62)),                    # lower hull between the tracks
+        gbox("Hull", (-0.87, 0, 1.3), (4.85, 3.4, 0.4)),                    # upper hull to the flat deck at 1.50
     ]
-    slope = math.atan2(1.80 - 1.14, 3.32 - 1.05)
-    mid = Vector(((1.05 + 3.32) / 2, 0, (1.80 + 1.14) / 2))
-    down = Vector((math.sin(slope), 0, -math.cos(slope))) * 0.28  # the box's top face lies on the glacis
-    boxes.append(gbox("Hull", mid + down, (2.36, 2.9, 0.56), pitch=slope))
+    mid = Vector(((GLACIS_X0 + GLACIS_X1) / 2, 0, (DECK_Z + NOSE_Z) / 2))
+    down = Vector((math.sin(GLACIS_SLOPE), 0, -math.cos(GLACIS_SLOPE))) * 0.2  # the box's top face lies on the glacis
+    boxes.append(gbox("Hull", mid + down, (1.95, 3.3, 0.4), pitch=GLACIS_SLOPE))
     for side in (1, -1):
-        yc = side * GAUGE / 2
-        boxes.append(gbox("Hull", (0.0, yc + side * 0.05, 0.6), (6.3, 0.62, 1.04)))  # tracks and skirts, z 0.08..1.12
-    boxes.append(gbox("Turret", TURRET_PIVOT + Vector((-0.05, 0, 0.31)), (2.14, 1.84, 0.62), origin=TURRET_PIVOT))
-    boxes.append(gbox("Turret", TURRET_PIVOT + Vector((-1.17, 0, 0.38)), (0.46, 1.44, 0.28), origin=TURRET_PIVOT))
+        boxes.append(gbox("Hull", (0.0, side * 1.36, 0.58), (6.75, 0.72, 1.04)))  # tracks and skirts, z 0.06..1.10
+    tp = TURRET_PIVOT
+    boxes.append(gbox("Turret", tp + Vector((-0.2, 0, 0.36)), (1.9, 2.2, 0.72), origin=tp))       # body
+    boxes.append(gbox("Turret", tp + Vector((0.95, 0, 0.33)), (0.66, 1.6, 0.62), origin=tp))      # front cheeks
+    boxes.append(gbox("Turret", tp + Vector((-1.4, 0, 0.36)), (0.5, 1.5, 0.56), origin=tp))       # rear bin and bundle
+    boxes.append(gbox("Turret", tp + Vector((-0.15, -0.45, 0.88)), (0.75, 0.75, 0.36), origin=tp))  # cupola and HMG
     gun = TURRET_PIVOT + GUN_PIVOT_LOCAL
-    boxes.append(gbox("Gun", gun + Vector((1.45, 0, 0)), (2.6, 0.14, 0.14), origin=gun))
+    boxes.append(gbox("Gun", gun + Vector(((0.3 + MUZZLE_X) / 2, 0, 0)), (MUZZLE_X - 0.3, 0.24, 0.24), origin=gun))
     return boxes
 
 
@@ -731,6 +758,7 @@ def build():
     # Snow / dirt allowance from where each vertex ends up (boxes are built with a default colour that would let snow
     # settle everywhere), then the baked cavity, then worn paint on the hull, turret and gun edges.
     low = set(wheels + links)
+    link_set = set(links)
     for obj in meshes:
         fn = colour_low if obj in low else colour_hull
         origin = Vector(obj["origin"])
@@ -738,7 +766,7 @@ def build():
         for v in obj.data.vertices:
             r, g, _, _ = fn(v.co + origin, v.normal)
             col.data[v.index].color = (r, g, 1.0, 1.0)
-        if obj not in set(links):
+        if obj not in link_set:
             common.bake_cavity(obj, rays=10, distance=0.5)
         else:
             for v in obj.data.vertices:  # links are tiny: a fixed half-open cavity
@@ -774,9 +802,10 @@ def build():
         "wheel_side": {k: ("L" if k[6] == "L" else "R") for k in radii},
         "tracks": [sd[4] for sd in sides],
         "turret": "Turret", "gun": "Gun",
-        "muzzle": game(Vector((2.78, 0, 0))),
-        "exhaust": [game(Vector((-1.6, -1.62, 1.52)))],
-        "exhaust_dir": game(Vector((0, -1, 0.3))),
+        "muzzle": game(Vector((MUZZLE_X + 0.03, 0, 0))),
+        "coax": game(COAX + Vector((0.03, 0, 0))),
+        "exhaust": [game(Vector((-1.55, 1.42, 1.25)))],
+        "exhaust_dir": game(Vector((0, 1, 0.3))),
         "collision": collision(),
     })
     common.save_work("tank")
@@ -790,12 +819,8 @@ if __name__ == "__main__":
         import preview
         dev = "GPU" if "--gpu" in args else "CPU"
         preview.render(parts, os.path.join(common.PREVIEWS, "tank_three_quarter.png"), size=1000, width=1500, samples=48,
-                       pitch=32, yaw=-38, distance=13, device=dev, lens=50)
+                       pitch=32, yaw=-38, distance=15, device=dev, lens=50)
+        preview.render(parts, os.path.join(common.PREVIEWS, "tank_side_low.png"), size=800, width=1800, samples=48,
+                       pitch=4, yaw=0, distance=18, device=dev, lens=50, focus=(1.4, 0.0, 1.1))
         preview.render(parts, os.path.join(common.PREVIEWS, "tank_game.png"), size=900, width=1400, samples=48, pitch=40,
                        yaw=180 - 15, distance=55, device=dev, lens=85)
-        preview.render(parts, os.path.join(common.PREVIEWS, "tank_close.png"), size=1000, width=1500, samples=64, pitch=14,
-                       yaw=150, distance=6.0, device=dev, lens=50, focus=(1.4, 1.4, 0.6))
-        preview.render(parts, os.path.join(common.PREVIEWS, "tank_front.png"), size=1000, width=1500, samples=48, pitch=22,
-                       yaw=120, distance=11, device=dev, lens=50)
-        preview.render(parts, os.path.join(common.PREVIEWS, "tank_rear.png"), size=900, width=1400, samples=48, pitch=28,
-                       yaw=125, distance=12, device=dev, lens=50)

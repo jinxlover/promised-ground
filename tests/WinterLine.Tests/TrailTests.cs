@@ -184,12 +184,15 @@ public class TrailTests(ITestOutputHelper output)
         var counts = Gunfire.Count(shots);
         foreach (var (weapon, rounds, tracers) in counts)
             output.WriteLine($"{weapon}: {rounds} rounds, {tracers} tracers ({100f * tracers / rounds:F0}%)");
-        // Neither absent nor overdone: belts 1 in 5, HE-T all, riflemen a few.
+        // Neither absent nor overdone: belts 1 in 5 (the carrier's HMG and the tank's coaxial MG), riflemen a few.
         var hmg = counts.Single(c => c.Weapon == Weapons.Hmg127.Id);
         Assert.Equal(LookTestVehicles.CarrierBursts.Sum(b => b.Rounds), hmg.Rounds);
         Assert.Equal(Enumerable.Range(0, hmg.Rounds).Count(r => r % 5 == 4), hmg.Tracers);
-        var ac = counts.Single(c => c.Weapon == Weapons.Autocannon30.Id);
-        Assert.Equal(ac.Rounds, ac.Tracers);
+        var coax = counts.Single(c => c.Weapon == Weapons.Coax762.Id);
+        Assert.Equal(LookTestVehicles.Bursts.Length * LookTestVehicles.BurstRounds, coax.Rounds);
+        Assert.Equal(Enumerable.Range(0, coax.Rounds).Count(r => r % 5 == 4), coax.Tracers);
+        Assert.Equal(3 * LookTestVehicles.Bursts.Length, coax.Tracers); // three tracers a burst, as the old 3-round bursts
+        Assert.DoesNotContain(counts, c => c.Weapon == Weapons.Autocannon30.Id); // the tank carries no autocannon
         var rifles = counts.Where(c => c.Weapon.StartsWith("rifle", StringComparison.Ordinal)).ToList();
         Assert.True(rifles.Sum(c => c.Rounds) > 50);
         Assert.InRange(rifles.Sum(c => c.Tracers), 1, rifles.Sum(c => c.Rounds) / 4);

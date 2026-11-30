@@ -323,7 +323,7 @@ public class UnitsTests
         Assert.All(new[] { "Hull", "TrackL", "TrackR", "Wheel_L1", "Wheel_R1" }, p => Assert.Contains(byName[p], Children("LOD0")));
         var model = GlbLoader.Load(ModelPath("tank"));
         Assert.InRange(model.Lods[0].TriangleCount, 20000, 80000);
-        Assert.InRange(model.BoundsMax.X - model.BoundsMin.X, 6.2f, 9.5f);   // hull plus gun overhang
+        Assert.InRange(model.BoundsMax.X - model.BoundsMin.X, 6.2f, 9.8f);   // hull plus gun overhang (real counterpart 9.5-9.7 m)
         Assert.InRange(model.BoundsMin.Y, -0.01f, 0.01f);                     // tracks on the ground plane
     }
 }

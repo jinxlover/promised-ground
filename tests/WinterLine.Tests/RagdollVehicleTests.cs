@@ -94,8 +94,8 @@ public class RagdollVehicleTests
     [Fact]
     public void A_body_thrown_at_a_still_hull_stays_outside_it()
     {
-        // The tank's left side (track skirts at about z = 1.6 from its centre) faces him 1.1 m away.
-        var r = Bake("run", 0.3f, new Vector3(0f, 2.5f, 5f), TankAt(0.5f, 2.75f));
+        // The tank's left side (skirts at about z = 1.72 from its centre) faces him 1.1 m away.
+        var r = Bake("run", 0.3f, new Vector3(0f, 2.5f, 5f), TankAt(0.5f, 2.87f));
         var (depth, where) = DeepestInside(r);
         // Joints are the middle of the limbs: a body surface touching the hull leaves its joints outside.
         Assert.True(depth < 0.03f, $"{depth:F3} m inside: {where}");
@@ -106,8 +106,8 @@ public class RagdollVehicleTests
     [Fact]
     public void A_body_falling_onto_the_deck_rests_on_it()
     {
-        // Kneeling on the rear deck (deck top 1.80 above the ground the tank stands on, which is 1.80 below him).
-        var r = Bake("kneel_fire", 0.8f, new Vector3(-0.8f, 0f, 0.2f), TankAt(1.6f, 0f, floor: -1.8f), ground: -1.8f);
+        // Kneeling on the rear deck (deck top 1.50 above the ground the tank stands on, which is 1.50 below him).
+        var r = Bake("kneel_fire", 0.8f, new Vector3(-0.8f, 0f, 0.2f), TankAt(2.5f, 0f, floor: -1.5f), ground: -1.5f);
         Assert.True(DeepestInside(r).Depth < 0.03f, DeepestInside(r).Where);
         var end = Hips(r.Fall, r.Fall.Length);
         Assert.InRange(end.Y, 0.05f, 0.45f);
@@ -116,15 +116,15 @@ public class RagdollVehicleTests
     [Fact]
     public void A_body_on_a_moving_vehicle_moves_with_it_or_slides_off()
     {
-        var r = Bake("kneel_fire", 0.8f, new Vector3(-0.8f, 0f, 0.2f), TankAt(1.6f, 0f, floor: -1.8f, drive: 8f, driveAt: 2f), ground: -1.8f);
+        var r = Bake("kneel_fire", 0.8f, new Vector3(-0.8f, 0f, 0.2f), TankAt(2.5f, 0f, floor: -1.5f, drive: 8f, driveAt: 2f), ground: -1.5f);
         Assert.True(DeepestInside(r).Depth < 0.03f, DeepestInside(r).Where);
         var lying = Hips(r.Fall, 1.9f);
-        // Before the drive starts (2 s) he lies on the deck (deck top at y 0, the ground 1.8 m below), not beside the tank.
+        // Before the drive starts (2 s) he lies on the deck (deck top at y 0, the ground 1.5 m below), not beside the tank.
         Assert.InRange(lying.Y, 0.0f, 0.5f);
         Assert.InRange(lying.X, -2.0f, 4.5f);
         var end = Hips(r.Fall, r.Fall.Length);
         var rode = end.X - lying.X > 4f && end.Y > 0f;
-        var slid = end.Y < -1.2f;
+        var slid = end.Y < -0.95f;
         Assert.True(rode || slid, $"hips from {lying} to {end}");
     }
 
@@ -154,7 +154,7 @@ public class RagdollVehicleTests
                     peak = MathF.Max(peak, Vector3.Distance(fall.BodyPosition(f, b), fall.BodyPosition(f - 1, b)) * fall.Rate);
             return peak;
         }
-        var touching = Bake("kneel_fire", 0.8f, new Vector3(0f, 0f, 0.6f), TankAt(0f, 2.05f));
+        var touching = Bake("kneel_fire", 0.8f, new Vector3(0f, 0f, 0.6f), TankAt(0f, 2.11f));
         var free = Bake("kneel_fire", 0.8f, new Vector3(0f, 0f, 0.6f), TankAt(0f, 40f));
         // The start pose really overlaps the hull: a joint within 8 cm of a box (limbs are thicker than that), so the
         // body's shapes start inside it.

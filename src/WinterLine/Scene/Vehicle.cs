@@ -57,6 +57,8 @@ public sealed class VehicleSpec
     public string Turret { get; init; } = "Turret";
     public string Gun { get; init; } = "Gun";
     public Vector3 Muzzle { get; init; }
+    /// <summary>The coaxial machine gun's muzzle (gun frame), when the vehicle has one.</summary>
+    public Vector3? Coax { get; init; }
     public Vector3[] Exhausts { get; init; } = [];
     public Vector3 ExhaustDirection { get; init; } = Vector3.UnitY;
     public required IReadOnlyList<VehicleBox> Collision { get; init; }
@@ -107,6 +109,7 @@ public sealed class VehicleSpec
                 Turret = r.TryGetProperty("turret"u8, out var tu) ? tu.GetString()! : "Turret",
                 Gun = r.TryGetProperty("gun"u8, out var gu) ? gu.GetString()! : "Gun",
                 Muzzle = r.TryGetProperty("muzzle"u8, out var mz) ? V(mz) : Vector3.Zero,
+                Coax = r.TryGetProperty("coax"u8, out var cx) ? V(cx) : null,
                 Exhausts = r.TryGetProperty("exhaust"u8, out var ex) ? ex.EnumerateArray().Select(V).ToArray() : [],
                 ExhaustDirection = r.TryGetProperty("exhaust_dir"u8, out var ed) ? Vector3.Normalize(V(ed)) : Vector3.UnitY,
                 Collision = boxes,
@@ -314,6 +317,9 @@ public sealed class VehicleRig
 
     /// <summary>The muzzle in the world for a state.</summary>
     public Vector3 MuzzleWorld(TankState state) => Vector3.Transform(Spec.Muzzle, JointWorld(state, Spec.Gun));
+
+    /// <summary>The coaxial machine gun's muzzle in the world for a state (the main muzzle if the vehicle has none).</summary>
+    public Vector3 CoaxWorld(TankState state) => Vector3.Transform(Spec.Coax ?? Spec.Muzzle, JointWorld(state, Spec.Gun));
 }
 
 /// <summary>

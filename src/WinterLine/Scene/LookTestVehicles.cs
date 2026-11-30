@@ -33,9 +33,12 @@ public static class LookTestVehicles
 {
     /// <summary>When the tank sets off along its ruts and how fast it drives (it stops at the ruts' end before -3 s).</summary>
     public const float TankSpeed = 3.6f, TankAccel = 0.9f, TankArrive = -3.4f, TankDrive_ = 44f;
-    /// <summary>The bursts (three rounds each) and the turret aims.</summary>
+    /// <summary>The coaxial machine gun's bursts (start times, <see cref="BurstRounds"/> rounds each at the gun's cyclic
+    /// rate, about 750 rounds a minute; with a 4:1 belt each burst shows three tracers, as the earlier three-round
+    /// all-tracer autocannon bursts did).</summary>
     public static readonly float[] Bursts = [0.9f, 4.6f, 9.2f];
-    public const float RoundGap = 0.22f;
+    public const int BurstRounds = 15;
+    public const float RoundGap = 0.08f;
     /// <summary>Where the carrier waits (ground centre), which way it faces, and when it moves off.</summary>
     public static readonly Vector2 CarrierAt = new(-21f, 8.5f);
     public static readonly Vector2 CarrierHeading = Vector2.Normalize(new Vector2(1f, -0.6f));
@@ -70,16 +73,18 @@ public static class LookTestVehicles
         // Turret: toward the machine-gun pit, then along the trench to the north.
         var hullYaw = Grounding.YawToward(heading);
         float Toward(Vector2 target) => Wrap(Grounding.YawToward(target - stop) - hullYaw);
-        // The gun is laid down onto its target (the muzzle stands about 2.2 m above the ground), so the rounds strike
-        // the pit's edge and the trench instead of flying over everything.
-        float Down(Vector2 target, float above) => -MathF.Atan2(2.2f - above, Vector2.Distance(stop, target) - 2.6f);
+        // The gun is laid down onto its target (the coaxial machine gun's muzzle stands about 1.85 m above the ground,
+        // 1.7 m ahead of the hull centre), so the rounds strike the pit's edge and the trench instead of flying over.
+        float Down(Vector2 target, float above) => -MathF.Atan2(1.85f - above, Vector2.Distance(stop, target) - 1.7f);
         var aims = new List<TankAim>
         {
             new(TankArrive + 0.6f, Toward(terrain.PitCentre), Down(terrain.PitCentre, 0.5f)),
             new(7.4f, Toward(new Vector2(1.8f, -16.5f)), Down(new Vector2(1.8f, -16.5f), 0.3f)),
         };
-        var shots = Bursts.SelectMany(b => new[] { b, b + RoundGap, b + 2f * RoundGap }).ToList();
-        return new TankScript(spec, [new TankMove(go, points, TankSpeed, TankAccel)], aims, shots);
+        var shots = Bursts.SelectMany(b => Enumerable.Range(0, BurstRounds).Select(i => b + i * RoundGap)).ToList();
+        // The main gun's round (its flash and blast are the timeline's TankFire event) recoils the gun and rocks the hull.
+        return new TankScript(spec, [new TankMove(go, points, TankSpeed, TankAccel)], aims, shots)
+        { Weapon = Weapons.Coax762.Id, Coax = true, Kick = 0f, MainGun = [LookTestEvents.TankMainGunAt] };
     }
 
     public static TankScript CarrierScript(VehicleSpec spec, Terrain terrain)

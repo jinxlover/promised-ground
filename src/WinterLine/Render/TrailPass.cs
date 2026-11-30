@@ -51,7 +51,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
     }
 
     /// <summary>Seconds a weapon's muzzle flash lasts.</summary>
-    public static float FlashLife(Weapon w) => w.Kind switch { "autocannon" => 0.075f, "hmg" => 0.055f, _ => 0.045f };
+    public static float FlashLife(Weapon w) => w.Kind switch { "autocannon" => 0.075f, "hmg" => 0.055f, "mg" => 0.05f, _ => 0.045f };
 
     /// <summary>Shots fired in (time - span, time].</summary>
     private (int From, int To) Window(float time, float span)
@@ -155,6 +155,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
         {
             "autocannon" => (3, 2.2f, 0.3f, 0.7f),
             "hmg" => (2, 1.8f, 0.22f, 0.5f),
+            "mg" => (1, 1.6f, 0.17f, 0.4f),
             _ => (1, 1.4f, 0.14f, 0.32f),
         };
         if (age < life)
@@ -177,7 +178,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
             {
                 var head = shot.PositionAt(age);
                 var tail = shot.PositionAt(MathF.Max(lit, age - 0.012f));
-                var width = w.Kind == "autocannon" ? 0.16f : w.Kind == "hmg" ? 0.11f : 0.08f;
+                var width = w.Kind == "autocannon" ? 0.16f : w.Kind == "hmg" ? 0.11f : w.Kind == "mg" ? 0.1f : 0.08f;
                 into.Add(Streak(head, tail, width, width * 0.4f, w.TracerColour, 16f));
             }
         }

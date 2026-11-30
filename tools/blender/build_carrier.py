@@ -150,6 +150,19 @@ def build_wheel(m, name, x, side):
     return bt.part(b, name, (x, yc, WHEEL_R))
 
 
+def colour_wheel(co, n, origin):
+    """Tyres read as dark rubber with a distinct painted hub from the game camera (the running-gear mud tint made
+    them brown drums): little dirt on the tyre (a muddy band only where it meets the ground), light snow caked on the
+    up-facing tread and shoulders; the hub (inside the tyre's bead, r < 0.34) keeps clean-ish paint."""
+    d = co - Vector(origin)
+    r = math.hypot(d.x, d.z)
+    if r < 0.335:
+        return (0.12 if n.z > 0.3 else 0.04, 0.18, 1.0, 1.0)
+    dirt = 0.12 + 0.3 * max(0.0, min(1.0, (0.25 - co.z) / 0.25))
+    snow = 0.35 if n.z > 0.45 else 0.06
+    return (snow, dirt, 1.0, 1.0)
+
+
 def build_turret(m):
     """A small remote gun mount on the roof: ring, armoured box with sight, ammunition box; pivot on the ring."""
     b = MeshBuilder()
@@ -257,8 +270,8 @@ def build():
     hatches = [build_hatch(m, n, h) for n, h in HATCHES.items()]
     meshes = [hull, turret, gun, ramp] + hatches + wheels
     for obj in meshes:
-        fn = bt.colour_low if obj in wheels else bt.colour_hull
         origin = Vector(obj["origin"])
+        fn = (lambda co, n, o=origin: colour_wheel(co, n, o)) if obj in wheels else bt.colour_hull
         col = obj.data.color_attributes["Col"]
         for v in obj.data.vertices:
             r, g, _, _ = fn(v.co + origin, v.normal)

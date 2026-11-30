@@ -49,10 +49,14 @@ public static class Weapons
     public static readonly Weapon RifleB = new("rifle_b", "rifle", 7.62f, 715f, 30, 4f, 800f, Green, 0.4f, false, 6f, 4f, 0.28f);
     /// <summary>The carrier's roof heavy machine gun (12.7 mm class), belt 4:1.</summary>
     public static readonly Weapon Hmg127 = new("hmg_127", "hmg", 12.7f, 890f, 100, 8f, 1600f, Red, 0.8f, false, 12f, 6f, 0.45f);
-    /// <summary>The tank's 30 mm autocannon firing HE-T.</summary>
+    /// <summary>A 30 mm autocannon firing HE-T (no vehicle in the look test carries one since the tank pass; kept for
+    /// infantry fighting vehicles).</summary>
     public static readonly Weapon Autocannon30 = new("autocannon_30", "autocannon", 30f, 960f, 340, 10f, 4000f, Red, 1.2f, true, 26f, 9f, 0.9f);
+    /// <summary>The tank's coaxial machine gun (7.62 x 54R class, beside the main gun): 250-round belts, 4:1 tracer,
+    /// about 850 m/s; the trace burns to about 1000 m (estimate). See tank-realism-report.md.</summary>
+    public static readonly Weapon Coax762 = new("coax_762", "mg", 7.62f, 850f, 250, 5f, 1000f, Red, 0.5f, false, 9f, 5f, 0.32f);
 
-    public static readonly IReadOnlyList<Weapon> All = [RifleA, RifleB, Hmg127, Autocannon30];
+    public static readonly IReadOnlyList<Weapon> All = [RifleA, RifleB, Hmg127, Autocannon30, Coax762];
 
     public static Weapon Get(string id) => All.FirstOrDefault(w => w.Id == id)
         ?? throw new ArgumentException($"No weapon '{id}' (known: {string.Join(", ", All.Select(w => w.Id))}).", nameof(id));
@@ -60,7 +64,7 @@ public static class Weapons
     /// <summary>The loading a weapon's shooter uses.</summary>
     public static Loading LoadingOf(Weapon w, bool leader) => w.Kind switch
     {
-        "hmg" => Loading.FourToOne,
+        "hmg" or "mg" => Loading.FourToOne,
         "autocannon" => Loading.EveryRound,
         _ => leader ? Loading.Leader : Loading.Indicator,
     };
@@ -179,7 +183,7 @@ public static class Gunfire
                     continue;
                 var ground = heightAt(t);
                 var state = TankDrive.At(v.Script, t, ground);
-                var muzzle = v.Rig.MuzzleWorld(state);
+                var muzzle = v.Script.Coax ? v.Rig.CoaxWorld(state) : v.Rig.MuzzleWorld(state);
                 var dir = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, v.Rig.JointWorld(state, v.Rig.Spec.Gun)));
                 yield return new TimelineEvent(t, EventKind.GunMuzzle, new Vector3(muzzle.X, muzzle.Y - ground(muzzle.X, muzzle.Z), muzzle.Z), dir,
                     1f, 90000 + v.Name.Length * 1000 + round)

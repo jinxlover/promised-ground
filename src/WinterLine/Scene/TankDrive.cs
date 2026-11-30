@@ -24,8 +24,13 @@ public sealed record TankScript(VehicleSpec Spec, IReadOnlyList<TankMove> Moves,
     /// <summary>The gun's weapon (<see cref="Weapons"/>) for the shots' flashes and tracers.</summary>
     public string Weapon { get; init; } = Weapons.Autocannon30.Id;
     /// <summary>Share of the full recoil travel and hull rock each round gives (a roof machine gun barely moves its
-    /// vehicle).</summary>
+    /// vehicle; a coaxial machine gun moves neither gun nor hull: 0).</summary>
     public float Kick { get; init; } = 1f;
+    /// <summary>The shots come from the coaxial machine gun beside the main gun (sidecar "coax"), not the main muzzle.</summary>
+    public bool Coax { get; init; }
+    /// <summary>Main gun rounds (scene seconds): full recoil and hull rock of a big gun (<see cref="TankDrive.MainGunKick"/>).
+    /// Their flash and blast are timeline events of their own (EventKind.TankFire).</summary>
+    public IReadOnlyList<float> MainGun { get; init; } = [];
 
     /// <summary>A vehicle that stays where it is, facing <paramref name="heading"/> (ground direction).</summary>
     public static TankScript Parked(VehicleSpec spec, Vector2 position, Vector2 heading) =>
@@ -64,6 +69,9 @@ public static class TankDrive
     public static readonly float GunMin = -8f * MathF.PI / 180f, GunMax = 20f * MathF.PI / 180f;
     /// <summary>Recoil travel of the gun (metres) and its timing.</summary>
     public const float RecoilTravel = 0.12f;
+    /// <summary>A main gun round's recoil and rock as a share of <see cref="RecoilTravel"/> / the per-round rock (a 125 mm
+    /// gun runs back about 0.3 m; the hull visibly rocks).</summary>
+    public const float MainGunKick = 2.5f;
     /// <summary>The hull rocks about this point (model frame) on its suspension.</summary>
     public static readonly Vector3 RockPivot = new(0f, 0.9f, 0f);
     /// <summary>Hull pitch per m/s² of acceleration (radians) and the suspension's ringing.</summary>
@@ -246,6 +254,14 @@ public static class TankDrive
             recoil = MathF.Max(recoil, RecoilAt(age) * script.Kick);
             shotRock += Ring(age) * script.Kick;
         }
+        foreach (var shot in script.MainGun)
+        {
+            var age = time - shot;
+            if (age < 0f || age > 3f)
+                continue;
+            recoil = MathF.Max(recoil, RecoilAt(age) * MainGunKick);
+            shotRock += Ring(age) * MainGunKick;
+        }
         var gunAxis = Vector3.Cross(new Vector3(MathF.Cos(turretYaw), 0f, -MathF.Sin(turretYaw)), Vector3.UnitY);
         var rock = Vector3.UnitZ * pitch + gunAxis * (shotRock * ShotRock);
         var hull = chassis;
@@ -280,7 +296,7 @@ public static class TankDrive
                 end = MathF.Max(end, leg.Move.Start + leg.Duration + 3f);
         foreach (var aim in script.Aims ?? [])
             end = MathF.Max(end, aim.Start + 6f);
-        foreach (var shot in script.Shots ?? [])
+        foreach (var shot in (script.Shots ?? []).Concat(script.MainGun))
             end = MathF.Max(end, shot + 3f);
         return end;
     }

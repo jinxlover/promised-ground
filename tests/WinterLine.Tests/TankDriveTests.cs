@@ -35,7 +35,7 @@ public class TankDriveTests
         var turret = model.Nodes[model.NodeIndex("Turret")];
         Assert.Equal("Hull", model.Nodes[turret.Parent].Name);
         Assert.Equal("Turret", model.Nodes[model.Nodes[model.NodeIndex("Gun")].Parent].Name);
-        Assert.True(Vector3.Distance(turret.Local.Translation, new Vector3(0.45f, 1.80f, 0f)) < 1e-4f);
+        Assert.True(Vector3.Distance(turret.Local.Translation, new Vector3(0.15f, 1.50f, 0f)) < 1e-4f);
         Assert.NotEmpty(turret.Parts);
     }
 
@@ -43,7 +43,7 @@ public class TankDriveTests
     public void Turret_turns_about_its_pivot()
     {
         var rig = Tank.Value;
-        var pivot = new Vector3(0.45f, 1.80f, 0f);
+        var pivot = new Vector3(0.15f, 1.50f, 0f);
         var turned = Joint(rig, Still(turret: 1.1f), "Turret");
         var rest = rig.Bind[rig.JointIndex("Turret")];
         Assert.True(Vector3.Distance(Vector3.Transform(Vector3.Zero, turned), pivot) < 1e-4f);
@@ -168,5 +168,34 @@ public class TankDriveTests
         var carrier = Carrier.Value;
         foreach (var name in new[] { "Ramp", "Hatch_1", "Hatch_2", "Seat_1", "Seat_8", "Seat_Driver", "Exit_Rear" })
             Assert.True(carrier.JointIndex(name) >= 0, name);
+    }
+
+    [Fact]
+    public void Tank_coaxial_gun_fires_beside_the_main_gun_and_only_the_main_gun_recoils()
+    {
+        // Real-counterpart pass: the tank's bursts come from its coaxial machine gun (right of the main gun, parallel
+        // to it), the main gun's round alone recoils the gun and rocks the hull.
+        var rig = Tank.Value;
+        Assert.NotNull(rig.Spec.Coax);
+        var state = Still();
+        var gun = rig.JointWorld(state, rig.Spec.Gun);
+        var main = rig.MuzzleWorld(state);
+        var coax = rig.CoaxWorld(state);
+        Assert.InRange(main.X - coax.X, 4f, 4.8f);          // the coax muzzle sits at the gun shield, the main muzzle 4.6 m on
+        Assert.InRange(coax.Z, 0.25f, 0.45f);                // to the right (game +Z = the vehicle's right)
+        Assert.InRange(MathF.Abs(coax.Y - gun.Translation.Y), 0f, 0.1f);
+        Assert.InRange(main.X, 5.95f, 6.3f);                 // 9.5-9.8 m long with the gun forward (hull rear at -3.36)
+        var terrain = WinterLine.LookTest.CreateTerrain();
+        var script = LookTestVehicles.TankScript(rig.Spec, terrain);
+        Assert.True(script.Coax);
+        Assert.Equal(Weapons.Coax762.Id, script.Weapon);
+        Func<float, float, float> h = terrain.Height;
+        var burst = LookTestVehicles.Bursts[0];
+        Assert.Equal(0f, TankDrive.At(script, burst + 0.03f, h).Recoil);
+        var fired = TankDrive.At(script, LookTestEvents.TankMainGunAt + 0.03f, h);
+        Assert.InRange(fired.Recoil, 0.2f, 0.32f);
+        var before = TankDrive.At(script, LookTestEvents.TankMainGunAt - 0.05f, h);
+        Assert.NotEqual(before.Hull, TankDrive.At(script, LookTestEvents.TankMainGunAt + 0.3f, h).Hull);
+        Assert.True(TankDrive.StillAfter(script) >= LookTestEvents.TankMainGunAt + 3f);
     }
 }
