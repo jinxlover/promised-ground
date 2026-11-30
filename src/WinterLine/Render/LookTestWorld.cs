@@ -24,6 +24,8 @@ public sealed class LookTestAssets
     public Dictionary<string, IReadOnlyList<Model>> Soldiers { get; init; } = [];
     public Dictionary<string, AnimClip> Clips { get; init; } = [];
     public Squad? Squad { get; init; }
+    /// <summary>The squad's ragdoll falls, baked at load (none without the squad).</summary>
+    public SquadFalls Falls { get; init; } = SquadFalls.None;
 
     /// <param name="benchBlasts">Above 0: that many hero-sized blasts at once instead of the look-test set.</param>
     /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly, with its statues).</param>
@@ -59,6 +61,7 @@ public sealed class LookTestAssets
         var soldiers = new Dictionary<string, IReadOnlyList<Model>>();
         var clips = new Dictionary<string, AnimClip>();
         Squad? squad = null;
+        var falls = SquadFalls.None;
         if (animated)
         {
             foreach (var (faction, file) in new[] { ("a", "soldier_skinned.glb"), ("b", "soldier_skinned_b.glb") })
@@ -80,11 +83,14 @@ public sealed class LookTestAssets
             }
             squad = crowd == Cli.LineupSoldiers ? Squad.Lineup() : crowd > 0 ? Squad.Crowd(terrain, scene, crowd) : Squad.LookTest(terrain, scene);
             Startup.Step($"animated soldiers ({squad.Tracks.Count}, {soldiers["a"].Count} kit variants per faction)", watch);
+            falls = SquadFalls.Bake(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.Height);
+            if (falls.Count > 0)
+                Startup.Step($"ragdoll falls ({falls.Count} baked in {falls.BakeTime.TotalMilliseconds:F0} ms)", watch);
         }
         return new LookTestAssets
         {
             Terrain = terrain, Scene = scene, Models = models, Dressing = dressing, Wires = wires, Volumes = volumes, Blasts = blasts,
-            Soldiers = soldiers, Clips = clips, Squad = squad,
+            Soldiers = soldiers, Clips = clips, Squad = squad, Falls = falls,
         };
     }
 }
@@ -131,6 +137,7 @@ public sealed class LookTestWorld : IDisposable
             Renderer.Casters.Add(Skinned);
             Renderer.Moving.Add(Skinned);
             _clips = assets.Clips;
+            _falls = assets.Falls;
             if (assets.Squad is { } squad && assets.Soldiers.Count > 0)
             {
                 _tracks = squad.Tracks;
@@ -182,6 +189,7 @@ public sealed class LookTestWorld : IDisposable
     private const float SoldierHeight = 1.8f;
 
     private readonly Dictionary<string, AnimClip> _clips = [];
+    private readonly SquadFalls _falls = SquadFalls.None;
     private readonly IReadOnlyList<SoldierTrack> _tracks = [];
     private readonly List<Model> _models = [];
     private readonly int _variantCount;
@@ -229,24 +237,32 @@ public sealed class LookTestWorld : IDisposable
         for (var k = 0; k < _tracks.Count; k++)
         {
             var track = _tracks[k];
+            // Killed or thrown soldiers play their baked ragdoll fall (in the frame he had when it began).
             var now = Locomotion.At(track, time, ClipNamed, Terrain.Height);
             var before = previousTime is { } t ? Locomotion.At(track, t, ClipNamed, Terrain.Height) : now;
-            var model = Locomotion.Model(now);
-            var previousModel = Locomotion.Model(before);
+            var falling = _falls.TryPose(track, time, _poses[k], out var model);
+            if (!falling)
+            {
+                model = Locomotion.Model(now);
+                Locomotion.Pose(now, ClipNamed, _poses[k], _scratch!);
+            }
+            var previousModel = model;
+            if (previousTime is { } pt && !_falls.TryPose(track, pt, _previousPoses[k], out previousModel))
+            {
+                previousModel = Locomotion.Model(before);
+                Locomotion.Pose(before, ClipNamed, _previousPoses[k], _scratch!);
+            }
             previousModel.Translation += TestPreviousOffset;
-            var distance = Vector3.Distance(eye, now.Position + new Vector3(0f, 0.9f, 0f));
+            var centre = falling ? Vector3.Transform(_poses[k].Root, model) : now.Position + new Vector3(0f, 0.9f, 0f);
+            var distance = Vector3.Distance(eye, centre);
             var isFar = SoldierHeight * pixelsPerRadian / MathF.Max(distance, 0.1f) < FarLodPixels;
             far += isFar ? 1 : 0;
             var index = (track.Faction == "b" ? 2 : 0) * _variantCount + (isFar ? _variantCount : 0) + track.Variant % _variantCount;
             var palette = _palettes[index];
             var poseIndex = palette.Count / joints;
-            Locomotion.Pose(now, ClipNamed, _poses[k], _scratch!);
             AddPose(palette, skeleton, _poses[k]);
             if (previousTime is not null)
-            {
-                Locomotion.Pose(before, ClipNamed, _previousPoses[k], _scratch!);
                 AddPose(palette, skeleton, _previousPoses[k]);
-            }
             var previousIndex = previousTime is null ? poseIndex : poseIndex + 1;
             _instances[k] = new SkinnedInstance(model, previousModel, poseIndex, previousIndex, SoldierKit.InstanceParams(track.Id));
             _groups[index].Add(_instances[k]);

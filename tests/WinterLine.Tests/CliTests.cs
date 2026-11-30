@@ -21,6 +21,16 @@ public class CliTests
     }
 
     [Fact]
+    public void Focus_option_reads_a_ground_point_and_width()
+    {
+        Assert.Null(Cli.ParseCapture(["--capture", "a.png"])!.Focus);
+        Assert.Equal(new System.Numerics.Vector3(-12.5f, 4f, 8f), Cli.ParseCapture(["--capture", "a.png", "--focus", "-12.5,4,8"])!.Focus);
+        Assert.Equal(180f, Cli.ParseCapture(["--capture", "a.png", "--focus", "1,2,8,180"])!.FocusYawDeg);
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--focus", "1,2"]));
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--focus", "1,2,0"]));
+    }
+
+    [Fact]
     public void Soldiers_option_sets_the_crowd_size()
     {
         Assert.Equal(0, Cli.ParseCapture(["--capture", "a.png"])!.Soldiers);

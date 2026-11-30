@@ -16,9 +16,9 @@ namespace WinterLine.Anim;
 public sealed record SoldierBeat(float Start, string Clip, Vector2[]? Path);
 
 /// <summary>
-/// Task 4b hook: the moment a soldier is killed or thrown and the push he gets (world metres per second, along the
-/// blast). Until ragdolls exist the scripted beats play on; <see cref="Locomotion.FallAge"/> says how long he has been
-/// falling, so a ragdoll can start from the pose at <see cref="Time"/>.
+/// The moment a soldier is killed or thrown and the push he gets (world metres per second, along the blast or the
+/// shot). From <see cref="Time"/> on he plays his baked ragdoll fall (<see cref="SquadFalls"/>) instead of his beats;
+/// <see cref="Locomotion.FallAge"/> says how long he has been falling.
 /// </summary>
 public sealed record SoldierFall(float Time, Vector3 Impulse);
 
@@ -97,11 +97,11 @@ public static class Locomotion
         return Grounded(position, yaw, s.Clip, age, null, 1f, 0f, height);
     }
 
-    /// <summary>Seconds since the soldier's <see cref="SoldierTrack.Fall"/> began (null: not falling at this time).</summary>
     /// <summary>What the soldier plays from when to when (the beats after planning, still spans included).</summary>
     public static IReadOnlyList<(float Start, float End, string Clip)> ClipSpans(SoldierTrack track) =>
         PlanFor(track, ClipLibrary.Get).Select(s => (s.Start, s.End, s.Clip)).ToList();
 
+    /// <summary>Seconds since the soldier's <see cref="SoldierTrack.Fall"/> began (null: not falling at this time).</summary>
     public static float? FallAge(SoldierTrack track, float time) =>
         track.Fall is { } f && time >= f.Time ? time - f.Time : null;
 

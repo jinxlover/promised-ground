@@ -12,6 +12,16 @@ public sealed class Pose(int boneCount)
     public Quaternion[] Local { get; } = new Quaternion[boneCount];
 
     /// <summary>
+    /// Per-bone local translations replacing the skeleton's rest ones (null: rest, the usual case). Only a ragdoll sets
+    /// it, to drop the rifle out of the hand; <see cref="Sample"/> and <see cref="Blend"/> clear it.
+    /// </summary>
+    public Vector3[]? Translation { get; set; }
+
+    private Vector3[]? _translationBuffer;
+    /// <summary>A per-pose array for <see cref="Translation"/>, so setting it never allocates after the first time.</summary>
+    internal Vector3[] TranslationBuffer => _translationBuffer ??= new Vector3[Local.Length];
+
+    /// <summary>
     /// Samples <paramref name="clip"/> at <paramref name="seconds"/> into <paramref name="into"/>: linear root,
     /// shortest-arc slerp between neighbouring frames. A looping clip wraps (also for negative time) and its root
     /// keeps moving: each completed pass adds <see cref="AnimClip.CycleOffset"/>. A clip that does not loop holds
@@ -22,6 +32,7 @@ public sealed class Pose(int boneCount)
         var n = clip.Bones.Length;
         if (into.Local.Length != n)
             throw new ArgumentException($"pose has {into.Local.Length} bones, clip {clip.Name} has {n}", nameof(into));
+        into.Translation = null;
         var last = clip.FrameCount - 1;
         if (last == 0)
         {
@@ -53,6 +64,7 @@ public sealed class Pose(int boneCount)
         if (a.Local.Length != b.Local.Length || a.Local.Length != into.Local.Length)
             throw new ArgumentException($"pose sizes differ ({a.Local.Length}, {b.Local.Length}, {into.Local.Length})");
         into.Root = Vector3.Lerp(a.Root, b.Root, t);
+        into.Translation = null;
         for (var k = 0; k < a.Local.Length; k++)
             into.Local[k] = Slerp(a.Local[k], b.Local[k], t);
     }
@@ -89,7 +101,7 @@ public sealed class Pose(int boneCount)
         {
             var p = skeleton.Parents[i];
             var m = Matrix4x4.CreateFromQuaternion(pose.Local[i]);
-            m.Translation = p < 0 ? pose.Root : rest[i];
+            m.Translation = p < 0 ? pose.Root : pose.Translation?[i] ?? rest[i];
             into[i] = p < 0 ? m : m * into[p];
         }
     }

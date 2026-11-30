@@ -6,8 +6,8 @@ namespace WinterLine.Scene;
 /// <summary>
 /// The animated soldiers: scripted tracks (<see cref="SoldierTrack"/>) played by <see cref="Locomotion"/>. The look-test
 /// squad follows screenshot 1: attackers crossing the field toward the trench in short rushes (running, dropping prone,
-/// crawling, kneeling to fire, getting up again), the two nearest the hero blast marked as thrown by it (task 4b
-/// ragdolls; until then they dive), two more diving for cover, and defenders firing from behind the trench. Every
+/// crawling, kneeling to fire, getting up again), the two nearest the hero blast thrown by it (ragdolls), two more
+/// diving for cover, one runner and one defender shot (ragdolls), and defenders firing from behind the trench. Every
 /// track is checked over its whole script and nudged until it stays clear of trenches, craters, blocking scenery and
 /// the other soldiers.
 /// </summary>
@@ -130,7 +130,7 @@ public sealed class Squad
                     .Play("prone_aim", 30f)
                     .Track(faction, variant);
             case Role.Thrown:
-                // Thrown by the hero blast (task 4b ragdoll from its Fall); until then he dives away from it.
+                // Thrown by the hero blast: a ragdoll from his Fall on (the dive after it is never seen).
                 return S(spot - h * run * 2.5f * scale, -3f)
                     .Move("run", run * 2.4f).Play("dive").Play("prone_aim", 30f)
                     .Track(faction, variant);
@@ -260,7 +260,42 @@ public sealed class Squad
             }
             tracks.Add(track);
         }
-        return new Squad(tracks);
+        return new Squad(ShotCasualties(tracks, terrain));
+    }
+
+    /// <summary>When the two shot casualties of the look-test squad fall (scene seconds).</summary>
+    public const float ShotRunningAt = -0.4f, ShotKneelingAt = 1.0f;
+
+    /// <summary>
+    /// Two men shot (ragdoll falls, task 4b): the attacker nearest the hero blast who is running at
+    /// <see cref="ShotRunningAt"/> (hit from the trench: pushed back toward the west), and the defender kneeling
+    /// nearest the pit at <see cref="ShotKneelingAt"/>, who slumps forward onto its edge (the pit and trench cuts).
+    /// </summary>
+    private static List<SoldierTrack> ShotCasualties(List<SoldierTrack> tracks, Terrain terrain)
+    {
+        var hero = LookTestBlasts.HeroXZ;
+        Vector2 At(SoldierTrack t, float time)
+        {
+            var p = Locomotion.At(t, time, terrain).Position;
+            return new Vector2(p.X, p.Z);
+        }
+        var runner = tracks.Where(t => t.Faction == "a" && t.Fall is null && Locomotion.At(t, ShotRunningAt, terrain).Clip == "run")
+            .MinBy(t => Vector2.Distance(At(t, ShotRunningAt), hero));
+        var kneeler = tracks.Where(t => t.Faction == "b" && Locomotion.At(t, ShotKneelingAt, terrain).Clip == "kneel_fire")
+            .MinBy(t => Vector2.Distance(At(t, ShotKneelingAt), terrain.PitCentre));
+        return tracks.Select(t =>
+        {
+            if (t == runner)
+                return t with { Fall = new SoldierFall(ShotRunningAt, new Vector3(-1.5f, 0f, 0f)) };
+            if (t != kneeler)
+                return t;
+            // Toward the nearest point of the trench (down the slope of its cut).
+            var p = At(t, ShotKneelingAt);
+            var grad = new Vector2(terrain.DistanceToTrench(p.X + 0.1f, p.Y) - terrain.DistanceToTrench(p.X - 0.1f, p.Y),
+                terrain.DistanceToTrench(p.X, p.Y + 0.1f) - terrain.DistanceToTrench(p.X, p.Y - 0.1f));
+            var toward = -Vector2.Normalize(grad);
+            return t with { Fall = new SoldierFall(ShotKneelingAt, new Vector3(toward.X * 1.8f, 0f, toward.Y * 1.8f)) };
+        }).ToList();
     }
 
     /// <summary>Where the variety line-up stands (the "lineup" view): open, gentle ground at the field's west end.</summary>

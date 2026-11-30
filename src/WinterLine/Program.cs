@@ -36,6 +36,12 @@ try
     {
         capture = Cli.ParseCapture(args)!;
         camera = OrbitCamera.Preset(capture.View);
+        if (capture.Focus is { } focus)
+            camera = new OrbitCamera
+            {
+                MinWidth = MathF.Min(camera.MinWidth, focus.Z), Focus = new System.Numerics.Vector3(focus.X, 0f, focus.Y),
+                YawDeg = capture.FocusYawDeg ?? camera.YawDeg, PitchDeg = camera.PitchDeg, ViewWidthMetres = focus.Z,
+            };
         quality = Quality.Parse(capture.Quality);
     }
     else
@@ -253,7 +259,7 @@ namespace WinterLine
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
         float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on",
-        int Soldiers = 0);
+        int Soldiers = 0, System.Numerics.Vector3? Focus = null, float? FocusYawDeg = null);
 
     public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
@@ -299,6 +305,10 @@ namespace WinterLine
                     case "--width": options = options with { Width = Pixels(flag, value) }; break;
                     case "--height": options = options with { Height = Pixels(flag, value) }; break;
                     case "--view": options = options with { View = value }; break;
+                    case "--focus":
+                        var (focusAt, focusYaw) = FocusAt(flag, value);
+                        options = options with { Focus = focusAt, FocusYawDeg = focusYaw };
+                        break;
                     case "--time": options = options with { TimeSeconds = Seconds(flag, value) }; break;
                     case "--quality": options = options with { Quality = value }; break;
                     case "--pan": options = options with { PanMetres = NonNegative(flag, value) }; break;
@@ -397,6 +407,17 @@ namespace WinterLine
             float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) && float.IsFinite(t)
                 ? t
                 : throw new ArgumentException($"{flag} must be a number of seconds, not '{value}'.");
+
+        /// <summary>"X,Z,WIDTH[,YAW]": a ground point, the view width there (metres, above 0) and optionally the yaw (degrees).</summary>
+        private static (System.Numerics.Vector3, float?) FocusAt(string flag, string value)
+        {
+            var parts = value.Split(',');
+            var v = new float[4];
+            if (parts.Length is not (3 or 4) || parts.Select((p, i) => float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) && float.IsFinite(v[i])).Any(ok => !ok)
+                || v[2] <= 0f)
+                throw new ArgumentException($"{flag} must be X,Z,WIDTH[,YAW] (metres, width above 0; yaw in degrees), not '{value}'.");
+            return (new System.Numerics.Vector3(v[0], v[1], v[2]), parts.Length == 4 ? v[3] : null);
+        }
 
         private static float NonNegative(string flag, string value) =>
             Seconds(flag, value) is var v and >= 0f ? v : throw new ArgumentException($"{flag} must not be negative, not '{value}'.");

@@ -38,6 +38,8 @@
     <PackageReference Include="Ahwoo.Brutal.Numerics" Version="[2026.10.2]" />
     <PackageReference Include="Ahwoo.Brutal.Strings" Version="[2026.10.2]" />
     <PackageReference Include="Ahwoo.Brutal.Collections" Version="[2026.10.2]" />
+    <!-- Ragdoll falls (Anim/RagdollBake.cs); jolt.dll comes from Ahwoo.Brutal.Jolt.Native. -->
+    <PackageReference Include="Ahwoo.Brutal.Jolt" Version="[2026.10.4]" />
   </ItemGroup>
 
 </Project>

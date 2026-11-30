@@ -179,7 +179,7 @@ public class LocomotionTests
             Assert.Contains(name, clips);
         Assert.InRange(squad.Tracks.Count(t => t.Faction == "a"), 12, 24);
         Assert.Contains(squad.Tracks, t => t.Faction == "b" && t.Beats.Any(b => b.Clip == "kneel_fire"));
-        Assert.Equal(2, squad.Tracks.Count(t => t.Fall is not null));
+        Assert.Equal(4, squad.Tracks.Count(t => t.Fall is not null)); // two thrown by the hero blast, two shot (ragdolls)
         // Every variant of each faction is used.
         foreach (var f in new[] { "a", "b" })
             Assert.True(squad.Tracks.Where(t => t.Faction == f).Select(t => t.Variant).Distinct().Count() >= Math.Min(6, squad.Tracks.Count(t => t.Faction == f)));
