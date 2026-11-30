@@ -394,3 +394,6 @@ including stomring the beach and capturing the beach for now."
   movement; capture state; its own sound.
 - **Order:** Tasks 8, 8a and 8b first. Then the D-Day scenario gets its own short plan (researched references,
   shown to the user) and its tasks, then Task 9 runs on it, then Task 10's hand-over.
+- **Confirmed by the user, 2026-11-30:** "the D day thing is just example footage shot in engine as a showcase". It is
+  not gameplay: scripted storming and capture, no player control, soldier AI or capture rules needed. The real
+  gameplay is stage 3 (design: Frontlines attack and defend).
