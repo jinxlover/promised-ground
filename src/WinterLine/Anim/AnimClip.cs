@@ -52,13 +52,41 @@ public sealed record AnimClip(string Name, float Fps, bool Loops, int FrameCount
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            // The header is checked against the file length before the file is read, so a damaged header cannot
+            // make the loader read (or allocate for) more than a clip of the declared size could hold.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var header = new byte[HeaderBytes];
+            var got = stream.ReadAtLeast(header, HeaderBytes, throwOnEndOfStream: false);
+            if (got == HeaderBytes)
+                CheckLength(path, header, stream.Length);
+            bytes = new byte[stream.Length];
+            stream.Position = 0;
+            stream.ReadExactly(bytes);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             throw new AssetException(path, $"cannot read animation clip ({e.Message})", e);
         }
         return Parse(path, bytes);
+    }
+
+    /// <summary>Bone and frame counts in range, and a file length a clip of that size could have (names 1..255 bytes).</summary>
+    static void CheckLength(string path, byte[] header, long length)
+    {
+        if (Encoding.ASCII.GetString(header, 0, 4) != "WLAN")
+            return;   // Parse reports the bad magic
+        var bones = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8));
+        var frames = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12));
+        if (bones is 0 or > MaxBones)
+            throw new AssetException(path, $"bone count {bones} out of range (1..{MaxBones})");
+        if (frames is 0 or > MaxFrames)
+            throw new AssetException(path, $"frame count {frames} out of range (1..{MaxFrames})");
+        var data = (long)frames * (12 + 16 * bones);
+        long min = HeaderBytes + bones * 6L + data, max = HeaderBytes + bones * 260L + data;
+        if (length < min)
+            throw new AssetException(path, $"truncated: {length} bytes, at least {min} needed for {frames} frames of {bones} bones");
+        if (length > max)
+            throw new AssetException(path, $"extra bytes: {length} bytes, at most {max} for {frames} frames of {bones} bones");
     }
 
     static AnimClip Parse(string path, byte[] bytes)

@@ -253,6 +253,20 @@ def read_bvh(path):
             np.stack([pos[j] for j in keep], 1), np.stack([rot[j] for j in keep], 1), 1.0 / frame_time)
 
 
+STANCE_HEIGHT = 0.04    # metres above the joint's own floor (5th percentile of its height in the clip)
+STANCE_SPEED = 0.30     # metres per second, horizontal
+
+
+def geometric_stance(p, fps=FPS):
+    """Frames where a foot joint (positions (T, 3), Z up, unprocessed source motion) is down and still: within
+    STANCE_HEIGHT of its floor and slower than STANCE_SPEED horizontally. Runs shorter than 3 frames are dropped."""
+    z = p[:, 2]
+    floor = np.percentile(z, 5)
+    v = np.linalg.norm(np.gradient(p[:, :2], axis=0), axis=1) * fps
+    m = (z < floor + STANCE_HEIGHT) & (v < STANCE_SPEED)
+    return clean_mask(m, min_run=3, max_gap=1)
+
+
 class Source:
     """One source clip in Blender axes: world positions P (T,J,3), world rotations W (T,J,3,3), contacts."""
 
@@ -269,8 +283,15 @@ class Source:
         fc = np.load(npz_path)["foot_contacts"].astype(float)   # [L_heel, L_toe, L_toeend, R_heel, R_toe, R_toeend]
         if len(fc) != len(self.P):
             raise ValueError(f"{npz_path}: {len(fc)} contact frames, BVH has {len(self.P)}")
-        self.heel = {"L": fc[:, 0] > 0.5, "R": fc[:, 3] > 0.5}
-        self.toe = {"L": fc[:, 1] > 0.5, "R": fc[:, 4] > 0.5}
+        self.kimodo_heel = {"L": fc[:, 0] > 0.5, "R": fc[:, 3] > 0.5}
+        self.kimodo_toe = {"L": fc[:, 1] > 0.5, "R": fc[:, 4] > 0.5}
+        self.geo_heel, self.geo_toe = {}, {}
+        for s_, n_ in (("L", "Left"), ("R", "Right")):
+            self.geo_heel[s_] = geometric_stance(self.P[:, self.ix[f"{n_}Foot"]])
+            self.geo_toe[s_] = geometric_stance(self.P[:, self.ix[f"{n_}ToeBase"]])
+        # Locks use Kimodo's predicted contacts. geo_* (stance seen in the unprocessed source geometry: low and still)
+        # is not used for locking; export_clips.py uses it to decide which frames the slide check must measure.
+        self.heel, self.toe = self.kimodo_heel, self.kimodo_toe
         self.T = len(self.P)
 
     def leg_length(self):
@@ -604,7 +625,12 @@ class Retargeter:
             return mat4(Rr, grip_r - Rr @ GRIP_R)
         if mode == "aim":
             pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", POCKET))
-            if spec.get("aim_from", "hands") == "chest":
+            if spec.get("aim_from", "hands") == "forward":
+                # Level (aim_pitch) along the clip's forward, -Y here = +X in the game: the clip is turned so the
+                # source's own aim points there (solve_clip, "align_aim").
+                p = math.radians(spec.get("aim_pitch", 0.0))
+                aim = np.array([0.0, -math.cos(p), math.sin(p)])
+            elif spec.get("aim_from", "hands") == "chest":
                 flat = norm([fwd[0] + up[0], fwd[1] + up[1], 0.0])   # standing: chest front; lying: toward the head
                 p = math.radians(spec.get("aim_pitch", 0.0))
                 aim = flat * math.cos(p) + np.array([0, 0, math.sin(p)])
@@ -806,6 +832,25 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
     N = len(hips)
     hips = hips * ret.scale
     Rfk = np.array([ret.transfer(W[t]) for t in range(N)])
+    if spec.get("align_aim"):
+        # Turn the whole clip about the vertical so the source's own mean aim (shoulder pocket -> left hand, over the
+        # frames that aim) points along the clip's forward (-Y here, +X in the game).
+        rw0 = rifle_weights(spec, N)
+        dirs = []
+        for t in range(N):
+            if rw0.get("aim", np.zeros(N))[t] < 0.999:
+                continue
+            Pm, h = ret.mats(Rfk[t], hips[t])
+            D, _, _ = ret.chest_frame(Rfk[t])
+            pocket = h[r.ix["RightArm"]] + D @ np.array(spec.get("pocket", POCKET))
+            d = ret.palm_world(Pm, "L") - pocket
+            dirs.append(norm([d[0], d[1], 0.0]))
+        m = norm(np.mean(dirs, 0))
+        yaw = math.atan2(-m[0], -m[1])
+        Rz = rot_axis_angle([0, 0, 1], yaw)
+        Rfk = np.einsum("ij,tkjl->tkil", Rz, Rfk)
+        hips = hips @ Rz.T
+        log(f"    turned {math.degrees(yaw):+.1f} deg so the aim points forward")
     look = spec.get("look_up", 0.0)
     if look:
         # Lift the head (degrees, split neck 40 % / head 60 %) where the source looks at its feet.
@@ -919,5 +964,6 @@ def solve_clip(ret, spec, W, hips, heel, toe, loop, log=print):
         rifle_lift = smooth_up(rifle_lift + need_rifle, cyclic=loop)
         log(f"    pass {it + 1}: lifting the body up to {body_lift.max() * 100:.1f} cm, the rifle up to {rifle_lift.max() * 100:.1f} cm")
     diag.update({"body_lift": body_lift, "rifle_lift": rifle_lift, "contacts": {s: feet[s][2] for s in "LR"},
-                 "lock_weight": {s: feet[s][1] for s in "LR"}, "w_right": w_right})
+                 "lock_weight": {s: feet[s][1] for s in "LR"}, "w_right": w_right,
+                 "w_aim": rw.get("aim", np.zeros(N))})
     return np.array(out), diag

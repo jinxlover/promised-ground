@@ -87,6 +87,32 @@ public class ShippedClipTests
     }
 
     [Fact]
+    public void Aim_clips_point_the_rifle_along_plus_x_and_level()
+    {
+        // Rifle joint local points (tools/blender/export_clips.py, rifle_points.json): bore along local +Y.
+        var muzzle = new Vector3(0f, 0.69f, 0.042f);
+        var stock = new Vector3(0f, -0.37f, 0.02f);
+        var skeleton = SkinnedSkeleton();
+        var rifle = Array.IndexOf(skeleton.Names, "Rifle");
+        var model = new Matrix4x4[skeleton.Names.Length];
+        foreach (var name in new[] { "kneel_aim", "kneel_fire", "prone_aim" })
+        {
+            var clip = AnimClip.Load(ClipPath(name));
+            var pose = new Pose(clip.Bones.Length);
+            for (var f = 0; f < clip.FrameCount; f += 5)
+            {
+                Pose.Sample(clip, f / clip.Fps, pose);
+                Pose.ModelMatrices(skeleton, pose, model);
+                var d = Vector3.Transform(muzzle, model[rifle]) - Vector3.Transform(stock, model[rifle]);
+                var yaw = MathF.Atan2(d.Z, d.X) * 180f / MathF.PI;
+                var pitch = MathF.Atan2(d.Y, MathF.Sqrt(d.X * d.X + d.Z * d.Z)) * 180f / MathF.PI;
+                Assert.True(MathF.Abs(yaw) < 4f, $"{name} frame {f}: aims {yaw:F1} degrees off +X");
+                Assert.True(MathF.Abs(pitch) < 8f, $"{name} frame {f}: muzzle {pitch:F1} degrees off level");
+            }
+        }
+    }
+
+    [Fact]
     public void A_sampled_pose_puts_the_hips_at_the_root_and_the_feet_near_the_ground()
     {
         var skeleton = SkinnedSkeleton();

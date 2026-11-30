@@ -1,16 +1,302 @@
 {
-  "_comment": "Retarget specs read by tools/blender/export_clips.py. source = attempt (bvh/direct/attempts/<source>.bvh + npz/direct/<source>.npz). frames = [first, last] source frames (for a loop, last closes the cycle); a loop without frames is searched for (loop_search = [earliest start, shortest, longest cycle] in frames). rifle = [[clip frame, mode]]: ready (low ready, stock in the shoulder pocket, rides the torso; ready_dir in the heading frame), aim (stock in the pocket; aim_from hands = toward the source's left hand, chest = level along the heading, aim_pitch degrees), carry (from the source hands), left (rifle in the left hand only, right arm free); blend = frames a mode change takes. right_hand = [[frame, weight]] limits the right hand's hold. rifle_clip false = no hands-on-grips check (the right hand is free).",
-  "clips": {
-    "idle_ready": {"source": "idle_ready_a1", "loop": true, "loop_search": [10, 60, 120], "rifle": [[0, "ready"]]},
-    "run": {"source": "run_a1", "loop": true, "loop_search": [12, 18, 46], "seam_fade": false, "rifle": [[0, "ready"]]},
-    "crouch_walk": {"source": "crouch_walk_a2", "loop": true, "loop_search": [10, 30, 90], "rifle": [[0, "ready"]], "ready_dir": [0.25, -1.0, -0.3], "look_up": 35},
-    "kneel_aim": {"source": "kneel_aim_a0", "loop": true, "loop_search": [10, 45, 120], "rifle": [[0, "aim"]]},
-    "kneel_fire": {"source": "kneel_fire_a0", "loop": false, "rifle": [[0, "aim"]]},
-    "prone_aim": {"source": "prone_aim_a1", "loop": true, "loop_search": [10, 45, 120], "rifle": [[0, "aim"]], "aim_from": "chest", "aim_pitch": 2},
-    "prone_crawl": {"source": "prone_crawl_a1", "loop": true, "loop_search": [10, 40, 130], "rifle": [[0, "crawl"]], "right_hand": [[0, 0.0]], "rifle_clip": false},
-    "to_prone": {"source": "to_prone_a0", "loop": false, "rifle": [[0, "ready"], [72, "aim"]], "blend": 20, "aim_from": "chest", "aim_pitch": 2},
-    "from_prone": {"source": "from_prone_a1", "loop": false, "rifle": [[0, "aim"], [50, "ready"]], "blend": 20, "aim_from": "chest", "aim_pitch": 2},
-    "dive": {"source": "dive_a2", "loop": false, "rifle": [[0, "ready"], [60, "aim"]], "blend": 16, "aim_from": "chest", "aim_pitch": 2},
-    "throw_grenade": {"source": "throw_grenade_a1", "loop": false, "rifle": [[0, "left"]], "rifle_clip": false}
+ "_comment": "Retarget specs read by tools/blender/export_clips.py. source = attempt (bvh/direct/attempts/<source>.bvh + npz/direct/<source>.npz). frames = [first, last] source frames (for a loop, last closes the cycle); a loop without frames is searched for (loop_search = [earliest start, shortest, longest cycle] in frames). rifle = [[clip frame, mode]]: ready (low ready, stock in the shoulder pocket, rides the torso; ready_dir in the heading frame), aim (stock in the pocket; aim_from hands = toward the source's left hand, chest = level along the heading, aim_pitch degrees), carry (from the source hands), left (rifle in the left hand only, right arm free); blend = frames a mode change takes. right_hand = [[frame, weight]] limits the right hand's hold. rifle_clip false = no hands-on-grips check (the right hand is free). align_aim: the clip is turned so the source's mean aim points forward (+X); aim_from forward = level along +X. exceptions = {check key: written reason}: a failing check is then recorded, not fatal.",
+ "clips": {
+  "idle_ready": {
+   "source": "idle_ready_a1",
+   "loop": true,
+   "loop_search": [
+    10,
+    60,
+    120
+   ],
+   "rifle": [
+    [
+     0,
+     "ready"
+    ]
+   ]
+  },
+  "run": {
+   "source": "run_a1",
+   "loop": true,
+   "loop_search": [
+    12,
+    18,
+    46
+   ],
+   "seam_fade": false,
+   "rifle": [
+    [
+     0,
+     "ready"
+    ]
+   ],
+   "exceptions": {
+    "stance_coverage_L": {
+     "limit": 0.55,
+     "reason": "boots hover 1-3 cm on the 2-3 frames per step where the source geometry is already down but Kimodo's contact (lock) labels are not; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 3.5
+    },
+    "stance_coverage_R": {
+     "limit": 0.7,
+     "reason": "boots hover 1-3 cm on the 2-3 frames per step where the source geometry is already down but Kimodo's contact (lock) labels are not; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 3.5
+    }
+   }
+  },
+  "crouch_walk": {
+   "source": "crouch_walk_a2",
+   "loop": true,
+   "loop_search": [
+    10,
+    30,
+    90
+   ],
+   "rifle": [
+    [
+     0,
+     "ready"
+    ]
+   ],
+   "ready_dir": [
+    0.25,
+    -1.0,
+    -0.3
+   ],
+   "look_up": 35,
+   "exceptions": {
+    "stance_coverage_L": {
+     "limit": 0.8,
+     "reason": "boots hover about 1.8 cm (p95) on a few stance frames between Kimodo's contact labels; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 2.5
+    },
+    "stance_coverage_R": {
+     "limit": 0.75,
+     "reason": "boots hover about 1.8 cm (p95) on a few stance frames between Kimodo's contact labels; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 2.5
+    },
+    "stance_slide_L": {
+     "limit": 5.0,
+     "reason": "the ankle moves 4.6 cm while the boot rolls over its planted toe (touching boot vertices slide 1.9 cm); not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept"
+    }
+   }
+  },
+  "kneel_aim": {
+   "source": "kneel_aim_a0",
+   "loop": true,
+   "loop_search": [
+    10,
+    45,
+    120
+   ],
+   "rifle": [
+    [
+     0,
+     "aim"
+    ]
+   ],
+   "align_aim": true,
+   "aim_from": "forward",
+   "aim_pitch": 0
+  },
+  "kneel_fire": {
+   "source": "kneel_fire_a0",
+   "loop": false,
+   "rifle": [
+    [
+     0,
+     "aim"
+    ]
+   ],
+   "align_aim": true,
+   "aim_from": "forward",
+   "aim_pitch": 0,
+   "exceptions": {
+    "rifle_in_body": {
+     "limit": 20,
+     "reason": "9 frames, up to 16 receiver vertices 1.5+ cm inside the left sleeve / chest pouch while aiming (frame 65 looked at: not visible)"
+    }
+   }
+  },
+  "prone_aim": {
+   "source": "prone_aim_a1",
+   "loop": true,
+   "loop_search": [
+    10,
+    45,
+    120
+   ],
+   "rifle": [
+    [
+     0,
+     "aim"
+    ]
+   ],
+   "aim_from": "forward",
+   "aim_pitch": 0,
+   "align_aim": true,
+   "exceptions": {
+    "stance_coverage_L": {
+     "limit": 0.0,
+     "reason": "the left boot rests 1.35 cm (p95) above the ground because the body is lifted by its thick kit; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 2.0
+    }
+   }
+  },
+  "prone_crawl": {
+   "source": "prone_crawl_a1",
+   "loop": true,
+   "loop_search": [
+    10,
+    40,
+    130
+   ],
+   "rifle": [
+    [
+     0,
+     "crawl"
+    ]
+   ],
+   "right_hand": [
+    [
+     0,
+     0.0
+    ]
+   ],
+   "rifle_clip": false,
+   "exceptions": {
+    "stance_coverage_L": {
+     "limit": 0.75,
+     "reason": "feet scrape and push during a low crawl; the source shows them low and slow, not planted; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 11.0
+    },
+    "stance_coverage_R": {
+     "limit": 0.8,
+     "reason": "feet scrape and push during a low crawl; the source shows them low and slow, not planted; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 11.0
+    },
+    "stance_slide_L": {
+     "limit": 13.0,
+     "reason": "feet scrape and push during a low crawl; the source shows them low and slow, not planted; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept"
+    },
+    "stance_slide_R": {
+     "limit": 6.0,
+     "reason": "feet scrape and push during a low crawl; the source shows them low and slow, not planted; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept"
+    },
+    "rifle_in_body": {
+     "limit": 300,
+     "reason": "the rifle is held in the left hand, which the source plants under the chest, so the rifle passes under / into the chest; seen in the video (rifle partly hidden); kept as a listed weakness"
+    }
+   }
+  },
+  "to_prone": {
+   "source": "to_prone_a0",
+   "loop": false,
+   "rifle": [
+    [
+     0,
+     "ready"
+    ],
+    [
+     72,
+     "aim"
+    ]
+   ],
+   "blend": 20,
+   "aim_from": "forward",
+   "aim_pitch": 0
+  },
+  "from_prone": {
+   "source": "from_prone_a1",
+   "loop": false,
+   "rifle": [
+    [
+     0,
+     "aim"
+    ],
+    [
+     50,
+     "ready"
+    ]
+   ],
+   "blend": 20,
+   "aim_from": "forward",
+   "aim_pitch": 0,
+   "exceptions": {
+    "rifle_in_body": {
+     "limit": 30,
+     "reason": "2 frames, up to 24 vertices while getting up (frame 49 looked at: rifle grazes the left forearm, not visible)"
+    }
+   }
+  },
+  "dive": {
+   "source": "dive_a2",
+   "loop": false,
+   "rifle": [
+    [
+     0,
+     "ready"
+    ],
+    [
+     60,
+     "aim"
+    ]
+   ],
+   "blend": 16,
+   "aim_from": "forward",
+   "aim_pitch": 0,
+   "exceptions": {
+    "stance_coverage_L": {
+     "limit": 0.7,
+     "reason": "running steps before the drop: boots hover 1-3 cm on frames between Kimodo's contact labels; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 14.0
+    },
+    "stance_coverage_R": {
+     "limit": 0.6,
+     "reason": "running steps before the drop: boots hover 1-3 cm on frames between Kimodo's contact labels; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept",
+     "max_hover_cm": 14.0
+    },
+    "stance_slide_R": {
+     "limit": 3.6,
+     "reason": "3.3 cm during the push-off into the drop; not visible in the reel; the user approved the motion as it is (2026-11-29: 'I don't see sliding feet'), so it is kept"
+    }
+   }
+  },
+  "throw_grenade": {
+   "source": "throw_grenade_a1",
+   "loop": false,
+   "rifle": [
+    [
+     0,
+     "left"
+    ],
+    [
+     70,
+     "ready"
+    ]
+   ],
+   "rifle_clip": false,
+   "blend": 16,
+   "right_hand": [
+    [
+     0,
+     0.0
+    ],
+    [
+     62,
+     0.0
+    ],
+    [
+     78,
+     1.0
+    ]
+   ],
+   "exceptions": {
+    "rifle_in_body": {
+     "limit": 360,
+     "reason": "23 frames, up to 337 vertices: the rifle, held only in the left hand during and after the throw, swings through the hip pouches / thigh (frames 56, 69 looked at: visible close up, not at game distance); kept as a listed weakness"
+    }
+   }
   }
+ }
 }

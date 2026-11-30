@@ -45,7 +45,8 @@ import retarget as rt  # noqa: E402
 from build_soldier import BONES, FACTIONS  # noqa: E402
 
 MOTION = r"E:\WinterLine-data\motion"
-RETARGET_DIR = os.path.join(MOTION, "retarget")
+RETARGET_DIR = DEFAULT_RETARGET_DIR = os.path.join(MOTION, "retarget")
+NO_CONTACTS = False   # --no-contacts: solve with every contact label off (to prove the slide gate fails)
 REVIEW_DIR = os.path.join(MOTION, "review", "clips")
 REFERENCE = os.path.join(MOTION, "reference", "soma30_reference.json")
 ANIM_DIR = os.path.join(common.ASSETS, "anim")
@@ -59,6 +60,10 @@ YUP = np.array([[1.0, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]])
 K = YUP @ RZ
 
 SLIDE_LIMIT, GROUND_LIMIT, GRIP_LIMIT, SEAM_LIMIT_DEG, MATCH_LIMIT = 0.03, 0.03, 0.05, 5.0, 0.001
+STANCE_COVERAGE = 0.90           # share of the source's stance frames on which the boot must touch the ground
+AIM_YAW_LIMIT, AIM_PITCH_LIMIT = 4.0, 8.0   # degrees, frames that aim
+STOCK_LIMIT = 0.13               # metres, stock end to the right shoulder joint while aiming
+PEN_VERTS = 10                   # rifle vertices more than 1.5 cm inside the body that fail a frame
 TOUCH = 0.01
 
 
@@ -142,6 +147,9 @@ def solve(rig, specs, names, force):
         bvh = os.path.join(MOTION, "bvh", "direct", "attempts", f"{src_name}.bvh")
         npz = os.path.join(MOTION, "npz", "direct", f"{src_name}.npz")
         src = rt.Source(bvh, npz, REFERENCE)
+        if NO_CONTACTS:
+            src.heel = {k: np.zeros_like(v) for k, v in src.heel.items()}
+            src.toe = {k: np.zeros_like(v) for k, v in src.toe.items()}
         loop = bool(spec.get("loop", False))
         if "frames" in spec:
             first, last = spec["frames"]
@@ -154,7 +162,7 @@ def solve(rig, specs, names, force):
         ret = rt.Retargeter(rig, src)
         log(f"{name}: {src_name} frames {first}-{last} ({'loop' if loop else 'one-shot'}), scale {ret.scale:.3f}")
         P, diag = rt.solve_clip(ret, spec, W, hips, heel, toe, loop, log=lambda *a: log(name, *a))
-        np.savez_compressed(out, P=P, miss_r=diag["miss_r"], miss_l=diag["miss_l"], w_right=diag["w_right"],
+        np.savez_compressed(out, P=P, miss_r=diag["miss_r"], miss_l=diag["miss_l"], w_right=diag["w_right"], w_aim=diag["w_aim"],
                             body_lift=diag["body_lift"], rifle_lift=diag["rifle_lift"],
                             contact_L=diag["contacts"]["L"], contact_R=diag["contacts"]["R"],
                             loop=loop, source=src_name, frames=np.array([first, last]))
@@ -278,6 +286,7 @@ class SkinnedGlb:
         ix = {n: k for k, n in enumerate(self.names)}
         self.boot = np.nonzero(np.isin(dom, [ix[f"{s}{b}"] for s in ("Left", "Right") for b in ("Foot", "ToeBase")]))[0]
         self.rifle = np.nonzero(dom == ix["Rifle"])[0]
+        self.boot_side = {s[0]: np.nonzero(np.isin(dom, [ix[f"{s}Foot"], ix[f"{s}ToeBase"]]))[0] for s in ("Left", "Right")}
         self.rest_local_t = np.array([(np.linalg.inv(self.Bind[p]) @ self.Bind[k])[:3, 3] if p >= 0 else self.Bind[k][:3, 3]
                                       for k, p in enumerate(self.parents)])
 
@@ -434,7 +443,43 @@ def interior_accel(quats):
     return worst
 
 
-def run_checks(name, spec, solved, root, quats, S_blender, glb, ret_palm):
+def rifle_body_penetration(rig, mesh, P, pen=0.015, hand_clear=0.08):
+    """Per frame, how many rifle vertices are more than `pen` inside the soldier's surface (signed distance to the
+    nearest body face; rifle vertices within `hand_clear` of the hands are left out: the hands hold it)."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    rifle = set(int(i) for i in rig.rifle_verts)
+    polys = [tuple(p.vertices) for p in mesh.data.polygons if not any(v in rifle for v in p.vertices)]
+    hands = np.concatenate([rig.verts_of[f"{rt.SIDE[s]}{b}"] for s in "LR"
+                            for b in ("Hand", "HandIndex1", "HandIndex2", "HandThumb1")])
+    # Rifle-frame x of each rifle vertex (along the bore, 0 at the grip). Behind x = -0.15 is the stock, which rests
+    # in the shoulder pocket and against the cheek when aiming: pressing into the padding there is intended.
+    Bf = rig.B[rig.ix["Rifle"]] @ rt.mat4(rt.Q_RIFLE_BONE.T, np.zeros(3))
+    rx = (np.linalg.inv(Bf) @ rig.rest_h[rig.rifle_verts].T)[0]
+    out = []
+    regions = {"stock": 0, "receiver": 0, "front": 0}
+    for t in range(len(P)):
+        V = rig.skin(P[t])
+        tree = BVHTree.FromPolygons([tuple(v) for v in V], polys)
+        palms = V[hands]
+        n = 0
+        for j, i in enumerate(rig.rifle_verts):
+            p = V[i]
+            if np.min(np.linalg.norm(palms - p, axis=1)) < hand_clear:
+                continue
+            loc, nrm, _, dist = tree.find_nearest(Vector(p))
+            if loc is not None and dist > pen and (Vector(p) - loc).dot(nrm) < 0:
+                x = rx[j]
+                reg = "stock" if x < -0.15 else "receiver" if x < 0.20 else "front"
+                regions[reg] += 1
+                if reg != "stock":
+                    n += 1
+        out.append(n)
+    log(f"    rifle vertices inside the body, summed over frames, by part: {regions}")
+    return np.array(out)
+
+
+def run_checks(name, spec, solved, root, quats, S_blender, glb, info, stance, pen_counts):
     loops = bool(solved["loop"])
     S_game = decode_like_game(root, quats, glb)
     probe = np.linspace(0, len(root) - 1, 6).astype(int)
@@ -453,20 +498,54 @@ def run_checks(name, spec, solved, root, quats, S_blender, glb, ret_palm):
     kw = int(np.argmax(slide))
     vw = glb.boot[kw]
     res["boot_slide_worst"] = {"joint": glb.names[int(glb.joints[vw, np.argmax(glb.weights[vw])])],
-                               "frames": [int(s_from[kw]), int(s_at[kw])],
-                               "height_cm": [round(float(V2[f, vw, 1]) * 100, 2) for f in range(int(s_from[kw]), int(s_at[kw]) + 1)][:12]}
+                               "frames": [int(s_from[kw]), int(s_at[kw])]}
     travel = root[-1] - root[0]
     res.update({"lowest_vertex_cm": round(ground * 100, 2), "boot_slide_cm": round(float(slide.max()) * 100, 2),
-                "boot_slide_p99_cm": round(float(np.percentile(slide[slide > 0], 99)) * 100 if (slide > 0).any() else 0.0, 2),
                 "ground_speed": round(float(math.hypot(travel[0], travel[2]) / max(res["seconds"], 1e-6)), 3),
                 "travel_m": [round(float(v), 3) for v in travel]})
+    checks = []   # (key, failed, message)
+    measured = {}   # key -> (value, "min" | "max"): the checks a clip may carry a bounded exception for
+    # Planted coverage: on every frame the unprocessed source shows a foot down and still (geometric stance, not the
+    # lock labels), that boot must touch the ground (lowest vertex within TOUCH), so the slide check really
+    # measures it. Without this a boot held just above TOUCH would never be measured.
+    res["stance"] = {}
+    ix = {n: k for k, n in enumerate(glb.names)}
+    for s in "LR":
+        st = stance["heel"][s] | stance["toe"][s]
+        # Stance slide, measured on the joints whatever their height: over each source stance run, how far the
+        # ankle (heel stance) or the ball joint (toe stance) moves horizontally from where the run started.
+        worst_st = 0.0
+        for chan, joint in (("heel", f"{rt.SIDE[s]}Foot"), ("toe", f"{rt.SIDE[s]}ToeBase")):
+            m = stance[chan][s]
+            J = np.array([(S_game[t, ix[joint]] @ glb.Bind[ix[joint]])[:3, 3] for t in range(len(root))])
+            if loops:
+                off = root[-1] - root[0]
+                off[1] = 0.0
+                J = np.concatenate([J[:-1], J + off], 0)
+                m = np.concatenate([m[:-1], m], 0)
+            for a, b in rt.runs(m):
+                worst_st = max(worst_st, float(np.linalg.norm(J[a:b][:, [0, 2]] - J[a][[0, 2]], axis=1).max()))
+        res.setdefault("stance_slide_cm", {})[s] = round(worst_st * 100, 2)
+        measured[f"stance_slide_{s}"] = (worst_st * 100, "max")
+        checks.append((f"stance_slide_{s}", worst_st >= SLIDE_LIMIT,
+                       f"{'left' if s == 'L' else 'right'} foot moves {worst_st * 100:.1f} cm during a source stance"))
+        low = V[:, glb.boot_side[s], 1].min(1)
+        touch = low < TOUCH
+        cov = float(touch[st].mean()) if st.any() else 1.0
+        res["stance"][s] = {"stance_frames": int(st.sum()), "touching_frames": int(touch.sum()),
+                            "coverage": round(cov, 3),
+                            "stance_height_p95_cm": round(float(np.percentile(low[st], 95)) * 100, 2) if st.any() else None}
+        measured[f"stance_coverage_{s}"] = (cov, "min")
+        measured[f"stance_hover_{s}"] = (float(np.percentile(low[st], 95)) * 100 if st.any() else 0.0, "max")
+        checks.append((f"stance_coverage_{s}", cov < STANCE_COVERAGE,
+                       f"{'left' if s == 'L' else 'right'} boot touches on {cov * 100:.0f} % of its {int(st.sum())} stance frames"))
     # Hands on grips: palm points against grip points, both carried by the skin matrices (game data).
     ix = {n: k for k, n in enumerate(glb.names)}
     grip_err = {}
     hold = {"L": np.ones(len(root), bool), "R": solved["w_right"] > 0.999}
     for s, n in (("L", "LeftHand"), ("R", "RightHand")):
-        palm_rest_g = (K @ np.append(ret_palm["palm"][s], 1.0))[:3]
-        grip_rest_g = (K @ np.append(ret_palm["grip_rest"][s], 1.0))[:3]
+        palm_rest_g = (K @ np.append(info["palm"][s], 1.0))[:3]
+        grip_rest_g = (K @ np.append(info["grip_rest"][s], 1.0))[:3]
         errs = []
         for t in range(len(root)):
             if not hold[s][t]:
@@ -477,18 +556,43 @@ def run_checks(name, spec, solved, root, quats, S_blender, glb, ret_palm):
         grip_err[s] = (round(float(max(errs)) * 100, 2) if errs else None, int(hold[s].sum()))
     res["grip_cm"] = {s: grip_err[s][0] for s in "LR"}
     res["right_hand_on_rifle_frames"] = grip_err["R"][1]
-    fails = []
-    if match > MATCH_LIMIT:
-        fails.append(f"decoded clip differs from Blender's skinning by {match * 1000:.2f} mm")
-    if ground < -GROUND_LIMIT:
-        fails.append(f"a vertex is {-ground * 100:.1f} cm below the ground")
-    if slide.max() >= SLIDE_LIMIT:
-        fails.append(f"a planted boot vertex slides {slide.max() * 100:.1f} cm")
+    # Rifle aim and stock: muzzle direction (game: forward +X, right +Z) and stock end to the right shoulder joint.
+    pt = info["rifle_rest_g"]
+    mz = np.array([(S_game[t, ix["Rifle"]] @ np.append(pt["muzzle"], 1))[:3] for t in range(len(root))])
+    sk = np.array([(S_game[t, ix["Rifle"]] @ np.append(pt["stock_end"], 1))[:3] for t in range(len(root))])
+    sh = np.array([(S_game[t, ix["RightArm"]] @ glb.Bind[ix["RightArm"]])[:3, 3] for t in range(len(root))])
+    d = mz - sk
+    yaw = np.degrees(np.arctan2(d[:, 2], d[:, 0]))
+    pitch = np.degrees(np.arctan2(d[:, 1], np.hypot(d[:, 0], d[:, 2])))
+    stock = np.linalg.norm(sk - sh, axis=1)
+    aim = solved["w_aim"] > 0.999 if "w_aim" in solved else np.zeros(len(root), bool)
+    res["aim_frames"] = int(aim.sum())
+    if aim.any():
+        res["aim_yaw_deg"] = [round(float(yaw[aim].min()), 1), round(float(yaw[aim].max()), 1)]
+        res["aim_pitch_deg"] = [round(float(pitch[aim].min()), 1), round(float(pitch[aim].max()), 1)]
+        res["stock_to_shoulder_cm"] = round(float(stock[aim].max()) * 100, 1)
+        worst = float(np.abs(yaw[aim]).max())
+        checks.append(("aim_yaw", worst > AIM_YAW_LIMIT, f"aiming {worst:.1f} degrees off the clip's forward"))
+        wp = float(np.abs(pitch[aim]).max())
+        checks.append(("aim_pitch", wp > AIM_PITCH_LIMIT, f"muzzle {wp:.1f} degrees off level while aiming"))
+        checks.append(("stock_to_shoulder", stock[aim].max() > STOCK_LIMIT,
+                       f"stock {stock[aim].max() * 100:.1f} cm from the right shoulder joint while aiming"))
+    res["rifle_in_body_max_verts"] = int(pen_counts.max())
+    res["rifle_in_body_frames"] = int((pen_counts > PEN_VERTS).sum())
+    res["rifle_in_body_worst_frame"] = int(np.argmax(pen_counts))
+    measured["rifle_in_body"] = (float(pen_counts.max()), "max")
+    checks.append(("rifle_in_body", bool((pen_counts > PEN_VERTS).any()),
+                   f"rifle inside the body on {int((pen_counts > PEN_VERTS).sum())} frames (up to {int(pen_counts.max())} vertices)"))
+    checks.append(("decode", match > MATCH_LIMIT, f"decoded clip differs from Blender's skinning by {match * 1000:.2f} mm"))
+    checks.append(("ground", ground < -GROUND_LIMIT, f"a vertex is {-ground * 100:.1f} cm below the ground"))
+    checks.append(("slide", slide.max() >= SLIDE_LIMIT, f"a planted boot vertex slides {slide.max() * 100:.1f} cm"))
     if spec.get("rifle_clip", True):
+        checks.append(("right_hold", grip_err["R"][1] < len(root),
+                       f"right hand holds the rifle on {grip_err['R'][1]} of {len(root)} frames"))
         for s in "LR":
             e = grip_err[s][0]
-            if e is not None and e / 100 > GRIP_LIMIT:
-                fails.append(f"{'left' if s == 'L' else 'right'} palm {e:.1f} cm from its grip")
+            checks.append((f"grip_{s}", e is not None and e / 100 > GRIP_LIMIT,
+                           f"{'left' if s == 'L' else 'right'} palm {e} cm from its grip"))
     if loops:
         seam = seam_error(quats)
         inner = interior_accel(quats)
@@ -496,18 +600,56 @@ def run_checks(name, spec, solved, root, quats, S_blender, glb, ret_palm):
         res["seam_deg_max"] = round(float(seam.max()), 2)
         res["seam_worst_bone"] = glb.names[k]
         res["interior_accel_deg_max"] = round(float(inner.max()), 2)
-        res["interior_accel_worst_bone"] = glb.names[int(np.argmax(inner))]
-        res["closing_frame_vs_first_deg"] = round(max(rt.rot_angle_deg(quat_to_mat(quats[-1, j]) @ quat_to_mat(quats[0, j]).T)
-                                                     for j in range(quats.shape[1])), 4)
-        if seam.max() >= SEAM_LIMIT_DEG:
-            fails.append(f"loop seam {seam.max():.1f} degrees on {glb.names[k]}")
-    res["fails"] = fails
+        checks.append(("seam", seam.max() >= SEAM_LIMIT_DEG, f"loop seam {seam.max():.1f} degrees on {glb.names[k]}"))
+    # Exceptions are bounded: {"limit": number, "reason": text} replaces the limit of that one check for this clip
+    # (coverage: minimum share; slide: maximum cm; rifle_in_body: maximum vertices), and a coverage exception may
+    # add "max_hover_cm" (95th percentile height of the boot over its stance frames). Anything beyond fails.
+    exceptions = spec.get("exceptions", {})
+    res["fails"], res["excepted"] = [], {}
+    for key, bad, m in checks:
+        if not bad:
+            continue
+        ex = exceptions.get(key)
+        if ex is None or key not in measured:
+            res["fails"].append(m)
+            continue
+        value, kind = measured[key]
+        over = value < ex["limit"] if kind == "min" else value > ex["limit"]
+        side = key.rsplit("_", 1)[-1]
+        if "max_hover_cm" in ex:
+            over = over or measured[f"stance_hover_{side}"][0] > ex["max_hover_cm"]
+        if over:
+            res["fails"].append(m + f" (beyond its exception limit {ex})")
+        else:
+            res["excepted"][key] = {"measured": m, "value": round(value, 3), "limit": ex["limit"], "reason": ex["reason"]}
+    res["unused_exceptions"] = [k for k in exceptions if not any(key == k and bad for key, bad, _ in checks)]
     return res
 
 
+def clip_stance(solved, n_frames):
+    """Geometric stance (retarget.geometric_stance on the unprocessed source joints) on the clip's output frames."""
+    src_name = str(solved["source"])
+    src = rt.Source(os.path.join(MOTION, "bvh", "direct", "attempts", f"{src_name}.bvh"),
+                    os.path.join(MOTION, "npz", "direct", f"{src_name}.npz"), REFERENCE)
+    first = int(solved["frames"][0])
+    idx = np.arange(first, first + n_frames)
+    if bool(solved["loop"]):
+        idx[-1] = first        # the closing frame is frame 0 again
+    return {"heel": {s: src.geo_heel[s][idx] for s in "LR"}, "toe": {s: src.geo_toe[s][idx] for s in "LR"}}
+
+
 def export_all(arm, mesh, rig, specs, names, force):
-    os.makedirs(ANIM_DIR, exist_ok=True)
-    paths = {"a": os.path.join(common.MODELS, "soldier_skinned.glb"), "b": os.path.join(common.MODELS, "soldier_skinned_b.glb")}
+    """Everything goes to a staging folder first; the assets are replaced only when every clip passes."""
+    import shutil
+    stage = os.path.join(MOTION, "staging")
+    if os.path.exists(stage):
+        shutil.rmtree(stage)
+    os.makedirs(os.path.join(stage, "anim"))
+    missing = [n for n in names if not os.path.exists(os.path.join(RETARGET_DIR, f"{n}.npz"))]
+    if missing:
+        log("not solved: " + ", ".join(missing))
+        return missing
+    paths = {"a": os.path.join(stage, "soldier_skinned.glb"), "b": os.path.join(stage, "soldier_skinned_b.glb")}
     export_skinned(arm, mesh, paths)
     glb = SkinnedGlb(paths["a"])
     if glb.names != ALL_BONES:
@@ -522,28 +664,22 @@ def export_all(arm, mesh, rig, specs, names, force):
         f_dir = rt.norm(rt.HAND_DIR[s])
         palm_n = rt.norm(rt.PALM_N[s] - f_dir * np.dot(rt.PALM_N[s], f_dir))
         grip_rest[s] = (B_rifle_frame @ np.append(grip - palm_n * rt.GRIP_OFFSET, 1.0))[:3]
-    palm_info = {"palm": ret0.palm, "grip_rest": grip_rest}
     # Points the game needs on the rifle, in the Rifle joint's own frame (multiply by the joint's model matrix).
     ir = glb.names.index("Rifle")
     pts = {"muzzle": [0.69, 0.0, 0.042], "sight": rt.SIGHT.tolist(), "stock_end": rt.STOCK_END.tolist(),
            "grip_right": rt.GRIP_R.tolist(), "grip_left": rt.GRIP_L.tolist()}
-    rifle_local = {}
+    rifle_local, rifle_rest_g = {}, {}
     for k, v in pts.items():
-        rest_g = K @ B_rifle_frame @ np.append(v, 1.0)
-        rifle_local[k] = [round(float(c), 5) for c in (glb.IBM[ir] @ rest_g)[:3]]
+        rifle_rest_g[k] = (K @ B_rifle_frame @ np.append(v, 1.0))[:3]
+        rifle_local[k] = [round(float(c), 5) for c in (glb.IBM[ir] @ np.append(rifle_rest_g[k], 1.0))[:3]]
     with open(os.path.join(RETARGET_DIR, "rifle_points.json"), "w", encoding="utf-8") as f:
         json.dump({"note": "Rifle joint local coordinates (glTF joint frame of soldier_skinned.glb)", **rifle_local}, f, indent=1)
     log("rifle points (Rifle joint local): " + json.dumps(rifle_local))
+    info = {"palm": ret0.palm, "grip_rest": grip_rest, "rifle_rest_g": rifle_rest_g}
     results, failed = {}, []
     checks_path = os.path.join(RETARGET_DIR, "checks.json")
-    if os.path.exists(checks_path):
-        results = json.load(open(checks_path, encoding="utf-8"))
     for name in names:
-        solved_path = os.path.join(RETARGET_DIR, f"{name}.npz")
-        if not os.path.exists(solved_path):
-            log(f"{name}: not solved, skipped")
-            continue
-        solved = dict(np.load(solved_path))
+        solved = dict(np.load(os.path.join(RETARGET_DIR, f"{name}.npz")))
         root, quats, S = clip_tracks(solved["P"], rig, glb)
         loops = bool(solved["loop"])
         if loops:
@@ -553,26 +689,39 @@ def export_all(arm, mesh, rig, specs, names, force):
             quats[-1] = quats[0]
             root[-1, 1] = root[0, 1]
             S[-1] = decode_like_game(root[-1:], quats[-1:], glb)[0]
-            S[-1] = S[-1]
-        res = run_checks(name, specs["clips"][name], solved, root, quats, S, glb, palm_info)
+        spec = specs["clips"][name]
+        pen = rifle_body_penetration(rig, mesh, solved["P"])
+        res = run_checks(name, spec, solved, root, quats, S, glb, info, clip_stance(solved, len(root)), pen)
         res["source"] = str(solved["source"])
         res["source_frames"] = [int(v) for v in solved["frames"]]
-        out = os.path.join(ANIM_DIR, f"{name}.wlanim")
         if res["fails"]:
             failed.append(name)
             log(f"{name}: FAIL " + "; ".join(res["fails"]))
-            if os.path.exists(out):
-                os.remove(out)
         else:
+            out = os.path.join(stage, "anim", f"{name}.wlanim")
             write_wlanim(out, glb.names, glb.parents, rt.FPS, loops, root, quats)
             n2, p2, fps2, l2, r2, q2 = read_wlanim(out)
             assert n2 == glb.names and p2 == glb.parents and l2 == loops
             assert np.abs(r2 - root).max() < 1e-5 and np.abs(q2 - quats).max() < 1e-5
             res["bytes"] = os.path.getsize(out)
-            log(f"{name}: ok " + json.dumps({k: v for k, v in res.items() if k != "fails"}))
+            log(f"{name}: ok")
         results[name] = res
         with open(checks_path, "w", encoding="utf-8") as f:
             json.dump(results, f, indent=1)
+    if failed or set(names) != set(specs["clips"]) or RETARGET_DIR != DEFAULT_RETARGET_DIR:
+        log("assets left unchanged (" + ("checks failed" if failed else "not the full default set") + ")")
+        return failed
+    # All clips passed: replace the assets and remove .wlanim files no clip owns any more.
+    os.makedirs(ANIM_DIR, exist_ok=True)
+    for f in os.listdir(ANIM_DIR):
+        if f.endswith(".wlanim") and f[:-7] not in names:
+            os.remove(os.path.join(ANIM_DIR, f))
+            log(f"removed stale {f}")
+    for n in names:
+        shutil.copyfile(os.path.join(stage, "anim", f"{n}.wlanim"), os.path.join(ANIM_DIR, f"{n}.wlanim"))
+    for p_ in paths.values():
+        shutil.copyfile(p_, os.path.join(common.MODELS, os.path.basename(p_)))
+    log(f"assets updated: {len(names)} clips, 2 glbs")
     return failed
 
 
@@ -733,8 +882,11 @@ def make_reel(names, specs):
 # ------------------------------------------------------------------------------------------------ main
 
 def main():
-    global REVIEW_DIR
+    global REVIEW_DIR, RETARGET_DIR, NO_CONTACTS
     args = common.script_args()
+    if "--retarget-dir" in args:
+        RETARGET_DIR = args[args.index("--retarget-dir") + 1]
+    NO_CONTACTS = "--no-contacts" in args
     stage = args[0] if args else "solve"
     names = [args[i + 1] for i, a in enumerate(args) if a == "--clip"]
     force = "--force" in args

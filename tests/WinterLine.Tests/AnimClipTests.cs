@@ -148,6 +148,16 @@ public class AnimClipTests
     public void An_absurd_bone_count_throws_before_reading_data() => AssertNamedFailure(Fixture(boneCount: 100000), "bone count");
 
     [Fact]
+    public void A_header_asking_for_more_data_than_the_file_holds_is_refused_from_the_length()
+    {
+        // 256 bones x 3600 frames would be about 59 MB; the file is a few hundred bytes.
+        var bytes = File.ReadAllBytes(Fixture());
+        BitConverter.GetBytes(256u).CopyTo(bytes, 8);
+        BitConverter.GetBytes(3600u).CopyTo(bytes, 12);
+        AssertNamedFailure(WlanimFixture.Temp(bytes), "truncated");
+    }
+
+    [Fact]
     public void Missing_file_throws_naming_the_path()
     {
         var path = Path.Combine(Path.GetTempPath(), $"winterline-missing-{Guid.NewGuid():N}.wlanim");
