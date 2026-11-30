@@ -224,4 +224,84 @@ public class GroundMarksTests
             Assert.True(change < 0.02f, $"soldier {t.Id} falls at {at}; a crater dug later changes the ground under him by {change:F2} m");
         }
     }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.05f)]
+    public void A_body_killed_by_a_shell_lies_in_its_crater(float after)
+    {
+        // Killed at (or just after) the impact that digs a crater under him: he must come to rest on the dug ground,
+        // not on the snow as it was before the crater grew (that left him floating over the bowl).
+        const float impact = 2f;
+        var terrain = Terrain.Generate(1);
+        terrain.Marks = new GroundMarks(terrain, [Stage1Crater(impact, Open + new Vector2(0.5f, 0f), 3.5f)]);
+        var track = new WinterLine.Anim.SoldierTrack(1, "a", 0,
+            [new WinterLine.Anim.SoldierBeat(-5f, "kneel_aim", [Open, Open + Vector2.UnitX])])
+        { Fall = new WinterLine.Anim.SoldierFall(impact + after, new Vector3(0.3f, 0.5f, 0f)) };
+        var skeleton = ShippedClipTests.SkinnedSkeleton();
+        var falls = WinterLine.Anim.SquadFalls.Bake([track], skeleton, WinterLine.Anim.ClipLibrary.Get, terrain.HeightFunc);
+        var pose = new WinterLine.Anim.Pose(skeleton.Names.Length);
+        Assert.True(falls.TryPose(track, impact + after + 6f, pose, out var model));
+        var rotations = new Quaternion[skeleton.Names.Length];
+        var joints = new Vector3[skeleton.Names.Length];
+        WinterLine.Anim.Ragdoll.WorldJoints(skeleton, pose, rotations, joints);
+        var gap = joints.Select(j => Vector3.Transform(j, model))
+            .Min(w => w.Y - terrain.HeightAt(w.X, w.Z, impact + 10f));
+        Assert.True(gap < 0.12f, $"the body rests {gap:F2} m above the crater's bowl");
+        var worst = joints.Select((j, k) => (k, w: Vector3.Transform(j, model))).MinBy(x => x.w.Y - terrain.HeightAt(x.w.X, x.w.Z, impact + 10f));
+        Assert.True(gap > -0.1f, $"the body is {-gap:F2} m under the ground: {skeleton.Names[worst.k]} at {worst.w}, ground {terrain.HeightAt(worst.w.X, worst.w.Z, impact + 10f)}, before {terrain.Height(worst.w.X, worst.w.Z)}, model {model.Translation}");
+    }
+
+    [Fact]
+    public void Ruts_and_footprints_appear_where_and_when_the_movers_get_there()
+    {
+        // A runner crossing open snow from t = 1: prints only after he starts, along his path, left and right in turn.
+        var from = Open;
+        var to = Open + new Vector2(8f, 0f);
+        var runner = new WinterLine.Anim.SoldierTrack(2, "a", 0, [new WinterLine.Anim.SoldierBeat(1f, "run", [from, to])]);
+        var prints = GroundMarks.Footprints(runner, WinterLine.Anim.ClipLibrary.Get, -3f, 10f).ToList();
+        Assert.True(prints.Count >= 5, $"{prints.Count} prints over 8 m");
+        Assert.All(prints, m => Assert.True(m.Time > 1f, $"a print at {m.Time} s, before he set off"));
+        var speed = WinterLine.Anim.ClipLibrary.Get("run").GroundSpeed;
+        foreach (var m in prints)
+        {
+            Assert.InRange(m.Centre.X, from.X - 0.3f, to.X + 0.3f);
+            Assert.InRange(MathF.Abs(m.Centre.Y - from.Y), 0.05f, 0.2f); // beside his line, not on it
+            // Where he is at that time (within a stride).
+            var at = WinterLine.Anim.Locomotion.At(runner, m.Time, WinterLine.Anim.ClipLibrary.Get, static (_, _) => 0f).Position;
+            Assert.True(MathF.Abs(at.X - m.Centre.X) < 0.5f, $"print at {m.Centre} at {m.Time} s, runner at {at}");
+        }
+        Assert.Contains(prints, m => m.Centre.Y > from.Y);
+        Assert.Contains(prints, m => m.Centre.Y < from.Y);
+        Assert.True(prints.Max(m => m.Time) <= 1f + 8f / speed + 0.3f, "no prints after he stopped");
+        // A soldier standing still and one on a vehicle leave none.
+        var still = new WinterLine.Anim.SoldierTrack(3, "a", 0, [new WinterLine.Anim.SoldierBeat(-3f, "kneel_aim", [from, to])]);
+        Assert.Empty(GroundMarks.Footprints(still, WinterLine.Anim.ClipLibrary.Get, -3f, 10f));
+        Assert.Empty(GroundMarks.Footprints(runner with { Height = (_, _) => 2f }, WinterLine.Anim.ClipLibrary.Get, -3f, 10f));
+
+        // Ruts: the look test's carrier waits, then moves off at CarrierGo; ruts appear only after that, under its
+        // front wheels at each time, one either side.
+        var vehicles = LookTestVehicles.Build(Ground, TankDriveTests.Rig("tank"), TankDriveTests.Rig("carrier"));
+        var carrier = vehicles.Single(v => v.Name == "carrier");
+        var ruts = GroundMarks.Ruts(carrier, Timeline.SceneStart, Timeline.SceneEnd).ToList();
+        Assert.True(ruts.Count >= 20, $"{ruts.Count} rut stamps");
+        Assert.All(ruts, m => Assert.True(m.Time >= LookTestVehicles.CarrierGo, $"a rut at {m.Time} s, before the carrier moved"));
+        foreach (var m in ruts)
+        {
+            var (p, yaw) = TankDrive.Ground(carrier.Script, m.Time);
+            var nose = p + new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)) * carrier.Rig.Spec.Contacts.Max(c => c.X);
+            Assert.InRange(Vector2.Distance(m.Centre, nose), carrier.Rig.Spec.Gauge / 2f - 0.05f, carrier.Rig.Spec.Gauge / 2f + 0.05f);
+        }
+        // The tank stopped before the loop began: it lays no new ruts (its own are stage 1's).
+        Assert.Empty(GroundMarks.Ruts(vehicles.Single(v => v.Name == "tank"), Timeline.SceneStart, Timeline.SceneEnd));
+
+        // Build puts them all together with the timeline's craters.
+        var timeline = Timeline.Default();
+        var marks = GroundMarks.Build(Ground, timeline, [runner], WinterLine.Anim.ClipLibrary.Get, vehicles);
+        Assert.Equal(prints.Count, marks.Marks.Count(m => m.Kind == MarkKind.Track && m.HalfLength < 0.2f));
+        Assert.Equal(ruts.Count, marks.Marks.Count(m => m.Kind == MarkKind.Track && m.HalfLength > 0.2f));
+        Assert.Contains(marks.Marks, m => m.Kind == MarkKind.Crater);
+        Assert.Equal(0f, marks.MaskAt(ruts[0].Centre.X, ruts[0].Centre.Y, LookTestVehicles.CarrierGo - 0.1f).Y);
+        Assert.True(marks.MaskAt(ruts[^1].Centre.X, ruts[^1].Centre.Y, ruts[^1].Time + 0.01f).Y > 0.5f);
+    }
 }

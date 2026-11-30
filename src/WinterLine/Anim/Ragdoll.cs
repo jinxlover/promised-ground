@@ -239,7 +239,8 @@ public sealed class SquadFalls
         Bake(tracks, skeleton, clips, _ => height, obstacles);
 
     /// <param name="heightAt">The ground at a scene time (craters dug by then); each fall is baked against the ground
-    /// at the moment it begins.</param>
+    /// just after it begins (<see cref="Scene.GroundMarks.GrowSeconds"/> later), so a shell that kills at its impact
+    /// has its crater fully dug under the body; craters starting later are not picked up.</param>
     public static SquadFalls Bake(IEnumerable<SoldierTrack> tracks, Skeleton skeleton, Func<string, AnimClip> clips,
         Func<float, Func<float, float, float>> heightAt, Func<IReadOnlyList<RagdollObstacle>>? obstacles = null)
     {
@@ -250,7 +251,7 @@ public sealed class SquadFalls
         // Each fall is its own single-threaded simulation, so baking them side by side changes no frame.
         try
         {
-            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, heightAt(falling[i].Fall!.Time), obstacles?.Invoke()));
+            Parallel.For(0, falling.Length, i => baked[i] = BakeOne(falling[i], skeleton, clips, heightAt(falling[i].Fall!.Time + Scene.GroundMarks.GrowSeconds), obstacles?.Invoke()));
         }
         catch (AggregateException e) when (e.InnerExceptions.Count > 0)
         {
