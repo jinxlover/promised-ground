@@ -231,3 +231,8 @@ Fix, with before/after videos in game: `throw_grenade` (rifle through hip pouche
 about 13 cm off on stance frames); `crouch_walk` (hunched); `kneel_fire` (mild recoil, high muzzle);
 `from_prone` and `kneel_fire` rifle-penetration exceptions. Remove each `clips.json` exception by fixing the motion
 or by showing the measure is wrong for that case. The user likes the other motion: do not change what has no fault.
+
+## Change from the user, 2026-11-30: modern RTS controls
+Task 10 implements the **Camera** part of the design's "Control scheme: modern RTS" section (replacing its step 1
+keys), with the rebindable settings file, GPU-free tests in `CameraInput`, and README and window-title updates.
+Selection and orders are stage 3.

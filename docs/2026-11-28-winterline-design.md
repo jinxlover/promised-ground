@@ -221,3 +221,23 @@ Medic carry and evacuation work, both the movements and the behaviour, in this s
 4. Over-the-shoulder carry (kneel, lift, walk, lower); casualty posed to match, only limited ragdoll motion. New.
 5. Picking someone up: matched two-person animation, with hand edits likely.
 None of this is in stage 2. A fully loose ragdoll is not suitable for lifting or shoulder carries.
+
+## Control scheme: modern RTS (user, 2026-11-30: "control scheme modern RTS")
+The key choices are the agent's; keys must be rebindable in a plain settings file.
+
+**Camera (stage 2, live window):** WASD or arrows and screen edge pan; middle-mouse drag grabs the ground and pans;
+wheel zooms toward the cursor, smoothly; Q/E rotate, or Alt + middle drag; Home resets the view; pan speed scales
+with zoom. Demo-only keys move off battle keys: F5 replay, F6 pause, `,` `.` slower and faster, F1-F3 view presets.
+
+**Selecting (stage 3):** left click; drag a box; Shift adds or removes; double click selects all of that type on
+screen; Ctrl+1..0 sets a group, Shift+number adds to it, number selects it, number twice jumps to it; selecting a
+soldier selects the squad.
+
+**Orders (stage 3):** right click is context aware (move, attack, enter cover or trench) with a cursor that says
+which; right drag sets facing and spreads the formation, with a preview; Shift queues waypoints, drawn on the ground;
+F then click attack-move; X stop; H hold position; C crouch; Z prone; G grenade; T smoke; R fall back; B build or
+place defences in the preparation phase; V toggles hold fire; hovering over cover shows where soldiers will go.
+
+**General (stage 3):** Space jumps to the latest alert; Tab or M opens the front map; P pauses, and orders can be
+given while paused; Esc cancels the current order, then opens the menu; on-screen command card showing each key, with
+tooltips; selection rings, health and suppression marks, minimap clicks move the camera or give orders.
