@@ -326,25 +326,26 @@ def triangulate_ngons(obj):
 
 
 def export_parts_glb(lod0, parts, path, max_tris):
-    """Exports a model split into named parts under an empty LOD0 (e.g. the tank's Hull / Turret / Gun / TrackL /
-    TrackR). Parts may sit at a pivot (translation only), never rotated or scaled; all parts together must stay
-    within `max_tris`."""
+    """Exports a model split into named parts under an empty LOD0 (the tank's Hull / Turret / Gun / wheels / track
+    links, the carrier's ramp and hatches). Parts may sit at a pivot (translation only), never rotated or scaled;
+    empties (TrackL, seat and exit markers) are allowed as parts. All mesh parts together must stay within
+    `max_tris`."""
     if lod0.name != "LOD0" or lod0.type != "EMPTY":
         raise ValueError(f"{path}: the root must be an empty named LOD0")
     total = 0
     for obj in parts:
-        if obj.type != "MESH":
-            raise ValueError(f"{path}: part {obj.name} is not a mesh")
+        if obj.type not in ("MESH", "EMPTY"):
+            raise ValueError(f"{path}: part {obj.name} is not a mesh or an empty")
         if any(abs(a) > 1e-6 for a in obj.rotation_euler) or any(abs(s - 1) > 1e-6 for s in obj.scale):
             raise ValueError(f"{path}: part {obj.name} is rotated or scaled; only a pivot translation is allowed")
-        tris = triangle_count(obj)
-        total += tris
-        print(f"  {os.path.basename(path)} {obj.name}: {tris} triangles, materials {[m.name for m in obj.data.materials]}")
+        if obj.type == "MESH":
+            total += triangle_count(obj)
     if total > max_tris:
         raise ValueError(f"{path}: {total} triangles, budget {max_tris}")
-    print(f"  {os.path.basename(path)} total: {total} triangles")
+    print(f"  {os.path.basename(path)}: {len(parts)} parts, {total} triangles")
     for obj in parts:
-        triangulate_ngons(obj)
+        if obj.type == "MESH":
+            triangulate_ngons(obj)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in [lod0] + list(parts):
         obj.select_set(True)
@@ -356,6 +357,60 @@ def export_parts_glb(lod0, parts, path, max_tris):
         export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
         export_animations=False, export_skins=False, export_morph=False, export_cameras=False, export_lights=False,
         export_extras=False)
+    return path
+
+
+def edge_wear(obj, origin=Vector(), amount=0.75, seed=1):
+    """Worn paint along convex edges: COLOR_0 alpha = 1 - wear (mesh_surface.glsl lightens and scuffs it). Only
+    long thin faces (bevel chamfers, edge strips) on a convex corner take it, so the wear stays a line along the
+    edge instead of spreading over whole plates (vertices are per face, flat shaded)."""
+    mesh = obj.data
+    col = mesh.color_attributes["Col"]
+    groups = {}
+    for poly in mesh.polygons:
+        centre = Vector(poly.center)
+        for vi in poly.vertices:
+            key = tuple(round(c, 4) for c in mesh.vertices[vi].co)
+            groups.setdefault(key, []).append((Vector(poly.normal), centre))
+
+    def convex(key):
+        items = groups[key]
+        avg = sum((n for n, _ in items), Vector())
+        if avg.length < 1e-6 or min(n.dot(avg.normalized()) for n, _ in items) > math.cos(math.radians(14)):
+            return False
+        avg.normalize()
+        p = Vector(key)
+        return sum((c - p).dot(avg) for _, c in items) / len(items) < -0.002
+
+    rng = random.Random(seed)
+    cells = {}
+    worn = 0
+    for poly in mesh.polygons:
+        vs = [mesh.vertices[i].co for i in poly.vertices]
+        longest = max((vs[i] - vs[(i + 1) % len(vs)]).length for i in range(len(vs)))
+        if longest < 0.12 or poly.area / longest > 0.05:
+            continue
+        keys = [tuple(round(c, 4) for c in v) for v in vs]
+        if sum(convex(k) for k in keys) < len(keys) // 2 + 1:
+            continue
+        cell = tuple(int(math.floor((poly.center[i] + origin[i]) / 0.3)) for i in range(3))
+        if cell not in cells:
+            cells[cell] = rng.random()
+        wear = amount * max(0.0, cells[cell] * 1.4 - 0.25)
+        for vi in poly.vertices:
+            c = col.data[vi].color
+            col.data[vi].color = (c[0], c[1], c[2], 1.0 - min(wear, 1.0))
+        worn += 1
+    print(f"  {obj.name}: worn paint on {worn} of {len(mesh.polygons)} faces")
+
+
+def write_json(name, data):
+    """Writes assets/models/<name> (a vehicle's sidecar: collision shapes, wheels, track loop, contacts)."""
+    import json
+    path = os.path.join(MODELS, name)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    print(f"  wrote {path}")
     return path
 
 

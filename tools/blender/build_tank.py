@@ -44,11 +44,12 @@ GUN_PIVOT_LOCAL = Vector((0.98, 0.0, 0.34))
 
 # Faction A (the attackers in the look test): dark green paint with olive drab canvas; linear tints (the paint
 # texture is a bright neutral, so these factors are close to the final colour divided by ~0.6).
-PAINT = (0.068, 0.086, 0.047, 1.0)
+PAINT = (0.105, 0.14, 0.06, 1.0)   # task 5: a clearer green that still reads at the wide view
 DARK_METAL = (0.30, 0.30, 0.30, 1.0)
 RUBBER = (0.07, 0.07, 0.07, 1.0)
 CANVAS = (0.20, 0.19, 0.12, 1.0)
 MARK = (0.80, 0.72, 0.52, 1.0)   # cream faction marks
+RECOG = (0.42, 0.11, 0.035, 1.0)  # dull red-orange recognition diamond on the turret roof (seen from above)
 GLASS = (0.04, 0.05, 0.06, 1.0)
 
 
@@ -60,6 +61,7 @@ def mats():
         "canvas": common.material("cloth.canvas", CANVAS, roughness=1.0),
         "mark": common.material("paint.mark", MARK, roughness=1.0, metallic=0.0),
         "glass": common.material("paint.glass", GLASS, roughness=0.15, metallic=0.0),
+        "recog": common.material("paint.recog", RECOG, roughness=1.0, metallic=0.0),
     }
 
 
@@ -77,9 +79,10 @@ def colour_hull(co, n):
 
 
 def colour_low(co, n):
-    """Running gear: caked with mud and packed snow."""
+    """Running gear: caked with mud and packed snow (snow packs on the up-facing parts of wheels and links)."""
     dirt = max(0.25, min(1.0, (1.4 - co.z) / 1.0))
-    return (0.25, dirt, 1.0, 1.0)
+    snow = 0.55 if n.z > 0.3 else 0.3
+    return (snow, dirt, 1.0, 1.0)
 
 
 # ---------------------------------------------------------------------------------------------- geometry helpers
@@ -224,9 +227,11 @@ def hull_sections():
     return out
 
 
-def build_hull(m):
+def build_hull(m, extra=None):
     b = MeshBuilder()
     loft(b, hull_sections(), m["paint"])
+    if extra is not None:
+        b.append(extra)
     rng = random.Random(7)
 
     # Side skirts: four panels a side hanging from the fender, covering the upper wheels and the top track run.
@@ -368,30 +373,47 @@ def wheel_profile(r):
     return plus + mirror_profile(plus)
 
 
-def build_track(m, side):
-    """One side's running gear: wheels, sprocket, idler, rollers, and the track links round them."""
-    b = MeshBuilder()
+def part(builder, name, origin):
+    """Builds a part object whose origin (pivot) is at `origin` (model space): the geometry is moved so the node
+    carries only that translation. The origin is kept for colouring (world height) and the vehicle sidecar."""
+    obj = builder.build(name)
+    obj.data.transform(Matrix.Translation(-Vector(origin)))
+    obj.location = Vector(origin)
+    obj["origin"] = list(origin)
+    return obj
+
+
+def build_track(m, side, arms):
+    """One side's running gear as separately turning parts: road wheels Wheel_<S>1..6 (rear to front), sprocket
+    Wheel_<S>7, idler Wheel_<S>8, return rollers Wheel_<S>9..11, each with its pivot on its axle; and the track
+    links Link_<S><k> (pivot at the link's centre on the loop) under an empty Track<S>. Suspension arms go into
+    `arms` (the hull). Returns (track empty, wheels, links, wheel radii by name)."""
+    s = "L" if side > 0 else "R"
     yc = side * GAUGE / 2
-    rot = Matrix.Identity(4)
+    wheels, radii = [], {}
 
     def frame(x, z):
-        return Matrix.Translation((x, yc, z)) @ rot
+        return Matrix.Translation((x, yc, z))
 
-    for x in WHEEL_X:
+    for i, x in enumerate(WHEEL_X):
+        b = MeshBuilder()
         lathe(b, wheel_profile(WHEEL_R), m["paint"], frame(x, WHEEL_Z), sides=22)
-        # Rubber tyre bands as their own material: overlay rings slightly proud.
         band = [[(WHEEL_R - 0.05, 0.035), (WHEEL_R + 0.002, 0.047), (WHEEL_R + 0.002, 0.123), (WHEEL_R - 0.05, 0.135)]]
         lathe(b, band + mirror_profile(band), m["rubber"], frame(x, WHEEL_Z), sides=22)
         for k in range(6):  # hub bolts
             a = 2 * math.pi * k / 6
             p = frame(x, WHEEL_Z) @ Vector((0.075 * math.cos(a), side * 0.22, 0.075 * math.sin(a)))
             cyl(b, p, p + Vector((0, side * 0.02, 0)), 0.012, m["steel"], sides=6, colour_fn=colour_low)
-        # Suspension arm to the hull.
-        arm = frame(x, WHEEL_Z)
-        box(b, (0.16, -side * 0.2, 0.08), (0.42, 0.08, 0.1), m["paint"], matrix=arm, colour=colour_low(Vector((0, 0, 0.5)), Vector((0, 0, 1))))
+        name = f"Wheel_{s}{i + 1}"
+        wheels.append(part(b, name, (x, yc, WHEEL_Z)))
+        radii[name] = WHEEL_R + LINK_T
+        # Suspension arm to the hull (does not turn).
+        box(arms, (0.16, -side * 0.2, 0.08), (0.42, 0.08, 0.1), m["paint"], matrix=frame(x, WHEEL_Z),
+            colour=colour_low(Vector((0, 0, 0.5)), Vector((0, 0, 1))))
 
     # Sprocket (front): toothed rings either side of the guide gap, with a hub.
     sx, sz, sr = SPROCKET
+    b = MeshBuilder()
     sprocket = [[(0.1, 0.04), (sr - 0.07, 0.04)], [(sr - 0.07, 0.04), (sr - 0.07, 0.16)],
                 [(sr - 0.07, 0.16), (0.12, 0.18), (0.0, 0.2)]]
     lathe(b, sprocket + mirror_profile(sprocket), m["paint"], frame(sx, sz), sides=20)
@@ -402,21 +424,31 @@ def build_track(m, side):
             box(b, (0, 0, 0), (0.07, 0.11, 0.06), m["steel"], matrix=Matrix.Translation(c) @ Matrix.Rotation(-a, 4, "Y"), bevel=0.01)
     cyl(b, frame(sx, sz) @ Vector((0, -side * 0.25, 0)), frame(sx, sz) @ Vector((0, side * 0.25, 0)), 0.09, m["paint"], sides=12,
         colour_fn=colour_low)
+    wheels.append(part(b, f"Wheel_{s}7", (sx, yc, sz)))
+    radii[f"Wheel_{s}7"] = sr + LINK_T / 2
     # Idler (rear): a plain dual wheel.
     ix, iz, ir = IDLER
+    b = MeshBuilder()
     lathe(b, wheel_profile(ir), m["paint"], frame(ix, iz), sides=20)
+    wheels.append(part(b, f"Wheel_{s}8", (ix, yc, iz)))
+    radii[f"Wheel_{s}8"] = ir + LINK_T / 2
     # Return rollers.
-    for rx, rz, rr in ROLLERS:
+    for k, (rx, rz, rr) in enumerate(ROLLERS):
+        b = MeshBuilder()
         lathe(b, [[(0.0, -0.13), (rr - 0.01, -0.13), (rr, -0.12), (rr, 0.12), (rr - 0.01, 0.13), (0.0, 0.13)]], m["rubber"],
               frame(rx, rz), sides=12)
         cyl(b, frame(rx, rz) @ Vector((0, -side * 0.24, 0)), frame(rx, rz) @ Vector((0, 0, 0)), 0.04, m["paint"], sides=8,
             colour_fn=colour_low)
+        name = f"Wheel_{s}{9 + k}"
+        wheels.append(part(b, name, (rx, yc, rz)))
+        radii[name] = rr + LINK_T / 2
 
-    # Track path: a closed loop (x, z) round the wheels; links every LINK_PITCH along it.
+    # Track path: a closed loop (x, z) round the wheels; links every LINK_PITCH along it, each its own part.
     path = track_path()
     total = sum((path[(i + 1) % len(path)] - path[i]).length for i in range(len(path)))
     count = int(total / LINK_PITCH)
     step = total / count
+    links = []
     for k in range(count):
         p, t = sample_loop(path, k * step + step / 2)
         n = Vector((t.y, -t.x))  # outward normal of the loop (counter-clockwise in (x, z))
@@ -429,8 +461,14 @@ def build_track(m, side):
             (u.y, v.y, w.y, yc),
             (u.z, v.z, w.z, p.y),
             (0, 0, 0, 1)))
+        b = MeshBuilder()
         link(b, m, mat)
-    return b.build("TrackL" if side > 0 else "TrackR")
+        links.append(part(b, f"Link_{s}{k}", (p.x, yc, p.y)))
+    empty = bpy.data.objects.new(f"Track{s}", None)
+    bpy.context.scene.collection.objects.link(empty)
+    track = {"side": s, "z": -yc, "pitch": step, "links": count, "length": total,
+             "loop": [[round(q.x, 5), round(q.y, 5)] for q in path]}
+    return empty, wheels, links, radii, track
 
 
 def link(b, m, mat):
@@ -469,7 +507,7 @@ def track_path():
     sx, sz, sr = SPROCKET
     rr = sr + half
     # Tangent from the last wheel's bottom to the sprocket: approximate with an arc from below.
-    arc(sx, sz, rr, -math.pi / 2 - 0.55, math.pi / 2, 14)
+    arc(sx, sz, rr, -math.pi / 2 - 0.55, math.pi / 2, 28)
     top = [Vector((sx - 0.05, sz + rr))]
     xs = [r[0] for r in ROLLERS][::-1]
     prev_x, prev_z = sx, sz + rr
@@ -483,7 +521,7 @@ def track_path():
     irr = ir + half
     top.append(Vector(((prev_x + ix) / 2, min(prev_z, iz + irr) - 0.03)))
     pts.extend(top)
-    arc(ix, iz, irr, math.pi / 2, math.pi * 1.5 - 0.35, 12)
+    arc(ix, iz, irr, math.pi / 2, math.pi * 1.5 - 0.35, 24)
     del xs
     return pts
 
@@ -596,6 +634,8 @@ def build_turret(m):
         for k in range(3):
             box(b, (0, 0, 0), (0.035, 0.004, 0.13), m["mark"], matrix=Matrix.Translation((-0.25 + 0.07 * k, side * 0.96, 0.12)))
         del ang
+    # Recognition diamond on the roof between the hatches (reads from above, where the player's camera is).
+    box(b, (0, 0, 0), (0.4, 0.4, 0.006), m["recog"], matrix=place(-0.12, 0.0, 0.616, yaw=math.pi / 4))
     obj = b.build("Turret")
     del off
     return obj
@@ -623,36 +663,124 @@ def build_gun(m):
     return b.build("Gun")
 
 
+# ---------------------------------------------------------------------------------------------- collision and sidecar
+
+def game(v):
+    """Blender model space (Z up) to game space (Y up): x stays, game y = blender z, game z = -blender y."""
+    return [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
+
+
+def gbox(node, centre, size, pitch=0.0, origin=(0, 0, 0)):
+    """A collision box for the sidecar, written in the node's own frame (game axes): `centre` and full `size` in
+    Blender model space, `pitch` about Blender Y (nose down positive, as place()); `origin` is the node's pivot."""
+    c = Vector(centre) - Vector(origin)
+    q = Matrix.Rotation(pitch, 4, "Y").to_quaternion()
+    # Rotation about Blender Y = rotation about game -Z: quaternion (x, y, z) -> (x, z, -y).
+    return {"node": node, "centre": game(c), "half": [round(size[0] / 2, 4), round(size[2] / 2, 4), round(size[1] / 2, 4)],
+            "rotation": [round(q.x, 6), round(q.z, 6), round(-q.y, 6), round(q.w, 6)]}
+
+
+def collision():
+    """Simple shapes ragdolls and dropped rifles hit (task 5): lower hull, upper hull and sponsons, the glacis, the
+    running gear each side (skirts down to near the ground), the turret with its basket, the gun barrel."""
+    boxes = [
+        gbox("Hull", (-1.06, 0, 0.84), (4.24, 2.04, 0.72)),           # lower hull, rear and middle
+        gbox("Hull", (-0.65, 0, 1.48), (5.1, 3.0, 0.64)),             # upper hull over the sponsons, flat deck at 1.80
+        gbox("Hull", (2.2, 0, 0.82), (2.3, 2.04, 0.6)),               # nose under the glacis
+    ]
+    slope = math.atan2(1.80 - 1.14, 3.32 - 1.05)
+    mid = Vector(((1.05 + 3.32) / 2, 0, (1.80 + 1.14) / 2))
+    down = Vector((math.sin(slope), 0, -math.cos(slope))) * 0.28  # the box's top face lies on the glacis
+    boxes.append(gbox("Hull", mid + down, (2.36, 2.9, 0.56), pitch=slope))
+    for side in (1, -1):
+        yc = side * GAUGE / 2
+        boxes.append(gbox("Hull", (0.0, yc + side * 0.05, 0.6), (6.3, 0.62, 1.04)))  # tracks and skirts, z 0.08..1.12
+    boxes.append(gbox("Turret", TURRET_PIVOT + Vector((-0.05, 0, 0.31)), (2.14, 1.84, 0.62), origin=TURRET_PIVOT))
+    boxes.append(gbox("Turret", TURRET_PIVOT + Vector((-1.17, 0, 0.38)), (0.46, 1.44, 0.28), origin=TURRET_PIVOT))
+    gun = TURRET_PIVOT + GUN_PIVOT_LOCAL
+    boxes.append(gbox("Gun", gun + Vector((1.45, 0, 0)), (2.6, 0.14, 0.14), origin=gun))
+    return boxes
+
+
+def contacts():
+    """Points that rest on the ground: the bottom run of each track under the road wheels (game space)."""
+    pts = []
+    for z in (-GAUGE / 2, GAUGE / 2):
+        for dz in (-0.2, 0.2):
+            for i in range(9):
+                pts.append([round(-2.2 + 0.55 * i, 3), 0.0, round(z + dz, 3)])
+    return pts
+
+
 # ---------------------------------------------------------------------------------------------- build
 
 def build():
     common.reset_scene()
     m = mats()
-    hull = build_hull(m)
-    track_l = build_track(m, 1)
-    track_r = build_track(m, -1)
+    arms = MeshBuilder()
+    sides = [build_track(m, side, arms) for side in (1, -1)]
+    hull = build_hull(m, arms)
     turret = build_turret(m)
     gun = build_gun(m)
+    hull["origin"] = [0.0, 0.0, 0.0]
+    turret["origin"] = list(TURRET_PIVOT)
+    gun["origin"] = list(TURRET_PIVOT + GUN_PIVOT_LOCAL)
+    wheels = [w for sd in sides for w in sd[1]]
+    links = [k for sd in sides for k in sd[2]]
+    meshes = [hull, turret, gun] + wheels + links
     # Snow / dirt allowance from where each vertex ends up (boxes are built with a default colour that would let snow
-    # settle everywhere), then the baked cavity.
-    for obj, offset, fn in ((hull, Vector(), colour_hull), (track_l, Vector(), colour_low), (track_r, Vector(), colour_low),
-                            (turret, TURRET_PIVOT, colour_hull), (gun, TURRET_PIVOT + GUN_PIVOT_LOCAL, colour_hull)):
+    # settle everywhere), then the baked cavity, then worn paint on the hull, turret and gun edges.
+    low = set(wheels + links)
+    for obj in meshes:
+        fn = colour_low if obj in low else colour_hull
+        origin = Vector(obj["origin"])
         col = obj.data.color_attributes["Col"]
         for v in obj.data.vertices:
-            r, g, _, _ = fn(v.co + offset, v.normal)
+            r, g, _, _ = fn(v.co + origin, v.normal)
             col.data[v.index].color = (r, g, 1.0, 1.0)
-        common.bake_cavity(obj, rays=10, distance=0.5)
+        if obj not in set(links):
+            common.bake_cavity(obj, rays=10, distance=0.5)
+        else:
+            for v in obj.data.vertices:  # links are tiny: a fixed half-open cavity
+                c = col.data[v.index].color
+                col.data[v.index].color = (c[0], c[1], 0.7, 1.0)
+        if obj in (hull, turret, gun):
+            common.edge_wear(obj, origin, seed=len(obj.name))
     lod0 = bpy.data.objects.new("LOD0", None)
     bpy.context.scene.collection.objects.link(lod0)
-    for obj in (hull, track_l, track_r, turret):
-        obj.parent = lod0
-    turret.location = TURRET_PIVOT
+    hull.parent = lod0
+    turret.parent = hull
     gun.parent = turret
+    turret.location = TURRET_PIVOT
     gun.location = GUN_PIVOT_LOCAL
+    empties = []
+    for empty, ws, ls, _, _ in sides:
+        empty.parent = lod0
+        empties.append(empty)
+        for w in ws:
+            w.parent = lod0
+        for k in ls:
+            k.parent = empty
     path = os.path.join(common.MODELS, "tank.glb")
-    common.export_parts_glb(lod0, [hull, track_l, track_r, turret, gun], path, max_tris=80000)
+    common.export_parts_glb(lod0, meshes + empties, path, max_tris=80000)
+    radii = {}
+    for sd in sides:
+        radii.update(sd[3])
+    common.write_json("tank.vehicle.json", {
+        "kind": "tracked",
+        "sink": 0.05,
+        "contacts": contacts(),
+        "wheels": {k: round(v, 4) for k, v in radii.items()},
+        "wheel_side": {k: ("L" if k[6] == "L" else "R") for k in radii},
+        "tracks": [sd[4] for sd in sides],
+        "turret": "Turret", "gun": "Gun",
+        "muzzle": game(Vector((2.78, 0, 0))),
+        "exhaust": [game(Vector((-1.6, -1.62, 1.52)))],
+        "exhaust_dir": game(Vector((0, -1, 0.3))),
+        "collision": collision(),
+    })
     common.save_work("tank")
-    return [hull, track_l, track_r, turret, gun]
+    return meshes
 
 
 if __name__ == "__main__":

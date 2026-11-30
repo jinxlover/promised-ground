@@ -97,6 +97,16 @@ void main()
     float metallic = arm.b * pc.material.w;
     float occlusion = arm.r * mix(1.0, vertexColor.b, 0.85);
 
+    // Worn paint on vehicle edges (vertex colour a below 1; every other model has a = 1): scuffed lighter, broken up.
+    float wear = 1.0 - vertexColor.a;
+    if (wear > 0.01)
+    {
+        float scuff = valueNoise(PATTERN_AT * 18.0);
+        float w = wear * smoothstep(0.25, 0.65, scuff + wear * 0.35);
+        albedo = mix(albedo, vec3(0.25, 0.245, 0.215) * (0.8 + 0.4 * scuff), w * 0.85);
+        roughness = mix(roughness, 0.5, w);
+    }
+
     // Dirt and wet mud splashed up from the ground (vertex colour g).
     vec3 earth = texture(earthAlbedoMap, PATTERN_AT.xz / 1.7).rgb * vec3(0.62, 0.55, 0.5);
     float dirt = clamp(vertexColor.g * (0.75 + 0.5 * valueNoise(PATTERN_AT * 6.0)), 0.0, 1.0);

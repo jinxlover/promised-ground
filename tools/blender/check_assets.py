@@ -31,8 +31,14 @@ COMPONENT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 512
 COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
-# Models whose LOD0 is split into named, separately movable parts (child nodes of LOD0, each with a mesh).
-PARTS = {"tank": ("Hull", "Turret", "Gun", "TrackL", "TrackR")}
+# Models whose LOD0 is split into named, separately movable parts (nodes under LOD0, with a mesh or empty markers):
+# the parts each needs exactly once, and the pattern every other part name must match (vehicles, task 5).
+PARTS = {"tank": ("Hull", "Turret", "Gun", "TrackL", "TrackR"),
+         "carrier": ("Hull", "Turret", "Gun", "Ramp", "Wheel_L1", "Wheel_R1")}
+PART_NAMES = {"tank": re.compile(r"^(Hull|Turret|Gun|Track[LR]|Wheel_[LR]\d+|Link_[LR]\d+)$"),
+              "carrier": re.compile(r"^(Hull|Turret|Gun|Ramp|Hatch_\w+|Door_\w+|Wheel_[LR]\d+|Seat_\w+|Exit_\w+)$")}
+# Vehicles ship a sidecar <name>.vehicle.json: collision boxes (on existing nodes, positive sizes), wheel radii.
+VEHICLES = ("tank", "carrier")
 
 
 def library_name(material):
@@ -43,6 +49,8 @@ def library_name(material):
 def budget(name, lod):
     if name == "tank":
         return 80000 if lod == "LOD0" else 20000
+    if name == "carrier":
+        return 40000 if lod == "LOD0" else 12000
     if name.startswith("soldier_"):
         return 30000 if lod == "LOD0" else 8000
     if name.startswith("tree_"):
@@ -123,7 +131,7 @@ def check_model(name, js, binary, lib):
 
     for i, node in enumerate(nodes):
         nn = node.get("name", "")
-        is_part = nn in parts
+        is_part = nn in parts or (name in PART_NAMES and bool(PART_NAMES[name].match(nn)))
         if "mesh" in node and nn not in ("LOD0", "LOD1") and not is_part:
             problems.append(f"mesh node '{nn}' is not named LOD0 or LOD1")
         if is_part and lod_of(i) != "LOD0":
@@ -147,6 +155,8 @@ def check_model(name, js, binary, lib):
     for part in parts:
         if present.count(part) != 1:
             problems.append(f"part '{part}' appears {present.count(part)} times (needs exactly one)")
+    if name in VEHICLES:
+        problems += check_vehicle(name, present)
     if name.startswith("tree_") and "LOD1" not in lod_names:
         problems.append("a tree needs a LOD1")
 
@@ -199,6 +209,34 @@ def check_model(name, js, binary, lib):
         if count > budget(name, lod):
             problems.append(f"{lod} has {count} triangles, budget {budget(name, lod)}")
     return tris, problems
+
+
+def check_vehicle(name, nodes, folder=None):
+    """The vehicle sidecar: present, collision boxes on nodes that exist with positive half sizes and unit
+    rotations, wheel radii for wheels that exist, at least three ground contacts."""
+    path = os.path.join(folder or MODELS, name + ".vehicle.json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception as e:
+        return [f"vehicle sidecar {os.path.basename(path)} unreadable: {e}"]
+    problems = []
+    boxes = data.get("collision", [])
+    if not boxes:
+        problems.append("the vehicle has no collision boxes")
+    for b in boxes:
+        if b.get("node") not in nodes:
+            problems.append(f"collision box on missing node {b.get('node')!r}")
+        if any(not (h > 0) for h in b.get("half", [0])):
+            problems.append(f"collision box on {b.get('node')} has a half size that is not positive")
+        q = b.get("rotation", [0, 0, 0, 1])
+        if abs(math.sqrt(sum(c * c for c in q)) - 1) > 1e-3:
+            problems.append(f"collision box on {b.get('node')} has a rotation that is not a unit quaternion")
+    for w, r in data.get("wheels", {}).items():
+        if w not in nodes or not (r > 0):
+            problems.append(f"wheel {w}: missing node or radius {r}")
+    if len(data.get("contacts", [])) < 3:
+        problems.append("fewer than three ground contacts")
+    return problems
 
 
 def check_library(lib, py_names):
