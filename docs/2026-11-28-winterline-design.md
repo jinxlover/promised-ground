@@ -303,6 +303,12 @@ project done btw, thats a final video clip to \"prove\" just do the work to get 
 **The project is not done until the user accepts this clip**, whichever stage it is then in. "Looking correct" is
 judged by the user. It must be captured from the running game, not made in Blender or edited together.
 
+## Final performance test: D-Day, storming Normandy (user, 2026-11-30)
+"The final performance test should be an in engine game scene of D-day storming the beaches of normandy. With that
+saved as a test scenario as well." It runs the invasion, including storming and capturing the beach "for now".
+It is a saved, repeatable scenario in the game and the scene the 60 fps gate is measured on, after everything else
+is combined. Details, the agent's reading of "for now" and the list of new work are in the stage 2 plan.
+
 ## Hit rate, accuracy and damage (approved by the user, 2026-11-30: "sure")
 Stage 3. Question: "what solution for calculatin soldier hit rate/accuracy and damage will we go with to provide
 the most accurate simulation for this?" Approved proposal:

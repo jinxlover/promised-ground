@@ -364,3 +364,24 @@ checks though not until everything is combined do you try to adjust for that"
   long hitches at blasts, loop restarts or loading new effects.
 - **Fidelity kept:** each optimisation is shown with before/after images and clips; no visible loss. If the gate
   cannot be met without a visible loss, stop and show the user the numbers and the choices; do not cut quietly.
+
+## Change from the user, 2026-11-30: the final performance test is a D-Day beach landing
+"actualkk the fnial performance test should be an in engine game scene of D-day storming the beaches of normandy.
+With that saved as a test scenario as well thats the final performance test it runs an invasion of d day scenario
+including stomring the beach and capturing the beach for now."
+- **Replaces the scene of the 60 fps gate** above. The gate's rules (1080p normal, RTX 3060 unshared, slowest 1% at
+  16.7 ms or less, no hitches, no visible fidelity loss, low setting does not count) now apply to this scenario, run
+  with sound. The winter trench and truck cook-off stay as regression checks; the cook-off proof video is unchanged.
+- **Required:** a scene running in the game engine of the Normandy landing in which attackers come ashore, storm the
+  beach and capture it; saved as a named scenario that can be run again at any time, seeded and repeatable, and that
+  writes a performance report.
+- **The agent's reading (tell the user; change if wrong):** "for now" means the scenario ends with the beach taken
+  (not the push inland). The first version follows a scripted battle plan, which also keeps performance runs
+  comparable; stage 3's soldier AI can replace the script later.
+- **What it needs that does not exist yet:** a beach map (sea, tide line, sand, shingle, bluff); water, surf, spray and
+  wet sand; landing craft with opening ramps; beach obstacles, wire, bunkers and gun positions; 1944 attacker and
+  defender uniforms and weapons (own assets, no hate symbols); machine-gun, mortar and artillery fire; many more
+  soldiers than the winter scene (count to be set in the plan from measurements); wading, ramp exit and storming
+  movement; capture state; its own sound.
+- **Order:** Tasks 8, 8a and 8b first. Then the D-Day scenario gets its own short plan (researched references,
+  shown to the user) and its tasks, then Task 9 runs on it, then Task 10's hand-over.
