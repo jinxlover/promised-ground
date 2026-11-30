@@ -281,3 +281,18 @@ Stage 3 (it needs orders, soldier AI and a transport that moves). Details below 
 objects, threat memory, and the animations in the catalogue (section 14, plus the cover peeks in section 4).
 **Checks:** automated cases (fire from each side leads to exit and positions on the other; ramp-only vehicle; two
 threats; vehicle moves or burns), then the user watching.
+
+## Ragdolls with vehicles and buildings (user, 2026-11-30)
+"ragdolls are good just make sure they appropriatley e interact with vehicles and buildings going forward".
+Requirement for every vehicle and building from now on. Methods below are the agent's proposal.
+- Every vehicle and building asset ships with **simple collision shapes** (hull, tracks or wheels, deck, turret,
+  ramp and doors; walls, floors, roof, stairs, window and door openings) that ragdolls and dropped rifles hit.
+- Bodies fall against, onto and over them: slump on a hull or against a wall, lie on a deck, roof or stairs, hang or
+  drop at a ledge or window sill, pass through real openings only. No sinking in or passing through.
+- Moving vehicles: a body resting on one rides with it or slides off; a vehicle that drives into a body shoves it
+  instead of passing through; opening ramps and doors push bodies aside.
+- Buildings: collision follows the **intact** building even while the cutaway view is shown; when parts are
+  destroyed, their collision goes too and bodies there fall.
+- A body that would start inside geometry (shot while touching a wall or boarding) must not be flung out.
+- Acceptance: test cases for each (against hull, on deck, moving vehicle, wall, window, stairs, roof edge), plus a
+  clip the user judges.

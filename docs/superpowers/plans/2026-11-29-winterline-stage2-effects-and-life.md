@@ -236,3 +236,13 @@ or by showing the measure is wrong for that case. The user likes the other motio
 Task 10 implements the **Camera** part of the design's "Control scheme: modern RTS" section (replacing its step 1
 keys), with the rebindable settings file, GPU-free tests in `CameraInput`, and README and window-title updates.
 Selection and orders are stage 3.
+
+## Change from the user, 2026-11-30: ragdolls against vehicles
+Task 5 also does this (see the design's "Ragdolls with vehicles and buildings"):
+- [ ] Collision shapes exported with the tank and troop carrier (`UCX_`-style named nodes or a small JSON next to
+  each glb); `RagdollBake.Run` gains a list of obstacles with their pose over time, as kinematic bodies.
+- [ ] Failing tests: a body thrown at a still hull stays outside it (3 cm tolerance); one falling onto the deck rests
+  on it; one on a moving vehicle moves with it or slides off; a driving vehicle pushes a lying body without passing
+  through; a fall starting in contact gets no launch (peak speed bounded).
+- [ ] Falls near vehicles in the scripted scene are baked against them; one short clip shows it.
+Buildings do not exist yet; the same obstacle interface must take static building shapes later.
