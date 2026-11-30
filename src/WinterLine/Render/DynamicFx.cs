@@ -18,7 +18,7 @@ namespace WinterLine.Render;
 public static class DynamicFx
 {
     /// <summary>Bump when the sim changes, so old cache files are not used.</summary>
-    public const int CodeVersion = 4;
+    public const int CodeVersion = 5;
     public const int NX = 40, NY = 56, NZ = 40;
     public const float Fps = 16f;
     private const int Sub = 3;
@@ -79,7 +79,7 @@ public static class DynamicFx
     {
         var n = NX * NY * NZ;
         var voxel = spec.BoxWidth / NX;
-        var L = spec.BoxWidth / DesignWidth;   // length scale against the experiment's design
+        var L = spec.BoxWidth / DesignWidth * 1.15f; // length scale against the experiment's design (round 2: fuller cloud)
         var tS = MathF.Sqrt(L);                  // Froude: times and speeds scale with the square root of size
         var wind = (windAtTop ?? new Vector2(3f, 0.6f)) * tS;
         var frames = Math.Max(8, (int)MathF.Round(spec.Life * Fps / 8f) * 8);

@@ -13,15 +13,15 @@ public static class DynamicBlasts
     /// <param name="Dirt">Earth jets and dirt weight (0 = a hit on a hull).</param>
     public sealed record Spec(string Kind, float BoxWidth, float Life, float Fire, float Dirt);
 
-    /// <summary>Seeds that passed the straight-edge check (WinterLine --dynamic-fx-vet 10: under 18% of the smoke in
-    /// the side band at the end; seeds 6 and 8 are the worst at 30-42%) and a look; the rest are left out. Seeds 1-10
+    /// <summary>Seeds that passed the straight-edge check (WinterLine --dynamic-fx-vet 10: under 20% of the smoke in
+    /// the side band at the end; seeds 2, 7 and 8 are the worst at 38-48%) and a look; the rest are left out. Seeds 1-10
     /// were checked; the pool is kept small so all small blasts fit the volume pass's 16 assets.</summary>
     public static readonly IReadOnlyDictionary<string, int[]> Pools = new Dictionary<string, int[]>
     {
-        ["dyn_mortar"] = [4, 10],
-        ["dyn_grenade"] = [4],
-        ["dyn_rpg"] = [4],
-        ["dyn_autocannon"] = [4],
+        ["dyn_mortar"] = [10, 4],
+        ["dyn_grenade"] = [10],
+        ["dyn_rpg"] = [10],
+        ["dyn_autocannon"] = [10],
     };
 
     public static Spec SpecFor(string kind)
@@ -43,7 +43,7 @@ public static class DynamicBlasts
             "dyn_grenade" => (0.75f, 0.9f),
             _ => (1f, 1f),
         };
-        return new Spec(kind, MathF.Max(4.8f, 3.4f * look.Radius), look.CloudLife, fire, dirt);
+        return new Spec(kind, MathF.Max(5.6f, 4.0f * look.Radius), look.CloudLife, fire, dirt);
     }
 
     public static string AssetFor(string kind, int eventSeed)

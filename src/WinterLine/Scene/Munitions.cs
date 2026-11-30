@@ -130,7 +130,7 @@ public sealed record BlastLook(
         // High explosive.
         var radius = 7f * k;
         var height = 11f * k;
-        var life = 5.4f * MathF.Pow(k, 0.6f);
+        var life = 3f + 3f * MathF.Pow(k, 0.7f); // small clouds still hang for seconds (155: 6 s, 81 mm: 4.9 s)
         var emission = 1f;
         var crater = 2.0f * k;
         var depth = 0.7f * k;
@@ -145,7 +145,7 @@ public sealed record BlastLook(
         {
             // Flash and a dark puff above the ground; fragments pepper the snow below; no crater.
             asset = "airburst";
-            lift = (m.Kind == "howitzer" ? 9f : 6f) * k + 2f;
+            lift = (m.Kind == "howitzer" ? 4.5f : 3f) * k + 0.5f; // burst ~4 m above the box bottom: 155 ~10 m, 81 ~5 m up
             radius *= 0.55f;
             height *= 0.5f;
             life *= 0.85f;
