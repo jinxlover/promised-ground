@@ -47,7 +47,7 @@ public static class Ragdoll
     };
 
     // Rifle points in the Rifle joint's frame (task 2 report): stock end and muzzle.
-    private static readonly Vector3 Stock = new(0f, -0.37f, 0.02f), Muzzle = new(0f, 0.69f, 0.042f);
+    public static readonly Vector3 Stock = new(0f, -0.37f, 0.02f), Muzzle = new(0f, 0.69f, 0.042f);
 
     /// <summary>The collision capsules of each body (world points from the start pose's joint positions).</summary>
     public static Capsule[] Shapes(string bone, Func<string, Matrix4x4> joint)

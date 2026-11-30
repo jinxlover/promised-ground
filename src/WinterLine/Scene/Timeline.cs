@@ -37,6 +37,10 @@ public sealed record TimelineEvent(float Time, EventKind Kind, Vector3 Position,
     /// <summary>A vehicle this event happens at ("carrier", "tank", "tank.muzzle"): <see cref="Timeline.Bind"/> fills in
     /// the position (and direction) from where the vehicle is at <see cref="Time"/>.</summary>
     public string? Attach { get; init; }
+    /// <summary>Gun shots (<see cref="EventKind.GunMuzzle"/>): the weapon id in <see cref="Weapons"/>, and whether this
+    /// round is a tracer in that weapon's loading (<see cref="Gunfire"/>).</summary>
+    public string? Weapon { get; init; }
+    public bool Tracer { get; init; }
 
     /// <summary>Angle of fall below the horizontal (degrees), from the direction; the munition's usual one without.</summary>
     public float AngleDeg => Direction.LengthSquared() > 1e-8f

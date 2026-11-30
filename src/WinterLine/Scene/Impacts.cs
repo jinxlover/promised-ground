@@ -43,6 +43,16 @@ public static class Impacts
         return (h & 0xffffff) / 16777216f;
     }
 
+    /// <summary>A well-mixed 0..1 hash (splitmix64 finaliser): neighbouring seeds give unrelated values.</summary>
+    static float Mix(int seed, int salt)
+    {
+        var z = (ulong)(uint)seed * 0x9E3779B97F4A7C15ul + (ulong)(uint)salt * 0xD1B54A32D192ED03ul;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ul;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBul;
+        z ^= z >> 31;
+        return (z >> 40) / 16777216f;
+    }
+
     /// <param name="assetLife">Seconds of a loaded volume asset's sequence (speeds are set so each plays its look's cloud life).</param>
     /// <param name="force">Forces every derived blast onto one volume system (comparisons); null = the table's split.</param>
     /// <param name="groundAt">The ground at a scene time (craters dug by then): debris lands on the ground just after its
@@ -78,6 +88,17 @@ public static class Impacts
                     var directional = asset is "blast_directional" or "muzzle_large" || look.Debris.LobeAzimuth is not null && asset != "blast_ground";
                     var yaw = directional ? -e.Azimuth : Hash(e.Seed, 1) * MathF.Tau;
                     var mirror = !directional && Hash(e.Seed, 2) < 0.5f;
+                    if (directional && DynamicBlasts.IsDynamic(asset))
+                    {
+                        // A simulated small blast has no line of flight of its own (only its debris leans along it), and
+                        // its seed pool is small: each event gets its own turn (within 50 degrees of the flight, so the
+                        // baked drift stays roughly downwind) and, half the time, a mirror across the flight line
+                        // (mirrored X plus half a turn), so a burst of hits never repeats one picture.
+                        yaw = -e.Azimuth + (Mix(e.Seed, 1) - 0.5f) * 1.75f;
+                        mirror = Mix(e.Seed, 2) < 0.5f;
+                        if (mirror)
+                            yaw += MathF.PI;
+                    }
                     var scale = look.Scale * e.Scale * (0.92f + 0.16f * Hash(e.Seed, 3));
                     var lift = look.Lift + e.Position.Y;
                     var v = new VolumeInstance(asset, new Vector3(x, g + lift - 0.15f * scale, z), yaw, scale, e.Time,

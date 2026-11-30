@@ -26,8 +26,19 @@ public static class LookTestEvents
         };
 
     /// <summary>Where the carrier is hit (time); <see cref="KillAt"/> it catches fire.</summary>
-    public const float RpgLaunchAt = 13.3f, RpgHitAt = 13.9f, KillAt = 14.3f, TankMainGunAt = 11.0f;
+    public const float RpgHitAt = 13.9f, KillAt = 14.3f, TankMainGunAt = 11.0f;
     public static readonly Vector3 RpgFrom = new(-24f, 0.9f, 20f);
+    /// <summary>Where the RPG strikes the carrier's side (it stands still there from about 11 s).</summary>
+    public static readonly Vector3 CarrierHit = new(-12.4f, 1.2f, 1.5f);
+    /// <summary>Launch time: the rocket's real flight time before the hit (boost, coast, sustainer; Rocket.Pg7).</summary>
+    public static readonly float RpgLaunchAt = RpgHitAt - Rocket.Pg7.TimeTo(Vector3.Distance(CarrierHit, RpgFrom));
+    /// <summary>Two rockets from the trench that miss the vehicles and fly on west, leaving long trails over the field
+    /// (as in screenshot 1): launch time, launcher (on the parapet behind the trench, kneeling) and the point aimed at.</summary>
+    public static readonly (float At, Vector3 From, Vector3 Toward)[] MissedRockets =
+    [
+        (4.1f, new Vector3(13.4f, 0.9f, 4.2f), new Vector3(-21f, 4.8f, 8.5f)),   // at the carrier: high over its roof
+        (8.6f, new Vector3(9.0f, 0.9f, -10.6f), new Vector3(-18f, 0.9f, -16.8f)),  // at the tank: wide past its nose
+    ];
     public static readonly Vector2 TankTarget = new(1.8f, -16.5f);
 
     public static IEnumerable<TimelineEvent> All()
@@ -61,8 +72,13 @@ public static class LookTestEvents
         yield return new TimelineEvent(12.5f, EventKind.SmokeGrenade, new Vector3(-14f, 0f, -5f), Vector3.Zero, 1f, 28)
         { Munition = Munitions.SmokeGrenade.Id, Life = 11f };
         // An RPG from the south-west kills the carrier (stopped since ~11 s); it burns to the end of the loop.
-        var carrierEnd = new Vector3(-12.4f, 1.2f, 1.5f);
-        var flight = Vector3.Normalize(carrierEnd - RpgFrom);
+        var flight = Vector3.Normalize(CarrierHit - RpgFrom);
+        for (var i = 0; i < MissedRockets.Length; i++)
+        {
+            var (at, from, toward) = MissedRockets[i];
+            yield return new TimelineEvent(at, EventKind.RocketLaunch, from, Vector3.Normalize(toward - from), 1f, 47 + i)
+            { Munition = Munitions.Rpg.Id, Name = $"rpg_miss_{i + 1}" };
+        }
         yield return new TimelineEvent(RpgLaunchAt, EventKind.RocketLaunch, RpgFrom, flight, 1f, 40) { Munition = Munitions.Rpg.Id };
         yield return new TimelineEvent(RpgHitAt, EventKind.ShellImpact, new Vector3(0f, 1.3f, 0f), flight, 1f, 41)
         { Munition = Munitions.Rpg.Id, Surface = Surface.VehicleHull, Attach = "carrier", Name = "rpg_hit" };

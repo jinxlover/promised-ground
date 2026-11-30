@@ -87,6 +87,13 @@ public interface IParticleEffect
     void Draw(CommandBuffer commands, in FrameInfo frame);
 }
 
+/// <summary>Short-lived point lights that are not volumes (muzzle flashes, backblast, rocket motors): written into the
+/// frame's point lights before the volume pass adds the blasts' (FrameConstants.Jitter.W = lights so far).</summary>
+public interface IFrameLights
+{
+    void AddLights(float time, ref FrameConstants constants);
+}
+
 /// <summary>
 /// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass (still casters, then moving ones
 /// with the velocity target) -> SSAO -> terrain ->
@@ -120,6 +127,8 @@ public sealed class FrameRenderer : IDisposable
     public IVolumeEffect? Volumes { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
     public IParticleEffect? Particles { get; set; }
+    /// <summary>Flash lights added before the volumes' (see <see cref="IFrameLights"/>).</summary>
+    public List<IFrameLights> Lights { get; } = [];
     public FrameLighting Lighting => _frame;
     /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
     public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
@@ -244,6 +253,8 @@ public sealed class FrameRenderer : IDisposable
         LastVelocitySlot = _post.NextSlot;
         LastViewProj = viewProj;
         LastJitteredViewProj = jittered;
+        foreach (var lights in Lights)
+            lights.AddLights(time, ref constants);
         Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 

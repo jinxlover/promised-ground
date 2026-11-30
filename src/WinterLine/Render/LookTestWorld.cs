@@ -104,6 +104,15 @@ public sealed class LookTestAssets
         // function of time from here on, for drawing, grounding, falls and debris alike.
         terrain.Marks = GroundMarks.Build(terrain, timeline, squad?.Tracks ?? [], ClipLibrary.Get, vehicles, GroundMarks.Anchors(scene));
         Startup.Step($"ground marks ({terrain.Marks.Marks.Count(m => m.Kind == MarkKind.Crater)} craters, {terrain.Marks.Marks.Count} marks)", watch);
+        // Gunfire (task 8): every rifle round from the firing clip's recoil frames, every vehicle round from its script,
+        // as timeline events (muzzle, barrel, weapon, tracer or not), so flashes, tracers and later sound read one script.
+        if (squad is not null && soldiers.Count > 0)
+        {
+            var shots = Gunfire.RifleShots(squad.Tracks, soldiers["a"][0].Skeleton!, ClipLibrary.Get, terrain.HeightFunc, timeline.LoopStart, timeline.LoopEnd)
+                .Concat(Gunfire.VehicleShots(vehicles, terrain.HeightFunc, timeline.LoopStart, timeline.LoopEnd)).ToList();
+            timeline = timeline.With(timeline.Events.Concat(shots));
+            Startup.Step($"gunfire ({string.Join(", ", Gunfire.Count(shots).Select(c => $"{c.Weapon} {c.Rounds} rounds / {c.Tracers} tracers"))})", watch);
+        }
         if (squad is not null && soldiers.Count > 0)
         {
             var units = vehicles;
@@ -189,6 +198,8 @@ public sealed class LookTestWorld : IDisposable
     /// <summary>The animated squad (empty when the assets were loaded without it).</summary>
     public SkinnedMeshPass Skinned { get; }
     public ParticlePass Particles { get; }
+    /// <summary>Rocket trails and gunfire (null with particles off).</summary>
+    public TrailPass? Trails { get; }
     public bool ParticlesOn { get; }
     public Terrain Terrain { get; }
     public Timeline Timeline { get; }
@@ -254,6 +265,10 @@ public sealed class LookTestWorld : IDisposable
             {
                 foreach (var v in _vehicles)
                     Particles.Sources.Add(new VehicleParticles(v, assets.Terrain.Height));
+                // Rocket trails, backblast, muzzle flashes, tracers and strikes (task 8), and the flashes' lights.
+                Trails = TrailPass.For(assets.Timeline, assets.Terrain.HeightFunc, assets.Terrain.Height, Vector3.Normalize(Renderer.Sun.Direction));
+                Particles.Sources.Add(Trails);
+                Renderer.Lights.Add(Trails);
                 if (assets.Debris is { } debris)
                     foreach (var (instance, parts, rate) in debris)
                         Particles.Blasts.Add(new ParticleBlast(instance, Volumes.AssetFor(instance).Life, parts, rate));

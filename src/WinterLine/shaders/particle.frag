@@ -288,7 +288,8 @@ void main()
         cover = 1.0 - smoothstep(0.3, 1.0, rad);
         rgb = albedo * (vSun * 0.75 + vAmb);
     }
-    cover *= vColour.a * vRad.z;
+    // (Alpha above 1 firms up a soft shape's core, as rocket trails use; the cover itself never passes 1.)
+    cover = min(cover * vColour.a * vRad.z, 1.0);
 
     // Soft contact with the scene, then the smoke in front.
     float near = frame.skyColour.w;

@@ -21,6 +21,12 @@ public sealed record TankAim(float Start, float Yaw, float Pitch, float Rate = 0
 public sealed record TankScript(VehicleSpec Spec, IReadOnlyList<TankMove> Moves, IReadOnlyList<TankAim>? Aims = null,
     IReadOnlyList<float>? Shots = null)
 {
+    /// <summary>The gun's weapon (<see cref="Weapons"/>) for the shots' flashes and tracers.</summary>
+    public string Weapon { get; init; } = Weapons.Autocannon30.Id;
+    /// <summary>Share of the full recoil travel and hull rock each round gives (a roof machine gun barely moves its
+    /// vehicle).</summary>
+    public float Kick { get; init; } = 1f;
+
     /// <summary>A vehicle that stays where it is, facing <paramref name="heading"/> (ground direction).</summary>
     public static TankScript Parked(VehicleSpec spec, Vector2 position, Vector2 heading) =>
         new(spec, [new TankMove(float.PositiveInfinity, [position, position + Vector2.Normalize(heading)], 1f)]);
@@ -237,8 +243,8 @@ public static class TankDrive
             var age = time - shot;
             if (age < 0f || age > 3f)
                 continue;
-            recoil = MathF.Max(recoil, RecoilAt(age));
-            shotRock += Ring(age);
+            recoil = MathF.Max(recoil, RecoilAt(age) * script.Kick);
+            shotRock += Ring(age) * script.Kick;
         }
         var gunAxis = Vector3.Cross(new Vector3(MathF.Cos(turretYaw), 0f, -MathF.Sin(turretYaw)), Vector3.UnitY);
         var rock = Vector3.UnitZ * pitch + gunAxis * (shotRock * ShotRock);

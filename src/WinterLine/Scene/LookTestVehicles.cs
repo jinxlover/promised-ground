@@ -70,10 +70,13 @@ public static class LookTestVehicles
         // Turret: toward the machine-gun pit, then along the trench to the north.
         var hullYaw = Grounding.YawToward(heading);
         float Toward(Vector2 target) => Wrap(Grounding.YawToward(target - stop) - hullYaw);
+        // The gun is laid down onto its target (the muzzle stands about 2.2 m above the ground), so the rounds strike
+        // the pit's edge and the trench instead of flying over everything.
+        float Down(Vector2 target, float above) => -MathF.Atan2(2.2f - above, Vector2.Distance(stop, target) - 2.6f);
         var aims = new List<TankAim>
         {
-            new(TankArrive + 0.6f, Toward(terrain.PitCentre), 0.035f),
-            new(7.4f, Toward(new Vector2(1.8f, -16.5f)), 0.03f),
+            new(TankArrive + 0.6f, Toward(terrain.PitCentre), Down(terrain.PitCentre, 0.5f)),
+            new(7.4f, Toward(new Vector2(1.8f, -16.5f)), Down(new Vector2(1.8f, -16.5f), 0.3f)),
         };
         var shots = Bursts.SelectMany(b => new[] { b, b + RoundGap, b + 2f * RoundGap }).ToList();
         return new TankScript(spec, [new TankMove(go, points, TankSpeed, TankAccel)], aims, shots);
@@ -85,8 +88,17 @@ public static class LookTestVehicles
         var right = new Vector2(-h.Y, h.X);
         // Moves off after the rushes, bearing a little left, round the hero shell's crater.
         Vector2[] path = [CarrierAt, CarrierAt + h * 5.5f, CarrierAt + h * 8.5f - right * 0.5f, CarrierAt + h * 11f - right * 1.6f];
-        return new TankScript(spec, [new TankMove(CarrierGo, path, CarrierSpeed, 0.8f)], [new TankAim(-2f, 0.25f, 0.05f), new TankAim(CarrierGo + 1f, -0.2f, 0.02f)]);
+        // The roof machine gun lays down onto the trench (about 30 m off) and fires short bursts while the rushes go in.
+        var shots = CarrierBursts.SelectMany(b => Enumerable.Range(0, b.Rounds).Select(i => b.At + i * HmgGap)).ToList();
+        return new TankScript(spec, [new TankMove(CarrierGo, path, CarrierSpeed, 0.8f)],
+            [new TankAim(-2f, 0.25f, -0.075f), new TankAim(CarrierGo + 1f, -0.2f, -0.06f)], shots)
+        { Weapon = Weapons.Hmg127.Id, Kick = 0.2f };
     }
+
+    /// <summary>The carrier's roof gun: bursts (start, rounds) and the gap between rounds (a heavy machine gun's
+    /// cyclic rate, about 550 rounds a minute).</summary>
+    public static readonly (float At, int Rounds)[] CarrierBursts = [(-1.6f, 6), (2.4f, 7), (5.1f, 5), (9.6f, 6), (12.1f, 8)];
+    public const float HmgGap = 0.11f;
 
     private static float Wrap(float a)
     {

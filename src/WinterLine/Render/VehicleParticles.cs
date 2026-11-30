@@ -7,14 +7,13 @@ namespace WinterLine.Render;
 /// A vehicle's smoke and snow through the particle system (task 5), as a pure function of time: puffs are released
 /// on a fixed clock (release k at k * interval), each placed from the vehicle's state at its own release time, so any
 /// capture repeats exactly. Exhaust: grey puffs from each exhaust, thicker while speeding up, rising and drifting.
-/// Snow: white spray thrown up and back behind each track (or rear wheel) while moving, falling back. Gun: a flash
-/// and a puff of grey smoke at the muzzle for every round.
+/// Snow: white spray thrown up and back behind each track (or rear wheel) while moving, falling back. The guns'
+/// flashes, smoke and tracers are gunfire events drawn by <see cref="TrailPass"/> (task 8).
 /// </summary>
 public sealed class VehicleParticles(VehicleUnit unit, Func<float, float, float> height) : IParticleSource
 {
-    public const float ExhaustEvery = 0.07f, ExhaustLife = 2.4f, SprayEvery = 0.035f, SprayLife = 1.1f, SmokeLife = 2.2f;
+    public const float ExhaustEvery = 0.07f, ExhaustLife = 2.4f, SprayEvery = 0.035f, SprayLife = 1.1f;
     private static readonly Vector3 Wind = new(0.35f, 0f, 0.15f);
-    private readonly Dictionary<float, (Vector3 Muzzle, Vector3 Barrel)> _muzzles = [];
     private readonly Vector3[] _sprayPoints = SprayPoints(unit.Rig.Spec);
 
     /// <summary>Where snow leaves the running gear (model frame): behind each track, or behind each rear wheel.</summary>
@@ -91,32 +90,6 @@ public sealed class VehicleParticles(VehicleUnit unit, Func<float, float, float>
                     new Vector3(0.82f, 0.83f, 0.85f), Math.Clamp(speed / 3f, 0f, 1f) * 0.55f);
             }
         }
-
-        // Gun: flash and smoke for every round.
-        foreach (var shot in script.Shots ?? [])
-        {
-            var age = time - shot;
-            if (age < 0f || age > SmokeLife)
-                continue;
-            if (!_muzzles.TryGetValue(shot, out var gun))
-            {
-                // Where the muzzle was and which way the barrel pointed when the round left (once per round).
-                var gunWorld = unit.Rig.JointWorld(TankDrive.At(script, shot, height), spec.Gun);
-                _muzzles[shot] = gun = (Vector3.Transform(spec.Muzzle, gunWorld),
-                    Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, gunWorld)));
-            }
-            var (muzzle, barrel) = gun;
-            var k = (int)(shot * 1000f);
-            if (age < 0.07f)
-                AddFlash(into, muzzle + barrel * 0.25f, barrel, age);
-            for (var i = 0; i < 3; i++)
-            {
-                var v0 = barrel * (5f + 3f * i) + new Vector3(Hash(k, i) - 0.5f, Hash(k, i + 7) * 0.5f, Hash(k, i + 13) - 0.5f);
-                const float drag = 3.5f;
-                var at = muzzle + v0 * ((1f - MathF.Exp(-drag * age)) / drag) + (new Vector3(0f, 0.3f, 0f) + Wind) * age;
-                Add(into, at, age, SmokeLife, 0.28f + 0.1f * i, Hash(k, i + 21), new Vector3(0.36f, 0.355f, 0.35f), 0.75f);
-            }
-        }
     }
 
     private static void Add(List<ParticlePass.DebrisGpu> into, Vector3 at, float age, float life, float size, float tint, Vector3 colour, float alpha)
@@ -125,13 +98,6 @@ public sealed class VehicleParticles(VehicleUnit unit, Func<float, float, float>
             float.PositiveInfinity, at);
         var g = ParticlePass.Appearance(p, age, 1f, at, at, Scene.Emitters.Widths(p, age));
         g.Colour = new Vector4(colour, g.Colour.W / 0.4f * alpha * 0.4f);
-        into.Add(g);
-    }
-
-    private static void AddFlash(List<ParticlePass.DebrisGpu> into, Vector3 at, Vector3 dir, float age)
-    {
-        var p = new Particle(ParticleKind.Flame, at, Vector3.Zero, 0f, 0f, 0.07f, 0.55f, 0f, 0f, 0.5f, float.PositiveInfinity, at);
-        var g = ParticlePass.Appearance(p, age, 1f, at + dir * 0.35f, at - dir * 0.1f, (0.55f, 0.25f));
         into.Add(g);
     }
 }
