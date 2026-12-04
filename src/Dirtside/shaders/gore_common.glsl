@@ -74,11 +74,11 @@ vec2 screenOffset(vec4 now, vec4 before) { return (before.xy / before.w - now.xy
 // thick 0 a film light passes, 1 nearly black; age01 0 wet .. 1 dry tar.
 void fluidColour(float thick, float dry, float human, out vec3 albedo, out vec3 through)
 {
-    vec3 thin = mix(vec3(0.120, 0.0045, 0.026), vec3(0.17, 0.007, 0.005), human);
+    vec3 thin = mix(vec3(0.078, 0.0034, 0.0135), vec3(0.15, 0.006, 0.0045), human);
     vec3 deep = mix(vec3(0.020, 0.0012, 0.0095), vec3(0.036, 0.0014, 0.0011), human);
     albedo = mix(thin, deep, clamp(thick, 0.0, 1.0));
-    through = mix(vec3(0.42, 0.010, 0.070), vec3(0.75, 0.03, 0.015), human) * (1.0 - clamp(thick, 0.0, 1.0)) * (1.0 - dry);
-    albedo = mix(albedo, mix(vec3(0.020, 0.011, 0.012), vec3(0.030, 0.012, 0.009), human), dry);
+    through = mix(vec3(0.36, 0.008, 0.044), vec3(0.75, 0.03, 0.015), human) * (1.0 - clamp(thick, 0.0, 1.0)) * (1.0 - dry);
+    albedo = mix(albedo, mix(vec3(0.0095, 0.0052, 0.0060), vec3(0.020, 0.0075, 0.0055), human), dry);
 }
 
 // The sky a wet surface mirrors: brighter at the horizon, a wide glow round the sun.
@@ -88,7 +88,7 @@ vec3 fluidSky(vec3 r)
     vec3 sky = mix(vec3(dot(frame.skyColour.rgb, vec3(0.33))), frame.skyColour.rgb, 0.45) * mix(2.3, 0.6, sqrt(clamp(r.y, 0.0, 1.0)));
     // Broken cloud: without light and dark to mirror, wet looks like paint.
     vec2 c = r.xz / (max(r.y, 0.0) + 0.35); float cloud = smoothstep(0.38, 0.62, gnoise(c * 2.6 + 50.0, 71u) * 0.65 + gnoise(c * 6.5 + 90.0, 73u) * 0.35);
-    sky *= mix(0.22, 1.95, cloud);
+    sky *= mix(0.18, 1.45, cloud);
     float toSun = max(dot(r, frame.sunDirection.xyz), 0.0);
     sky += frame.sunColour.rgb * (0.10 * pow(toSun, 5.0) + 0.3 * pow(toSun, 40.0));
     return mix(frame.groundColour.rgb * 0.25, sky, up);

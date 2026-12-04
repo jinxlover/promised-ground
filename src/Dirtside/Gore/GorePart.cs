@@ -30,7 +30,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private readonly Run[] _runs = new Run[MaxRuns]; private int _running;
     private readonly Bleeder[] _bleed = new Bleeder[MaxBleeders]; private int _bleeding;
     private readonly int[] _idKey = new int[Ids], _idAt = new int[Ids];
-    private readonly uint[][] _shells; private Roll _roll = new(4242); private LiveContext _c; private Vector2 _focus; private float _view = 70, _now; private bool _drawn; private long _deaths;
+    private readonly uint[][] _shells; private Roll _roll = new(4242); private LiveContext _c; private Vector2 _focus; private float _view = 70, _now; private bool _drawn; private long _deaths, _burstTick; private int _bursts; private double _tickMs, _worstTick; private int _ticks;
 
     public GorePart(LiveContext c)
     {
@@ -66,7 +66,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     public void OnTick(LiveContext c)
     {
         _c = c; if (Level == 0) return;
-        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; Look(c);
+        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
         var bodies = c.Sim.Bodies; Array.Clear(_idAt);
         for (var i = 0; i < bodies.Length; i++)
         {
@@ -76,6 +76,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
         foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; if (_ticks > 20) _worstTick = Math.Max(_worstTick, ms);
     }
 
     private void Look(LiveContext c)
@@ -117,7 +118,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             case HappeningKind.Blast when Level == 2:
                 _pieces.Stir(new Vector3(x, _ground.At(x, z), z), MathF.Pow(h.Size, 1 / 3f) * 2.4f, MathF.Pow(h.Size, 1 / 3f) * 4.5f); break;
             case HappeningKind.Ground:
-                _ground.Changed(x, z, h.Size * 2.2f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
+                _ground.Changed(x, z, h.Size * 2.2f); _pieces.Stir(new Vector3(x, _ground.At(x, z), z), h.Size * 1.3f, 0.5f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
                 break;
         }
     }
@@ -149,7 +150,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Death(in Victim v, in Happening h)
     {
-        _deaths++; var dir = Direction(h.From, out var strength); var flat = Vector3.Normalize(new Vector3(dir.X, 0, dir.Z) + new Vector3(0, 0, 1e-4f));
+        // Many in one tick share the air: fewer sheets and strings each, or a shell among a hundred makes a hedge.
+        _deaths++; if (_tick != _burstTick) { _burstTick = _tick; _bursts = 0; } var few = 1f / (1f + 0.06f * _bursts++); var dir = Direction(h.From, out var strength); var flat = Vector3.Normalize(new Vector3(dir.X, 0, dir.Z) + new Vector3(0, 0, 1e-4f));
         var s = v.Size; var r = MathF.Sqrt(s); var torn = h.Size; var middle = v.At + new Vector3(0, v.Info.Height * 0.5f, 0);
         if (v.Human)
         {
@@ -169,11 +171,11 @@ public sealed class GorePart : ILivePart, IOpaquePass
         }
         // Torn: it opens. Sheets and strings first, then plates, limbs and lumps, mist last.
         var power = MathF.Min(1.6f, 0.75f + strength / 30f) * (0.5f + 0.6f * torn) * MathF.Pow(s, 0.3f); var blown = MathF.Min(strength, 45f) / 45f; var push = dir * (MathF.Min(strength, 45f) * (0.12f + 0.09f * blown)); power *= 1f - 0.35f * blown; // a near blast carries all of it away from itself
-        for (var n = Count(7f * torn * v.Worth, 1); n > 0; n--) Sheet(middle, _roll.Range(0, MathF.Tau), push, power, r, v.Time);
-        for (var n = Count(26 * torn * v.Worth, 3); n > 0; n--)
+        for (var n = Count(7f * torn * v.Worth * few, 1); n > 0; n--) Sheet(middle, _roll.Range(0, MathF.Tau), push, power, r, v.Time);
+        for (var n = Count((19 - 8 * blown) * torn * v.Worth * few, 2); n > 0; n--)
         {
-            var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * 0.75f) * _roll.Range(2.4f, 8f) * power;
-            var still = _roll.Range(0.15f, 0.75f); String(middle + _roll.Ball() * 0.28f * s, o * still + push * 0.4f, o * (1 - still) + push * 0.6f, _roll.Range(0.010f, 0.030f) * r * (0.7f + still), v.Time, _roll.Range(0.5f, 1.15f), false);
+            var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * (0.65f - 0.45f * blown)) * _roll.Range(2.4f, 8f) * power;
+            var still = _roll.Range(0.15f, 0.75f); String(middle + _roll.Ball() * 0.28f * s, o * still + push * 0.4f, o * (1 - still) + push * 0.6f, _roll.Range(0.010f, 0.030f) * r * (0.7f + still), v.Time, _roll.Range(0.35f, 1.0f - 0.2f * blown), false);
         }
         Spray(middle, Vector3.UnitY * 0.9f + push * 0.12f, 1f, Count(120 * torn * v.Worth, 8), 1.8f * power, 10f * power, 0.006f * r, 0.040f * r, v.Time, false);
         for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.85f, v.Time, _roll.Range(0.95f, 1.5f), false);
@@ -413,7 +415,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _pieces.Draw(commands, frame); _stains.Draw(commands, frame); _fluid.Draw(commands, frame); _fluid.DrawMist(commands, frame);
     }
 
-    public string? Summary => FormattableString.Invariant($"{_deaths} deaths, {_stains.Kept} stains remembered, {_pieces.Lying} pieces lying, {_pieces.Aloft} in the air, {_fluid.Drops.Live} drops, {_fluid.Strings.Live} strings, {_fluid.Sheets.Live} sheets, {_pieces.LastTriangles} piece triangles in the last frame{(_pieces.Shapes.Real ? "" : "; pieces are stand-ins")}");
+    public string? Summary => FormattableString.Invariant($"{_deaths} deaths, {_tickMs / Math.Max(1, _ticks):F2} ms a tick (worst {_worstTick:F2}), {_stains.Kept} stains remembered, {_pieces.Lying} pieces lying, {_pieces.Aloft} in the air, {_fluid.Drops.Live} drops, {_fluid.Strings.Live} strings, {_fluid.Sheets.Live} sheets, {_pieces.LastTriangles} piece triangles in the last frame{(_pieces.Shapes.Real ? "" : "; pieces are stand-ins")}");
 
     public void Dispose()
     {

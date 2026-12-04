@@ -21,7 +21,7 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
     vec3 wet, through; fluidColour(0.35 + 0.65 * smoothstep(0.35, 0.65, blotch.x), dry, p.prevPos.w, wet, through);
     float noise = lightingNoise(gl_FragCoord.xy);
     vec3 dryLit = vec3(0.0), wetLit = vec3(0.0);
-    if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(0.18, 0.5, dry), 0.85, ao, noise);
+    if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(0.18, 0.5, dry), mix(0.85, 0.2, dry), ao, noise);
     if (coat < 0.99)
     {
         Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = geo; s.roughness = rough; s.metallic = metal; s.occlusion = ao; s.translucency = 0.0;

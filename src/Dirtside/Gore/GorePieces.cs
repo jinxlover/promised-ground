@@ -105,10 +105,20 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
             if (hit > 1.6f && f.Bounces < 4) { f.Bounces++; if (s.Meat || f.Bleed > 0.4f) Struck?.Invoke(where, before, f.Size * s.Radius, s.Meat, f.Human != 0); }
             var slow = f.Speed.LengthSquared() + f.Spin.LengthSquared() * s.Radius * s.Radius * f.Size * f.Size * 0.5f; f.Quiet = slow < 0.12f * f.Size ? f.Quiet + Dt : 0;
             _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z;
+            if (f.Quiet > 0.25f && f.Age < 5f && Tipped(f, s, out var over)) { f.Quiet = 0; f.Spin += over * 4f; f.Speed.Y += 1f; }
             if (f.Quiet > 0.25f || f.Age > 7f) { _settled.Add(f.Slot); f.Was = f.At; f.TurnWas = f.Turn; Land(i); }
         }
     }
     private readonly List<int> _settled = new(256);
+
+    private static Vector3 Thin(Vector3 half) => half.X <= half.Y && half.X <= half.Z ? Vector3.UnitX : half.Y <= half.Z ? Vector3.UnitY : Vector3.UnitZ;
+
+    /// <summary>Came to rest on its end: which way to push it over.</summary>
+    private bool Tipped(in Flying f, PieceShape s, out Vector3 over)
+    {
+        var fall = _ground.Fall(f.At.X, f.At.Z); var n = Vector3.Normalize(new Vector3(fall.X, 1, fall.Y)); var up = Vector3.Transform(Thin(s.Half), f.Turn); var d = Vector3.Dot(up, n); over = Vector3.Cross(up, d < 0 ? -n : n);
+        if (MathF.Abs(d) > 0.65f) return false; over = Vector3.Normalize(over); return true;
+    }
 
     /// <summary>One small step. Returns the hardest strike (m/s).</summary>
     private float Step(ref Flying f, PieceShape s, float dt, ref Vector3 where)
@@ -134,7 +144,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
         if (contacts > 0)
         {
             // Long and flat things don't stay on end: their thinnest way turns up.
-            var thin = half.X <= half.Y && half.X <= half.Z ? Vector3.UnitX : half.Y <= half.Z ? Vector3.UnitY : Vector3.UnitZ; var up = Vector3.Transform(thin, f.Turn); f.Spin += Vector3.Cross(up, Vector3.Dot(up, n) < 0 ? -n : n) * (9f * dt / MathF.Sqrt(MathF.Max(reach, 0.1f)));
+            var up = Vector3.Transform(Thin(half), f.Turn); f.Spin += Vector3.Cross(up, Vector3.Dot(up, n) < 0 ? -n : n) * (9f * dt / MathF.Sqrt(MathF.Max(reach, 0.1f)));
         }
         if (contacts > 0) { f.At.Y += MathF.Max(0, deepest - 0.008f) * 0.6f; f.Spin *= 1f - MathF.Min(0.9f, (s.Meat ? 4.5f : 3f) * dt); f.Speed *= 1f - 1.2f * dt; }
         return hard;
