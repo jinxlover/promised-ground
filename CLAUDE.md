@@ -20,6 +20,12 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - Within a batch: run only the tests of the part you changed. The whole suite runs once, at integration.
 - A check that has never failed proves nothing: break it on purpose once.
 
+## Gameplay before looks (4 December 2026)
+- *"Goal is for mechanics, ideas, gameplay to be perfected before models, aesthetics, looks."* **Build new things as plain stand-ins:** boxes, simple shapes, existing models, a clear colour and a label.
+- A stand-in must still be **readable:** right size, front and back, what it is, what it is doing, whose it is.
+- No new models, effects, art rounds or look reviews until the user asks. Don't throw away the good ones that exist.
+- Speed still matters, because a slow game can't be played.
+
 ## Balance belongs to the user (4 December 2026)
 - *"leave balance to me ... prefer getting a build into my hands to balance and use over doing rounds and rounds of internal balancing please."*
 - **No balance simulations, tuning rounds or fairness tests.** Pick a sensible first number, put it in a data file, expose it in the game, move on. Test that things work, not that they are fair.
