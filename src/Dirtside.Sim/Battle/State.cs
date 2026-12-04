@@ -60,6 +60,8 @@ internal enum Order : byte { Hold, Outpost, Reserve, FallBack, Counter, Reinforc
 internal sealed class Squad
 {
     public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
+    /// <summary>Under the player's orders. Away: further from every lookout than it can share its eyes, so it looks for itself (Own: which 4 m squares it sees).</summary>
+    public bool Player, Away, Quick; public float GoX, GoZ; public bool[]? Own; public int OwnAt = -1;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
@@ -76,6 +78,8 @@ internal sealed class Household
 {
     public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Turned, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
     public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready, MovedUp; public ulong Empty; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
+    /// <summary>When a squad that came to them last hit one of them.</summary>
+    public int StungAt = -100000;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];
 }
@@ -88,6 +92,19 @@ internal sealed class Tube
 {
     public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, First, Count; public float Error = -1, SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
 }
+
+/// <summary>All the howitzers, or all the mortars: what the player gives fire orders to.</summary>
+internal sealed class Battery
+{
+    public bool Mortar, Player, Firing, Smoke, Seen, Shot; public int First, Count, Salvo, Salvos, Watched; public float Land, From, Down, DownFrom; public FirePlan Plan; public readonly Vector2[] Stake = new Vector2[16], Next = new Vector2[16];
+    public readonly bool[] Fired = new bool[16]; public readonly float[] Supply = new float[16];
+}
+
+/// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>
+internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; }
+
+/// <summary>A cloud of smoke nobody sees through.</summary>
+internal struct Cloud { public float X, Z, R, From, Until; }
 
 /// <summary>Scratch of one thread for finding ways.</summary>
 internal sealed class Finder(int cells)

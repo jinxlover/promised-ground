@@ -86,7 +86,7 @@ public sealed partial class BattleSim
 
     private bool Sights(ref Body b, float eye, int t)
     {
-        ref var s = ref _s[t]; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (s.InTrench) { if (b.InTrench) { b.AimAt = 0.5f; return _g.PathLength(b.Node, s.Node) < 8.5f; } return d < 7; }
+        ref var s = ref _s[t]; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (_cloudN > 0 && Smoked(b.X, b.Z, s.X, s.Z)) return false; if (s.InTrench) { if (b.InTrench) { b.AimAt = 0.5f; return _g.PathLength(b.Node, s.Node) < 8.5f; } return d < 7; }
         var mid = (s.Foot + s.Head) * 0.5f; if (_g.Clear(b.X, eye, b.Z, s.X, mid, s.Z)) { b.AimAt = 0.5f; return true; } if (_g.Clear(b.X, eye, b.Z, s.X, s.Head - 0.15f, s.Z)) { b.AimAt = 0.85f; return true; } return false;
     }
 

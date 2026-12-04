@@ -35,6 +35,9 @@ public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, f
 /// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.</summary>
 public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide);
 
+/// <summary>What a battery is doing with its order. Lands: seconds until the next salvo bursts, out of Of. Left: salvos still to come (-1: until told). Seen: somebody watches the place.</summary>
+public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left);
+
 /// <summary>A battle somebody can command. Everything here is called between steps, from one thread.</summary>
 public interface ICommanded : ISim
 {
@@ -43,4 +46,8 @@ public interface ICommanded : ISim
     /// <summary>The group a body belongs to, or -1.</summary>
     int GroupOf(int body);
     FireGuess Guess(in Order fire);
+    /// <summary>Where the first shells of such an order should fall, one for each gun, and the block they fill (it may have been drawn to a crowd close by).</summary>
+    int CopyStakes(in Order fire, Span<System.Numerics.Vector2> into, out FireNow block) { block = default; return 0; }
+    /// <summary>What a battery's order has come to.</summary>
+    FireNow Firing(int group) => default;
 }
