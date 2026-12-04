@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using Dirtside.Sim.Battle;
 
+// The allocation tests count the memory of the whole process, so nothing may run beside them.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 /// <summary>The promise that all the rules lean on: every piece of work is done exactly once by the time Run returns.</summary>
 public class CrewTests
 {
