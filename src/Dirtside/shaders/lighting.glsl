@@ -13,9 +13,9 @@
 #define CASCADE_COUNT 4
 // A cascade is used only where max(|x|, |y|) is below this; ShadowCascades.UsableEdge must match (tested).
 #define CASCADE_USABLE_EDGE 0.96
-#define MAX_POINT_LIGHTS 8
+#define MAX_POINT_LIGHTS 16
 // FrameLighting.MaxVolumes and LightX/Y/Z must match (tested).
-#define MAX_VOLUMES 16
+#define MAX_VOLUMES 32
 #define LIGHT_X 48
 #define LIGHT_Y 64
 #define LIGHT_Z 48
@@ -38,7 +38,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 screen;              // w, h, 1/w, 1/h
     vec4 jitter;              // xy jitter (px), z frame index, w point light count
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
-    vec4 volumeInfo;          // x volume count
+    vec4 volumeInfo;          // x 1 + highest volume slot in use, y floatBitsToUint = bit per slot in use
     mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
 } frame;
 
@@ -116,8 +116,11 @@ float volumeSunTransmittance(vec3 p)
     }
     float t = 1.0;
     int n = int(frame.volumeInfo.x);
-    for (int i = 0; i < n && i < MAX_VOLUMES; i++)
+    uint inUse = n > 0 ? floatBitsToUint(frame.volumeInfo.y) : 0u;
+    while (inUse != 0u)
     {
+        int i = findLSB(inUse);
+        inUse &= inUse - 1u;
         vec3 u = (frame.volumeToUnit[i] * vec4(p, 1.0)).xyz;
         vec3 d = mat3(frame.volumeToUnit[i]) * frame.sunDirection.xyz;
         d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
@@ -310,6 +313,8 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 lc = frame.pointLights[i * 2 + 1].rgb;
         vec3 d = lp.xyz - p;
         float dist2 = dot(d, d);
+        if (dist2 >= lp.w * lp.w)
+            continue;
         vec3 pl = d * inversesqrt(max(dist2, 1e-4));
         float window = clamp(1.0 - pow(dist2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
         float atten = window * window / (dist2 + 1.0);

@@ -1,0 +1,403 @@
+#version 450
+
+// Every particle of every live effect, made afresh each frame in closed form from its event's record and seed: nothing is stored
+// between frames and the processor never touches a particle. One workgroup = one block of 64 (FxParticles writes the list, far first).
+#include "lighting.glsl"
+#include "fx_common.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(std430, set = 1, binding = 0) readonly buffer Events { Event e[]; } events;
+layout(std430, set = 1, binding = 1) readonly buffer Blocks { Block b[]; } blocks;
+layout(std430, set = 1, binding = 2) readonly buffer Grounds { vec4 h[]; } grounds; // 10 a patch: 36 heights, then centre xz, half size
+layout(std430, set = 1, binding = 3) writeonly buffer LitOut { Lit p[]; } lit;
+layout(std430, set = 1, binding = 7) readonly buffer Small { uint i[]; } list;
+
+const float G = 9.81;
+const float TAU = 6.2831853;
+
+uvec4 hash4(uvec4 v)
+{
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+    v ^= v >> 16;
+    v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+    return v;
+}
+vec4 rnd(float seed, uint j, uint k) { return vec4(hash4(uvec4(floatBitsToUint(seed), j, k, 77u)) >> 8) * (1.0 / 16777216.0); }
+
+float patchHeight(int at, int i) { return grounds.h[at * 10 + i / 4][i % 4]; }
+float groundAt(int at, vec2 p)
+{
+    vec4 c = grounds.h[at * 10 + 9];
+    vec2 u = clamp((p - c.xy) / (2.0 * c.z) + 0.5, 0.0, 0.9999) * float(GROUND_N - 1);
+    ivec2 i = ivec2(u);
+    vec2 f = u - vec2(i);
+    int k = i.y * GROUND_N + i.x;
+    return mix(mix(patchHeight(at, k), patchHeight(at, k + 1), f.x),
+               mix(patchHeight(at, k + GROUND_N), patchHeight(at, k + GROUND_N + 1), f.x), f.y);
+}
+
+vec3 aim(float azimuth, float elevation) { return vec3(cos(elevation) * cos(azimuth), sin(elevation), cos(elevation) * sin(azimuth)); }
+
+// Flight with drag k in moving air w.
+vec3 fly(vec3 v0, float k, vec3 w, float t)
+{
+    vec3 end = w - vec3(0.0, G / k, 0.0);
+    return end * t + (v0 - end) * ((1.0 - exp(-k * t)) / k);
+}
+
+// When a thrown lump comes down (no drag worth counting), and where.
+float landing(int at, vec3 from, vec3 v, out vec3 rest)
+{
+    float h = groundAt(at, from.xz), t = 0.0;
+    for (int i = 0; i < 4; i++)
+    {
+        t = (v.y + sqrt(max(v.y * v.y + 2.0 * G * max(from.y - h, 0.0), 0.0))) / G;
+        h = groundAt(at, from.xz + v.xz * t);
+    }
+    rest = vec3(from.x + v.x * t, h, from.z + v.z * t);
+    return t;
+}
+
+void light(vec3 p, out vec3 sun, out vec3 amb)
+{
+    sun = frame.sunColour.rgb * cascadeSunShadow(p, vec3(0.0, 1.0, 0.0), 0.5) * volumeSunTransmittance(p);
+    amb = mix(frame.groundColour.rgb, frame.skyColour.rgb, 0.62);
+    vec3 fire = vec3(0.0);
+    int lights = int(frame.jitter.w);
+    for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
+    {
+        vec4 lp = frame.pointLights[i * 2];
+        vec3 d = lp.xyz - p;
+        float d2 = dot(d, d);
+        float w = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
+        fire += frame.pointLights[i * 2 + 1].rgb * (0.12 * w * w / (d2 + 1.0));
+    }
+    float l = dot(fire, vec3(0.2126, 0.7152, 0.0722));
+    amb += fire * min(1.0, 2.5 / max(l, 1e-4));
+}
+
+Lit none()
+{
+    Lit o;
+    o.head = o.tail = o.colour = o.par = o.sun = o.amb = vec4(0.0);
+    return o;
+}
+
+Lit puff(vec3 at, float radius, vec3 colour, float alpha, float seed, float share)
+{
+    Lit o = none();
+    o.head = o.tail = vec4(at, 2.0 * radius);
+    o.colour = vec4(colour, alpha);
+    o.par = vec4(K_PUFF, seed, 0.0, share);
+    o.amb.w = radius * 0.7;
+    return o;
+}
+
+Lit glow(vec3 head, vec3 tail, float width, vec3 colour, float strength, float alpha)
+{
+    Lit o = none();
+    o.head = vec4(head, width);
+    o.tail = vec4(tail, width * 0.35);
+    o.colour = vec4(colour, alpha);
+    o.par = vec4(K_GLOW, 0.0, strength, 0.0);
+    o.amb.w = 0.05;
+    return o;
+}
+
+Lit ribbon(vec3 head, float headWidth, float headPlace, vec3 tail, float tailWidth, float tailPlace, vec3 colour, float alpha, float seed, float hot)
+{
+    Lit o = none();
+    o.head = vec4(head, headWidth);
+    o.tail = vec4(tail, tailWidth);
+    o.colour = vec4(colour, alpha);
+    o.par = vec4(K_DIRT, seed, hot, headPlace);
+    o.sun.w = tailPlace;
+    o.amb.w = 0.1;
+    return o;
+}
+
+vec3 hotColour(float heat) { return mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.26), heat); }
+
+Lit small(Event e, uint j)
+{
+    float t = pc.a.x - e.at.w;
+    if (t < 0.0 || t > e.more.z)
+        return none();
+    float seed = e.more.y, size = e.dir.w;
+    vec3 at = e.at.xyz, d = e.dir.xyz;
+    vec4 r = rnd(seed, j, 3u), r2 = rnd(seed, j, 4u);
+    int what = int(e.more.x + 0.5); // 0 shot, 1 shot with tracer, 2 earth struck, 3 metal struck, 4 shell struck
+    if (what <= 1)
+    {
+        float life = 0.035 + 0.012 * size;
+        if (j < 3u)
+        {
+            // The flash: one long tongue, two short ones beside it. Never the same twice.
+            if (t >= life)
+                return none();
+            vec3 side = normalize(cross(d, vec3(0.0, 1.0, 0.0)) + vec3(1e-4));
+            vec3 up = cross(side, d);
+            float a = TAU * r.x;
+            vec3 dir = j == 0u ? normalize(d + 0.12 * (side * (r.y - 0.5) + up * (r.z - 0.5))) : normalize(d * (0.35 + 0.5 * r.y) + (side * cos(a) + up * sin(a)) * 0.55);
+            float len = size * (j == 0u ? 0.75 + 0.6 * r.w : 0.3 + 0.35 * r.w);
+            Lit o = none();
+            o.head = vec4(at + dir * len, len * 0.34);
+            o.tail = vec4(at, len * 0.2);
+            o.colour = vec4(1.0, 1.0, 1.0, sqrt(1.0 - t / life));
+            o.par = vec4(K_FLASH, seed + float(j), 34.0 - 18.0 * t / life, 0.0);
+            o.amb.w = 0.05;
+            return o;
+        }
+        if (j == 3u)
+        {
+            // The tracer: the stretch it covers in a frame and a half.
+            if (what == 0)
+                return none();
+            float speed = 620.0, far = e.more.w;
+            float s1 = min(t * speed, far), s0 = clamp(t * speed - 13.0, 3.0, far);
+            if (s0 >= far || s1 <= s0)
+                return none();
+            vec3 drop = vec3(0.0, 0.5 * G * t * t, 0.0);
+            return glow(at + d * s1 - drop, at + d * s0 - drop, 0.05 + 0.035 * size, vec3(1.0, 0.36, 0.1), 26.0, 1.0);
+        }
+        // Gun smoke, torn off by the wind.
+        if (j == 7u || j == 6u && size < 0.8)
+            return none();
+        float smoke = e.more.z * (0.6 + 0.4 * r.x), s = t / smoke;
+        if (s >= 1.0)
+            return none();
+        vec3 v = d * (2.5 + 5.0 * float(j - 4u)) + (r.xyz - 0.5) * vec3(1.0, 0.5, 1.0);
+        vec3 p = at + v * ((1.0 - exp(-3.5 * t)) / 3.5) + pc.b.xyz * 0.6 * t + vec3(0.0, 0.25 * t, 0.0);
+        return puff(p, size * (0.16 + 0.75 * (1.0 - exp(-1.6 * t))), vec3(0.36, 0.35, 0.34), 0.34 * smoothstep(0.0, 0.04, t) * pow(1.0 - s, 1.6), r.w, s);
+    }
+    vec3 back = normalize(reflect(normalize(d + vec3(1e-4)), vec3(0.0, 1.0, 0.0)) * vec3(0.5, 1.0, 0.5) + vec3(0.0, 0.5, 0.0));
+    if (what == 2)
+    {
+        // Earth: thin quick spurts, a low puff, a few crumbs.
+        if (j < 3u)
+        {
+            float life = 0.55 + 0.3 * r.x;
+            if (t >= life)
+                return none();
+            vec3 v = normalize(back + (r.yzw - 0.5) * 0.7) * (5.0 + 6.0 * r.x) * sqrt(size);
+            return ribbon(at + fly(v, 2.0, pc.b.xyz, t), size * (0.1 + 0.35 * t), 1.0, at + fly(v * 0.45, 2.0, pc.b.xyz, t), size * (0.06 + 0.5 * t), 0.3,
+                          e.tint.rgb * 0.75, 0.9 * (1.0 - smoothstep(0.2, 1.0, t / life)), seed + float(j) * 3.1, 0.0);
+        }
+        if (j < 5u)
+        {
+            float life = e.more.z * (0.7 + 0.3 * r.x), s = t / life;
+            if (s >= 1.0)
+                return none();
+            vec3 v = vec3(r.x - 0.5, 0.9 + r.y, r.z - 0.5) * 1.6 * sqrt(size);
+            return puff(at + v * ((1.0 - exp(-2.5 * t)) / 2.5) + pc.b.xyz * 0.5 * t * s, size * (0.15 + 0.55 * (1.0 - exp(-2.2 * t))), mix(e.tint.rgb, vec3(0.34, 0.3, 0.24), 0.6),
+                        0.5 * smoothstep(0.0, 0.05, t) * pow(1.0 - s, 1.5), r.w, s);
+        }
+        float life = 0.5 + 0.3 * r.x;
+        if (t >= life)
+            return none();
+        vec3 v = normalize(back + (r.yzw - 0.5) * 1.1) * (3.0 + 5.0 * r2.x) * sqrt(size);
+        Lit o = none();
+        o.head = o.tail = vec4(at + fly(v, 0.5, vec3(0.0), t), size * (0.05 + 0.08 * r2.y));
+        o.colour = vec4(e.tint.rgb * 0.5, 1.0);
+        o.par = vec4(K_DOT, r.w, 0.0, 0.0);
+        return o;
+    }
+    // Metal or hard shell: a fan of sparks off the plate (few and dull from shell, many and white from iron).
+    uint sparks = what == 3 ? 7u : 3u;
+    if (j < sparks)
+    {
+        float life = (what == 3 ? 0.18 : 0.1) + 0.3 * r.x * r.x;
+        if (t >= life)
+            return none();
+        vec3 v = normalize(back + (r.yzw - 0.5) * 1.5) * (9.0 + 16.0 * r2.x);
+        float heat = 1.0 - t / life;
+        return glow(at + fly(v, 2.2, vec3(0.0), t), at + fly(v, 2.2, vec3(0.0), max(t - 0.022, 0.0)), 0.022 + 0.014 * size, hotColour(heat), (what == 3 ? 34.0 : 12.0) * heat, 1.0);
+    }
+    if (j == 7u)
+    {
+        float s = t / 0.7;
+        if (s >= 1.0)
+            return none();
+        return puff(at + back * 0.5 * (1.0 - exp(-3.0 * t)) + pc.b.xyz * 0.4 * t, size * (0.1 + 0.4 * (1.0 - exp(-3.0 * t))), e.tint.rgb, 0.32 * pow(1.0 - s, 1.5), r.w, s);
+    }
+    return none();
+}
+
+Lit make(Event e, uint what, uint j, int ground)
+{
+    float t = pc.a.x - e.at.w;
+    if (t < 0.0)
+        return none();
+    float seed = e.more.y, k = e.dir.w, q = sqrt(k);
+    vec3 at = e.at.xyz, earth = e.tint.rgb;
+    vec4 r = rnd(seed, j, what * 8u), r2 = rnd(seed, j, what * 8u + 1u);
+    if (what == E_DUST)
+    {
+        float life = (2.6 + 2.8 * r.x) * q, s = t / life;
+        if (s >= 1.0)
+            return none();
+        float a = TAU * (float(j) * 0.61803399 + 0.05 * r.y);
+        float reach = k * (4.2 + 6.0 * r.z * r.z) * (0.8 + 0.35 * sin(a * 2.0 + seed) + 0.2 * sin(a * 5.0 + seed * 3.0));
+        vec2 xz = at.xz + vec2(cos(a), sin(a)) * (k * 0.8 + reach * (1.0 - exp(-t * 3.2 / q))) + pc.b.xz * 0.45 * t * s;
+        float size = k * (0.45 + 0.35 * r.w + (1.0 + 0.9 * r2.x) * (1.0 - exp(-1.3 * t / q)));
+        float y = groundAt(ground, xz) + size * 0.42 + 0.21 * r2.y * t * k;
+        return puff(vec3(xz.x, y, xz.y), size, mix(earth * 1.4, vec3(0.27, 0.225, 0.17), 0.5 + 0.3 * r2.z),
+                    0.72 * smoothstep(0.0, 0.07, t) * pow(1.0 - s, 1.2), r2.w, s);
+    }
+    if (what == E_JET)
+    {
+        // Eight links a jet. A jet is thrown in one direction at many speeds, so it stays a straight spike, then bends over, stretches
+        // and breaks up from the tip, as real ejecta does.
+        uint jet = j / 8u, link = j % 8u;
+        vec4 c = rnd(seed, jet, 91u), c2 = rnd(seed, jet, 92u);
+        float life = (1.3 + 1.7 * c.x) * q, s = t / life;
+        if (s >= 1.0)
+            return none();
+        float el = radians(mix(24.0, 87.0, pow(c.y, 0.62)));
+        float az = TAU * c.z + 0.5 * sin(TAU * c.z * 2.0 + seed * 9.0); // bunched, not a star
+        vec3 d = normalize(aim(az, el) + e.dir.xyz * 0.35);
+        float v = mix(15.0, 46.0, c.w * c.w) * mix(0.7, 1.15, sin(el)) * q, drag = 0.75 / q;
+        float f0 = pow(float(link) / 8.0, 0.8), f1 = pow(float(link + 1u) / 8.0, 0.8);
+        vec3 wob0 = (rnd(seed, jet * 9u + link, 93u).xyz - 0.5) * 0.05, wob1 = (rnd(seed, jet * 9u + link + 1u, 93u).xyz - 0.5) * 0.05;
+        vec3 start = at + vec3(d.x, 0.0, d.z) * 0.5 * k;
+        float wide = k * (0.4 + 0.65 * c2.x * c2.x) * (0.45 + 1.3 * t / q);
+        return ribbon(start + fly((d + wob1) * v * f1, drag, pc.b.xyz * 0.3, t), wide * (1.15 - 0.8 * f1), f1,
+                      start + fly((d + wob0) * v * f0, drag, pc.b.xyz * 0.3, t), wide * (1.15 - 0.8 * f0), f0,
+                      earth * (0.45 + 0.5 * c2.y), (1.0 - smoothstep(0.45, 1.0, s + 0.25 * f1 * s)) * (0.97 - 0.25 * f1),
+                      seed + float(jet) * 1.37, 9.0 * exp(-t / (0.12 * q)) * (1.0 - f0) * (1.0 - f0));
+    }
+    if (what == E_CLOD || what == E_TRAIL)
+    {
+        uint lump = what == E_CLOD ? j : j / 8u;
+        vec4 c = rnd(seed, lump, 101u), c2 = rnd(seed, lump, 102u);
+        // The first few are the big ones that leave trails.
+        float size = k * (lump < 8u ? 0.3 + 0.28 * c.x : 0.06 + 0.26 * c.x * c.x * c.x);
+        vec3 v = normalize(aim(TAU * c.y, radians(mix(32.0, 84.0, c.z))) + e.dir.xyz * 0.25) * (lump < 8u ? 10.0 + 10.0 * c.w : 5.0 + 15.0 * c.w) * q;
+        vec3 from = at + vec3(0.0, 0.25 * k, 0.0), rest;
+        float down = landing(ground, from, v, rest);
+        if (what == E_TRAIL)
+        {
+            uint link = j % 8u;
+            float gap = 0.085 * q, a1 = min(t, down) - gap * float(link), a0 = max(a1 - gap, 0.0);
+            float old = t - a1;
+            if (a1 <= 0.0 || old > 1.1 * q)
+                return none();
+            return ribbon(from + v * a1 - vec3(0.0, 0.5 * G * a1 * a1, 0.0) + pc.b.xyz * 0.5 * old, size * (0.75 + 1.9 * old / q), 1.0 - float(link) / 8.0,
+                          from + v * a0 - vec3(0.0, 0.5 * G * a0 * a0, 0.0) + pc.b.xyz * 0.5 * (old + gap), size * (0.75 + 1.9 * (old + gap) / q), 1.0 - float(link + 1u) / 8.0,
+                          earth * 0.85, 0.75 * pow(max(1.0 - old / (1.1 * q), 0.0), 1.3), seed + float(lump) * 2.11, 0.0);
+        }
+        float stay = 6.0 + 7.0 * c2.x;
+        if (t > down + stay)
+            return none();
+        Lit o = none();
+        vec3 p = t < down ? from + v * t - vec3(0.0, 0.5 * G * t * t, 0.0) : rest + vec3(0.0, size * (0.22 - 0.75 * smoothstep(down + stay - 2.0, down + stay, t)), 0.0);
+        o.head = o.tail = vec4(p, size);
+        o.colour = vec4(earth * (0.45 + 0.55 * c2.y), 1.0);
+        o.par = vec4(K_LUMP, c2.z, 5.0 * exp(-t / 0.2) * step(0.7, c2.w), TAU * c2.w + (5.0 + 9.0 * c.x) * min(t, down) * (c2.y > 0.5 ? 1.0 : -1.0));
+        return o;
+    }
+    if (what == E_GRAIN)
+    {
+        vec3 v = normalize(aim(TAU * r.y, radians(mix(20.0, 86.0, sqrt(r.z)))) + e.dir.xyz * 0.25) * (4.0 + 22.0 * r.w) * q, rest;
+        vec3 from = at + vec3(0.0, 0.2, 0.0);
+        if (t > landing(ground, from, v * 0.85, rest))
+            return none();
+        Lit o = none();
+        float size = k * (0.03 + 0.07 * r.x * r.x);
+        o.head = vec4(from + fly(v, 0.25, vec3(0.0), t), size);
+        o.tail = vec4(from + fly(v, 0.25, vec3(0.0), max(t - 0.005, 0.0)), size);
+        o.colour = vec4(earth * (0.35 + 0.5 * r2.x), 1.0);
+        o.par = vec4(K_DOT, r2.y, 0.0, 0.0);
+        return o;
+    }
+    if (what == E_SPARK)
+    {
+        float life = (0.25 + 1.0 * r.x * r.x) * q, heat = 1.0 - t / life;
+        if (heat <= 0.0)
+            return none();
+        vec3 v = aim(TAU * r.y, radians(mix(8.0, 88.0, r.z))) * (16.0 + 46.0 * r.w * r.w) * q;
+        float drag = 1.7 / q;
+        vec3 from = at + vec3(0.0, 0.5 * k, 0.0);
+        return glow(from + fly(v, drag, pc.b.xyz, t), from + fly(v, drag, pc.b.xyz, max(t - 0.028, 0.0)), (0.035 + 0.05 * r2.x) * q, hotColour(heat), 9.0 + 34.0 * heat * heat, pow(heat, 0.5));
+    }
+    if (what == E_EMBER)
+    {
+        float life = (1.6 + 3.6 * r.x) * q, u = t - 0.35 * r2.x, s = u / life;
+        if (s < 0.0 || s >= 1.0)
+            return none();
+        float a = TAU * r.y;
+        vec3 p = at + vec3(cos(a), 0.0, sin(a)) * k * (0.6 + 4.2 * r.z) * (1.0 - exp(-2.2 * u / q)) + vec3(0.0, k * (0.8 + 3.5 * r2.y), 0.0);
+        p += pc.b.xyz * 0.8 * u * u / (u + 1.5) + vec3(sin(u * 2.3 + r.w * 40.0), 0.0, cos(u * 1.9 + r2.w * 40.0)) * 0.35 * k * min(u, 1.0);
+        p.y += (1.4 + 2.6 * r2.z) * q * u - 0.22 * u * u + 0.25 * sin(u * 3.1 + r.z * 30.0);
+        float flick = 0.55 + 0.45 * sin(u * (9.0 + 12.0 * r.w) + r.x * 50.0);
+        return glow(p, p - vec3(0.0, 0.02, 0.0), (0.03 + 0.045 * r2.z) * q, hotColour(0.75 * (1.0 - s)), 16.0 * (1.0 - s) * flick, 1.0);
+    }
+    if (what == E_PUFF)
+    {
+        // A whole small blast: hot puffs that turn to soot, climb and lean.
+        float life = (2.3 + 2.9 * r.x) * q, s = t / life;
+        if (s >= 1.0)
+            return none();
+        float a = TAU * r.y, up = r.z;
+        vec3 v = vec3(cos(a) * (1.0 - 0.6 * up), 0.5 + 1.6 * up, sin(a) * (1.0 - 0.6 * up)) * 7.5 * q;
+        vec3 p = at + vec3(0.0, 0.4 * k, 0.0) + v * ((1.0 - exp(-2.6 * t / q)) * q / 2.6) + vec3(0.0, 0.7 * t, 0.0) + pc.b.xyz * 0.5 * t * s;
+        float size = k * (0.7 + 0.5 * r.w + 1.7 * (1.0 - exp(-1.6 * t / q)));
+        Lit o = puff(p, size, mix(mix(earth, vec3(0.06, 0.055, 0.05), up), vec3(0.22, 0.21, 0.2), smoothstep(0.2, 0.8, s)), 0.9 * smoothstep(0.0, 0.03, t) * pow(1.0 - s, 1.2), r2.w, s);
+        o.par.z = 26.0 * exp(-t / (0.16 * q)) * (0.5 + r2.x);
+        return o;
+    }
+    if (what == E_FIRE)
+    {
+        // A lasting fire: particles come round again and again, each life in a new place. Every fourth an ember, every fourth smoke, half flame.
+        uint part = e.tint.w < 0.5 ? 0u : j % 4u;
+        float life = part == 0u ? 2.2 + 1.8 * r.x : part == 1u ? 5.0 + 3.0 * r.x : 0.6 + 0.5 * r.x;
+        float turns = t / life + r.y, u = fract(turns) * life, s = u / life;
+        if (t < u)
+            return none();
+        vec4 n = rnd(seed + floor(turns) * 0.37, j, 140u);
+        float on = clamp(t / 1.5, 0.0, 1.0) * clamp((e.more.z - t) / 2.0, 0.0, 1.0);
+        vec3 from = at + vec3((n.x - 0.5) * 1.3 * k, 0.25 * k, (n.y - 0.5) * 1.3 * k);
+        if (part == 0u)
+        {
+            vec3 p = from + vec3(0.0, k * n.z + (1.8 + 2.0 * n.w) * u, 0.0) + pc.b.xyz * u * s + vec3(sin(u * 2.7 + n.x * 30.0), 0.0, cos(u * 2.1 + n.y * 30.0)) * 0.25 * k * s;
+            return glow(p, p - vec3(0.0, 0.03, 0.0), 0.03 + 0.04 * n.w, hotColour(0.7 * (1.0 - s)), 15.0 * on * (1.0 - s), 1.0);
+        }
+        if (part == 1u)
+        {
+            vec3 p = from + vec3(0.0, k * 1.2 + 1.9 * u, 0.0) + pc.b.xyz * u * (0.35 + 0.5 * s);
+            return puff(p, k * (0.45 + 1.9 * s), mix(vec3(0.045), vec3(0.16, 0.155, 0.15), s), 0.75 * on * smoothstep(0.0, 0.12, s) * pow(1.0 - s, 1.3), n.w, s);
+        }
+        Lit o = none();
+        o.tail = vec4(from + vec3(0.0, 2.2 * s * k, 0.0), k * 0.55 * (1.0 - s));
+        o.head = vec4(from + vec3(0.0, (2.2 * s + 0.9) * k, 0.0) + pc.b.xyz * 0.25 * s, k * 0.4 * (1.0 - s));
+        o.colour = vec4(1.0, 0.75, 0.5, on * smoothstep(0.0, 0.2, s) * (1.0 - s));
+        o.par = vec4(K_FLASH, n.w, 9.0, 0.0);
+        o.amb.w = 0.05;
+        return o;
+    }
+    return none();
+}
+
+void main()
+{
+    uint block = gl_WorkGroupID.x, i = gl_LocalInvocationID.x;
+    uvec4 b = blocks.b[block].v;
+    Lit o;
+    if (i >= b.w)
+        o = none();
+    else if (b.y == E_SMALL)
+        o = small(events.e[list.i[b.x + i / 8u]], i % 8u);
+    else
+        o = make(events.e[b.x], b.y, b.z + i, int(events.e[b.x].more.x));
+    int shape = int(o.par.x + 0.5);
+    if (o.colour.a > 0.002 && shape != K_GLOW && shape != K_FLASH)
+    {
+        vec3 sun, amb;
+        light(o.head.xyz + vec3(0.0, shape == K_LUMP ? 0.15 + 0.5 * o.head.w : 0.1, 0.0), sun, amb);
+        o.sun.rgb = sun;
+        o.amb.rgb = amb;
+    }
+    lit.p[gl_GlobalInvocationID.x] = o;
+}

@@ -36,9 +36,11 @@ void main()
     }
     else
     {
-        ivec2 size = imageSize(marchColour);
+        ivec2 size = (ivec2(frame.screen.xy) + divisor - 1) / divisor;
         float z = linearDepth(texelFetch(sceneDepth, px, 0).r);
-        vec2 pos = (vec2(px) + 0.5) / float(divisor) - 0.5;
+        // Each march pixel stands for one full pixel of its block, another each frame (volume.comp): measured from there.
+        int phase = int(frame.jitter.z) % (divisor * divisor);
+        vec2 pos = (vec2(px) - vec2(phase % divisor, phase / divisor)) / float(divisor);
         ivec2 base = ivec2(floor(pos));
         vec2 f = pos - vec2(base);
         vec4 sum = vec4(0.0);
@@ -51,7 +53,7 @@ void main()
             float bw = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
             vec4 dq = imageLoad(marchDepth, q);
             float zq = linearDepth(dq.x);
-            vd = max(vd, dq.yzw);
+            vd = max(vd, dq.yzw * step(0.12, bw));
             float w = (bw + 1e-3) / (1e-3 + abs(z - zq) / max(z, 1e-3) * 40.0);
             sum += imageLoad(marchColour, q) * w;
             wsum += w;

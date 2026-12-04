@@ -1,0 +1,270 @@
+using System.Numerics;
+using Dirtside.Assets;
+using Dirtside.Render;
+using Dirtside.Scene;
+
+namespace Dirtside.Effects;
+
+/// <summary>
+/// The marched explosions, fires and smoke of the live battle: a fixed set of slots over the volume files, filled as things happen.
+/// Nothing is allocated after loading. When all slots are taken, the least visible volume gives way (or the new one does, and the
+/// caller draws it as puffs). A slot's light grid is made again every frame while the flash is young and ever more rarely after.
+/// Every copy has its own turn, mirror, size, speed, detail noise, colour and lean, so no two look the same.
+/// </summary>
+public sealed class LiveVolumes : VolumePass.IFeed
+{
+    /// <summary>The big bursts made for the live battle (tools/blender/live_volumes.py): fourteen seconds, unevenly spaced frames.</summary>
+    private static readonly string[] Bursts = ["burst_1", "burst_2", "burst_3"];
+    private const string Ground = "blast_ground", Flat = "blast_directional", Column = "blast_column", Air = "airburst", Flame = "vehicle_fire",
+        Black = "black_smoke_column", White = "smoke_grenade";
+    private static readonly string[] Small = ["dyn_autocannon#10", "dyn_grenade#10", "dyn_mortar#10", "dyn_mortar#4"];
+    private static readonly float[] SmallKg = [0.05f, 0.24f, 1f, 1f];
+
+    public const float BurstSeconds = 14.1f;
+
+    private enum Play : byte { Burst, Once, Loop }
+
+    private struct Slot
+    {
+        public bool Used;
+        public byte Asset;
+        public Play Play;
+        public bool Mirror;
+        public Vector3 At;
+        public double Start;
+        public float Life, Rate, Scale, Yaw, Seed, Kind, Glow, Light, Drift, Lean, Weight;
+        public Vector3 Tint;
+        /// <summary>A later blast has shoved it: where it had got to, and the shove since (it dies away).</summary>
+        public Vector3 Moved, Shove;
+        public double ShoveAt;
+        public int Lit;
+        public int Owner;
+    }
+
+    private struct Glare { public float Power, Radius; public Vector3 At, Colour; }
+
+    private readonly Slot[] _slots = new Slot[FrameLighting.MaxVolumes];
+    private readonly Glare[] _glare = new Glare[FrameLighting.MaxVolumes];
+    private readonly VolumePass _pass;
+    private readonly string[] _names;
+    private readonly int[] _bursts, _small;
+    private readonly int _ground, _flat, _column, _air, _flame, _black, _white;
+    private int _frame;
+    private Vector3 _eye;
+    private float _pixels = 3400f; // pixels per (metre / distance)
+    private bool _half;
+
+    public Vector3 Wind { get; set; }
+    public double Now { get; set; }
+    public int Dropped { get; private set; }
+    public int Most { get; private set; }
+    public int Used { get; private set; }
+
+    public static List<(string Name, string Path, VolumeSequence Sequence)> Load()
+    {
+        var folder = Path.Combine(AssetFolder.Find(), "volumes"); var list = new List<(string, string, VolumeSequence)>();
+        foreach (var n in new[] { Ground, Flat, Column, Air, Flame, Black, White }.Concat(Bursts))
+        {
+            var path = Path.Combine(folder, n + ".wlvol");
+            if (Bursts.Contains(n) && !File.Exists(path)) { Console.WriteLine($"effects: {path} is missing, the older blast stands in (make it with tools/blender/live_volumes.py)"); continue; }
+            list.Add((n, path, VolumeAsset.Read(path)));
+        }
+        foreach (var n in Small) list.Add((n, DynamicFx.CachePath(n), DynamicFx.Load(n).Sequence));
+        return list;
+    }
+
+    public LiveVolumes(VolumePass pass)
+    {
+        _pass = pass; _names = [.. pass.Assets.Select(a => a.Name)];
+        int Find(string n) => Array.IndexOf(_names, n);
+        _ground = Find(Ground); _flat = Find(Flat); _column = Find(Column); _air = Find(Air); _flame = Find(Flame); _black = Find(Black); _white = Find(White);
+        _bursts = [.. Bursts.Select(Find).Where(i => i >= 0)]; if (_bursts.Length == 0) _bursts = [_ground];
+        _small = [.. Small.Select(Find)];
+    }
+
+    /// <summary>Which frame of a big burst is <paramref name="t"/> seconds after it (the inverse of frame_time in live_volumes.py).</summary>
+    public static float FrameAt(float t)
+    {
+        if (t <= 0) return 0;
+        var f = MathF.Min(t * 40f, 95f * MathF.Cbrt(t / 11.6f));
+        for (var i = 0; i < 4; i++)
+        {
+            var s = f / 95f; var g = (f + 0.6f) / 40f + 11.6f * s * s * s - t;
+            f -= g / (1f / 40f + 3f * 11.6f / 95f * s * s);
+        }
+        return Math.Clamp(f, 0f, 95f);
+    }
+
+    /// <summary>Linear size against the 6.8 kg burst the volumes were drawn for (cube root of the charge).</summary>
+    public static float SizeOf(float kg) => MathF.Cbrt(MathF.Max(kg, 0.01f) / Munitions.ReferenceFillKg);
+
+    /// <summary>A charge went off. False: no slot was worth giving it (draw it as puffs).</summary>
+    public bool Blast(Vector3 at, float kg, Vector3 from, float lift, double start, ref Sim.Dice d, Vector3 earth)
+    {
+        var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1 };
+        // The file's browns are for winter soil; each burst takes a little of the ground it tore up.
+        s.Tint = (Vector3.One + (earth / new Vector3(0.21f, 0.145f, 0.092f) - Vector3.One) * 0.25f) * d.Range(0.82f, 1.15f);
+        if (kg < 2.6f)
+        {
+            var i = kg < 0.12f ? 0 : kg < 0.6f ? 1 : d.Chance(0.5f) ? 2 : 3;
+            s.Asset = (byte)_small[i]; s.Play = Play.Once; s.Scale = MathF.Cbrt(kg / SmallKg[i]) * d.Range(0.88f, 1.2f); s.Rate = d.Range(0.85f, 1.15f) / MathF.Sqrt(s.Scale); s.Kind = 0; s.Drift = 0.5f;
+        }
+        else
+        {
+            var flat = from.LengthSquared() > 0.01f && MathF.Abs(Vector3.Normalize(from).Y) < 0.5f; var pick = d.Unit();
+            if (lift > 1.5f) { s.Asset = (byte)_air; s.Play = Play.Once; s.Kind = 0.25f; s.At.Y -= 3f * k; }
+            else if (flat && pick < 0.6f) { s.Asset = (byte)_flat; s.Play = Play.Once; s.Kind = 0; s.Yaw = MathF.Atan2(-from.Z, from.X) + d.Range(-0.3f, 0.3f); }
+            else if (pick > 0.93f) { s.Asset = (byte)_column; s.Play = Play.Once; s.Kind = 0; }
+            else { s.Asset = (byte)_bursts[d.Below(_bursts.Length)]; s.Play = _bursts[0] == _ground ? Play.Once : Play.Burst; s.Kind = 0.25f; }
+            s.Scale = BlastLook.ReferenceScale * k * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f);
+        }
+        s.Lean = d.Range(0.6f, 1.3f); s.At.Y -= 0.12f * s.Scale;
+        var length = _pass.Assets[s.Asset].Life; s.Life = (s.Play == Play.Burst ? BurstSeconds : Tail(length)) / s.Rate;
+        // The shock shoves smoke that already hangs near.
+        var reach = 16f * k;
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            ref var o = ref _slots[i]; if (!o.Used || o.Play == Play.Loop) continue;
+            var away = o.At + o.Moved - at; away.Y = 0; var dist = away.Length(); if (dist > reach || dist < 0.5f) continue;
+            o.Moved += Shoved(o, start); o.Shove = away / dist * (3.2f * k * (1 - dist / reach)); o.ShoveAt = start;
+        }
+        return Take(s, true);
+    }
+
+    /// <summary>A fire that lasts (<paramref name="seconds"/>), <paramref name="size"/> metres across, with its black column. Told again for the
+    /// same owner it just goes on. False: drawn as puffs instead.</summary>
+    public bool Fire(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d)
+    {
+        var scale = Math.Clamp(size / 2.6f, 0.35f, 3f);
+        var ok = Lasting(_flame, at - new Vector3(0, 0.1f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(1), 0.25f, 0.5f, 0.25f, ref d);
+        return ok && Lasting(_black, at + new Vector3(0, 1.6f * scale, 0), scale * 0.62f, d.Range(0.85f, 1.1f), seconds + 3, start + 0.6, owner, new Vector3(0.55f), 0.25f, 0, 0.3f, ref d);
+    }
+
+    /// <summary>Smoke that lasts: white screen smoke, or black from something that smoulders.</summary>
+    public bool Smoke(Vector3 at, float size, float seconds, bool black, double start, int owner, ref Sim.Dice d) =>
+        Lasting(black ? _black : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
+            black ? new Vector3(0.7f) : new Vector3(0.95f, 0.93f, 0.9f), black ? 0.25f : 1f, 0, 0.25f, ref d);
+
+    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float kind, float light, float lean, ref Sim.Dice d)
+    {
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            ref var o = ref _slots[i];
+            if (o.Used && o.Play == Play.Loop && o.Asset == asset && (owner >= 0 ? o.Owner == owner : Vector3.DistanceSquared(o.At, at) < 4)) { o.Life = (float)(start - o.Start) + seconds; return true; }
+        }
+        // The columns were drawn leaning along +X.
+        var s = new Slot
+        {
+            Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f),
+            Seed = d.Range(1, 4000), Kind = kind, Glow = 1, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner,
+        };
+        return Take(s, false);
+    }
+
+    private bool Take(Slot s, bool blast)
+    {
+        var free = -1; var least = float.MaxValue; var at = -1;
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            if (!_slots[i].Used) { free = i; break; }
+            var w = Weigh(_slots[i], Math.Max(Now, s.Start)); if (w < least) { least = w; at = i; }
+        }
+        if (free < 0)
+        {
+            Dropped++;
+            if (Weigh(s, s.Start) <= least) return false;
+            free = at;
+        }
+        // Too small on the screen to tell a marched cloud from puffs: leave the slot.
+        if (blast && Apparent(s) < 7f) return false;
+        _slots[free] = s; Used = _slots.Count(static x => x.Used); Most = Math.Max(Most, Used);
+        return true;
+    }
+
+    /// <summary>Radius on the screen, pixels.</summary>
+    private float Apparent(in Slot s) => _pass.Assets[s.Asset].BoxMetres.Y * 0.35f * s.Scale * _pixels / MathF.Max(Vector3.Distance(_eye, s.At), 1f);
+
+    private float Weigh(in Slot s, double now)
+    {
+        var left = s.Play == Play.Loop ? 1.2f : 1f - Math.Clamp((float)(now - s.Start) / s.Life, 0f, 1f); var r = Apparent(s); return r * r * left * left * s.Weight switch { 0 => 1f, var w => w };
+    }
+
+    /// <summary>The file plays at its own speed for a second and a half, then ever slower, so the smoke hangs: how long until it is done.</summary>
+    private static float Tail(float length) => MathF.Min(1.5f, length) + 2.4f * MathF.Max(length - 1.5f, 0.1f);
+    private static float Slowed(float t, float length) { var a = MathF.Min(1.5f, length); var rest = MathF.Max(length - a, 0.1f); return t < a ? t : a + rest * (1 - MathF.Exp(-(t - a) / rest)); }
+    private static Vector3 Shoved(in Slot s, double now) => s.Shove * (1 - MathF.Exp(-1.6f * MathF.Max((float)(now - s.ShoveAt), 0f)));
+
+    public void Shift(Vector3 by) { for (var i = 0; i < _slots.Length; i++) _slots[i].At += by; }
+
+    private static float Smooth(float a, float b, float x) { var t = Math.Clamp((x - a) / (b - a), 0f, 1f); return t * t * (3 - 2 * t); }
+
+    public void Fill(in FrameInfo frame, VolumePass pass, Span<VolumePass.VolumeGpu> table, Span<Matrix4x4> toUnit, out uint inUse, out uint relight, ref FrameConstants constants)
+    {
+        _frame++; _eye = frame.CameraPosition; _pixels = frame.ScreenHeight * 0.5f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        inUse = relight = 0; int glares = 0, used = 0, budget = 9; float covered = 0;
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            ref var s = ref _slots[i]; if (!s.Used) continue;
+            var t = (float)(Now - s.Start); if (t > s.Life) { s.Used = false; continue; }
+            used++; if (t < 0) continue;
+            var asset = pass.Assets[s.Asset]; float at, fade, look; int a, b; float blend; var share = t / s.Life;
+            if (s.Play == Play.Burst)
+            {
+                var own = t * s.Rate; at = FrameAt(own); look = own < 1.2f ? own * 0.65f : 0.78f + (own - 1.2f) * 0.2f; fade = 1 - Smooth(0.5f, 1f, share);
+                a = Math.Min((int)at, asset.FrameCount - 1); b = Math.Min(a + 1, asset.FrameCount - 1);
+            }
+            else if (s.Play == Play.Once)
+            {
+                var own = Slowed(t * s.Rate, asset.Life); at = own * asset.Fps; look = own < 1 ? own : 1 + (own - 1) * 0.8f; fade = 1 - Smooth(0.45f, 1f, share);
+                a = Math.Min((int)at, asset.FrameCount - 1); b = Math.Min(a + 1, asset.FrameCount - 1);
+            }
+            else
+            {
+                at = t * s.Rate % asset.Life * asset.Fps; look = s.Asset == _white ? 1.4f : 1.5f; fade = Smooth(0, 2.5f, t) * (1 - Smooth(s.Life - 3f, s.Life, t));
+                a = Math.Min((int)at, asset.FrameCount - 1); b = (a + 1) % asset.FrameCount;
+            }
+            blend = Math.Clamp(at - a, 0f, 1f);
+            // Wind: the cloud travels and its top runs ahead of its foot.
+            var along = s.Moved + Shoved(s, Now) + Wind * (s.Drift * (t - 1.5f * (1 - MathF.Exp(-t / 1.5f)))); var lean = s.Play == Play.Loop ? s.Lean : MathF.Min(s.Lean * 0.028f * t, 0.5f);
+            var size = asset.BoxMetres * s.Scale;
+            var world = Matrix4x4.CreateTranslation(-(s.At + along)) * Shear(Wind.X * lean, Wind.Z * lean) * Matrix4x4.CreateRotationY(-s.Yaw)
+                * Matrix4x4.CreateScale((s.Mirror ? -1f : 1f) / size.X, 1f / size.Y, 1f / size.Z) * Matrix4x4.CreateTranslation(0.5f, 0f, 0.5f);
+            var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s); covered += radius * radius;
+            // Old thin smoke is smooth: longer steps. Small on the screen: longer steps too.
+            var step = (1f + 0.9f * Smooth(0.15f, 0.6f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f);
+            table[i] = new VolumePass.VolumeGpu
+            {
+                WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(pass.SlotOf(_names[s.Asset]), asset.FrameCount, asset.DimZ, asset.DensityMax),
+                Params = new Vector4(asset.TemperatureMax, look, s.Seed, s.Scale), Box = new Vector4(size, asset.VoxelMetres * s.Scale), Look = new Vector4(s.Kind, share, flicker, 1f / s.Scale),
+                Tint = new Vector4(s.Tint, s.Glow), BoundsMin = new Vector4(Vector3.Min(asset.Bounds[a].Min, asset.Bounds[b].Min), t * (s.Play == Play.Loop ? 1f : MathF.Max(0.22f, 1f - 0.25f * t) * 0.8f)),
+                BoundsMax = new Vector4(Vector3.Max(Vector3.Max(asset.Bounds[a].Max, asset.Bounds[b].Max), new Vector3(0.01f)), step),
+            };
+            toUnit[i] = world; inUse |= 1u << i;
+            // Light grids: new ones at once, young ones every frame, old ones seldom; a few a frame in all.
+            var every = s.Play == Play.Loop ? 5 : t < 0.5f ? 1 : t < 1.6f ? 2 : t < 4f ? 5 : 9; if (radius < 60) every *= 2;
+            if (s.Lit < 0 || _frame - s.Lit >= every && budget > 0) { relight |= 1u << i; s.Lit = _frame; budget--; }
+            if (!asset.Burns || s.Light <= 0) continue;
+            var e = (asset.Emission[a] * (1 - blend) + asset.Emission[b] * blend) / asset.PeakEmission; if (e < 0.003f) continue;
+            Matrix4x4.Invert(world, out var out_); var centre = Vector3.Transform(Vector3.Lerp(asset.HotCentre[a], asset.HotCentre[b], blend), out_) + new Vector3(0, 0.5f * s.Scale, 0);
+            var power = MathF.Pow(e, 0.6f) * fade * flicker * MathF.Min(s.Glow, 1.5f) * s.Light; if (s.Play != Play.Loop) power *= 1 + 1.8f * MathF.Exp(-t / 0.05f);
+            var reach = s.Scale * (asset.BoxMetres.X / 18f); reach *= reach; if (s.Play == Play.Loop) reach *= 3;
+            _glare[glares++] = new Glare { Power = power * reach, At = centre, Radius = (s.Play == Play.Loop ? 22f : 34f * asset.BoxMetres.X / 18f) * s.Scale, Colour = Vector3.Lerp(new Vector3(1f, 0.42f, 0.13f), new Vector3(1f, 0.72f, 0.42f), MathF.Min(e * 1.3f, 1f)) * (340f * reach * power) };
+        }
+        Used = used;
+        // The brightest take the lights there are.
+        for (var slot = (int)constants.Jitter.W; slot < FrameLighting.MaxPointLights && glares > 0; slot++)
+        {
+            var best = 0; for (var i = 1; i < glares; i++) if (_glare[i].Power > _glare[best].Power) best = i;
+            var g = _glare[best]; _glare[best] = _glare[--glares];
+            constants.PointLights[slot * 2] = new Vector4(g.At, g.Radius); constants.PointLights[slot * 2 + 1] = new Vector4(g.Colour, 0); constants.Jitter.W = slot + 1;
+        }
+        // Half resolution once smoke fills a good part of the picture; back when it clears (two thresholds, so it doesn't flap).
+        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); if (part > (_half ? 0.10f : 0.16f) != _half) _half = !_half;
+        pass.Divisor = Force ?? (_half ? 2 : 1);
+    }
+
+    /// <summary>March resolution forced (pictures that compare them); null = by how much of the picture is smoke.</summary>
+    public static int? Force { get; } = int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_FX_DIVISOR"), out var n) ? n : null;
+
+    private static Matrix4x4 Shear(float x, float z) { var m = Matrix4x4.Identity; m.M21 = -x; m.M23 = -z; return m; }
+}

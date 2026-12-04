@@ -38,6 +38,10 @@ public sealed unsafe class VolumeAsset : IDisposable
     public float[] Emission { get; }
     /// <summary>Per frame: emission-weighted centre in unit box coordinates (pivot (0.5, 0, 0.5) when nothing glows).</summary>
     public Vector3[] HotCentre { get; }
+    /// <summary>Per frame: the unit-box corners round everything that is not empty (one voxel of margin).</summary>
+    public (Vector3 Min, Vector3 Max)[] Bounds { get; }
+    /// <summary>The largest of <see cref="Emission"/>.</summary>
+    public float PeakEmission { get; }
     public GpuVolume Volume { get; }
     public long Bytes => Volume.Bytes;
 
@@ -70,7 +74,8 @@ public sealed unsafe class VolumeAsset : IDisposable
         if ((long)DimZ * FrameCount > limit)
             throw new AssetException(path, $"{FrameCount} frames of depth {DimZ} exceed this GPU's 3D image limit of {limit}");
 
-        (Emission, HotCentre, Burns) = Measure(seq);
+        (Emission, HotCentre, Burns, Bounds) = Measure(seq);
+        PeakEmission = MathF.Max(Emission.Max(), 1e-6f);
         var format = Burns ? VkFormat.R8G8UNorm : VkFormat.R8UNorm;
         const VkFormatFeatureFlags needed = VkFormatFeatureFlags.SampledImageFilterLinearBit | VkFormatFeatureFlags.SampledImageBit;
         if ((gpu.PhysicalDevice.GetFormatProperties(format).OptimalTilingFeatures & needed) != needed)
@@ -89,15 +94,32 @@ public sealed unsafe class VolumeAsset : IDisposable
         }
     }
 
-    private static (float[], Vector3[], bool) Measure(VolumeSequence seq)
+    private static (float[], Vector3[], bool, (Vector3, Vector3)[]) Measure(VolumeSequence seq)
     {
         var emission = new float[seq.FrameCount];
         var centres = new Vector3[seq.FrameCount];
-        var burns = false;
         var glowOfByte = new float[256];
         for (var b = 0; b < 256; b++)
             glowOfByte[b] = Glow(b / 255f * seq.TemperatureMax);
-        for (var f = 0; f < seq.FrameCount; f++)
+        var bounds = new (Vector3, Vector3)[seq.FrameCount];
+        var size = new Vector3(seq.DimX, seq.DimY, seq.DimZ);
+        Parallel.For(0, seq.FrameCount, f =>
+        {
+            var frame = seq.Frame(f);
+            int x0 = seq.DimX, y0 = seq.DimY, z0 = seq.DimZ, x1 = -1, y1 = -1, z1 = -1;
+            for (int z = 0, v = 0; z < seq.DimZ; z++)
+            for (var y = 0; y < seq.DimY; y++)
+            for (var x = 0; x < seq.DimX; x++, v += 2)
+                if (frame[v] > 1)
+                {
+                    x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+                    z0 = Math.Min(z0, z); z1 = Math.Max(z1, z);
+                }
+            bounds[f] = x1 < 0 ? (Vector3.Zero, Vector3.Zero)
+                : (Vector3.Max(new Vector3(x0 - 1, y0 - 1, z0 - 1), Vector3.Zero) / size, Vector3.Min(new Vector3(x1 + 2, y1 + 2, z1 + 2), size) / size);
+        });
+        var burnsIn = new bool[seq.FrameCount];
+        Parallel.For(0, seq.FrameCount, f =>
         {
             var frame = seq.Frame(f);
             double sum = 0, sx = 0, sy = 0, sz = 0;
@@ -109,7 +131,7 @@ public sealed unsafe class VolumeAsset : IDisposable
                 var t = frame[i + 1];
                 if (t == 0)
                     continue;
-                burns = true;
+                burnsIn[f] = true;
                 var w = frame[i] / 255.0 * glowOfByte[t];
                 sum += w;
                 sx += w * x;
@@ -120,8 +142,8 @@ public sealed unsafe class VolumeAsset : IDisposable
             centres[f] = sum > 1e-6
                 ? new Vector3((float)((sx / sum + 0.5) / seq.DimX), (float)((sy / sum + 0.5) / seq.DimY), (float)((sz / sum + 0.5) / seq.DimZ))
                 : new Vector3(0.5f, 0f, 0.5f);
-        }
-        return (emission, centres, burns);
+        });
+        return (emission, centres, burnsIn.Contains(true), bounds);
     }
 
     private void Upload(VolumeSequence seq)

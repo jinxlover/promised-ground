@@ -56,7 +56,7 @@ public struct FrameConstants
     public Vector4 Jitter;
     /// <summary>Per light: xyz position + w radius (m), then rgb colour * intensity + w unused.</summary>
     public PointLightArray PointLights;
-    /// <summary>x number of volume instances (light atlas slots 0..x-1), yzw unused.</summary>
+    /// <summary>x 1 + the highest volume slot in use, y (its bits as a uint) one bit per slot in use, zw unused.</summary>
     public Vector4 VolumeInfo;
     /// <summary>Per volume slot: world to unit box coordinates (see VolumeInstance.WorldToUnit).</summary>
     public VolumeMatrixArray VolumeToUnit;
@@ -68,8 +68,8 @@ public struct FrameConstants
 /// </summary>
 public sealed unsafe class FrameLighting : IDisposable
 {
-    public const int MaxPointLights = 8;
-    public const int MaxVolumes = 16;
+    public const int MaxPointLights = 16;
+    public const int MaxVolumes = 32;
     /// <summary>Cells of one volume's light grid (x, y, z); slot i fills atlas Z slices i*LightZ .. i*LightZ+LightZ-1.</summary>
     public const int LightX = 48, LightY = 64, LightZ = 48;
 

@@ -38,7 +38,29 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         public Vector4 Box;
         public Vector4 Look;
         public Vector4 Tint; // rgb albedo multiplier, w glow multiplier
+        public Vector4 BoundsMin; // xyz unit-box corner round all there is in the two frames, w seconds the detail noise has moved
+        public Vector4 BoundsMax; // xyz the other corner, w step multiplier (old thin smoke needs fewer)
     }
+
+    /// <summary>Volumes that come and go at any moment (the live battle), instead of <see cref="Instances"/>. Each keeps its slot for as
+    /// long as it lives, so its light grid can be refreshed less often than every frame.</summary>
+    public interface IFeed
+    {
+        /// <summary>Fills the slots in use (one bit each in <paramref name="inUse"/>); <paramref name="relight"/>: the slots whose light
+        /// grid must be made this frame. Adds its own point lights to <paramref name="constants"/>.</summary>
+        void Fill(in FrameInfo frame, VolumePass pass, Span<VolumeGpu> table, Span<Matrix4x4> toUnit, out uint inUse, out uint relight, ref FrameConstants constants);
+    }
+    public IFeed? Feed { get; set; }
+
+    /// <summary>Screen tiles (pixels a side) that list which volumes they can see.</summary>
+    private const int Tile = 16;
+    private readonly int _tilesX, _tilesY;
+    private readonly uint[] _tiles = [];
+    private readonly VkBuffer _tileBuffer;
+    private readonly VmaAllocation _tileAllocation;
+    private readonly nint _tileMapped;
+    private VolumeGpuArray _staging;
+    private uint _inUse, _relight;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Push { public Vector4 Params; }
@@ -59,14 +81,21 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private readonly VkPipeline _light, _march, _composite;
     private int _active;
 
-    /// <summary>March resolution divisor: 1 = every pixel, 2 = a quarter of the pixels, upsampled by depth.</summary>
-    public int Divisor { get; }
+    /// <summary>March resolution divisor: 1 = every pixel, 2 = a quarter of the pixels, upsampled by depth. May rise between frames, not
+    /// fall below what the pass was made with.</summary>
+    public int Divisor { get => _divisor; set => _divisor = Math.Clamp(value, _leastDivisor, 4); }
+    private int _divisor;
+    private readonly int _leastDivisor;
     /// <summary>Ray step multiplier (1 = 11 cm near the camera).</summary>
     public float StepScale { get; set; } = 1f;
     public List<VolumeInstance> Instances { get; } = [];
     public IReadOnlyList<VolumeAsset> Assets => _assets;
     /// <summary>Volumes drawn in the last prepared frame.</summary>
-    public int ActiveCount => _active;
+    public int ActiveCount => BitOperations.PopCount(_inUse);
+    /// <summary>The tiling detail noise (4 billow channels), for other effects' shaders.</summary>
+    public GpuVolume Noise => _noise;
+    public VkSampler NoiseSampler => _noiseSampler;
+    public int SlotOf(string asset) => _assetSlots[asset];
     /// <summary>GPU memory held by the volume pass (assets, noise, march images, table), in bytes.</summary>
     public long Bytes { get; }
 
@@ -79,7 +108,11 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         _gpu = gpu;
         _frame = frame;
         _scene = scene;
-        Divisor = Math.Clamp(divisor, 1, 4);
+        _leastDivisor = Math.Clamp(divisor, 1, 4);
+        Divisor = _leastDivisor;
+        _tilesX = (scene.Width + Tile - 1) / Tile;
+        _tilesY = (scene.Height + Tile - 1) / Tile;
+        _tiles = new uint[_tilesX * _tilesY];
         var device = gpu.Device;
         try
         {
@@ -144,7 +177,19 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
                 .. Enumerable.Range(0, MaxAssets - 4).Select(_ => new Binding(VkDescriptorType.CombinedImageSampler)),
+                new Binding(VkDescriptorType.StorageBuffer),
             ]);
+            var tileBytes = (ByteSize)(_tiles.Length * 4);
+            if (gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = tileBytes, Usage = VkBufferUsageFlags.StorageBufferBit },
+                    new VmaAllocationCreateInfo
+                    {
+                        Usage = VmaMemoryUsage.Auto,
+                        Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+                    },
+                    out var tiles, out var tileAllocation, out var tileInfo) != VkResult.Success)
+                throw new InvalidOperationException("Could not create the volume tile buffer.");
+            (_tileBuffer, _tileAllocation, _tileMapped) = (tiles, tileAllocation, (nint)tileInfo.PMappedData);
+            _sets.WriteBuffer(0, 12 + MaxAssets - 4, VkDescriptorType.StorageBuffer, _tileBuffer, new ByteSize64((ulong)(_tiles.Length * 4)));
             _sets.WriteUniform(0, 0, _table, new ByteSize64((ulong)(long)tableSize));
             for (var s = 0; s < MaxAssets; s++)
                 _sets.WriteSampled(0, BindingOf(s), _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
@@ -226,7 +271,14 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
 
     public void Prepare(in FrameInfo frame, ref FrameConstants constants)
     {
-        var table = new VolumeGpuArray();
+        ref var table = ref _staging;
+        if (Feed is { } feed)
+        {
+            feed.Fill(frame, this, table, constants.VolumeToUnit, out _inUse, out _relight, ref constants);
+            _active = 32 - BitOperations.LeadingZeroCount(_inUse);
+            FinishPrepare(frame, ref constants);
+            return;
+        }
         var lights = new List<(float Power, Vector3 Position, float Radius, Vector3 Colour)>();
         _active = 0;
         foreach (var instance in Instances)
@@ -250,6 +302,8 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 Box = new Vector4(asset.BoxMetres * instance.Scale, asset.VoxelMetres * instance.Scale),
                 Look = new Vector4(kind, age / asset.Life, flicker, 1f / instance.Scale),
                 Tint = new Vector4(instance.Tint, instance.Glow),
+                BoundsMin = new Vector4(Vector3.Min(asset.Bounds[a].Min, asset.Bounds[b].Min), lookAge),
+                BoundsMax = new Vector4(Vector3.Max(asset.Bounds[a].Max, asset.Bounds[b].Max), 1f),
             };
             constants.VolumeToUnit[_active] = toUnit;
             _active++;
@@ -271,7 +325,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 }
             }
         }
-        constants.VolumeInfo = new Vector4(_active, 0f, 0f, 0f);
+        _inUse = _relight = _active >= 32 ? uint.MaxValue : (1u << _active) - 1u;
 
         // The brightest blasts get the point lights the frame has room for (shade() sums them).
         var existing = (int)constants.Jitter.W;
@@ -287,7 +341,41 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         constants.Jitter.W = slot;
         LastLights = slot - existing;
 
-        Unsafe.Write((void*)_tableMapped, table);
+        FinishPrepare(frame, ref constants);
+    }
+
+    private void FinishPrepare(in FrameInfo frame, ref FrameConstants constants)
+    {
+        constants.VolumeInfo = new Vector4(_active, BitConverter.UInt32BitsToSingle(_inUse), 0f, 0f);
+        if (_active == 0)
+            return;
+        Array.Clear(_tiles);
+        for (var bits = _inUse; bits != 0; bits &= bits - 1)
+        {
+            var i = BitOperations.TrailingZeroCount(bits);
+            ref var v = ref _staging[i];
+            if (!Matrix4x4.Invert(v.WorldToUnit, out var toWorld))
+                continue;
+            var toClip = toWorld * frame.ViewProj;
+            Vector2 lo = new(1e9f), hi = new(-1e9f);
+            for (var c = 0; c < 8; c++)
+            {
+                var p = Vector4.Transform(new Vector4((c & 1) != 0 ? v.BoundsMax.X : v.BoundsMin.X, (c & 2) != 0 ? v.BoundsMax.Y : v.BoundsMin.Y,
+                    (c & 4) != 0 ? v.BoundsMax.Z : v.BoundsMin.Z, 1f), toClip);
+                if (p.W < 0.1f) { lo = new Vector2(-1f); hi = new Vector2(1f); break; } // round the camera: the whole screen
+                var q = new Vector2(p.X, p.Y) / p.W;
+                lo = Vector2.Min(lo, q);
+                hi = Vector2.Max(hi, q);
+            }
+            int x0 = Math.Max(0, (int)MathF.Floor(((lo.X * 0.5f + 0.5f) * _scene.Width - 4f) / Tile)), x1 = Math.Min(_tilesX - 1, (int)(((hi.X * 0.5f + 0.5f) * _scene.Width + 4f) / Tile));
+            int y0 = Math.Max(0, (int)MathF.Floor(((lo.Y * 0.5f + 0.5f) * _scene.Height - 4f) / Tile)), y1 = Math.Min(_tilesY - 1, (int)(((hi.Y * 0.5f + 0.5f) * _scene.Height + 4f) / Tile));
+            for (var y = y0; y <= y1; y++)
+            for (var x = x0; x <= x1; x++)
+                _tiles[y * _tilesX + x] |= 1u << i;
+        }
+        _tiles.CopyTo(new Span<uint>((void*)_tileMapped, _tiles.Length));
+        _gpu.Allocator.FlushAllocation(_tileAllocation, ByteSize.Zero, (ByteSize)(_tiles.Length * 4));
+        Unsafe.Write((void*)_tableMapped, _staging);
         var flushed = _gpu.Allocator.FlushAllocation(_tableAllocation, ByteSize.Zero, ByteSize.Of<VolumeGpuArray>());
         if (flushed != VkResult.Success)
             throw new InvalidOperationException($"Could not flush the volume table: {flushed}");
@@ -298,15 +386,19 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
 
     public void RecordLighting(CommandBuffer commands, in FrameInfo frame)
     {
-        if (_active == 0)
+        if (_active == 0 || _relight == 0)
             return;
         // Last frame's reads of the light grid (shading, march) finish before it is rewritten.
         Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _light);
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
-        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new Push { Params = new Vector4(_active, 0f, 0f, 0f) });
-        commands.Dispatch(FrameLighting.LightX / 4, FrameLighting.LightY / 4, FrameLighting.LightZ * _active / 4);
+        for (var bits = _relight; bits != 0; bits &= bits - 1)
+        {
+            commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+                new Push { Params = new Vector4(BitOperations.TrailingZeroCount(bits), 0f, 0f, 0f) });
+            commands.Dispatch(FrameLighting.LightX / 4, FrameLighting.LightY / 4, FrameLighting.LightZ / 4);
+        }
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.VertexShaderBit,
             VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit);
@@ -322,8 +414,8 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _march);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-            new Push { Params = new Vector4(Divisor, _active, StepScale, 0f) });
-        commands.Dispatch((_marchColour.Width + 7) / 8, (_marchColour.Height + 7) / 8, 1);
+            new Push { Params = new Vector4(Divisor, _active, StepScale, _tilesX) });
+        commands.Dispatch(((_scene.Width + Divisor - 1) / Divisor + 7) / 8, ((_scene.Height + Divisor - 1) / Divisor + 7) / 8, 1);
         Sync.ComputeToRead(commands);
 
         _scene.ColorToGeneral(commands);
@@ -345,6 +437,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             if (!p.IsNull()) device.DestroyPipeline(p, null);
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
+        if (!_tileBuffer.IsNull()) _gpu.Allocator.DestroyBuffer(_tileBuffer, _tileAllocation);
         if (!_table.IsNull()) _gpu.Allocator.DestroyBuffer(_table, _tableAllocation);
         foreach (var s in new[] { _assetSampler, _noiseSampler, _depthSampler })
             if (!s.IsNull()) device.DestroySampler(s, null);

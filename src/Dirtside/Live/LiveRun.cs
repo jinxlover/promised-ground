@@ -17,7 +17,7 @@ namespace Dirtside.Live;
 public static class LiveRun
 {
     public const string Usage =
-        "usage: Dirtside --live standin --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
+        "usage: Dirtside --live standin|range --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
         "  --drift   over the clip: metres east and south, zoom factor and degrees of turn";
@@ -31,6 +31,7 @@ public static class LiveRun
         ISim sim = o.Sim switch
         {
             "standin" => new StandIn(o.Seed, o.Bugs, o.Men, (x, z) => terrain.Height((float)x, (float)z)),
+            "range" => new Effects.FxRange(o.Seed, (x, z) => terrain.Height((float)x, (float)z)),
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
         var gpu = GpuContext.CreateHeadless();

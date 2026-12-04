@@ -4,6 +4,7 @@
 // Output: rgb = light added (in-scattered sun, sky, snow bounce, fire glow, emission), a = transmittance of what is
 // behind. One invocation per march pixel (VolumePass.Divisor 1 = full resolution). The start is jittered per pixel
 // and frame so TAA turns the step pattern into smooth gradients (no slices or banding).
+#define PICK_ONE_FRAME
 #include "lighting.glsl"
 #include "volume_common.glsl"
 
@@ -15,12 +16,15 @@ layout(set = 1, binding = 8, rgba16f) uniform writeonly image2D marchColour;
 // (0 = never). Particles use z/w: sparks inside the hot core show through it, but not through dark smoke in front.
 layout(set = 1, binding = 9, rgba32f) uniform writeonly image2D marchDepth;
 
+// Per 16x16 pixel tile: one bit per volume that may be seen in it (VolumePass.FinishPrepare).
+layout(std430, set = 1, binding = 24) readonly buffer Tiles { uint mask[]; } tiles;
+
 layout(push_constant) uniform Push
 {
-    vec4 params; // x divisor, y active volume count, z step scale (1 = normal), w 0
+    vec4 params; // x divisor, y active volume count, z step scale (1 = normal), w tiles across
 } pc;
 
-#define MAX_HITS 8
+#define MAX_HITS 12
 #define MAX_STEPS 640
 
 float hgPhase(float c, float g)
@@ -75,10 +79,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float sprayness = kind < 0.1 ? max(iso, thrown * 0.75) : 0.0;
 
     // Detail noise, rising with the cloud and different for every copy (seed), sharper close to the camera.
-    vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;
-    float rise = age * (kind < 0.5 ? 0.9 : 0.5);
-    // White smoke takes finer noise (wisps a metre or two across, not 6 m lumps).
-    vec3 np = (local - vec3(0.0, rise, 0.0)) / (kind < 0.5 ? 6.0 : 3.6) + seedOff;
+    vec3 np = volumeNoisePoint(i, u);
     vec4 n = textureLod(detailNoise, np, 0.0);
     float detail = n.g * 0.62 + n.b * 0.38;
     float near = 1.0 - smoothstep(10.0, 45.0, camDist);
@@ -89,6 +90,12 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     {
         vec4 n2 = textureLod(detailNoise, np * 3.7 + 0.31, 0.0);
         detail = mix(detail, detail * 0.7 + n2.a * 0.3, near);
+    }
+    bool carved = volumeCarved(i);
+    if (carved)
+    {
+        d = volumeRaw(i, u, 0.9).x;
+        detail = n.g * 0.68 + n.b * 0.2 + (near > 0.0 ? textureLod(detailNoise, np * 3.7 + 0.31, 0.0).g : 0.6) * 0.12;
     }
     // Same shaping as the light pass (volume_common.glsl), so shadows come only from smoke that is drawn.
     float dn = volumeShapeDensity(i, d, edge, detail);
@@ -191,12 +198,17 @@ void main()
     int hits = 0;
     float tStart = 1e9, tEnd = 0.0;
     int count = int(pc.params.y);
-    for (int i = 0; i < count && i < MAX_VOLUMES && hits < MAX_HITS; i++)
+    uint seen = count > 0 ? tiles.mask[(full.y / 16) * int(pc.params.w) + full.x / 16] : 0u;
+    while (seen != 0u && hits < MAX_HITS)
     {
+        int i = findLSB(seen);
+        seen &= seen - 1u;
         vec3 o = (vols.v[i].worldToUnit * vec4(eye, 1.0)).xyz;
         vec3 d = mat3(vols.v[i].worldToUnit) * dir;
         d = mix(d, vec3(1e-7), lessThan(abs(d), vec3(1e-7)));
-        vec2 s = unitBoxInterval(o, d);
+        // Only the part of the box that holds anything.
+        vec3 span = vols.v[i].hi.xyz - vols.v[i].lo.xyz;
+        vec2 s = unitBoxInterval((o - vols.v[i].lo.xyz) / span, d / span);
         s.x = max(s.x, nearDist);
         s.y = min(s.y, sceneDist);
         if (s.y > s.x)
@@ -220,27 +232,39 @@ void main()
         float t = tStart + max(baseStep, tStart * 0.0011 * pc.params.z) * jitter;
         for (int step = 0; step < MAX_STEPS && t < tEnd && trans > 0.004; step++)
         {
-            float dt = max(baseStep, t * 0.0011 * pc.params.z);
             vec3 p = eye + dir * t;
 
-            // Empty space: every box here is clear at the coarsest mip, so stride ahead.
+            // Empty space: every box here is clear at the coarsest mip, so stride ahead by most of one of its cells.
             bool any_ = false;
+            float mul = 4.0, stride = 1e9;
+            framePick = fract(jitter * 7.13 + float(step) * 0.61803399);
             for (int k = 0; k < hits; k++)
             {
                 if (t < hitSpan[k].x || t > hitSpan[k].y)
                     continue;
                 vec3 u = (vols.v[hitIndex[k]].worldToUnit * vec4(p, 1.0)).xyz;
+                stride = min(stride, vols.v[hitIndex[k]].box.w * 4.5);
                 if (volumeRaw(hitIndex[k], u, 3.0).x > 0.002)
                 {
                     any_ = true;
-                    break;
+                    mul = min(mul, vols.v[hitIndex[k]].hi.w);
                 }
             }
             if (!any_)
             {
-                t += dt * 4.0;
+                // Between boxes: on to the nearest one still ahead.
+                if (stride > 1e8)
+                {
+                    float next = 1e9;
+                    for (int k = 0; k < hits; k++)
+                        if (hitSpan[k].x > t)
+                            next = min(next, hitSpan[k].x);
+                    stride = max(next - t + baseStep * jitter, baseStep);
+                }
+                t += stride;
                 continue;
             }
+            float dt = max(baseStep, t * 0.0011 * pc.params.z) * mul;
 
             float sigma = 0.0;
             vec3 src = vec3(0.0);
