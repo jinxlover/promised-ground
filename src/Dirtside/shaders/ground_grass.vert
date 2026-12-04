@@ -38,11 +38,11 @@ void main()
     int blade = gl_VertexIndex / 5, v = gl_VertexIndex % 5; uint b = me + uint(blade + 5) * 374761393u;
     float turn = hash(b) * 6.2831853, t = v < 2 ? 0.0 : v < 4 ? 0.55 : 1.0, side = v == 4 ? 0.0 : (v & 1) == 0 ? -1.0 : 1.0;
     vec2 out_ = vec2(cos(turn), sin(turn)); float spread = 0.10 + 0.10 * hash(b + 1u);
-    vec3 foot = root + vec3(hash(b + 2u) - 0.5, 0.0, hash(b + 3u) - 0.5).xyz * vec3(0.30, 0.0, 0.30); foot.y -= 0.03;
+    vec3 foot = root + vec3(hash(b + 2u) - 0.5, 0.0, hash(b + 3u) - 0.5).xyz * vec3(0.30, 0.0, 0.30); foot.y -= 0.015;
     // Gusts walk over the field; each blade also trembles by itself.
     float gust = textureLod(NOISE, (wrapped - vec2(5.2, 2.6) * frame.camera.w) / 64.0, 0.0).g; gust = gust * gust * 1.5;
     vec2 wind = vec2(0.89, 0.45) * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
-    float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.7 * laid;
+    float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.1 * laid;
     vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
     vec2 bendAt = over * t * t; vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t), bendAt.y);
     vec3 view = normalize(frame.camera.xyz - root); vec3 along = normalize(vec3(over.x * 2.0 * t, high * drop, over.y * 2.0 * t) + 1e-4);
@@ -52,9 +52,9 @@ void main()
     q += across * side * width;
 
     vec3 face = normalize(cross(across, along)); if (dot(face, view) < 0.0) face = -face;
-    normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.62));
+    normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.75));
     float straw = smoothstep(0.62, 0.95, hash(b + 8u) * 0.75 + mid.g * 0.45 - kind.b * 0.2);
-    vec3 c = mix(mix(vec3(0.135, 0.150, 0.066), vec3(0.200, 0.205, 0.100), hash(b + 9u)), vec3(0.42, 0.355, 0.20), straw);
+    vec3 c = mix(mix(vec3(0.185, 0.195, 0.085), vec3(0.275, 0.268, 0.125), hash(b + 9u)), vec3(0.50, 0.42, 0.24), straw);
     c *= grassTone(whole, wrapped, kind.b) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, vec3(0.028, 0.024, 0.020), burnt * 0.93);
     colour = vec4(c, t); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

@@ -28,8 +28,11 @@ void main()
     }
     vec2 lie = slope + bend; float steep = length(lie);
     vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
+    float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.6 + texture(NOISE, whole / 37.0).g * 0.4; // wets and drys, without a pattern that repeats in the wide view
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
+    // On steep faces (crater walls, river banks) textures are laid along the slope instead of being stretched down it.
+    vec2 laidOut = wrapped; wrapped += steep > 0.45 ? lie / max(steep, 1e-3) * worldPosition.y * smoothstep(0.45, 0.8, steep) : vec2(0.0);
     // ---- how bare
     float ragged = (mid.b - 0.5) * 0.9 + (fine.g - 0.5) * 0.5;
     float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
@@ -37,7 +40,7 @@ void main()
     bare = max(bare, track * mix(0.62, 1.0, wheel));
     bare = max(bare, smoothstep(0.35, 0.95, kind.a + (mid.g - 0.5) * 0.9) * 0.72);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
-    bare = max(bare, smoothstep(0.55, 1.0, wet + (mid.r - 0.5) * 0.7 + (wide.b - 0.5) * 0.2) * 0.75);
+    bare = max(bare, smoothstep(0.62, 1.05, wet + (mid.r - 0.5) * 0.5 + (wide.b - 0.5) * 0.35 + (patches_ - 0.5) * 0.9) * 0.8);
     bare = max(bare, smoothstep(-2.6, -0.6, shore));
     bare = clamp(bare, 0.0, 1.0);
 
@@ -55,7 +58,7 @@ void main()
     float puddle = 0.0;
     if (bare > 0.02)
     {
-        float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.12, 0.0, 1.0);
+        float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
         float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
         Stuff e = fetch(CLODS, wrapped, TURN_B, TILE), m = fetch(MUD, wrapped, STRAIGHT, TILE);
         e.albedo *= vec3(1.12, 1.0, 0.92); m.albedo *= vec3(0.98, 0.90, 0.80); m.bend *= 0.8;
@@ -68,9 +71,9 @@ void main()
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
-        float hole = (-rise - level) * 4.0 * flatGround; float rut = (wheel * track * (wet * 1.3 + wide.g - 0.95)) * 2.2; float bog = (wet * 1.25 + mid.r * 0.8 + wide.g * 0.5 - 1.72) * 2.2 * (1.0 - smoothstep(0.1, 0.2, steep)) * step(rise, 0.1);
+        float hole = (-rise - level) * 4.0 * flatGround; float rut = (wheel * track * (wet * 1.3 + wide.g - 0.95)) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 1.95) * 2.2 * (1.0 - smoothstep(0.1, 0.2, steep)) * step(rise, 0.1);
         float stand = max(max(hole, rut), bog) - e.height * 0.35; puddle = smoothstep(0.0, 0.10, max(stand, shore * 1.2));
-        e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.22, smoothstep(-0.35, 0.0, stand) * 0.8);
+        e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.30, smoothstep(-0.25, 0.0, stand) * 0.8);
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
     }
@@ -88,10 +91,10 @@ void main()
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.72, smoothstep(-0.2, -1.3, rise));
     if (puddle > 0.0)
     {
-        // Water: nearly black, level, with a breath of wind on it; its light is the sky's.
+        // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 ripple = (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
-        lit.albedo = mix(lit.albedo, vec3(0.030, 0.024, 0.016), puddle); lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, vec3(0.155, 0.145, 0.130), puddle); lit.metallic = puddle * 0.80; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     outColour = vec4(shade(lit, worldPosition), 1.0);
 }

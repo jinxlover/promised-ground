@@ -41,5 +41,5 @@ vec4 noiseAt(vec2 p, float size) { return textureGrad(NOISE, p / size, gradX / s
 
 void wetten(inout Stuff s, float wet)
 {
-    s.albedo *= mix(1.0, 0.48, wet); s.rough = mix(s.rough, 0.34, wet * 0.85);
+    s.albedo *= mix(1.0, 0.48, wet); s.rough = mix(s.rough, 0.55, wet * 0.8);
 }

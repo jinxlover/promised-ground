@@ -6,7 +6,7 @@ layout(location = 2) in vec4 colour;
 layout(location = 0) out vec4 outColour;
 void main()
 {
-    Surface s; s.albedo = colour.rgb * mix(0.62, 1.18, colour.a); s.normal = normalize(normal); s.geometricNormal = vec3(0.0, 1.0, 0.0);
-    s.roughness = 0.62; s.metallic = 0.0; s.occlusion = mix(0.45, 1.0, colour.a); s.translucency = 0.9;
+    Surface s; s.albedo = colour.rgb * mix(0.75, 1.15, colour.a); s.normal = normalize(normal); s.geometricNormal = vec3(0.0, 1.0, 0.0);
+    s.roughness = 0.62; s.metallic = 0.0; s.occlusion = mix(0.62, 1.0, colour.a); s.translucency = 0.9;
     outColour = vec4(shade(s, worldPosition), 1.0);
 }

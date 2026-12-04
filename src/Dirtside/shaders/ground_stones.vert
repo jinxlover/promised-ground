@@ -14,6 +14,8 @@ float hash(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca6
 const float G = 0.525731, H = 0.850651;
 const vec3 BALL[12] = vec3[](vec3(-G, H, 0), vec3(G, H, 0), vec3(-G, -H, 0), vec3(G, -H, 0), vec3(0, -G, H), vec3(0, G, H), vec3(0, -G, -H), vec3(0, G, -H), vec3(H, 0, -G), vec3(H, 0, G), vec3(-H, 0, -G), vec3(-H, 0, G));
 
+const ivec2 EDGE[30] = ivec2[](ivec2(0, 11), ivec2(5, 11), ivec2(0, 5), ivec2(1, 5), ivec2(0, 1), ivec2(1, 7), ivec2(0, 7), ivec2(7, 10), ivec2(0, 10), ivec2(10, 11), ivec2(5, 9), ivec2(1, 9), ivec2(4, 11), ivec2(4, 5), ivec2(2, 10), ivec2(2, 11), ivec2(6, 7), ivec2(6, 10), ivec2(1, 8), ivec2(7, 8), ivec2(3, 9), ivec2(4, 9), ivec2(3, 4), ivec2(2, 4), ivec2(2, 3), ivec2(2, 6), ivec2(3, 6), ivec2(6, 8), ivec2(3, 8), ivec2(8, 9));
+
 void main()
 {
     int count = int(pc.misc.x), cell = int(pc.misc.y) + gl_InstanceIndex / count, i = gl_InstanceIndex % count;
@@ -26,13 +28,16 @@ void main()
     float shore = (kind.g - 0.5) * 32.0; float thrown = smoothstep(0.25, 0.9, soil.r) * (1.0 - smoothstep(0.75, 1.0, soil.g) * 0.35) * smoothstep(-1.0, -0.2, rise), stony = max(smoothstep(0.45, 1.0, kind.a) * 0.22, smoothstep(-5.0, -1.0, shore) * 0.5) * (1.0 - soil.r);
     float pick = hash(me); if (pick > max(thrown * 0.85, stony) || shore > -0.2) return;
     bool clod = pick < thrown * 0.85;
-    float size = 0.30 * pow(1.0 - float(i) / 900.0, 7.0) * mix(0.55, 1.3, hash(me + 1u)) + 0.018; if (!clod) size *= 0.75;
+    float size = 0.21 * pow(1.0 - float(i) / 900.0, 7.0) * mix(0.5, 1.35, hash(me + 1u)) + 0.014;
     size *= clamp((want - float(i)) / (0.2 * want), 0.0, 1.0); if (size < 0.01) return;
-    vec3 v = BALL[gl_VertexIndex]; v *= 0.62 + 0.62 * hash(me * 31u + uint(gl_VertexIndex)); v.y *= mix(0.55, 0.9, hash(me + 2u)); v.x *= mix(0.7, 1.3, hash(me + 3u));
-    float a = hash(me + 4u) * 6.2831853; v.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * v.xz; bodyPosition = v * 3.0 + hash(me + 5u) * 40.0;
-    vec3 q = vec3(p.place.x + m.x, y + size * mix(0.1, 0.35, hash(me + 6u)), p.place.y + m.y) + v * size;
-    float chalk = step(hash(me + 7u), clod ? soil.a * 0.75 + 0.04 : 0.15);
+    // Twelve corners pulled in and out, and the middles of the edges between them slightly proud: a broken, worn lump.
+    vec3 v;
+    if (gl_VertexIndex < 12) v = BALL[gl_VertexIndex] * (0.62 + 0.60 * hash(me * 31u + uint(gl_VertexIndex)));
+    else { ivec2 e = EDGE[gl_VertexIndex - 12]; v = (BALL[e.x] * (0.62 + 0.60 * hash(me * 31u + uint(e.x))) + BALL[e.y] * (0.62 + 0.60 * hash(me * 31u + uint(e.y)))) * (0.50 + 0.20 * hash(me * 17u + uint(gl_VertexIndex))); }
+    v.y *= mix(0.5, 0.85, hash(me + 2u)); v.x *= mix(0.65, 1.35, hash(me + 3u)); float a = hash(me + 4u) * 6.2831853; v.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * v.xz; bodyPosition = v * 3.0 + hash(me + 5u) * 40.0;
+    vec3 q = vec3(p.place.x + m.x, y + size * mix(-0.15, 0.25, hash(me + 6u)), p.place.y + m.y) + v * size;
+    float chalk = step(hash(me + 7u), clod ? soil.a * 0.45 + 0.02 : 0.10);
     vec3 c = clod ? mix(vec3(0.085, 0.055, 0.032), vec3(0.135, 0.092, 0.056), hash(me + 8u)) : mix(vec3(0.15, 0.14, 0.125), vec3(0.24, 0.225, 0.20), hash(me + 8u));
-    c = mix(c, vec3(0.50, 0.47, 0.40), chalk * 0.85); c *= 1.0 - 0.75 * soil.b * step(0.35, soil.b);
+    c = mix(c, vec3(0.40, 0.36, 0.28), chalk * 0.85); c *= 1.0 - 0.75 * soil.b * step(0.35, soil.b);
     colour = vec4(c, v.y); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

@@ -111,13 +111,18 @@ public sealed unsafe class GroundTiles : IDisposable
     private void Visit(int level, int x, int z, Vector3 eye, float pixel, ReadOnlySpan<Vector4> frusta, float low, float high)
     {
         var size = SizeOf(level); var cx = (float)((double)x * size - OriginX); var cz = (float)((double)z * size - OriginZ);
-        if (_bounds.TryGetValue((level, x, z), out var b)) (low, high) = (b.Low - 0.5f - size * 0.002f, b.High + 0.5f + size * 0.002f); else { low -= size * 0.01f; high += size * 0.01f; }
-        var min = new Vector3(cx, low - 6, cz); var max = new Vector3(cx + size, high + 6, cz + size); var seen = false;
-        for (var f = 0; f < frusta.Length && !seen; f += 6) seen = BoxVisible(frusta.Slice(f, 6), min, max);
+        if (size <= 2048)
+        {
+            if (!_bounds.TryGetValue((level, x, z), out var b)) _bounds[(level, x, z)] = b = Feel(level, x, z);
+            (low, high) = (b.Low - 0.5f, b.High + 0.5f);
+        }
+        var min = new Vector3(cx, low - 6, cz); var max = new Vector3(cx + size, high + 6, cz + size); var camera = BoxVisible(frusta[..6], min, max); var seen = camera;
+        for (var f = 6; f < frusta.Length && !seen; f += 6) seen = BoxVisible(frusta.Slice(f, 6), min, max);
         if (!seen) return;
         var d = Vector3.Distance(eye, Vector3.Clamp(eye, min, max));
         // A square is fine enough where even its nearest point sees grid steps under StepPixels.
-        if (level > 0 && d < Range(level - 1, pixel))
+        // What only throws shadows into the picture may be coarser.
+        if (level > 0 && d < Range(level - 1, pixel) * (camera ? 1f : 0.45f))
         {
             for (var i = 0; i < 4; i++) Visit(level - 1, x * 2 + (i & 1), z * 2 + (i >> 1), eye, pixel, frusta, low, high);
             return;
@@ -129,6 +134,14 @@ public sealed unsafe class GroundTiles : IDisposable
             _base[(level, x, z)] = tile = new BaseTile { Layer = _freeBase.Pop() }; _missing.Add((x, z, level, tile));
         }
         tile.Used = _frame; _nodes.Add(n);
+    }
+
+    /// <summary>Roughly how low and high a square reaches, from sixteen points, until its real data says so.</summary>
+    private (float, float) Feel(int level, int x, int z)
+    {
+        var size = (double)SizeOf(level); float low = float.MaxValue, high = float.MinValue;
+        for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) { var h = _earth.Land.Height((x + i / 3.0) * size, (z + j / 3.0) * size); low = Math.Min(low, h); high = Math.Max(high, h); }
+        var spare = (float)size * 0.07f + 0.5f; return (low - spare, high + spare);
     }
 
     /// <summary>Beyond this distance a square of this level is drawn as its parent.</summary>

@@ -239,7 +239,7 @@ public sealed class FrameRenderer : IDisposable
         var previous = _previousViewProj ?? viewProj;
         _previousViewProj = viewProj;
 
-        var cascades = ShadowCascades.FitDetailed(camera, aspect, Sun, ShadowPass.CascadeCount, Quality.ShadowResolution);
+        var cascades = ShadowCascades.FitDetailed(camera, aspect, Sun, ShadowPass.CascadeCount, Quality.ShadowResolution, Ground?.Seen(camera, aspect));
         LastCascades = cascades;
         var eye = camera.Position(aspect);
         Matrix4x4.Invert(jittered, out var inverse);

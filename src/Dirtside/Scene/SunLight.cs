@@ -9,7 +9,7 @@ namespace Dirtside.Scene;
 /// <param name="Clouds">How dark cloud shadows are, 0..1.</param>
 public sealed record OpenAir(Vector3 Horizon, Vector3 Zenith, float Haze, float HazeHeight, float Clouds)
 {
-    public static OpenAir Clear => new(new Vector3(1.30f, 1.42f, 1.55f), new Vector3(0.30f, 0.52f, 1.05f), 0.00013f, 420f, 0.55f);
+    public static OpenAir Clear => new(new Vector3(2.30f, 2.30f, 2.20f), new Vector3(0.55f, 0.85f, 1.50f), 0.00011f, 420f, 0.50f);
 }
 
 /// <summary>
@@ -30,7 +30,7 @@ public readonly record struct SunLight(Vector3 Direction, Vector3 Colour, Vector
         new Vector3(0.56f, 0.68f, 1.08f));
 
     /// <summary>Dirtside's day: a warm sun 24 degrees up, from the same side as ever, and cool clear sky.</summary>
-    public static SunLight Dirtside => new(FromElevation(24f, new Vector2(-0.55f, -0.83f)), new Vector3(8.6f, 7.2f, 5.2f), new Vector3(0.62f, 0.80f, 1.12f));
+    public static SunLight Dirtside => new(FromElevation(24f, new Vector2(-0.55f, -0.83f)), new Vector3(13.5f, 10.9f, 7.4f), new Vector3(1.05f, 1.22f, 1.50f));
 
     /// <summary>Unit vector toward a sun at this elevation, from the horizontal direction (x, z) toward it.</summary>
     public static Vector3 FromElevation(float elevationDeg, Vector2 towardSunXz)

@@ -81,7 +81,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _grid = GpuBuffer.CreateStatic<uint>(gpu, GridIndices(), VkBufferUsageFlags.IndexBufferBit);
             var blades = new List<uint>(); for (uint b = 0; b < GrassVertices; b += 5) blades.AddRange([b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 3, b + 4]);
             _grassIndex = GpuBuffer.CreateStatic<uint>(gpu, blades.ToArray(), VkBufferUsageFlags.IndexBufferBit);
-            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1], VkBufferUsageFlags.IndexBufferBit);
+            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 12, 14, 11, 13, 12, 5, 14, 13, 12, 13, 14, 0, 14, 16, 5, 15, 14, 1, 16, 15, 14, 15, 16, 0, 16, 18, 1, 17, 16, 7, 18, 17, 16, 17, 18, 0, 18, 20, 7, 19, 18, 10, 20, 19, 18, 19, 20, 0, 20, 12, 10, 21, 20, 11, 12, 21, 20, 21, 12, 1, 15, 23, 5, 22, 15, 9, 23, 22, 15, 22, 23, 5, 13, 25, 11, 24, 13, 4, 25, 24, 13, 24, 25, 11, 21, 27, 10, 26, 21, 2, 27, 26, 21, 26, 27, 10, 19, 29, 7, 28, 19, 6, 29, 28, 19, 28, 29, 7, 17, 31, 1, 30, 17, 8, 31, 30, 17, 30, 31, 3, 32, 34, 9, 33, 32, 4, 34, 33, 32, 33, 34, 3, 34, 36, 4, 35, 34, 2, 36, 35, 34, 35, 36, 3, 36, 38, 2, 37, 36, 6, 38, 37, 36, 37, 38, 3, 38, 40, 6, 39, 38, 8, 40, 39, 38, 39, 40, 3, 40, 32, 8, 41, 40, 9, 32, 41, 40, 41, 32, 4, 33, 25, 9, 22, 33, 5, 25, 22, 33, 22, 25, 2, 35, 27, 4, 24, 35, 11, 27, 24, 35, 24, 27, 6, 37, 29, 2, 26, 37, 10, 29, 26, 37, 26, 29, 8, 39, 31, 6, 28, 39, 7, 31, 28, 39, 28, 31, 9, 41, 23, 8, 30, 41, 1, 23, 30, 41, 30, 23], VkBufferUsageFlags.IndexBufferBit);
         }
         catch { Dispose(); throw; }
     }
@@ -115,7 +115,22 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
         var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
-        Tiles.Prepare(_eye, _pixel, planes); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); Scatter(planes[..6]);
+        var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); Tiles.Prepare(_eye, _pixel, planes); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); Scatter(planes[..6]);
+    }
+
+    /// <summary>How near and how far the camera sees ground, by feeling along fifteen of its rays; in coarse steps, so shadow maps keep
+    /// their size while the camera drifts. Sky counts as 8 km: beyond that shadows drown in the haze.</summary>
+    public (float Near, float Far) Seen(OrbitCamera camera, float aspect)
+    {
+        const float most = 8000; var eye = camera.Position(aspect); var forward = -camera.Backward; var right = camera.Right; var up = Vector3.Cross(right, forward); var t = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); float near = most, far = 1;
+        for (var y = -2; y <= 2; y++) for (var x = -1; x <= 1; x++)
+        {
+            var ray = forward + right * (x * t * aspect) + up * (y * 0.5f * t); var d = Math.Max(1, camera.Distance(aspect) * 0.15f);
+            for (; d < most; d *= 1.05f) { var p = eye + ray * d; if (p.Y < 400 && p.Y < Earth.Land.Height(p.X + Tiles.OriginX, p.Z + Tiles.OriginZ)) break; }
+            near = Math.Min(near, d); far = Math.Max(far, Math.Min(d, most));
+        }
+        static float Step(float v, float by) => MathF.Pow(1.18f, MathF.Floor(MathF.Log(v) / MathF.Log(1.18f)) + by);
+        return (Math.Max(Step(near * 0.94f, 0) - 5, 0.5f), Step(far * 1.04f, 1) + 8);
     }
 
     private static int Bucket(float want) => Math.Max(0, (int)MathF.Ceiling(MathF.Log(Math.Max(want, 4) / 4) / MathF.Log(1.3f)));
@@ -137,7 +152,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity;
                 if (want >= 3) { p.Place.W = want; _grassCells.Add((p, Bucket(want))); }
                 // Stones: largest first, down to about one and a half pixels.
-                var smallest = d * _pixel * 1.1f; var most = smallest <= 0.018f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.018f) / 0.30f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 260);
+                var smallest = d * _pixel * 1.1f; var most = smallest <= 0.014f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.014f) / 0.21f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 260);
                 if (most >= 4) { p.Place.W = most; _stoneCells.Add((p, Bucket(most))); }
             }
         }
@@ -172,15 +187,15 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         var shadow = kind == DepthPassKind.Shadow; Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, shadow ? 1 : 0, out var push);
         var texel = shadow ? 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f) / 2048f : 0f;
         Land(commands, planes, shadow ? _shadow : _prepass, shadow ? _shadowCut : _prepassCut, texel); Trenches.Draw(commands, planes, shadow ? _trenchShadow : _trenchPrepass);
-        if (!shadow) { Things(commands, _grassPrepass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Things(commands, _stonesPrepass, _stoneIndex, 60, _stoneBatches, push); }
-        else if (texel < 0.06f) Things(commands, _stonesShadow, _stoneIndex, 60, _stoneBatches, push);
+        if (!shadow) { Things(commands, _grassPrepass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Things(commands, _stonesPrepass, _stoneIndex, 240, _stoneBatches, push); }
+        else if (texel < 0.06f) Things(commands, _stonesShadow, _stoneIndex, 240, _stoneBatches, push);
     }
 
     public void Draw(CommandBuffer commands, Matrix4x4 viewProj)
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out var push);
         Land(commands, planes, _colour, _colour, 0); Trenches.Draw(commands, planes, _trench);
-        Things(commands, _stones, _stoneIndex, 60, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push);
+        Things(commands, _stones, _stoneIndex, 240, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
         _gpu.Allocator.FlushAllocation(_patchesAllocation, ByteSize.Zero, (ByteSize)(_cursor * sizeof(GroundPatch)));
     }
