@@ -50,7 +50,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
 
     /// <summary>The shared ground (only on a field that has one).</summary>
     public Earth Earth => _field.Land ?? throw new InvalidOperationException("This battle's field has no Earth.");
-    public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items { get; } = ["nothing", "ammunition"];
+    public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items => _field.Items;
     public IReadOnlyList<KindInfo> Kinds => _kinds; public ReadOnlySpan<BodyView> Bodies => _out.AsSpan(0, _outN); public ReadOnlySpan<PlaceView> Places => _places; public ReadOnlySpan<Happening> Happenings => CollectionsMarshal.AsSpan(_h);
     public float Ground(double x, double z) => _g.Drawn((float)x, (float)z);
     public int Threads => _crew.Workers;

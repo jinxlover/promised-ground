@@ -10,7 +10,7 @@ public sealed partial class BattleSim
         var shells = _d.Shells.Select(s => s.Name).ToArray();
         var kinds = _d.Kinds.Select(k => new KindInfo(k.Name, k.Side == "bugs" ? Side.Bugs : Side.Humans, false, k.Radius, k.Height, k.Side == "bugs" ? shells : ["standard"], k.Side == "bugs" ? _d.BugParts : [])).ToList();
         kinds.Add(new KindInfo("gun_howitzer", Side.Humans, true, 2.2f, 2f, ["standard"], [])); kinds.Add(new KindInfo("gun_mortar", Side.Humans, true, 0.6f, 1.1f, ["standard"], [])); kinds.Add(new KindInfo("store_shells", Side.Humans, true, 2, 1.2f, ["standard"], []));
-        foreach (var name in _field.Blocks.Select(b => b.Kind).Distinct()) { var b = _field.Blocks.First(b => b.Kind == name); kinds.Add(new KindInfo(name, Side.Humans, true, b.HalfWide, b.Height, ["standard"], [])); }
+        foreach (var name in _field.Blocks.Select(b => b.Kind).Distinct().Where(n => n != "store_shells")) { var b = _field.Blocks.First(b => b.Kind == name); kinds.Add(new KindInfo(name, Side.Humans, true, b.HalfWide, b.Height, ["standard"], [])); }
         return kinds.ToArray();
     }
 
@@ -19,7 +19,7 @@ public sealed partial class BattleSim
         var p = new List<PlaceView>(); ushort Kind(string n) => (ushort)Array.FindIndex(_kinds, k => k.Name == n && k.IsPlace);
         void Add(string kind, float x, float z, float yaw, Cargo holds = default) => p.Add(new PlaceView { Id = p.Count, Kind = Kind(kind), Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1, Full = 1, Holds = holds });
         foreach (var t in _tubes) Add(t.Mortar ? "gun_mortar" : "gun_howitzer", t.X, t.Z, t.Yaw);
-        Add("store_shells", _dumpX, _dumpZ, 0, new Cargo(1, (ushort)_dump)); foreach (var b in _field.Blocks) Add(b.Kind, b.X, b.Z, b.Yaw); return p.ToArray();
+        Add("store_shells", _dumpX, _dumpZ, 0, new Cargo(1, (ushort)_dump)); foreach (var b in _field.Blocks) { Add(b.Kind, b.X, b.Z, b.Yaw, b.Item == 0 ? default : new Cargo(b.Item, (ushort)(b.Full * 100))); p[^1] = p[^1] with { Busy = b.Busy, Full = b.Full, Built = b.Built, Health = b.Health }; } return p.ToArray();
     }
 
     private float FrontX(float z) { var best = 0f; var bd = 1e9f; for (var i = 0; i < _g.Nodes; i++) if (_g.Line[i] == 0 && MathF.Abs(_g.Node[i].Y - z) < bd) { bd = MathF.Abs(_g.Node[i].Y - z); best = _g.Node[i].X; } return best; }

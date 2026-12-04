@@ -29,15 +29,16 @@ public sealed class BattleData
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
+    internal static JsonElement Read(string name, string? folder = null)
+    {
+        if (folder is not null) return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Path.Combine(folder, name)));
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("battle." + name) ?? throw new InvalidDataException($"battle data {name} is missing"); return JsonSerializer.Deserialize<JsonElement>(s);
+    }
+
     /// <summary>Reads the numbers; with a folder, from that folder instead of the built-in copy (for trying changes without building).</summary>
     public static BattleData Load(string? folder = null)
     {
-        JsonElement Read(string name)
-        {
-            if (folder is not null) return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Path.Combine(folder, name)));
-            using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("battle." + name) ?? throw new InvalidDataException($"battle data {name} is missing"); return JsonSerializer.Deserialize<JsonElement>(s);
-        }
-        var w = Read("weapons.json"); var b = Read("bodies.json"); var t = Read("tactics.json");
+        var w = Read("weapons.json", folder); var b = Read("bodies.json", folder); var t = Read("tactics.json", folder);
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         return new BattleData
         {

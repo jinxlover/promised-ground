@@ -21,9 +21,9 @@ internal sealed class Footing
     {
         _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; Solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = new float[_n2 * _n2];
         Parallel.For(0, N, z => { for (var x = 0; x < N; x++) _base[z * N + x] = f.Surface(x - Half, z - Half); }); _base.CopyTo(_walk, 0); _base.CopyTo(_top, 0);
-        foreach (var b in f.Blocks)
+        foreach (var block in f.Blocks)
         {
-            float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw); var r = b.HalfWide + b.HalfThick + 1;
+            if (!block.Stops) continue; float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = b.HalfWide + b.HalfThick + 1;
             for (var z = (int)(b.Z - r + Half); z <= b.Z + r + Half; z++) for (var x = (int)(b.X - r + Half); x <= b.X + r + Half; x++)
             {
                 if ((uint)x >= N || (uint)z >= N) continue; float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c;

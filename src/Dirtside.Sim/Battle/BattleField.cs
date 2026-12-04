@@ -3,7 +3,18 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>A standing thing that stops bodies and rounds: a coffin set on end, a wall, a stack of sandbags.</summary>
-public readonly record struct Block(string Kind, float X, float Z, float Yaw, float HalfWide, float HalfThick, float Height);
+public readonly record struct Block(string Kind, float X, float Z, float Yaw, float HalfWide, float HalfThick, float Height)
+{
+    /// <summary>False: only there to be seen (a lamp, a belt, wire).</summary>
+    public bool Stops { get; init; } = true;
+    /// <summary>How far the middle of its box lies before its origin, along its facing.</summary>
+    public float Ahead { get; init; }
+    public float Busy { get; init; }
+    public float Full { get; init; } = 1;
+    public float Built { get; init; } = 1;
+    public float Health { get; init; } = 1;
+    public ushort Item { get; init; }
+}
 
 /// <summary>The ground a battle is fought on: what the picture draws, as heights, and where the trenches run.</summary>
 public sealed class BattleField
@@ -20,6 +31,8 @@ public sealed class BattleField
     /// <summary>The humans hold the front line between -this and +this along Z.</summary>
     public float SectorHalf { get; init; } = 120;
     public IReadOnlyList<Block> Blocks { get; init; } = [];
+    /// <summary>What the blocks can hold. 1 is always ammunition.</summary>
+    public IReadOnlyList<string> Items { get; init; } = ["nothing", "ammunition"];
     /// <summary>Old shell holes to dig before the first tick (they are reported as happenings of tick 1).</summary>
     public IReadOnlyList<Vector3> OldCraters { get; init; } = [];
     /// <summary>The planet's own ground, with the trenches already dug into it. Craters and banks are then made in it, so rules and picture stand on one thing.</summary>
@@ -36,7 +49,20 @@ public sealed class BattleField
         foreach (var z in (ReadOnlySpan<float>)[-sector * 0.95f, -50, 50, sector * 0.95f]) if (Math.Abs(z) <= 50 || Math.Abs(z) > 68) lines.Add(Zigzag(new Vector2(2, z), new Vector2(62, z + d.Range(-4, 4)), 7.5f, 1.6f, ref d));
         foreach (var l in lines) for (var i = 0; i + 1 < l.Count; i++) earth.Dig(l[i].X, l[i].Y, l[i + 1].X, l[i + 1].Y);
         var old = new List<Vector3>(); while (old.Count < 90) { float x = d.Range(-190, -5), z = d.Range(-sector - 60, sector + 60), r = d.Range(1.2f, 3.2f); if (x + 2 * r < -5) old.Add(new Vector3(x, z, r)); }
-        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth };
+        var (blocks, items) = Bastion();
+        return new BattleField { Blocks = blocks, Items = items, HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth };
+    }
+
+    /// <summary>The bastion of data/battle/bastion.json: walls, gun tower, furnace hall and yard, with wire before the trench.</summary>
+    private static (List<Block>, string[]) Bastion()
+    {
+        var j = BattleData.Read("bastion.json"); var sizes = j.GetProperty("sizes"); var blocks = new List<Block>();
+        foreach (var p in j.GetProperty("places").EnumerateArray())
+        {
+            var kind = p[0].GetString()!; var s = sizes.GetProperty(kind); float F(int i) => p[i].GetSingle();
+            blocks.Add(new Block(kind, F(1), F(2), F(3), s[0].GetSingle(), s[1].GetSingle(), s[2].GetSingle()) { Stops = s[3].GetInt32() != 0, Ahead = s[4].GetSingle(), Busy = F(4), Full = F(5), Item = (ushort)p[6].GetInt32(), Built = F(7), Health = F(8) });
+        }
+        return (blocks, j.GetProperty("items").EnumerateArray().Select(i => i.GetString()!).ToArray());
     }
 
     /// <summary>

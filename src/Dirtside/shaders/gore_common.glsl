@@ -120,9 +120,8 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
     return c;
 }
 
-// Haze between a thing and the eye. The ground track's lighting.glsl has hazed(): when both are joined this becomes
-// "return hazed(c, p);". Every gore pass goes through here.
-vec3 goreAir(vec3 c, vec3 p) { return c; }
+// Haze between a thing and the eye. Every gore pass goes through here.
+vec3 goreAir(vec3 c, vec3 p) { return hazed(c, p); }
 
 // Ground height at a map point from the half-metre grid (GoreHeights); below -1e8 where not known yet.
 float heightPoint(ivec2 i)
