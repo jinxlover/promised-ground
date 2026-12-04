@@ -1,0 +1,328 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Dirtside.Live;
+using Dirtside.Render;
+using Dirtside.Sim;
+
+namespace Dirtside.Crowd;
+
+/// <summary>
+/// Every living and dead body of the simulation. Each tick (<see cref="OnTick"/>) a body is matched to its slot by Id and its place, tilt and
+/// clip at the tick's end are worked out; each frame the two ends are blended into one record for the card. Nothing is allocated per body.
+/// </summary>
+public sealed unsafe class CrowdPart : ILivePart
+{
+    private const float Dt = 1f / ISimView.TicksPerSecond;
+
+    private struct Slot
+    {
+        public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
+        /// <summary>Slot of what this one rides, or -1.</summary>
+        public int Carrier;
+        public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
+        /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
+        public float T0, T1, Old0, Old1, Mix0, Mix1;
+        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor;
+        // As last drawn, for the velocity target.
+        public Vector3 WasAt, WasPose; public Quaternion WasTurn;
+    }
+
+    /// <summary>The crowd of the running picture, for parts that need to know where a limb is (gore) or where a load hangs. Null before it is made.</summary>
+    public static CrowdPart? Current { get; private set; }
+
+    private readonly LiveContext _c; private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly KindInfo[] _infos; private readonly int[] _kindOf; private readonly int _heap;
+    private Slot[] _slots = new Slot[4096]; private int _used; private int[] _free = new int[4096]; private int _freeCount; private int[] _slotOfBody = new int[4096]; private ulong[] _seats = new ulong[4096];
+    private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private bool _stirred;
+    private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
+    private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
+    private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
+
+    public string Name => "crowd";
+    public int Order => 20;
+
+    public CrowdPart(LiveContext c)
+    {
+        _c = c; _infos = [.. c.Sim.Kinds]; _kindOf = new int[_infos.Length]; var kinds = new List<CrowdKind>(); static void Say(string s) => Console.WriteLine($"crowd: {s}"); var made = new CrowdKind?[_infos.Length];
+        Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
+        for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) kinds.Add(k); }
+        _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
+        _kinds = [.. kinds]; _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); Current = this;
+    }
+
+    public void Dispose()
+    {
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); if (Current == this) Current = null;
+    }
+
+    public string? Summary
+    {
+        get
+        {
+            var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
+                + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}";
+        }
+    }
+
+    /// <summary>Loads are coloured by what they are; unknown ones get a colour of their own from their name.</summary>
+    private static CrowdLook ItemLook(string item)
+    {
+        (string Word, Vector3 C, float Rough, float Metal)[] known =
+        [
+            ("iron_plate", new(0.20f, 0.20f, 0.21f), 0.4f, 0.8f), ("steel", new(0.25f, 0.26f, 0.28f), 0.35f, 0.9f), ("iron", new(0.17f, 0.07f, 0.045f), 0.8f, 0.1f), ("copper", new(0.10f, 0.17f, 0.12f), 0.7f, 0.2f), ("coal", new(0.018f, 0.018f, 0.02f), 0.6f, 0),
+            ("stone", new(0.30f, 0.28f, 0.24f), 0.95f, 0), ("crude", new(0.02f, 0.012f, 0.018f), 0.1f, 0), ("sap", new(0.35f, 0.20f, 0.04f), 0.2f, 0), ("slag", new(0.07f, 0.065f, 0.07f), 0.7f, 0), ("meat", new(0.20f, 0.025f, 0.03f), 0.3f, 0), ("food", new(0.30f, 0.24f, 0.10f), 0.8f, 0), ("shell", new(0.14f, 0.10f, 0.065f), 0.6f, 0), ("wood", new(0.20f, 0.12f, 0.06f), 0.85f, 0),
+        ];
+        foreach (var k in known) if (item.Contains(k.Word, StringComparison.OrdinalIgnoreCase)) return new CrowdLook(k.C, k.Rough, k.Metal, k.C * 1.6f);
+        var d = new Dice(item.Aggregate(17ul, (h, ch) => h * 31 + ch)); var c = new Vector3(d.Range(0.06f, 0.34f), d.Range(0.06f, 0.3f), d.Range(0.04f, 0.24f)); return new CrowdLook(c, 0.8f, 0, c * 1.5f);
+    }
+
+    // ---- Each tick --------------------------------------------------------------------------------------------------------
+
+    public void OnTick(LiveContext c)
+    {
+        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _stirred = false; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
+        for (var i = 0; i < _bodyCount; i++)
+        {
+            ref readonly var b = ref bodies[i]; var s = _slotOfBody[i]; // most bodies stay where they were in the list
+            if (s >= _used || _slots[s].Id != b.Id || _slots[s].Seen == 0) { s = Find(b.Id); if (s < 0) s = Add(b.Id); _slotOfBody[i] = s; }
+            _slots[s].Seen = c.Sim.Tick;
+        }
+        for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
+        foreach (ref readonly var h in c.Sim.Happenings)
+        {
+            if (h.Kind == HappeningKind.Ground) _stirred = true;
+            else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
+        }
+        Seat(bodies);
+        fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
+        _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
+    }
+
+    /// <summary>Who rides whom, each in a seat it keeps.</summary>
+    private void Seat(ReadOnlySpan<BodyView> bodies)
+    {
+        _riderCount = 0; if (_seats.Length < _slots.Length) Array.Resize(ref _seats, _slots.Length);
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            ref var slot = ref _slots[_slotOfBody[i]]; if (bodies[i].Carrier < 0) { slot.Carrier = -1; continue; }
+            var on = Find(bodies[i].Carrier); if (on == _slotOfBody[i]) on = -1; if (on != slot.Carrier) { slot.Carrier = on; slot.Seat = 255; } if (on < 0) continue;
+            if (_riderCount == _riders.Length) Array.Resize(ref _riders, _riderCount * 2); _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
+        }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) continue; var free = BitOperations.TrailingZeroCount(~_seats[s.Carrier]); s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
+    }
+
+    private void Update(int chunk)
+    {
+        var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) Step(ref _slots[_slotOfBody[i]], in _bodies[i]);
+    }
+
+    private void Step(ref Slot s, in BodyView b)
+    {
+        var info = _infos[b.Kind]; var k = _kindOf[b.Kind]; if (k < 0) { s.Kind = ushort.MaxValue; return; }
+        var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
+        if (fresh)
+        {
+            s.Own = Hash(b.Id, 1); s.Size = human ? 0.97f + 0.06f * Hash(b.Id, 2) : 0.92f + 0.16f * Hash(b.Id, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(b.Id, 3) : 0.35f + 0.65f * Hash(b.Id, 3); s.X1 = b.X; s.Z1 = b.Z; s.DeadFor = 0;
+        }
+        // Where it stands.
+        s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X; s.Z1 = b.Z; s.Yaw1 = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw;
+        float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
+        if (!dead || gone > 0.001f || fresh || _stirred || s.DeadFor < 1) Stand(ref s, b, info, dead, human, fresh);
+        if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
+        var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
+        if (dead) s.DeadFor += Dt;
+        s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : 0));
+
+        // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
+        var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
+        var plays = kind.Acts[(int)b.Act]; CrowdKind.Play play;
+        if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
+        var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
+        if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
+        ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
+        var again = play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        if (fresh || play.Clip != s.Clip || again)
+        {
+            var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
+            s.T0 = play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+        }
+        s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
+        if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
+        s.Act = b.Act; s.ActTime = b.ActTime;
+    }
+
+    private void Stand(ref Slot s, in BodyView b, KindInfo info, bool dead, bool human, bool fresh)
+    {
+        var sim = _c.Sim; var small = info.Radius <= 1; var reach = small ? 0.45f : info.Radius * 0.7f; var y = sim.Ground(b.X, b.Z); var up = s.Up1;
+        // Small ones look at the slope every other tick; nobody can see the difference and the ground is the dearest thing here.
+        if (fresh || dead || !small || ((_c.Sim.Tick + b.Id) & 1) == 0)
+        {
+            float e = sim.Ground(b.X + reach, b.Z), w = sim.Ground(b.X - reach, b.Z), n = sim.Ground(b.X, b.Z - reach), o = sim.Ground(b.X, b.Z + reach); var slope = new Vector2(e - w, o - n) / (2 * reach);
+            slope *= human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; if (slope.Length() > 1.2f) slope *= 1.2f / slope.Length();
+            var target = Vector3.Normalize(new Vector3(-slope.X, 1, -slope.Y)); up = fresh ? target : Vector3.Normalize(Vector3.Lerp(s.Up1, target, 1 - MathF.Exp(-Dt / (0.07f + 0.13f * info.Radius))));
+            if (!small) { y = MathF.Min(y + 0.15f * reach, (e + w + n + o) * 0.2f + y * 0.2f); if (!fresh) y = s.Y1 - b.Lift + (y - s.Y1 + b.Lift) * (1 - MathF.Exp(-Dt / (0.06f * info.Radius))); }
+        }
+        else if (!small) y = s.Y1;
+        s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
+        if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
+    }
+
+    /// <summary>A body torn to pieces keeps its trunk and a limb or two; the gore part throws the rest about.</summary>
+    private static int Shreds(int id, int parts) { var lost = 0; for (var p = 0; p < parts; p++) if (Hash(id, 20 + p) < 0.75f) lost |= 1 << p; return lost; }
+
+    private static float Hash(int id, int what) => (Dice.Mix((ulong)(uint)id * 64 + (uint)what) >> 40) * (1f / 16777216f);
+
+    // ---- Each frame -------------------------------------------------------------------------------------------------------
+
+    public void Frame(LiveContext c)
+    {
+        _blend = c.Blend; _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
+        if (c.Time != _lastTime || !_still || _originStep != default) _pass.ShadowVersion++; _lastTime = c.Time;
+    }
+
+    /// <summary>Called by the pass once it knows the camera and the sun's cascades.</summary>
+    private void Fill(FrameInfo frame)
+    {
+        _watch.Restart(); _loadCount = 0; if (_loads.Length < _used) _loads = new CrowdPass.Body[_slots.Length]; _pass.Room(_used * 2 + 16);
+        Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
+        for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
+        for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _heap, in _loads[l]);
+        _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
+    }
+
+    private void Place(int chunk) { var end = Math.Min(_used, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) PlaceOne(i, false); }
+
+    private void PlaceOne(int i, bool riders)
+    {
+        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue) { _pass.Skip(i); return; }
+        if (s.Carrier >= 0 && !riders) return; // after those they ride
+        var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
+        if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
+        if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0)
+        {
+            // No death clip: it rolls over and lies on its back or face.
+            var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
+        }
+        if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
+        if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
+        var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.7f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
+        var body = new CrowdPass.Body
+        {
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255),
+            Age = (uint)Math.Min(255, s.DeadFor * 0.7f),
+        };
+        _pass.Place(i, s.Kind, in body); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+    }
+
+    private (Vector3, Quaternion) Where(ref Slot s)
+    {
+        var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
+        return (at, Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b));
+    }
+
+    /// <summary>Models face +X; yaw 0 is +Z and grows towards +X.</summary>
+    private static Quaternion Facing(float yaw) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw - MathF.PI / 2);
+    /// <summary>The shortest turn that takes straight up to this normal.</summary>
+    private static Quaternion Tilt(Vector3 up) => Quaternion.Normalize(new Quaternion(up.Z, 0, -up.X, 1 + up.Y));
+
+    private static Vector3 PoseOf(CrowdKind kind, in Slot s, float b) { var mix = s.Mix0 + (s.Mix1 - s.Mix0) * b; mix = mix * mix * (3 - 2 * mix); return new Vector3(FrameOf(kind.Clips[s.Clip], s.T0 + (s.T1 - s.T0) * b, s.Hold), mix > 0.002f ? FrameOf(kind.Clips[s.OldClip], s.Old0 + (s.Old1 - s.Old0) * b, false) : 0, mix > 0.002f ? mix : 0); }
+
+    private static float FrameOf(in CrowdKind.Baked c, float t, bool hold)
+    {
+        if (c.Frames < 2) return c.First; var f = t * c.Fps; var last = c.Frames - 1; if (hold) return c.First + Math.Clamp(f, 0, last); f -= MathF.Floor(f / last) * last; return c.First + Math.Clamp(f, 0, last - 0.001f);
+    }
+
+    /// <summary>On the carrier's "load" socket, in rows behind each other, going with its back.</summary>
+    private (Vector3, Quaternion) Riding(ref Slot s, Quaternion own)
+    {
+        ref var on = ref _slots[s.Carrier]; if (on.Kind == ushort.MaxValue || on.Seen == 0) return Where(ref s);
+        var kind = _kinds[on.Kind]; var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
+        return (at, Quaternion.Normalize(on.WasTurn * kind.TurnOf(on.WasPose.X, joint) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Id, 6) - 0.5f) * 0.9f)));
+    }
+
+    /// <summary>The spot on a kind's back for each seat (64) and, last, for a load: worked out once, from its simplest level of detail.</summary>
+    private Vector3 SeatAt(int k, int seat, out int joint)
+    {
+        var kind = _kinds[k]; joint = Math.Max(0, kind.LoadJoint); if (_seatAt[k] is { } known) return known[seat];
+        var seats = new Vector3[65]; var centre = kind.LoadJoint >= 0 ? kind.JointAt[joint] : new Vector3(0, kind.Centre.Y, 0); var gap = Math.Max(1.2f, kind.Radius * 0.22f);
+        for (var i = 0; i < 65; i++)
+        {
+            var row = i / 2; var p = i == 64 ? centre : new Vector3(centre.X + (row == 0 ? 0 : (row & 1) == 1 ? -(row + 1) / 2 : row / 2) * gap * 1.5f, 0, centre.Z + ((i & 1) == 0 ? -1 : 1) * gap * 0.5f); var y = centre.Y; var near = i == 64 ? kind.Radius * 0.2f : gap * 0.8f;
+            foreach (ref readonly var v in kind.Lods[^1].Points.AsSpan()) if (Math.Abs(v.Position.X - p.X) < near && Math.Abs(v.Position.Z - p.Z) < near && v.Position.Y > y && (v.Part == 255 || kind.PartNames[v.Part].StartsWith("plate"))) y = v.Position.Y;
+            seats[i] = i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.04f };
+        }
+        _seatAt[k] = seats; return seats[seat];
+    }
+
+    /// <summary>The heap a body carries, where it was and where it is.</summary>
+    private void Carry(in Slot s, CrowdKind kind, in CrowdPass.Body on)
+    {
+        var l = Interlocked.Increment(ref _loadCount) - 1; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * 0.42f * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
+        Vector3 Spot(Vector4 place, Quaternion turn, float frame) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, at) * own, turn);
+        _loads[l] = new CrowdPass.Body
+        {
+            Place = new Vector4(Spot(on.Place, on.Turn, on.Pose.X), size), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * sit), OldPlace = new Vector4(Spot(on.OldPlace, on.OldTurn, on.OldPose.X), s.Own), OldTurn = Quaternion.Normalize(on.OldTurn * kind.TurnOf(on.OldPose.X, joint) * sit),
+            Look = (uint)(_kinds[_heap].FirstLook + Math.Min(s.Load.Item, _kinds[_heap].Looks.Length - 1)),
+        };
+    }
+
+    // ---- For the other parts ----------------------------------------------------------------------------------------------
+
+    /// <summary>Where breakable part <paramref name="part"/>'s joint is in the picture as last drawn (gore starts its flying piece there). False when the body or part is unknown.</summary>
+    public bool TryPart(int body, int part, out Vector3 at, out Quaternion turn, out float size)
+    {
+        at = default; turn = Quaternion.Identity; size = 1; var i = Find(body); if (i < 0) return false; ref var s = ref _slots[i]; if (!s.Drawn || s.Kind == ushort.MaxValue) return false;
+        var kind = _kinds[s.Kind]; if ((uint)part >= (uint)kind.PartJoint.Length || kind.PartJoint[part] < 0) return false;
+        return Joint(in s, kind, kind.PartJoint[part], out at, out turn, out size);
+    }
+
+    /// <summary>Where a named socket (docs/BODIES.md: "load", "mouth"...) is in the picture as last drawn.</summary>
+    public bool TrySocket(int body, string socket, out Vector3 at, out Quaternion turn)
+    {
+        at = default; turn = Quaternion.Identity; var i = Find(body); if (i < 0) return false; ref var s = ref _slots[i]; if (!s.Drawn || s.Kind == ushort.MaxValue) return false;
+        var kind = _kinds[s.Kind]; return kind.Source.Sockets.TryGetValue(socket, out var name) && Joint(in s, kind, Array.IndexOf(kind.Source.Model.Skeleton?.Names ?? [], name), out at, out turn, out _);
+    }
+
+    private static bool Joint(in Slot s, CrowdKind kind, int joint, out Vector3 at, out Quaternion turn, out float size)
+    {
+        at = default; turn = Quaternion.Identity; size = s.Size; if (joint < 0) return false;
+        at = s.WasAt + Vector3.Transform(kind.At(s.WasPose.X, joint, kind.JointAt[joint]) * s.Size, s.WasTurn); turn = Quaternion.Normalize(s.WasTurn * kind.TurnOf(s.WasPose.X, joint)); return true;
+    }
+
+    // ---- Bodies by Id -----------------------------------------------------------------------------------------------------
+
+    private int Home(int id) => (int)((uint)id * 2654435769u >> 7) & _tableMask;
+
+    private int Find(int id) { for (var h = Home(id); ; h = h + 1 & _tableMask) { var s = _table[h]; if (s < 0) return -1; if (_slots[s].Id == id) return s; } }
+
+    private void Enter(int slot) { var h = Home(_slots[slot].Id); while (_table[h] >= 0) h = h + 1 & _tableMask; _table[h] = slot; }
+
+    private int Add(int id)
+    {
+        int s;
+        if (_freeCount > 0) s = _free[--_freeCount];
+        else
+        {
+            s = _used++;
+            if (_used > _slots.Length)
+            {
+                Array.Resize(ref _slots, _slots.Length * 2); Array.Resize(ref _free, _slots.Length); _table = new int[_slots.Length * 4]; _tableMask = _table.Length - 1; Array.Fill(_table, -1); for (var i = 0; i < s; i++) if (_slots[i].Seen != 0) Enter(i);
+            }
+        }
+        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY }; Enter(s); return s;
+    }
+
+    private void Remove(int slot)
+    {
+        var h = Home(_slots[slot].Id); while (_table[h] != slot) h = h + 1 & _tableMask;
+        for (var next = h + 1 & _tableMask; _table[next] >= 0; next = next + 1 & _tableMask)
+        {
+            var home = Home(_slots[_table[next]].Id); if ((next - home & _tableMask) >= (next - h & _tableMask)) { _table[h] = _table[next]; h = next; }
+        }
+        _table[h] = -1; _slots[slot].Seen = 0; _free[_freeCount++] = slot;
+    }
+}
