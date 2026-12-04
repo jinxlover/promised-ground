@@ -37,12 +37,13 @@ def face(B, jaw, feel=.50, hd=1.0):
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Carry": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=3.8), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"),
         "Work": dict(clip="work"), "Lift": dict(clip="lift"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 def done(B, height, sockets):
-    finish.gore(B); acts = {k: v for k, v in ACTS.items() if k != "Lift" or B.name == "bug_porter"}; B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, acts, height, .55, sockets); return B
+    finish.gore(B); porter = B.name == "bug_porter"; acts = {k: v for k, v in ACTS.items() if k != "Lift" or porter}; acts["Dead"] = dict(clip="die", hold=True) if porter else acts["Dead"]      # it cannot lie on its back: the basket
+    B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, acts, height, .55, sockets); return B
 
 def clips(an, only):
     """The Hurrier's clips on shorter legs, and the trade's own work."""
     from anim import Pose, feelers, jaws, mouth, plates, key, TAU, A, ss
-    own = {"work", "lift"}; names = {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}; hurrier.clips(an, (only or names) & names or {"none"}, run=3.8, low=.82); S = np.sin; porter = an.B.name == "bug_porter"
+    own = {"work", "lift"}; names = {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}; porter = an.B.name == "bug_porter"; names -= {"die_b"} if porter else set(); hurrier.clips(an, (only or names) & names or {"none"}, run=3.8, low=.82); S = np.sin
     if not only or "work" in only:
         if not porter:                                            # sets both chisels to the face, leans in, and levers a piece off
             def f(t, u):

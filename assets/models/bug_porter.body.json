@@ -37,10 +37,7 @@
   },
   "Dead": {
    "clip": "die",
-   "hold": true,
-   "others": [
-    "die_b"
-   ]
+   "hold": true
   }
  },
  "parts": [
