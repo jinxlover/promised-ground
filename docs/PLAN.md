@@ -3,6 +3,14 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
+**Newest (4 December 2026, midday). These beat anything older in any file:**
+- **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
+- **Every design needs a practical reason why it was made that way, written in the game bible.** People, weapons, vehicles, buildings, bugs. No reason, no model.
+- **Everything Gravedigger is out:** the unit, the name, the drop coffins, the shovels and shovel emblem, the brown plate and brimmed miner's helmet (`STYLE_ANCHOR.png`). The elite troops are designed again from nothing. *The Burial Law, graves and what the bugs do with the dead stay.*
+- **Soldiers are heavy trench infantry:** thick layered chest, shoulder and shin plates, a sealed full-face helmet, a long armoured coat. Between Defilade and Warhammer, copying neither.
+- **Artillery is designed for both sides, bug artillery included, and must be as fun to use as Defilade's.**
+- **WinterLine's military tactics research is ported** for this game: `docs/TACTICS.md`.
+
 0. **Things should trend towards the look of** `art/concept/60_approved_wide.jpg`, which the user loved. A direction, not a rule or a limit.
 1. **Art: Defilade and Warhammer combined. Bugs: Tyranid and Helldivers' bugs combined,** heavily.
 2. **Tests:** none designed over 15 minutes; a hard cutoff; only for major changes, large batches, or changes likely to break everything.
