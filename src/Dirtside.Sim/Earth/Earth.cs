@@ -165,6 +165,7 @@ public sealed class Earth
             case GroundShape.Mound: Mound(h.X, h.Z, h.Size, h.From.Y > 0 ? h.From.Y : h.Size * 0.5f); break;
             case GroundShape.Scorch: Scorch(h.X, h.Z, h.Size); break;
             case GroundShape.Rut: Rut(h.X, h.Z, h.X + h.From.X, h.Z + h.From.Z, h.Size); break;
+            case GroundShape.Wear: Wear(h.X, h.Z, h.Size, h.From.Y); break;
         }
     }
 

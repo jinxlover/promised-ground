@@ -23,6 +23,8 @@ public sealed class World(ulong seed, double halfSize, Func<double, double, floa
     public float Ground(double x, double z) => _ground(x, z);
     /// <summary>Each system's own stream of chance, so that one more throw in one never changes another.</summary>
     public Dice DiceFor(string system) { var h = Seed; foreach (var c in system) h = Dice.Mix(h ^ c); return new Dice(h); }
+    /// <summary>Told wherever something is built or worn, so the land can drop the trees there.</summary>
+    public Action<double, double, float>? Clears { get; set; }
     public void Begin() { Tick++; _happenings.Clear(); }
     public void Say(in Happening h) => _happenings.Add(h);
     public void Say(HappeningKind kind, double x, double z, int body = -1, int other = -1, int what = 0, float size = 1) =>

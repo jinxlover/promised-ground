@@ -176,7 +176,7 @@ public sealed partial class BattleSim
             {
                 float ox = h.HomeX, oz = h.HomeZ, bs = 1e9f; var best = -1; for (var cz = 4; cz < c0 - 4; cz++) for (var cx = 4; cx < c0 - 4; cx++)
                 {
-                    var c = cz * c0 + cx; var m = _g.CellMiddle(c); if (MathF.Abs(m.X) > edge || MathF.Abs(m.Y) > edge || FrontOf(m.Y) - m.X < 150 || _g.Rough[c] > 60) continue; float seen = 0; for (var z = -2; z <= 2; z++) for (var x = -2; x <= 2; x++) seen += MathF.Min(4, BitOperations.PopCount(_g.SeenBy[c + z * c0 + x]));
+                    var c = cz * c0 + cx; var m = _g.CellMiddle(c); if (MathF.Abs(m.X) > edge || MathF.Abs(m.Y) > edge || FrontOf(m.Y) - m.X < 172 || _g.Rough[c] > 60) continue; float seen = 0; for (var z = -2; z <= 2; z++) for (var x = -2; x <= 2; x++) seen += MathF.Min(4, BitOperations.PopCount(_g.SeenBy[c + z * c0 + x]));
                     var score = seen * 12 + MathF.Abs(m.X - ox) * 0.8f + MathF.Abs(m.Y - oz) + (Dice.Mix(Seed ^ (ulong)c * 77) & 63) * 0.7f; foreach (var o in dug) { float dx = o.X - m.X, dz = o.Z - m.Y, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 34) score += 400 + (34 - d) * 10; } if (score < bs) { bs = score; best = c; }
                 }
                 if (best >= 0) { var p = _g.CellMiddle(best); var yaw = MathF.PI / 2 + _dice.Range(-0.5f, 0.5f); at = dug.Count; dug.Add(new Burrow { X = p.X, Z = p.Y, Yaw = yaw, MouthX = p.X + MathF.Sin(yaw) * 5.2f, MouthZ = p.Y + MathF.Cos(yaw) * 5.2f }); }

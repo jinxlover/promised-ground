@@ -1,12 +1,13 @@
 namespace Dirtside.Sim.Factory;
 
-/// <summary>The making side of the game on its own: one human colony and one household on a flat seeded site, each run by its computer player.</summary>
+/// <summary>The making side of the game on its own: one human colony and one household on a seeded site, each run by its computer player.</summary>
 public sealed class FactorySim : ISim
 {
     public readonly World World; public readonly Catalog Catalog; public readonly Map Map; public readonly FactoryRules Rules;
-    public FactorySim(ulong seed, Func<double, double, float>? ground = null, bool humans = true, bool bugs = true, string? data = null)
+    public FactorySim(ulong seed, Func<double, double, float>? ground = null, bool humans = true, bool bugs = true, string? data = null, Land? land = null)
     {
-        Catalog = new Catalog(data); World = new World(seed, Site.Tiles * Map.Tile / 2.0, ground); Map = Site.Make(World, Catalog); Rules = new FactoryRules(World, Catalog, Map, humans, bugs);
+        // The land gets the site's brook and woods and loses its trees where somebody builds, so the rules and the picture have the same ones.
+        land ??= new Land(seed); Catalog = new Catalog(data); World = new World(seed, Site.Tiles * Map.Tile / 2.0, ground ?? land.Height) { Clears = land.Clear }; Map = Site.Make(World, Catalog, land); Rules = new FactoryRules(World, Catalog, Map, humans, bugs);
     }
     public void Step() { World.Begin(); Rules.Step(); }
     public long Tick => World.Tick;
@@ -62,7 +63,7 @@ internal sealed class Nature
     {
         for (var k = 0; k < 4 && _all.Count > 0; k++)
         {
-            _at = (_at + 1) % _all.Count; var (id, t, start) = _all[_at]; var top = _map.Top[t] != 0; if (_map.OreLeft[t] == 0 || top) { _world.Places.Remove(id); _all[_at] = _all[^1]; _all.RemoveAt(_all.Count - 1); continue; }
+            _at = (_at + 1) % _all.Count; var (id, t, start) = _all[_at]; var top = _map.Top[t] != 0; if (_map.OreLeft[t] == 0 || top) { _world.Clears?.Invoke(_map.Wx(t % _map.N + 0.5), _map.Wx(t / _map.N + 0.5), 1); _world.Places.Remove(id); _all[_at] = _all[^1]; _all.RemoveAt(_all.Count - 1); continue; }
             _world.Places.Of(id).Full = _map.OreLeft[t] / (float)Math.Max(1, start);
         }
     }

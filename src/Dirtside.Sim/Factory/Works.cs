@@ -66,7 +66,7 @@ public sealed partial class Works
             Building = Cat.Buildings.IndexOf(b), X = (short)x, Z = (short)z, W = (byte)w, H = (byte)h, Dir = (byte)dir, Param = param, Group = group, Slot = -1, Partner = -1,
             Place = World.Places.Add((ushort)b.Kind, Side.Humans, Map.Wx(x + w * 0.5), Map.Wx(z + h * 0.5), YawOf(dir), 0),
         });
-        _why.Add(why);
+        _why.Add(why); if (b.Does != Does.Pipe) World.Clears?.Invoke(Map.Wx(x + w * 0.5), Map.Wx(z + h * 0.5), Math.Max(w, h) * Map.Tile * 0.5f + 1);
         for (var j = z; j < z + h; j++) for (var i = x; i < x + w; i++) { var t = Map.At(i, j); if (b.Does == Does.Pipe) Map.PipeAt[t] = id + 1; else if (Map.Top[t] == 0) Map.Top[t] = id + 1; }
         return id;
     }
