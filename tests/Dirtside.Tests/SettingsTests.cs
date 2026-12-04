@@ -60,7 +60,7 @@ public sealed class SettingsTests : IDisposable
 
         // Again with these: same seed, the new battle has them all, and the panel remembers.
         Frame("Start again with these"); Assert.NotNull(_wanted); Assert.Equal(5ul, _wanted!.Seed); p.Dispose(); var c2 = Context(_wanted); var d2 = ((IChanging)c2.Battle).Data; Assert.Equal(60, d2.Rifle.Damage); Assert.Equal(8, d2.Squads.Size);
-        var p2 = new SettingsPart(c2); Assert.Equal(0, p2.Waiting); Assert.Equal(60, ((IChanging)c2.Battle).Data.Rifle.Damage); Assert.Equal(8, ((IChanging)c2.Battle).Data.Squads.Size); Assert.NotNull(SettingsState.LastBattleFiles());
+        var p2 = new SettingsPart(c2); Assert.Equal(0, p2.Waiting); Assert.Equal(60, ((IChanging)c2.Battle).Data.Rifle.Damage); Assert.Equal(8, ((IChanging)c2.Battle).Data.Squads.Size); var last = SettingsState.LastUsed(new PlaySetup(9)); Assert.Equal((9ul, _wanted.Bugs, _wanted.Men), (last.Seed, last.Bugs, last.Men)); Assert.Equal(60, BattleData.Load(last.Data!).Rifle.Damage);
     }
 
     [Fact]

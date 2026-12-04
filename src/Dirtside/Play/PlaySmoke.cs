@@ -7,7 +7,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>Plays the window by script: hidden, without a speaker, without touching the real mouse. Each step does something or checks something, then waits some frames.</summary>
-public sealed class PlaySmoke(string folder)
+public sealed partial class PlaySmoke(string folder)
 {
     /// <summary>What the window is said to measure, when the script pretends it was minimised.</summary>
     public int2? Size { get; private set; }
@@ -63,6 +63,8 @@ public sealed class PlaySmoke(string folder)
         Press("Space"); Do(20, () => t = C.Time); Do(1, () => Check(C.Speed == 0 && C.Time == t, "Space didn't pause")); Press("Space"); Press("Equal"); Do(60, () => t = C.Time); Do(1, () => Check(C.Speed == 2 && C.Time - t is > 1 and < 2.1, $"at speed 2 a second of frames gave {C.Time - t:F2} s of battle"));
         Press("Minus"); Press("Minus"); Press("Minus"); Do(1, () => Check(C.Speed == 0.25f, $"three steps slower than 2x is {C.Speed}")); Click("4x"); Do(300, () => Check(C.Speed == 4, "the button 4x did nothing")); Click("1x"); Press("Home"); Picture("playing.png", 90);
         Do(1, () => { var s = _app.Sound!; Check(s.Heard > 50, $"only {s.Heard} sounds were made"); Check(s.Audio.Failure is null, $"sound failed: {s.Audio.Failure}"); }); Mouse(() => Part(0.5f, 0.5f)); Do(90, () => _app.Hands.Wheel(9)); Picture("near.png");
+
+        Balance();
 
         // Esc waits. Other graphics in the middle of a battle.
         Press("Escape"); Do(20, () => { Check(_app.Menu.Open, "Esc didn't open the menu"); t = C.Time; }); Do(1, () => Check(C.Time == t, "the battle went on under the menu")); Click("Graphics"); Click("Low"); Click("Use these"); Do(30, () => { });

@@ -235,8 +235,8 @@
       "bugs.reportReach":   { "name": "Scouts tell their news within (m)", "means": "Of the middle of their nest.", "range": [5, 100], "more": true } } },
 
     { "tab": "Battle size", "group": "How many", "at": "battle", "numbers": {
-      "bugs": { "name": "How many bugs", "means": "Many more than 5,000 may be slow on this PC.", "range": [50, 10000], "step": 50, "acts": "new" },
-      "men":  { "name": "How many soldiers", "means": "Gun crews included. More men hold a longer line.", "range": [20, 800], "step": 10, "acts": "new" } } },
+      "bugs": { "name": "How many bugs", "means": "Many more than 5,000 may be slow on this PC.", "range": [50, 10000], "step": 1, "acts": "new" },
+      "men":  { "name": "How many soldiers", "means": "Gun crews included. More men hold a longer line.", "range": [20, 800], "step": 1, "acts": "new" } } },
     { "tab": "Battle size", "group": "What a nest is made of", "at": "tactics.household", "numbers": {
       "size":       { "name": "Bugs in a nest", "means": "More: fewer, bigger nests.", "range": [30, 300], "acts": "new" },
       "shovellers": { "name": "Shield bugs", "means": "All who are nothing else are Blade bugs.", "unit": "%", "range": [0, 0.4], "acts": "new" },
