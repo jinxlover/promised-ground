@@ -111,7 +111,7 @@ public sealed class Steward
         }
         foreach (var name in Plans.ColumnNames)
         {
-            if (!Plans.Started(name)) continue; var slots = Plans.SlotNames(name); var built = Plans.SlotsBuilt(name); if (built >= slots.Length) { if (name == "smelter" && Busy("Iron~") && Urgent(() => Grow("second smelter", "the first is full"))) return; continue; }
+            if (!Plans.Started(name)) continue; var slots = Plans.SlotNames(name); var built = Plans.SlotsBuilt(name); if (built >= slots.Length) { var more = "second " + name; if (Plans.ColumnNames.Contains(more) && Busy(slots[0]) && Urgent(() => Grow(more, $"the {name} is full"))) return; continue; }
             for (var k = built; k < Math.Min(slots.Length, built + 2); k++)   // two machines that hand to each other come together
             {
                 var next = slots[k].TrimEnd('!'); if (!_c.HasRecipe(next) || !_w.Allowed[_c.Recipe(next).Index] || !Busy(next)) continue; var to = k + 1; if (Urgent(() => Grow(name, $"{next} is never idle", to))) return;

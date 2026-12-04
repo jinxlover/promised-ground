@@ -18,9 +18,9 @@ public sealed partial class Household
             At.Seam => Cut(ref b, ref v), At.Hearth => Stand(ref b, "hearth", Task.Melt), At.Garden => Stand(ref b, "garden", Task.Tend), At.Nursery => Nurse(ref b, ref v), At.Turning => Fetch(ref b, ref v) || Stand(ref b, "turning_place", Task.Open), At.Build => Mason(ref b, ref v, t), At.Drum => Call(ref b, ref v),
             At.Guard => Guard(ref b, ref v), At.Pour => Haul(ref b, ref v, t, true), _ => Haul(ref b, ref v, t, false),
         };
-        if (work) return;
+        if (work) { b.Idle = 0; return; }
         // Nobody stands about while somebody else could use a back: every trade with a free one carries.
-        if (t.Works != At.Haul && t.Works != At.Pour && t.Carry > 0 && Haul(ref b, ref v, t, false)) return; Rest(ref b, ref v, t);
+        if (t.Works != At.Haul && t.Works != At.Pour && t.Carry > 0 && Haul(ref b, ref v, t, false)) { b.Idle = 0; return; } Rest(ref b, ref v, t);
     }
 
     private void LetGo(ref Bug b)
@@ -44,7 +44,8 @@ public sealed partial class Household
     }
     private void Rest(ref Bug b, ref BodyView v, Trade t)
     {
-        b.Task = Task.Rest; if (b.Tired > 1000) { b.Tired = 0; var m = t.Fights ? Pick("muster", b.Body) : -1; if (m < 0) m = Pick("larder", b.Body); if (m >= 0) { b.Tired = -_d.Range(60, 130); GoTo(ref b, m, t.Fights, t.Fights ? b.Body % Chambers[m].Kind.Posts : -1); return; } }
+        b.Task = Task.Rest; if (b.Tired > 1000) { b.Tired = 0; var m = t.Fights ? Pick("muster", b.Body) : -1; if (m < 0) m = Pick("larder", b.Body); if (m >= 0) { b.Tired = -_d.Range(60, 130); if (Chambers[m].Is("larder")) LieDown(ref b, m); else GoTo(ref b, m, true, b.Body % Chambers[m].Kind.Posts); return; } }
+        b.Idle++; if (b.Idle == 3 && (t.Fights ? Pick("muster", b.Body) : Pick("larder", b.Body)) is var lie && lie >= 0) { if (Chambers[lie].Is("larder")) LieDown(ref b, lie); else GoTo(ref b, lie, true, b.Body % Chambers[lie].Kind.Posts); return; }
         Do(ref v, Act.Idle); b.Timer = b.Tired < 0 ? -b.Tired : _d.Range(4, 9); if (b.Tired < 0) b.Tired = 0;
     }
     private int Pick(string name, int by) { var n = 0; foreach (var c in Chambers) if (c.Live && c.Is(name)) n++; if (n == 0) return -1; var k = by % n; foreach (var c in Chambers) if (c.Live && c.Is(name) && k-- == 0) return c.Index; return -1; }

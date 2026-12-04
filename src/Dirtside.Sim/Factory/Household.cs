@@ -88,6 +88,7 @@ public sealed partial class Household
     {
         c.Live = true; c.Total = 0; foreach (var (item, _) in c.Kind.Cost) c.Want[item] = 0; foreach (var (item, n) in c.Kind.Keeps) c.Want[item] = n; ref var p = ref World.Places.Of(c.Place); p.Built = 1; p.Version++; World.Say(HappeningKind.Built, c.X, c.Z, -1, c.Place, c.Kind.Kind, c.R); if (c.Kind.Name != "spring") Say($"{c.Kind.Name} finished: {c.Why}");
         switch (c.Kind.Name) { case "hearth": foreach (var m in _melts) foreach (var (item, _) in m) c.Want[item] = 36; break; case "turning_place": c.Want[_earth] = 60; break; case "garden": c.Want[_water] = 24; break; case "nursery": c.Want[_shell] = 14; c.Want[_salt] = 14; c.Want[_sap] = 26; break; }
+        if (Chambers.Find(l => l.Live && l.Is("larder") && l != c) is { } home) { var r = Way(home.Index, c.Index); for (var i = 0; i < r.X.Length; i++) { var k = C(r.Z[i]) * _n + C(r.X[i]); if (_wear[k] == 0) _worn.Add(k); _pave[k] = Math.Max(_pave[k], 13); _wear[k] = Math.Max(_wear[k], 16); } }   // those who raised it have trodden a path
         if (c.Is("seam") && c.Patch is { } q) World.Say(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, q.X, q.Z, 0, default, c.R));
     }
     private int C(double w) => Math.Clamp((int)((w + Map.HalfSize) / Cell), 0, _n - 1);
@@ -139,6 +140,11 @@ public sealed partial class Household
         if (here == chamber) { (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0); b.Leg = Leg.In; b.Road = null; return; }
         var r = Way(here, chamber); b.Road = r; b.Back = r.A != here; b.Along = 0; var end = b.Back ? 0 : r.X.Length - 1; from = MathF.Atan2(r.Z[end] - (float)c.Z, r.X[end] - (float)c.X); (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0);
         b.Side = (0.8f + b.Body % 4 * 0.45f) * (0.7f + r.Strength) + Cat.Kinds[Trades[b.Trade].Kind].Radius * 0.4f; b.Leg = Leg.Out;
+    }
+    /// <summary>Those with nothing to do lie in rings round the larder, out of everybody's way.</summary>
+    private void LieDown(ref Bug b, int larder)
+    {
+        GoTo(ref b, larder, false); var c = Chambers[larder]; float a = b.Body * 2.399963f, r = c.R + 4.5f + b.Body % 5 * 1.7f; b.Tx = (float)c.X + MathF.Cos(a) * r; b.Tz = (float)c.Z + MathF.Sin(a) * r;
     }
     /// <summary>One step of the way. True when there.</summary>
     private bool Walk(ref Bug b, ref BodyView v, Trade t)

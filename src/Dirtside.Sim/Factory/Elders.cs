@@ -43,7 +43,7 @@ public sealed class Elders
         var size = total + 14; Trade? best = null; var most = 0f;
         foreach (var t in _h.Trades)
         {
-            var share = Share(t, FightersWanted); if (share <= 0) continue; if (!CanMake(t)) continue; var lazy = _h.Idleness(t.Index); var target = share * size * (t.Fights ? 1 : Math.Clamp(1.35f - lazy * 1.6f, 0.45f, 1.35f)); if (t.Name == "Crucible") target = Math.Max(target, _h.All("hearth").Count(c => c.Live) * 3); if (t.Name == "Beadle") target = Math.Max(target, 1);
+            var share = Share(t, FightersWanted); if (share <= 0) continue; if (!CanMake(t)) continue; var lazy = _h.Idleness(t.Index); var target = share * size * (t.Fights ? 1 : Math.Clamp(1.35f - lazy * 1.6f, 0.35f, 1.35f)); if (t.Name == "Crucible") target = Math.Max(target, _h.All("hearth").Count(c => c.Live) * 3); if (t.Name == "Beadle") target = Math.Max(target, 1);
             var lack = (target - have[t.Index]) / Math.Max(1, target); if (lack > most && target >= have[t.Index] + 0.5f) { most = lack; best = t; }
         }
         if (best is null) return; halls.MinBy(c => c.Orders.Count)!.Orders.Add(best.Index); Wants = $"wants a {best.Name}";
@@ -66,7 +66,7 @@ public sealed class Elders
         if (!HasSeam("Iron ore") && Seam("Iron ore", false)) return; if (!HasSeam("Coal") && Seam("Coal", false)) return; if (N("hearth") == 0 && Do("hearth", "ore lies by the seam and nobody melts it")) return; if (N("cistern") == 0 && Do("cistern", "the gardens are far from water")) return;
         if (N("drum") == 0 && Do("drum", "more than one can talk over")) return; if (N("muster") == 0 && _h.Fighters > 6 && Do("muster", "the fighters have nowhere to lie")) return; if (N("gate") == 0 && day >= 2 && Do("gate", "the side the humans are on")) return; if (!HasSeam("Copper ore") && day >= 2 && Seam("Copper ore", false)) return;
         var halls = _h.All("moulting_hall").ToList(); if (halls.Count < 4 && halls.TrueForAll(c => c.Live && c.Cocoons.Count >= 18) && Do("moulting_hall", "every rank in the first is full")) return; var nur = _h.All("nursery").ToList(); if (nur.Count < 4 && nur.TrueForAll(c => c.Live && c.Broods.Count >= c.Kind.Broods - 2) && Do("nursery", "no room for another brood")) return;
-        if (N("larder") < 1 + living / 170 && Do("larder", "the walk for food has grown long")) return; if (N("turning_place") < 1 + living / 220 && Do("turning_place", "barrow earth waits to be opened")) return; if (N("hearth") < 1 + living / 260 && Do("hearth", "one Hearth can't melt it all")) return;
+        if (N("larder") < 1 + living / 170 && Do("larder", "the walk for food has grown long")) return; int earth = _c.Item("Barrow earth"), ore = _c.Item("Iron ore"); if (N("turning_place") < 4 && _h.All("turning_place").All(c => c.Live && c.Has[earth] >= 48 && c.Standing >= 3) && Do("turning_place", "barrow earth waits to be opened")) return; if (N("hearth") < 4 && _h.All("hearth").All(c => c.Live && c.Has[ore] >= 24 && c.Standing >= 3) && Do("hearth", "one Hearth can't melt it all")) return;
         if (N("muster") < 1 + _h.Fighters / 60 && Do("muster", "the first field is full of fighters")) return; if (N("gate") < 2 && day >= 6 && Do("gate", "a second way in, watched")) return; if (N("cistern") < gardens / 7 && Do("cistern", "water for the outer gardens")) return;
     }
     private bool Do(string kind, string why) { if (!Place(kind, why, false)) return false; _h.Accord -= 0.22f; _h.Log.Add($"day {_h.Day} agreed: {kind}, because {why}"); return true; }

@@ -7,7 +7,7 @@
  "age_days": 45, "moult_speed": 2.0,
  "trades": [
   {"name": "Biter", "body": "bug_biter", "look": "iron", "made_of": {"Shell": 2, "Iron slab": 4}, "sap": 2, "days": 1, "speed": 1.6, "carry": 2, "food": 0.5, "radius": 0.8, "height": 1.2, "works_at": "seam", "every": 10, "share": 0.17},
-  {"name": "Porter", "body": "bug_porter", "look": "plain", "made_of": {"Shell": 3}, "sap": 2, "days": 1, "speed": 2.2, "carry": 8, "food": 0.5, "radius": 0.8, "height": 1.3, "works_at": "haul", "share": 0.27},
+  {"name": "Porter", "body": "bug_porter", "look": "plain", "made_of": {"Shell": 3}, "sap": 2, "days": 1, "speed": 2.2, "carry": 8, "food": 0.5, "radius": 0.8, "height": 1.3, "works_at": "haul", "share": 0.22},
   {"name": "Crucible", "body": "bug_crucible", "look": "coal", "made_of": {"Shell": 12, "Coal": 16, "Stone": 6}, "sap": 8, "days": 3, "speed": 0.8, "carry": 0, "food": 2, "radius": 2.6, "height": 3.6, "works_at": "hearth", "every": 36, "share": 0.02},
   {"name": "Cask", "body": "bug_cask", "look": "crude", "made_of": {"Shell": 6}, "sap": 6, "days": 2, "speed": 1.5, "carry": 24, "food": 1, "radius": 1.3, "height": 1.8, "works_at": "pour", "share": 0.05},
   {"name": "Mason", "body": "bug_mason", "look": "stone", "made_of": {"Shell": 2, "Stone": 6}, "sap": 3, "days": 1, "speed": 1.6, "carry": 6, "food": 0.6, "radius": 0.9, "height": 1.4, "works_at": "build", "share": 0.07},

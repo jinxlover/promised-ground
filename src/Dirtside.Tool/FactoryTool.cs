@@ -90,7 +90,7 @@ public static class FactoryTool
             for (var x = 5; x + 3 < n - 9 && w.Machines.Length < machines; x += 3) { P(furnace, x, z + 8, 0, iron); P(arm, x + 1, z + 11, 3, -1); P(arm, x + 1, z + 7, 3, -1); }
         }
         var g = new Stopwatch(); world.Begin(); w.Step();
-        for (var r = 0; r < 4000 && riders < 200000; r++) { var any = 0; for (var t = 0; t < w.BeltTiles && riders < 200000; t++) if (w.Load(t, r & 1, r % 8 < 6 ? ore : coal)) { riders++; any++; } if (any == 0 && r > 100) break; world.Begin(); w.Step(); }
+        for (var r = 0; r < 4000 && (r % 10 != 0 || w.BeltItems < 206000); r++) { var any = 0; for (var t = 0; t < w.BeltTiles; t++) if (w.Load(t, r & 1, r % 8 < 6 ? ore : coal)) { riders++; any++; } if (any == 0 && r > 100) break; world.Begin(); w.Step(); }
         foreach (ref var m in w.Machines) { m.In[0] = 8; m.Fuel = 3; m.FuelItem = coal; w.Ledger.Brought[ore] += 8; w.Ledger.Brought[coal] += 3; }
         for (var i = 0; i < 200; i++) { world.Begin(); w.Step(); }
         g.Restart(); var worst = 0.0; var before = GC.GetAllocatedBytesForCurrentThread(); const int ticks = 2000; for (var i = 0; i < ticks; i++) { var t = Stopwatch.GetTimestamp(); world.Begin(); w.Step(); worst = Math.Max(worst, Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
