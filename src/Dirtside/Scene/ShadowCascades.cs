@@ -34,6 +34,8 @@ public static class ShadowCascades
     public const float SplitLambda = 0.6f;
     /// <summary>Radii are rounded up to this step so float noise in the camera never changes the texel size.</summary>
     public const float RadiusStep = 0.125f;
+    /// <summary>Share of its radius a cascade may lag behind the camera on the open planet.</summary>
+    public const float Margin = 0.09f;
     /// <summary>lighting.glsl uses a cascade only where max(|x|, |y|) is below this (CASCADE_USABLE_EDGE).</summary>
     public const float UsableEdge = 0.96f;
 
@@ -93,16 +95,20 @@ public static class ShadowCascades
             // Grow so the slice sits inside the part the shader uses (UsableEdge), with room for its normal offset.
             radius /= UsableEdge - 4f * 2f / resolution;
             radius = MathF.Ceiling(radius / RadiusStep) * RadiusStep;
+            // On the open planet a cascade is a little larger than it must be and moves in strides: while the camera drifts inside that margin,
+            // its map of everything still is kept (ShadowPass), which is most of what shadows cost.
+            var stride = seen is null ? 1 : Math.Max(1, (int)(Margin * resolution)); if (seen is not null) radius = MathF.Pow(1.07f, MathF.Ceiling(MathF.Log(radius * (1 + Margin) + 1.5f) / MathF.Log(1.07f)));
 
             var centre = Vector3.Transform(eye + forward * z, lightView);
             var texel = 2f * radius / resolution;
             // Whole texels in the sun's frame: moving the camera shifts the map by whole texels only.
-            var cx = MathF.Round(centre.X / texel) * texel;
-            var cy = MathF.Round(centre.Y / texel) * texel;
+            var cx = MathF.Round(centre.X / (texel * stride)) * (texel * stride);
+            var cy = MathF.Round(centre.Y / (texel * stride)) * (texel * stride);
+            if (stride > 1) centre.Z = MathF.Round(centre.Z / (radius * 0.2f)) * (radius * 0.2f);
 
-            var zFar = centre.Z - radius;
+            var zFar = centre.Z - radius * (stride > 1 ? 1.1f : 1f);
             // Hills throw longer shadows than trees.
-            var zNear = centre.Z + radius + (seen is null ? CasterReach : radius > 100f ? 700f : 300f);
+            var zNear = centre.Z + radius * (stride > 1 ? 1.1f : 1f) + (seen is null ? CasterReach : radius > 100f ? 700f : 300f);
             var range = zNear - zFar;
             var ortho = new Matrix4x4(
                 1f / radius, 0f, 0f, 0f,

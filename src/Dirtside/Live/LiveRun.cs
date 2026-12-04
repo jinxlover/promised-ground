@@ -18,7 +18,7 @@ namespace Dirtside.Live;
 public static class LiveRun
 {
     public const string Usage =
-        "usage: Dirtside --live battle|standin|factory|range|yard --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
+        "usage: Dirtside --live battle|gate|standin|factory|range|yard --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "                [--also \"name=X,Z,WIDTH,YAW,PITCH;...\"]   more stills of the same moment, beside the first\n" +
@@ -37,6 +37,7 @@ public static class LiveRun
             "battle" => new Dirtside.Sim.Battle.BattleSim(new Dirtside.Sim.Battle.BattleSetup(o.Seed, o.Bugs, o.Men, Dirtside.Sim.Battle.BattleField.Country(earth, o.Seed, o.Men)) { Gathered = true }),
             "factory" => new Dirtside.Sim.Factory.FactorySim(o.Seed, earth.Height),
             "yard" => new Crowd.CrowdYard(earth.Height), // every kind of body on parade
+            "gate" => new GateScene(o.Seed, o.Bugs, o.Men, earth.Height), // the graphics gate, the same every time
             "range" => new Effects.FxRange(o.Seed, earth.Height),
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
@@ -74,6 +75,8 @@ public static class LiveRun
         return made.OrderBy(p => p.Order).ToList();
     }
 
+    private static readonly Dictionary<string, double> _before = []; private static int _deaths;
+
     private static void Play(Options o, LiveContext c, List<ILivePart> parts, Earth earth, GroundDressing dressing)
     {
         const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var tickMs = parts.ToDictionary(p => p.Name, _ => 0.0); var ticks = 0; var renderMs = 0.0; var waitMs = 0.0; var watch = new Stopwatch();
@@ -90,7 +93,7 @@ public static class LiveRun
             var need = Need(t); watch.Restart(); ahead?.GetAwaiter().GetResult(); waitMs += watch.Elapsed.TotalMilliseconds;
             while (told < need)
             {
-                if (c.Sim.Tick == told) Step(); ahead = null; told++; if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (told - 1) * tick;
+                if (c.Sim.Tick == told) Step(); ahead = null; told++; foreach (ref readonly var h in c.Sim.Happenings) if (h.Kind == HappeningKind.Death) _deaths++; if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (told - 1) * tick;
                 foreach (var p in parts) { watch.Restart(); p.OnTick(c); tickMs[p.Name] += watch.Elapsed.TotalMilliseconds; } ticks++;
             }
             c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
@@ -105,6 +108,7 @@ public static class LiveRun
             next = -1;
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
+            c.Renderer.Ground!.Tiles.Budget = index > 20 && t != previous ? 10 : int.MaxValue;
             var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f }; if (blend is { } b) post = post with { TaaBlend = b };
             dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); next = then; watch.Restart(); c.Renderer.Render(c.Camera, (float)t, index, post); renderMs += watch.Elapsed.TotalMilliseconds; next = -1;
         }
@@ -114,15 +118,19 @@ public static class LiveRun
         {
             for (var i = 0; i < 30; i++) Draw(o.From + i / 60.0, o.From + Math.Max(0, i - 1) / 60.0, i, null);
             foreach (var k in partMs.Keys.ToList()) partMs[k] = tickMs[k] = 0; ticks = 0; renderMs = waitMs = 0; c.Renderer.Writing.Clear(); var (record0, card0) = (c.Gpu.RecordMs, c.Gpu.WaitMs);
-            simMs.Clear(); digMs.Clear(); dressing.WorstMs = 0; var bin = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration().TotalMilliseconds, GC.GetTotalAllocatedBytes()); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
+            simMs.Clear(); digMs.Clear(); dressing.WorstMs = 0; var bin = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration().TotalMilliseconds, GC.GetTotalAllocatedBytes()); var wall = new double[o.Frames]; var what = new (string Name, double Ms)[o.Frames][]; var inView = 0.0; var least = int.MaxValue; var volumes = 0.0; var died = 0; _deaths = 0; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
             for (var f = 0; f < o.Frames; f++)
             {
                 if (o.Drift != new Vector4(0, 0, 1, 0)) Move(f / (float)o.Frames);
-                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null, o.From + (31 + f) / 60.0); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
+                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null, o.From + (31 + f) / 60.0); wall[f] = all.Elapsed.TotalMilliseconds; died = _deaths; var now = Crowd.CrowdPart.Current?.InView ?? 0; inView += now / (double)o.Frames; least = Math.Min(least, now); volumes += (Effects.EffectsPart.Current?.VolumesNow ?? 0) / (double)o.Frames; what[f] = Split(); ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
                 foreach (var (n, ms) in c.Renderer.LastTimings) { gpu[f] += ms; passes[n] = passes.GetValueOrDefault(n) + ms / o.Frames; }
             }
+            // Where a frame's time went, by part, to name what made the worst ones.
+            (string, double)[] Split() { var card = c.Renderer.LastTimings.Sum(p => p.Ms); var r = new (string, double)[partMs.Count * 2 + 5]; var n = 0; foreach (var (k, v) in partMs) { r[n++] = (k, v - _before.GetValueOrDefault(k)); _before[k] = v; } foreach (var (k, v) in tickMs) { r[n++] = (k + "'s tick", v - _before.GetValueOrDefault("t" + k)); _before["t" + k] = v; } r[n++] = ("waiting for the rules", waitMs - _before.GetValueOrDefault("w")); _before["w"] = waitMs; r[n++] = ("land", c.Renderer.Ground!.Spent.X); r[n++] = ("trenches and grass", c.Renderer.Ground.Spent.Y + c.Renderer.Ground.Spent.Z); var rec = c.Gpu.RecordMs; r[n++] = ("writing commands", rec - _before.GetValueOrDefault("r")); _before["r"] = rec; r[n] = ("the card", card); return r; }
             static double Worst(double[] v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Length / 100)).Average();
             Say($"{c.Sim.Bodies.Length} bodies, {o.W}x{o.H} {o.Quality}: frame {wall.Average():F2} ms = {1000 / wall.Average():F0} fps, worst 1% {Worst(wall):F2} ms; graphics card {gpu.Average():F2} ms, worst 1% {Worst(gpu):F2}");
+            Say($"  in the picture: {inView:F0} bodies on average, {least} at least; {volumes:F1} marched clouds alive; {died / (o.Frames / 60.0):F0} deaths a second; SSAO {passes.GetValueOrDefault("ssao"):F2} ms (a free card: 0.83 to 0.94; more means something else is using it)");
+            var usual = what[0].Select((w, i) => what.Select(x => x[i].Ms).OrderBy(x => x).ElementAt(o.Frames / 2)).ToArray(); Say($"  worst frames: {string.Join("; ", Enumerable.Range(0, o.Frames).OrderByDescending(f => wall[f]).Take(6).Select(f => { var i = Enumerable.Range(0, usual.Length).MaxBy(k => what[f][k].Ms - usual[k]); return FormattableString.Invariant($"{wall[f]:F1} ms ({what[f][i].Name} {what[f][i].Ms:F1}, usually {usual[i]:F1})"); }))}");
             Say($"  card: {string.Join(", ", passes.Select(p => $"{p.Key} {p.Value:F2}"))}");
             Say($"  garbage: {GC.CollectionCount(0) - bin.Item1}/{GC.CollectionCount(1) - bin.Item2}/{GC.CollectionCount(2) - bin.Item3} collections, {GC.GetTotalPauseDuration().TotalMilliseconds - bin.Item4:F1} ms paused, {(GC.GetTotalAllocatedBytes() - bin.Item5) / 1024.0 / o.Frames:F0} KB a frame");
             Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick, digging {(digMs.Count > 0 ? digMs.Average() : 0):F2} (worst {(digMs.Count > 0 ? digMs.Max() : 0):F2}); land {ground.X:F2} (worst {groundWorst.X:F2}), trenches {ground.Y:F2} ({groundWorst.Y:F2}), grass {ground.Z:F2} ({groundWorst.Z:F2}), timber {dressing.WorstMs:F2} at worst; {c.Renderer.Ground!.Tiles.Nodes.Count} squares, {c.Renderer.Ground.LastTufts} tufts, {c.Renderer.Ground.LastStones} stones, {c.Renderer.Ground.LastTriangles / 1e6:F1} M triangles; {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");

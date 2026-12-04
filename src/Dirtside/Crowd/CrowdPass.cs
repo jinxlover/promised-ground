@@ -75,7 +75,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
     {
-        _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.25f, _ => 0.4f };
+        _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
         _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _levels = new Level[kinds.Length][];
         try

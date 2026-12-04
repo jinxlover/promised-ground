@@ -39,7 +39,7 @@ public sealed unsafe class CrowdPart : ILivePart
     private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private readonly (double X, double Z, float R)[] _stirred = new (double, double, float)[256]; private int _stirredCount;
     /// <summary>The gore part is running: it throws the whole of a torn body about, so the crowd takes that body away at once. Without it a shredded trunk stays.</summary>
     private bool _gore;
-    private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
+    private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private readonly List<(float Z, int Slot)> _men = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
 
@@ -60,6 +60,9 @@ public sealed unsafe class CrowdPart : ILivePart
     {
         _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); if (Current == this) Current = null;
     }
+
+    /// <summary>Bodies the camera saw in the last frame.</summary>
+    public int InView => _pass.Drawn[0].Bodies;
 
     public string? Summary
     {
@@ -136,6 +139,15 @@ public sealed unsafe class CrowdPart : ILivePart
             if (info.Radius < 0.85f || b.Carrier >= 0 || b.Act is Act.Emerge or Act.Fly) { slot.Aside *= 0.9f; continue; }
             _big.Add(((float)(b.X - _c.OriginX) + slot.Aside.X, i));
         }
+        // Men in a firing line keep an arm's length between them, moved along the line they face from.
+        _men.Clear(); for (var i = 0; i < bodies.Length; i++) { ref readonly var b = ref bodies[i]; if (_infos[b.Kind].Side != Side.Humans || _infos[b.Kind].IsPlace) continue; ref var s = ref _slots[_slotOfBody[i]]; if (b.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover or Act.Idle or Act.Throw) _men.Add(((float)(b.Z - _c.OriginZ) + s.Aside.Y, i)); else if (b.Act != Act.Dead) s.Aside *= 0.85f; }
+        _men.Sort(static (a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : a.Slot.CompareTo(b.Slot));
+        for (var n = 0; n < _men.Count; n++) for (var m = n + 1; m < _men.Count && _men[m].Z - _men[n].Z < 0.95f; m++)
+        {
+            ref readonly var a = ref bodies[_men[n].Slot]; ref readonly var b = ref bodies[_men[m].Slot]; ref var sa = ref _slots[_slotOfBody[_men[n].Slot]]; ref var sb = ref _slots[_slotOfBody[_men[m].Slot]]; var d = new Vector2((float)(b.X - a.X) + sb.Aside.X - sa.Aside.X, (float)(b.Z - a.Z) + sb.Aside.Y - sa.Aside.Y); var l = d.Length(); if (l >= 0.95f) continue;
+            var line = new Vector2(MathF.Cos(a.AimYaw), -MathF.Sin(a.AimYaw)); if (Vector2.Dot(d, line) is var along && (along < 0 || MathF.Abs(along) < 0.01f && a.Id > b.Id)) line = -line; var push = line * MathF.Min(0.05f, (0.95f - l) * 0.2f); sa.Aside -= push; sb.Aside += push;
+        }
+        foreach (var (_, i) in _men) { ref var s = ref _slots[_slotOfBody[i]]; s.Aside *= 0.99f; if (s.Aside.Length() > 0.85f) s.Aside *= 0.85f / s.Aside.Length(); }
         _big.Sort(static (a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Slot.CompareTo(b.Slot));
         for (var n = 0; n < _big.Count; n++)
         {
@@ -194,7 +206,9 @@ public sealed unsafe class CrowdPart : ILivePart
         s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * 0.25f; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
-        var plays = kind.Acts[(int)b.Act]; CrowdKind.Play play;
+        // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
+        var act = b.Act; if (human && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
+        var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
@@ -331,6 +345,7 @@ public sealed unsafe class CrowdPart : ILivePart
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
         if (s.Drop != 0) { var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; }
         var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
+        if (_kinds[s.Kind].Human && s.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover) { at.Y += (Hash(s.Id, 14) - 0.65f) * 0.20f; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Id, 15) - 0.5f) * 0.30f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Id, 16) - 0.5f) * 0.16f)); }
         // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
         if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0)
         {

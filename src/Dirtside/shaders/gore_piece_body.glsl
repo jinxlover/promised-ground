@@ -17,8 +17,11 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
 {
     vec4 blotch = gnoise3(own * 7.0 + p.chance * 31.0), spat = gnoise3(own * 34.0 + p.chance * 57.0);
     float coat = smoothstep(0.60, 0.50, blotch.x * 0.75 + spat.x * 0.25 + 0.46 - p.wet * 0.50 - raw * 0.22);
-    float age = max(GORE_TIME - p.birth, 0.0), dry = smoothstep(30.0, 260.0, age);
+    float age = max(GORE_TIME - p.birth, 0.0), dry = smoothstep(8.0, 60.0, age), dust = smoothstep(4.0, 16.0, age);
     vec3 wet, through; fluidColour(0.35 + 0.65 * smoothstep(0.35, 0.65, blotch.x), dry, p.prevPos.w, wet, through);
+    // Like the bodies, broken-off parts go dull and earthy within seconds.
+    vec3 grey = vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))); albedo = mix(albedo, mix(grey * vec3(0.62, 0.54, 0.46), vec3(0.060, 0.042, 0.027), 0.35 + 0.3 * blotch.x), dust * mix(0.88, 0.5, raw)); rough = mix(rough, 0.92, dust * 0.9); metal *= 1.0 - dust;
+    coat *= 1.0 - 0.6 * dry;
     float noise = lightingNoise(gl_FragCoord.xy);
     vec3 dryLit = vec3(0.0), wetLit = vec3(0.0);
     if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(0.18, 0.5, dry), mix(0.85, 0.2, dry), ao, noise);

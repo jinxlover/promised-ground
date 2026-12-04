@@ -14,8 +14,8 @@ void main()
         gradX = dFdx(worldPosition.xz); gradY = dFdy(worldPosition.xz); vec4 mid = noiseAt(wrapped, 16.0), wide = noiseAt(wrapped, 64.0);
         Stuff s = fetch(MUD, wrapped, TURN_B, TILE); s.albedo *= vec3(0.92, 0.85, 0.75); wetten(s, 0.85);
         float stand = smoothstep(0.0, 0.10, mid.r * 0.7 + wide.g * 0.8 - 0.76 - s.height * 0.3);
-        lit.albedo = mix(s.albedo, vec3(0.15, 0.14, 0.125), stand); lit.metallic = stand * 0.8; lit.roughness = mix(s.rough, 0.05, stand); lit.normal = normalize(mix(vec3(-s.bend.x, 1.0, -s.bend.y), vec3(0.0, 1.0, 0.0), stand));
-        lit.occlusion = s.ao * mix(1.0, 0.6, clamp(depth / 1.7, 0.0, 1.0));
+        lit.albedo = mix(s.albedo * 1.55, vec3(0.060, 0.048, 0.034), stand); lit.metallic = stand * 0.03; lit.roughness = mix(s.rough, 0.05, stand); lit.normal = normalize(mix(vec3(-s.bend.x, 1.0, -s.bend.y), vec3(0.0, 1.0, 0.0), stand));
+        lit.occlusion = s.ao;
     }
     else
     {
@@ -25,7 +25,8 @@ void main()
         s.albedo *= 0.72 + 0.5 * fine.g; s.albedo *= mix(vec3(0.5, 0.55, 0.45), vec3(1.0), smoothstep(0.03, 0.16, uv.y + (mid.b - 0.5) * 0.12)); // roots and turf at the lip
         float wet = smoothstep(depth - 0.65, depth, uv.y + (mid.b - 0.5) * 0.4); wetten(s, wet * 0.8); s.albedo *= 1.0 - 0.3 * wet;
         vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n)); s.bend.x += (fine.g - 0.5) * 0.5;
-        lit.albedo = s.albedo; lit.roughness = s.rough; lit.normal = normalize(n - t * s.bend.x + cross(n, t) * s.bend.y); lit.occlusion = s.ao * mix(1.0, 0.5, clamp(uv.y / 1.7, 0.0, 1.0));
+        lit.albedo = s.albedo; lit.roughness = s.rough; lit.normal = normalize(n - t * s.bend.x + cross(n, t) * s.bend.y); lit.occlusion = s.ao * mix(1.0, 0.8, clamp(uv.y / 1.7, 0.0, 1.0)); lit.albedo *= 1.25;
     }
-    outColour = vec4(shade(lit, worldPosition), 1.0);
+    // Sunlight thrown back by the wall across, which no shadow map knows.
+    outColour = vec4(shade(lit, worldPosition) + lit.albedo * frame.sunColour.rgb * vec3(1.0, 0.88, 0.70) * 0.075, 1.0);
 }

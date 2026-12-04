@@ -85,6 +85,10 @@ public sealed unsafe class GroundTiles : IDisposable
     /// <summary>The map point that is (0, 0) in the picture.</summary>
     public void SetOrigin(double x, double z) { OriginX = x; OriginZ = z; }
 
+    /// <summary>New squares made in one frame, at most (about; stills take all they need).</summary>
+    public int Budget { get; set; } = int.MaxValue;
+    private readonly HashSet<(int, int, int)> _hold = [];
+
     private static float SizeOf(int level) => MinSize << level;
 
     /// <summary>Chooses the squares for this frame and fills the staging buffer with what is missing or changed. Call before recording.</summary>
@@ -94,8 +98,16 @@ public sealed unsafe class GroundTiles : IDisposable
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp(); _frame++; _cursor = 0; LastMade = 0; _heightCopies.Clear(); _kindCopies.Clear(); _shapeCopies.Clear(); _soilCopies.Clear();
         foreach (var n in _nodes) _pool.Push(n);
-        _nodes.Clear(); _missing.Clear(); TakeChanges();
-        Visit(TopLevel, -1, -1, eye, pixel, frusta, -90, 420); Visit(TopLevel, 0, -1, eye, pixel, frusta, -90, 420); Visit(TopLevel, -1, 0, eye, pixel, frusta, -90, 420); Visit(TopLevel, 0, 0, eye, pixel, frusta, -90, 420);
+        _nodes.Clear(); _missing.Clear(); _hold.Clear(); TakeChanges();
+        // A fast camera meets more new squares than one frame should make: then some are drawn as their coarser parent for a frame or a few.
+        for (var pass = 0; ; pass++)
+        {
+            Visit(TopLevel, -1, -1, eye, pixel, frusta, -90, 420); Visit(TopLevel, 0, -1, eye, pixel, frusta, -90, 420); Visit(TopLevel, -1, 0, eye, pixel, frusta, -90, 420); Visit(TopLevel, 0, 0, eye, pixel, frusta, -90, 420);
+            if (_missing.Count <= Budget || pass == 3) break;
+            foreach (var m in _missing) if (m.Level < 6 && !_hold.Contains((m.Level + 1, m.X >> 1, m.Z >> 1))) _hold.Add((m.Level + 1, m.X >> 1, m.Z >> 1));
+            foreach (var n in _nodes) _pool.Push(n); _nodes.Clear(); _missing.Clear();
+        }
+        for (var i = 0; i < _missing.Count; i++) { var m = _missing[i]; if (_freeBase.Count == 0) DropBase(); _base[(m.Level, m.X, m.Z)] = m.Tile = new BaseTile { Layer = _freeBase.Pop(), Used = _frame }; _missing[i] = m; }
 
         if (_missing.Count > 0)
         {
@@ -127,18 +139,14 @@ public sealed unsafe class GroundTiles : IDisposable
         var d = Vector3.Distance(eye, Vector3.Clamp(eye, min, max));
         // A square is fine enough where even its nearest point sees grid steps under StepPixels.
         // What only throws shadows into the picture may be coarser.
-        if (level > 0 && d < Range(level - 1, pixel) * (camera ? 1f : 0.45f))
+        if (level > 0 && d < Range(level - 1, pixel) * (camera ? 1f : 0.45f) && (_hold.Count == 0 || !_hold.Contains((level, x, z))))
         {
             for (var i = 0; i < 4; i++) Visit(level - 1, x * 2 + (i & 1), z * 2 + (i >> 1), eye, pixel, frusta, low, high);
             return;
         }
         var n = _pool.Count > 0 ? _pool.Pop() : new Node(); n.Level = level; n.X = x; n.Z = z; n.Size = size; n.Corner = new Vector2(cx, cz); n.Min = min; n.Max = max; n.Distance = d; n.Patch.Place = new Vector4(cx, cz, size, level == TopLevel ? 1e9f : Range(level, pixel));
-        if (!_base.TryGetValue((level, x, z), out var tile))
-        {
-            if (_freeBase.Count == 0) DropBase();
-            _base[(level, x, z)] = tile = new BaseTile { Layer = _freeBase.Pop() }; _missing.Add((x, z, level, tile));
-        }
-        tile.Used = _frame; _nodes.Add(n);
+        if (_base.TryGetValue((level, x, z), out var tile)) tile.Used = _frame; else _missing.Add((x, z, level, null!));
+        _nodes.Add(n);
     }
 
     /// <summary>Roughly how low and high a square reaches, from sixteen points, until its real data says so.</summary>

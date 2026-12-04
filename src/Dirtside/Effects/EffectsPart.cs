@@ -19,7 +19,7 @@ namespace Dirtside.Effects;
 /// </summary>
 public sealed class EffectsPart : ILivePart, IFrameLights
 {
-    private const int MaxFlashes = 256, FlashLights = 4;
+    private const int MaxFlashes = 256, FlashLights = 5;
     /// <summary>The wind over the whole field (m/s). W2: from the weather.</summary>
     public static readonly Vector3 Wind = new(1.5f, 0, 0.75f);
     private static readonly Vector3 Earth = new(0.115f, 0.083f, 0.056f);
@@ -38,6 +38,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private double _originX, _originZ;
     private Dice _d;
 
+    public static EffectsPart? Current { get; private set; }
+    public int VolumesNow => _volumes.Used;
     public string Name => "effects";
     public int Order => 200;
 
@@ -51,7 +53,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             _particles = new FxParticles(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, _pass) { Wind = Wind };
         }
         catch { _pass.Dispose(); throw; }
-        c.Renderer.Volumes = _pass; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles);
+        Current = this; c.Renderer.Volumes = _pass; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles);
     }
 
     public void OnTick(LiveContext c)
@@ -149,8 +151,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         for (var s = 0; s < FlashLights && worth[s] > 0; s++)
         {
             var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights) return;
-            ref var f = ref _flashes[best[s]]; var power = 11f * f.Size * (float)(1 - (now - f.At) / 0.07);
-            constants.PointLights[slot * 2] = new Vector4(f.Place, 4f + 3f * f.Size); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.62f, 0.32f) * power, 0); constants.Jitter.W = slot + 1;
+            ref var f = ref _flashes[best[s]]; var power = 30f * f.Size * (float)(1 - (now - f.At) / 0.07);
+            constants.PointLights[slot * 2] = new Vector4(f.Place, 5f + 3.5f * f.Size); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.62f, 0.32f) * power, 0); constants.Jitter.W = slot + 1;
         }
     }
 

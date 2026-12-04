@@ -66,7 +66,21 @@ void main()
             vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * 0.72); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
         }
     }
-    float puddle = 0.0;
+    // ---- old fields: every few hundred steps another one, ploughed another way, the furrows overgrown and broken; only a hint left on some.
+    if (road > 4.0 && footprint < 0.55)
+    {
+        vec2 f = whole + (vec2(texture(NOISE, whole / 310.0).r, texture(NOISE, whole.yx / 310.0).g) - 0.5) * 90.0, cell = floor(f / 74.0);
+        float own = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5), strong = smoothstep(0.30, 0.55, own) * (0.45 + 0.55 * fract(own * 7.3));
+        if (strong > 0.0)
+        {
+            float a = own * 37.0; vec2 along = vec2(cos(a), sin(a)); float across = dot(whole, vec2(-along.y, along.x)) + (mid.g - 0.5) * 0.5 + (patches_ - 0.5) * 2.5;
+            float keep = smoothstep(0.34, 0.60, patches_ * 0.6 + mid.r * 0.4 + 0.10) * strong * smoothstep(0.55, 0.16, footprint), wave = sin(across * 5.2);
+            s.bend += vec2(-along.y, along.x) * cos(across * 5.2) * 0.42 * keep * smoothstep(0.25, 0.05, footprint);
+            s.albedo *= 1.0 + 0.34 * wave * keep;
+            bare = max(bare, smoothstep(0.15, 0.95, -wave + (fine.g - 0.5) * 1.6 + (mid.b - 0.5) * 1.5) * keep * 0.62);
+        }
+    }
+    float puddle = 0.0, deep = 0.0;
     if (bare > 0.02)
     {
         float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
@@ -90,11 +104,12 @@ void main()
         float level = mix(0.42, 1.60, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
-        float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
-        e.albedo *= 1.0 - 0.50 * smoothstep(-0.6, 0.0, stand); 
+        float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); stand += (fine.g - 0.5) * 0.22 + (mid.b - 0.5) * 0.25; deep = max(stand, shore * 1.2); puddle = smoothstep(-0.02 - blurred * 0.35, 0.34 + blurred * 0.8, deep);
+        float rim = smoothstep(-0.95, 0.02, stand); e.albedo *= 1.0 - 0.60 * rim; e.rough = max(e.rough, 0.60); e.bend *= 1.0 - 0.5 * rim; // a wide soft border of wet mud
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
     }
+    if (bare > 0.02) s.albedo *= mix(vec3(1.0), vec3(1.03, 0.95, 0.84), 1.0 - leaf); // earth stays umber under the blue of the sky
     // ---- soot
     if (soil.b > 0.01)
     {
@@ -115,8 +130,9 @@ void main()
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
-        vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
-        lit.albedo = mix(lit.albedo, vec3(0.052, 0.045, 0.035), puddle); lit.metallic = puddle * 0.10; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle * puddle * puddle * puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
+        // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
+        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.07, puddle * puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {

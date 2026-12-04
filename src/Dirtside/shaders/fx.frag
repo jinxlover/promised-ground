@@ -155,7 +155,7 @@ void main()
         cover *= dFrag <= ds ? 1.0 : dFrag <= dh ? mix(1.0, 0.3, (dFrag - ds) / max(dh - ds, 1e-3)) : 0.3 * exp(-(dFrag - dh) / 0.8);
     }
     if (vd.r > 0.0 && !adds)
-        cover *= mix(1.0, shape == K_DIRT ? 0.4 : 0.1, smoothstep(0.6, 3.0, dFrag - near / vd.r));
+        cover *= mix(1.0, shape == K_DIRT ? 0.6 : 0.1, smoothstep(0.6, 3.0, dFrag - near / vd.r));
     if (cover < 0.003)
         discard;
     outColour = adds ? vec4(rgb * cover, 0.0) : vec4(rgb * cover, cover);

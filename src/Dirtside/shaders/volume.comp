@@ -245,7 +245,11 @@ void main()
     {
         float baseStep = 0.11 * pc.params.z;
         float jitter = ign(vec2(px));
-        float t = tStart + max(baseStep, tStart * 0.0011 * pc.params.z) * jitter;
+        // The start is scattered over the longest step any cloud here takes: over less, the steps show as contour lines on thick old smoke.
+        float longest = 1.0;
+        for (int k = 0; k < hits; k++)
+            longest = max(longest, vols.v[hitIndex[k]].hi.w);
+        float t = tStart + max(baseStep, tStart * 0.0011 * pc.params.z) * longest * jitter;
         for (int step = 0; step < MAX_STEPS && t < tEnd && trans > 0.012; step++)
         {
             vec3 p = eye + dir * t;

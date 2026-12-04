@@ -85,12 +85,12 @@ void fluidColour(float thick, float dry, float human, out vec3 albedo, out vec3 
 vec3 fluidSky(vec3 r)
 {
     float up = smoothstep(-0.12, 0.1, r.y);
-    vec3 sky = mix(vec3(dot(frame.skyColour.rgb, vec3(0.33))), frame.skyColour.rgb, 0.45) * mix(2.3, 0.6, sqrt(clamp(r.y, 0.0, 1.0)));
+    vec3 sky = mix(vec3(dot(frame.skyColour.rgb, vec3(0.33))), frame.skyColour.rgb, 0.45) * mix(1.05, 0.34, sqrt(clamp(r.y, 0.0, 1.0)));
     // Broken cloud: without light and dark to mirror, wet looks like paint.
     vec2 c = r.xz / (max(r.y, 0.0) + 0.35); float cloud = smoothstep(0.38, 0.62, gnoise(c * 2.6 + 50.0, 71u) * 0.65 + gnoise(c * 6.5 + 90.0, 73u) * 0.35);
     sky *= mix(0.18, 1.45, cloud);
     float toSun = max(dot(r, frame.sunDirection.xyz), 0.0);
-    sky += frame.sunColour.rgb * (0.10 * pow(toSun, 5.0) + 0.3 * pow(toSun, 40.0));
+    sky += frame.sunColour.rgb * (0.05 * pow(toSun, 5.0) + 0.10 * pow(toSun, 40.0));
     return mix(frame.groundColour.rgb * 0.25, sky, up);
 }
 
@@ -101,7 +101,7 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
     float shadow = sunShadow(p, geo, noise);
     vec3 f0 = vec3(0.052, 0.043, 0.047);
     vec3 h = normalize(l + v), f = fresnelSchlick(f0, max(dot(v, h), 0.0));
-    vec3 spec = min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 22.0) * f * max(nl, 0.0) * gloss;
+    vec3 spec = min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 9.0) * f * max(nl, 0.0) * gloss;
     vec3 c = (albedo * max((nl + 0.15) / 1.15, 0.0) + spec) * frame.sunColour.rgb * shadow;
     c += through * frame.sunColour.rgb * shadow * (0.10 * max(-nl, 0.0) + 0.55 * pow(max(dot(-v, l), 0.0), 4.0) + 0.06);
     vec3 irradiance = mix(frame.groundColour.rgb * 0.5, frame.skyColour.rgb, n.y * 0.5 + 0.5);

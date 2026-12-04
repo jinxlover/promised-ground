@@ -108,7 +108,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         if (kg < 2.6f)
         {
             // The spikes of earth are the particles'; the volume is only the dust at their foot. Any of the files will do, turned, mirrored and stretched.
-            var i = kg < 0.12f ? d.Below(2) : d.Below(4); s.Thin = d.Range(0.30f, 0.48f); s.Tall = d.Range(0.75f, 1.35f);
+            var i = kg < 0.12f ? d.Below(2) : d.Below(4); s.Thin = d.Range(0.13f, 0.25f); s.Tall = d.Range(0.36f, 0.62f); s.Tint *= new Vector3(0.78f, 0.70f, 0.60f);
             s.Asset = (byte)_small[i]; s.Play = Play.Once; s.Scale = MathF.Cbrt(kg / SmallKg[i]) * d.Range(0.88f, 1.2f); s.Rate = d.Range(0.85f, 1.15f) / MathF.Sqrt(s.Scale); s.Kind = 0.25f; s.Drift = 0.5f;
         }
         else
@@ -215,7 +215,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             }
             else if (s.Play == Play.Once)
             {
-                var own = Slowed(t * s.Rate, asset.Life); at = own * asset.Fps; look = own < 1 ? own : 1 + (own - 1) * 0.8f; fade = 1 - Smooth(0.45f, 1f, share);
+                var own = Slowed(t * s.Rate, asset.Life); at = own * asset.Fps; look = s.Thin < 1 ? MathF.Min(own, 0.9f + 0.15f * own) : own < 1 ? own : 1 + (own - 1) * 0.8f; fade = 1 - Smooth(0.45f, 1f, share);
                 a = Math.Min((int)at, asset.FrameCount - 1); b = Math.Min(a + 1, asset.FrameCount - 1);
             }
             else

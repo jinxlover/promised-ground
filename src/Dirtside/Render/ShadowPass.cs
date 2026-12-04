@@ -85,7 +85,9 @@ public sealed unsafe class ShadowPass : IDisposable
     }
 
     private readonly ShadowCache _cache = new();
-    private readonly ShadowCache _staticCache = new();
+    private readonly Matrix4x4[] _stillMatrix = new Matrix4x4[CascadeCount]; private readonly long[]?[] _stillVersions = new long[]?[CascadeCount]; private int _turn;
+    /// <summary>How many of the still casters' cascades the last <see cref="Record"/> drew again.</summary>
+    public int LastStillDrawn { get; private set; }
     private readonly ShadowCache _movingCache = new();
     /// <summary>The still casters' cascades, kept while they do not change; made when the first moving caster shows up.</summary>
     private GpuImage? _static;
@@ -141,10 +143,17 @@ public sealed unsafe class ShadowPass : IDisposable
                 VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.TransferSrcBit, layers: CascadeCount, arrayView: true);
         if (!CacheEnabled)
         {
-            _staticCache.Invalidate();
             _movingCache.Invalidate();
         }
-        var staticRedraw = _staticCache.NeedsRedraw(cascades.ViewProj, statics.Select(c => c.ShadowVersion).ToArray());
+        // Each cascade's still map is kept for itself. One that moved is drawn now; one whose casters changed (a new shell hole, a tree's other level of detail)
+        // now if it is one of the two near ones, else when its turn comes: one far cascade a frame.
+        var still = statics.Select(c => c.ShadowVersion).ToArray(); var draw = 0; _turn++;
+        for (var c = 0; c < CascadeCount; c++)
+        {
+            var moved = !CacheEnabled || _stillVersions[c] is null || !_stillMatrix[c].Equals(cascades.ViewProj[c]); var changed = moved || !_stillVersions[c]!.AsSpan().SequenceEqual(still);
+            if (moved || changed && (c < 2 || _turn % 2 == c - 2)) { draw |= 1 << c; _stillMatrix[c] = cascades.ViewProj[c]; _stillVersions[c] = still; }
+        }
+        var staticRedraw = draw != 0; LastStillDrawn = BitOperations.PopCount((uint)draw);
         var movingRedraw = _movingCache.NeedsRedraw(cascades.ViewProj, moving.Select(c => c.ShadowVersion).ToArray());
         LastStaticKept = !staticRedraw;
         LastKept = !staticRedraw && !movingRedraw && _mapHasMoving;
@@ -153,7 +162,7 @@ public sealed unsafe class ShadowPass : IDisposable
         if (staticRedraw)
         {
             // Earlier frames' copies (transfer) read the still map.
-            DrawCascades(commands, _static, cascades, statics, clear: true, VkPipelineStageFlags.TransferBit);
+            DrawCascades(commands, _static, cascades, statics, clear: true, VkPipelineStageFlags.TransferBit, draw);
             _static.Transition(commands, VkImageLayout.TransferSrcOptimal, VkPipelineStageFlags.LateFragmentTestsBit,
                 VkPipelineStageFlags.TransferBit, VkAccessFlags.DepthStencilAttachmentWriteBit, VkAccessFlags.TransferReadBit);
         }
@@ -191,15 +200,16 @@ public sealed unsafe class ShadowPass : IDisposable
     /// <paramref name="clear"/> the image is first made an attachment (contents discarded; <paramref name="lastReaders"/>
     /// are the stages that read it before); without, it must already be an attachment and is loaded.</summary>
     private void DrawCascades(CommandBuffer commands, GpuImage target, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters,
-        bool clear, VkPipelineStageFlags lastReaders)
+        bool clear, VkPipelineStageFlags lastReaders, int which = (1 << CascadeCount) - 1)
     {
         if (clear)
             target.Transition(commands, VkImageLayout.DepthStencilAttachmentOptimal, lastReaders,
                 VkPipelineStageFlags.EarlyFragmentTestsBit | VkPipelineStageFlags.LateFragmentTestsBit,
                 VkAccessFlags.None, VkAccessFlags.DepthStencilAttachmentWriteBit | VkAccessFlags.DepthStencilAttachmentReadBit,
-                discard: true);
+                discard: which == (1 << CascadeCount) - 1);
         for (var c = 0; c < CascadeCount; c++)
         {
+            if ((which >> c & 1) == 0) continue;
             var depthAttachment = new VkRenderingAttachmentInfo
             {
                 ImageView = target.LayerViews[c],

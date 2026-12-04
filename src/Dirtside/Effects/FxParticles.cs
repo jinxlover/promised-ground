@@ -185,7 +185,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             if (i >= MaxBlasts) { Add(i, What.Fire, e.Tint.W > 0.5f ? 64 : 48, MathF.Min(1, part * 1.6f)); continue; }
             if (t < 5.5f * q) Add(i, What.Dust, 64, MathF.Min(1, part * 1.5f));
             if (_asPuffs[i] && t < 5.3f * q) Add(i, What.Puff, 40, 1);
-            if (t < 2.5f * q) Add(i, What.Jet, 384, part);
+            if (t < 2.5f * q) Add(i, What.Jet, 512, Math.Clamp(px / 70f, 0.35f, 1f));
             if (t < 5f * q) Add(i, What.Trail, 128, part);
             if (t > 0.8f * q) Add(i, What.Hang, 8, 1);
             Add(i, What.Clod, 128, part);

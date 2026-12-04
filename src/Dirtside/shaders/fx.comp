@@ -251,10 +251,10 @@ Lit make(Event e, uint what, uint j, int ground)
         vec4 c = rnd(seed, jet, 91u), c2 = rnd(seed, jet, 92u);
         // Two dozen thick ones make the outline, spread round with gaps left between them, each its own length; the rest are thin and quick.
         bool thick = jet % 2u == 0u;
-        float life = (thick ? 1.1 + 1.1 * c.x : 0.6 + 0.8 * c.x) * q, s = t / life;
+        float life = (thick ? 1.3 + 1.2 * c.x : 0.6 + 0.9 * c.x) * q, s = t / life;
         float az = TAU * (float(jet) * 0.61803399 + 0.06 * c.z);
         float side_ = 0.5 + 0.5 * sin(az + seed * 9.0) * sin(az * 2.0 + seed * 5.0); // thrown more to some sides than to others
-        if (s >= 1.0 || thick && c2.z > 0.45 + 0.75 * side_)
+        if (s >= 1.0 || thick && c2.z > 0.55 + 0.75 * side_)
             return none();
         float el = radians(thick ? mix(24.0, 84.0, pow(c.y, 0.8)) : mix(14.0, 80.0, c.y));
         vec3 d = normalize(aim(az, el) + e.dir.xyz * 0.35);
@@ -262,7 +262,7 @@ Lit make(Event e, uint what, uint j, int ground)
         float f0 = pow(float(link) / 8.0, 0.8), f1 = pow(float(link + 1u) / 8.0, 0.8);
         vec3 wob0 = (rnd(seed, jet * 9u + link, 93u).xyz - 0.5) * 0.016, wob1 = (rnd(seed, jet * 9u + link + 1u, 93u).xyz - 0.5) * 0.016;
         vec3 start = at + vec3(d.x, 0.0, d.z) * 0.5 * k;
-        float wide = k * (thick ? 0.42 + 0.50 * c2.x * c2.x : 0.14 + 0.16 * c2.x) * (0.55 + 1.15 * t / q);
+        float wide = k * (thick ? 0.50 + 0.62 * c2.x * c2.x : 0.16 + 0.20 * c2.x) * (0.55 + 1.15 * t / q);
         float w0 = wide * (0.35 + 1.1 * f0) * sqrt(1.02 - f0), w1 = wide * (0.35 + 1.1 * f1) * sqrt(1.02 - f1); // thin root, fat middle, sharp tip
         return ribbon(start + fly((d + wob1) * v * f1, drag, pc.b.xyz * 0.3, t), w1, f1,
                       start + fly((d + wob0) * v * f0, drag, pc.b.xyz * 0.3, t), w0, f0,
@@ -284,11 +284,11 @@ Lit make(Event e, uint what, uint j, int ground)
             float gap = 0.065 * q, a1 = min(t, down) - gap * float(link), a0 = max(a1 - gap, 0.0);
             float old = t - a1;
             float stays = (1.3 + 1.2 * c2.w) * q;
-            if (a1 <= 0.0 || old > stays)
+            if (a1 <= 0.0 || old > stays || c2.x > 0.62)
                 return none();
-            return ribbon(from + v * a1 - vec3(0.0, 0.5 * G * a1 * a1, 0.0) + pc.b.xyz * 0.5 * old, size * (0.6 + 1.7 * old / q), 1.0 - float(link) / 16.0,
-                          from + v * a0 - vec3(0.0, 0.5 * G * a0 * a0, 0.0) + pc.b.xyz * 0.5 * (old + gap), size * (0.6 + 1.7 * (old + gap) / q), 1.0 - float(link + 1u) / 16.0,
-                          mix(earth * 1.1, vec3(0.16, 0.15, 0.14), 0.55 * c2.y), 0.62 * pow(max(1.0 - old / stays, 0.0), 1.2), seed + float(lump) * 2.11, -1.0);
+            return ribbon(from + v * a1 - vec3(0.0, 0.5 * G * a1 * a1, 0.0) + pc.b.xyz * 0.5 * old, size * (0.35 + 1.1 * old / q), 1.0 - float(link) / 16.0,
+                          from + v * a0 - vec3(0.0, 0.5 * G * a0 * a0, 0.0) + pc.b.xyz * 0.5 * (old + gap), size * (0.35 + 1.1 * (old + gap) / q), 1.0 - float(link + 1u) / 16.0,
+                          mix(earth * 1.1, vec3(0.16, 0.15, 0.14), 0.55 * c2.y), 0.50 * pow(max(1.0 - old / stays, 0.0), 1.6), seed + float(lump) * 2.11, -1.0);
         }
         float stay = 6.0 + 7.0 * c2.x;
         if (t > down + stay)
