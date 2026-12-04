@@ -1,0 +1,70 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+/// <summary>A standing thing that stops bodies and rounds: a coffin set on end, a wall, a stack of sandbags.</summary>
+public readonly record struct Block(string Kind, float X, float Z, float Yaw, float HalfWide, float HalfThick, float Height);
+
+/// <summary>The ground a battle is fought on: what the picture draws, as heights, and where the trenches run.</summary>
+public sealed class BattleField
+{
+    public float HalfSize { get; init; } = 300;
+    /// <summary>The ground as if every trench were covered at its lip.</summary>
+    public required Func<float, float, float> Surface { get; init; }
+    /// <summary>The ground as drawn, trenches cut in. Null: <see cref="Surface"/> less a trench where one runs.</summary>
+    public Func<float, float, float>? Drawn { get; init; }
+    /// <summary>Centre lines. The first is the front line; a line that comes near another is joined to it.</summary>
+    public IReadOnlyList<IReadOnlyList<Vector2>> Trenches { get; init; } = [];
+    public float TrenchHalf { get; init; } = 0.62f;
+    public float TrenchDepth { get; init; } = 1.7f;
+    /// <summary>The humans hold the front line between -this and +this along Z.</summary>
+    public float SectorHalf { get; init; } = 120;
+    public IReadOnlyList<Block> Blocks { get; init; } = [];
+    /// <summary>Old shell holes to dig before the first tick (they are reported as happenings of tick 1).</summary>
+    public IReadOnlyList<Vector3> OldCraters { get; init; } = [];
+
+    /// <summary>
+    /// The battle's own ground for headless work: barrow country. Two long folds lie across the bugs' way, a draw leads east from them towards the
+    /// line, old barrows stand between, and the human ground rises behind a zigzag front trench to a second one.
+    /// </summary>
+    public static BattleField Barrows(ulong seed, float half = 300)
+    {
+        var d = new Dice(seed ^ 0xBA22); var salt = (int)(d.Next() & 0xFFFF);
+        var mounds = new Vector4[14]; for (var i = 0; i < mounds.Length; i++) mounds[i] = new Vector4(d.Range(-220, -48), d.Range(-half * 0.8f, half * 0.8f), d.Range(8, 17), d.Range(2.2f, 4.2f));
+        float f1 = d.Range(0, 6.28f), f2 = d.Range(0, 6.28f), drawZ = d.Range(-60, 60), drawTurn = d.Range(0, 6.28f);
+        float Surface(float x, float z)
+        {
+            var h = 1.5f * (Noise(x / 70, z / 70, salt) - 0.5f) + 0.7f * (Noise(x / 22, z / 22, salt + 1) - 0.5f) + 0.15f * (Noise(x / 5, z / 5, salt + 2) - 0.5f);
+            h += 2.6f * Smooth((x - 20) / 70f);
+            h -= 2.7f * Bell((x + 78 + 13 * MathF.Sin(z / 47 + f1)) / 11f) + 3.2f * Bell((x + 152 + 18 * MathF.Sin(z / 61 + f2)) / 17f);
+            var along = Smooth((x + 160) / 25f) * Smooth((-26 - x) / 22f); h -= 2.4f * along * Bell((z - drawZ - 15 * MathF.Sin(x / 33 + drawTurn)) / 7.5f);
+            foreach (var m in mounds) { var r = MathF.Sqrt((x - m.X) * (x - m.X) + (z - m.Y) * (z - m.Y)) / m.Z; if (r < 1) h += m.W * (1 - r * r) * (1 - r * r) * 1.2f; }
+            return h;
+        }
+        var lines = new List<IReadOnlyList<Vector2>>(); const float sector = 120;
+        lines.Add(Zigzag(new Vector2(4, -half + 8), new Vector2(0, half - 8), 8.5f, 1.9f, ref d)); lines.Add(Zigzag(new Vector2(60, -sector - 30), new Vector2(62, sector + 30), 9, 1.9f, ref d));
+        for (var i = 0; i < 5; i++) { var z = (i - 2) * sector * 0.48f + d.Range(-8, 8); lines.Add(Zigzag(new Vector2(2, z), new Vector2(61, z + d.Range(-9, 9)), 7.5f, 1.6f, ref d)); }
+        var old = new Vector3[70]; for (var i = 0; i < old.Length; i++) { float x = d.Range(-190, -8), z = d.Range(-half * 0.75f, half * 0.75f); old[i] = new Vector3(x, z, d.Range(1.3f, 3.4f)); }
+        var blocks = new List<Block>();
+        foreach (var side in (ReadOnlySpan<float>)[-sector - 8, sector + 8])
+            for (var i = 0; i < 9; i++) if (i % 3 != 2) blocks.Add(new Block("coffin", 10 + i * 1.25f, side, 0, 0.6f, 0.5f, 2.3f));
+        return new BattleField { HalfSize = half, Surface = Surface, Trenches = lines, OldCraters = old, SectorHalf = sector, Blocks = blocks };
+    }
+
+    /// <summary>A trench line with a bend every few metres, so nobody can fire along it and a blast stays in its bay.</summary>
+    private static Vector2[] Zigzag(Vector2 a, Vector2 b, float bay, float offset, ref Dice d)
+    {
+        var along = b - a; var n = Math.Max(2, (int)(along.Length() / bay)); along /= along.Length(); var side = new Vector2(-along.Y, along.X); var p = new Vector2[n + 1];
+        for (var i = 0; i <= n; i++) p[i] = Vector2.Lerp(a, b, i / (float)n) + (i == 0 || i == n ? Vector2.Zero : side * ((i & 1) == 0 ? offset : -offset) * d.Range(0.7f, 1.2f) + along * d.Range(-0.8f, 0.8f));
+        return p;
+    }
+
+    private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    private static float Bell(float t) => MathF.Exp(-t * t);
+    private static float Noise(float x, float z, int salt)
+    {
+        var x0 = MathF.Floor(x); var z0 = MathF.Floor(z); float u = x - x0, v = z - z0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); int ix = (int)x0, iz = (int)z0;
+        static float H(int x, int z, int s) { unchecked { var h = (uint)(x * 374761393 + z * 668265263 + s * 1274126177); h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return (h & 0xFFFFFF) / 16777216f; } }
+        float a = H(ix, iz, salt), b = H(ix + 1, iz, salt), c = H(ix, iz + 1, salt), e = H(ix + 1, iz + 1, salt); return a + (b - a) * u + (c - a) * v + (a - b - c + e) * u * v;
+    }
+}

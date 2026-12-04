@@ -1,0 +1,96 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Dirtside.Sim.Battle;
+
+/// <summary>What somebody chose. Written to the log as a word.</summary>
+public enum Choice : ushort
+{
+    Nothing, Fire, Reload, TakeCover, GetUp, Grenade, Rocket, Bayonet, Run, Rally, Help, Drag, Treat, FetchAmmunition, HandOut, TakeLead, Hold, FallBack, Bound, CoverBound, Reinforce, CounterAttack, TakePost, OpenFire,
+    Reserve, Withdraw, Range, FireForEffect, Shift, CheckFire, Scout, Observe, Report, Propose, Agree, Mass, MoveMass, Probe, Attack, Flank, Exploit, PullBack, Regroup, Leave, RaiseBank, GoBehind, Drop, Rush, DropIn, ClimbOut,
+    OpenDoors, SprayAt, Hesitate, CarryDead, BringHome,
+}
+
+/// <summary>Why they chose it.</summary>
+public enum Why : ushort
+{
+    None, Nearest, Leader, Dangerous, OpenSide, InMyArc, Empty, Quiet, Pinned, Afraid, Calm, Crowd, BehindCover, TooClose, MateDown, Bleeding, OutOfReach, LowAmmunition, LeaderDown, Ordered, Crowded, Losses, LineBent, LineBroken, LineThin, FriendsMoving,
+    MyTurn, TargetNear, NewTarget, OnTarget, FriendsTooNear, OutOfSight, KnowTooLittle, FoundGuns, FoundGap, ScoutsLost, WeakPlace, OthersAgree, Ready, OthersGo, Waited, Shelled, CostTooMuch, Breach, UnderFire, NearEnough, InTheOpen,
+    ShieldAhead, Unseen, BeadleDead, OwnDead, TheirDead, NobodyHere, BattleOver, ManyDown, Reached, HeardThem,
+}
+
+/// <summary>One choice: who (a body's id, or a group's number when Group is true), what, why, and where it was aimed.</summary>
+public readonly record struct Decision(int Tick, int Who, bool Group, Side Side, Choice What, Why Why, float X, float Z, int Other);
+
+internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher, Crew, Swarm, Shield, Bier, Beadle, Censer, Porter }
+internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave }
+
+/// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
+internal struct Task { public Duty Duty; public float X, Z; public int Node, Other; public Why Why; }
+
+internal struct Body
+{
+    public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
+    public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
+    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Reload, AimAt; public byte Load, State; public int Threat;
+    public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
+}
+
+/// <summary>What others may read about a body while everybody moves at once.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public int Group, Node; public byte Kind; public Side Side; public bool Alive, Down, InTrench, Gone, Riding; public Act Act; public byte State; }
+
+/// <summary>A body in the table of neighbours.</summary>
+internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down; }
+
+internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound }
+internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
+
+/// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
+internal sealed class FxList
+{
+    public readonly Fx[] A = new Fx[768]; public int N; public long Lost;
+    public ref Fx Add(FxKind k, int a, int b = -1) { if (N == A.Length) { Lost++; N--; } ref var f = ref A[N++]; f = default; f.Kind = k; f.A = a; f.B = b; return ref f; }
+    public void House(int house, Choice what, Why why, float x, float z, int other = -1) { Decide(house, true, what, why, x, z, other); A[N - 1].Q = 1; }
+    public void Decide(int who, bool group, Choice what, Why why, float x = 0, float z = 0, int other = -1) { ref var f = ref Add(FxKind.Decide, who, other); f.P = group ? 1 : 0; f.W = (ushort)what; f.V = (ushort)why; f.X = x; f.Z = z; }
+}
+
+internal enum Order : byte { Hold, Outpost, Reserve, FallBack, Counter, Reinforce, Guns }
+
+internal sealed class Squad
+{
+    public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
+    public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
+    public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
+}
+
+/// <summary>A crowd of enemies in one 16 m square, as reported.</summary>
+internal struct Spot { public int Cell, Count, Bodies; public float X, Z, VX, VZ; }
+
+internal enum Plan : byte { Rest, Scout, Agree, Mass, Probe, Attack, Back, Regroup, Leave }
+
+/// <summary>What a household's Beadles let others know.</summary>
+internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, Breach; public float Accord, X, Z, Signal, MassX, MassZ; public bool Ready; public int Since; }
+
+internal sealed class Household
+{
+    public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
+    public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
+    /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
+    public int[] Field = [];
+}
+
+/// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>
+internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; }
+
+/// <summary>A gun or mortar with its crew.</summary>
+internal sealed class Tube
+{
+    public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, First, Count; public float Error = -1, SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
+}
+
+/// <summary>Scratch of one thread for finding ways.</summary>
+internal sealed class Finder(int cells)
+{
+    public const int Ring = 2048; public readonly int[] Head = new int[Ring], EntryCell = new int[cells * 8], EntryNext = new int[cells * 8], Cost = new int[cells];
+}

@@ -1,0 +1,168 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// Squads, the one who commands them, and the guns. Squads know what their lookout can see and what is near enough to hear; the commander knows what they tell.
+public sealed partial class BattleSim
+{
+    private int FirstBug => _houses.Length == 0 ? _b.Length : _houses[0].First; private bool _secondLine; private int _calmSince, _movedAt; private float _front0 = -1;
+
+    private void SetPost(int i) { ref var b = ref _b[i]; var q = _squads[b.Group]; _task[i] = new Task { Duty = Duty.Hold, X = q.PostX[b.Slot], Z = q.PostZ[b.Slot], Node = q.PostNode[b.Slot], Other = -1 }; }
+
+    private void ThinkSquad(Squad q, FxList fx)
+    {
+        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) return;
+        See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
+        var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
+        if (q.Near + q.Inside > 0) q.Quiet = _tick;
+        switch (q.Order)
+        {
+            case Order.Outpost: if (q.Near >= s.OutpostCrowd || q.Able < q.Count * 0.7f || q.Ammo < 0.12f) { fx.Decide(q.I, true, Choice.FallBack, q.Near >= s.OutpostCrowd ? Why.Crowded : Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(0, 0, q.Z)); } break;
+            case Order.Hold: if (_secondLine is false && HasSecondLine && q.Inside >= s.Breach && q.Able < q.Count * s.FallShare) { fx.Decide(q.I, true, Choice.FallBack, Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(1, 60, q.Z)); } break;
+            case Order.FallBack or Order.Counter or Order.Reinforce: Bounds(q, fx); break;
+        }
+        Assign(q, fx);
+    }
+
+    private void Give(Squad q, Order order, int node) { q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; if (node >= 0) PostsInTrench(q, node, 1); }
+
+    private void Count(Squad q, FxList fx)
+    {
+        float x = 0, z = 0, ammo = 0, nerve = 0; var n = 0; var lead = -1; q.Fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; n++; x += b.X; z += b.Z; nerve += b.Nerve; var w = WeaponOf(b); ammo += (b.Mags + b.Rounds / (float)w.Magazine) / (w.Magazines + 1); if (lead < 0) lead = i; if (b.Press < _d.People.Pinned) q.Fit++; }
+        q.Able = n; if (n == 0) return; q.X = x / n; q.Z = z / n; q.Ammo = ammo / n; q.Nerve = nerve / n; if (lead != q.Leader) { q.Leader = lead; fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, _b[lead].X, _b[lead].Z, _b[lead].Id); }
+        var best = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++) { float dx = _g.Lookout[k].X - q.X, dz = _g.Lookout[k].Z - q.Z, d = dx * dx + dz * dz; if (d < best) { best = d; q.Lookout = k; } }
+    }
+
+    private void See(Squad q)
+    {
+        var s = _d.Squads; var bit = 1UL << q.Lookout; q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length;
+        for (var i = FirstBug; i < _s.Length; i++)
+        {
+            ref var t = ref _s[i]; if (!t.Alive || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
+            bool seen; if (t.InTrench) { seen = d < 20; if (d < 24) q.Inside++; } else seen = d < 14 || (_g.SeenBy[_g.CellAt(t.X, t.Z)] & bit) != 0 && (moving || d < 85 || t.Kind is Shoveller or BierKind);
+            if (!seen) { if (d < s.Hear && moving) q.Heard++; continue; } if (d < 8 && !t.InTrench) q.Inside++; if (d < s.OutpostLeave) q.Near++; if (d < s.FireFrom) q.Crowd++; var wgt = 1 / (d + 5); wgt *= wgt; ax += dx * wgt; az += dz * wgt; aw += wgt;
+            // The nearest ones are kept for the men to choose from.
+            if (q.SeenN < full) { q.Seen[q.SeenN] = i; q.SeenAt[q.SeenN++] = d; worst = -1; continue; }
+            if (worst < 0) { worst = 0; for (var n = 1; n < full; n++) if (q.SeenAt[n] > q.SeenAt[worst]) worst = n; } if (d >= q.SeenAt[worst]) continue; q.Seen[worst] = i; q.SeenAt[worst] = d; worst = -1;
+        }
+        var want = aw > 0 ? MathF.Atan2(ax, az) : -MathF.PI / 2; q.Arc = Turn(q.Arc == 0 ? -MathF.PI / 2 : q.Arc, want, 0.35f);
+    }
+
+    /// <summary>What was seen goes up the line; it arrives one report later.</summary>
+    private void Tell(Squad q)
+    {
+        Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = 1UL << q.Lookout; var sight = _d.Kinds[Rifleman].Sight;
+        for (var i = FirstBug; i < _s.Length; i++)
+        {
+            ref var t = ref _s[i]; if (!t.Alive || t.InTrench || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z; if (dx * dx + dz * dz > sight * sight * 1.25f || (_g.SeenBy[_g.CellAt(t.X, t.Z)] & bit) == 0) continue; var cell = HeatAt(t.X, t.Z); var n = 0; while (n < q.ReportN && q.Report[n].Cell != cell) n++;
+            if (n == q.ReportN) { if (n == q.Report.Length) continue; q.Report[q.ReportN++] = new Spot { Cell = cell }; } ref var r = ref q.Report[n]; r.Count += t.Kind is Shoveller ? 3 : t.Kind == BierKind ? 10 : 1; r.X += t.X; r.Z += t.Z; r.VX += t.VX; r.VZ += t.VZ; r.Bodies++;
+        }
+        for (var n = 0; n < q.ReportN; n++) { ref var r = ref q.Report[n]; var m = 1f / r.Bodies; r.X *= m; r.Z *= m; r.VX *= m; r.VZ *= m; }
+    }
+
+    private void Bounds(Squad q, FxList fx)
+    {
+        // Half the squad runs while the other half shoots; then they change over. With nobody near, all go.
+        var there = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++; }
+        if (there >= q.Able * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); q.Order = Order.Hold; q.Since = _tick; return; }
+        if (_tick - q.TurnAt > 64) { q.TurnAt = _tick; q.Turn ^= 1; if (q.Crowd > 0) fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); }
+    }
+
+    private void Assign(Squad q, FxList fx)
+    {
+        var moving = q.Order is Order.FallBack or Order.Counter or Order.Reinforce; var s = _d.Squads; var helpers = 0; var most = q.Near > 6 ? 1 : Math.Max(1, q.Able / 4);
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Broken) { t.Duty = Duty.Hold; t.Other = -1; continue; }
+            if (t.Duty == Duty.Help) { ref var v = ref _b[t.Other]; if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most) { helpers++; continue; } if (b.Carries >= 0) continue; }
+            t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Other = -1; t.Why = Why.Ordered; t.Duty = Duty.Hold; if (i == q.Fetcher) { t.Duty = Duty.Fetch; continue; } if (!moving) continue;
+            var mine = (b.Slot & 1) == q.Turn; var retreat = q.Order == Order.FallBack; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4) continue;
+            if (q.Crowd == 0 || mine || retreat && q.Near > 0 && CountNear(b.X, b.Z, 12, Side.Bugs) > 2 && CountNear(b.X, b.Z, 12, Side.Humans) < 5) t.Duty = retreat || q.Order == Order.Reinforce ? Duty.Fast : Duty.Go; else { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; }
+        }
+        if (q.Fetcher >= 0 && (!_b[q.Fetcher].Able || _b[q.Fetcher].Broken)) q.Fetcher = -1;
+        if (q.Fetcher < 0 && !moving && _dump > 0 && q.Ammo < s.LowAmmo && q.Able > 2 && q.Inside == 0) { var best = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0) continue; if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
+        if (moving || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
+        for (var v = q.First; v < q.First + q.Count && helpers < most; v++)
+        {
+            ref var w = ref _b[v]; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, 10, Side.Bugs) > 0 || !w.InTrench && q.Near > q.Able) continue; var best = -1; var bd = reach; var taken = false;
+            for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (_task[i].Duty == Duty.Help && _task[i].Other == v) { taken = true; break; } if (!b.Able || b.Broken || b.Press > 0.5f || _task[i].Duty is Duty.Help or Duty.Fetch) continue; float dx = b.X - w.X, dz = b.Z - w.Z, d = MathF.Sqrt(dx * dx + dz * dz) + (b.Role == Role.Medic ? -15 : b.Role is Role.Gunner or Role.Leader ? 14 : 0); if (d < bd) { bd = d; best = i; } }
+            if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding; if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else { var near = v - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; } fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
+        }
+    }
+
+    private int Infantry => _squads.Length - _tubes.Length;
+
+    /// <summary>The commander, once a second, from what squads tell: closes gaps, sends reserves where the line bends, orders the line back, and takes it again when it is quiet.</summary>
+    private void Command()
+    {
+        var s = _d.Squads; var able = 0; var inside = 0; var near = 0; var second = HasSecondLine; var held = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; able += q.Able; inside += q.Inside; near += q.Near; if (q.Order == Order.Hold && q.X < FrontAt(q.Z) + 12) held += q.Able; }
+        if (_front0 < 0) _front0 = Math.Max(1, held); if (near + inside > 0) _calmSince = _tick; var calm = (_tick - _calmSince) / (float)ISimView.TicksPerSecond;
+        if (!_secondLine && second && held < _front0 * 0.42f && inside >= 12)
+        {
+            _secondLine = true; Log(0, true, Side.Humans, Choice.Withdraw, Why.LineBroken, 0, 0, held); var n = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able > 0 && q.X < FrontAt(q.Z) + 25) { Give(q, Order.FallBack, NodeNear(1, 60, q.Z)); n++; } }
+            return;
+        }
+        if (calm > s.Retake && able > 0) { Spread(able); return; }
+        if (_tick - _movedAt < 60) return; Squad? worst = null; var ws = s.Pressed;
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Order is not (Order.Hold or Order.FallBack) || q.Anchor < 0) continue; var weak = (q.Inside * 2.2f + q.Near * 0.22f + 2) / (q.Able + 1.5f) + (q.Able == 0 ? 3 : 0); float nx = _g.Node[q.Anchor].X, nz = _g.Node[q.Anchor].Y; for (var o = 0; o < Infantry; o++) { var r = _squads[o]; if (r == q || r.Able == 0 || r.Anchor < 0) continue; if (r.Order is Order.Counter or Order.Reinforce && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 32) weak -= 4; else if (r.Order == Order.Hold && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 9) weak -= r.Able * 0.2f; }
+            if (weak > ws) { ws = weak; worst = q; }
+        }
+        if (worst is null) return; var node = worst.Anchor; float x = _g.Node[node].X, z = _g.Node[node].Y; Squad? help = null; var hd = 1e9f;
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q == worst || q.Able < 4) continue; float dx = q.X - x, dz = q.Z - z, d = MathF.Sqrt(dx * dx + dz * dz); if (q.Order != Order.Reserve) { if (q.Order != Order.Hold || q.Near > 0 || _tick - q.Quiet < 200 || q.Crowd > 4 || _tick - q.Since < 200) continue; d = d * 1.3f + 60; } if (d < hd && d < 260) { hd = d; help = q; }
+        }
+        if (help is null) return; _movedAt = _tick; var storm = worst.Inside >= s.Breach || worst.Able == 0; Log(help.I, true, Side.Humans, storm ? Choice.CounterAttack : Choice.Reinforce, worst.Able == 0 ? Why.LineBroken : storm ? Why.LineBent : Why.LineThin, x, z, worst.I); Give(help, storm ? Order.Counter : Order.Reinforce, node);
+    }
+
+    private float FrontAt(float z) { var n = NodeNear(0, 0, z); return n < 0 ? 0 : _g.Node[n].X; }
+
+    /// <summary>In a lull everyone left is spread along the front line again, with one squad in seven kept back.</summary>
+    private void Spread(int able)
+    {
+        if (_tick - _movedAt < 1200) return; _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 7) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); var done = 0UL;
+        for (; n < live; n++)
+        {
+            Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & 1UL << k) == 0 && _squads[k].Able >= 2 && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= 1UL << q.I;
+            var isBack = back > 0 && n % Math.Max(2, live / back) == live / back / 2; var z = -half + (n + 0.5f) * 2 * half / live; if (isBack && HasSecondLine) { Give(q, Order.Reinforce, NodeNear(1, 60, z)); q.Before = Order.Reserve; Log(q.I, true, Side.Humans, Choice.Reserve, Why.Quiet, q.X, q.Z, -1); continue; }
+            Give(q, q.X > FrontAt(q.Z) + 20 ? Order.Counter : Order.Reinforce, NodeNear(0, 0, z)); Log(q.I, true, Side.Humans, Choice.TakePost, Why.Quiet, FrontAt(z), z, -1);
+        }
+    }
+
+    /// <summary>Guns and mortars: a target from the squads' reports, a round to find the range, then shell after shell; never near our own.</summary>
+    private void Guns()
+    {
+        for (var k = 0; k < _tubes.Length; k++)
+        {
+            var t = _tubes[k]; t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; } if (crew < 2) { t.Busy = false; continue; }
+            var d = t.Mortar ? _d.Mortar : _d.Howitzer; if (!t.Busy || t.Left <= 0) { t.Busy = false; if ((_tick + k * 7) % 30 != 0) continue; if (!Aim(t, d, gunner)) continue; }
+            if (!Safe(t.AimX, t.AimZ, d.Clear * (t.Left > 0 && t.Ranged >= 2 ? 0.85f : 1) + MathF.Abs(t.OffX) * 0.4f)) { Log(_b[gunner].Id, false, Side.Humans, Choice.CheckFire, Why.FriendsTooNear, t.AimX, t.AimZ, -1); t.Busy = false; t.Cool = 2; continue; }
+            var x = t.AimX + t.OffX + Bell(ref _dice) * d.Settled; var z = t.AimZ + t.OffZ + Bell(ref _dice) * d.Settled; t.Rounds--; t.Left--; t.Yaw = MathF.Atan2(x - t.X, z - t.Z); _places[k].Yaw = t.Yaw; _places[k].Busy = 1; _places[k].Full = t.Rounds / (float)d.Rounds; var up = t.Mortar ? 1.3f : 0.8f; var dir = Vector3.Normalize(new Vector3(x - t.X, up * MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z)), z - t.Z));
+            _h.Add(new Happening(HappeningKind.Shot, 0.5f, _b[gunner].Id, -1, (ushort)(t.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre)); Launch(t.Mortar ? Mortar : Howitzer, x, z, d.Fly * _dice.Range(0.95f, 1.05f), gunner);
+            if (t.Ranged < 2) { t.Ranged++; t.Cool = d.Reload * 1.2f; if ((_g.SeenBy[_g.CellAt(x, z)] & Eyes()) != 0) { t.OffX *= 0.35f; t.OffZ *= 0.35f; if (t.Ranged == 2) { t.SpotX = t.AimX; t.SpotZ = t.AimZ; t.Error = d.Settled; Log(_b[gunner].Id, false, Side.Humans, Choice.FireForEffect, Why.OnTarget, t.AimX, t.AimZ, t.Left); } } } else t.Cool = d.Reload * _dice.Range(0.85f, 1.2f);
+        }
+        Tally.ShellsLeft = 0; foreach (var t in _tubes) Tally.ShellsLeft += t.Rounds;
+    }
+
+    private ulong Eyes() { ulong m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0) m |= 1UL << _squads[k].Lookout; return m; }
+    private bool Safe(float x, float z, float clear) { for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz < clear * clear) return false; } return true; }
+
+    private bool Aim(Tube t, BattleData.Tube d, int gunner)
+    {
+        var best = 0f; Spot spot = default; for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
+            {
+                var r = q.Told[n]; if (r.Count < (t.Mortar ? 5 : 8)) continue; float dx = r.X - t.X, dz = r.Z - t.Z; if (dx * dx + dz * dz < d.Least * d.Least) continue; var score = (float)r.Count; var (ax, az) = Ahead(r, d); if (!Safe(ax, az, d.Clear)) continue;
+                var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; foreach (var o in _tubes) if (o != t && o.Busy && (o.AimX - ax) * (o.AimX - ax) + (o.AimZ - az) * (o.AimZ - az) < 400) score *= 0.75f; if (score > best) { best = score; spot = r; }
+            }
+        }
+        if (best <= 0) return false; var (x, z) = Ahead(spot, d); var from = MathF.Sqrt((x - t.SpotX) * (x - t.SpotX) + (z - t.SpotZ) * (z - t.SpotZ)); var known = t.Error >= 0 && from < 70; var error = known ? d.Settled * 0.6f + from * 0.14f : d.Error; t.AimX = x; t.AimZ = z; t.OffX = Bell(ref _dice) * error; t.OffZ = Bell(ref _dice) * error; t.Ranged = known ? 2 : 0; t.Left = t.Mortar ? 6 : 4; t.Busy = true;
+        Log(_b[gunner].Id, false, Side.Humans, known ? Choice.Shift : Choice.Range, known ? Why.OnTarget : Why.NewTarget, x, z, (int)best); return true;
+    }
+
+    /// <summary>Where a reported crowd will be when the shell arrives.</summary>
+    private static (float, float) Ahead(in Spot r, BattleData.Tube d) { var t = d.Fly + 3.5f; float x = r.VX * t, z = r.VZ * t, l = MathF.Sqrt(x * x + z * z); if (l > 34) { x *= 34 / l; z *= 34 / l; } return (r.X + x, r.Z + z); }
+}

@@ -1,0 +1,53 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Dirtside.Sim;
+using Dirtside.Sim.Battle;
+using Dirtside.Tool;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+const string usage = """
+    Dirtside.Tool battle --battle-map <folder> [--seconds S] [--every S] [--focus X,Z,WIDTH] [--log <file.jsonl>]   pictures from above, and a line every so often
+    Dirtside.Tool battle --curves N [--seconds S]                                                                  losses over time for seeds 1..N
+    Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
+    Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
+    All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--data <folder>]   --every also sets how often a line is printed
+    """;
+var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--bench" or "--hash" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+if (args.Length < 1 || args[0] != "battle") { Console.Error.WriteLine(usage); return 1; }
+double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seconds = Num("--seconds", 300); var every = Num("--every", 30); var ticksAll = (int)(seconds * ISimView.TicksPerSecond);
+BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
+// Something like the look-test ground: nearly level, one winding trench, no second line.
+static BattleField Flat() => new() { Surface = (x, z) => 0.3f * MathF.Sin(x / 19) * MathF.Cos(z / 23), Trenches = [Enumerable.Range(0, 60).Select(i => new System.Numerics.Vector2(8 + 10 * MathF.Sin(i / 4f) + i * 0.6f, -295 + i * 10)).ToArray()], SectorHalf = 90 };
+var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 0);
+
+if (o.ContainsKey("--hash"))
+{
+    ulong? first = null; var same = true; foreach (var t in (int[])[1, 3, 0]) { using var s = Make(seed, t); var w = Stopwatch.StartNew(); for (var i = 0; i < ticksAll; i++) s.Step(); var h = s.Hash(); first ??= h; same &= first == h; Console.WriteLine($"{s.Threads} threads: {h:X16} in {w.Elapsed.TotalSeconds:F1} s"); }
+    Console.WriteLine(same ? "same battle" : "DIFFERENT"); return same ? 0 : 1;
+}
+if (o.TryGetValue("--curves", out var n))
+{
+    var seeds = int.Parse(n); var marks = (int)(seconds / 60) + 1; var lines = new string[seeds]; Console.WriteLine("seed | men standing/down, bugs, at each minute | lost men, bugs; carried home; result");
+    Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 5 }, k =>
+    {
+        using var s = Make((ulong)k + 1, 2); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); }
+        var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; bandaged {t.Bandaged}, rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}"); lines[k] = b.ToString();
+    });
+    foreach (var l in lines) Console.WriteLine(l); return 0;
+}
+using var sim = Make(seed, threads); Console.WriteLine($"seed {seed}: {sim.Bodies.Length} bodies, {sim.Threads} threads");
+if (o.ContainsKey("--bench"))
+{
+    for (var i = 0; i < 400; i++) sim.Step(); GC.Collect(); var ms = new double[ticksAll]; var before = GC.GetTotalAllocatedBytes(true); var w = new Stopwatch(); for (var i = 0; i < ticksAll; i++) { w.Restart(); sim.Step(); ms[i] = w.Elapsed.TotalMilliseconds; } var bytes = GC.GetTotalAllocatedBytes(true) - before;
+    var sorted = ms.Order().ToArray(); Console.WriteLine($"{sim.Tally.Men + sim.Tally.Down} men, {sim.Tally.Bugs} bugs left: {ms.Average():F2} ms a tick, half under {sorted[sorted.Length / 2]:F2}, 99 in 100 under {sorted[sorted.Length * 99 / 100]:F2}, worst {sorted[^1]:F2}; {bytes} bytes allocated in {ticksAll} ticks"); Console.WriteLine(sim.Timings()); return 0;
+}
+var folder = o.GetValueOrDefault("--battle-map"); if (folder is not null) Directory.CreateDirectory(folder); var focus = o.TryGetValue("--focus", out var fv) ? fv.Split(',').Select(float.Parse).ToArray() : [-70f, 0f, 400f];
+using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null; var choices = new Decision[4096]; var map = new BattleMap(sim, focus[0], focus[1], focus[2]); var watch = Stopwatch.StartNew(); var lost = new Dictionary<int, double>();
+for (var i = 1; i <= ticksAll; i++)
+{
+    sim.Step(); map.Tick(); if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
+    if (i % (int)(every * 20) != 0) continue; var t = sim.Tally; Console.WriteLine($"{i / 20,4} s: men {t.Men}+{t.Down} down, dead {t.MenLost}; bugs {t.Bugs}, dead {t.BugsLost}, home {t.CarriedHome}; rounds {t.Shots}, hit {t.RoundsHit}, bounced {t.Bounced}; shells left {t.ShellsLeft}; parts {t.PartsOff}; {map.Plans()}");
+    if (folder is not null) map.Save(Path.Combine(folder, $"s{seed}_{i / 20:D4}.png"));
+}
+Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; stuck moments {sim.Tally.Stuck}; choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;
