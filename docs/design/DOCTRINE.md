@@ -131,6 +131,41 @@ Links overlap. Killing one thins the hive. Killing several, or cutting the chain
 
 **Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is scent, drum and touch; it is a partnership and not a master; it includes the dead; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
 
+## 3c. What the invaders call them
+**The user's direction (4 December 2026)** ✔: *"The bugs should get unoriginal names from the perspective of the human invaders, so beadles 'brain bugs'."* Only **brain bug** is the user's. The rest are proposals.
+
+**The rule.** A soldier's name is the first dull word for what it looks like or does to him, usually with *bug* after it. Nobody asked what it is for. **The human player sees and hears only these names.** The older names (Beadle, Porter, Keeper...) are the bugs' own: used in files and code, and on screen only when somebody plays as the bugs. Every new bug, bug gun or bug building gets both before it is modelled.
+
+| Their own name | What we call it | | Their own name | What we call it |
+|---|---|---|---|---|
+| **Beadle** | **Brain bug** ✔ | | **Biter** | Chewer bug |
+| **Hurrier** | Blade bug | | **Porter** | Basket bug |
+| **Shoveller** | Shield bug | | **Crucible** | Oven bug |
+| **Bier** | Truck bug | | **Cask** | Fuel bug |
+| **Censer** | Glue bug | | **Mason** | Cement bug |
+| **Lych** | Pit bug | | **Weaver** | Web bug |
+| **Underminer** | Digger bug | | **Nurse** | Egg bug |
+| **Mourner** | Bomber bug | | **Keeper** | Corpse bug |
+| **Verger** | Hill bug | | **Carrier** | Body snatcher |
+| **Rider** | Tick | | *a wild one* | A loose one |
+
+| Their place | What we call it | What we missed |
+|---|---|---|
+| **Household** | Nest | That it is a family |
+| **Gardens** | Weeds | That somebody planted them |
+| **Nursery** | Egg hole | |
+| **Moulting hall** | Hatchery | That they were already somebody |
+| **Turning place** | Meat pile | That it is a funeral |
+| **Name wall** | Scratches | That it is names |
+| **Hearth** | Smoke hole | |
+| **Seam** | Bug pit | |
+| **Cistern** | Fuel hole | |
+| **Standing comb** | Bug pole | |
+
+**The names are part of the theme.** They are easy to kill things by. Seen from the other side, the same creature has a name, a job and neighbours.
+
+**Stay clear of** *warrior bug, tanker bug, hopper bug, plasma bug* and other names from known bug-war films and games.
+
 ## 4. The same moment, twice
 
 | It happens | Humans | Bugs |

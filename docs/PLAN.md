@@ -6,6 +6,7 @@ Written 4 December 2026. Kept current by whoever runs the work. **Done is marked
 **Newest (4 December 2026, midday). These beat anything older in any file:**
 - **THE ARTISTIC CORE: humans are destructive and evil natured,** and see themselves as the righteous good guys. Shown, never said. `docs/design/DOCTRINE.md` section 1. Every picture, system and story choice serves it.
 - **Bugs are linked to the hive and go wild without it** (Tyranid-like, by our own mechanism): `design/DOCTRINE.md` section 3b. This replaces every older line that says *no hive*.
+- **Humans give the bugs dull, unoriginal names:** a Beadle is a *brain bug*. The human player sees only those. List and rule: `design/DOCTRINE.md` section 3c. Every new bug thing needs both names.
 - **Each side has its own logic.** Bugs: recycling, re-use, symbiosis. Humans: scorched earth, destruction, expendable lives. Tactics, artillery and both computer players follow from it: `docs/design/DOCTRINE.md`.
 - **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
 - **Every design needs a practical reason why it was made that way, written in the game bible.** People, weapons, vehicles, buildings, bugs. No reason, no model.
