@@ -61,6 +61,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         return set.Length > 0 && set.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') ? set : null;
     }
 
+    /// <summary>The torn-off pieces of a body (<c>&lt;kind&gt;.gore</c>) wear the body's own textures.</summary>
+    private static string BodyName(string name) => name.EndsWith(".gore", StringComparison.Ordinal) ? name[..^5] : name;
+
     /// <summary>
     /// The folder of a model's own texture set: <c>&lt;root&gt;/textures/models/&lt;model&gt;/&lt;set&gt;</c>, where the root
     /// is the folder above the .glb's folder when that holds the set (assets/models/x.glb -> assets/textures/models/x;
@@ -74,12 +77,12 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             var root = modelsDir is null ? null : Path.GetDirectoryName(modelsDir);
             if (root is not null)
             {
-                var local = Path.Combine(root, "textures", "models", model.Name, set);
+                var local = Path.Combine(root, "textures", "models", BodyName(model.Name), set);
                 if (Directory.Exists(local))
                     return local;
             }
         }
-        return Path.Combine(AssetFolder.Find(), "textures", "models", model.Name, set);
+        return Path.Combine(AssetFolder.Find(), "textures", "models", BodyName(model.Name), set);
     }
 
     [StructLayout(LayoutKind.Sequential)]

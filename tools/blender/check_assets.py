@@ -59,6 +59,81 @@ OWN_MAPS = ("Diffuse", "nor_gl", "arm")
 OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with a full mip chain)
 
 
+# Bodies that move in numbers (docs/BODIES.md): triangles of LOD0, LOD1, LOD2. <kind>.gore.glb: 8,000 a piece.
+_SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000)
+BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_bier": _GIANT}
+BODY_LODS = ("LOD0", "LOD1", "LOD2")
+
+
+def body_of(name):
+    """The kind a body file belongs to (bug_hurrier.gore -> bug_hurrier); the torn pieces wear the body's textures."""
+    return name[:-5] if name.endswith(".gore") else name
+
+
+def check_body(name, js, binary, folder=None):
+    """docs/BODIES.md: at most 48 joints and 4 weights; body.json's parts are whole joints, and every vertex of a part hangs on that
+    part's joints alone; clips exist, with the skin's joints in order; a gore piece for every part."""
+    problems = []
+    folder = folder or MODELS
+    try:
+        facts = json.load(open(os.path.join(folder, name + ".body.json"), encoding="utf-8"))
+    except Exception as e:
+        return [f"{name}.body.json unreadable: {e}"]
+    if not js.get("skins"):
+        return ["a body needs a skin"]
+    nodes = js["nodes"]
+    names = [nodes[j]["name"] for j in js["skins"][0]["joints"]]
+    if len(names) > 48:
+        problems.append(f"{len(names)} joints, at most 48")
+    missing = [lod for lod in BODY_LODS if lod not in [n.get("name") for n in nodes]]
+    if missing:
+        problems.append(f"missing {missing}")
+    owner = {}
+    for part in facts.get("parts", []):
+        for j in part["joints"]:
+            if j not in names:
+                problems.append(f"part {part['name']} names a joint {j} the skin has not")
+            owner[j] = part["name"]
+    need = ["leg_l1", "leg_r1", "leg_l2", "leg_r2", "arm_l", "arm_r", "plate_1", "plate_2", "plate_3", "plate_4", "plate_5", "head"]
+    if name.startswith("bug_") and [p["name"] for p in facts.get("parts", [])][:12] != need:
+        problems.append("body.json's parts are not the twelve of docs/BODIES.md in order")
+    for n in nodes:
+        if "mesh" not in n or n.get("name") not in BODY_LODS:
+            continue
+        for prim in js["meshes"][n["mesh"]]["primitives"]:
+            at = prim["attributes"]
+            if "JOINTS_0" not in at or "WEIGHTS_0" not in at:
+                problems.append(f"{n['name']} is not skinned")
+                continue
+            for j, w in zip(accessor(js, binary, at["JOINTS_0"]), accessor(js, binary, at["WEIGHTS_0"])):
+                if len({owner.get(names[a]) for a, b in zip(j, w) if b > 0}) > 1:
+                    problems.append(f"{n['name']}: a vertex hangs on two parts ({sorted(names[a] for a, b in zip(j, w) if b > 0)})")
+                    break
+    for act, a in facts.get("acts", {}).items():
+        for clip in [a["clip"], *a.get("others", [])]:
+            path = os.path.join(folder, "..", "anim", f"{name}_{clip}.wlanim")
+            try:
+                d = open(path, "rb").read()
+            except OSError:
+                problems.append(f"act {act}: no clip {name}_{clip}.wlanim")
+                continue
+            count, pos, bones = struct.unpack_from("<I", d, 8)[0], 24, []
+            for _ in range(count):
+                bones.append(d[pos + 1:pos + 1 + d[pos]].decode())
+                pos += 5 + d[pos]
+            if bones != names:
+                problems.append(f"clip {name}_{clip} has other joints than the skin")
+    try:
+        gjs, _ = read_glb(open(os.path.join(folder, name + ".gore.glb"), "rb").read())
+        pieces = {n.get("name") for n in gjs["nodes"] if "mesh" in n}
+        lost = [p["name"] for p in facts["parts"] if p["name"] not in pieces]
+        if lost or not any(p.startswith("chunk") for p in pieces):
+            problems.append(f"gore file lacks {lost or 'chunks'}")
+    except Exception as e:
+        problems.append(f"gore file unreadable: {e}")
+    return problems
+
+
 def model_kind(name):
     """The rule family a model name belongs to (the truck may be named truck or truck_<variant>)."""
     if name == "truck" or name.startswith("truck_"):
@@ -84,6 +159,8 @@ def budget(name, lod):
         return 80000 if lod == "LOD0" else 20000
     if kind in ("carrier", "truck"):
         return 40000 if lod == "LOD0" else 12000
+    if body_of(name) in BODY_BUDGET:
+        return 8000 if name.endswith(".gore") else BODY_BUDGET[body_of(name)][("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]
     if name.startswith("soldier_"):
         return 30000 if lod == "LOD0" else 8000
     if name.startswith("tree_"):
@@ -99,7 +176,7 @@ def budget(name, lod):
 
 def own_max_size(name):
     """Largest map side for a model's own sets."""
-    return 2048 if model_kind(name) == "truck" or name.startswith("soldier_") else 1024
+    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_")) else 1024
 
 
 def own_min_density(name):
@@ -136,7 +213,7 @@ def check_own_set(name, set_name, textures=TEXTURES):
     """Problems with one own set's maps, and the map size ((0, 0) if unknown)."""
     if not OWN_SET.match(set_name):
         return [f"own set name {set_name!r} must be lower case letters, digits and _"], (0, 0)
-    folder = os.path.join(textures, "models", name, set_name)
+    folder = os.path.join(textures, "models", body_of(name), set_name)
     problems, sizes = [], []
     for kind in OWN_MAPS:
         path = os.path.join(folder, kind + ".png")
@@ -248,12 +325,14 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
         for c in node.get("children", []):
             parent[c] = i
 
+    lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET else ("LOD0", "LOD1")
+
     def lod_of(i):
         """The LOD node a node belongs to (itself or an ancestor), or None."""
         seen = set()
         while i is not None and i not in seen:
             seen.add(i)
-            if nodes[i].get("name") in ("LOD0", "LOD1"):
+            if nodes[i].get("name") in lod_ok:
                 return nodes[i].get("name")
             i = parent.get(i)
         return None
@@ -264,7 +343,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
         is_joint = i in joints
         if is_joint and "mesh" in node:
             problems.append(f"joint '{nn}' carries a mesh")
-        if "mesh" in node and nn not in ("LOD0", "LOD1") and not is_part:
+        if "mesh" in node and nn not in lod_ok and not is_part and not name.endswith(".gore"):
             problems.append(f"mesh node '{nn}' is not named LOD0 or LOD1")
         if is_part and lod_of(i) != "LOD0":
             problems.append(f"part '{nn}' is not under LOD0")
@@ -278,7 +357,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
             problems.append(f"node '{nn}' has a rotation {rot} (apply transforms)")
         if not (is_part or is_joint) and any(abs(t) > 1e-5 for t in node.get("translation", [0, 0, 0])):
             problems.append(f"node '{nn}' has a translation (only named parts and skin joints may)")
-    if not any(n.get("name") == "LOD0" for n in nodes):
+    if not any(n.get("name") == "LOD0" for n in nodes) and not name.endswith(".gore"):
         problems.append("no LOD0 node")
     lod_names = [n.get("name") for n in nodes if n.get("name") in ("LOD0", "LOD1")]
     for dup in sorted({x for x in lod_names if lod_names.count(x) > 1}):
@@ -361,7 +440,8 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
             if s_ != oset:
                 continue
             label = f"own.{oset}" + (f" ({state} parts)" if state else "")
-            if uv_area > 1.02:
+            # A bug's left and right limbs, its spikes and its torn pieces share islands on purpose.
+            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET:
                 problems.append(f"{label}: UV area {uv_area:.2f} of the 0..1 square: islands overlap "
                                 "(own sets need a unique unwrap)")
             if floor and w and area > 0:
@@ -486,7 +566,9 @@ def run(folder=MODELS, quiet=False, textures=TEXTURES):
         try:
             js, binary = read_glb(open(os.path.join(folder, f), "rb").read())
             tris, problems = check_model(name, js, binary, lib, textures)
-            used_sets |= {(name, own_set(m.get("name"))) for m in js.get("materials", []) if own_set(m.get("name"))}
+            if name in BODY_BUDGET:
+                problems += check_body(name, js, binary, folder)
+            used_sets |= {(body_of(name), own_set(m.get("name"))) for m in js.get("materials", []) if own_set(m.get("name"))}
             density = own_density(name, js, binary, textures)
         except Exception as e:  # damaged file
             tris, problems = {}, [f"unreadable: {e}"]
@@ -632,9 +714,38 @@ def selftest():
     results += selftest_skin(lib)
     results += selftest_own(lib)
     results += selftest_truck(lib)
+    results += selftest_body()
     ok = all(results)
     print("selftest", "passed" if ok else "FAILED")
     return 0 if ok else 1
+
+
+def selftest_body():
+    """Breaks a shipped bug one way at a time and sees check_body say so."""
+    name = "bug_hurrier"
+    if not os.path.exists(os.path.join(MODELS, name + ".glb")):
+        return []
+    js, binary = read_glb(open(os.path.join(MODELS, name + ".glb"), "rb").read())
+    out = [not check_body(name, js, binary)]
+    print("ok" if out[0] else "MISSED", ": the shipped bug passes check_body")
+    prim = next(js["meshes"][n["mesh"]]["primitives"][0] for n in js["nodes"] if n.get("name") == "LOD2")
+    acc = js["accessors"][prim["attributes"]["JOINTS_0"]]
+    at = js["bufferViews"][acc["bufferView"]].get("byteOffset", 0)
+    wacc = js["accessors"][prim["attributes"]["WEIGHTS_0"]]
+    wat = js["bufferViews"][wacc["bufferView"]].get("byteOffset", 0)
+    names = [js["nodes"][j]["name"] for j in js["skins"][0]["joints"]]
+    torn = bytearray(binary)
+    struct.pack_into("<4H", torn, at, names.index("leg_l1_a"), names.index("plate_1"), 0, 0)
+    struct.pack_into("<4f", torn, wat, 0.5, 0.5, 0, 0)
+    renamed = copy.deepcopy(js)
+    renamed["nodes"][js["skins"][0]["joints"][3]]["name"] = "elbow"
+    nolod = copy.deepcopy(js)
+    next(n for n in nolod["nodes"] if n.get("name") == "LOD2")["name"] = "LOD7"
+    for what, j, b, word in (("a vertex on two parts", js, bytes(torn), "two parts"), ("a renamed joint", renamed, binary, "other joints"), ("no LOD2", nolod, binary, "missing")):
+        ok = any(word in p for p in check_body(name, j, b))
+        print(("caught" if ok else "MISSED") + f": body, {what}")
+        out.append(ok)
+    return out
 
 
 def selftest_skin(lib):
