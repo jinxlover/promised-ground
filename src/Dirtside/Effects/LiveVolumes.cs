@@ -112,8 +112,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         {
             var flat = from.LengthSquared() > 0.01f && MathF.Abs(Vector3.Normalize(from).Y) < 0.5f; var pick = d.Unit();
             if (lift > 1.5f) { s.Asset = (byte)_air; s.Play = Play.Once; s.Kind = 0.25f; s.At.Y -= 3f * k; }
-            else if (flat && pick < 0.6f) { s.Asset = (byte)_flat; s.Play = Play.Once; s.Kind = 0; s.Yaw = MathF.Atan2(-from.Z, from.X) + d.Range(-0.3f, 0.3f); }
-            else if (pick > 0.93f) { s.Asset = (byte)_column; s.Play = Play.Once; s.Kind = 0; }
+            else if (flat && pick < 0.6f) { s.Asset = (byte)_flat; s.Play = Play.Once; s.Kind = 0.25f; s.Yaw = MathF.Atan2(-from.Z, from.X) + d.Range(-0.3f, 0.3f); }
+            else if (pick > 0.93f) { s.Asset = (byte)_column; s.Play = Play.Once; s.Kind = 0.25f; }
             else { s.Asset = (byte)_bursts[d.Below(_bursts.Length)]; s.Play = _bursts[0] == _ground ? Play.Once : Play.Burst; s.Kind = 0.25f; }
             s.Scale = BlastLook.ReferenceScale * MathF.Pow(k, 0.88f) * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f);
         }
