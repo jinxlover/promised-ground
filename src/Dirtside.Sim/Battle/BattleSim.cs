@@ -16,7 +16,7 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
 /// Each tick: everybody is copied into a table (so all can be read while all move); groups think; bodies think and move, many at once, writing
 /// only themselves; then what they did to each other is carried out in a fixed order. So the number of threads changes nothing but the time.
 /// </summary>
-public sealed partial class BattleSim : ISim, IEarthed, IDisposable
+public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 {
     internal const float Dt = 1f / ISimView.TicksPerSecond; internal const int Hurrier = 0, Shoveller = 1, BierKind = 2, Rifleman = 3, GunnerKind = 4, BeadleKind = 5, CenserKind = 6, PorterKind = 7; private const int Piece = 64;
     /// <summary>What <see cref="Happening.What"/> of a <see cref="HappeningKind.Blast"/> means.</summary>
@@ -38,7 +38,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
-        (_dumpX, _dumpZ) = DumpSpot(); _dump = _d.Squads.DumpLoads; _places = MakePlaces();
+        (_dumpX, _dumpZ) = DumpSpot(); _dump = _d.Squads.DumpLoads; _places = MakePlaces(); _batteries = MakeBatteries();
         _hashStart = new int[HashSide * HashSide + 1]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n];
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
@@ -66,7 +66,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     {
         _tick++; _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
         var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_prepare, 2); Clock(0, ref t);
-        _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (_tick % 20 == 0) Command(); Guns(); Clock(1, ref t);
+        _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (_tick % 20 == 0) Command(); Guns(); Batteries(); Clock(1, ref t);
         _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); Show(); Clock(4, ref t);
     }
 
@@ -81,7 +81,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     /// <summary>Where the time went, in milliseconds a tick since the start.</summary>
     public string Timings() { var f = 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _tick); return FormattableString.Invariant($"table {_clock[0] * f:F2}, groups {_clock[1] * f:F2}, bodies {_clock[2] * f:F2}, results {_clock[3] * f:F2}, view {_clock[4] * f:F2}"); }
 
-    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); }
+    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
     private void LookPiece(int k, int worker) => _g.Look(k);
     private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
     private void BodyPiece(int piece, int worker)
@@ -138,7 +138,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         {
             h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.X)); h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.Z) ^ (ulong)BitConverter.SingleToUInt32Bits(b.Hp) << 32); h = Dice.Mix(h ^ (ulong)b.Act ^ (ulong)b.PartsLost << 8 ^ (ulong)(uint)b.Rounds << 32);
         }
-        return h;
+        return _told == 0 ? h : Dice.Mix(h ^ _told);
     }
 
     public void Dispose() => _crew.Dispose();
