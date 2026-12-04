@@ -23,7 +23,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     public static readonly string[] Munitions = ["howitzer_155_he", "mortar_81_he", "grenade_m67", "rpg_pg7", "fuel_fire", "resin"];
     private const byte Howitzer = 0, Mortar = 1, Grenade = 2, Rocket = 3, CrudeBurst = 4, Resin = 5;
 
-    private readonly BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
+    private BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
     private readonly Body[] _b; private readonly Snap[] _s; private readonly Task[] _task; private readonly BodyView[] _out; private int _outN; private readonly PlaceView[] _places; private readonly List<Happening> _h = new(8192);
     private readonly Squad[] _squads; private readonly Household[] _houses; private readonly Tube[] _tubes; private readonly FxList[] _bodyFx, _groupFx; private readonly Finder[] _finders; private readonly Action<int, int> _prepare, _groups, _bodies, _look;
     private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[64]; private ulong _firedNow, _firedLast; private int _tick; private readonly float _dumpX, _dumpZ; private int _dump;

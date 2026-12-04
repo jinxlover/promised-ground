@@ -32,7 +32,7 @@ internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
-    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside; public byte Load, State; public int Threat;
+    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside; public byte Load, State; public int Threat;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -86,7 +86,7 @@ internal struct Flying { public float Due, X, Z; public byte What; public int By
 /// <summary>A gun or mortar with its crew.</summary>
 internal sealed class Tube
 {
-    public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, First, Count; public float Error = -1, SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
+    public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, Owed, First, Count; public float Error = -1, SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
 }
 
 /// <summary>Scratch of one thread for finding ways.</summary>
