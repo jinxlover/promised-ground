@@ -84,6 +84,10 @@ if (args.Length >= 1 && args[0] == "--live")
     }
 }
 
+// The playable battle in a window (Play/PlayApp.cs). It says itself what goes wrong.
+if (args.Length >= 1 && args[0] is ("--play" or "--play-smoke"))
+    return Dirtside.Play.PlayApp.Main(args);
+
 // The texture checker's capture: one model in the real renderer (Inspect.cs).
 if (args.Length >= 1 && args[0] == "--inspect")
 {

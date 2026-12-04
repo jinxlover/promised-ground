@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 public sealed class Ui(UiPass pass) : IUi
 {
     // Linear colours. Near-black panels, bone-white words, one orange.
-    public static readonly Vector4 Bone = new(0.78f, 0.735f, 0.64f, 1), Dim = new(0.36f, 0.34f, 0.30f, 1), Orange = new(0.80f, 0.17f, 0.012f, 1), Black = new(0.0045f, 0.0045f, 0.005f, 0.90f), Bar = new(0.012f, 0.0118f, 0.0115f, 0.95f);
+    public static readonly Vector4 Bone = new(0.78f, 0.735f, 0.64f, 1), Dim = new(0.36f, 0.34f, 0.30f, 1), Orange = new(0.80f, 0.17f, 0.012f, 1), Glow = new(0.90f, 0.28f, 0.05f, 1), Black = new(0.0045f, 0.0045f, 0.005f, 0.90f), Bar = new(0.012f, 0.0118f, 0.0115f, 0.95f);
     private const float Pad = 12, Row = 27, Gap = 5, TitleBar = 30; private static Vector4 Faint(float a) => Bone with { W = a };
 
     private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
@@ -45,7 +45,9 @@ public sealed class Ui(UiPass pass) : IUi
             foreach (var ch in typed) if (!char.IsControl(ch)) { if (_fresh) _text = ""; _fresh = false; _text += ch; } input.Pressed.Clear(); input.Held.Clear();
         }
         // What happens in a panel happens nowhere else.
-        var held = _active is not null; if (_hot is not null || held) { input.OverPanel = true; input.LeftPressed = input.RightPressed = input.LeftDown = input.RightDown = input.MiddleDown = false; if (held) input.LeftReleased = false; } if (_hot is not null) { _wheel = input.Wheel; input.Wheel = 0; } else _wheel = 0;
+        // A drag that began on the ground goes on over a panel.
+        if (input.LeftPressed) _leftMine = _hot is not null; if (input.RightPressed) _rightMine = _hot is not null; if (input.MiddleDown && !_middleWas) _middleMine = _hot is not null; _middleWas = input.MiddleDown;
+        if (_hot is not null || _active is not null) { input.OverPanel = true; input.LeftPressed = input.RightPressed = false; } if (_leftMine) input.LeftDown = input.LeftReleased = false; if (_rightMine) input.RightDown = input.RightReleased = false; if (_middleMine) input.MiddleDown = false; if (_hot is not null) { _wheel = input.Wheel; input.Wheel = 0; } else _wheel = 0;
     }
 
     public void End()
@@ -54,7 +56,7 @@ public sealed class Ui(UiPass pass) : IUi
         if (_tip is not null && _tip == _tipWait) { if (_clock - _tipSince > 0.35) Tip(_tip); } else { _tipWait = _tip; _tipSince = _clock; }
         pass.Add(CollectionsMarshal.AsSpan(_base)); _order.Clear(); foreach (var p in _panes.Values) if (p.Seen == _frame) _order.Add(p); _order.Sort((a, b) => a.Z - b.Z); foreach (var p in _order) pass.Add(CollectionsMarshal.AsSpan(p.Pieces)); pass.Add(CollectionsMarshal.AsSpan(_top));
     }
-    private int _editSeen;
+    private int _editSeen; private bool _leftMine, _rightMine, _middleMine, _middleWas;
 
     private static bool Inside(Vector2 m, Vector2 at, Vector2 size) => m.X >= at.X && m.Y >= at.Y && m.X < at.X + size.X && m.Y < at.Y + size.Y;
 
@@ -115,15 +117,26 @@ public sealed class Ui(UiPass pass) : IUi
         if (!same && text.Length < 60) _right = _left + Measure(text, size);
     }
 
+    /// <summary>Words in a place of their own width, so a line of them doesn't dance when a number changes.</summary>
+    public void Cell(string text, float width, Vector4? colour = null) { var at = Place(width, Row); Letters(at + new Vector2(0, (Row - 18) / 2), Fit(text, width, 15), colour ?? Bone, 15); }
+
+    /// <summary>A key and what it does, in two columns.</summary>
+    public void Pair(string left, string right, float column)
+    {
+        var lines = Wrap(right, _wide - column, 15); var at = Place(_wide, lines.Length * 20); Letters(at, left, Glow, 15); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(column, i * 20), lines[i], Bone, 15);
+    }
+
     private string[] Wrap(string text, float width, float size)
     {
         if (text.Length < 12 || Measure(text, size) <= width && !text.Contains('\n')) return [text]; var key = _pid + size + text; if (_wrapped.TryGetValue(key, out var w) && w.Item2 == width && w.Item3 == Scale) return w.Item4; if (_wrapped.Count > 500) _wrapped.Clear(); var lines = new List<string>();
         foreach (var part in text.Split('\n')) { var now = ""; foreach (var word in part.Split(' ')) { var longer = now == "" ? word : now + " " + word; if (now != "" && Measure(longer, size) > width) { lines.Add(now); now = word; } else now = longer; } lines.Add(now); } var a = lines.ToArray(); _wrapped[key] = (text, width, Scale, a); return a;
     }
 
-    public bool Button(string text, float width = 0)
+    public bool Button(string text, float width = 0) => Button(text, width, false);
+    /// <summary>Lit: what is chosen now.</summary>
+    public bool Button(string text, float width, bool lit)
     {
-        var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? 0.20f : 0.085f), 3);
+        var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? 0.20f : 0.085f), 3); if (lit) Rect(at + new Vector2(0, Row - 3), new Vector2(w, 3), Orange, 0);
         Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), text, held && hover ? Black with { W = 1 } : Bone, 15); return clicked;
     }
 
@@ -218,9 +231,14 @@ public sealed class Ui(UiPass pass) : IUi
     public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px).Wide; return w / Scale; }
     private string Fit(string text, float width, float size) { if (Measure(text, size) <= width) return text; while (text.Length > 1 && Measure(text + "…", size) > width) text = text[..^1]; return text + "…"; }
 
+    /// <summary>For the smoke test: where words were last drawn.</summary>
+    public Dictionary<string, Vector2>? Seen { get; set; }
+    public Vector2? Find(string words) => Seen is { } s && s.TryGetValue(words, out var at) ? at : null;
+
     /// <summary>At: the top left of the line.</summary>
     private void Letters(Vector2 at, string text, Vector4 colour, float size)
     {
+        if (Seen is not null) Seen[text] = at + new Vector2(4, size * 0.6f);
         var px = Pixels(size); var f = pass.Font; var x = MathF.Round(at.X * Scale); var y = MathF.Round(at.Y * Scale + (size * Scale * 1.2f - (f.Rise + f.Hang) * px / (float)f.Em) / 2 + f.Rise * px / (float)f.Em); var into = Into;
         foreach (var c in text) { var l = pass.Get(c, px); if (l.W > 0) { var gx = MathF.Round(x) + l.X; var gy = y + l.Y; into.Add(new UiPiece { At = new Vector4(gx, gy, gx + l.W, gy + l.H), Uv = new Vector4(l.U, l.V, l.U + l.W, l.V + l.H), Colour = colour, Clip = _clip, Kind = new Vector4(1, 0, 0, 0) }); } x += l.Wide; }
     }
