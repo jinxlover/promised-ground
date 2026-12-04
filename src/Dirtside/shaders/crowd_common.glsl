@@ -12,7 +12,7 @@ struct CrowdBody
     vec4 oldTurn;
     vec4 pose;     // x baked frame of the clip, y of the clip it is leaving, z how much of that one is left, w mud 0..1
     vec4 oldPose;  // last frame's xyz, w blood 0..1
-    uvec4 bits;    // x parts lost, y look (index into crowdLooks), z glow 0..255 + how far it has sunk together 0..255 << 8 + where the ground is above its place (mm, less 1 m) << 16, w eighths of a second dead 0..255
+    uvec4 bits;    // x parts lost, y look (index into crowdLooks) + paint scheme << 16, z glow 0..255 + how far it has sunk together 0..255 << 8 + where the ground is above its place (mm, less 1 m) << 16, w eighths of a second dead 0..255
 };
 
 layout(std430, set = CROWD_SET, binding = 0) readonly buffer CrowdBodies { CrowdBody crowdBodies[]; };
@@ -27,12 +27,18 @@ layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
     vec4 screen;
 } crowdFrame;
 
+// Four rows for each of 16 painted kinds: bare, rim, number (metres towards his left, up, wide, high on the resting body), -.
+// Then data/paint/schemes.json, eight each: plates (w worn), coat, panel, accent (w 1 = on his right), band, marks, spare, -.
+layout(std430, set = CROWD_SET, binding = 5) readonly buffer CrowdPaint { vec4 crowdPaint[]; };
+layout(set = CROWD_SET, binding = 6) uniform sampler2DArray paintMasks; // a layer for each painted kind: coat, panel, accent, band
+#define CROWD_SCHEMES 64
+
 layout(push_constant) uniform CrowdPush
 {
     mat4 viewProj;
-    vec4 material; // x flags (1 looks colour the shell, 2 painted in code, 4 double sided, 8 human: red blood), y mean brightness of the shell texture, z roughness factor, w metal factor
+    vec4 material; // x flags (1 looks colour the shell, 2 painted in code, 4 double sided, 8 human: red blood, 16 wears the army's paint), y mean brightness of the shell texture, z roughness factor, w metal factor
     vec4 tint;     // rgb colour factor
-    ivec4 kind;    // x first row of the kind, y joints, z 1 = between frames, 0 = nearest frame
+    ivec4 kind;    // x first row of the kind, y joints, z 1 = between frames, 0 = nearest frame, w which painted kind it is
     vec4 glow;
 } pc;
 

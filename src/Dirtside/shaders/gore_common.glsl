@@ -58,12 +58,12 @@ vec4 gnoise3(vec3 p)
 vec3 flight(vec3 from, vec3 speed, float drag, float t)
 {
     float e = (1.0 - exp(-drag * t)) / drag;
-    return vec3(from.x + speed.x * e, from.y + (speed.y + 9.81 / drag) * e - 9.81 / drag * t, from.z + speed.z * e);
+    return vec3(from.x + speed.x * e, from.y + (speed.y + GRAVITY / drag) * e - GRAVITY / drag * t, from.z + speed.z * e);
 }
 vec3 flightSpeed(vec3 speed, float drag, float t)
 {
     float e = exp(-drag * t);
-    return vec3(speed.x * e, (speed.y + 9.81 / drag) * e - 9.81 / drag, speed.z * e);
+    return vec3(speed.x * e, (speed.y + GRAVITY / drag) * e - GRAVITY / drag, speed.z * e);
 }
 vec3 toWorld(vec3 map) { return vec3(map.x - goreP.origin.x, map.y, map.z - goreP.origin.y); }
 vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }

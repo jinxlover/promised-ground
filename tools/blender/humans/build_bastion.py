@@ -1,4 +1,4 @@
-"""The human places: bastion kit, coffins, stores and the first machines (docs/ART.md section 3). Writes assets/places/<kind>.place.
+"""The human places: bastion kit, stores and the first machines (docs/ART.md section 3). Writes assets/places/<kind>.place.
 
     blender -b --factory-startup --python tools/blender/humans/build_bastion.py -- [kind ...] [--pictures DIR] [--size W,H]
 
@@ -63,10 +63,9 @@ def walkway(k, x0, x1, y, z0, z1):
     for p in k.line((x0, y, rail), (x1, y, rail), 1.6): k.bar(p, p + V((0, 1.08, 0)), .06, .06, "iron")
 
 
-def spade_sign(k, x, y, z, s, layer="bone"):
-    """The colony's mark: a spade, blade down, in relief."""
-    P = lambda pts, t: (k.face([(x + a * s, y + b * s, z + t) for a, b in pts], layer, .2, split=False), [k.face([(x + a[0] * s, y + a[1] * s, z), (x + b[0] * s, y + b[1] * s, z), (x + b[0] * s, y + b[1] * s, z + t), (x + a[0] * s, y + a[1] * s, z + t)], layer, .7, split=False) for a, b in zip(pts, pts[1:] + pts[:1])])
-    P([(-.28, .0), (-.27, -.30), (-.12, -.50), (0, -.58), (.12, -.50), (.27, -.30), (.28, .0)], .05); P([(-.055, .0), (.055, .0), (.055, .42), (-.055, .42)], .05); P([(-.20, .42), (.20, .42), (.20, .52), (-.20, .52)], .05)
+def plain_sign(k, x, y, z, s, layer="bone"):
+    """Where the colony's mark will go: a blank plate in relief with a rim, until the user has picked an emblem."""
+    k.box((x, y, z + .02), (.80 * s, .96 * s, .05), "iron", .015); k.box((x, y, z + .05), (.68 * s, .84 * s, .05), layer, .015)
 
 
 # ------------------------------------------------------------------------------------------------ bastion
@@ -129,7 +128,7 @@ def gate(k):
     o = [(0, 5.6, 0.0, 4.0, 7.6)]; k.arch_wall(at(0, 0, .55), -2.8, 2.8, 0.0, 10.2, o, "concrete", .9, reveal="concrete", back=None, rim="iron", rim_w=.34, rim_out=.14); k.arch_wall(at(0, 0, -3.4) @ rot("Y", 180), -2.8, 2.8, 0, 10.2, o, "concrete", .9, back=None, rim="iron", rim_w=.3)
     k.face([(-2.8, 10.2, .55), (2.8, 10.2, .55), (2.8, 10.2, -3.4), (-2.8, 10.2, -3.4)], "concrete"); cornice(k, -2.8, 2.8, 10.25, .55, .5, .3); merlons(k, -2.8, 2.8, 10.5, .75, .6, 3, 1.2); merlons(k, -2.8, 2.8, 10.5, -3.0, .5, 3, 1.0)
     k.box((0, 8.7, .62), (1.9, 1.7, .14), "plate", .03, sides="xXyYZ"); k.rivets([V((sx * .85, 8.7 + sy * .75, .70)) for sx in (-1, 1) for sy in (-1, 0, 1)], (0, 0, 1), .05)
-    if k.d < 2: spade_sign(k, 0, 8.78, .70, 1.15, "orange")
+    if k.d < 2: plain_sign(k, 0, 8.78, .70, 1.15, "orange")
     for s in (-1, 1):
         k.moving(OPEN, axis=(s, 0, 0), amp=2.7); k.box((s * 1.45, 3.9, -.75), (2.9, 7.8, .26), "plate", .03)
         for y in (.5, 2.6, 4.7, 6.6): k.box((s * 1.45, y, -.58), (2.85, .34, .12), "iron", .02); k.rivets(k.line((s * .1, y, -.52), (s * 2.8, y, -.52), .30), (0, 0, 1), .055)
@@ -188,7 +187,7 @@ def bell(k):
             k.face([(-r - .1, 22.0, r + .1), (r + .1, 22.0, r + .1), (0, 29.2, 0)], "plate"); k.bar((-r - .1, 22.0, r + .1), (0, 29.25, 0), .24, .24, "iron", .03); k.face([(-1.3, 22.0, r + .16), (1.3, 22.0, r + .16), (0, 24.8, r - .1)], "concrete"); k.face([(0, 24.8, r - .1), (1.3, 22, r + .16), (0, 24.4, .9)], "iron"); k.face([(-1.3, 22, r + .16), (0, 24.8, r - .1), (0, 24.4, .9)], "iron"); k.lathe([(0, 0), (.55, 0), (.62, .08), (.55, .12)], (0, 22.95, r - .02), (0, 0, 1), "brass", 12)
     k.face([(-r, 15.0, c - r), (-r, 15.0, c + r), (r, 15.0, c + r), (r, 15.0, c - r)], "concrete"); k.lathe([(.30, 0), (.30, .2), (.10, .3), (.08, 1.6), (0, 1.65)], (0, 29.1, c), (0, 1, 0), "brass", 8)
     if k.d < 2:
-        with k.under(at(0, 30.6, c)): spade_sign(k, 0, .3, -.03, 1.0, "brass")
+        with k.under(at(0, 30.6, c)): plain_sign(k, 0, .3, -.03, 1.0, "brass")
     for s in (-1, 1): k.bar((s * 2.4, 20.6, c), (s * .55, 20.6, c), .3, .35, "timber")
     k.light((0, 17.5, c), .55, 4.0); k.moving(SWING, (0, 20.5, c), (1, 0, 0), .55, .55); k.bar((-.9, 20.5, c), (.9, 20.5, c), .26, .26, "iron", .02); k.lathe([(.0, 0), (.42, .02), (.56, .25), (.62, .9), (.74, 1.5), (1.02, 2.05), (1.10, 2.15), (1.0, 2.15), (.66, 1.4), (.5, .6)], (0, 20.25, c), (0, -1, 0), "brass", 18, wear=[0, 0, 0, 0, 0, .8, 0, 0, 0]); k.lathe([(.06, 0), (.06, 1.9), (.17, 2.0), (.17, 2.25), (0, 2.35)], (0, 20.2, c), (0, -1, 0), "iron", 8); k.still()
 
@@ -236,7 +235,7 @@ def gable(k):
     if k.d < 2:
         for x in (-.8, 0, .8): k.bar((x, 3.9, .33), (x, 9.3 - abs(x) * .7, .33), .14, .12, "iron")
         for y in (4.9, 6.0, 7.1, 8.2): k.box((0, y, .33), (3.2 - max(0, y - 7.4) * 1.2, .14, .12), "iron")
-        door(k, at(0, 0, .55), 2.0, 2.9, "plate"); k.light((0, 7, 1.4), .8, 6, .1); spade_sign(k, 0, 11.6, .05, 1.1, "bone")
+        door(k, at(0, 0, .55), 2.0, 2.9, "plate"); k.light((0, 7, 1.4), .8, 6, .1); plain_sign(k, 0, 11.6, .05, 1.1, "bone")
     for s in (-1, 1): buttress(k, s * 5.5, 8.6, 1.1, (2.0, 1.4, .8), 0); k.lamp((s * 1.75, 3.0, .75), .9); k.rivets(k.line((s * 2.15, 1.6, .25), (s * 2.15, 10.8, .25), .4), (0, 0, 1), .05)
 
 
@@ -290,66 +289,6 @@ def rubble(k):
     for i in range((34, 14, 4)[k.d]):
         a = r.uniform(0, 6.28); d = r.uniform(.2, 2.9) ** 1; s = r.uniform(.35, 1.0); y = max(0, 1.0 - d * .34); m = at(d * math.cos(a), y + s * .1, d * math.sin(a) * .8) @ rot("Y", r.uniform(0, 360)) @ rot("X", r.uniform(-40, 40)) @ rot("Z", r.uniform(-30, 30)); k.box((0, 0, 0), (s * r.uniform(.8, 1.6), s * r.uniform(.35, .7), s), r.choice(["concrete", "concrete", "plate", "brick"]), .05, m)
     for i in range((9, 4, 1)[k.d]): a = r.uniform(0, 6.28); p = V((1.6 * math.cos(a), .6, 1.3 * math.sin(a))); k.bar(p, p + V((r.uniform(-1.2, 1.2), r.uniform(.4, 1.7), r.uniform(-1, 1))), .10, .12, "iron")
-
-
-# ------------------------------------------------------------------------------------------------ coffins
-
-def hexa(w, h, y0=0.0): return [V((-w * .34, y0, 0)), V((w * .34, y0, 0)), V((w * .5, y0 + h * .66, 0)), V((w * .33, y0 + h, 0)), V((-w * .33, y0 + h, 0)), V((-w * .5, y0 + h * .66, 0))]
-
-
-def coffin_shell(k, w=1.36, h=2.62, d=1.15):
-    """The tube: six thick sides, open front (+Z) and back (-Z). Sides never open."""
-    o = hexa(w, h); t = .14; c = V((0, h * .52, 0)); inn = [c + (p - c) * (1 - t / (w * .42)) for p in o]; z1, z0 = d / 2, -d / 2; b = .05 if k.d == 0 else 0
-    for i in range(6):
-        a, e = o[i], o[(i + 1) % 6]; p, q = inn[i], inn[(i + 1) % 6]; Z = lambda v, z, s=1.0: (c.x + (v.x - c.x) * s, c.y + (v.y - c.y) * s, z); s = .965
-        k.face([Z(a, z1 - b), Z(a, z0 + b), Z(e, z0 + b), Z(e, z1 - b)], "iron")
-        if b: k.face([Z(a, z1 - b), Z(e, z1 - b), Z(e, z1, s), Z(a, z1, s)], "bone", .9, split=False); k.face([Z(a, z0, s), Z(e, z0, s), Z(e, z0 + b), Z(a, z0 + b)], "bone", .9, split=False)
-        s = s if b else 1; k.face([Z(a, z1, s), Z(e, z1, s), (q.x, q.y, z1), (p.x, p.y, z1)], "bone", .3, split=False); k.face([Z(e, z0, s), Z(a, z0, s), (p.x, p.y, z0), (q.x, q.y, z0)], "bone", .3, split=False); k.face([(p.x, p.y, z1), (q.x, q.y, z1), (q.x, q.y, z0), (p.x, p.y, z0)], "iron")
-        if k.d < 2 and i != 0:  # ribs round the outside
-            m = (a + e) / 2; dr = (e - a); ln = dr.length; n = V((dr.y, -dr.x, 0)).normalized()
-            for z in (-.28, .28): k.bar(a + n * .03 + V((0, 0, z)), e + n * .03 + V((0, 0, z)), .07, .12, "iron", .015, up=n)
-            k.rivets([a.lerp(e, f) + n * .065 + V((0, 0, z)) for f in (.2, .5, .8) for z in (-.28, .28)], n, .032)
-            if i in (1, 4): k.face([a.lerp(e, .28) + n * .012 + V((0, 0, .18)), a.lerp(e, .28) + n * .012 + V((0, 0, -.18)), a.lerp(e, .72) + n * .012 + V((0, 0, -.18)), a.lerp(e, .72) + n * .012 + V((0, 0, .18))], "orange", split=False)
-    for z in (-.35, .35): k.box((0, -.02, z), (w * .75, .12, .16), "steel", .02)
-    k.box((0, h + .06, 0), (w * .5, .12, d * .55), "iron", .03); k.lathe([(.10, 0), (.13, .03), (.13, .09), (.09, .12)], (0, h + .11, 0), (0, 1, 0), "brass", 10)
-    if k.d < 2: k.light((0, h * .78, 0), .55, 1.8); k.box((0, h * .865, 0), (.34, .05, .16), "glow"); k.box((0, h * .34, -.1), (w * .62, .05, .30), "leather" if False else "timber")
-
-
-def coffin_lid(k, w=1.36, h=2.62, sign=True, t=.09):
-    """A lid in its own XY plane, foot at the origin, outside towards +Z."""
-    o = hexa(w * .94, h * .97, .04); c = V((0, h * .52, 0)); f = [c + (p - c) * .91 for p in o]; z = V((0, 0, t)); back = [p for p in o]; k.face([p + z for p in f], "bone", split=False); k.face(back[::-1], "iron", split=False)
-    for i in range(6): a, e, g, j = o[i], o[(i + 1) % 6], f[(i + 1) % 6], f[i]; k.face([a, e, e + z * .5, a + z * .5], "iron", split=False); k.face([a + z * .5, e + z * .5, g + z, j + z], "bone", .85, split=False)
-    if k.d < 2:
-        for y in (.22, .78): k.box((0, h * y, t + .02), (w * (.66 if y < .5 else .80), .12, .05), "iron", .015); k.rivets([V((x * w, h * y, t + .045)) for x in (-.27, -.09, .09, .27)], (0, 0, 1), .03)
-        if sign: spade_sign(k, 0, h * .52, t, .62, "orange")
-
-
-@kind("coffin_closed")
-def coffin_closed(k):
-    coffin_shell(k)
-    with k.under(at(0, 0, .575)): coffin_lid(k)
-    with k.under(at(0, 0, -.575) @ rot("Y", 180)): coffin_lid(k, sign=False)
-    k.smoke((0, 2.9, 0), .12, .15)
-
-
-@kind("coffin_open")
-def coffin_open(k):
-    """Landed and used: both lids down flat on the ground."""
-    coffin_shell(k)
-    with k.under(at(0, .10, .60) @ rot("X", 96)): coffin_lid(k)
-    with k.under(at(0, .10, -.60) @ rot("Y", 180) @ rot("X", 96)): coffin_lid(k, sign=False)
-
-
-@kind("coffin_wall")
-def coffin_wall(k):
-    """As a wall: the front lid, hinged half way, is a breast-high shield to shoot over; the back is open. Set them side by side, 1.4 m apart."""
-    coffin_shell(k); w, h = 1.36, 2.62; y = .98
-    with k.under(at(0, .05, .70) @ rot("X", 13)):
-        k.face([(-.56, 0, .10), (.56, 0, .10), (.70, y, .10), (-.70, y, .10)], "bone"); k.face([(.56, 0, 0), (-.56, 0, 0), (-.70, y, 0), (.70, y, 0)], "iron"); k.face([(-.70, y, .10), (.70, y, .10), (.70, y, 0), (-.70, y, 0)], "steel", .9); k.face([(.56, 0, .10), (.56, 0, 0), (.70, y, 0), (.70, y, .10)], "iron", .6); k.face([(-.56, 0, 0), (-.56, 0, .10), (-.70, y, .10), (-.70, y, 0)], "iron", .6)
-        for yy in (.18, .74): k.box((0, yy, .12), (1.16 + .14 * yy, .10, .05), "iron", .015); k.rivets([V((x, yy, .145)) for x in (-.45, -.15, .15, .45)], (0, 0, 1), .032)
-        if k.d < 2: k.box((0, .46, .115), (.46, .22, .03), "orange", .01)
-    for s in (-1, 1): k.bar((s * .52, .75, .58), (s * .56, .70, .92), .05, .05, "steel")
-    with k.under(at(0, .10, -.60) @ rot("Y", 180) @ rot("X", 97)): coffin_lid(k, sign=False)
 
 
 # ------------------------------------------------------------------------------------------------ stores

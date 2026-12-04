@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 ANIM, MODELS = os.path.join(ROOT, "assets", "anim"), os.path.join(ROOT, "assets", "models")
-KINDS = ("soldier_rifle", "soldier_gunner")
+KINDS = ("soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant"); MUZZLE = {"soldier_rifle": .66, "soldier_gunner": .81, "soldier_flame": .82, "soldier_sergeant": .41}
 
 
 def read(name):
@@ -99,7 +99,7 @@ def stand_aim(idle, kneel, off):
         s0, s1, s2 = (c["q"][t, ix[j]] for j in ("Spine", "Spine1", "Spine2")); have = mul(mul(s0, s1), s2); fix = mul(want, inv(have)); third = slerp([0, 0, 0, 1], fix, 0.34)
         s0 = mul(third, s0); s1 = mul(third, s1); c["q"][t, ix["Spine"]], c["q"][t, ix["Spine1"]] = s0, s1; c["q"][t, ix["Spine2"]] = mul(inv(mul(s0, s1)), want)
         for j in up: c["q"][t, ix[j]] = kneel["q"][t, ix[j]]
-        local_turn(c, t, "Head", turn([0, 0, 1], 11), off)  # eyes up from the stock, so the face shows under the brim
+        local_turn(c, t, "Head", turn([0, 0, 1], 2), off)  # cheek on the stock, eyes level: the helmet has no brim to look past
     c["loops"] = 1; return c
 
 
@@ -163,8 +163,9 @@ def main():
         acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "crouch_walk", "speed": round(speed["crouch_walk"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
                 "TakeCover": {"clip": "cover"}, "Aim": {"clip": "aim"}, "Fire": {"clip": "burst" if kind == "soldier_gunner" else "fire"}, "Reload": {"clip": "reload"}, "Throw": {"clip": "throw"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"},
                 "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}}
-        json.dump({"height": 1.83, "radius": 0.4, "acts": acts, "parts": [], "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, 0.60 if kind == "soldier_rifle" else 0.80, 0.03],
-                   "looks": {"standard": {}}, "glow": [0, 0, 0]}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
+        json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": [], "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
+                   "looks": {"standard": {}}, "glow": [0, 0, 0],
+                   "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
     print({k: round(v, 2) for k, v in speed.items()}, {n: len(c["q"]) for n, c in made.items()})
 
 
