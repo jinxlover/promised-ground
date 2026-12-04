@@ -4,7 +4,9 @@
 - `IUi` has one more member, `SliderOwn`: a slider with the game's own value marked in the middle, orange when changed, with an arrow back. It has a plain fallback in the interface, so any other `IUi` still builds. The real one is in `Ui.cs`.
 - New, small: `IChanging` (in `BattleSim.Change.cs`): `Data` and `Change(numbers)`, called between steps. `BattleSim` has it. If somebody wraps the battle, the panel finds it through `Live.Sim`.
 
-Branch `play/tuning`, copy `E:\Dirtside-data\wt\play-tuning`. **`play/window` as of e5496d1 is merged in**, to build against the real interface.
+**State: done.**
+
+Branch `play/tuning`, copy `E:\Dirtside-data\wt\play-tuning`. **`play/window` as of 38b7090 is merged in**, to build against the real interface.
 
 ## For the player
 - **F1** opens the panel, the battle goes on. Tabs: Soldiers, Weapons, Artillery, Bugs, How they behave, Battle size. A search box looks through all of them.
@@ -21,12 +23,12 @@ Branch `play/tuning`, copy `E:\Dirtside-data\wt\play-tuning`. **`play/window` as
 - "Howitzers 6, mortars 4" in `tactics.json` was really 5 and 5 in the game. Each now counts for itself and the file says 5 and 5. **The battle is the same as before** (compared with the old build on three battles).
 
 ## Edits in WINDOW's files
-`PlayPart.cs` and `Ui.cs` (`SliderOwn`), `PlayApp.cs` (two lines: the first battle takes the last used numbers; the test script keeps its own folder and leaves the clipboard alone), `PlaySmoke.cs` (one word and one call; the script itself is in `PlaySmoke.Settings.cs`).
+`PlayPart.cs` and `Ui.cs` (`SliderOwn`), `PlayApp.cs` (three lines: the first battle takes the last used numbers; the test script keeps its own folder and leaves the clipboard alone), `PlaySmoke.cs` (one word and one call; the script itself is in `PlaySmoke.Settings.cs`).
 
 ## Checked
 - Each number was pushed to its ends in the middle of small battles, once, to see whether the battle takes a different course. That is how the `unused` list came about. A few only show in rare moments (dragging a wounded man, a box from the store, nests that go round the side after a failed attack); for those I read the code.
 - Tests: `ChangeTests` (a change acts, no change gives the same battle, the description check seen failing on purpose), `SettingsTests` (the panel played without a window: live change, compare, handles, search, save, load, reset, start again; the counts agree with the rules' own).
-- The real window, hidden and silent: SMOKE
+- The real window, hidden and silent: 82 checks, 0 wrong, the panel among them (typed number, dragged handle, F2, reset). Pictures: `E:Dirtside-dataplay-tuning-smokebalance.png` and `balance-changed.png`.
 
 ## Honest gaps
 - Extreme values were tried for crashes, not for sense. Some look silly.
