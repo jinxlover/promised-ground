@@ -39,7 +39,7 @@ void main()
     float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
     float track = 1.0 - smoothstep(1.5, 2.7, road + ragged * 1.2); float wheel = smoothstep(0.55, 0.15, abs(road - 0.95 + ragged * 0.2));
     bare = max(bare, track * mix(0.62, 1.0, wheel));
-    bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.1) * 0.75);
+    bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.6) * 0.75);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
     bare = max(bare, smoothstep(0.72, 1.15, wet + (mid.r - 0.5) * 0.4 + (patches_ - 0.5) * 1.5) * 0.85);
     bare = max(bare, smoothstep(-2.6, -0.6, shore));
@@ -83,7 +83,7 @@ void main()
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
         float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04; puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
-        e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.30, smoothstep(-0.25, 0.0, stand) * 0.8);
+        e.albedo *= 1.0 - 0.50 * smoothstep(-0.6, 0.0, stand); 
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
     }

@@ -38,7 +38,7 @@ def build(name, seed, height, radius, snapped, broken, children):
                             angle=[(0.7, 1.25), (0.5, 1.1), (0.5, 1.0), (0.5, 0.9)], min_radius=[0.05, 0.026, 0.016, 0.011, 0.008])
     style.length_scale = [height, height * 0.4, height * 0.18, 0.6]
     lean = Vector((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), 1)).normalized(); root = branching.grow(rng, style, Vector((0, 0, -0.5)), lean, height + 0.5, radius, 0)
-    for i, p in enumerate(root.points): root.radii[i] *= 1 + 0.7 * math.exp(-max(p.z, 0) / 0.35)
+    for i, p in enumerate(root.points): root.radii[i] *= 1 + 0.3 * math.exp(-max(p.z, 0) / 0.5)
     top = cut(root, (snapped + 0.5) / (height + 0.5)) if snapped else None
     for b in list(root.walk()):
         if b.level >= 1 and rng.random() < broken: cut(b, rng.uniform(0.15, 0.6))

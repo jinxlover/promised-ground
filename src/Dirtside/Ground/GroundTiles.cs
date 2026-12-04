@@ -43,7 +43,7 @@ public sealed unsafe class GroundTiles : IDisposable
     }
 
     private sealed class BaseTile { public int Layer = -1; public long Used; public float[] Height = null!; public uint[] Kind = null!; public float Low, High; }
-    private sealed class ChangeTile { public int Level, X, Z, Layer; public long Used; public bool Trench; public int X0, Z0, X1 = -1, Z1 = -1; }
+    private sealed class ChangeTile { public int Level, X, Z, Layer; public long Used; public bool Trench; public int X0, Z0, X1 = -1, Z1 = -1; public int SX0, SZ0, SX1 = -1, SZ1 = -1; }
 
     private readonly GpuContext _gpu; private readonly Earth _earth;
     private readonly Dictionary<(int, int, int), BaseTile> _base = []; private readonly Dictionary<(int, int, int), ChangeTile> _change = []; private readonly Dictionary<(int, int, int), (float Low, float High)> _bounds = [];
@@ -103,7 +103,12 @@ public sealed unsafe class GroundTiles : IDisposable
             foreach (var (x, z, level, tile) in _missing) { _bounds[(level, x, z)] = (tile.Low, tile.High); PutBase(tile); }
         }
         foreach (var n in _nodes) Finish(n);
-        foreach (var t in _change.Values) if (t.X1 >= t.X0) PutChange(t);
+        foreach (var t in _change.Values)
+        {
+            // Footprints come by the hundred every tick, all over: each layer takes its collected ones every sixteenth frame.
+            if (t.SX1 >= t.SX0 && (_frame + t.Layer) % 16 == 0) { Grow(ref t.X0, ref t.Z0, ref t.X1, ref t.Z1, t.SX0, t.SZ0, t.SX1, t.SZ1); t.SX0 = t.SZ0 = 0; t.SX1 = t.SZ1 = -1; }
+            if (t.X1 >= t.X0) PutChange(t);
+        }
         if (_cursor > 0) _gpu.Allocator.FlushAllocation(_stagingAllocation, ByteSize.Zero, (ByteSize)(int)_cursor);
         LastUploadBytes = _cursor; LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
@@ -213,9 +218,14 @@ public sealed unsafe class GroundTiles : IDisposable
                 var ax = (int)Math.Floor((c.X0 - x0) * scale) + ChangeBorder; var bx = (int)Math.Ceiling((c.X1 - x0) * scale) + ChangeBorder; var az = (int)Math.Floor((c.Z0 - z0) * scale) + ChangeBorder; var bz = (int)Math.Ceiling((c.Z1 - z0) * scale) + ChangeBorder;
                 if (bx < 0 || bz < 0 || ax >= ChangeTexels || az >= ChangeTexels) continue;
                 ax = Math.Max(ax, 0); az = Math.Max(az, 0); bx = Math.Min(bx, ChangeTexels - 1); bz = Math.Min(bz, ChangeTexels - 1); t.Trench |= c.Trench;
-                if (t.X1 < t.X0) (t.X0, t.Z0, t.X1, t.Z1) = (ax, az, bx, bz); else (t.X0, t.Z0, t.X1, t.Z1) = (Math.Min(t.X0, ax), Math.Min(t.Z0, az), Math.Max(t.X1, bx), Math.Max(t.Z1, bz));
+                if (c.Height) Grow(ref t.X0, ref t.Z0, ref t.X1, ref t.Z1, ax, az, bx, bz); else Grow(ref t.SX0, ref t.SZ0, ref t.SX1, ref t.SZ1, ax, az, bx, bz);
             }
         }
+    }
+
+    private static void Grow(ref int x0, ref int z0, ref int x1, ref int z1, int ax, int az, int bx, int bz)
+    {
+        if (x1 < x0) (x0, z0, x1, z1) = (ax, az, bx, bz); else (x0, z0, x1, z1) = (Math.Min(x0, ax), Math.Min(z0, az), Math.Max(x1, bx), Math.Max(z1, bz));
     }
 
     private void PutChange(ChangeTile t)

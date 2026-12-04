@@ -96,7 +96,7 @@ public static class LiveRun
         {
             for (var i = 0; i < 30; i++) Draw(o.From + i / 60.0, o.From + Math.Max(0, i - 1) / 60.0, i, null);
             foreach (var k in partMs.Keys.ToList()) partMs[k] = 0;
-            simMs.Clear(); digMs.Clear(); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
+            simMs.Clear(); digMs.Clear(); dressing.WorstMs = 0; var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
             for (var f = 0; f < o.Frames; f++)
             {
                 all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
@@ -144,8 +144,8 @@ public static class LiveRun
     private static void Dig(ISim sim, Earth earth)
     {
         foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h);
-        var b = sim.Bodies; for (var i = (int)(sim.Tick % 16); i < b.Length; i += 16)
-            if (b[i].Lift < 0.1f && b[i].Velocity.LengthSquared() > 0.1f) earth.Trample(b[i].X, b[i].Z, Math.Clamp(sim.Kinds[b[i].Kind].Radius, 0.35f, 1.6f), 0.22f);
+        var b = sim.Bodies; for (var i = (int)(sim.Tick % 32); i < b.Length; i += 32)
+            if (b[i].Lift < 0.1f && b[i].Velocity.LengthSquared() > 0.1f) earth.Trample(b[i].X, b[i].Z, Math.Clamp(sim.Kinds[b[i].Kind].Radius, 0.35f, 1.6f), 0.4f);
     }
 
     private static Options Parse(string[] args)

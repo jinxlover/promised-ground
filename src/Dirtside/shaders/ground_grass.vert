@@ -31,7 +31,7 @@ void main()
     if (hash(me) > grows) return;
 
     vec3 root = vec3(p.place.x + m.x, y, p.place.y + m.y); float far = distance(root, frame.camera.xyz), pixel = far * pc.misc.z;
-    float size = mix(0.20, 0.46, hash(me + 1u)) * (0.75 + 0.6 * kind.b + 0.35 * mid.g) * clamp((want - float(i)) / (0.22 * want), 0.0, 1.0);
+    float size = mix(0.22, 0.56, hash(me + 1u)) * (0.75 + 0.6 * kind.b + 0.35 * mid.g) * clamp((want - float(i)) / (0.22 * want), 0.0, 1.0);
     float laid = max(soil.g, soil.b * 0.8); float burnt = smoothstep(0.1, 0.6, soil.b);
     size *= (1.0 - 0.35 * laid) * (1.0 - 0.45 * burnt); if (size < 0.02) return;
 
