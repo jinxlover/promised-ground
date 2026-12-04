@@ -328,7 +328,7 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
     vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
     // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
-    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.94 * smoothstep(0.40, 0.75, roughness) : 1.0;
+    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.94 * smoothstep(0.34, 0.62, roughness) : 1.0;
     vec3 colour = (diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen) * frame.sunColour.rgb * shadow;
 
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.

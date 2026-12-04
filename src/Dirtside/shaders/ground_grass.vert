@@ -18,7 +18,7 @@ void main()
     int count = int(pc.misc.x), cell = int(pc.misc.y) + gl_InstanceIndex / count, i = gl_InstanceIndex % count;
     Patch p = patches[cell]; float want = p.place.w;
     uvec2 at = uvec2(ivec2(floor((p.place.xy + pc.origin.xy) / 8.0 + 0.5)) + 4096); uint seed = at.x * 73856093u ^ at.y * 19349663u;
-    vec2 r = fract(vec2(0.7548776662, 0.5698402910) * float(i + 1) + vec2(hash(seed), hash(seed + 1u))); uint me = seed + uint(i) * 2654435761u;
+    vec2 r = fract(vec2(0.7548776662, 0.5698402910) * float(i + 1) + vec2(hash(seed), hash(seed + 1u))); r = fract(r + 0.11 * (vec2(hash(seed + uint(i) * 97u), hash(seed + uint(i) * 89u + 7u)) - 0.5)); uint me = seed + uint(i) * 2654435761u;
     vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = vec3(0.0); normal = vec3(0.0, 1.0, 0.0); colour = vec4(0.0);
 
     vec4 kind = textureLod(baseKinds, kindUv(p, m), 0.0), soil = vec4(0.0); float y = baseBetween(p, m);

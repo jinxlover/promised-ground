@@ -87,7 +87,7 @@ public static class LiveRun
         {
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
-            var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.4f, Saturation = 0.96f }; if (blend is { } b) post = post with { TaaBlend = b };
+            var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.4f, Saturation = 0.90f }; if (blend is { } b) post = post with { TaaBlend = b };
             dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); c.Renderer.Render(c.Camera, (float)t, index, post);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.Out))!); var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Out))!, Path.GetFileNameWithoutExtension(o.Out));

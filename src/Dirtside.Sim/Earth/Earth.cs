@@ -188,9 +188,9 @@ public sealed class Earth
         soil = Most(soil, 1 - Ramp(0.95f, 1.3f, s + fine * 0.15f), 1 - Ramp(1, 1.35f, s), 0, Ramp(0.1f, 0.5f, slow) * 0.6f * (1 - Ramp(0.8f, 1, s)));
     });
 
-    public void Scorch(double x, double z, float radius) => Each(x, z, radius * 1.4f, radius * 1.4f, false, false, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
+    public void Scorch(double x, double z, float radius) => Each(x, z, radius * 1.8f, radius * 1.8f, false, false, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
     {
-        var s = MathF.Sqrt(dx * dx + dz * dz) / radius + 0.35f * Slow(ix, iz, 9) + 0.15f * Fine(ix, iz); if (s > 1.2f) return;
+        var s = MathF.Sqrt(dx * dx + dz * dz) / radius + 0.75f * Slow(ix, iz, 9) + 0.35f * Fine(ix, iz); if (s > 1.2f) return;
         soil = Most(soil, 0.25f * (1 - Ramp(0.2f, 0.7f, s)), 0.7f * (1 - Ramp(0.5f, 1, s)), 1 - Ramp(0.55f, 1.05f, s), 0);
     });
 

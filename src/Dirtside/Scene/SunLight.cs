@@ -9,7 +9,7 @@ namespace Dirtside.Scene;
 /// <param name="Clouds">How dark cloud shadows are, 0..1.</param>
 public sealed record OpenAir(Vector3 Horizon, Vector3 Zenith, float Haze, float HazeHeight, float Clouds)
 {
-    public static OpenAir Clear => new(new Vector3(1.45f, 1.60f, 1.78f), new Vector3(0.36f, 0.66f, 1.32f), 0.00012f, 420f, 0.50f);
+    public static OpenAir Clear => new(new Vector3(1.45f, 1.60f, 1.78f), new Vector3(0.46f, 0.72f, 1.20f), 0.00012f, 420f, 0.50f);
 }
 
 /// <summary>
