@@ -40,9 +40,12 @@ public sealed class BattleData
     }
 
     /// <summary>Reads the numbers; with a folder, from that folder instead of the built-in copy (for trying changes without building).</summary>
-    public static BattleData Load(string? folder = null)
+    public static BattleData Load(string? folder = null) => Load(n => Read(n, folder));
+
+    /// <summary>The same, from wherever the files come.</summary>
+    public static BattleData Load(Func<string, JsonElement> read)
     {
-        var w = Read("weapons.json", folder); var b = Read("bodies.json", folder); var t = Read("tactics.json", folder);
+        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json");
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         return new BattleData
         {

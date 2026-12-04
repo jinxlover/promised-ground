@@ -71,6 +71,11 @@ public interface IUi
     bool Toggle(string text, ref bool on);
     /// <summary>Drag, or click the number and type it. True when changed.</summary>
     bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null);
+    /// <summary>A slider for a number that has a usual value: a mark shows it, a changed one is orange with a small arrow back. True when changed.</summary>
+    bool SliderOwn(string id, string text, ref float value, float own, float least, float most, string format = "0.##", string? tip = null)
+    {
+        var back = false; if (value != own) { back = Button("<", 24); SameLine(); } var moved = Slider(id, text, ref value, least, most, format, tip); if (back) value = own; return moved || back;
+    }
     bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names);
     bool TextBox(string id, ref string text, float width = 0);
     void SameLine(); void Space(float points = 8);

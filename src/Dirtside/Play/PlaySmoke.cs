@@ -7,7 +7,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>Plays the window by script: hidden, without a speaker, without touching the real mouse. Each step does something or checks something, then waits some frames.</summary>
-public sealed class PlaySmoke(string folder)
+public sealed partial class PlaySmoke(string folder)
 {
     /// <summary>What the window is said to measure, when the script pretends it was minimised.</summary>
     public int2? Size { get; private set; }
@@ -85,6 +85,8 @@ public sealed class PlaySmoke(string folder)
         Do(1, () => { _ring = Map; _panel = true; }); Mouse(() => Where("Number 3"), 60); Picture("panel.png", 1); Do(1, () => { n = C.Camera.ViewWidthMetres; Check(C.Ground(Where("Number 3")) is null, "the ground answers through a panel"); g = Where("Number 5"); }); Do(20, () => _app.Hands.Wheel(-2)); Do(1, () => Check(Where("Number 5").Y < g.Y - 60 && C.Camera.ViewWidthMetres == n, "the wheel didn't scroll the panel, or went through it"));
         Mouse(() => Where("Number 5") + new Vector2(375, 0)); Button(0); Do(2, () => _app.Hands.Type("77.5x")); Press("Backspace"); Press("W"); Press("Enter"); Do(1, () => Check(_numbers[5] == 77.5f, $"77.5 was typed, the number is {_numbers[5]}"));
         Do(1, () => g = Where("Numbers")); Mouse(() => g); Do(2, () => _app.Hands.Button(0, true)); Mouse(() => g + new Vector2(-300, 80), 3); Do(3, () => _app.Hands.Button(0, false)); Do(1, () => Check(Vector2.Distance(Where("Numbers"), g + new Vector2(-300, 80)) < 3, $"the panel was dragged from {g} to {Where("Numbers")}")); Button(0); Do(1, () => { _app.Ui.Seen!.Remove("Number 5"); }); Do(1, () => { }); Do(1, () => { Check(_app.Ui.Find("Number 5") is null, "a click on the title didn't fold the panel"); _panel = false; });
+
+        Balance();
 
         // Esc waits. Other graphics in the middle of a battle.
         Press("Escape"); Do(20, () => { Check(_app.Menu.Open, "Esc didn't open the menu"); t = C.Time; }); Do(1, () => Check(C.Time == t, "the battle went on under the menu")); Click("Graphics"); Click("Low"); Click("Use these"); Do(30, () => { });
