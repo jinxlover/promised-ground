@@ -134,7 +134,7 @@ void main()
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
-        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.07, puddle * puddle); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? 0.08 : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {

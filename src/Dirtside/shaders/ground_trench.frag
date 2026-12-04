@@ -14,7 +14,7 @@ void main()
         gradX = dFdx(worldPosition.xz); gradY = dFdy(worldPosition.xz); vec4 mid = noiseAt(wrapped, 16.0), wide = noiseAt(wrapped, 64.0);
         Stuff s = fetch(MUD, wrapped, TURN_B, TILE); s.albedo *= vec3(0.92, 0.85, 0.75); wetten(s, 0.85);
         float stand = smoothstep(0.0, 0.10, mid.r * 0.7 + wide.g * 0.8 - 0.76 - s.height * 0.3);
-        lit.albedo = mix(s.albedo * 1.55, vec3(0.060, 0.048, 0.034), stand); lit.metallic = stand * 0.03; lit.roughness = mix(s.rough, 0.05, stand); lit.normal = normalize(mix(vec3(-s.bend.x, 1.0, -s.bend.y), vec3(0.0, 1.0, 0.0), stand));
+        lit.albedo = mix(s.albedo * 1.55, vec3(0.060, 0.048, 0.034), stand); lit.metallic = stand * 0.03; lit.roughness = stand > 0.5 ? 0.08 : max(s.rough, 0.60); lit.normal = normalize(mix(vec3(-s.bend.x, 1.0, -s.bend.y), vec3(0.0, 1.0, 0.0), stand));
         lit.occlusion = s.ao;
     }
     else
