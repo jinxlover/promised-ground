@@ -1,0 +1,97 @@
+#version 450
+
+// Ash-olive grass, umber earth where it was broken, chalk where it was dug deep, soot where it burnt, standing water in the hollows.
+#include "ground_surface.glsl"
+
+layout(location = 0) in vec3 worldPosition;
+layout(location = 1) in vec2 slope;
+layout(location = 2) in vec3 kindAt;
+layout(location = 3) in vec3 changeAt;
+layout(location = 4) flat in float changeScale;
+layout(location = 0) out vec4 outColour;
+
+void main()
+{
+    vec2 wrapped = worldPosition.xz + pc.origin.xy, whole = worldPosition.xz + pc.origin.zw;
+    gradX = dFdx(worldPosition.xz); gradY = dFdy(worldPosition.xz);
+    float footprint = max(length(gradX), length(gradY));
+    vec4 kind = texture(baseKinds, kindAt);
+    vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0; vec2 bend = vec2(0.0);
+    if (changeAt.z >= 0.0)
+    {
+        vec2 shape = textureLod(changeShape, changeAt, 0.0).rg; rise = shape.r; trench = shape.g;
+        if (trench < TRENCH_TOP - 0.01) discard;
+        soil = textureLod(changeSoil, changeAt, 0.0);
+        float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
+        bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
+                    textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
+    }
+    vec2 lie = slope + bend; float steep = length(lie);
+    vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
+    float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
+
+    // ---- how bare
+    float ragged = (mid.b - 0.5) * 0.9 + (fine.g - 0.5) * 0.5;
+    float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
+    float track = 1.0 - smoothstep(1.5, 2.7, road + ragged * 1.2); float wheel = smoothstep(0.55, 0.15, abs(road - 0.95 + ragged * 0.2));
+    bare = max(bare, track * mix(0.62, 1.0, wheel));
+    bare = max(bare, smoothstep(0.35, 0.95, kind.a + (mid.g - 0.5) * 0.9) * 0.72);
+    bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
+    bare = max(bare, smoothstep(0.55, 1.0, wet + (mid.r - 0.5) * 0.7 + (wide.b - 0.5) * 0.2) * 0.75);
+    bare = max(bare, smoothstep(-2.6, -0.6, shore));
+    bare = clamp(bare, 0.0, 1.0);
+
+    Stuff s; float leaf = 1.0;
+    vec3 tone = grassTone(whole, wrapped, wet);
+    if (bare < 0.97)
+    {
+        s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
+        float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.80) * tone;
+        // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
+        s.albedo *= 0.80 + 0.42 * mid.b; s.bend += (vec2(mid.b, fine.g) - 0.5) * 0.35;
+        s.albedo = mix(s.albedo, s.albedo * vec3(1.15, 1.03, 0.86), soil.g * 0.6); // pressed grass shows its pale stems
+        s.height = s.height * 0.8 + 0.2 * mid.b;
+    }
+    float puddle = 0.0;
+    if (bare > 0.02)
+    {
+        float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.12, 0.0, 1.0);
+        float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
+        Stuff e = fetch(CLODS, wrapped, TURN_B, TILE), m = fetch(MUD, wrapped, STRAIGHT, TILE);
+        e.albedo *= vec3(1.12, 1.0, 0.92); m.albedo *= vec3(0.98, 0.90, 0.80); m.bend *= 0.8;
+        e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
+        float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
+        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(1.0, 0.98, 0.93); e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
+        e.albedo *= 0.82 + 0.36 * wide.b * mid.g * 2.0;
+        wetten(e, damp * 0.9);
+
+        // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
+        float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
+        float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
+        float hole = (-rise - level) * 4.0 * flatGround; float rut = (wheel * track * (wet * 1.3 + wide.g - 0.95)) * 2.2; float bog = (wet * 1.25 + mid.r * 0.8 + wide.g * 0.5 - 1.72) * 2.2 * (1.0 - smoothstep(0.1, 0.2, steep)) * step(rise, 0.1);
+        float stand = max(max(hole, rut), bog) - e.height * 0.35; puddle = smoothstep(0.0, 0.10, max(stand, shore * 1.2));
+        e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.22, smoothstep(-0.35, 0.0, stand) * 0.8);
+        leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
+        puddle *= 1.0 - leaf;
+    }
+    // ---- soot
+    if (soil.b > 0.01)
+    {
+        float b = clamp(soil.b + ragged * 0.6 * step(0.02, soil.b), 0.0, 1.0), char_ = smoothstep(0.15, 0.75, b);
+        vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.62, 0.85, fine.b) * 0.6);
+        s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
+    }
+
+    Surface lit;
+    vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
+    lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
+    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.72, smoothstep(-0.2, -1.3, rise));
+    if (puddle > 0.0)
+    {
+        // Water: nearly black, level, with a breath of wind on it; its light is the sky's.
+        vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
+        vec2 ripple = (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
+        lit.albedo = mix(lit.albedo, vec3(0.030, 0.024, 0.016), puddle); lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+    }
+    outColour = vec4(shade(lit, worldPosition), 1.0);
+}

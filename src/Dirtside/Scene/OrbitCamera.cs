@@ -13,9 +13,9 @@ public sealed class OrbitCamera
 {
     public const float VerticalFovDeg = 18f;
     public const float MinViewWidth = 12f;
-    public const float MaxViewWidth = 150f;
-    public const float MinPitch = 25f;
-    public const float MaxPitch = 65f;
+    public const float MaxViewWidth = 1600f;
+    public const float MinPitch = 4f;
+    public const float MaxPitch = 75f;
     public const float NearPlane = 0.5f;
     /// <summary>Height the camera keeps above the ground directly below it when <see cref="Ground"/> is set.</summary>
     public const float MinClearance = 3f;
@@ -37,14 +37,14 @@ public sealed class OrbitCamera
 
     public float YawDeg { get; set; }
 
-    /// <summary>Angle below the horizon, clamped to [25, 65] degrees.</summary>
+    /// <summary>Angle below the horizon, clamped to [4, 75] degrees (below about 9 the sky shows).</summary>
     public float PitchDeg
     {
         get => _pitchDeg;
         set => _pitchDeg = Math.Clamp(value, MinPitch, MaxPitch);
     }
 
-    /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, 150] metres.</summary>
+    /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, 1600] metres.</summary>
     public float ViewWidthMetres
     {
         get => _viewWidth;
@@ -96,7 +96,7 @@ public sealed class OrbitCamera
         // until the clearance holds. Bounded so a broken lookup cannot hang the frame.
         for (var i = 0; i < 400 && position.Y < Ground(position.X, position.Z) + MinClearance; i++)
         {
-            distance += 0.5f;
+            distance += MathF.Max(0.5f, distance * 0.01f);
             position = Focus + back * distance;
         }
 

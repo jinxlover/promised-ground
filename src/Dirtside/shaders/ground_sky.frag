@@ -1,0 +1,14 @@
+#version 450
+#include "lighting.glsl"
+layout(location = 0) in vec3 ray;
+layout(location = 0) out vec4 outColour;
+float wisps(vec2 p) { return volumeGradientNoise(p) * 0.5 + volumeGradientNoise(p * 2.1 + 7.0) * 0.27 + volumeGradientNoise(p * 4.3 + 3.0) * 0.15 + volumeGradientNoise(p * 9.1) * 0.08; }
+void main()
+{
+    vec3 d = normalize(ray); vec3 c = skyRadiance(d); float up = max(d.y, 0.0);
+    // A thin high layer and broken low cloud, seen almost edge on: long streaks that thicken to haze at the horizon.
+    vec2 q = d.xz / (up + 0.06); float high = smoothstep(0.48, 0.80, wisps(q * vec2(0.9, 2.2) + frame.camera.w * 0.002)), low = smoothstep(0.53, 0.68, wisps(q * 1.6 + 11.0 + frame.camera.w * 0.004));
+    float fade = smoothstep(0.0, 0.10, up); vec3 lit = frame.horizon.rgb * 1.25 + frame.sunColour.rgb * 0.10;
+    c = mix(c, lit, high * 0.35 * fade); c = mix(c, mix(frame.horizon.rgb * 0.62, lit, smoothstep(0.60, 0.85, wisps(q * 1.6 + 11.0 + normalize(frame.sunDirection.xz) * 0.12)) * 0.4 + 0.5), low * 0.55 * fade);
+    outColour = vec4(c, 1.0);
+}

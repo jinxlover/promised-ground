@@ -60,6 +60,12 @@ public struct FrameConstants
     public Vector4 VolumeInfo;
     /// <summary>Per volume slot: world to unit box coordinates (see VolumeInstance.WorldToUnit).</summary>
     public VolumeMatrixArray VolumeToUnit;
+    /// <summary>rgb sky just above the horizon, w haze density at height 0 (1/m; 0 = no open air, as in the old snow scene).</summary>
+    public Vector4 Horizon;
+    /// <summary>rgb sky overhead, w height (m) in which the haze thins to a third.</summary>
+    public Vector4 Zenith;
+    /// <summary>xy map position of the picture's origin, z how dark cloud shadows are, w snow lying on things (0..1).</summary>
+    public Vector4 World;
 }
 
 /// <summary>

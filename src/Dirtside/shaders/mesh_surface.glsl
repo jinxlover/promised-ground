@@ -118,7 +118,7 @@ void main()
     metallic *= 1.0 - dirt;
 
     float translucency = 0.0;
-    if (snowLayer)
+    if (snowLayer && frame.world.w > 0.0)
     {
         // Snow settles on up-facing surfaces, broken up at two scales; the vertex colour says where it can.
         vec2 snowUv = PATTERN_AT.xz / TILE_SNOW;

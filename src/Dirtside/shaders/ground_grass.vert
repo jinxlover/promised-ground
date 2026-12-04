@@ -1,0 +1,60 @@
+#version 450
+
+// Grass: tufts of real blades, standing where the ground says grass grows. No vertex buffers: the tuft's place, size, lean and colour
+// come from its number. The first n tufts of a cell are always spread evenly, so fewer are drawn far away without gaps.
+#include "lighting.glsl"
+#include "ground_common.glsl"
+
+#define BLADES 7
+invariant gl_Position;
+layout(location = 0) out vec3 worldPosition;
+layout(location = 1) out vec3 normal;
+layout(location = 2) out vec4 colour;   // w height along the blade
+
+float hash(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return float(n >> 8) / 16777216.0; }
+
+void main()
+{
+    int count = int(pc.misc.x), cell = int(pc.misc.y) + gl_InstanceIndex / count, i = gl_InstanceIndex % count;
+    Patch p = patches[cell]; float want = p.place.w;
+    uvec2 at = uvec2(ivec2(floor((p.place.xy + pc.origin.xy) / 8.0 + 0.5)) + 4096); uint seed = at.x * 73856093u ^ at.y * 19349663u;
+    vec2 r = fract(vec2(0.7548776662, 0.5698402910) * float(i + 1) + vec2(hash(seed), hash(seed + 1u))); uint me = seed + uint(i) * 2654435761u;
+    vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = vec3(0.0); normal = vec3(0.0, 1.0, 0.0); colour = vec4(0.0);
+
+    vec4 kind = textureLod(baseKinds, kindUv(p, m), 0.0), soil = vec4(0.0); float y = baseBetween(p, m);
+    vec2 wrapped = p.place.xy + m + pc.origin.xy, whole = p.place.xy + m + pc.origin.zw; vec4 mid = textureLod(NOISE, wrapped.yx / 16.0, 0.0);
+    if (p.layers.y >= 0.0) { vec3 uv = changeUv(p, m); vec2 shape = textureLod(changeShape, uv, 0.0).rg; if (shape.g < TRENCH_TOP + 0.15) return; y += shape.r; soil = textureLod(changeSoil, uv, 0.0); }
+    float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0;
+    float grows = (1.0 - smoothstep(0.15, 0.75, soil.r)) * smoothstep(1.3, 3.0, road + (mid.b - 0.5) * 2.0 + 1.2 * smoothstep(0.4, 0.0, road)) * (1.0 - smoothstep(-4.0, -1.0, shore)) * (1.0 - 0.6 * soil.b);
+    grows *= 1.0 - 0.85 * smoothstep(0.3, 0.9, kind.a + (mid.g - 0.5) * 0.9); grows *= 1.0 - 0.8 * smoothstep(0.55, 1.0, kind.b + (mid.r - 0.5) * 0.7);
+    grows *= 0.35 + 0.95 * smoothstep(0.25, 0.65, mid.b);                                            // it stands in tussocks
+    if (hash(me) > grows) return;
+
+    vec3 root = vec3(p.place.x + m.x, y, p.place.y + m.y); float far = distance(root, frame.camera.xyz), pixel = far * pc.misc.z;
+    float size = mix(0.20, 0.46, hash(me + 1u)) * (0.75 + 0.6 * kind.b + 0.35 * mid.g) * clamp((want - float(i)) / (0.22 * want), 0.0, 1.0);
+    float laid = max(soil.g, soil.b * 0.8); float burnt = smoothstep(0.1, 0.6, soil.b);
+    size *= (1.0 - 0.35 * laid) * (1.0 - 0.45 * burnt); if (size < 0.02) return;
+
+    int blade = gl_VertexIndex / 5, v = gl_VertexIndex % 5; uint b = me + uint(blade + 5) * 374761393u;
+    float turn = hash(b) * 6.2831853, t = v < 2 ? 0.0 : v < 4 ? 0.55 : 1.0, side = v == 4 ? 0.0 : (v & 1) == 0 ? -1.0 : 1.0;
+    vec2 out_ = vec2(cos(turn), sin(turn)); float spread = 0.10 + 0.10 * hash(b + 1u);
+    vec3 foot = root + vec3(hash(b + 2u) - 0.5, 0.0, hash(b + 3u) - 0.5).xyz * vec3(0.30, 0.0, 0.30); foot.y -= 0.03;
+    // Gusts walk over the field; each blade also trembles by itself.
+    float gust = textureLod(NOISE, (wrapped - vec2(5.2, 2.6) * frame.camera.w) / 64.0, 0.0).g; gust = gust * gust * 1.5;
+    vec2 wind = vec2(0.89, 0.45) * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
+    float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.7 * laid;
+    vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
+    vec2 bendAt = over * t * t; vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t), bendAt.y);
+    vec3 view = normalize(frame.camera.xyz - root); vec3 along = normalize(vec3(over.x * 2.0 * t, high * drop, over.y * 2.0 * t) + 1e-4);
+    // Blades thinner than a pixel would glitter: they widen with distance and there are fewer of them.
+    vec3 across = normalize(cross(along, mix(vec3(-out_.y, 0.15, out_.x), view, 0.5)) + 1e-5);
+    float width = max(mix(0.006, 0.012, hash(b + 7u)), pixel * 0.62) * (1.0 - 0.35 * t);
+    q += across * side * width;
+
+    vec3 face = normalize(cross(across, along)); if (dot(face, view) < 0.0) face = -face;
+    normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.62));
+    float straw = smoothstep(0.62, 0.95, hash(b + 8u) * 0.75 + mid.g * 0.45 - kind.b * 0.2);
+    vec3 c = mix(mix(vec3(0.135, 0.150, 0.066), vec3(0.200, 0.205, 0.100), hash(b + 9u)), vec3(0.42, 0.355, 0.20), straw);
+    c *= grassTone(whole, wrapped, kind.b) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, vec3(0.028, 0.024, 0.020), burnt * 0.93);
+    colour = vec4(c, t); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
+}

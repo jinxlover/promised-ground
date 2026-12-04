@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Reflection;
 using Dirtside.Assets;
 using Dirtside.Gfx;
+using Dirtside.Ground;
 using Dirtside.Render;
 using Dirtside.Scene;
 using Dirtside.Sim;
@@ -19,30 +20,37 @@ public static class LiveRun
     public const string Usage =
         "usage: Dirtside --live standin --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
+        "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
         "  --drift   over the clip: metres east and south, zoom factor and degrees of turn";
 
     private sealed record Options(string Sim, string Out, double From, float X, float Z, float Width, float Yaw, float Pitch, float Seconds, int Fps, Vector4 Drift,
-        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames);
+        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1);
 
     public static int Run(string[] args)
     {
-        var o = Parse(args); var terrain = LookTest.CreateTerrain(); var quality = Quality.Parse(o.Quality);
+        var o = Parse(args); var earth = new Earth(new Land(o.Seed)); var quality = Quality.Parse(o.Quality);
         ISim sim = o.Sim switch
         {
-            "standin" => new StandIn(o.Seed, o.Bugs, o.Men, (x, z) => terrain.Height((float)x, (float)z)),
+            "standin" => new StandIn(o.Seed, o.Bugs, o.Men, earth.Height),
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
+        // A game that keeps its own ground is drawn on that; for the others the picture digs along with what they say happened.
+        if (sim is IEarthed e) earth = e.Earth;
+        if (o.Torn >= 0) Tear(earth, o.Seed, o.X, o.Z, o.Torn);
         var gpu = GpuContext.CreateHeadless();
         try
         {
-            using var renderer = new FrameRenderer(gpu, o.W, o.H, terrain, quality);
+            using var renderer = new FrameRenderer(gpu, o.W, o.H, earth, quality);
             using var meshes = new MeshPass(gpu, renderer.Lighting) { LodPixels = quality.LodPixels };
             renderer.Opaque.Add(meshes); renderer.Casters.Add(meshes);
-            var camera = new OrbitCamera { Focus = new Vector3(o.X, terrain.Height(o.X, o.Z), o.Z), ViewWidthMetres = o.Width, YawDeg = o.Yaw, PitchDeg = o.Pitch, Ground = terrain.CameraHeight };
-            var c = new LiveContext { Gpu = gpu, Renderer = renderer, Meshes = meshes, Sim = sim, Camera = camera, Quality = quality, Width = o.W, Height = o.H };
+            // The picture's (0, 0, 0) is a round map point near what is looked at, so floats stay fine anywhere on the planet.
+            double ox = Math.Round(o.X / 1024) * 1024, oz = Math.Round(o.Z / 1024) * 1024; renderer.Ground!.Tiles.SetOrigin(ox, oz);
+            var camera = new OrbitCamera { Focus = new Vector3((float)(o.X - ox), earth.Roofed(o.X, o.Z), (float)(o.Z - oz)), ViewWidthMetres = o.Width, YawDeg = o.Yaw, PitchDeg = o.Pitch, Ground = (x, z) => earth.Roofed(x + ox, z + oz) };
+            var c = new LiveContext { Gpu = gpu, Renderer = renderer, Meshes = meshes, Sim = sim, Camera = camera, Quality = quality, Width = o.W, Height = o.H, OriginX = ox, OriginZ = oz };
+            var dressing = new GroundDressing(meshes, renderer.Ground);
             var parts = Make(c, o.Parts);
-            try { Play(o, c, parts, terrain); }
+            try { Play(o, c, parts, earth, dressing); }
             finally { for (var i = parts.Count - 1; i >= 0; i--) parts[i].Dispose(); }
         }
         finally { gpu.Dispose(); }
@@ -61,16 +69,16 @@ public static class LiveRun
         return made.OrderBy(p => p.Order).ToList();
     }
 
-    private static void Play(Options o, LiveContext c, List<ILivePart> parts, Terrain terrain)
+    private static void Play(Options o, LiveContext c, List<ILivePart> parts, Earth earth, GroundDressing dressing)
     {
-        const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var watch = new Stopwatch();
+        const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var watch = new Stopwatch();
         // Sim.Tick ticks are done; tick k covers (k-1)*tick .. k*tick. A frame at time t needs tick floor(t/tick)+1 finished.
         void Reach(double t)
         {
             var need = (long)Math.Floor(t / tick + 1e-9) + 1;
             while (c.Sim.Tick < need)
             {
-                watch.Restart(); c.Sim.Step(); simMs.Add(watch.Elapsed.TotalMilliseconds); c.TickTime = (c.Sim.Tick - 1) * tick;
+                watch.Restart(); c.Sim.Step(); simMs.Add(watch.Elapsed.TotalMilliseconds); if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (c.Sim.Tick - 1) * tick;
                 foreach (var p in parts) p.OnTick(c);
             }
             c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
@@ -80,15 +88,15 @@ public static class LiveRun
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
             var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps); if (blend is { } b) post = post with { TaaBlend = b };
-            c.Renderer.Render(c.Camera, (float)t, index, post);
+            dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); c.Renderer.Render(c.Camera, (float)t, index, post);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.Out))!); var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Out))!, Path.GetFileNameWithoutExtension(o.Out));
-        Vector3 At(float x, float z) => new(x, terrain.Height(x, z), z);
+        Vector3 At(float x, float z) => c.Place(x, z) with { Y = earth.Roofed(x, z) };
         if (o.Bench)
         {
             for (var i = 0; i < 30; i++) Draw(o.From + i / 60.0, o.From + Math.Max(0, i - 1) / 60.0, i, null);
             foreach (var k in partMs.Keys.ToList()) partMs[k] = 0;
-            simMs.Clear(); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch();
+            simMs.Clear(); digMs.Clear(); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch();
             for (var f = 0; f < o.Frames; f++)
             {
                 all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds;
@@ -97,7 +105,7 @@ public static class LiveRun
             static double Worst(double[] v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Length / 100)).Average();
             Say($"{c.Sim.Bodies.Length} bodies, {o.W}x{o.H} {o.Quality}: frame {wall.Average():F2} ms = {1000 / wall.Average():F0} fps, worst 1% {Worst(wall):F2} ms; graphics card {gpu.Average():F2} ms, worst 1% {Worst(gpu):F2}");
             Say($"  card: {string.Join(", ", passes.Select(p => $"{p.Key} {p.Value:F2}"))}");
-            Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick; {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
+            Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick, digging {(digMs.Count > 0 ? digMs.Average() : 0):F2} (worst {(digMs.Count > 0 ? digMs.Max() : 0):F2}); {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
         }
         else if (o.Seconds > 0)
         {
@@ -119,6 +127,25 @@ public static class LiveRun
         }
         foreach (var p in parts) if (p.Summary is { } s) Console.WriteLine($"{p.Name}: {s}");
         static void Say(FormattableString s) => Console.WriteLine(FormattableString.Invariant(s));
+    }
+
+    /// <summary>For looking at the ground: an old front line. A zigzag trench with a branch and a dead end, ruts, heaps, burnt ground, N shell holes.</summary>
+    private static void Tear(Earth earth, ulong seed, double x, double z, int shells)
+    {
+        var d = new Dice(seed + 500); double px = x + 6, pz = z - 70, from = -1, fz = 0;
+        for (var i = 0; i < 20; i++) { var qx = x + 6 + (i % 2 == 0 ? 5 : 0) + d.Range(-1, 1); var qz = pz + 7; earth.Dig(px, pz, qx, qz); (px, pz) = (qx, qz); if (i == 10) (from, fz) = (qx, qz); }
+        earth.Dig(from, fz, from + 12, fz + 4); earth.Dig(from + 12, fz + 4, from + 16, fz + 14); earth.Dig(from + 12, fz + 4, from + 30, fz - 3);
+        double rx = x - 45, rz = z + 22; var way = -0.3f; for (var i = 0; i < 24; i++) { way += d.Range(-0.12f, 0.12f); var qx = rx + Math.Cos(way) * 4; var qz = rz + Math.Sin(way) * 4; for (var pass = 0; pass < 2; pass++) { earth.Rut(rx, rz, qx, qz, 0.28f); earth.Rut(rx - Math.Sin(way) * 2.1, rz + Math.Cos(way) * 2.1, qx - Math.Sin(way) * 2.1, qz + Math.Cos(way) * 2.1, 0.28f); } (rx, rz) = (qx, qz); }
+        earth.Mound(x + 22, z + 16, 3.2f, 1.7f); earth.Mound(x + 26, z + 18, 2.2f, 1.1f); earth.Scorch(x - 12, z + 12, 5);
+        for (var i = 0; i < shells; i++) { double a = d.Unit() * Math.Tau, r = Math.Pow(d.Unit(), 0.6) * 130; var heavy = d.Unit(); earth.Crater(x - 10 + Math.Cos(a) * r * 1.3, z + Math.Sin(a) * r, heavy < 0.75f ? d.Range(1.1f, 1.9f) : heavy < 0.96f ? d.Range(2, 3.4f) : d.Range(4, 6)); }
+    }
+
+    /// <summary>Does to the picture's ground what the battle says happened to it, and presses the grass where bodies walk.</summary>
+    private static void Dig(ISim sim, Earth earth)
+    {
+        foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h);
+        var b = sim.Bodies; for (var i = (int)(sim.Tick % 16); i < b.Length; i += 16)
+            if (b[i].Lift < 0.1f && b[i].Velocity.LengthSquared() > 0.1f) earth.Trample(b[i].X, b[i].Z, Math.Clamp(sim.Kinds[b[i].Kind].Radius, 0.35f, 1.6f), 0.22f);
     }
 
     private static Options Parse(string[] args)
@@ -150,6 +177,7 @@ public static class LiveRun
                 case "--quality": o = o with { Quality = v }; break;
                 case "--width": o = o with { W = (int)Numbers(1, 1)[0] }; break;
                 case "--height": o = o with { H = (int)Numbers(1, 1)[0] }; break;
+                case "--torn": o = o with { Torn = (int)Numbers(1, 1)[0] }; break;
                 case "--frames": o = o with { Frames = (int)Numbers(1, 1)[0] }; break;
                 default: throw new ArgumentException($"Unknown option {flag}.\n{Usage}");
             }

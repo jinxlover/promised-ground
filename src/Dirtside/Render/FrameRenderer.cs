@@ -114,7 +114,12 @@ public sealed class FrameRenderer : IDisposable
 
     public OffscreenTarget Output { get; }
     public SceneTargets Scene { get; }
-    public TerrainPass Terrain { get; }
+    /// <summary>The old snow patch (null when the planet's <see cref="Ground"/> is drawn).</summary>
+    public TerrainPass Terrain { get; } = null!;
+    /// <summary>The planet's ground (null in the old look test).</summary>
+    public Dirtside.Ground.GroundPass? Ground { get; }
+    /// <summary>Sky, haze and cloud shadows; null in the old look test.</summary>
+    public OpenAir? Air { get; set; }
     public Quality Quality { get; }
     public SunLight Sun { get; set; } = SunLight.LookTest;
     /// <summary>Opaque things that cast sun shadows and write the depth prepass (terrain; later meshes and twigs).</summary>
@@ -142,7 +147,12 @@ public sealed class FrameRenderer : IDisposable
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
 
-    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality)
+    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality) { }
+
+    /// <summary>A renderer for the real planet.</summary>
+    public FrameRenderer(GpuContext gpu, int width, int height, Dirtside.Sim.Earth earth, Quality quality) : this(gpu, width, height, null, earth, quality) { }
+
+    private FrameRenderer(GpuContext gpu, int width, int height, Terrain? terrain, Dirtside.Sim.Earth? earth, Quality quality)
     {
         _gpu = gpu;
         Quality = quality;
@@ -154,10 +164,17 @@ public sealed class FrameRenderer : IDisposable
             _shadow = new ShadowPass(gpu, quality.ShadowResolution);
             _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
             _frame.Bind(_shadow.Map, _ssao.Output);
-            Terrain = new TerrainPass(gpu, _frame, terrain);
+            if (earth is not null)
+            {
+                Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth);
+                Sun = SunLight.Dirtside;
+                Air = OpenAir.Clear;
+            }
+            else
+                Terrain = new TerrainPass(gpu, _frame, terrain!);
             _post = new PostPass(gpu, _frame, Scene);
             _timer = new GpuTimer(gpu);
-            Casters.Add(Terrain);
+            Casters.Add(Ground is not null ? Ground : Terrain);
         }
         catch
         {
@@ -240,7 +257,10 @@ public sealed class FrameRenderer : IDisposable
             SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.012f),
             SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
             SkyColour = new Vector4(Sun.SkyColour, OrbitCamera.NearPlane),
-            GroundColour = new Vector4(GroundBounce(Sun), 1f),
+            GroundColour = new Vector4(Ground is null ? GroundBounce(Sun) : (Sun.Colour * MathF.Max(Sun.Direction.Y, 0f) + Sun.SkyColour) * new Vector3(0.15f, 0.135f, 0.085f), 1f),
+            Horizon = Air is { } air ? new Vector4(air.Horizon, air.Haze) : default,
+            Zenith = Air is { } a ? new Vector4(a.Zenith, a.HazeHeight) : new Vector4(0f, 0f, 0f, 1f),
+            World = Ground is { } g ? new Vector4((float)g.Tiles.OriginX, (float)g.Tiles.OriginZ, Air?.Clouds ?? 0f, 0f) : new Vector4(0f, 0f, 0f, 1f),
             Screen = new Vector4(width, height, 1f / width, 1f / height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
         };
@@ -258,7 +278,8 @@ public sealed class FrameRenderer : IDisposable
         Volumes?.Prepare(info, ref constants);
         _frame.Update(constants);
 
-        Terrain.PrepareMarks(time);
+        Terrain?.PrepareMarks(time);
+        Ground?.Prepare(info);
         foreach (var pass in Opaque)
             pass.Prepare(info);
         Particles?.Prepare(info);
@@ -266,7 +287,8 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
-            Terrain.RecordMarks(commands);
+            Terrain?.RecordMarks(commands);
+            Ground?.Record(commands);
             _shadow.Record(commands, cascades, Casters);
             _timer.Mark(commands, "shadows");
             if (Volumes is not null)
@@ -291,7 +313,8 @@ public sealed class FrameRenderer : IDisposable
             _timer.Mark(commands, "ssao");
 
             Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
-            Terrain.Draw(commands, jittered);
+            Terrain?.Draw(commands, jittered);
+            Ground?.Draw(commands, jittered);
             _timer.Mark(commands, "terrain");
             foreach (var pass in Opaque)
                 pass.Draw(commands, info);
@@ -327,6 +350,7 @@ public sealed class FrameRenderer : IDisposable
     {
         _timer?.Dispose();
         _post?.Dispose();
+        Ground?.Dispose();
         Terrain?.Dispose();
         _ssao?.Dispose();
         _shadow?.Dispose();
