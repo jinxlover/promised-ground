@@ -41,7 +41,7 @@ Each one is in the user's hands before the next begins, and what they say change
 
 | Build | You can | New underneath |
 |---|---|---|
-| **1. The battle** *(being built)* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier |
+| **1. The battle** *(being built)* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier, **the F12 developer panel: cheats, debugging and full logs** ✔ |
 | **2. Two headquarters** | **Win and lose.** Both stand on one map a few kilometres wide. You order people and Engineers for a price, build defences and buildings, and besiege the Hive | Battle and factory rules become one world. Both headquarters. The computer's bugs grow, spread towers and attack by themselves |
 | **3. The works** | Run the factory by hand: drills, belts, machines, ammunition. Nothing is fired that wasn't made. First tank and truck | Player building, supply, the bugs' own industry answering |
 | **4. The long war** | Cross the planet: second towns, railway, research, bugs that come back changed. Save and load | Whole planet, both computers' strategy |
