@@ -53,7 +53,11 @@ public sealed class Mixer
     }
 
     private readonly SoundBank _bank;
-    private readonly Cue[] _cues;
+    private readonly List<Cue> _cues;
+    // A live battle has no script: cues come as things happen (Add), after the scripted ones, and their places are used again.
+    private readonly int _scripted;
+    private readonly Stack<int> _free = new();
+    private bool _begun;
     private readonly List<Voice> _voices = [];
     private readonly List<int> _pending = [];
     private readonly float[] _mix = new float[Block * 2];
@@ -74,7 +78,32 @@ public sealed class Mixer
     public Mixer(SoundBank bank, IEnumerable<Cue> cues)
     {
         _bank = bank;
-        _cues = cues.OrderBy(c => c.Time).ToArray();
+        _cues = cues.OrderBy(c => c.Time).ToList();
+        _scripted = _cues.Count;
+    }
+
+    /// <summary>True: sounds come as they happen (<see cref="Add"/>), and a jump of the clock moves the clock without cutting what plays.</summary>
+    public bool Live { get; init; }
+
+    /// <summary>A one-shot that has just happened: it plays when its sound arrives. False when too many are on their way.</summary>
+    public bool Add(Cue c)
+    {
+        if (c.Def.Loop || _pending.Count >= 400)
+            return false;
+        if (!_free.TryPop(out var i))
+        {
+            i = _cues.Count;
+            _cues.Add(c);
+        }
+        _cues[i] = c;
+        _pending.Add(i);
+        return true;
+    }
+
+    private void Release(int index)
+    {
+        if (index >= _scripted)
+            _free.Push(index);
     }
 
     /// <summary>The bank variant a cue plays (from its seed) and its seeded pitch and level.</summary>
@@ -104,12 +133,24 @@ public sealed class Mixer
     public void Seek(float t, Listener l)
     {
         Stats.Seeks++;
+        if (Live && _begun)
+        {
+            if (t < SceneTime - 1f || t > SceneTime + 5f) // another battle: what was on its way belongs to the old one
+            {
+                foreach (var i in _pending)
+                    Release(i);
+                _pending.Clear();
+            }
+            SceneTime = t;
+            return;
+        }
+        _begun = true;
         foreach (var v in _voices)
             if (!v.Cue.Persistent)
                 v.Stopping = true;
         _pending.Clear();
         _next = 0;
-        while (_next < _cues.Length && _cues[_next].Time <= t)
+        while (_next < _scripted && _cues[_next].Time <= t)
             _next++;
         for (var i = 0; i < _next; i++)
         {
@@ -158,7 +199,10 @@ public sealed class Mixer
                     v.Virtual = true;
             for (var i = 0; i < _voices.Count; i++)
                 if (!RenderVoice(_voices[i], t0, l))
+                {
+                    Release(_voices[i].CueIndex);
                     _voices.RemoveAt(i--);
+                }
             Stats.PeakVoices = Math.Max(Stats.PeakVoices, _voices.Count);
         }
         // Down (pause, mute) within one block; back up over about 40 ms, so a resume never bursts in.
@@ -178,7 +222,7 @@ public sealed class Mixer
 
     private void Trigger(float t0, float t1, float rate, Listener l)
     {
-        while (_next < _cues.Length && _cues[_next].Time <= t1)
+        while (_next < _scripted && _cues[_next].Time <= t1)
         {
             var c = _cues[_next];
             if (c.Def.Loop)
@@ -199,6 +243,8 @@ public sealed class Mixer
             var late = MathF.Max(0f, t0 - arrival);
             if (late < LengthOf(c))
                 Start(_pending[k], late, FramesUntil(arrival, t0, rate), l, t0);
+            else
+                Release(_pending[k]);
             _pending.RemoveAt(k--);
         }
     }
@@ -220,6 +266,7 @@ public sealed class Mixer
             || !MakeRoom(v => !v.Cue.Def.Loop, MaxVoices, loudness)))
         {
             Stats.Dropped++;
+            Release(index);
             return;
         }
         var near = _bank.Get(c.Def.Near, variant);

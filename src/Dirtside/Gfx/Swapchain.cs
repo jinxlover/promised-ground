@@ -19,6 +19,7 @@ public sealed unsafe class Swapchain : IDisposable
     private readonly GpuContext _gpu;
     private VkSwapchainKHR _swapchain;
     private VkImage[] _images = [];
+    private VkImageView[] _views = [];
     private VkSemaphore[] _renderFinished = [];
     private readonly VkSemaphore _imageAvailable;
 
@@ -98,7 +99,8 @@ public sealed unsafe class Swapchain : IDisposable
                 ImageArrayLayers = 1,
                 // TransferSrc only for the smoke test's readback of what the window shows.
                 ImageUsage = VkImageUsageFlags.TransferDstBit
-                    | ((capabilities.SupportedUsageFlags & VkImageUsageFlags.TransferSrcBit) != 0 ? VkImageUsageFlags.TransferSrcBit : 0),
+                    | ((capabilities.SupportedUsageFlags & VkImageUsageFlags.TransferSrcBit) != 0 ? VkImageUsageFlags.TransferSrcBit : 0)
+                    | VkImageUsageFlags.ColorAttachmentBit, // the playable game draws its panels straight into the window
                 ImageSharingMode = VkSharingMode.Exclusive,
                 PreTransform = capabilities.CurrentTransform,
                 CompositeAlpha = compositeAlpha,
@@ -111,6 +113,7 @@ public sealed unsafe class Swapchain : IDisposable
 
         _images = new VkImage[_gpu.Device.GetSwapchainImagesKHR_Count(_swapchain)];
         _gpu.Device.GetSwapchainImagesKHR_Write(_swapchain, _images);
+        _views = _images.Select(i => _gpu.Device.CreateImageView(new VkImageViewCreateInfo { Image = i, ViewType = VkImageViewType._2D, Format = chosen.Format, SubresourceRange = ColorRange }, null)).ToArray();
         _renderFinished = _images.Select(_ => _gpu.Device.CreateSemaphore(new VkSemaphoreCreateInfo(), null)).ToArray();
         Format = chosen.Format;
         Width = extent.Width;
@@ -190,7 +193,10 @@ public sealed unsafe class Swapchain : IDisposable
     /// Records: black bars, then <paramref name="source"/> (in TransferSrcOptimal, written by earlier commands in this
     /// buffer) scaled into the image, which is left ready to present.
     /// </summary>
-    public void RecordBlit(CommandBuffer commands, int imageIndex, OffscreenTarget source)
+    /// <param name="source">Null: nothing but black.</param>
+    /// <param name="over">Draws on top, in the window's own pixels (the image is a colour attachment then).</param>
+    /// <param name="cover">Fill the window and cut off what doesn't fit, instead of black bars.</param>
+    public void RecordBlit(CommandBuffer commands, int imageIndex, OffscreenTarget? source, Action<CommandBuffer, VkImageView>? over = null, bool cover = false)
     {
         var image = _images[imageIndex];
         // The acquire semaphore is waited at the transfer stage; Undefined discards the old contents.
@@ -203,19 +209,31 @@ public sealed unsafe class Swapchain : IDisposable
 
         // The scene's own copy: its last writer was the grade (colour attachment), already made visible to transfer
         // reads by OffscreenTarget's closing barrier.
-        var (x0, y0, x1, y1) = Letterbox(source.Width, source.Height, Width, Height);
-        var blit = new VkImageBlit
+        if (source is not null)
         {
-            SrcSubresource = ColorRange.ToLayers(),
-            DstSubresource = ColorRange.ToLayers(),
-        };
-        blit.SrcOffsets[0] = new VkOffset3D { X = 0, Y = 0, Z = 0 };
-        blit.SrcOffsets[1] = new VkOffset3D { X = source.Width, Y = source.Height, Z = 1 };
-        blit.DstOffsets[0] = new VkOffset3D { X = x0, Y = y0, Z = 0 };
-        blit.DstOffsets[1] = new VkOffset3D { X = x1, Y = y1, Z = 1 };
-        var same = x1 - x0 == source.Width && y1 - y0 == source.Height;
-        commands.BlitImage(source.Image, VkImageLayout.TransferSrcOptimal, image, VkImageLayout.TransferDstOptimal, [blit],
-            same ? VkFilter.Nearest : VkFilter.Linear);
+            var (x0, y0, x1, y1) = cover ? (0, 0, Width, Height) : Letterbox(source.Width, source.Height, Width, Height);
+            var (u0, v0, u1, v1) = cover ? Letterbox(Width, Height, source.Width, source.Height) : (0, 0, source.Width, source.Height);
+            var blit = new VkImageBlit
+            {
+                SrcSubresource = ColorRange.ToLayers(),
+                DstSubresource = ColorRange.ToLayers(),
+            };
+            blit.SrcOffsets[0] = new VkOffset3D { X = u0, Y = v0, Z = 0 };
+            blit.SrcOffsets[1] = new VkOffset3D { X = u1, Y = v1, Z = 1 };
+            blit.DstOffsets[0] = new VkOffset3D { X = x0, Y = y0, Z = 0 };
+            blit.DstOffsets[1] = new VkOffset3D { X = x1, Y = y1, Z = 1 };
+            var same = x1 - x0 == u1 - u0 && y1 - y0 == v1 - v0;
+            commands.BlitImage(source.Image, VkImageLayout.TransferSrcOptimal, image, VkImageLayout.TransferDstOptimal, [blit],
+                same ? VkFilter.Nearest : VkFilter.Linear);
+        }
+        if (over is not null)
+        {
+            Barrier(commands, image, VkImageLayout.TransferDstOptimal, VkImageLayout.ColorAttachmentOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ColorAttachmentOutputBit,
+                VkAccessFlags.TransferWriteBit, VkAccessFlags.ColorAttachmentReadBit | VkAccessFlags.ColorAttachmentWriteBit);
+            over(commands, _views[imageIndex]);
+            Barrier(commands, image, VkImageLayout.ColorAttachmentOptimal, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.ColorAttachmentOutputBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.TransferWriteBit);
+        }
 
         if (_captureBuffer.IsNull())
         {
@@ -306,6 +324,9 @@ public sealed unsafe class Swapchain : IDisposable
         foreach (var s in _renderFinished)
             _gpu.Device.DestroySemaphore(s, null);
         _renderFinished = [];
+        foreach (var v in _views)
+            _gpu.Device.DestroyImageView(v, null);
+        _views = [];
         _images = [];
         if (!swapchain.IsNull())
             _gpu.Device.DestroySwapchainKHR(swapchain, null);

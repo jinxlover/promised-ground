@@ -20,20 +20,24 @@ public interface IPlayPart : IDisposable
     void Draw(PlayContext c, IUi ui);
     /// <summary>After each step of the rules, like <see cref="ILivePart.OnTick"/>.</summary>
     void OnTick(PlayContext c) { }
+    /// <summary>What its keys do, for the menu's page "How to play": ("G", "shells on a line you draw"). Only the keys this part takes.</summary>
+    IReadOnlyList<(string Key, string What)> Keys => [];
 }
 
 public sealed class PlayContext
 {
-    public required LiveContext Live { get; init; }
+    /// <summary>The picture. It is made anew when the player changes the graphics: ask for it here each time, don't keep it.</summary>
+    public required LiveContext Live { get; set; }
     public required ICommanded Battle { get; init; }
     public required OrbitCamera Camera { get; init; }
     /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
     public float Speed { get; set; } = 1;
     /// <summary>Seconds of battle so far.</summary>
     public double Time { get; set; }
-    /// <summary>The map point under a window pixel, or null (sky, or over a panel).</summary>
+    // Places on the window are in points everywhere: PlayInput.Mouse, Ground, Pick and IUi all mean the same by (x, y).
+    /// <summary>The map point under a place on the window, or null (sky, or over a panel).</summary>
     public required Func<Vector2, Vector2?> Ground { get; init; }
-    /// <summary>The body nearest to a window pixel within that many pixels, or -1.</summary>
+    /// <summary>The living body nearest to a place on the window within that many points: its <see cref="BodyView.Id"/>, or -1.</summary>
     public required Func<Vector2, float, int> Pick { get; init; }
     /// <summary>Ends this battle and begins another at the end of the frame.</summary>
     public required Action<PlaySetup> Begin { get; init; }

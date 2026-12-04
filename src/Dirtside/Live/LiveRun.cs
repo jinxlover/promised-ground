@@ -64,13 +64,14 @@ public static class LiveRun
         return 0;
     }
 
-    private static List<ILivePart> Make(LiveContext c, string[]? only)
+    /// <param name="after">Told after each part, so a window can show that something happens.</param>
+    internal static List<ILivePart> Make(LiveContext c, string[]? only, Action? after = null)
     {
         var made = new List<ILivePart>();
         var types = Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(ILivePart).IsAssignableFrom(t) && t.GetConstructor([typeof(LiveContext)]) is not null);
         // A part is called as its folder, so one that isn't wanted is never made (its passes would stay behind).
         foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal).Where(t => only is null || only.Contains(t.Namespace!.Split('.')[^1].ToLowerInvariant())))
-            made.Add((ILivePart)t.GetConstructor([typeof(LiveContext)])!.Invoke([c]));
+            { made.Add((ILivePart)t.GetConstructor([typeof(LiveContext)])!.Invoke([c])); after?.Invoke(); }
         Console.WriteLine($"Parts: {(made.Count == 0 ? "none yet" : string.Join(", ", made.OrderBy(p => p.Order).Select(p => p.Name)))}");
         return made.OrderBy(p => p.Order).ToList();
     }

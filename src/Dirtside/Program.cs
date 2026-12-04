@@ -6,6 +6,7 @@ using Dirtside.Render;
 using Dirtside.Scene;
 
 const string Usage =
+    "play:  Dirtside --play                                    (the battle in a window; Dirtside --play-smoke FOLDER tries it hidden and silent)\n" +
     "usage: Dirtside                                           (opens the window: see README.md for the controls)\n" +
     "       Dirtside [--quality normal|high|low]                (window at that quality)\n" +
     "       Dirtside --bench [--frames N] [--quality NAME] [--soldiers N]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
@@ -83,6 +84,10 @@ if (args.Length >= 1 && args[0] == "--live")
         return 2;
     }
 }
+
+// The playable battle in a window (Play/PlayApp.cs). It says itself what goes wrong.
+if (args.Length >= 1 && args[0] is ("--play" or "--play-smoke"))
+    return Dirtside.Play.PlayApp.Start(args);
 
 // The texture checker's capture: one model in the real renderer (Inspect.cs).
 if (args.Length >= 1 && args[0] == "--inspect")
