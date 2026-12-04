@@ -62,6 +62,7 @@ void main()
         if (off > 0.0)
         {
             float a = texture(NOISE, whole / 5.3).g, b = texture(NOISE, whole.yx / 11.9 + 0.4).b, c = texture(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0).r;
+            float stay = 1.0 - smoothstep(0.06, 0.22, footprint); a = mix(0.5, a, stay); b = mix(0.5, b, 0.25 + 0.75 * stay); c = mix(0.5, c, 0.35 + 0.65 * stay);
             vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * 0.72); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
         }
     }
@@ -98,7 +99,7 @@ void main()
     if (soil.b > 0.01)
     {
         float b = clamp(soil.b + (ragged * 0.9 + (mid.g - 0.5) * 0.6) * smoothstep(0.0, 0.25, soil.b), 0.0, 1.0), char_ = smoothstep(0.15, 0.9, b);
-        s.albedo = mix(s.albedo, s.albedo * vec3(0.75, 0.50, 0.32), smoothstep(0.02, 0.2, b));
+        s.albedo = mix(s.albedo, s.albedo * vec3(0.66, 0.55, 0.45), smoothstep(0.02, 0.2, b));
         vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.66, 0.9, fine.b) * 0.35);
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
     }
@@ -115,7 +116,7 @@ void main()
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
-        lit.albedo = mix(lit.albedo, vec3(0.052, 0.045, 0.035), puddle); lit.metallic = puddle * 0.10; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, vec3(0.052, 0.045, 0.035), puddle); lit.metallic = puddle * 0.10; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle * puddle * puddle * puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {

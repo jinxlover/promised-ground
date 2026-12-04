@@ -79,6 +79,8 @@ public static class LiveRun
         const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var watch = new Stopwatch();
         // Sim.Tick ticks are done; tick k covers (k-1)*tick .. k*tick. A frame at time t needs tick floor(t/tick)+1 finished.
         // While the card draws, the next tick is worked out on other threads (nothing reads the simulation then); the parts are told of it before the frame that needs it.
+        // A start days into a game (the factory's) is reached by the rules alone; the picture joins for the last minute.
+        var alone = (long)((o.From - 60) * ISimView.TicksPerSecond); if (o.From > 600) { while (c.Sim.Tick < alone) { c.Sim.Step(); if (c.Sim is not IEarthed) Dig(c.Sim, earth); } Say($"Played {c.Sim.Tick} ticks alone"); }
         var told = c.Sim.Tick; Task? ahead = null; var next = -1.0; var stepWatch = new Stopwatch();
         void Step() { stepWatch.Restart(); c.Sim.Step(); simMs.Add(stepWatch.Elapsed.TotalMilliseconds); }
         long Need(double t) => (long)Math.Floor(t / tick + 1e-9) + 1;
@@ -173,7 +175,16 @@ public static class LiveRun
     /// <summary>Does to the picture's ground what the battle says happened to it, and presses the grass where bodies walk.</summary>
     private static void Dig(ISim sim, Earth earth)
     {
-        foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h);
+        foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h); else if (h.Kind == HappeningKind.Built) Settle(h.What, h.X, h.Z);
+        if (sim.Tick <= 1 || sim.Tick == 20) foreach (ref readonly var p in sim.Places) if (p.Built >= 1 && (sim.Tick <= 1) == (p.Side == Side.Humans)) Settle(p.Kind, p.X, p.Z);
+        // Ground round what is built is worn; a chamber of the bugs, which has no model yet, is a mound with its mouth trodden in.
+        void Settle(int kind, double x, double z)
+        {
+            var k = sim.Kinds[kind]; if (k.Side == Side.Humans) { earth.Wear(x, z, 4.5f, 0.7f); return; }
+            if (k.Side != Side.Bugs || k.Radius < 3) return; earth.Look(x, z, out var rise, out _); earth.Wear(x, z, k.Radius * 1.5f, 0.9f); if (rise > 1) return;
+            var turn = x * 1.7 + z; earth.Mound(x, z, k.Radius * 0.95f, k.Height * 0.40f); for (var i = 0; i < 5; i++) { var a = turn + i * 1.1; earth.Mound(x + Math.Cos(a) * k.Radius * 0.55, z + Math.Sin(a) * k.Radius * 0.55, k.Radius * 0.42f, k.Height * 0.13f); }
+            earth.Crater(x + Math.Cos(turn + 5.2) * k.Radius * 0.75, z + Math.Sin(turn + 5.2) * k.Radius * 0.75, Math.Min(3.2f, k.Radius * 0.3f), 0.2f);
+        }
         var b = sim.Bodies; for (var i = (int)(sim.Tick % 32); i < b.Length; i += 32)
             if (b[i].Lift < 0.1f && b[i].Velocity.LengthSquared() > 0.1f) earth.Trample(b[i].X, b[i].Z, Math.Clamp(sim.Kinds[b[i].Kind].Radius, 0.35f, 1.6f), 0.4f);
     }
