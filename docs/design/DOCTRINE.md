@@ -80,13 +80,56 @@ A human *player* may fight more carefully than this. The computer commander lean
 | Bier and Riders | Carried in; they pick grenades, wire and fire off its back | A Bier without Riders is easy to burn |
 | Crucible and Porters | Heat thrown far; fed and turned by them | It goes cold in a minute |
 | Censer and anyone hurt | Resin seals wounds and cracks | Cracked plates stay cracked |
-| Beadle and all | Agreement; they are its ears | They hesitate, then each household does its own thing |
+| **Beadle and all** | The link to the hive; they are its ears | **They waver, then go wild** (3b) |
 | Mason and Underminer | Roofs behind; tunnels ahead | Tunnels fall in |
 
 - **They choose targets the same way:** not the strongest man, but the one the others depend on. Ammunition carriers, stretcher teams, the wire, the pump, the train.
 - Wounded bugs are not waste. They hold still and plug gaps, feed others, or are carried home to moult.
 - Households are partners too. They lend each other fighters, and expect it remembered.
 - **It can reach us.** Let their Carriers work, and attacks slacken (the Quiet). Return the dead, and the country heals. It is the one move humans find hardest to make.
+
+## 3b. The hive, and going wild
+**The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* The workings below are a proposal.
+
+**The hive is the partnership of all of them.** Each bug is somebody, with a trade and a memory. Near a **link**, they also share the hive: what others see, what is needed, who is hurt, where home is. Everything in this file that is wise about bugs (the sums, carrying home, sparing the land, partnerships) **is the hive thinking through them. A lone bug can't do it.** There is still no queen and no brain to kill: it is held by all of them, and by the dead they have taken in.
+
+**How it reaches them** (our own mechanism: scent, drumming and touch, not magic)
+| Link | What it is | First guess |
+|---|---|---|
+| **Beadle** | The walking link. Comb and long copper feelers. The copper is why it carries so far | 35 m to each bug, 130 m to the next Beadle |
+| **Great kinds** (Bier, Verger) | Weak links for those on and round them | 12 m, 40 m |
+| **Standing combs** | Grown posts along trails, fed by Porters. The hive's reach on the ground, and as important to them as wires are to us | 50 m, each within 100 m of the next |
+| **The Drum,** at home | Where the chain must lead back to. A cut-off group still has its own small hive, without the rest's knowledge | |
+
+Links overlap. Killing one thins the hive. Killing several, or cutting the chain, breaks it.
+
+**Going wild**
+1. **Waver** (about 4 seconds): feelers search, steps fall out of time, attacks stop half made. A link that comes back now mends it.
+2. **Wild:** what is left is an animal with a trade's body, and **nobody looking after anything.**
+
+| Kind | Wild |
+|---|---|
+| **Hurrier** | Attacks whatever moved last, its own kind included. Doesn't stop, doesn't hide, doesn't retreat |
+| **Shoveller** | Charges the loudest thing in a straight line, shield or no shield |
+| **Bier** | Stampedes. Riders fall off and are trodden on |
+| **Porter, Nurse** | Drops its load and bolts, or stands over it and bites anyone |
+| **Censer, Crucible, Cask** | Empties itself at once, wherever it faces |
+| **Underminer** | Digs till it dies. Holes open anywhere |
+| **All** | Eat the dead where they lie. Carry nothing home. Ruin gardens, trails and each other |
+
+3. **Coming back:** when a link reaches them they calm in a few seconds, and go to help what they hurt. What they destroyed stays destroyed.
+
+**Why this is the heart of the theme.** Cut off from the hive, bugs **waste, trample and kill without reason. They become like us.** Humans never had a link to lose. The game shows it and never says it.
+
+**Why it is good to play**
+- **For humans:** a real choice. Break the hive, and the clever attack falls apart, but what is left is faster, fearless and everywhere, and it doesn't go home at dawn. Worth it with the wire up and the guns loaded. A disaster over your own town.
+- **For a bug player:** links are the supply line. Where to put Beadles and combs, when to risk one forward, and sometimes when to **let go on purpose.**
+- **Human tools:** marksmen, guns on a comb line, smoke and burning that drown scent, noise that drowns drumming. Bugs answer with more links, decoys and hiding them.
+- **Between battles:** wild bands left behind are a danger to both sides, until somebody brings them back or kills them.
+
+**You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction, fighting among themselves. The ear knows it too: one slow drum under everything, and then it stops.
+
+**Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is scent, drum and touch; it is a partnership and not a master; it includes the dead; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
 
 ## 4. The same moment, twice
 
@@ -103,7 +146,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 | The last stand | Call fire on themselves | Hide the memory: the oldest are carried out first |
 
 ## 5. How to beat each, and how each tempts the other
-- **Against bugs:** burn the dead, cut the carriers' way home, break partnerships, hold what they need to carry. Bait them with a rich, loosely guarded store. They do sums, and sums can be fooled.
+- **Against bugs:** break their links and let them go wild, if you can live with what comes; burn the dead, cut the carriers' way home, break partnerships, hold what they need to carry. Bait them with a rich, loosely guarded store. They do sums, and sums can be fooled.
 - **Against humans:** let them shell empty ground, let them overreach, take what feeds the guns, outlast the timetable. Bait them with a nest that looks important.
 - **The trap in each nature:** humans win battles and lose the country. Bugs keep the country and can let a beaten enemy get away.
 
@@ -114,7 +157,9 @@ Each choice is scored with that side's own sum. Weights live in `data/battle`, w
 
 **Human commander:** `+` ground, weighted by the plan · `+` enemy destroyed or denied · `+` keeping to the timetable · `−` shells and fuel, by what the works can make · `−` trained people (small, larger for specialists) · *living ground counts nothing until the factory needs it.*
 
-Both know only what they have seen or been told.
+**A wild bug has no sum.** It has a kind, a direction and a nerve that never breaks.
+
+Both sides know only what they have seen or been told.
 
 ## 7. How we know it works
 Headless, from many AI battles, within the testing rule:
@@ -123,4 +168,6 @@ Headless, from many AI battles, within the testing rule:
 3. Swap the two sums by a switch and the battles look wrong at once. If nobody can tell, the sides aren't different enough.
 4. Burning the dead clearly weakens the bugs' next week, and clearly raises the district's Hunger.
 5. After ten days, ground held by each side can be told apart from a picture.
-6. **The viewer's test, for the film:** shown one minute with no words, a stranger can say what each side came for.
+6. Kill every link over a household and all of it is wild within 10 seconds; bring one back and most of it is calm within 10 more. Wild bugs hurt their own side measurably.
+7. Breaking links helps humans in some battles and costs them others. If it is always right or never right, change the numbers.
+8. **The viewer's test, for the film:** shown one minute with no words, a stranger can say what each side came for.

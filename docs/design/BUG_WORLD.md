@@ -60,7 +60,7 @@ Tilth's soil is thin, and its sun is weak. Almost everything alive is made of so
 Take enough bodies out of that circle and the country around it starves.
 
 ### The dead remember
-Bugs don't have one mind or one queen. They are peoples, made of individuals. But a bug's memory is partly chemical, laid down in its body as it lives. When the dead are shared, **a little of what they knew passes on**: a path, a face, a song, a fear. A bug that is never returned is not only dead. It is forgotten, by everyone, for ever.
+Bugs have no queen. They are peoples, made of individuals, **joined by the hive** while they are linked to it, and wild when they aren't ([DOCTRINE.md](DOCTRINE.md) 3b). But a bug's memory is partly chemical, laid down in its body as it lives. When the dead are shared, **a little of what they knew passes on**: a path, a face, a song, a fear. A bug that is never returned is not only dead. It is forgotten, by everyone, for ever.
 
 So when they found human dead sealed in steel, they did not see respect. They saw people being **erased**, by the thousand, by their own kin. They opened the boxes.
 
@@ -304,7 +304,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 Bugs fought by human soldiers is a shared idea in science fiction. These are the lines that keep this version our own.
 
 **Never**
-- A hive mind, a single queen, a brain creature, or bugs as mindless animals
+- A single queen or a brain creature. *(Changed by the user, 4 December 2026: bugs **do** have a connection to the hive and go wild without it. [DOCTRINE.md](DOCTRINE.md) 3b)*
 - Bugs farmed by humans, or wanted as fuel
 - A charging armoured bug with a battering head, a green acid spitter, a screaming diver, buried tentacles, or a tall spiked walker that vomits
 - Living carpet that spreads from nests, suicide bursters, or spines from below as the main trick

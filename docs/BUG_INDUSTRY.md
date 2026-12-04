@@ -1,6 +1,7 @@
 # BUG INDUSTRY
 
 **The user's direction** ✔: bugs must be believable rulers of a planet, with industry: bugs doing logical jobs, and bugs made of specific resources.
+**The hive link** ✔ (the user, 4 December 2026): near a Beadle or a standing comb, bugs share the hive; cut off, they go wild, at work as in war. `docs/design/DOCTRINE.md` 3b.
 Builds on `docs/design/BUG_FACTORY.md` (the circle of matter, no queen) and `BUG_WORLD.md` (the peoples). Where they disagree, this wins.
 
 ## 1. The idea
