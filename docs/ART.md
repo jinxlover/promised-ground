@@ -1,17 +1,74 @@
 # ART DIRECTION
 
 **The user's direction (4 December 2026)** ✔
+- **The artistic core: humans are destructive and evil natured, and believe they are righteous.** Shown, never said. Section 0 is how it is drawn.
 - The whole game: **Defilade and Warhammer combined.**
-- The bugs: **Tyranids and Helldivers' bugs combined,** heavily. High quality, unmistakably bugs, and believable owners of a planet.
+- The bugs: **Tyranids and Helldivers' bugs combined,** heavily. High quality, unmistakably bugs, and believable owners of a planet. **Their weapons are fused into their bodies;** look to Tyranids for how.
+- Soldiers: **heavy trench infantry.** Thick layered plates, a sealed full-face helmet, a long armoured coat.
+- **Every design has a practical reason,** in the register, [GAME_BIBLE.md section 8](design/GAME_BIBLE.md). No line there, no model.
 - Effects better than [the Defilade demo](https://youtu.be/YfwYuUn_Xjs). High blood and gore.
+
+Other things here are proposals unless they carry a ✔.
 
 **Where the user wants things to trend:** `art/concept/60_approved_wide.jpg`, a real engine picture (4 December 2026). The user: *"amazing... very close to what I saw in my head when I pitched this idea."*
 This is general information about their taste, **not a rule or a limit.** Nothing in it is locked; experiment and improve freely.
 
-**Anchors, look at these before making anything:** `art/concept/42_grim_battle_target.jpg` (the target), **`50_bug_fighters.jpg` and `51_bug_workers.jpg` (how bugs look; newest, they win)**, `52_bug_assault.jpg` (bugs in the game's view), `41_grim_bug_industry.jpg` (bug industry),
-`STYLE_ANCHOR.png` (the approved soldier and coffin wall). Reference stills of the demo to beat: `E:\Dirtside-data\refs\sheet_def.jpg` and `d_*.png`.
+**Anchors, look at these before making anything**
 
-**Read the pictures with these corrections:** soldiers follow `STYLE_ANCHOR.png`, not the round helmets and shoulders in 42 and 52. Six small eyes, no more. Light is cleaner and the ground greener than in 42 and 52. In 42 and 40 the bugs are the old design; ignore them.
+| Picture | Look at it for |
+|---|---|
+| `art/concept/60_approved_wide.jpg` | Light, distance, crowd, how a battle reads |
+| `50_bug_fighters.jpg`, `51_bug_workers.jpg` | **How bugs look.** Newest, they win |
+| `52_bug_assault.jpg` | Bugs in the game's view |
+| `42_grim_battle_target.jpg` | Explosions, weight, foundry fortress |
+| `41_grim_bug_industry.jpg` | Mood and trades of bug industry only |
+| `E:\Dirtside-data\refs\sheet_def.jpg`, `d_*.png` | Stills of the demo to beat |
+| **Soldiers: no approved picture yet** | Use the words in [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md) 2, 3 and 7 until the user approves one |
+
+**`STYLE_ANCHOR.png` is no longer an anchor. The user rejected it** ✔: brown plate, brimmed helmet, shovel, coffin wall. Never feed it, or anything made from it, into new art. The full list of rejected pictures is in GAME_BIBLE.md 16.
+
+**Read the pictures with these corrections**
+- **Soldiers** in every picture are out of date: round helmets and shoulders, brown coats, bare faces.
+- **Coffin walls and upright coffins** are in 42, 52 and 60. They are out ✔. Think them away.
+- **Spades** on gates, gables and towers: out. Plain until the new emblem is chosen.
+- **60:** the grass is as green beside our fortress as on their side. Ours should be trodden, grey and fenced (section 0).
+- **42 and 52:** light should be cleaner. Stained glass becomes plain amber horn. In 42 and 40 the bugs are the old design.
+- **41:** iron arches, rivets, chains, pipes, barrels and candles are *ours,* not theirs. Bug works are grown, packed and resin-set, with no metal parts but what is in a body.
+- **51:** the Crucible and all others: six small eyes, no more. **50:** the Bier's pipes breathe pale mist. They don't smoke.
+
+---
+
+## 0. Whose ground is it?
+**The whole theme in one picture: from the highest camera, with no markers on, you can tell who has held each field.** If a wide still doesn't show it, the still has failed.
+
+| | Human ground | Bug ground |
+|---|---|---|
+| **Colour** | Grass goes yellow, then grey. Pale dug clay, cinders, wet black tracks | Greener than the wild land round it, in many greens |
+| **Line** | Straight. Cut across the land: fence, rail, ditch, belt, road | Curved. Follows slope and water: terraces, trails, channels |
+| **Edge** | Hard. A fence, and then nothing | Soft. You can't say where it starts |
+| **Trees** | Stumps in rows | Left, tended, or planted |
+| **Water** | Brown, in a pipe or a ditch | Clear, in steps |
+| **Holes** | Stay holes | Become pools, pits, gardens, doors |
+| **Leftovers** | Heaps: slag, brass, crates, burned shell | None. A wreck is half taken apart and has a trail to it |
+| **The dead** | White posts in rows on grey earth. Theirs in a black patch | A planted spiral. Ours beside theirs |
+| **Small life** | None | Birds, flies in the light, moving grass |
+
+**How it changes.** It is slow, and it is in the ground, **never in a colour filter over a region.** First the feet, then the tracks, then the trees, then the green. Under fire human ground turns brown in a minute and stays. Ground that bugs take back greens from the craters outward, because craters hold water.
+**First colour guesses** (linear): tended green 0.07, 0.12, 0.04 · wild ash-olive 0.10, 0.12, 0.06 · worn 0.15, 0.14, 0.10 · dead 0.17, 0.165, 0.15.
+
+**Human works.** Tall, upright, symmetrical, repeated. Iron, black tar, poured grey, one orange panel. You can always see the join. Fire shows through narrow amber windows. They stand **on** the land, on a flat pad, with a bare ring round them. **They must be beautiful.** The viewer should want to live in there.
+**Bug works.** Low, round, ribbed, each one different. Turf, packed earth, resin, shell, copper-green ribs. You can't find the join. They are **in** the land, and roots go up the walls. **They must be alive:** breathing, dripping, crowded, warm. Frightening from outside, busy and calm within.
+
+**How the light treats them**
+- **One sun, the same for both.** Nobody gets villain light. No red sky over bugs, no gold halo over us. The light is honest, and that is why it hurts.
+- **We fight the light.** Our smoke greys our own sun and lays a moving shadow on our own fields. We answer with fire, 1,900 K, and it is splendid: at dusk the furnace halls are the loveliest thing in sight, **and everything they shine on is dead.**
+- **They let it through.** Low sun goes *through* them: a Cask's amber belly, thin shell edges, wet leaves, a Stoup's skin of water in the air. Inside a mound: shafts of day, warm reflected light, and the Hearth.
+- **At night** we are hard bright lamps with black between, and we go dark at the alarm. They are nearly dark: slow breathing glow from a vent, a pale garden.
+- **After a barrage** hold the shot. The dust thins, the same clean sun comes back, and it shows everything.
+
+**Never:** a sad soldier looking at a flower. A lone green sprout in the ash. Any shot that tells the viewer what to feel. **Show two fields side by side and move on.**
+
+---
 
 ## 1. What we take from each
 
@@ -19,35 +76,75 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 |---|---|
 | **The camera.** High, long lens, near-isometric. You read a whole front like a model table | **The scale.** Buildings that make people small |
 | **Real ground.** Every crater, rut, trench and scorch stays | **Machines as monuments.** Furnaces like chapels, trains like processions |
-| **Honest light.** Low sun, long crisp shadows, clean air between the smoke | **Iron, soot, brass, candle and furnace light** against cold day |
+| **Honest light.** Low sun, long crisp shadows, clean air between the smoke | **Iron, soot, brass, lamp and furnace light** against cold day |
 | **Weapons that behave like weapons** | **Bodies that behave like meat** |
 | **Small people doing sensible things** | **An enemy that is everywhere and has a reason** |
 
-**The mix in one line:** *a believable, sunlit battlefield model, on which something enormous, pious and horrible is happening.*
+**The mix in one line:** *a believable, sunlit battlefield model, on which something enormous, proud and horrible is happening.*
 Not murky. If a still looks like brown fog, it has failed. **Dirty things in clean light.**
 
 ## 2. Light and colour
 - Sun 18 to 30 degrees up, warm; sky fill cool. Shadows long enough to read what stands.
-- Ground: ash-olive grass, wet umber earth, chalk where it is dug. **Saturation is kept for what matters.**
-- **Humans:** soot black, gun iron, bone-white paint, one safety-orange shoulder. Furnace light 1,900 K.
-- **Bugs:** shell colour says **what they are made of** (BUG_INDUSTRY.md). Flesh between plates: raw wine red. Blood: thick, wet, **violet-crimson when fresh, drying to black tar.** Never neon.
+- Ground: ash-olive grass, wet umber earth, chalk where it is dug, changed by whoever holds it (section 0). **Saturation is kept for what matters.**
+- **Humans:** tar black, soot grey, gun iron, small patches of lime white, one safety-orange shoulder. Furnace light 1,900 K. **No brown plate.**
+- **Bugs:** shell colour says **what they are made of** (BUG_INDUSTRY.md). Flesh between plates: raw wine red. Blood: thick, wet, **violet-crimson when fresh, drying to black tar.** Acid clear to straw-yellow, and smoking. Resin amber to black. Gas a low pale haze. **Never neon, never glowing green.**
 - Human blood is red and there is less of it.
 
 ## 3. Humans
-- **Soldiers:** brimmed helmet, flat riveted plates, one orange shoulder, thigh-length waxed coat, tools on the belt. Masks for gas and flame troops only. Flat, narrow shoulders: **no large round shoulder armour.**
-- **Coffins:** one person, upright. Only front and back open. Stood side by side they are a wall.
-- **Buildings:** poured concrete and riveted iron, tall narrow arches, buttresses that carry real loads, chimneys in ranks, bells, lamps in niches. **Every building shows its job from outside:** what goes in, what comes out, where it burns.
+**Details and every reason:** [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md), GAME_BIBLE.md 8.2 to 8.8. ✔ is the user's; the shapes are proposals until a picture is approved.
+
+- **Soldiers** ✔ *heavy trench infantry.* **A small black house with a white front door.** Low black roofed helmet with a flat ridge and **one** wide amber window. White door. Dark plates lapping like slates. A big flat **orange** slab on the left shoulder, a small white one on the right. Long soot-grey wool coat in panels. A thin iron **flue** behind, steam from the ridge. Struck-out numbers on the chest.
+- **How much of each:** white about 15%, never clean. Orange, one shoulder. Bare shell in chips, under 5%. The rest dark.
+- **From above,** the army is a black ridge, one orange side, one small white side and a wisp of steam. **Each job is one big honest object** above or beside the shoulders.
+- **They move like weight.** Wide stance, rolling step, hands never above the brow. He turns his shoulders to look.
+- **Elite troops: not designed yet** ✔. Nothing of the Gravediggers returns, pods and coffins included. Two ideas wait for the user.
+- **Guns** have a second thin bar for the sights, a stepped stock, and a trigger hoop as big as a fist. You can see every bolt.
+- **Buildings:** poured concrete and riveted iron, tall narrow arches, buttresses that carry real loads, chimneys in ranks, bells, lamps in niches. **A foundry that came out looking like a cathedral, for four practical reasons** (GAME_BIBLE.md 8.6). **Every building shows its job from outside:** what goes in, what comes out, where it burns. *Proposed changes to what is built: a sloped roof over the wall-walk, shutters on the firing slits, a water tower under the bell (8.12).*
+- **Vehicles:** flat bolted plates, overhanging roofs, disc wheels, one orange plate on top. Black, not brown *(proposal)*.
 - **The train:** an armoured engine as tall as a house, with slab sides, lamps and a plough. Wagons show their load.
-- Symbols: spade, bell, door, number. No skulls-with-wings, no eagles.
+- **Symbols:** bell, door, number, and the new emblem when chosen (the Plumb is recommended). **No spades.** No skulls, wings, eagles, crosses.
+
+**Masks and long coats: what exactly is still banned.** Sealed helmets with long coats used to be banned and are now the design ✔. Still banned, because they belong to others:
+- two round lenses, lit goggles, a T-shaped slot, anything that glows in a face;
+- a hose, snout, or filter box in front;
+- a round, brimmed, crested, spiked or flared steel helmet;
+- a buttoned greatcoat with lapels, epaulettes or a tight belt; black leather;
+- large round shoulders; both shoulders alike;
+- **any pointed white head, or long white cloth on anybody.**
+
+**Three things must be in every picture of a soldier: the roof, the single window, the flue.** Lose one, and it has drifted into somebody else's army.
+
+## 3b. Artillery, both sides
+**Owner: [ARTILLERY.md](design/ARTILLERY.md),** section 6 for how it looks and sounds second by second, section 9 for shapes. ✔ It must be as fun to use as Defilade's.
+
+| | Humans | Bugs |
+|---|---|---|
+| **The gun** | A machine with small replaceable people round it. Hoops to count, earth boxes, a hood like an eave, one orange plate, **a fan of dead black ground in front** | Somebody. The weapon *is* the waist, the snout, the back or the belly. Muscle swells between plates, stops dead for one second, then lets go |
+| **The hit** | The whole first salvo inside a third of a second. A shape you drew stands up out of the ground | All skins together, one slap, a wave along the trench. Glitter that turns into a hedge. Pale rings that pour over the edge |
+| **What stays** | Holes, stumps, pale clay. **A brown block in a green field** | Thorns, an amber floor, a pond. **The grass is still green** |
+
+- **Outlines at 60 pixels.** Ours: the dish and pipe (Pestle), the fat drum (Drum), the wide rake (Sower), the sunk bell (Stamp). Theirs: the rake (Paling), bowl and paddle (Stoup), the staircase of lids (Vigil), the quill (Engraver), the smoking oven (Crucible).
+- Sunlight goes through what bugs throw. Nothing they throw glows by itself except hot slag.
 
 ## 4. Bugs
 **Real insect first, nightmare second.** Start from a real animal (mole cricket, burying beetle, mantis, weevil, soldier termite, whip scorpion), then push.
 - **From Helldivers' side:** dirty, natural, swarming. Earth on the shell. Legs that skitter. Plates that crack off one by one under fire.
-- **From the Tyranid side:** armour-plate ridges in overlapping rows, scythe limbs, vents and tubes, bodies grown for one purpose, a family likeness across every size.
-- **Family marks, on every kind:** (1) four walking legs and two working limbs, (2) five overlapping back plates with a pale worn rim, (3) a low wedge head with **six small dark eyes** and insect mouthparts, with **toothed cutting jaws** where its trade needs them; never a dinosaur or human mouth, no tongue, (4) breathing slits that pulse along the flank, (5) the tool of its trade is its largest shape.
-- **Never:** upright human posture, a human face, dinosaur jaws, glowing eyes, six-limbed centaur warriors, horned round-headed chargers.
+- **From the Tyranid side** ✔ *(the user: "Look to tyrannids for these designs")*:
+
+| Principle | Why it works on the eye | Do this |
+|---|---|---|
+| **The weapon is fused to the body** | You look for the join and can't find it | It is the limb, the snout, the back or the belly. **Never a second creature, never something held** |
+| **Flesh swells between hard plates** | Hard against soft shows force held back | Wet red muscle pushes pale-rimmed plates apart before every blow or throw |
+| **Sacs, vents, tubes** | You read the danger first | From above you see how full it is, and with what |
+| **One body, one purpose** | One big shape, even far away | Everything that doesn't serve the trade gets smaller |
+| **One family at every size** | A few fixed marks, all else varies | The five marks below |
+
+- **Family marks, on every kind:** (1) four walking legs and two working limbs, (2) five overlapping back plates with a pale worn rim, (3) a low wedge head with **six small dark eyes** and insect mouthparts, with **toothed cutting jaws** where its trade needs them; never a dinosaur or human mouth, no tongue, (4) breathing slits that pulse along the flank, (5) the tool of its trade is its largest shape. *Why each: GAME_BIBLE.md 8.9.*
+- **Never:** upright human posture, a human face, dinosaur jaws, glowing eyes, six-limbed centaur warriors, horned round-headed chargers. **Never their models, names or weapon names.**
 - **The silhouette test:** filled in black, at 60 pixels tall, you can say what its job is.
 - Movement: alternating legs that plant and don't slide. Small ones in bursts with stops. Big ones slow, weight dropping on each step. Feelers never still.
+- **Linked and wild** ✔ look different from the highest camera. **Linked:** they flow in lanes, turn together, breathe in time, step over each other. **Wild:** ragged, jerking, every direction, fighting among themselves. Same models. Only movement and spacing change.
+- **The Comb (psy tower)** and the **Beadle (Psybug)** share one mark: thin upright ribs with green-edged copper. Nothing glows and no beams join them. In the interface, circles show on the ground.
 
 ## 5. Gore: a system, not a decal
 1. **Crack:** a hit plate splits, lifts, and fluid wells from the seam.
@@ -55,9 +152,10 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 3. **Burst:** explosions open the body: shell shards, wet strings, dark lumps, a mist that hangs for a second.
 4. **Spill:** fluid runs downhill, pools in craters and trench floors, and stays.
 5. **Stain:** soldiers, walls, tracks and other bugs near it are marked.
-6. **Remain:** wrecks of bodies stay, and are cover, food, and something the bugs come for.
+6. **Remain:** wrecks of bodies stay, and are cover, food, and something the bugs come for. **Where humans burn them, a black patch stays instead.**
 
 Strong by default, with a slider and an off switch. Human deaths are brief and serious.
+**Everything falls at 8.83 m/s2** ✔, pieces, clods and shells alike: about 5% slower than on Earth. Don't exaggerate it.
 
 ## 6. Effects to beat
 Tall black fireballs with fire glowing inside; dirt fountains with separate clods and streaks; sunlit cotton smoke that casts shadow on the ground; tracer and rocket trails that hang and shear in the wind;
@@ -66,3 +164,8 @@ muzzle light on nearby faces; heat shimmer; embers; burning that spreads. **Plus
 ## 7. How a picture is judged
 Side by side with the reference stills, at the same size, by someone who did not make it. Each gets 1 to 10:
 explosion shape, smoke light and shadow, ground detail, crowd, gore, readability, style. **Pass = no score under 7, and better than the reference on at least five of seven.** The user has the final word.
+
+**Three more questions, yes or no.** Any no goes back.
+1. Whose ground is it? *(asked of someone who hasn't read this)*
+2. Pick anything in it. Can they guess what it is for?
+3. Could it be mistaken for somebody else's army or creature?

@@ -10,24 +10,24 @@ It shows both bases, industry, supply lines and the train. **It is late-game foo
 2. The film starts from that save and runs on at 1x. **Nothing is spawned, placed, healed or steered for the camera.** Only the camera is ours.
 3. The camera director reads the battle (where the losses are, where goods move, what is about to meet) and chooses places. We may choose the seed and the moment to begin, as anyone filming a match does.
 4. A log is written beside the film: everything seen on screen, with who built it and when. An agent checks that nothing in the film is missing from the log.
-5. Being late game, the save must have: several human colonies, all five science packs made, heavy ore and crude in use, a working railway, artillery, vehicles, walkers or tanks, and orbit calls; on the other side every trade, every fighter including a Verger, all seven shell materials, and lessons learned from the dead.
+5. Being late game, the save must have: several human colonies, all five science packs made, heavy ore and crude in use, a working railway, artillery, vehicles, walkers or tanks, and orbit calls; on the other side every trade, every fighter including a Verger, bug batteries, Combs (psy towers) along their roads, all seven shell materials, and lessons learned from the dead.
 
 ## 2. The five minutes
 | Time | Shot | What the viewer asks | What answers it on screen |
 |---|---|---|---|
-| 0:00 | Dawn over the ground between. Craters, wrecks, old trenches. Far glow on both horizons | What happened here? | Layers of war: older marks under newer |
+| 0:00 | Dawn over the ground between. Craters, wrecks, old trenches. Far glow on both horizons | What happened here? | Layers of war: older marks under newer. **Grey on one side, green on the other** |
 | 0:20 | Down onto the human pit: drills, belts, ore running in | Where does it go? | **Follow the same ore** to the smelters |
 | 0:45 | Furnace hall, then works: plates, shells, coats. People at their jobs, smoke, bells | Who is this for? | Shells go into crates, crates to the platform |
-| 1:10 | **The train** loads: shells, food, soldiers, empty coffins. It leaves | Where is it going? | One long shot along the line: pickets, a bridge with guns, a second colony that sends crude back |
-| 1:40 | Railhead behind the front. Crates become ammunition beside guns. Wounded come back the other way | Does it matter? | The guns that were waiting begin to fire |
-| 2:00 | **Over no man's land and down the other side.** Bug road, laden one way, empty the other | They have roads? | Porters with ore in their baskets |
+| 1:10 | **The train** loads: shells, food, soldiers, empty coffins for the dead. It leaves | Where is it going? | One long shot along the line: pickets, a bridge with guns, a second colony that sends crude back |
+| 1:40 | Railhead behind the front. Crates become ammunition beside guns. Wounded come back the other way | Does it matter? | The guns that were waiting begin to fire. **One whole salvo, landing together,** and the ground it leaves |
+| 2:00 | **Over no man's land and down the other side.** Bug road, laden one way, empty the other, under a tall copper-ribbed tower | They have roads? | Porters with ore in their baskets, gardens on both sides, everything in step |
 | 2:15 | Seam, Hearth, Cistern, Moulting hall. Iron pours; iron-shelled fighters come out | What are they? | **You are what you eat,** in one move of the camera |
-| 2:45 | Beadles at the gate. Workers leave work. The host gathers round a Verger | What are they about to do? | They all face the same way |
-| 3:00 | **The great battle,** wide. Thousands. Guns, trench, coffin wall, orbit calls | Who is winning? | The line bends, reserves move on their own |
+| 2:45 | In one moment, without a sound, workers leave work. Beadles (Psybugs) at the gate. The host gathers round a Verger | What are they about to do? | They all face the same way |
+| 3:00 | **The great battle,** wide. Thousands. Guns, trench, flooded bays and thorns, **one** strike from orbit | Who is winning? | The line bends, reserves move on their own |
 | 3:45 | Close: a breach, flame, a Shoveller's plates coming off, a machine gun crew | Are they thinking? | Covering fire, flanking, pulling back wounded, going round the gun |
-| 4:15 | The Verger reaches the wall, and is brought down, or isn't. **Whatever happens, happens** | | |
-| 4:35 | Afterwards. Keepers come out for the dead. Gravediggers come out for theirs. Same field | Why do they want the bodies? | Both sides carry them home, carefully |
-| 4:50 | The train again, going back, with full coffins. Pull up until both towns are in one picture | | End |
+| 4:15 | The Verger reaches the trench, and is brought down, or isn't. **Whatever happens, happens** | | |
+| 4:35 | Afterwards, the same field. Our people carry their own home, carefully. Then they rake the rest into heaps and light them. Keepers (Corpse bugs) work at the edge, taking whoever they can reach, ours too | Why do they want the bodies? | Carriers with a body between them, walking home into green country. Behind them, smoke |
+| 4:50 | The train again, going back, with full coffins. Pull up until both towns are in one picture, and the colour of the ground round each | | End |
 
 Times are a guide: the director follows what really happens. Shots last 6 to 20 seconds and pans are slow.
 

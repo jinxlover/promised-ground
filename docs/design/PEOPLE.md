@@ -2,6 +2,8 @@
 
 How colonists live, work, fight, grieve and leave. Part of [COLONIES.md](COLONIES.md). All proposals, all numbers first guesses.
 
+**What people are** ✔ *(the user, 4 December 2026; [DOCTRINE.md](DOCTRINE.md) 1)*: destructive and evil natured, and sure they are good. This file makes the player love them, and both things are true of the same person. They sit up with a sick friend, and cheer the barrage. They carve a name by hand, and burn the garden after the fight is won because there is fuel left. **They aren't pretending in either half.** Nothing here ever says so in words.
+
 **The test for every rule here:** does it make the player care about somebody, or only give them another bar to fill? If it's only a bar, cut it.
 
 ---
@@ -79,17 +81,6 @@ One *minder* looks after three machines or extractors. A machine with no minder 
 
 *Those missing four are the game. A furnace runs slowly, or the study house is dark, or the line has sixteen rifles.*
 
----|---|
-| Dirts | 20 |
-| Minders, one to three machines and extractors | 17 |
-| Field hands | 6 |
-| Crew | 5 |
-| Kitchen | 2 |
-| Medic | 1 |
-| **Needed** | **51. You have 50** |
-
-*That missing one is the game. Somebody does two jobs, or a furnace runs slowly, or the line has nineteen rifles.*
-
 ---
 
 ## 4. Work, war and coming home
@@ -112,8 +103,10 @@ A soldier returns with what he learned and what he saw.
 - Bad nights come home too: poor Rest, startling, wanting to be alone or never alone. It eases with time, friends and quiet work. It isn't a permanent label.
 - Squads stay close. They eat together for years. Losing one is felt by all of them, wherever they are.
 
-### The second contract
-A dead colonist who had signed comes back on duty as a Gravedigger, visor down, name on a tag. He doesn't live in the town or draw a ration. He may stand outside his old house. His family can't decide what to feel, and the game doesn't decide for them.
+- **What they did out there doesn't weigh on them.** They tell it at supper, and people are proud. What they grieve for is their own.
+
+### The elite troops
+They come from the same towns. Who volunteers, how they live and what it does to a family waits for the user's choice ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4; waiting list in DESIGN.md 13).
 
 ---
 
@@ -135,6 +128,7 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 | Waiting for a coffin | −2, growing |
 | Left on the field, known place | −4, until fetched |
 | Taken by the bugs | −3, and people want to go after them |
+| *The other side's dead, burned in a heap* | *Nothing. Nobody's mood moves. Some go and watch* |
 | Returned by the bugs' own custom, and seen | Nobody knows yet. Different people take it very differently |
 
 ### Guards against a spiral
@@ -155,7 +149,7 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 
 **Leaving.**
 - *Back up to the ship:* the disheartened, when one is in.
-- *Over to the Holdouts:* those whose Peace broke, often after they buried a child. They go at night, and usually take their dead. You may meet them again. They may wave.
+- *Over to the Holdouts:* those whose Peace broke, often after they buried a child. They go at night, and usually take their dead. You may meet them again. They may wave. *(They are not better people. They had to learn to live without using everything up, and some of them miss it.)*
 
 ---
 
@@ -179,6 +173,7 @@ About one every few days, always from something that truly happened, never from 
 - *Two towns both claim the grave of a man who lived in both.*
 - *A teacher has been taking the children to watch the Carriers.*
 - *The minders at First Field ask for a quiet day. It is a year since the fire.*
+- *First Field wants the hill across the stream burned before the holiday. Nothing lives there now. They would like the view.*
 
 You answer with what you do: send something, change a rule, go and fight, or let it lie. There is no reward screen.
 
@@ -214,7 +209,7 @@ A careful Warden warns too often. A bold Captain goes out at night. When they ma
 | **P0-C** | Ten people. Names, two needs (Body, Peace), three jobs, one friend each, one death, one funeral |
 | **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, school, funerals, ships |
 | **P2** | Two towns, Wardens, Captains, character, requests, moving between towns, Holdouts |
-| **P3 on** | Coming home, long memory, chronicles, the second contract |
+| **P3 on** | Coming home, long memory, chronicles, the elite troops' part in town life |
 
 **What the overnight tests must show**
 - A town with food, beds and no war stays well for a year with no player.

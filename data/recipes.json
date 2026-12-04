@@ -1320,6 +1320,87 @@
   {
    "stage": 2,
    "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Tar": 1,
+    "Powder": 1,
+    "Casing": 1
+   },
+   "outputs": {
+    "Smoke head": 2
+   },
+   "poor": false,
+   "note": "screwed onto a bomb or shell at the gun",
+   "main": "Smoke head"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Fire bomb": 1,
+    "Tar": 1,
+    "Casing": 1
+   },
+   "outputs": {
+    "Fire head": 2
+   },
+   "poor": false,
+   "note": "screwed on at the gun. Nothing burned goes home",
+   "main": "Fire head"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Steel": 8,
+    "Pipe": 6,
+    "Cog": 2,
+    "Boards": 4
+   },
+   "outputs": {
+    "Sower": 1
+   },
+   "poor": false,
+   "note": "24 rockets on a towed trailer",
+   "main": "Sower"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 60,
+   "inputs": {
+    "Steel": 2,
+    "Pipe": 2,
+    "Powder": 7
+   },
+   "outputs": {
+    "Sower rocket": 2
+   },
+   "poor": false,
+   "note": "24 to a salvo, gone in six seconds",
+   "main": "Sower rocket"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 32,
+   "inputs": {
+    "Felt": 1,
+    "Charcoal": 2,
+    "Linen": 1
+   },
+   "outputs": {
+    "Filter": 4
+   },
+   "poor": false,
+   "note": "for sealed helmets and gun crews, against gas",
+   "main": "Filter"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
    "time": 60,
    "inputs": {
     "Paper": 4,
@@ -1622,6 +1703,22 @@
    "poor": false,
    "note": "slow, very heavy",
    "main": "Siege mortar"
+  },
+  {
+   "stage": 5,
+   "machine": "Press",
+   "time": 240,
+   "inputs": {
+    "Steel": 6,
+    "Powder": 20,
+    "Casing": 4
+   },
+   "outputs": {
+    "Great shell": 1
+   },
+   "poor": false,
+   "note": "for the siege mortar. Roofs, towers, great bodies",
+   "main": "Great shell"
   },
   {
    "stage": 3,
@@ -2304,11 +2401,11 @@
     "Tools": 1
    },
    "outputs": {
-    "Digger armour": 1
+    "Elite armour": 1
    },
    "poor": false,
-   "note": "Gravedigger plate",
-   "main": "Digger armour"
+   "note": "for the elite troops. Their design isn't chosen yet",
+   "main": "Elite armour"
   },
   {
    "stage": 3,
@@ -2920,11 +3017,11 @@
     "Wool cloth": 1
    },
    "outputs": {
-    "Drop coffin": 1
+    "Elite craft": 1
    },
    "poor": false,
-   "note": "the Gravedigger pod",
-   "main": "Drop coffin"
+   "note": "to be designed, or removed, with the elite troops",
+   "main": "Elite craft"
   },
   {
    "stage": 5,
@@ -3052,20 +3149,23 @@
   "Crystal bit",
   "Dam gate",
   "Deep charge",
-  "Digger armour",
   "Dray",
   "Dressing",
-  "Drop coffin",
   "Dry store",
   "Dynamo",
+  "Elite armour",
+  "Elite craft",
   "Fast fitting",
   "Field gun",
   "Field ration",
   "Field shell",
   "Field study",
   "Field telephone",
+  "Filter",
   "Fire bomb",
+  "Fire head",
   "Fire pump",
+  "Great shell",
   "Grenade",
   "Gun turret",
   "Hard drill head",
@@ -3106,8 +3206,11 @@
   "Service rifle",
   "Service rounds",
   "Siege mortar",
+  "Smoke head",
   "Smoked fish",
   "Smooth bearing",
+  "Sower",
+  "Sower rocket",
   "Sun still",
   "Survey set",
   "Sweet bread",

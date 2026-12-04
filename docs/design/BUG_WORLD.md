@@ -1,20 +1,21 @@
 # TILTH: the bug planet
 
-> **Newer than this file:** how bugs look is `docs/ART.md` section 4; their trades and materials are `docs/BUG_INDUSTRY.md`. The lore here stands.
+> **Newer than this file, and they win:** [DOCTRINE.md](DOCTRINE.md) (what each side is, the hive link, soldiers' names, weapons as bodies). How bugs look is `docs/ART.md` section 4; their trades and materials are `docs/BUG_INDUSTRY.md`. Brought into line with DOCTRINE.md on 4 December 2026.
 
-**The user's direction (2 December 2026)** ✔: the enemies are bugs, with far more variety, including many species that do the same job. One bug planet. Deep lore. We are the invaders, and we see ourselves as the morally righteous good guys.
+**The user's direction (2 December 2026)** ✔: the enemies are bugs, with far more variety, including many species that do the same job. One bug planet. Deep lore. We are the invaders, and we see ourselves as the morally righteous good guys. **The artistic core (4 December 2026)** ✔: humans are destructive and evil natured.
 
 Everything else here is a proposal. This file **replaces** the Heave, the Lien and the Standing, and the story in GAME_BIBLE.md sections 2, 6 to 8, 10 and 12.
 
 ---
 
-## 1. The whole idea in six lines
+## 1. The whole idea in seven lines
 
-- Humans believe that **every dead person deserves a grave.** It is the kindest thing they believe.
+- Humans believe that **every dead person deserves a grave.** It is the kindest thing they believe, and it stops at the edge of their own kind.
 - On Tilth, **nothing is ever buried for good.** The dead are carried, shared out and returned. That is how the planet eats, and how it remembers.
 - Humans see bugs digging up graves and carrying off bodies, and call it an atrocity. They came to stop it.
 - Bugs see bodies sealed in boxes and kept from the world for ever, and can imagine nothing crueller. They came to let them out.
-- **Both sides are gravediggers. Both are trying to do right by the dead.**
+- **Both sides carry their dead home.** One shares them out so that everything lives. The other locks them away, and burns everybody else's in a heap.
+- **Under the cause is the nature.** Humans break, burn and use up whatever they touch, their own people too, and feel righteous while they do it. Bugs recycle, re-use and depend on each other.
 - The player starts certain, and is never told to stop. The evidence is simply there.
 
 ---
@@ -32,7 +33,9 @@ A world belongs to whoever has their dead in its ground. It began as a promise a
 3. It took our children's bodies as well as our soldiers'.
 4. We will bring every one of them home.
 
-All four are true as far as they know. They cross open ground under fire to bring back a friend's body. They carve names by hand. They bury enemies too, when they have time, because they are decent people. **None of it is an act.**
+All four are true as far as they know. They cross open ground under fire to bring back a friend's body. They carve names by hand. **None of it is an act.**
+
+Then they rake the other side's dead into a heap and light it. On the way back they burn the gardens, because there is fuel left and it feels good. Nobody ordered it. They sleep well. Their tenderness is real, and it makes the rest worse.
 
 ### How we talk about it
 
@@ -47,8 +50,12 @@ All four are true as far as they know. They cross open ground under fire to brin
 
 The interface, the medals and the mission names all use the middle column. The game never corrects them.
 
-### What we are not
-No hatred of freedom, no cult of war, no cheerful propaganda about killing. Nobody farms the bugs, and nobody wants them for fuel. **Our sin is being sure.**
+### What we are
+**Destructive by nature, doing evil, and certain that we are kind** ([DOCTRINE.md](DOCTRINE.md) 1). It isn't a few bad orders or a bad government: take those away and the garden still burns. It is about people as a kind, never a real nation, faith or group.
+- **Shown, never said.** Green ground goes grey where we have been. No speech, no sermon, no screen that calls the player a villain.
+- **It must be magnificent to be us.** The guns, the trains, the great works. The bill comes later, and the player paid for it.
+
+**How we don't tell it:** no hatred of freedom, no cult of war, no cheerful propaganda about killing. Nobody farms the bugs, and nobody wants them for fuel. We don't need a wicked reason. Being sure is enough.
 
 ---
 
@@ -60,18 +67,18 @@ Tilth's soil is thin, and its sun is weak. Almost everything alive is made of so
 Take enough bodies out of that circle and the country around it starves.
 
 ### The dead remember
-Bugs have no queen. They are peoples, made of individuals, **joined by the hive** while they are linked to it, and wild when they aren't ([DOCTRINE.md](DOCTRINE.md) 3b). But a bug's memory is partly chemical, laid down in its body as it lives. When the dead are shared, **a little of what they knew passes on**: a path, a face, a song, a fear. A bug that is never returned is not only dead. It is forgotten, by everyone, for ever.
+Bugs have no queen. They are peoples, made of individuals, **joined by the hive** while they are linked to it, and wild when they aren't ([DOCTRINE.md](DOCTRINE.md) 3b). **The link is psionic,** mind to mind, and it runs on copper: grown towers (Combs, our *psy towers*) and walking links (our *Psybugs*) carry it. The dead are in it too. And a bug's memory is also laid down in its body as it lives. When the dead are shared, **a little of what they knew passes on**: a path, a face, a song, a fear. A bug that is never returned is not only dead. It is forgotten, by everyone, for ever.
 
 So when they found human dead sealed in steel, they did not see respect. They saw people being **erased**, by the thousand, by their own kin. They opened the boxes.
 
 ### What human memory did to them
-They returned our dead as they return their own. Something came through. Not words: the smell of rain on a ship's deck, a lullaby's rhythm, how it feels to hold a rifle. Within a generation bugs began to dig trenches, carry wounded, plant things in rows and tap out rhythms nobody on Tilth had ever made. **They learned war from the people we buried.**
+They returned our dead as they return their own. Something came through. Not words: the smell of rain on a ship's deck, a lullaby's rhythm, how it feels to hold a rifle. Within a generation bugs began to dig trenches, carry wounded, plant things in rows and stop at dusk, all together, as if a bell had rung. **They learned war from the people we buried.**
 
 ### Nine peoples
 Broods are peoples, not breeds. Each began in one kind of country and still carries its look, but **households of any brood can now be found anywhere.** Each builds its own way, and has its own custom for the dead. They have traded, quarrelled and fought each other for longer than humans have had ships. The war is the first thing they have all agreed on, and they don't agree on it fully.
 
-### Are they the good side?
-They are not saints. Some broods raid for bodies when they are hungry. The Dressers have stopped returning what they take. The Orchard has begun to like what human memory feels like, and to want more of it. They have done terrible things to settlers. **They are people, with everything that means.** They just happen to live there.
+### What they are
+**The other way to live.** Nothing is wasted, nobody is thrown away, and the land is alive where they are. They are not saints. They kill, and they will take a town apart for its iron. Some broods raid for bodies when they are hungry. The Dressers have stopped returning what they take. The Orchard has begun to like what human memory feels like, and to want more of it. They have done terrible things to settlers. **They are people, with everything that means.** They just happen to live there.
 
 ---
 
@@ -85,8 +92,8 @@ They are not saints. Some broods raid for bodies when they are hungry. The Dress
 | **6** | The crops fail around First Field, and the bugs' own country fails with them. More people die. More steel goes in | The Hungry Year |
 | **7** | **The Lifting.** In one silent night every grave in First Field is opened. No living person is touched. At dawn the dead are found three miles away, laid in a great spiral, cleaned, covered in flowers, some already shared out | The Desecration. The reason for the war |
 | **7, one week later** | The town burns the spiral, and everything standing around it. The bugs didn't run. They didn't know what was happening | First Recovery. A medal exists for it |
-| **8 to 20** | Open war in the grasslands. The Registry sends an army, in good faith, because people begged it to | The Relief |
-| **21** | The **Gravediggers** are formed to go where the dead were taken and bring them back ✔ | |
+| **8 to 20** | Open war in the grasslands. The Registry sends an army, because people begged it to and because the land was good. Everybody involved is proud of it. By the end most of the grassland is ash | The Relief |
+| **21** | The first **elite troops** are formed. *(Who they are waits for the user's choice: [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4)* | |
 | **24** | Bugs are first seen digging trenches | "Mimicry" |
 | **30** | Some settlers let the carriers take their dead. They are left alone, and their fields grow. They are declared unlawful: the **Holdouts** | "The Abandoners" |
 | **31** | The bugs come together for the first time and take back the grasslands in a season. Every town is emptied. The army goes back to the ships | "The Withdrawal" |
@@ -118,28 +125,44 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 **Shared rules**
 - Real insects and their relatives are the starting point, because the truth is stranger than invention.
 - Every kind has a sign you can see or hear, and an answer ordinary soldiers can give.
-- They behave like individuals: they hesitate, help each other, mourn, retreat and learn.
-- Some tools and tactics are copied from us, and more so each year of the war.
+- Linked, each is still somebody: they hesitate, help each other, mourn, retreat and learn. Wild, they do none of it.
+- **Every weapon is a part of the body** ✔, the same part that works at home (DOCTRINE.md 3d). They hold nothing and build no guns.
+- Some tactics and ways of building are copied from us, and more so each year of the war.
+- **Names:** these are the bugs' own. The human player sees only dull soldiers' names (DOCTRINE.md 3c). The Sextons' are in brackets below. The other broods get theirs before they are modelled. **Every brood's link is simply a Psybug to us.**
 - **Landscape is only looks** ✔. A brood fights the same in snow as in jungle, and where it has settled is different on every planet. The place named beside each brood below is where it began and how it is drawn.
 - Mixed forces appear later and at higher difficulty.
 
 **Carriers** (all broods): long-legged, soft-shelled, pale, unarmed. Two lift together and walk slowly. Marked with the brood's pattern.
 
+**The nine links** *(proposals. The rules are DOCTRINE.md 3b for all of them: a circle of 80 m, never fewer than two with a party, kept apart.)* The job called *Link* below is not a commander. Nobody takes orders from it. It is how the others hear each other.
+
+| Brood | Walking link | Its Comb (psy tower) | If they are ever cut off: wild |
+|---|---|---|---|
+| **Sextons** | Beadle | A ribbed spire on the great barrow | They bury whatever is nearest, the living too, and leave the dead where they lie |
+| **Paperers** | Drafter | A paper column wound with copper thread | They chew and build at once, and wall up doors, each other and their own young |
+| **Drowned** | Sounder | Ribs standing in deep water, tips above it | They open every gate they ever guarded, and drown their own halls |
+| **Dressers** | Tailor | A mast of our stolen wire and pipe, the only one that looks like scrap | They tear the armour off each other's backs |
+| **Lamplings** | Signalman | A copper-veined pillar in a wax hall | Every light goes off at once, out of time, and they run at the brightest, fires included |
+| **Sifters** | Dowser | Ribs that stand only as long as somebody keeps the sand off | They run in a straight line until they drop |
+| **Orchard** | Blossom | A tree with copper in the grain | They stop hiding and cut down whatever stands, their trees for the dead as well |
+| **Choir** | Cantor | Ribs of ice and copper. It makes no sound | Each at its own pitch and speed. They deafen each other and bring down their own halls |
+| **Kiln** | Stoker | A fired chimney with no smoke | They spill the fires and run burning through their own streets |
+
 ### 6.1 The Sextons — barrow grassland and old battlefields
-*Burying beetles. The first people we met, the keepers of the dead, and the mirror of the Gravediggers.* **Look:** glossy black, two bone-cream bands, clubbed feelers, broad digging heads. **Build:** round barrows, spirals. **Fight:** patient, in pairs, from below. **Custom:** every body, anyone's, always.
+*Burying beetles. The first people we met, the keepers of the dead, and the mirror of our own burial parties.* **Look:** glossy black, two bone-cream bands, clubbed feelers, broad digging heads. **Build:** round barrows, spirals. **Fight:** patient, in pairs, from below. **Custom:** every body, anyone's, always.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
-| Crowd | **Rider** | Pale mites the size of rats. Cling to bigger beetles, drop off and strip straps, pouches and magazines | Brush them off each other, fire |
-| Fighter | **Shoveller** | Pushes a bank of earth ahead of it as moving cover, then comes over the top | Grenades, height |
-| Fast | **Hurrier** | Long low runner that comes down a trench, not over it | Zigzags, gates |
-| Leader | **Beadle** | Drums with its legs. Pairs up the rest and calls more up out of barrows | Kill it, or drown the sound with gunfire |
-| Armour | **Bier** | Broad, low and domed. Carries six under its wing cases | Hit the hinge as they open |
-| Ranged | **Censer** | Sprays preserving resin that sets hard on guns, hands and doors | Solvent, fire, keep moving |
-| Ambush | **Lych** | Lies beneath soft ground and digs the earth out from under you, so you sink standing up | Boards, rock, pull each other out |
-| Air | **Mourner** | Heavy slow flyers in file, dropping the stones they carry | Any steady fire |
-| Siege | **Underminer** | A team tunnels below a bunker and takes away what it stands on | Listening posts, counter-tunnel |
-| Titan | **The Verger** | House-sized. Walks the line and buries it, leaving smooth turf behind | Dig-in tanks, charges in its path, the joint behind the head |
+| Crowd | **Rider** (Tick) | Pale mites the size of rats. Cling to bigger beetles, drop off and strip straps, pouches and magazines | Brush them off each other, fire |
+| Fighter | **Shoveller** (Shield bug) | Pushes a bank of earth ahead of it as moving cover, then comes over the top | Grenades, height |
+| Fast | **Hurrier** (Blade bug) | Long low runner that comes down a trench, not over it | Zigzags, gates |
+| Link | **Beadle** (Psybug) | Keeps the rest joined to the hive, so pairs work as one and more come up out of barrows exactly where they are needed | Marksmen and guns. It has a spare, so one dead Beadle is a start and not a victory |
+| Armour | **Bier** (Truck bug) | Broad, low and domed. Carries six under its wing cases | Hit the hinge as they open |
+| Ranged | **Censer** (Glue bug) | Sprays preserving resin that sets hard on guns, hands and doors | Solvent, fire, keep moving |
+| Ambush | **Lych** (Pit bug) | Lies beneath soft ground and digs the earth out from under you, so you sink standing up | Boards, rock, pull each other out |
+| Air | **Mourner** (Bomber bug) | Heavy slow flyers in file, dropping the stones they carry | Any steady fire |
+| Siege | **Underminer** (Digger bug) | A team tunnels below a bunker and takes away what it stands on | Listening posts, counter-tunnel |
+| Titan | **The Verger** (Hill bug) | House-sized. Walks the line and buries it, leaving smooth turf behind | Dig-in tanks, charges in its path, the joint behind the head |
 
 ### 6.2 The Paperers — dead forests and ruined towns
 *Paper wasps and wall builders.* **Look:** ash grey and rust, long waists, layered paper plates. **Build:** whole streets in grey paper, overnight. **Fight:** change the battlefield while you are on it. **Custom:** the dead are written into walls.
@@ -149,7 +172,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Snip** | Chews timber: trench boards, crates, rifle stocks | Steel, fire |
 | Fighter | **Hanger** | Throws up a paper screen and fights from behind it | Shoot through, burn it |
 | Fast | **Pin** | Wingless, velvety, runs on walls. Its sting locks a limb for a minute | Shotguns, back to back |
-| Leader | **Drafter** | Lays scent lines the others build along | Cut or wash out the line |
+| Link | **Drafter** | Holds the plan of a whole street, and everyone linked through it builds to that plan at once | Shoot it and its spare, and the street stops half built |
 | Armour | **Carton** | Dozens of paper layers that peel off as they are hit | Fire, or patience |
 | Ranged | **Tacker** | Fires barbed stings that nail sleeves and boots to things | Cut free, stay behind metal |
 | Ambush | **Lodger** | Sealed inside a wall for days, comes out behind you | Tap the walls, listen |
@@ -165,7 +188,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Skater** | Runs on the surface of any puddle | Drain, oil and flame |
 | Fighter | **Reedman** | Stands in water like a plant, hooks ankles | Stay off the edge, prod first |
 | Fast | **Oar** | Rows under water and bursts up the bank | Watch the wake |
-| Leader | **Sounder** | Taps the water; everything in it knows where you stand | Keep feet dry, kill it, muddy the pattern |
+| Link | **Sounder** | Lies in the water and feels every ripple. Whatever it feels, everyone linked knows: where you stand, and how many | Keep feet dry, kill it, muddy the pattern |
 | Armour | **Punt** | Flat giant that swims others across on its back | Hit it as it climbs out |
 | Ranged | **Jetter** | Fires a water jet that knocks men down and fills trenches | Pumps, hit it while it refills |
 | Ambush | **Reach** | Folded under its face is an arm ten metres long | It can only strike once, then must fold |
@@ -174,16 +197,16 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Titan | **The Weir** | Lies across a river and turns it onto you | Blow a gap beside it, not through it |
 
 ### 6.4 The Dressers — wrecks and scrapyards
-*Case-makers that wear what they find. They keep what they take, and the other broods are ashamed of them.* **Look:** soft bodies in armour made from our helmets, plates, tins and cloth. **Fight:** with our things. **Custom:** broken.
+*Case-makers that wear what they find. They keep what they take, and the other broods are ashamed of them.* **Look:** soft bodies in armour made from our helmets, plates, tins and cloth. **Fight:** with our things, worn and swallowed. **Custom:** broken.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
 | Crowd | **Button** | Tiny, in cartridge cases. Rolls underfoot, steals brass | Brooms, boots, fire |
 | Fighter | **Tinman** | Helmets and chest plates, worn all over | Aim at the gaps |
 | Fast | **Ragtag** | Looks like blown rubbish until it runs | Nothing blows uphill |
-| Leader | **Tailor** | Dresses the others. They are twice as tough near it | Kill it first |
+| Link | **Tailor** | Dresses the others, and knows each one's gaps. Linked through it, they cover for each other's, and are twice as tough | Shoot it and its spare first |
 | Armour | **Wardrobe** | Wears tank plate. Very slow | Soft underneath: mines, ditches |
-| Ranged | **Popper** | Sets off scavenged shells with a snap of its jaw | Shoot its shells |
+| Ranged | **Popper** | Swallows scavenged powder and brass, and coughs it out as one bang from a throat like a barrel | Shoot the swollen throat |
 | Ambush | **Ringer** | Is the crate, the truck or the coffin | Check the tracks around it |
 | Air | **Streamer** | Moths trailing wire into propellers and aerials | Cut wires, fly high |
 | Siege | **Drawbar** | Hauls guns and vehicles away on silk ropes at night | Chain things down, sentries |
@@ -197,7 +220,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Glim** | Flashes in your eyes, then in your scope | Goggles, look away, scatter shot |
 | Fighter | **Groper** | Blind. Finds you by touch and sound | Stand still |
 | Fast | **Taper** | Many legs, runs on ceilings | Look up, flame |
-| Leader | **Signalman** | Copies our lamps and flares. Sends false orders and false Markers | Check with a password |
+| Link | **Signalman** | Its link is dark and silent. Its light is for **us:** it copies our lamps and flares, with false orders and false Markers | Check with a password |
 | Armour | **Shade** | Drinks light. Torches don't show it | Flares behind it, sound |
 | Ranged | **Dripper** | Lowers sticky lines that lift men off their feet | Cut, fire |
 | Ambush | **Welcome** | Imitates the warm lamp of an aid post | Aid posts change their light each night |
@@ -213,7 +236,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Grain** | Pours down slopes like sand | Wire, glassing the slope with fire |
 | Fighter | **Tongs** | Fights backwards, with pincers on its tail | It can't see you well. Circle |
 | Fast | **Blink** | So quick that it runs blind, and must stop to look | Shoot when it stops |
-| Leader | **Dowser** | Feels footsteps a mile off and points the rest | Walk out of step, drop decoy thumpers |
+| Link | **Dowser** | Feels footsteps a mile off, and everyone linked has felt them too | Walk out of step, drop decoy thumpers |
 | Armour | **Cobble** | Small and nearly uncrushable. Tanks throw a track on it | Lever it over |
 | Ranged | **Flinger** | Throws volleys of sand that blind, jam and bury | Goggles, covers, get uphill |
 | Ambush | **Funnel** | A pit that opens under you | Ropes, lie flat, fill it with a shell |
@@ -229,7 +252,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Petal** | Falls like blossom, then crawls into collars | Hoods, smoke |
 | Fighter | **Pruner** | Folded arms that take the rifle out of your hands before anything else | Sling your weapon, shoot first |
 | Fast | **Springer** | Jumps thirty metres on legs with gears in them | It can't turn in the air |
-| Leader | **Blossom** | A scent that makes men calm and wander off | Masks, hold hands, wind |
+| Link | **Blossom** | Links the others, and breathes a gas that makes men calm and wander off. The gas is a weapon, not a message | Shut helmets, hold hands, wind |
 | Armour | **Thornback** | Looks like a briar, and is as hard to climb as one | Low shots under the skirt |
 | Ranged | **Burr** | Throws hooked seeds tied to vines | Cut the vine |
 | Ambush | **Bough** | The fallen tree you took cover behind | Real logs have moss on one side |
@@ -238,14 +261,14 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Titan | **The Grove** | A small wood that gets up | Fire, if you can stand the smoke |
 
 ### 6.8 The Choir — snow and high passes
-*Cicadas, crickets and furred moths.* **Look:** thick grey and white fur, huge soft feelers, drum plates. **Build:** ice halls that hum. **Fight:** with sound and silence. **Custom:** the dead are sung, by name, once a year.
+*Cicadas, crickets and furred moths.* **Look:** thick grey and white fur, huge soft feelers, sounding plates along the flanks. **Build:** ice halls that hum. **Fight:** with sound and silence, as weapons. *(They speak through the hive like everybody else.)* **Custom:** the dead are sung, by name, once a year.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
 | Crowd | **Fleck** | Like blown soot on snow, jumping | Fire, wind |
 | Fighter | **Fiddler** | Kicks hard enough to fold a door | Stay out of line with its back legs |
 | Fast | **Glisser** | Slides downhill on its belly | Wire across the slope |
-| Leader | **Cantor** | Sets a beat. Everything moves and strikes on it | Learn the beat, or break it |
+| Link | **Cantor** | Holds one beat in the hive, and everything linked strikes on it. You hear nothing. You feel it in your teeth | Learn the beat. Noise won't break it. Shooting it and its spare will |
 | Armour | **Muff** | So much wool that bullets catch in it | Fire, shaped charges |
 | Ranged | **Bellows** | One boom that knocks a squad flat | Get below ground when it breathes in |
 | Ambush | **Hush** | Takes the sound away. You can't hear your own rifle, or a friend shouting | When it goes quiet, look round |
@@ -261,7 +284,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Crowd | **Hod-carrier** | Brings clay and walls you in while you fight | Knock it down before it dries |
 | Fighter | **Brick** | Square and stubborn, fights shoulder to shoulder in a wall | Break one, and the wall opens |
 | Fast | **Cinder** | Too hot to touch. Sets fire to what it runs through | Water, wet ground |
-| Leader | **Stoker** | Keeps the others hot, and hot ones are faster | Cool it, kill it |
+| Link | **Stoker** | Links the others and keeps them hot. Hot ones are faster | Cool it, kill it and its spare |
 | Armour | **Glaze** | Shell fused like pottery. Shots skate off | Water first. It cracks |
 | Ranged | **Kettle** | Mixes two liquids and fires boiling bursts, very accurately | It has to turn its back to aim |
 | Ambush | **Oven** | Beneath the thin crust, waiting for weight | Test the ground, spread out |
@@ -288,7 +311,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Plot near the Heave attracts it | Each sealed Plot raises Claim and **starves the district**: greyer land, hungrier and angrier broods |
 | Nobody tells you why the Standing avoid graves | Nobody tells you why bugs don't fire on bearers, or what the Quiet is |
 | Sites: beds, sheds, rings | **Barrows, paper streets, drowned halls, wax halls** and so on. Each still has a small, medium and great size, and an opening one person can finish |
-| Reinforcement: upwelling, delivery, rising | Called by a **leader**, each brood in its own way: barrows open, walls split, water rises, the slope moves |
+| Reinforcement: upwelling, delivery, rising | Sent by the **hive,** wherever a link reaches, each brood in its own way: barrows open, walls split, water rises, the slope moves |
 | The Lien as a playable side | **The Sextons become playable** in the full release, with their own factory ([BUG_FACTORY.md](BUG_FACTORY.md)). The computer runs them until then |
 | Priors, machines, living stone | Gone |
 | Holdouts | Kept. They are settlers who let the carriers take their dead, and they are left alone |
@@ -304,7 +327,8 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 Bugs fought by human soldiers is a shared idea in science fiction. These are the lines that keep this version our own.
 
 **Never**
-- A single queen or a brain creature. *(Changed by the user, 4 December 2026: bugs **do** have a connection to the hive and go wild without it. [DOCTRINE.md](DOCTRINE.md) 3b)*
+- A single queen, or one creature that commands the rest. *(Bugs do have the hive link, and go wild without it* ✔*. It is a partnership, carried by many links. [DOCTRINE.md](DOCTRINE.md) 3b)*
+- Scent trails, touch or drumming as the way they talk or decide ✔
 - Bugs farmed by humans, or wanted as fuel
 - A charging armoured bug with a battering head, a *green* acid spitter (acid itself is allowed, DOCTRINE.md 3d), a screaming diver, buried tentacles, or a tall spiked walker that vomits
 - Living carpet that spreads from nests, suicide bursters, or spines from below as the main trick
@@ -316,7 +340,7 @@ Bugs fought by human soldiers is a shared idea in science fiction. These are the
 - Start from a real insect and what it truly does
 - Give each kind a job in its own society, not only in battle
 - Show care somewhere: in how they carry, build or wait
-- Let the human side be good people
+- Let the human side love its own, be proud and sure, and ruin whatever it touches. Never wink, and never explain it
 
 ---
 
@@ -324,7 +348,7 @@ Bugs fought by human soldiers is a shared idea in science fiction. These are the
 
 | | Question | Recommendation |
 |---|---|---|
-| 1 | The central idea: sealed graves against shared dead | Yes. It explains the war, both sides' gravediggers and the rules |
+| 1 | The central idea: sealed graves against shared dead | Yes. It explains the war, what each side does with the dead, and the rules |
 | 2 | Planet name *Tilth* | Yes. Found in no game, book or film in a quick web and Steam search. Not a trademark check |
 | 3 | Nine broods, ninety kinds | Yes, built in stages |
 | 4 | Keep the Holdouts as a human side | Yes. They are the only people who found another way, and the game needs a human opponent |

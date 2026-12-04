@@ -17,6 +17,16 @@
   "Grain": 218,
   "Crude": 225
  },
+ "One battle for a garrison's guns (ARTILLERY.md 3)": {
+  "Iron ore": 356,
+  "Water": 534,
+  "Timber": 666,
+  "Barrow earth": 402,
+  "Copper ore": 436,
+  "Crude": 30,
+  "Grain": 33,
+  "Flax": 50
+ },
  "One Ox tank a day": {
   "Iron ore": 45,
   "Water": 84,
@@ -34,7 +44,7 @@
   "Crude": 7,
   "Grain": 2
  },
- "One Gravedigger squad a day (4 pods, 4 armours)": {
+ "One elite squad a day (4 craft, 4 armours; waiting for their design)": {
   "Heavy ore": 40,
   "Water": 72,
   "Iron ore": 20,

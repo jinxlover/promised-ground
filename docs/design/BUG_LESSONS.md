@@ -21,7 +21,7 @@
 | **Flame trooper** | flamethrowers and fire crews |
 | **Signaller** | radio, telephone and balloon watchers |
 | **Crew** | trains, vehicles and aircraft |
-| **Gravedigger** | one of the already dead |
+| **Elite** | one of the elite troops |
 | **Veteran** | anyone of veteran rank, as well as their job |
 
 ## Depth 1: From their own
@@ -83,9 +83,9 @@
 |---|---|---|---|
 | **How to ask** | 4 Researcher | The answer first | Every lesson settles in half the time |
 | **Someone's habits** | 8 Veteran | Drills | Beadles fight in the manner of soldiers you knew |
-| **Falling from the sky** | 1 Gravedigger | Knowing the stroke | They are under cover before coffins land |
-| **The open back** | 3 Gravedigger | Falling from the sky | They take coffin walls from behind |
-| **The second death** | 6 Gravedigger | The open back | Their own dead may be asked to stay on |
+| **How their best come** | 1 Elite | Knowing the stroke | They are ready before the elite troops arrive. *Waiting for the elite troops' design* |
+| **Where their best are weak** | 3 Elite | How their best come | They take the elite troops from their weak side. *Waiting, as above* |
+| **What their best would die for** | 6 Elite | Where their best are weak | They know what the elite troops are sent to do, and empty the place first. *Waiting, as above* |
 | **Names** | 6 Unassigned | What people are | They set up markers with our letters on them |
 
 ## Keeping pace with mass-produced science (simulated)

@@ -7,7 +7,7 @@ KINDS = {  # human kinds are simply the JOB the person held for at least two day
  "Elder": "one of their own who died old", "Fallen": "one of their own who died fighting", "Stranger": "a bug of another brood",
  "Unassigned": "someone with no job. Teaches least", "Field hand": "farms and food", "Minder": "runs machines", "Miner": "drills, wells and pits", "Builder": "crews, engineers, track layers", "Researcher": "works in a study house",
  "Medic": "medics and nurses", "Soldier": "rifle and automatic rifle", "Gunner": "machine gun, mortar, rocket and field gun", "Flame trooper": "flamethrowers and fire crews", "Signaller": "radio, telephone and balloon watchers", "Crew": "trains, vehicles and aircraft",
- "Gravedigger": "one of the already dead", "Veteran": "anyone of veteran rank, as well as their job"}
+ "Elite": "one of the elite troops", "Veteran": "anyone of veteran rank, as well as their job"}
 # name | depth | bodies needed | after | gives
 L = """
 Deep stores|1|Elder 6||Larders and stores hold half as much again
@@ -50,9 +50,9 @@ Stopping engines|3|Crew 5|Inside the shell|Resin in vents, tracks and points
 Patience|3|Veteran 2|Waiting for the reload|Ambushes hold until the right moment
 Drills|3|Veteran 5|Patience|They pin and go round, and break away in order
 Someone's habits|4|Veteran 8|Drills|Beadles fight in the manner of soldiers you knew
-Falling from the sky|4|Gravedigger 1|Knowing the stroke|They are under cover before coffins land
-The open back|4|Gravedigger 3|Falling from the sky|They take coffin walls from behind
-The second death|4|Gravedigger 6|The open back|Their own dead may be asked to stay on
+How their best come|4|Elite 1|Knowing the stroke|They are ready before the elite troops arrive. *Waiting for the elite troops' design*
+Where their best are weak|4|Elite 3|How their best come|They take the elite troops from their weak side. *Waiting, as above*
+What their best would die for|4|Elite 6|Where their best are weak|They know what the elite troops are sent to do, and empty the place first. *Waiting, as above*
 Names|4|Unassigned 6|What people are|They set up markers with our letters on them
 """
 ls, err = {}, []
@@ -69,7 +69,7 @@ def human_dead(d, rng):
         k = rng.choices([j for j, _ in JOBS], [w + (.05 if j == "Crew" and d > 25 else 0) for j, w in JOBS])[0]
         if d > 12 and k in ("Soldier", "Gunner", "Flame trooper", "Builder") and rng.random() < min(.35, d / 200): out.append("Veteran")
         out.append(k)
-    if d > 8: out += ["Gravedigger"] * (rng.random() < .25 + d / 300)
+    if d > 8: out += ["Elite"] * (rng.random() < .25 + d / 300)
     return out
 def war(taken, days=100, seed=1, every=4, turning=12):
     """taken = share of the human dead that bugs get home. Elders die at about 15 a day in a district of 750; one in three has lived long enough to teach."""

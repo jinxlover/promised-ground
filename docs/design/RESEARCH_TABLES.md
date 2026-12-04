@@ -26,13 +26,13 @@
 | **Garden powder** | 20 Field study | - | Nitre (poor), Powder (poor), Casing (poor), Shot, Service rounds |
 | **Arming the militia** | 25 Field study | Garden powder | Service rifle, Infantry kit, Grenade |
 | **Machine guns** | 40 Field study | Steelmaking, Arming the militia | Machine gun |
-| **Mortars** | 60 Field study | Steelmaking, Garden powder | Mortar tube, Mortar bomb |
+| **Mortars** | 60 Field study | Steelmaking, Garden powder | Mortar tube, Mortar bomb, Smoke head |
 | **Deep digging** | 80 Field study | Steelmaking | *Shallow tunnels* |
 | **Barrow salts** | 20 Field study | Garden powder | Shell, Nitre |
-| **Shell plate** | 100 Field study, 100 Works study | Mound resin | Shell plate, Digger armour |
+| **Shell plate** | 100 Field study, 100 Works study | Mound resin | Shell plate, Elite armour |
 | **Armoured trains** | 40 Field study, 40 Works study | Shell plate, Track and trains, Machine guns | Armoured wagon, *Guns that fire from the rails* |
-| **True powder** | 40 Field study, 40 Works study | Ore washing, Garden powder | Powder, Fire bomb |
-| **Great mortars** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Heavy ore, Mortars | Gun barrel, Siege mortar |
+| **True powder** | 40 Field study, 40 Works study | Ore washing, Garden powder | Powder, Fire bomb, Fire head, Sower, Sower rocket |
+| **Great mortars** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Heavy ore, Mortars | Gun barrel, Siege mortar, Great shell |
 | **Demolition** | 100 Field study, 100 Works study | Mound resin, Steelmaking | Demolition charge |
 | **Winter war** | 100 Field study, 100 Works study | Wool, Gum and rubber | Winter kit |
 | **Armoured ambulance** | 100 Field study, 100 Works study | Shell plate, Gum and rubber, Machine guns | Litter |
@@ -48,7 +48,7 @@
 | **Gunships** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Transport aircraft, Gun sights | Billhook |
 | **Wards** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Ledger boards, Optics, Heavy ore, Crystal growing | Ward |
 | **Supplying orbit** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Light metal, Ledger boards, Tarred track, Heavy ore | Tender shell, Lift charge, *Launch lift* |
-| **Drop coffins** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | The sealed coffin, Heavy ore | Drop coffin |
+| **Elite craft** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | The sealed coffin, Heavy ore | Elite craft |
 
 ## Moving
 
@@ -89,7 +89,7 @@
 | **Wax and cold light** | 100 Field study, 100 Works study | Wells and crude, Barrow salts | Raw wax, Wax, Candle, Cold light, Cold lamp |
 | **Dry stores** | 100 Field study, 100 Works study | Wax and cold light | Waxed cloth, Dry store |
 | **Wool** | 30 Field study | Survey parties | Wool, Wool cloth, Blanket |
-| **Felt** | 40 Field study, 40 Works study | Wool | Felt, Quiet floor |
+| **Felt** | 40 Field study, 40 Works study | Wool | Felt, Quiet floor, Filter |
 | **Hard metal** | 100 Field study, 100 Works study | Alloys | Hard drill head |
 | **Kiln heat** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Heavy ore | Hot furnace, Heat main |
 | **Resin fuel** | 100 Field study, 100 Works study | Mound resin, Field medicine | Resin fuel |

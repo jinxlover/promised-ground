@@ -6,6 +6,7 @@
 3. **Regions are only looks.** They give no gameplay or research advantage, and any resource can appear anywhere.
 4. Few things in the ground. Depth comes from refining them.
 5. **Advanced resources lie far away,** so nobody needs them, or trains, early. A finished game never needs dozens of trains.
+6. **Gravity is 0.9 of Earth's: 8.83 m/s2,** everywhere on the planet. People and loads weigh a tenth less. Mass doesn't change, so starting, stopping, turning and being knocked over are no easier, and grip and recoil are slightly worse. A lobbed shell flies about 11% further, before air drag.
 
 Everything else is a proposal, and numbers are first guesses. Where another file disagrees about size, distance or what lies where, **this file wins.**
 
@@ -45,11 +46,12 @@ Made by `data/distance.py`. A day is 40 minutes.
 Something after today's last stage will make the planet small. It is **deliberately left out for now**. Nothing in the current design may depend on it, and nothing may do its job early.
 
 ### Closing the loophole
-If Gravediggers could drop anywhere, distance would mean nothing. So **orbit has a reach.**
-- Coffins and calls work only within **4 km of a working beacon mast.** First Field starts with one.
+If things from orbit could land anywhere, distance would mean nothing. So **orbit has a reach.**
+- Strikes, crates and anything else from orbit work only within **4 km of a working beacon mast.** First Field starts with one.
 - Later masts need radios (stage 4), power and people, and can be lost.
 - An expedition may carry **one field beacon:** heavy, two people, one use. It is for the worst moment of the march.
-- Beyond reach, you have what you carried.
+- Beyond reach, you have what you carried, and the guns you towed.
+- **Guns reach from where they really stand.** A battery off the battlefield can help over up to 5 km, slowly and loosely, only on a place that was prepared, and only while somebody watches. It can be walked to and taken ([ARTILLERY.md](ARTILLERY.md) 5).
 
 ---
 
@@ -68,6 +70,8 @@ Bugs walk too. A great force from the court needs **more than four days** to rea
 - So forecasts are honest: watchers, balloons and Pickets see real movement, days ahead.
 - **Distance is your best early wall.** What attacks in the first weeks is the nearest household, not the court.
 - As you build toward them, you build them a road to you.
+- **They grow towers as they come.** A Comb (psy tower) behind them keeps them linked to the hive, and a march past the last one is a risk they plan for. Scouts who find a new tower have found where the next attack starts.
+- **You can see from above whose ground it has been.** What bugs hold gets greener. What we hold gets greyer.
 
 ---
 
@@ -121,7 +125,7 @@ A good colony site reaches **3.4 of the 7** things on average, and nearly half o
 | **Reaching out** | **Crude** | 9 to 15 km | Your first railway, or a pipeline |
 | **Late** | **Heavy ore** | 14 to 21 km, as far as the enemy court | The same railway, longer |
 
-**Without crude or heavy ore you can still finish 73 of the 104 studies and make 124 of the 199 items,** including engines, trucks, machine guns, mortars, the first trains and everything a town needs. Crude opens about 50 more items. Heavy ore opens the last 22.
+**Without crude or heavy ore you can still finish 73 of the 104 studies and make 129 of the 205 items,** including engines, trucks, machine guns, mortars, the first trains and everything a town needs. Crude opens about 50 more items. Heavy ore opens the last 22.
 
 ### 4.6 What you can set
 Size; how common patches are; how rich; starting pool size; distance between sides; water; weather; temper of the broods; seed to share. A **mirror start** gives both sides the same quality of ground, for serious versus.

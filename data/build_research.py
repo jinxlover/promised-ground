@@ -16,7 +16,7 @@ Steelmaking|Making|F40||Steel
 Plans|Making|F30||*Copy, paste and share plans
 Engines|Moving|F60|Steelmaking|Engine;Mule;*Build roads
 Machine guns|War|F40|Steelmaking;Arming the militia|Machine gun
-Mortars|War|F60|Steelmaking;Garden powder|Mortar tube;Mortar bomb
+Mortars|War|F60|Steelmaking;Garden powder|Mortar tube;Mortar bomb;Smoke head
 Track and trains|Moving|F100|Engines;Survey parties|Rail~;Locomotive;Wagon;*Stations and promises
 Signals|Moving|F80|Track and trains|*Block signals, many trains on one line
 Heavier machines|Making|F90|Steelmaking|Works frame~
@@ -25,7 +25,7 @@ Track gangs|Moving|F120|Signals|*Track train: lays three times faster
 Barrow salts|War|F20|Garden powder|Shell;Nitre
 Horn and tile|Making|F40 W40|Mound resin|Horn pane;Roof tile
 Mound resin|Making|F120 W120|Barrow salts|Resin
-Shell plate|War|F120 W120|Mound resin|Shell plate;Digger armour
+Shell plate|War|F120 W120|Mound resin|Shell plate;Elite armour
 Keeping balm|Living|F40 W40|Mound resin;Field medicine|Keeping balm
 Black shell|Making|F40 W40|Shell plate;Arming the militia|Black shell;Black kit;Smooth bearing
 Soft ground|Making|F40 W40|Mound resin;Steelmaking|Pile;Buried belt
@@ -39,7 +39,7 @@ Boats|Moving|F40 W40|Glassmaking|Matting;Barge;*Harbours and tide timetables
 Tide power|Power|F40 W40|Boats|Tide wheel
 Steam|Power|F40 W40|Copperwork|Boiler
 Sun works|Power|F40 W40|Copperwork|Sun still
-True powder|War|F40 W40|Ore washing;Garden powder|Powder;Fire bomb
+True powder|War|F40 W40|Ore washing;Garden powder|Powder;Fire bomb;Fire head;Sower;Sower rocket
 Salted stores|Living|F40 W40|Wells and crude;Glassmaking|Pickles;Salt fish
 Rebuilt engines|Making|F40 W40|Fine parts;Engines|Engine~;Hound
 Good repair|Making|F40 W40|Fine parts|Repair kit
@@ -50,12 +50,12 @@ Hoses|Living|F40 W40|Gum and rubber|Hose;Fire pump
 Tyres|Moving|F40 W40|Gum and rubber;Engines|Tyre
 Small comforts|Living|F120 W120|Medicine beds|Tonic;Sweet bread
 Wool|Making|F30|Survey parties|Wool;Wool cloth;Blanket
-Felt|Making|F40 W40|Wool|Felt;Quiet floor
+Felt|Making|F40 W40|Wool|Felt;Quiet floor;Filter
 Watch balloons|Moving|F40 W40|Wool;Wells and crude|Light gas;Watch balloon
 Cableways|Moving|F40 W40|Felt;Steelmaking|Cableway tower
 Hard metal|Making|F40 W40|Alloys|Hard drill head
 Kiln heat|Making|F40 W40|Heavy ore|Hot furnace;Heat main
-Great mortars|War|F40 W40|Heavy ore;Mortars|Gun barrel;Siege mortar
+Great mortars|War|F40 W40|Heavy ore;Mortars|Gun barrel;Siege mortar;Great shell
 Travelling food|Living|F40 W40|Survey parties|Field ration
 Good maps|Moving|F40 W40|Timber works;Glassmaking|Survey set
 Resin fuel|Making|F120 W120|Mound resin;Field medicine|Resin fuel
@@ -88,7 +88,7 @@ Transport aircraft|Moving|F260 W260 L260 I260|Light metal;Great engines;Motors;R
 Gunships|War|F260 W260 L260 I260|Transport aircraft;Gun sights|Billhook
 Wards|War|F260 W260 L260 I260|Ledger boards;Optics;Heavy ore;Crystal growing|Ward
 Supplying orbit|War|F260 W260 L260 I260|Light metal;Ledger boards;Tarred track;Heavy ore|Tender shell;Lift charge;*Launch lift
-Drop coffins|War|F260 W260 L260 I260|The sealed coffin;Heavy ore|Drop coffin
+Elite craft|War|F260 W260 L260 I260|The sealed coffin;Heavy ore|Elite craft
 Deep bores|Great Works|F500 W500 L500 I500 H500|Great engines;Motors|Bore section
 The great lift|Great Works|F500 W500 L500 I500 H500|Light metal;Motors;Ledger boards|Lift ring
 Dams|Great Works|F500 W500 L500 I500 H500|Motors;Heavy ore|Dam gate

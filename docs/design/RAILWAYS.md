@@ -158,7 +158,7 @@ In co-op, each player may run their own colonies. Promises between players are o
 |---|---|---|
 | Walk into it by accident | Always | Fences, horns |
 | Take away ballast under the rails | Early | Inspection crews, timbered beds |
-| Stop trains to reach the dead aboard | Early. They are careful with them | Guards. Or let them |
+| Stop trains to reach the dead aboard | Early. They are careful with them | Guards. Or let them. Nobody in command will suggest it |
 | **Pick the one bridge everything crosses** | After learning *the iron road* from builders | Two ways round, Pickets at bridges |
 | Change the signals | After learning from signallers | Wired telephones, guards at boxes |
 | Resin in the points | After learning from crews | Repair trains |
@@ -167,10 +167,11 @@ In co-op, each player may run their own colonies. Promises between players are o
 - Move a garrison 18 km in fifteen minutes.
 - Bring guns that fire from the line.
 - Put a bakery, a workshop and a hospital a kilometre behind a trench.
-- Retreat with everyone, including the dead.
+- Retreat with everyone, including the dead, and drop every bridge behind you.
+- Keep a battery in shells. A lively battle uses 200 to 300, and the line decides whether they are there ([ARTILLERY.md](ARTILLERY.md) 3).
 - Leave a spur unfinished, pointing at someone.
 
-**Building toward the great court is the war, seen from above.** Each few kilometres: lay, hold, build a Picket, store, sleep, go on. It may take twenty days. They will know exactly when you are coming.
+**Building toward the great court is the war, seen from above.** Each few kilometres: lay, hold, build a Picket, store, sleep, go on. It may take twenty days. They will know exactly when you are coming. Behind you lies a strip of grey ground with a fence on both sides.
 
 ---
 

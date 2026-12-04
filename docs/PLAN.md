@@ -6,7 +6,7 @@ Written 4 December 2026. Kept current by whoever runs the work. **Done is marked
 **Newest (4 December 2026, midday). These beat anything older in any file:**
 - **THE ARTISTIC CORE: humans are destructive and evil natured,** and see themselves as the righteous good guys. Shown, never said. `docs/design/DOCTRINE.md` section 1. Every picture, system and story choice serves it.
 - **Bugs are linked to the hive and go wild without it** (Tyranid-like). **The link is psionic.** A building (the Comb, or psy tower) makes a stable circle; Psybugs carry smaller ones. **Being cut off is rare, difficult and the result of poor planning.** `design/DOCTRINE.md` section 3b. This replaces every older line that says *no hive*.
-- **Bug weapons are part of their bodies:** tooth, claw, acid, fire, liquids that fill trenches, gases that incapacitate. `design/DOCTRINE.md` 3d. Older bans on acid mean neon green spit only.
+- **Bug weapons are part of their bodies:** tooth, claw, acid, fire, liquids that fill trenches, gases that incapacitate. *"Look to tyrannids for these designs."* Their principles, never their models or names. `design/DOCTRINE.md` 3d, `ART.md` 4. Older bans on acid mean neon green spit only.
 - **Humans give the bugs dull, unoriginal names:** a Beadle is a *Psybug*. The human player sees only those. List and rule: `design/DOCTRINE.md` section 3c. Every new bug thing needs both names.
 - **Each side has its own logic.** Bugs: recycling, re-use, symbiosis. Humans: scorched earth, destruction, expendable lives. Tactics, artillery and both computer players follow from it: `docs/design/DOCTRINE.md`.
 - **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
@@ -51,6 +51,14 @@ Worked backwards from the film.
 
 W7 needs nothing from the film, so its interface parts can begin beside W5.
 
+### W2 opens with these, in this order
+1. **Clean the picture:** coffins, spade signs, the old soldiers and WinterLine's Second World War models out; gravity 8.83 in one place (exact places: GAME_BIBLE 17, and the cold reader's list in the design commit).
+2. **The battle in a window:** real speed, mouse to ground, lines drawn on the ground, sound, pause. Today it is only drawn to pictures and film. One owner.
+3. **The ten-minute artillery toy** (`ARTILLERY.md` 10, step A). **The user plays it.** No new gun or bug battery is modelled before they like it.
+4. The rest of W2, by the tables in `TACTICS.md` 8 and `ARTILLERY.md` 10. **Fix first:** today's bug AI knows things it hasn't seen, and killing one Psybug stuns its whole household.
+
+**Owed before they are needed:** small rules for aiming (`ARTILLERY.md` 2 and 8) · factory recipes for the new soldier (`ARMS_AND_ARMOUR.md` 8) · four bug lessons · what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
+**Speed is measured only when nothing else uses the graphics card.** The bench's SSAO time is the check: about 0.85 ms on a free card.
 ## 4. The graphics gate (end of W1)
 One running battle, offscreen on the RTX 3060 at 1920x1080. All from the simulation's events, nothing timed by hand.
 
@@ -84,4 +92,4 @@ Small edits elsewhere are allowed when unavoidable. List them in the report so t
 | One graphics card for many agents | One turn at a time through `tools/run.py`. Half the tracks don't need it |
 | The computer players are dull to watch | W2 is judged by watching, not by win rates |
 | Late game never happens by itself | Headless matches every workflow from W3 on |
-| The names *Dirtside* and *Gravediggers* are used by others | New names or legal advice before anything is public |
+| The name *Dirtside* is used by others. *(So was the old elite unit's, which is out)* | New names or legal advice before anything is public |

@@ -49,7 +49,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Bounces, broken tracks, wall-breaking, dug-in and camouflaged vehicles, riders who shoot, smoke on dismount | Same | 7, 10, 18 |
 | Gunship, troop helicopter with ropes, aimed bomber that can be shot down | Billhook, Dray, Thresher | 18, 14.3 |
 | Attack and scout drones, nets, diving away | Wren, Midge | 18 |
-| Mortars, towed guns, rocket racks | Same; racks are Holdout only, and the Lien uses Gavels | 18, B5.3, B9 |
+| Mortars, towed guns, rocket racks: quick to order, huge and lasting | Pestle, Drum, Sower and Stamp, drawn on the ground with one drag. The bugs' own batteries close, fill and quieten a place | 18, ARTILLERY.md |
 | Late-game nuke with a three-minute counter | The Deep Bore: same role, a different weapon and look | 19 |
 | Room-by-room destruction, rubble, wrecks, falling trees, bridges, drowning, lasting scars | Same | 15 |
 | Skirmish with tickets and a clock | Skirmish | 20.2 |
@@ -87,8 +87,8 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Feature | In Dirtside | Where |
 |---|---|---|
 | Third-person shooting: dive, stamina, sway, reloads, heat, injuries, injectors | Direct control | 3.1 |
-| Your own customised character | Your named Gravedigger | 3.2 |
-| Cheap death, quick return | Gravediggers are free and fast to replace in Operations | 13, 12.7 |
+| Your own customised character | Your own named soldier *(waiting for the elite troops' design)* | 3.2 |
+| Cheap death, quick return | *Waiting for the elite troops' design* | 13, 12.7 |
 | Friendly fire always on, danger close | Same; dodging is not automatic | 5.2, 7 |
 | Calling support with a typed code under pressure | Drawing a stroke under pressure (changed on purpose) | 14.1 |
 | Thrown beacon, delay, cooldown, four slots | Marker, ring, four calls | 14 |
@@ -96,10 +96,10 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Support weapons, packs, turrets, mines, shields, emplacements | Crates, packs, automatic and fixed guns | 14.3 |
 | Walkers, car, tank, variants | Hods, Hound fits, Bull | 14.3, B5.3 |
 | Demolition bomb, drills, data drives, flag, flare, artillery | Mission calls, Stake, Light | 14.3 |
-| Crushing things with a pod or crate | Anything from orbit crushes | 7, 13.1 |
-| Drop pods: launch, steer, land, climb out | The ride down | 13.2 |
-| Reinforcement budget and slow refill | The Contract | 13.3 |
-| Team boosters | Fittings | 13.4 |
+| Crushing things with a pod or crate | Anything from orbit crushes | 7 |
+| Drop pods: launch, steer, land, climb out | Dropped by the user (4 December 2026) | 13 |
+| Reinforcement budget and slow refill | *Waiting for the elite troops' design* | 13 |
+| Team boosters | Fittings *(the general ones stay, the rest wait)* | 13 |
 | Armour classes, penetration, weak parts, bounces | Same | 7 |
 | Weapon families, throwables, armour traits, weapon levels, attachments | Kit, Mastery | 25, 23 |
 | Three enemies: swarm, machines, ancient power | Heave, Lien, Standing: same jobs in battle, new bodies, attacks and stories | 17, B6 to B8 |
@@ -133,8 +133,8 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Currencies, samples in three grades, carried out | Stipend, Merit, Cores | 23 |
 | Warbonds that never expire | Kit Books, without a cash shop | 23 |
 | Ship with crew, upgrades, friends visiting | The Tender, refitted by rooms and people | 24 |
-| Capes and cosmetics | Coffin lids, shoulders, shovels | 23 |
-| Propaganda that players perform | The turning of the earth, a call and answer | B3 |
+| Capes and cosmetics | Armour paint and marks, shoulder plates, vehicles | 23 |
+| Propaganda that players perform | Striking the number *(a proposal. The old shovel ritual is out)* | B3 |
 | Co-op 1 to 4, join in progress, help beacon, voice, pings, clans | Same | 26 |
 
 ---

@@ -38,22 +38,24 @@ Year 33. The Registry lost the grasslands two years ago, in the **Withdrawal**. 
 
 ## The tenth night
 
-**What comes:** about 60 Riders, 14 Shovellers, 5 Hurriers, 2 Censers, 2 Biers and one Beadle drumming on the nearest hill. And six Carriers, who don't fight.
+**What comes:** about 60 Riders, 14 Shovellers, 5 Hurriers, 2 Censers, 2 Biers and **two Beadles (Psybugs),** well apart, who keep them all linked to the hive. And six Carriers, who don't fight. *(Your people say Ticks, Shield bugs, Blade bugs, Glue bugs, Truck bugs and Body snatchers, and the game shows only those names.)*
 
-**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, one squad of Gravediggers on the Tender with **four coffins, and no way to make more.**
+**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, and one strike left from orbit. *(Whether a few elite troops can be sent down, and how, waits for their design.)*
 
 **How it goes**
 1. Earth starts moving in the long grass.
 2. Shovellers push banks of soil ahead of them. Bullets don't stop earth. Grenades do.
 3. A Hurrier gets into the trench. Your zigzags matter, or their absence does.
 4. Somebody you know sinks to the waist. Somebody else you know goes to him.
-5. The drumming. You see the Beadle. You have a strike left, and it is close to your own left flank.
+5. The field telephone fills with static and your hands feel slow. One man says he can taste copper. Then you see a Psybug, close to your own left flank, and you have one strike left. Take it, and the attack hardly stumbles: there is a second one, further back.
 6. Carriers walk through the middle of it to your dead and theirs. If nobody shoots them, around half an hour before dawn **it simply stops.**
 
 **They are not trying to wipe you out.** They go for the diggings, the cemetery and the dead. A player who abandons the scraper will see them slow, cover the hollows again, and leave. Very few players will try that the first time.
 
 ### Dawn
 The morning page gives names. Two to five, usually. There are planks for one plain coffin a day, if the saw isn't cutting trench boards. There is a funeral at dusk if you can manage it.
+
+By then your soldiers have raked the bugs they killed into a heap and lit it. You didn't order it. From above, the grass round the trench is grey, and the far side of the stream is still green.
 
 Then the last line of the page: *the salt has started coming in again.*
 
@@ -87,7 +89,7 @@ Nobody tells the player to open the hills. The numbers do.
 
 ## What we deliberately leave out of the first ten days
 
-Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, the second contract, direct control beyond one Gravedigger, and any explanation of the bugs.
+Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, the elite troops, direct control beyond one soldier, the drawn fire of a whole battery, and any explanation of the bugs.
 
 ---
 

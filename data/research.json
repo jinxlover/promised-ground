@@ -137,7 +137,8 @@
    ],
    "unlocks": [
     "Mortar tube",
-    "Mortar bomb"
+    "Mortar bomb",
+    "Smoke head"
    ]
   },
   "Track and trains": {
@@ -255,7 +256,7 @@
    ],
    "unlocks": [
     "Shell plate",
-    "Digger armour"
+    "Elite armour"
    ]
   },
   "Keeping balm": {
@@ -458,7 +459,10 @@
    ],
    "unlocks": [
     "Powder",
-    "Fire bomb"
+    "Fire bomb",
+    "Fire head",
+    "Sower",
+    "Sower rocket"
    ]
   },
   "Salted stores": {
@@ -617,7 +621,8 @@
    ],
    "unlocks": [
     "Felt",
-    "Quiet floor"
+    "Quiet floor",
+    "Filter"
    ]
   },
   "Watch balloons": {
@@ -692,7 +697,8 @@
    ],
    "unlocks": [
     "Gun barrel",
-    "Siege mortar"
+    "Siege mortar",
+    "Great shell"
    ]
   },
   "Travelling food": {
@@ -1203,7 +1209,7 @@
     "*Launch lift"
    ]
   },
-  "Drop coffins": {
+  "Elite craft": {
    "theme": "War",
    "cost": {
     "F": 280,
@@ -1216,7 +1222,7 @@
     "Heavy ore"
    ],
    "unlocks": [
-    "Drop coffin"
+    "Elite craft"
    ]
   },
   "Deep bores": {

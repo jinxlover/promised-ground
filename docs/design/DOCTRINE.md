@@ -154,6 +154,10 @@ A human *player* may fight more carefully than this. The computer commander lean
 | **Mourner** | Bomber bug | | **Keeper** | Corpse bug |
 | **Verger** | Hill bug | | **Carrier** | Body snatcher |
 | **Rider** | Tick | | *a wild one* | A loose one |
+| **Paling** | Nail bug | | **Stoup** | Flood bug |
+| **Vigil** | Gas bug | | **Engraver** | Acid bug |
+
+*The last four are the batteries ([ARTILLERY.md](ARTILLERY.md) 4). The full list, with the other eight peoples and the newer places, is in [GAME_BIBLE.md](GAME_BIBLE.md) 4.1.*
 
 | Their place | What we call it | What we missed |
 |---|---|---|

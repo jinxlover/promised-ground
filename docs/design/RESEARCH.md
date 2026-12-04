@@ -70,7 +70,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 | **Flame trooper** | Flamethrowers | Scattering early, damp shells |
 | **Signaller** | Radios, telephones, balloons | False signals, knowing when a call is drawn |
 | **Crew** | Trains, vehicles, aircraft | Weak points, stopping engines |
-| **Gravedigger** | Already dead | Coffins, and worse |
+| **Elite** | The elite troops *(waiting for their design)* | How they come, where they are weak, what they are sent to do |
 | **Veteran** *(as well as the job)* | Anyone of veteran rank | Patience, drills, somebody's habits |
 
 **Children are never taken, and teach nothing.** If one dies near bugs, the body is found at the fence in the morning, covered with flowers.
@@ -78,7 +78,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 ### What this does to human play
 - **Who stands where matters.** Builders laying track far out, and signallers on hills, are the knowledge you risk.
 - **A lost researcher is a disaster** of a new kind. Keep study houses deep, and think before sending one to look at something interesting.
-- **Recovering bodies is defence.** So is an orderly retreat.
+- **Recovering bodies is defence.** So is an orderly retreat. Our people also burn the bugs' dead where they lie, so that nothing goes home. It works, and the district pays for it later (DOCTRINE.md 2).
 - **Emptying a trench of specialists before a bad night** is a real choice, and it leaves the rest weaker.
 - You are told which jobs were among the dead who were carried off. You are not told what was learned, until you see it.
 
@@ -89,7 +89,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 ### 4.1 The turning place is their research building
 1. A Carrier brings a body in. **It has to be physically carried home,** and can be stopped on the way.
 2. The body is opened with care. Shell, salt and some sap go back into the circle.
-3. Those who were nearest share what it knew. This takes about a day.
+3. What it knew is taken into the hive there. Those who were nearest take in the most. This takes about a day.
 4. When enough of the **right kind** have been shared, the **lesson settles** and everyone in that household knows it.
 
 ### 4.2 Forty-four lessons, few bodies each
@@ -100,7 +100,7 @@ Most need one to eight bodies of one kind. *One* soldier teaches what a rifle is
 | **1** | Their own old and fallen. **Always available,** slow and steady | Warmer nurseries, longer trails |
 | **2** | First meetings with us, or with other broods | What a rifle is; carrying the hurt |
 | **3** | People with a trade | The iron road; false signals; the answer first |
-| **4** | Those who mattered | Falling from the sky; somebody's habits |
+| **4** | Those who mattered | How our best come; somebody's habits |
 
 **For a bug player** this makes every raid a question: *who do we need, and where do they work?* A night's target may be one signaller on a hill.
 
@@ -110,10 +110,10 @@ Tested by `data/bug_research.py`: how much of their own list each side has finis
 | | Day 20 | Day 40 | Day 60 | Day 80 | Day 100 |
 |---|---|---|---|---|---|
 | **Humans,** with a growing factory | 5% | 31% | 79% | 100% | 100% |
-| Bugs, if all our dead are carried off | 28% | 50% | 76% | 88% | 96% |
-| **Bugs, if half are** | 20% | 37% | 57% | 69% | 80% |
-| Bugs, if one in ten is | 13% | 21% | 32% | 37% | 43% |
-| Bugs, if none are | 11% | 15% | 22% | 22% | 22% |
+| Bugs, if all our dead are carried off | 28% | 51% | 77% | 89% | 96% |
+| **Bugs, if half are** | 20% | 38% | 57% | 70% | 80% |
+| Bugs, if one in ten is | 13% | 21% | 33% | 37% | 44% |
+| Bugs, if none are | 11% | 16% | 23% | 23% | 23% |
 
 - **Early, bugs learn faster.** Later, humans pull ahead by sheer output. The dangerous middle is around days 20 to 50.
 - **Farming bodies doesn't pay.** Taking *all* the dead instead of *half* adds only 19 points by day 80.
@@ -121,7 +121,7 @@ Tested by `data/bug_research.py`: how much of their own list each side has finis
 - **Guarding your dead really works.** It is the strongest research weapon humans have.
 
 ### 4.4 Forgetting
-A lesson belongs to a household, carried by those who hold it. Destroy or scatter them without return and it is gone, unless it was shared with a neighbour first. Bugs can trade lessons by giving each other their dead, which is the highest courtesy they know.
+The hive tells everyone linked what is happening **now.** A **lesson** goes deeper: it belongs to a household, carried in the bodies of those who shared the dead ([BUG_FACTORY.md](BUG_FACTORY.md) 4). Destroy or scatter them without return and it is gone, unless it was shared with a neighbour first. Bugs can trade lessons by giving each other their dead, which is the highest courtesy they know.
 
 ---
 
