@@ -4,7 +4,7 @@ namespace Dirtside.Places;
 
 /// <summary>A bastion for battles that have no places of their own (the stand-in): behind the soldiers' line, X 8 to 34, facing west.
 /// Everything in it does its job: ore from the drill rides the belt to the smelter, iron goes to the works, shells to the racks by the gate.</summary>
-internal static class TestBastion
+public static class TestBastion
 {
     private const float W = -MathF.PI / 2, S = 0, N = MathF.PI, E = MathF.PI / 2;
 

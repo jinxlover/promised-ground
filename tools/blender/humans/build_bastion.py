@@ -462,7 +462,6 @@ def trench_timber(k):
         for j in range(rows - 1): q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; v = [P[a][b] for a, b in q]; k.face(v, "earth", uv=[(p.x, p.z - p.y * .9) for p in v], normals=[nn(a, b) for a, b in q] if n > 2 else None, split=False)
     if k.d == 0:
         for i in range(22): z = r.uniform(.3, 2.1); y = max(0, 1.0 - (z - .28) * .62); w = r.uniform(.10, .28); k.box((0, 0, 0), (w, w * .7, w * 1.1), "earth", .03, at(r.uniform(-1.2, 1.2), y, z) @ rot("Y", r.uniform(0, 360)) @ rot("X", r.uniform(-40, 40)), wear=0)
-        k.bar((-.9, .30, 1.35), (.5, .55, 1.05), .22, .05, "timber", .01)
     bags(k, -1.25, 1.25, 1.08, -.02, 2, 7)
 
 
