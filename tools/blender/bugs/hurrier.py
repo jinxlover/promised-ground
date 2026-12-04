@@ -3,19 +3,19 @@ from anatomy import *
 import finish
 
 def build():
-    B = Bug("bug_hurrier", 1.0); g = B.rig
+    B = Bug("bug_hurrier", 1.0); g = B.rig; B.band = 1.85
     line = CubicSpline([0, .22, .42, .58, .78, 1], [A(.66, 0, .87), A(.34, 0, 1.0), A(.04, 0, 1.01), A(-.22, 0, .955), A(-.56, 0, .955), A(-.98, 0, .83)], axis=0); X = lambda s: line(np.asarray(s))
     g.add("body", None, (.05, 0, .92)); g.add("abd_a", "body", (-.20, 0, .95)); g.add("abd_b", "abd_a", (-.55, 0, .91)); g.add("neck", "body", (.50, 0, .88)); g.add("head", "neck", (.64, 0, .84))
     def w(P):
         x = P[:, 0]; a = ss(-.02, -.30, x); b = ss(-.42, -.66, x); n = ss(.44, .60, x); return {"body": (1 - a) * (1 - n), "abd_a": a * (1 - b), "abd_b": a * b, "neck": n}
-    body(B, [X(s) for s in (0, .2, .4, .6, .8, .97)], [0, .10, .28, .44, .58, .72, .86, 1], [.08, .13, .232, .195, .160, .172, .140, .03], [.06, .10, .188, .158, .124, .122, .100, .03], [.09, .15, .255, .215, .120, .215, .165, .03], w,
+    body(B, [X(s) for s in (0, .2, .4, .6, .8, .97)], [0, .10, .28, .44, .58, .72, .86, 1], [.08, .13, .226, .188, .155, .165, .136, .03], [.06, .10, .170, .142, .112, .110, .092, .03], [.09, .15, .255, .215, .120, .215, .165, .03], w,
          slits=[(.63, .25, .036), (.70, .25, .042), (.77, .25, .042), (.84, .25, .036), (.90, .25, .028)])
     # five plates that come off, two tail plates that stay
     k = dict(thick=.022, keel_w=.13)
     hood(B, "plate_1", "plate_1", "plate_1", X, .015, .335, [.165, .255, .318, .342], [.135, .215, .262, .288], keel=.17, flare=.046, dip=.030, chev=.095, lobe=.030, corner=.110, low=.66, phi=1.80, seed=3, ridges=.06, **k)
-    hood(B, "plate_2", "plate_2", "plate_2", X, .290, .505, [.255, .290, .312, .322], [.205, .236, .260, .276], keel=.20, flare=.060, dip=.022, chev=.100, lobe=.035, corner=.095, low=.50, phi=1.66, seed=4, ridges=.07, **k)
-    hood(B, "plate_3", "plate_3", "plate_3", X, .455, .640, [.205, .235, .255, .262], [.165, .192, .212, .226], keel=.22, flare=.060, dip=.020, chev=.100, lobe=.032, corner=.085, low=.40, phi=1.56, seed=5, ridges=.07, **k)
-    hood(B, "plate_4", "plate_4", "plate_4", X, .610, .790, [.175, .212, .232, .236], [.140, .168, .186, .194], keel=.23, flare=.055, dip=.018, chev=.095, lobe=.028, corner=.080, low=.38, phi=1.55, seed=6, ridges=.07, **k)
+    hood(B, "plate_2", "plate_2", "plate_2", X, .290, .505, [.255, .290, .312, .322], [.226, .246, .264, .278], keel=.20, flare=.060, dip=.022, chev=.100, lobe=.035, corner=.095, low=.50, phi=1.66, seed=4, ridges=.07, **k)
+    hood(B, "plate_3", "plate_3", "plate_3", X, .455, .640, [.205, .235, .255, .262], [.182, .200, .216, .228], keel=.22, flare=.060, dip=.020, chev=.100, lobe=.032, corner=.085, low=.40, phi=1.56, seed=5, ridges=.07, **k)
+    hood(B, "plate_4", "plate_4", "plate_4", X, .610, .790, [.175, .212, .232, .236], [.150, .172, .188, .195], keel=.23, flare=.055, dip=.018, chev=.095, lobe=.028, corner=.080, low=.38, phi=1.55, seed=6, ridges=.07, **k)
     hood(B, "plate_5", "plate_5", "plate_5", X, .755, .905, [.160, .182, .194, .197], [.126, .142, .152, .158], keel=.25, flare=.050, dip=.016, chev=.090, lobe=.025, corner=.072, low=.38, phi=1.54, seed=7, ridges=.07, **k)
     hood(B, "tail_1", "abd_b", None, X, .875, .992, [.118, .130, .128], [.095, .104, .104], keel=.28, flare=.038, dip=.008, chev=.090, lobe=.020, corner=.062, low=.4, phi=1.6, seed=8, lods=[((0, .15, .35, .5, .59, .64, 1), 9), ((0, .4, .6, 1), 5), None], **k)
     hood(B, "tail_2", "abd_b", None, X, .955, 1.07, [.080, .080, .052], [.064, .062, .048], keel=.30, flare=.016, dip=.0, chev=.120, lobe=.012, corner=.055, low=.6, phi=1.95, seed=9, lods=[((0, .3, .5, .6, 1), 7), ((0, .6, 1), 5), ((0, .59, 1), 3)], **k)
@@ -33,7 +33,7 @@ def build():
 # ---------------------------------------------------------------- movement
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=5.0), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"),
         "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
-def clips(an, only):
+def clips(an, only, run=5.0, low=1.0):
     from anim import Pose, feelers, jaws, mouth, plates, gait, check_planted, key, swing, TAU, LEGS, A, ss
     do = lambda n: not only or n in only; S = np.sin; z3 = np.zeros(3)
     def arms(P, a, b, c, side=None):
@@ -51,15 +51,15 @@ def clips(an, only):
         n = round(T * 30) + 1; T = (n - 1) / 30
         def f(t, u):
             P = Pose(an); w = lambda k, p=0.: S(TAU * (k * u + p)); gait(an, P, u, speed, T, duty, ph, lift, 1 + .03 * (speed > 3), shift=.02); run = speed > 3
-            P.pos = P.pos + A(.012 * w(2, .1), .020 * w(1, .05), bob * w(2, .02) - (.15 if run else .04)); P.rot = A(.05 * w(1, .30), .03 * w(2, .30) + pitch, .055 * w(1, .05))
+            P.pos = P.pos + A(.012 * w(2, .1), .020 * w(1, .05), bob * w(2, .02) - (.15 * low if run else .04)); P.rot = A(.05 * w(1, .30), .03 * w(2, .30) + pitch, .055 * w(1, .05))
             P.add("abd_a", (0, .05 * w(2, .55) - pitch * .6, -.09 * w(1, -.02))); P.add("abd_b", (0, .09 * w(2, .42) - pitch * .5, -.13 * w(1, -.12))); plates(P, lambda i: .3 + w(2, .35 - .09 * i), .03 + .025 * run)
             P.add("neck", (0, -pitch * .5 - .03 * w(2, .3), -.04 * w(1, .05))); P.add("head", (0, -pitch * .5 - .10 * run + .05 * w(2, .55), -.03 * w(1))); jaws(P, .12 + .24 * run + .12 * w(2, .2)); mouth(P, t, T, .7); feelers(P, t, T, .7)
             if run: P.both("feel_l_a", (0, -.35, 0))
             for sd, q in (("l", .0), ("r", .5)): arms(P, (0, .05 * w(1, q), .04 * w(1, q + .2)), (0, lunge + .13 * w(1, q + .05), 0), (0, -lunge * .55 + .17 * w(1, q + .28), 0), sd)
             return P
         ft = an.clip(name, n, f, True); check_planted(an, ft, speed, duty, ph, n)
-    if do("walk"): trot("walk", 1.6, .667, .60, .13, .014, 0., .0, dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60))
-    if do("run"): trot("run", 5.0, .40, .36, .24, .035, .05, -.30, dict(leg_l1=.0, leg_r2=.06, leg_r1=.5, leg_l2=.56))
+    if do("walk"): trot("walk", 1.6, .667, .60, .13 * low, .014, 0., .0, dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60))
+    if do("run"): trot("run", run, .40, .36, .24 * low, .035, .05, -.30, dict(leg_l1=.0, leg_r2=.06, leg_r1=.5, leg_l2=.56))
     if do("strike"):                                       # rears, both scythes up, drags them down and in, bites
         def f(t, u):
             P = Pose(an); x = key(t, (0, 0), (.20, -.16), (.30, -.18), (.40, .26), (.52, .20), (.83, 0)); h = key(t, (0, 0), (.24, .13), (.38, -.14), (.55, -.10), (.83, 0)); p = key(t, (0, 0), (.24, -.34), (.31, -.36), (.41, .20), (.55, .14), (.83, 0)); P.pos = P.pos + A(x, 0, h); P.rot = A(0, p, 0)

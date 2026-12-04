@@ -61,7 +61,7 @@ def main():
             g = ao[n]; o = ndi.map_coordinates(g, np.meshgrid(np.linspace(0, g.shape[0] - 1, nv), np.linspace(0, g.shape[1] - 1, nu), indexing="ij"), order=1, mode="nearest")
         cv = convexity(Q, NQ, B.S); alb, rough, mask = paint.colour(c.kind, Q, at, m, B.S ** .72, cv, o)
         place(Dif, np.concatenate([alb, np.asarray(mask)[..., None]], -1), r); place(Nor, tangent_map(c, lm, NQ, r) * .5 + .5, r)
-        place(Arm, np.stack([np.clip(.18 + .82 * o * (1 - .35 * np.clip(-cv, 0, 1)), 0, 1), np.clip(rough, .05, 1), np.zeros_like(o)], -1), r)
+        place(Arm, np.stack([np.clip(.18 + .82 * o * (1 - .35 * np.clip(-cv, 0, 1)), 0, 1), np.clip(rough, .05, 1), np.clip(np.asarray(at.get("steel", 0)) * .85 * o, 0, 1) * np.ones_like(o)], -1), r)
     d = os.path.join(ROOT, "assets", "textures", "models", B.name, "body"); os.makedirs(d, exist_ok=True); Dif[..., :3] = srgb(Dif[..., :3])
     for n, im in (("Diffuse", Dif), ("nor_gl", Nor), ("arm", Arm)): Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(d, n + ".png"))
     lods = [assemble(comps, rig, atlas, size, k) for k in range(3)]; write_glb(os.path.join(ROOT, "assets", "models", B.name + ".glb"), lods, "own.body", rig)

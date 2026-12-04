@@ -100,8 +100,9 @@ def colour(kind, P, at, m, S, cv, ao):
     if kind == "bone":
         n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))
         c = c * (1 + .26 * m["fib"])[..., None]; c = lerp(c, HORN2 * one[..., None], np.clip(m["pit"] * .7 + m["scr"] * .5 + pit_ * .5, 0, 1)); c = lerp(c, BONE * one[..., None], ss(.3, .9, wear) * .5)
+        st_ = at.get("steel", 0); c = lerp(c, C(.47, .46, .44) * (1 + .5 * m["fib"] - .5 * m["scr"])[..., None], np.clip(st_ * ss(-.45, .0, n + m["fib"] * .4 + st_ * .4), 0, 1) if np.ndim(st_) else np.zeros_like(one))
         blood = ss(.10, .45, fbm(flow(at, 9, 50, 8, S), 3, 58) + at.get("bloody", -.35)); c = lerp(c, C(.10, .012, .02) * one[..., None], blood * .6); c = lerp(c, EARTH * one[..., None], np.clip(occ * .7, 0, 1) * .8)
-        return c, mix(.33 + .10 * m["fib"], .22, blood), .25 * (1 - t)
+        return c, mix(mix(.33 + .10 * m["fib"], .24 + .25 * m["scr"], st_), .22, blood), .25 * (1 - t)
     if kind in ("flesh", "gore"):
         n = fbm(q * 8, 4, 51); s = m["strand"]; ridge = m.get("band", ss(-.3, .5, m.get("w", n)))
         c = lerp(DEEP * one[..., None], WINE * one[..., None], ss(.15, .75, ridge * .65 + s * .45)); c = lerp(c, PINK * one[..., None], ss(.72, 1.0, s) * ss(.35, .9, ridge) * .50 + wear * .30); c = lerp(c, FAT * one[..., None], ss(.30, .65, n + m["blob"] * .2) * .22)

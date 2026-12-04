@@ -5,7 +5,7 @@ from scipy import ndimage as ndi
 
 class Bug:
     def __init__(s, name, S, fine=None):
-        s.fine = fine; s.band = 1.64; s.name, s.S, s.rig, s.c, s.toes, s.tear = name, S, Rig(), [], {}, {}
+        s.fine = fine; s.band = 2.05; s.name, s.S, s.rig, s.c, s.toes, s.tear = name, S, Rig(), [], {}, {}
     def by(s, n): return next(c for c in s.c if c.name == n)
     def add(s, name, surf, kind, w, lods, both=False, **k):
         if s.fine: lods = [None if l is None else (denser(l[0], s.fine[i][0]), max(4, round(((l[1] if np.isscalar(l[1]) else len(l[1])) - 1) * s.fine[i][1]) + 1)) for i, l in enumerate(lods)]
@@ -195,5 +195,5 @@ def shield(B, s0, s1, s2, path, face, rc, ru, width, thick, teeth, tooth):
     for i, v in enumerate(np.linspace(.30, .93, teeth)):
         p, _, dv, _ = on(sh, .0, v); s = tooth * (.65 + .6 * np.sin(np.pi * (v - .2))) * (1 if i % 2 else .7); dd = unit(-wd + dv * .55); nm = f"{n}_tooth{i}"
         B.add(nm, thorn(p - dd * s * .2, dd, s, s * .24, bend=dv * .35, flat=.7, up=face), "bone", n + "_c", [T0, T1 if i % 2 else None, None], share=t0, **k); t0 = t0 or nm
-    B.add(n + "_strut", loft([s2 - f * ru * .4, s2 + f * ru * .9 + up * ru * .1, C(.42) - face * thick * .2], even(A(1.0, 1.15, .9, .5) * ru), even(A(1.1, 1.2, .8, .5) * ru), caps=(.08, .05), power=1.7), "horn", n + "_c", [(6, 8), ((.02, .5, .97), 4), None], red=.4, **k)
+    B.add(n + "_strut", loft([s2 - f * ru * .4, s2 + f * ru * .9 + up * ru * .1, C(.42) - face * (thick * .9 + width * .06)], even(A(1.0, 1.15, .9, .5) * ru), even(A(1.1, 1.2, .8, .5) * ru), caps=(.08, .05), power=1.7), "horn", n + "_c", [(6, 8), ((.02, .5, .97), 4), None], red=.4, **k)
     spikes(B, upr, n + "_b", n, (.04, .5), 4, ru * .8, True, .30, .85, name=n + "_u", lean=.4, share=t0); return sh
