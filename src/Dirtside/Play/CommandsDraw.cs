@@ -11,7 +11,7 @@ public sealed partial class Commands
 
     public void Draw(PlayContext c, IUi ui)
     {
-        _ui = ui.Size; _n = c.Battle.CopyGroups(_g); Chosen_(c, ui); Fires(c, ui);
+        _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1 + 4 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 0.8f - (_now - _sentAt) }, 2.5f);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
@@ -21,17 +21,25 @@ public sealed partial class Commands
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
     private static Vector2 Where(PlayContext c, in BodyView b) => new((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond);
 
+    /// <summary>A flat ring at somebody's feet, on the step of a trench too, where a ring on the ground would lie at the bottom.</summary>
+    private void Halo(PlayContext c, IUi ui, in BodyView b, float radius, Vector4 colour, float width)
+    {
+        var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default; const int sides = 10;
+        for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return; var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) ui.Line2(last, p, colour, width); else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return; last = p; }
+    }
+    private Matrix4x4 _eye; private Vector2 _share = Vector2.One;
+
     private void Chosen_(PlayContext c, IUi ui)
     {
         if (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0) foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; ui.Ring(Where(c, b), 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White with { W = 0.6f } : Quiet with { W = 0.28f }, 1.5f);
+            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White with { W = 0.6f } : Quiet with { W = 0.28f }, 1.5f);
         }
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.4f }, 1.5f); ui.Ring(to, 1.2f, (war ? Orange : White) with { W = 0.7f }, 2); }
-            ui.Word(at, guns ? 4 : 3, Label(i), White, 13);
+            ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 13);
         }
     }
 
@@ -40,6 +48,9 @@ public sealed partial class Commands
         ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player) return l.Text;
         l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}. {g.Doing}{(g.Player ? "" : " (computer)")}"; return l.Text;
     }
+    /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
+    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Able} men, {g.Doing}"); return l.Text; }
+    private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
     private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Household", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
     private static readonly string[] SquadNames = Enumerable.Range(1, 64).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
@@ -63,14 +74,15 @@ public sealed partial class Commands
 
     private void Aiming(PlayContext c, IUi ui)
     {
+        var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); // the lines of the tag stay apart from far away
         foreach (var o in _fires)
         {
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Block(ui, f, colour, 2.5f, !g.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
             for (var k = 0; k < n; k++) { ui.Ring(_stakes[k], MathF.Max(0.8f, g.Spread * 0.25f), colour with { W = 0.35f }, 1.2f); ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); }
-            if (bad) { ui.Word(mid, 3, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", Quiet, 13);
-            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
-            foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) ui.Ring(Where(c, b), 0.7f, Red, 2); }
+            if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
+            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", Quiet, 13);
+            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
+            foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) Halo(c, ui, b, 0.7f, Red, 2); }
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
         }
     }
@@ -99,7 +111,7 @@ public sealed partial class Commands
             Bar(27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
-        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); ui.TextAt(line, _now < _saidUntil ? _said : Help(), _now < _saidUntil ? Orange : White, 15, true);
+        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
     }
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };

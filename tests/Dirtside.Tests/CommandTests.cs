@@ -12,11 +12,11 @@ public class CommandTests
 {
     private sealed class Paper : IUi
     {
-        public readonly List<string> Words = []; public int Rings, Lines; public Vector2 Size => new(1920, 1080);
+        public readonly List<string> Words = []; public int Lines, Strokes; public Vector2 Size => new(1920, 1080);
         public bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true) => true; public void EndPanel() { } public void Text(string text, Vector4? colour = null, float size = 15) => Words.Add(text); public bool Button(string text, float width = 0) => false; public bool Toggle(string text, ref bool on) => false;
         public bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null) => false; public bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names) => false; public bool TextBox(string id, ref string text, float width = 0) => false; public void SameLine() { } public void Space(float points = 8) { }
-        public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false) => Words.Add(text); public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) { } public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { }
-        public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { Assert.True(float.IsFinite(a.X + a.Y + b.X + b.Y)); Lines++; } public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1) { Assert.True(float.IsFinite(middle.X + middle.Y + radius + part)); Rings++; } public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) => Words.Add(text);
+        public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false) => Words.Add(text); public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) { } public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { Assert.True(float.IsFinite(a.X + a.Y + b.X + b.Y)); Strokes++; }
+        public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { Assert.True(float.IsFinite(a.X + a.Y + b.X + b.Y)); Lines++; } public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1) { Assert.True(float.IsFinite(middle.X + middle.Y + radius + part)); } public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) => Words.Add(text);
     }
 
     private sealed class Desk : IDisposable
@@ -24,7 +24,7 @@ public class CommandTests
         public readonly BattleSim Sim = new(new BattleSetup(5, 300, 200, BattleField.Barrows(5), 6) { Gathered = true }); public readonly PlayContext C; public readonly Commands Hands; public readonly Paper Paper = new(); private readonly PlayInput _i = new() { Dt = 0.05f };
         public Desk()
         {
-            var camera = new OrbitCamera(); C = new PlayContext
+            var camera = new OrbitCamera { ViewWidthMetres = 600 }; C = new PlayContext
             {
                 Live = new LiveContext { Gpu = null!, Renderer = null!, Meshes = null!, Sim = Sim, Camera = camera, Quality = null!, Width = 1920, Height = 1080 }, Battle = Sim, Camera = camera, Setup = new PlaySetup(), Begin = _ => { }, Quit = () => { }, Ground = p => Map(p), Pick = (p, within) =>
                 {
@@ -38,7 +38,7 @@ public class CommandTests
         public void Frame(Vector2 mouse, bool left = false, bool right = false, bool shift = false, bool ctrl = false, params string[] keys)
         {
             _i.Mouse = mouse; _i.Shift = shift; _i.Ctrl = ctrl; _i.LeftPressed = left && !_i.LeftDown; _i.LeftReleased = !left && _i.LeftDown; _i.LeftDown = left; _i.RightPressed = right && !_i.RightDown; _i.RightReleased = !right && _i.RightDown; _i.RightDown = right; _i.Pressed.Clear(); _i.Pressed.AddRange(keys);
-            Hands.Update(C, _i); Sim.Step(); Paper.Words.Clear(); Paper.Rings = Paper.Lines = 0; Hands.Draw(C, Paper);
+            Hands.Update(C, _i); Sim.Step(); Paper.Words.Clear(); Paper.Strokes = Paper.Lines = 0; Hands.Draw(C, Paper);
         }
         public void Click(Vector2 at, bool shift = false) { Frame(at, true, shift: shift); Frame(at, shift: shift); for (var i = 0; i < 10; i++) Frame(at); }
         public void Right(Vector2 at) { Frame(at, right: true); Frame(at); }
@@ -48,7 +48,7 @@ public class CommandTests
     [Fact]
     public void Selecting_sending_and_giving_back()
     {
-        using var d = new Desk(); var man = d.Sim.Bodies.ToArray().First(b => d.Sim.GroupOf(b.Id) == 2); var at = Desk.Pixel((float)man.X, (float)man.Z); d.Click(at); Assert.Equal([2], d.Hands.Chosen); Assert.True(d.Paper.Rings >= 8); Assert.Contains(d.Paper.Words, w => w.StartsWith("Squad 3"));
+        using var d = new Desk(); var man = d.Sim.Bodies.ToArray().First(b => d.Sim.GroupOf(b.Id) == 2); var at = Desk.Pixel((float)man.X, (float)man.Z); d.Click(at); Assert.Equal([2], d.Hands.Chosen); Assert.True(d.Paper.Strokes >= 10, "no ring under anybody"); Assert.Contains(d.Paper.Words, w => w.StartsWith("Squad 3"));
         d.Right(Desk.Pixel(-40, 15)); var g = d.Group(2); Assert.True(g.Player); Assert.StartsWith("Attacking", g.Doing); Assert.InRange(Vector2.Distance(new(g.ToX, g.ToZ), new(-40, 15)), 0, 8);
         d.Frame(at, ctrl: true, keys: "4"); d.Frame(at, keys: "H"); Assert.Equal("Holding", d.Group(2).Doing); d.Click(Desk.Pixel(100, -80)); Assert.Empty(d.Hands.Chosen); d.Frame(at, keys: "4"); Assert.Equal([2], d.Hands.Chosen);
         d.Frame(at, keys: "M"); d.Click(Desk.Pixel(-20, 0)); Assert.Equal("Moving", d.Group(2).Doing); d.Frame(at, keys: "U"); Assert.False(d.Group(2).Player);
