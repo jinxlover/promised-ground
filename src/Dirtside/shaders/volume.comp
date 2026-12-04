@@ -96,6 +96,9 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     if (carved)
     {
         d = volumeRaw(i, u, volumeLasting(i) ? 0.7 : 1.6).x;
+        float closeUp = 1.0 - smoothstep(0.006, 0.02, camDist * 0.000293);
+        if (closeUp > 0.0)
+            n.b = mix(n.b, textureLod(detailNoise, np * 9.1 + 0.57, 0.0).g, 0.55 * closeUp); // skin on the skin, from a few metres off
         detail = n.g * 0.55 + n.b * 0.28 + (near > 0.0 ? textureLod(detailNoise, np * 3.7 + 0.31, 0.0).g : 0.6) * 0.17;
     }
     // Same shaping as the light pass (volume_common.glsl), so shadows come only from smoke that is drawn.

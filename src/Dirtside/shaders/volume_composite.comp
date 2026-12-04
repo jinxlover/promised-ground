@@ -55,10 +55,13 @@ void main()
             float zq = linearDepth(dq.x);
             vd = max(vd, dq.yzw * step(0.12, bw));
             float w = (bw + 1e-3) / (1e-3 + abs(z - zq) / max(z, 1e-3) * 40.0);
-            sum += imageLoad(marchColour, q) * w;
+            // Averaged as the eye will see it, so a white-hot sample doesn't spread in steps over its darker neighbours.
+            vec4 m = imageLoad(marchColour, q);
+            sum += vec4(m.rgb / (1.0 + dot(m.rgb, vec3(0.2126, 0.7152, 0.0722))), m.a) * w;
             wsum += w;
         }
         v = sum / max(wsum, 1e-6);
+        v.rgb /= max(1.0 - dot(v.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
     }
     imageStore(volumeDepthOut, px, vec4(vd, 0.0));
     if (any(isnan(v)) || any(isinf(v)))
