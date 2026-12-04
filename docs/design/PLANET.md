@@ -8,6 +8,8 @@
 5. **Advanced resources lie far away,** so nobody needs them, or trains, early. A finished game never needs dozens of trains.
 6. **Gravity is 0.9 of Earth's: 8.83 m/s2,** everywhere on the planet. People and loads weigh a tenth less. Mass doesn't change, so starting, stopping, turning and being knocked over are no easier, and grip and recoil are slightly worse. A lobbed shell flies about 11% further, before air drag.
 
+7. **In single player nobody was here before you.** The map holds nothing human until you land.
+
 Everything else is a proposal, and numbers are first guesses. Where another file disagrees about size, distance or what lies where, **this file wins.**
 
 ---
@@ -19,7 +21,7 @@ Everything else is a proposal, and numbers are first guesses. Where another file
 | Across | 32 km |
 | Districts | 64, each 4 km square |
 | Kinds of landscape | 10, **looks only** |
-| From First Field to the Sextons' great court | **15 to 22 km** |
+| From First Field (where you land) to the Sextons' great court | **15 to 22 km** |
 | Patches to find | About 90, few and rich |
 
 Settings: *Small* (16 km, for shorter matches), *Standard* (32 km), *Vast* (48 km). Distances between the two sides scale with it.
@@ -47,7 +49,7 @@ Something after today's last stage will make the planet small. It is **deliberat
 
 ### Closing the loophole
 If things from orbit could land anywhere, distance would mean nothing. So **orbit has a reach.**
-- Strikes, crates and anything else from orbit work only within **4 km of a working beacon mast.** First Field starts with one.
+- Strikes, crates and anything else from orbit work only within **4 km of a working beacon mast.** The headquarters carries the first on its roof.
 - Later masts need radios (stage 4), power and people, and can be lost.
 - An expedition may carry **one field beacon:** heavy, two people, one use. It is for the worst moment of the march.
 - Beyond reach, you have what you carried, and the guns you towed.
@@ -85,7 +87,7 @@ Same seed, same planet. `data/map_gen.py` proves the rules.
 | **Starting pool,** all within 800 m | Iron 90,000, copper 50,000, coal 50,000, stone 50,000, water, trees, fields | Barrow earth 45,000, garden ground |
 | **How long it lasts** | Iron about 80 days at day-ten use, and less once you grow. Long enough to need nothing else early | For ever, if the circle isn't broken |
 | **Clear ground around it** | Nothing else within 2.5 km | The same |
-| **First temptation** | Barrow earth in low hills, 1.2 to 2 km out | Human dead |
+| **First temptation** | Barrow earth in low hills, 1.2 to 2 km out | The people in our graves, whom nobody has brought home |
 
 Pools vary by a tenth either way.
 
@@ -101,7 +103,8 @@ Pools vary by a tenth either way.
 | **Heavy ore** (advanced) | 16% beyond 14 km, none nearer | **14 to 21 km,** 16 on average |
 
 - **Richer with distance,** as in Factorio. Iron patches average 73,000 near a start and 132,000 far out. The largest passed 360,000.
-- Also different: landscape, rivers, hills, old roads, wrecks, abandoned trenches, households, and which brood lives where.
+- Also different: landscape, rivers, hills, the bugs' own roads and towers, households, and which brood lives where.
+- **Never placed** ✔: human towns, roads, graves, trenches or wrecks. Every one you find later, you made or lost. *(Multiplayer maps may differ.)*
 
 ### 4.3 Fair to two different sides
 Each side is measured by **its own needs:** minerals for humans, barrow earth for bugs. A layout is thrown away if
@@ -125,7 +128,7 @@ A good colony site reaches **3.4 of the 7** things on average, and nearly half o
 | **Reaching out** | **Crude** | 9 to 15 km | Your first railway, or a pipeline |
 | **Late** | **Heavy ore** | 14 to 21 km, as far as the enemy court | The same railway, longer |
 
-**Without crude or heavy ore you can still finish 73 of the 104 studies and make 129 of the 205 items,** including engines, trucks, machine guns, mortars, the first trains and everything a town needs. Crude opens about 50 more items. Heavy ore opens the last 22.
+**Without crude or heavy ore you can still finish 77 of the 107 studies and make 128 of the 201 items,** including engines, trucks, machine guns, mortars, the first trains and everything a town needs. Crude opens about 50 more items. Heavy ore opens the last 20.
 
 ### 4.6 What you can set
 Size; how common patches are; how rich; starting pool size; distance between sides; water; weather; temper of the broods; seed to share. A **mirror start** gives both sides the same quality of ground, for serious versus.
@@ -133,7 +136,7 @@ Size; how common patches are; how rich; starting pool size; distance between sid
 ---
 
 ## 5. The story on a random planet
-The places the story needs are put there by rule: First Field and its tidy cemetery, the great spiral three miles off, the nearest household, the great court, one Holdout valley, a crashed ship. Their surroundings change. The truth doesn't.
+The places the story needs are put there by rule: clean grass to land on, the nearest household and its planted spiral in the first hills, the great court. The rest of the story is what happens to you ([BUG_WORLD.md](BUG_WORLD.md) 4). The surroundings change. The truth doesn't.
 
 *The painted map of Tilth in the concept art is an early idea. Its nine countries are now only landscapes and peoples, in different places each time.*
 

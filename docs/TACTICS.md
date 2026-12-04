@@ -55,7 +55,7 @@ A linked bug has none of these. It prices the lane again (A1). Wavering and goin
 | **S8** | **Worth:** what lies where, and can it be carried | Only as something to deny | Ore, shells, wrecks, our dead, theirs, the hurt |
 | **S9** | **Liquids and gas** on the real ground (`DOCTRINE.md` 3d) | A danger. Drains and high ground against water. **Against gas, only leaving** ✔ (B7) | A tool that can catch their own too |
 
-**What bugs have learned changes what they do.** Entries below name the lesson in *italics* (`design/BUG_LESSONS.md`). Without it they do a plainer version.
+**What bugs have learned changes what they do.** Entries below name the lesson in *italics* (`design/BUG_LESSONS.md`). Without it they do a plainer version. **In single player they begin with none** ✔: the first households come on upright and straight at the guns, and only the hive's shared sight, the banks, the tunnels and the partners save them.
 In W2 a battle starts with a given list of lessons. Earning them from bodies carried home comes later. Inside one battle they learn only by seeing.
 
 ## 3. The link: keeping it, cutting it

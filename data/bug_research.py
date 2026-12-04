@@ -5,7 +5,7 @@ import json, random, sys
 from statistics import mean
 KINDS = {  # human kinds are simply the JOB the person held for at least two days
  "Elder": "one of their own who died old", "Fallen": "one of their own who died fighting", "Stranger": "a bug of another brood",
- "Unassigned": "someone with no job. Teaches least", "Field hand": "farms and food", "Minder": "runs machines", "Miner": "drills, wells and pits", "Builder": "crews, engineers, track layers", "Researcher": "works in a study house",
+ "Unassigned": "carries, fetches and fills in. Teaches least", "Field hand": "farms and food", "Minder": "runs machines", "Miner": "drills, wells and pits", "Builder": "crews, engineers, track layers", "Researcher": "works in a study house",
  "Medic": "medics and nurses", "Soldier": "rifle and automatic rifle", "Gunner": "machine gun, mortar, launcher and field gun", "Flame trooper": "flamethrowers and fire crews", "Signaller": "radio, telephone and balloon watchers", "Crew": "trains, vehicles and aircraft",
  "Veteran": "anyone of veteran rank, as well as their job"}
 # name | depth | bodies needed | after | gives
@@ -31,7 +31,7 @@ Silencing guns|2|Gunner 3|Fields of fire|Censers aim for crews and barrels first
 Opening behind a shield|2|Gunner 2|Fields of fire|A Bier opens only with a Shoveller in front
 What fire wants|2|Flame trooper 1||They scatter from a flamethrower before it lights
 Wet shells|2|Flame trooper 3|What fire wants|Damp coats: fire does half
-Carrying the hurt|2|Medic 1||They drag their wounded out of the open
+Carrying the hurt|2|Medic 1||They always fetched their wounded. Now they do it low, and from behind a shield
 Mending|2|Medic 3|Carrying the hurt|Half the badly hurt live
 Where they fall back to|3|Soldier 8|Zigzag trenches|When gas empties a trench, a Lych already lies on the way out they used last time
 Where walls fail|3|Builder 2|Zigzag trenches|Underminers find the weakest wall
@@ -93,7 +93,7 @@ H, total = human(); pts = (10, 20, 40, 60, 80, 100); avg = lambda s: [mean(war(s
 rows = [("Humans: share of %d packs' worth of studies" % total, [H[p - 1] for p in pts])] + [("Bugs, when %d%% of our dead are carried off" % (100 * s), avg(s)) for s in (0, .1, .25, .5, 1)]
 for n, v in rows: print("%-54s" % n, "  ".join("day %d: %3d%%" % (p, 100 * x) for p, x in zip(pts, v)))
 a, b = avg(.5)[-2], avg(1)[-2]; print("doubling the bodies from half to all adds only %d points on day 80" % round(100 * (b - a)))
-o = ["# Bug lessons", "", "**Made by `data/bug_research.py`. Edit that file, not this one.** The design is in [RESEARCH.md](RESEARCH.md) section 5. First guesses.", "", "## Who teaches", "", "| Kind | Is |", "|---|---|"] + ["| **%s** | %s |" % z for z in KINDS.items()]
+o = ["# Bug lessons", "", "**Made by `data/bug_research.py`. Edit that file, not this one.** The design is in [RESEARCH.md](RESEARCH.md) section 4. First guesses.", "", "**On the day we land they have none of these, not even the first row.** Nothing human was here before. What is theirs from the start, and is no lesson: tunnels, moving banks of earth, partners, resin, the hive's shared sight, a spare link, and carrying home their dead and hurt.", "", "## Who teaches", "", "| Kind | Is |", "|---|---|"] + ["| **%s** | %s |" % z for z in KINDS.items()]
 for d, t in ((1, "From their own"), (2, "First meetings"), (3, "From people with a trade"), (4, "From those who mattered")):
     o += ["", "## Depth %d: %s" % (d, t), "", "| Lesson | Bodies needed | After | Gives |", "|---|---|---|---|"] + ["| **%s** | %d %s | %s | %s |" % (n, x["bodies"], x["kind"], x["after"] or "-", x["gives"]) for n, x in ls.items() if x["depth"] == d]
 o += ["", "## Keeping pace with mass-produced science (simulated)", "", "| | " + " | ".join("Day %d" % p for p in pts) + " |", "|---|" + "---|" * len(pts)] + ["| %s | " % n + " | ".join("%d%%" % round(100 * x) for x in v) + " |" for n, v in rows]

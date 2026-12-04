@@ -111,9 +111,9 @@ About **30 at the start, up to around 1,500 across the planet**. Everyone has a 
 
 **They do:** run machines, haul, build, farm, cook, train, heal, mend, guard. Machines work without a skilled hand, only worse. They choose their own small moments: who they eat with, where they sit, whose grave they visit.
 
-**They come from the muster hall, and each one costs** ✔ bread, bedding, cloth and tools ([PEOPLE.md](PEOPLE.md) 6). No births, refugees or free ships. A freed prisoner comes back to his own job.
+**The headquarters recruits them, and each one costs** ✔ bread, bedding, cloth and tools ([PEOPLE.md](PEOPLE.md) 6). It is the ship you landed in. No births, no refugees, and **nobody on the planet before you** ✔.
 
-**They leave by:** sickness, accident, war, or walking off to the Holdouts.
+**They leave by:** sickness, accident, war, or going back to sleep in the ship.
 
 ### 4.1 Call-up
 Soldiers come from your own towns. **Every squad is a street with its lights off.** Call up the millers and the bread slows. Send them home, and they are better for what they learned, or worse. Veterans make fine foremen and bad sleepers. Conscription, volunteers and shifts of home guard are policies you set for each colony.
@@ -134,7 +134,7 @@ A recruit goes out in thin iron. Once you have barrow earth and wool, he gets a 
 
 ## 5. One planet, many colonies
 
-Tilth is one lasting map, **32 km across, in 64 districts**, joined at their edges. **Every new game makes a different planet:** a starting pool near First Field, and everything else semi-random. Crossing it on foot takes days. Size, travel and map rules are in [PLANET.md](PLANET.md). You can look from a single belt to the whole planet without leaving the game. What you build stays. What you dig stays dug.
+Tilth is one lasting map, **32 km across, in 64 districts**, joined at their edges. **Every new game makes a different planet:** a starting pool round the place you land, First Field, and everything else semi-random. **Nothing human is on it until then** ✔. Crossing it on foot takes days. Size, travel and map rules are in [PLANET.md](PLANET.md). You can look from a single belt to the whole planet without leaving the game. What you build stays. What you dig stays dug.
 
 ### 5.1 Why no two colonies are the same
 ✔ **Regions are only looks** (the user, 4 December 2026). Farmland, snow, jungle, desert and the rest change how a place appears and sounds. They give **no** advantage in resources, research, building or fighting.
@@ -165,7 +165,7 @@ So a crude field becomes a town of stills and tank trains, a far pit becomes a f
 | **Survey** | 6 | A team, a tent, a map of what is below |
 | **Camp** | 15 | Extractors, a Picket, crates out by truck |
 | **Hamlet** | 50 | First works, homes, a graveyard |
-| **Town** | 150 | Its own industry, muster hall, aid post, company of Dirts, a name people use |
+| **Town** | 150 | Its own industry, receiving house, aid post, company of Dirts, a name people use |
 | **City** | 400 | Great Works, its own character and its own mind |
 
 A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow a **character** from what happened to them: proud, pious, hard, frightened, easy. They can quarrel with each other, refuse an order, or ask to be left alone.
@@ -178,7 +178,7 @@ A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow 
 - **One alert list** in order of importance, with days until it bites.
 
 ### 5.5 Losing one
-A colony can fall. People are evacuated along whatever still runs. **The standing plan is to wreck the rest on the way out:** charges in the works, fuel on the stores, the bridge dropped. You can say no. What is left whole is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. Losing First Field, with nowhere to take its people, does.
+A colony can fall. People are evacuated along whatever still runs. **The standing plan is to wreck the rest on the way out:** charges in the works, fuel on the stores, the bridge dropped. You can say no. What is left whole is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. Losing the headquarters stops new people everywhere, and can be put right once (PEOPLE.md 6). Losing the last town ends it.
 
 ---
 
@@ -188,14 +188,14 @@ Two measures, shown on the map in our own polite words.
 
 | | What raises it | How far | What it does |
 |---|---|---|---|
-| **Noise** | Machines, trains, digging, guns | Near, fades in hours | Brings small raids now |
+| **Noise** | Machines, trains, digging, guns | Near, fades in hours | Brings them to look. Once there is blood between you, small raids |
 | **Hunger** *(our maps say "soil fatigue")* | Taking living matter; sealed graves; burning | The whole district, then the next. Heals only if matter is given back | Broods grow desperate, then move, together |
 
 **Hunger is not an invented meter.** It is how much shell and salt is really missing from the ground. The bugs run a true economy of their own, a closed circle, described in [BUG_FACTORY.md](BUG_FACTORY.md). Every attack is paid for out of it.
 
 **Mineral** things (iron, copper, coal, stone, crude, heavy ore) cost Noise only. **Living** things (**barrow earth** and trees) cost Hunger as well. Barrow earth is the fastest source of powder, and the only source of shell, in the game.
 
-**The deepest deposits are turning places.** The shell of ten thousand years, the purest salts, seams of resin. The survey map marks them as *rich ground*. The button says **Reclaim**. Nobody stops you. The output is wonderful.
+**The deepest deposits are turning places.** The shell of ten thousand years, the purest salts, seams of resin. The survey map, drawn from orbit, marks them as *rich ground*. The button says **Reclaim**. Nobody stops you. The output is wonderful.
 
 ### 6.1 Each brood is a different engineering problem
 | Brood | What it does to a factory |
@@ -203,8 +203,8 @@ Two measures, shown on the map in our own polite words.
 | **Sextons** | Undermine foundations, take bodies, and open coffins |
 | **Paperers** | Eat timber, and wall off your belts with paper |
 | **Drowned** | Flood pits, move the river your power comes from |
-| **Dressers** | Steal parts, and later whole engines |
-| **Lamplings** | Copy signals, so trains and orders go wrong |
+| **Dressers** | Come when scrap is left lying. Steal parts, and later whole engines |
+| **Lamplings** | Once they have seen our signals, copy them, so trains and orders go wrong |
 | **Sifters** | Bury lines in sand, swallow a truck road |
 | **Orchard** | Grow through it. Make a shift wander off |
 | **Choir** | Find the note a boiler bursts on |
@@ -215,7 +215,7 @@ The answer is sometimes guns, and sometimes **design**: metal sleepers, raised b
 **Every brood is joined by the hive** inside the circles of its towers (Combs, our *psy towers*) and walking links (our *Psybugs*). So a brood reaches as far as its towers do, and you can see on the ground where that is. Being cut off is rare for them, and wild bugs are as bad for a factory as for an army: they care for nothing and go for whatever moved last ([DOCTRINE.md](DOCTRINE.md) 3b).
 
 ### 6.2 The other way
-A second branch of research opens if you watch, spare Carriers and listen to the Surgeon. **Return yards** give matter back. Open graves feed the soil. Shed shell is gathered instead of dug. It yields less, needs more thought, and the broods slowly stop coming. The Registry will not approve.
+A second branch of research opens if you watch, spare Carriers and listen to the Surgeon. **Return yards** give matter back. Open graves feed the soil. Shed shell is gathered instead of dug. It yields less, needs more thought, and the broods slowly stop coming. One of your own towns usually finds the way first (BUG_WORLD.md 5). The Registry will not approve.
 
 **It is never labelled the good choice.** It is a different factory.
 
@@ -225,7 +225,7 @@ A second branch of research opens if you watch, spare Carriers and listen to the
 
 - **Everything in DESIGN.md about soldiers still holds:** thinking, drills, rescue, trenches, Pickets, tunnels, direct control. How both computers fight is [TACTICS.md](../TACTICS.md). What soldiers wear and carry is [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md).
 - **The guns are fed by the factory.** You drag a shape on the ground and it comes true ([ARTILLERY.md](ARTILLERY.md)). A garrison battle uses 200 to 300 field shells, about three days of one press. Cut the line, and the guns go quiet a little later.
-- **Expeditions** go out from a colony with what you can spare, and come home with prisoners, samples and fewer people, or more.
+- **Expeditions** go out from a colony with what you can spare, and come home with samples, perhaps a live one for the study house, and often fewer people.
 - **Overhead is made, not given.** A **launch lift** sends shells, bombs, crates and fuel up to the Tender. Calls still have cooldowns, and now each also uses stock. Run out, and the sky goes quiet. *(The free calls in DESIGN.md 12.7 apply to stand-alone Operations only.)*
 - **Trenches and works share ground.** A belt can feed a gun pit. A spoil heap is a wall. A drain is a ditch.
 - **Field works:** a rail gun on your own rails, a repair shop that moves up, a bakery behind the line.
@@ -242,7 +242,7 @@ A second branch of research opens if you watch, spare Carriers and listen to the
 
 | Year | You are | The planet is |
 |---|---|---|
-| **1** | Feeding thirty people. One works, one line, one brood | Wary |
+| **1** | Newly landed. Feeding thirty people. One works, one line, one brood | Curious. Then not |
 | **2** | Short of iron. Second and third colony. The first railway | Hungry near you |
 | **3–4** | Running a web of six. Tanks. A town with its own opinions | Hungry everywhere. Broods travel together |
 | **5+** | Able to do anything, and able to see what it cost | Dying, or beginning to heal |
@@ -272,7 +272,7 @@ Each step answers a question. **If the answer is no, fix it or stop.**
 | **P0-A Soldiers** | Grey shapes, cover, rescue, a trench, two bugs | Is it interesting to watch with no orders? |
 | **P0-B Factory** | Grey boxes. Drills, belts, arms, six machines, twelve items, power. No enemies | Does a tester redesign a line nobody asked them to? |
 | **P0-C Together** | Ten colonists, B's factory, A's soldiers, one night attack, one coffin | Does losing one person change how you build? |
-| **P1** | First Field and the first hill beyond it, with one Sexton household keeping true stocks. About 60 items, two science packs, 60 people, six Sextons, ten days ([FIRST_TEN_DAYS.md](FIRST_TEN_DAYS.md)) | Does a stranger play one more day? |
+| **P1** | The landing, First Field and the first hill beyond it, with one Sexton household keeping true stocks. About 60 items, two science packs, 60 people, six Sextons, ten days ([FIRST_TEN_DAYS.md](FIRST_TEN_DAYS.md)) | Does a stranger play one more day? |
 | **P2 Demo** | **Two or three colonies** on a 12 km map. First railway, all Sextons, the first promise and the first cut line | Is the second colony as interesting as the first? |
 | **P3 Early access** | Crude, pipes and chemistry, about 150 items, four packs, three broods, 24 km maps, co-op for two | Do people reach year three? |
 | **P4 Full release** | Every item and pack, nine broods, full-size planets, the story and the endings, and the Sextons playable by people | Is it finished? |

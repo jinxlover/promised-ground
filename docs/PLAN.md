@@ -67,7 +67,7 @@ W7 needs nothing from the film, so its interface parts can begin beside W5.
 3. **The ten-minute artillery toy** (`ARTILLERY.md` 10, step A). **The user plays it.** No new gun or bug battery is modelled before they like it.
 4. The rest of W2, by the tables in `TACTICS.md` 8 and `ARTILLERY.md` 10. **Fix first:** today's bug AI knows things it hasn't seen, and killing one Psybug stuns its whole household.
 
-**Owed before they are needed:** four bug lessons · what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
+**Owed before they are needed:** what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
 **Speed is measured only when nothing else uses the graphics card.** The bench's SSAO time is the check: about 0.85 ms on a free card.
 ## 4. The graphics gate (end of W1)
 One running battle, offscreen on the RTX 3060 at 1920x1080. All from the simulation's events, nothing timed by hand.

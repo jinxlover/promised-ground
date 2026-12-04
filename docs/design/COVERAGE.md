@@ -43,7 +43,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Supply roads and trucks as income, raids, finite base ammunition | Same | 12.3 |
 | Ammunition truck behind the line | Pannier | 12.3 |
 | Manpower, capture points, research | Same, with a catch-up rule | 12.1, 12.4, 12.5 |
-| West / East / Rebels | Registry / Lien / Holdouts | 12.8, B5, B7, B9 |
+| West / East / Rebels | Registry / Lien / Holdouts *(parked, never in single player)* | 12.8, B5, B7, B9 |
 | Rebel ambush, buried bombs, ground drones, stacking crews on vehicles | Same | 18, B9 |
 | Tanks, infantry vehicles, bridge tank, anti-air, jammers | Ox, Badger, Span, Thatch | 18, B5.3 |
 | Bounces, broken tracks, wall-breaking, dug-in and camouflaged vehicles, riders who shoot, smoke on dismount | Same | 7, 10, 18 |
@@ -121,7 +121,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Planet guns against a ship overhead | Wake the big gun | 21 |
 | Weather-making enemy structure | Break the weather | 16, 21 |
 | Caves without support | Same, with shafts | 11 |
-| Cities, friendly soldiers, gestures they answer | Same. **Civilians: none, on purpose** ✔ | 16, 26, B10 |
+| Cities, friendly soldiers, gestures they answer | Same. In single player the cities are yours. **Civilians: none, on purpose** ✔ | 16, 26, B10 |
 | Biomes, hazards, storms, modifiers | Same | 16, B10 |
 | Worlds swallowed or altered | Fallow and Turned worlds | 22, B6, B8 |
 | Galactic war, sectors, regions, supply lines, attack and defence, gambits | The War | 22 |

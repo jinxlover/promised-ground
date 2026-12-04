@@ -52,7 +52,7 @@ The circle holds: nothing is made from nothing. What they mine is added once; af
 | **Moulting hall** | Pale young, slabs, sap | Trades and fighters | Cocoons in ranks, **each rank a colour of material,** some splitting |
 | **Nursery** | Sap, warmth | Young | Nurses, egg combs, warmth ducted from the Hearth |
 | **Gardens** | Salt, light, water | Sap | Terraces of pale plants, tended, with channels |
-| **Turning place** | The dead | Material, and what they knew | Quiet. Keepers. Bodies laid in rows, ours and theirs |
+| **Turning place** | The dead | Material, and what they knew | Quiet. Keepers. Bodies laid in rows, theirs, and ours once there are any |
 | **Name wall** | | | One mark for each who came home |
 | **Comb** (psy tower) ✔ | **60 copper, 120 shell,** 20 salt, 60 sap. Masons build it, Porters feed it | **The stable link,** 250 m round it | A tall grown tower, pale shell ribs with green copper in the seams. No glow, no noise. Everything inside its circle flows in lanes and turns together |
 | **Great Comb** | **400 copper, 800 shell,** 120 salt, 300 sap | The same, 600 m. One at every home from the start | The tallest thing in the town. Roads, works and nursery lie inside its circle |

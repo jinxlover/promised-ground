@@ -2,10 +2,11 @@
 
 > **THE HEART OF THE GAME CHANGED (2 December 2026).** It is now a factory and colony game on one planet, with the war growing out of it. **Read [COLONIES.md](COLONIES.md) first, then [PEOPLE.md](PEOPLE.md), [FIRST_TEN_DAYS.md](FIRST_TEN_DAYS.md), [FACTORY_TABLES.md](FACTORY_TABLES.md), [BUG_FACTORY.md](BUG_FACTORY.md), [PLANET.md](PLANET.md), [RAILWAYS.md](RAILWAYS.md) and [RESEARCH.md](RESEARCH.md).** Everything from orbit only reaches 4 km from a beacon mast (PLANET.md 2). **COLONIES.md wins wherever it disagrees with this file,** above all on: what the game is (1, 2), resources and bases (12), Overhead costs (12.7, 14), modes (20), the War (22), the Tender's upgrades (24), and the build order (29.2, 30). This file is still the reference for soldiers, drills, combat, rescue, digging, tunnels, direct control, calls, vehicles and interface.
 
-> **ENEMIES CHANGED (2 December 2026).** The enemies are now nine broods of bugs on one planet, Tilth. See [BUG_WORLD.md](BUG_WORLD.md), and its section 7 for what each old thing becomes. Until this file is rewritten, **ignore every mention here of the Heave, the Lien and the Standing**, including 12.8 (Lien column), 17, 21, 22 (several worlds) and 30.2. Everything about soldiers, digging, Overhead, bases, rescue and modes still stands.
+> **ENEMIES CHANGED (2 December 2026).** The enemies are now nine broods of bugs on one planet, Tilth. See [BUG_WORLD.md](BUG_WORLD.md), and its section 7 for what each old thing becomes. Until this file is rewritten, **ignore what is left here of the Heave, the Lien and the Standing**, and 22's several worlds. *(Most was cut on 4 December: 12.8, 17, 21, 29.2, 30.2.)* Everything about soldiers, digging, Overhead, bases, rescue and modes still stands.
 
 > **NEWEST (4 December 2026). These beat anything older below.**
 > - **The artistic core** ✔: humans are destructive and evil natured, and believe they are righteous. Bugs recycle, re-use and depend on each other. [DOCTRINE.md](DOCTRINE.md).
+> - **In single player we have just landed, and nobody was here before** ✔. No towns, roads, old battlefields, wrecks or graves but your own. **Holdouts are parked** (GAME_BIBLE.md 9), so every mention of them below is for multiplayer and skirmish only, which may differ. **The headquarters recruits** ✔ (PEOPLE.md 6).
 > - **Everything Gravedigger is out** ✔: the unit, the drop coffins, the shovels. **There are no elite troops** ✔.
 > - **Nothing our soldiers wear resists gas** ✔. They retreat from it: ARTILLERY.md, TACTICS.md.
 > - **Players repaint their army** ✔. Black, white and orange is the default: [PAINT.md](PAINT.md).
@@ -29,12 +30,12 @@ How the game plays. The world, names and look are in [GAME_BIBLE.md](GAME_BIBLE.
 | | |
 |---|---|
 | **Type** | Real-time strategy, high tilted camera, pause in solo play |
-| **You are** | An officer on a ship in orbit |
+| **You are** | An officer on a ship in orbit, over a planet where you have just landed the first people |
 | **Players** | Solo; co-op up to 4; versus 1v1 and 2v2 |
 | **Platform** | Windows first. Mac and Steam Deck next if the P0 engine test allows |
 | **Battle length** | Operations 12 to 40 minutes; Skirmish 30 to 50; The Line 40 to 90 |
-| **Army size** | Up to 100 fully thinking soldiers a side, plus up to 300 crowd bodies (Crumbs, Scree), which always use a simpler shared brain |
-| **Playable sides** | Registry, Holdouts, Lien. The Heave and the Standing are computer-run |
+| **Army size** | Up to 100 fully thinking soldiers a side, plus up to 300 crowd bodies which always use a simpler shared brain |
+| **Playable sides** | The Registry. Later the Sextons (BUG_WORLD.md 7) |
 
 **What is really ours**
 1. Graves decide who owns a world, and that is a rule of play, not only a story.
@@ -178,7 +179,7 @@ A few times a second he compares his options: stay, move, shoot, reload, help, h
 ### 5.3 Morale
 **Steady, shaken, broken.** (*Pinned* is separate: it comes from near misses and passes quickly.)
 Fear: losses, flanks, fire, dark, monsters, being cut off, friendly strikes, seeing the dead left behind, being hit, running low on ammunition, and armour close by with nothing to stop it. Courage: leaders, cover, winning, rescues and veterans nearby.
-Broken men run or hide, and recover near friends. Cut off outdoors, they may surrender to human enemies (section 9). Nobody surrenders inside a building or to the Heave, Lien or Standing.
+Broken men run or hide, and recover near friends. Cut off outdoors, they may surrender to human enemies (section 9). Nobody surrenders inside a building or to bugs.
 
 ### 5.4 Who he is
 - A name, a job, a rank, kills, rescues and wounds.
@@ -266,22 +267,21 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 **Recovery:** time in an aid post, then they walk back to their squad. Each time down makes a man weaker for that battle. The third time he needs evacuation.
 **Injectors:** instant patch, short burst of speed, then tiredness. Veterans carry them.
 **Crews** bail out, fight on foot and make their own way to the nearest base unless ordered otherwise. Pilots eject, and keep their rank if brought home.
-**The dead** stay where they fall (section 12.6). Near the Heave, they are a danger.
+**The dead** stay where they fall (section 12.6). Carriers come for them.
 
-**Lien:** tow the wreck, recover the ledger (section 12.8).
 
 ---
 
 ## 9. Prisoners and intelligence [P3; before that, broken human enemies flee]
+*Multiplayer and skirmish. In single player there are no human enemies.*
 
 - Cut-off, broken or wounded humans in the open may give up.
 - Prisoners are walked back. They talk a little on the way and more at a **holding post**: where a base was, how many vehicles they saw, a tunnel mouth, a minefield. They only know what that man had seen, so it can be old or partial.
 - Holdouts take prisoners **underground**. Getting yours back means going down there.
 - Freed men return with their experience. Prisoners can be exchanged or evacuated for a reward. Killing them costs no morale and no Claim (below).
-- **The Lien** impounds people in cages, to be won back. **The Standing** leave them asleep in rings, to be woken.
 - Other sources: scouts, drones, radar, terminals, papers, listening posts.
 
-> **Killing prisoners carries no penalty** ✔ *(and there are no civilians ✔)* (the user, 4 December 2026). Our soldiers sleep well, and the game never scolds: **morale, Claim and Stipend are untouched,** and it earns nothing either. What follows comes by itself: a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, and Holdout settlements that used to trade with you stop. Nobody says why.
+> **Killing prisoners carries no penalty** ✔ *(and there are no civilians ✔)* (the user, 4 December 2026). Our soldiers sleep well, and the game never scolds: **morale, Claim and Stipend are untouched,** and it earns nothing either. What follows comes by itself: a dead man tells you nothing and can't be exchanged, and enemies who have heard stop surrendering. Nobody says why.
 
 ---
 
@@ -296,13 +296,13 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 | Scrape | 7 | Prone cover |
 | Crawl trench | 22 | Crouched cover |
 | Fighting trench | 50 | Standing cover, step, corners |
-| Timbered trench | 80, plus supply | Survives shelling and wet, slows the Heave |
+| Timbered trench | 80, plus supply | Survives shelling and wet, harder to dig into |
 
 Diggers count as: soldier 1, engineer 2, Old Hand 3, Plough 40. *So ten Dirts dig 20 m of fighting trench in 100 seconds.*
 
 **Digging well is now also the defence against liquid:** drains, sumps, a sandbag step, and not putting the kitchen in a dip ([ARTILLERY.md](ARTILLERY.md) 4). **Against gas, dig a way out.** Who may build what: ENGINEERS.md 2.
 
-Soil matters: sand caves in, rock is slow, mud floods, scab heals shut, frost needs picks or blasting. Trenches can be shelled flat, flooded, filled, drained, driven over, blown in and captured.
+Soil matters: sand caves in, rock is slow, mud floods, frost needs picks or blasting. Trenches can be shelled flat, flooded, filled, drained, driven over, blown in and captured.
 
 | Build | Purpose |
 |---|---|
@@ -315,7 +315,7 @@ Soil matters: sand caves in, rock is slow, mud floods, scab heals shut, frost ne
 | Watchtower, floodlight, listening post | Seeing and hearing |
 | Camouflage net / catch net | Hides from above / stops drones and Chaff |
 | Dugout | Safe from shelling |
-| Drain, timber floor | Against water, slurry and Slips |
+| Drain, timber floor | Against water and liquids |
 | Field phone | Orders work when radio is spoiled |
 | Decoys | Fake guns, tanks, trenches |
 | **Buried bomb** (Holdouts) | Hidden. Set off by hand or by weight |
@@ -337,20 +337,20 @@ Tunnels have their own layer and a tile tool. Earth must go somewhere, so diggin
 
 **Depth:** two levels. *Shallow* is safe from small arms and mortars, not heavy shells. *Deep* is safe from all but the Deep Bore, and costs more air and time.
 
-**Who digs:** Holdouts from the start and cheaply. Registry with engineers after research. Lien bore straight, wide and loud.
+**Who digs:** Holdouts from the start and cheaply. Registry with engineers after research.
 
 **Break-ins:** when two networks meet, the wall opens into a close fight.
 **Undermining:** dig below a bunker and drop it.
 
 **Caves:** natural maps made to fit their world's biome: dark, branching, full of nests. **No Overhead** unless you open a shaft to the sky. Supply on foot. Light matters.
 
-**How each enemy attacks digging:** the Heave fills and floods it from below; the Lien shells it, then tows away your guns; the Standing tip it over or lift the roof off; the Holdouts come through a hatch you missed.
+**How bugs attack digging:** DOCTRINE.md 3d and TACTICS.md. *Holdouts come through a hatch you missed.*
 
 ---
 
-## 12. Bases, economy and supply [P2; Holdout and Lien columns in 12.8, aircraft pad, holding post and bore rig P3]
+## 12. Bases, economy and supply [P2; Holdout column in 12.8, aircraft pad, holding post and bore rig P3]
 
-Full in Skirmish, The Line and The Long Claim. Operations are light: you land with a stock and whatever you can hold.
+Full in Skirmish and The Line. **The colony game, where The Long Claim happens, has its own economy and no Manpower or Authority:** COLONIES.md, PEOPLE.md 6. Operations are light: you land with a stock and whatever you can hold.
 
 ### 12.1 Resources
 | Resource | From | For |
@@ -363,6 +363,8 @@ Full in Skirmish, The Line and The Long Claim. Operations are light: you land wi
 **Catch-up:** the side holding fewer points gets better Manpower refill and cheaper Pickets, up to a limit. Goodwill and scrap follow the same rule: a slow refill that never stops, and the same catch-up.
 
 ### 12.2 Buildings
+**In the colony game the headquarters comes first** ✔: the ship you landed in. Every person walks out of it, Engineers included (PEOPLE.md 6). The buildings below house, arm and mend them. None of them makes people.
+
 Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, supply dump, repair yard, radio mast, anti-air post, holding post, Plot, bore rig (section 19).
 
 - The starting force includes a **Plough**. It builds fastest, with Engineers beside it. Ordinary squads can't put up buildings ✔. **Somebody must go there and do it**, under fire if need be.
@@ -381,7 +383,7 @@ Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, sup
 - Airdrops are the expensive way round a cut road.
 
 ### 12.4 Points
-Real places: old town square, farm, pump station, strongpoint. Each gives Manpower, supply, sight or something special, and all of them count toward winning.
+Skirmish only. Real places: a ford, a hilltop, a strongpoint. Each gives Manpower, supply, sight or something special, and all of them count toward winning.
 
 ### 12.5 Research
 A short tree for each side, with three branches (people, machines, ground) and choices that exclude each other. It unlocks heavier guns, aircraft, deep tunnels and stronger calls. **Artillery is capped per side.**
@@ -389,15 +391,14 @@ A short tree for each side, with three branches (people, machines, ground) and c
 ### 12.6 The Plot
 The Burial Law in play. Registry and Holdouts only.
 - Every death **among your own people** costs a little Claim. Prisoners and Holdouts you kill cost none (section 9). **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
-- In modes that don't move the War, read *Claim* as tickets in Skirmish, held ground in The Line, and a region's loyalty in The Long Claim.
+- In modes that don't move the War, read *Claim* as tickets in Skirmish, and held ground in The Line.
 - The other side's dead can be handed back, for morale and a better chance of prisoner exchange.
 - Each burial steadies troops nearby.
-- Near the Heave, unburied dead are raised against you. Large Plots slowly draw it. The game never says why.
-- The Standing don't cross a marked grave. The game never says why.
+- **The first grave makes the planet yours in law.** In the colony game, Carriers come for those in it (BUG_WORLD.md 4). The game never says why.
 - Plots can be fought over. Names stay on them. You can visit.
 
 ### 12.7 Which rules each mode uses
-| | Operations, Dig In | Skirmish, The Line, Long Claim | Patrol, Disputed Plot |
+| | Operations, Dig In | Skirmish, The Line | Patrol, Disputed Plot |
 |---|---|---|---|
 | Overhead limited by | Cooldown and uses. **Free** | Authority and cooldown | Fixed number each |
 | Bases | Light | Full | None |
@@ -408,20 +409,21 @@ Silent operations use their own rules, in 20.1.
 **In versus, everyone has the same fixed roster.** No veterans, upgrades or unlocked kit carry in. Only looks do.
 
 ### 12.8 How the playable sides differ
-| | Registry | Holdouts | Lien |
-|---|---|---|---|
-| **Strength** | All-round, Overhead, engineering | Tunnels, ambush, surprise | Armour, artillery, theft |
-| **Weakness** | Slow, expensive | Weak in the open | Slow to adapt, needs masts |
-| **People resource** | Manpower | Goodwill from the settlements they protect | Scrap from wrecks and stolen goods |
-| **Elite** | None ✔ | Old Hands, arriving by tunnel anywhere near a hatch | Magistrate group, lowered by balloon |
-| **Support calls** | Tender guns, flights, crates | Racks, catapulted smoke, hidden caches, prepared bombs, borrowed drones | Gavel fire, deliveries, floodlights, jamming |
-| **Who calls** | Signaller or leader | Anyone near a field phone or hatch | Any machine linked to a mast |
-| **Losses** | Rescue, aid post, burial | Rescue, underground aid, burial | Tow the wreck, recover the ledger |
-| **Morale** | Yes | Yes, higher near home | Network instead |
-| **Base** | Forward base | Underground, reached by hatches. Its one surface part is an ordinary-looking house that enemies must find | Compound with mast |
-| **Buildings and trenches** | Full | Full | Clerks, Porters and Slingers enter and clear them; bigger machines break them open |
-| **Special** | Fire drawn on the ground (18.1) | Stacking, traps, prisoners. **Holding fire in cover, they are much harder to see, even up close, until they shoot** | Clamp, tow and reuse enemy vehicles |
-| **Last resort** | Deep Bore by bore rig | Deep Bore by tunnel | Deep Bore by towed drill |
+*Holdouts are parked (GAME_BIBLE.md 9).*
+| | Registry | Holdouts |
+|---|---|---|
+| **Strength** | All-round, Overhead, engineering | Tunnels, ambush, surprise |
+| **Weakness** | Slow, expensive | Weak in the open |
+| **People resource** | Manpower | Goodwill from the settlements they protect |
+| **Elite** | None ✔ | Old Hands, arriving by tunnel anywhere near a hatch |
+| **Support calls** | Tender guns, flights, crates | Racks, catapulted smoke, hidden caches, prepared bombs, borrowed drones |
+| **Who calls** | Signaller or leader | Anyone near a field phone or hatch |
+| **Losses** | Rescue, aid post, burial | Rescue, underground aid, burial |
+| **Morale** | Yes | Yes, higher near home |
+| **Base** | Forward base | Underground, reached by hatches. Its one surface part is an ordinary-looking house that enemies must find |
+| **Buildings and trenches** | Full | Full |
+| **Special** | Fire drawn on the ground (18.1) | Stacking, traps, prisoners. **Holding fire in cover, they are much harder to see, even up close, until they shoot** |
+| **Last resort** | Deep Bore by bore rig | Deep Bore by tunnel |
 
 ---
 
@@ -454,7 +456,7 @@ Extra ammunition; extra injectors; stronger limbs; less tiredness; easier rough 
 **Markers** bounce, stick to big things, can be thrown by hand in direct control, and can be shot or carried off. Porters will take them.
 
 ### 14.2 What gets in the way
-Jammers (mufflers, quiet stones) add delay and scatter, and stop calls completely only within about 30 metres. Storms scatter. Anti-air stops aircraft, not guns. Caves need a shaft.
+Jammers add delay and scatter, and stop calls completely only within about 30 metres. Storms scatter. Anti-air stops aircraft, not guns. Caves need a shaft.
 
 ### 14.3 The list
 **Standard, always there:** Resupply; Reload flight (send the strike craft home to rearm); Open channel (ask for players); Pick-up; Light (illumination flare).
@@ -501,7 +503,7 @@ Jammers (mufflers, quiet stones) add delay and scatter, and stop calls completel
 **Heavy weapon crates** (two of each where sensible; **a friend can take the second**)
 Light, medium and heavy machine guns; rotary gun (pack); anti-armour rifle; throwaway rockets, fire rockets and heavy rockets; recoilless gun; twin missile tube; lock-on missile; homing missiles for flyers; airburst launcher; autocannon; grenade launcher; shock grenade launcher; flamethrower; gas sprayer; arc gun; beam cannon; charged plasma cannon; plasma burst gun; needle gun (can overcharge); harpoon gun; breaching hammer.
 
-**Packs:** ammunition; jump; hover; step (short teleport from a Standing find) [P4]; gun, beam, arc and gas drones; hand plate; ward bubble; ward wall; medic; radio (one extra call); **satchels** (stick or throw, set off on command); one carried demolition charge.
+**Packs:** ammunition; jump; hover; gun, beam, arc and gas drones; hand plate; ward bubble; ward wall; medic; radio (one extra call); **satchels** (stick or throw, set off on command); one carried demolition charge.
 
 **Automatic guns:** machine gun, rapid gun, autocannon, rocket, mortar, shock mortar, gas mortar, arc tower, flame, beam, anti-air. They shoot through anyone in the way.
 
@@ -511,7 +513,7 @@ Light, medium and heavy machine guns; rotary gun (pack); anti-armour rifle; thro
 
 **Morale item:** the **Stake**, a steel Claim marker. Plant it and nearby Dirts stand firmer. It is also a melee weapon.
 
-**Given by missions:** demolition device, drill rig, data unit, Claim pillar, colony guns (after you capture and load them), fuel lifter.
+**Given by missions:** demolition device, drill rig, data unit, Claim pillar.
 
 ### 14.4 Together
 Gas and fire explode. Shock then Anvil. Smoke then a drop. Friends see each other's rings.
@@ -539,7 +541,6 @@ Walls break where hit. Rooms, floors and roofs fall separately, and tall buildin
 | Geyser | Throws people and cars |
 | High wind | Smoke, gas and Chaff drift |
 | Night | Lights and flares. Time can pass in battle |
-| **Standing storm** [P4] | Grows until its weather stone is laid flat |
 
 **Gravity is not a condition** ✔. It is 0.9 of Earth's everywhere on Tilth. Weight falls by a tenth and mass doesn't, so nobody leaps about: people can carry about 12 kg more kit for the same load on the legs, lobbed shells fly about 11% further before air drag, and grip and recoil are slightly worse (PLANET.md).
 
@@ -547,42 +548,19 @@ Plants and ground too: bursting pods, deep snow, thin ice, quicksand, clinging b
 
 **Battle modifiers:** slower calls; longer cooldowns; one call fewer; **smudged strokes** (strokes are mirrored); heavy anti-air; poor map; more patrols; two enemy factions fighting each other and you; one faction's special version; a roaming titan; low supply; no Dirts; **friendly Dirts fighting across the map**; a named enemy commander.
 
-**There are no civilians** ✔ (the user, 4 December 2026). Every human on the planet has a job on somebody's side. Workers caught in a fight drop what they carry and run for the nearest shelter or squad.
+**There are no civilians** ✔ (the user, 4 December 2026). Every human on the planet came out of your headquarters and has a job. Workers caught in a fight drop what they carry and run for the nearest shelter or squad.
 
-**Friendly Dirts** arrive by Dray in named squads. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
+**Friendly Dirts** come in named squads: from your own other towns in the colony game, by Dray in Operations. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
 
 ---
 
 ## 17. Enemy behaviour
-[P1 Heave basics, P2 Heave full and computer-run Holdouts, P3 Lien, P4 Standing]
-
-Rosters are in the bible, sections 6 to 9.
-
-- **Patrols** walk the map. **Sites** (nests, sheds, rings) come in three sizes and keep sending more until destroyed. **Each has an opening that one person can finish with a charge,** a grenade or one very good shot.
-- **Alert:** unaware, searching, fighting, calling. Each side has a unit that calls for more, and killing it in time stops the call. Then a cooldown.
-- **More arrive by:** upwelling, delivery, rising, hatch.
-- **Pressure** climbs with time, noise and objectives, peaks, then eases. Nothing appears in sight, or inside finished works, unless it truly dug there.
-- **Every normal unit has a warning sign, a weakness and an answer a Dirt squad can give.** Titans and apex events are exceptions: they need heavy weapons, calls or a plan, and announce themselves.
+How bugs want, decide and fight: DOCTRINE.md, BUG_FACTORY.md and TACTICS.md. **Every attack was raised and paid for. There are no free waves.** What stays from here:
+- **Every normal unit has a warning sign, a weakness and an answer a Dirt squad can give.** Titans need heavy weapons, calls or a plan, and announce themselves.
+- Nothing appears in sight, or inside finished works, unless it truly dug there.
 - **Enemies hurt each other.**
-- **Persistent hunters** (Sleeper, Slinger) strike, leave and come back until their source is found.
-- **Named commanders** remember how you fight and withdraw when losing.
 
-| Site | Heave | Lien | Standing | Holdouts |
-|---|---|---|---|---|
-| Makes units | Bed | Assembly shed | Ring | Tunnel barracks |
-| Spots and summons | Nurse ground | Mast | Plumb row | Bell tower |
-| Spoils calls or map | Dust vent | Muffler | Quiet stone | Jammer van |
-| Makes flyers | Seed bank | Crane rack | Skimmer shore | Drone shed |
-| Stops aircraft | Seed plume | Flak yard | Skimmer court | Rooftop sky post |
-| Hits from afar | Cough mound | Gun yard | Trebuchet court | Rack farm |
-| Hidden attackers | Sleeper pit | Slinger post | Skip pair | Ambush cellar |
-| Holds or uses people | Grave field | Cage lot | Sleeping ring | Holding cellar |
-| Changes the map | Scab heart | Scrap mill | Hinge, weather stone | Minefield |
-| Fortress | Great bed | Compound | Great court | Dug-in settlement |
-
-Destroy the site that stops aircraft, and flights return.
-
-**Crowds** (Crumbs, Scree) always share one simple brain that moves the mass. The nearest 60 to any human get better individual behaviour.
+*Holdout sites, parked:* tunnel barracks, bell tower, jammer van, drone shed, rooftop sky post, rack farm, ambush cellar, holding cellar, minefield, dug-in settlement.
 
 ---
 
@@ -618,7 +596,6 @@ Destroy the site that stops aircraft, and flights return.
 
 **Holdout stacking:** every vehicle has mounting slots. Fill them with any mix of rocket, gun and sky crews, all firing. Too much weight makes it slow and tippy.
 
-**Lien towing:** a disabled enemy vehicle can be dragged home and used.
 
 ---
 
@@ -632,7 +609,7 @@ Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driv
 4. Light comes up through the cracks. The ground lifts, a wall of dust and a shock wave roll out, and a district falls into a crater that fills with water.
 5. Deep tunnels right under it are gone. Those further off may hold.
 
-**The same cost, time and warning for every side.** The rig, the Holdout digging crew and the Lien drill are each one thing you can destroy. **It can't end a match alone:** a side that loses its last base to it gets 3 minutes and free supplies to set up another. Lobbies can turn it off. The computer commander can use it.
+**The same cost, time and warning for every side.** The rig, or the Holdout digging crew, is one thing you can destroy. **It can't end a match alone:** a side that loses its last base to it gets 3 minutes and free supplies to set up another. Lobbies can turn it off. The computer commander can use it.
 
 ---
 
@@ -641,12 +618,12 @@ Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driv
 | | Mode | What it is | Who you can play | Moves the War? | Phase |
 |---|---|---|---|---|---|
 | 20.1 | **Operations** | Linked missions, difficulty 1 to 10, loadouts, pick-up. Solo or co-op | Registry | Yes | P1 one battle, P3 full |
-| 20.2 | **Skirmish** | Build, hold points, break the enemy | All three. Computer enemies include the Heave | No | P2 vs computer, P3 vs players |
+| 20.2 | **Skirmish** | Build, hold points, break the enemy | All | No | P2 vs computer, P3 vs players |
 | 20.3 | **The Line** | Huge map, live front line | All three | Weekly events only | P3 |
 | 20.4 | **Patrol** | One or two squads each, no bases | All three | No | P3 |
 | 20.5 | **Disputed Plot** | Short rounds: plant or stop a charge under a graveyard | Registry, Holdouts | No | P3 |
 | 20.6 | **Dig In** | Time to dig, then waves | Registry, then all | Yes | P2 |
-| 20.7 | **The Long Claim** | Campaign | Registry, with a choice | No | P4 |
+| 20.7 | **The Long Claim** | The story inside the colony game | Registry | No | P4 |
 | 20.8 | **Proving Ground** | Sandbox | All | No | P0 as our test tool, P3 polished |
 | 20.9 | **Editor** | Maps, missions, waves | All | No | P4 |
 | 20.10 | **Training** | Lessons in real little fights | Registry | No | P2 |
@@ -675,7 +652,6 @@ Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driv
 ### 20.2 Skirmish
 **Tickets:** both sides start with a number, and the side holding fewer points loses them steadily. Zero loses. So does having no base, and none being built, for three minutes. Typical match: 35 minutes.
 **Setup:** map and size, tickets or last base or no limit, opening calm time, income for each side, unit limit, bans (drones, aircraft, artillery, Deep Bore), commander style and level, weather, day or night. After a win you can keep playing.
-**Against the Heave,** its great beds count as its bases, and scab over a point counts as holding it. It has no tickets: you win by destroying every great bed.
 **Fixed Force** variant: no bases. Both sides get the same points to buy an army, then fight over the points.
 
 ### 20.3 The Line
@@ -691,13 +667,10 @@ Best of seven. **A two-minute dig phase** where both sides prepare, then four mi
 Choose an enemy and a place, prepare, hold. Fixed or endless. Between waves: repair, rescue, bury.
 
 ### 20.7 The Long Claim
-One continent, caught between the Registry, the Holdouts and what wakes underneath. One company of named Dirts.
-- **Turns on a campaign map, fights in real time.** Each turn is a few days: move, rest, dig, scout, supply, choose a fight. An enemy commander takes turns too.
-- **Regions help:** an airfield makes aircraft cheaper, a mine gives tunnels, a hospital heals faster.
-- **Death is permanent.** Soldiers carry rank, wounds, friends and gear.
-- **Holdout settlements** can be protected, ignored or cleared, and they remember. Alliances are possible.
-- Ground keeps its scars and graves.
-- Several endings, including changing sides. Normal saves, or one save only.
+The story of the colony game, from the first landing ([BUG_WORLD.md](BUG_WORLD.md) 4 and 5). It happens inside play and not beside it. *The older version, a separate campaign among towns that were there before you, is out* ✔.
+- **Death is permanent.** People carry rank, wounds, friends and gear.
+- Ground keeps its scars and graves. Every one of them is yours.
+- Several endings. Normal saves, or one save only.
 
 ### 20.8 Proving Ground
 Place anything, pause, switch sides, change weather, test calls, set units to never die. **Both sides can be computer-run while you watch with a free camera** [P2, with the commander].
@@ -708,62 +681,39 @@ Place anything, pause, switch sides, change weather, test calls, set units to ne
 
 Objectives are **real people doing real things**. Turning a valve takes a person, who can be shot. Carried objects take both hands, can be dropped or thrown, and need escorts.
 
-**Main**
-| Objective | In short | Length |
-|---|---|---|
-| Burn the bed / Break the sheds | Destroy enemy sites | Long |
-| Core sample | Place drill rigs, guard them | Long |
-| Cull | Hold a spot until they stop coming | Stand |
-| Heavy lift | Fuel, align and launch a colony rocket | Long |
-| Recover the records | Reach an archive, copy it, carry the box to a mast | Long |
-| Fuel run | Pump, turn valves, load the lifter | Long |
-| Bring out the settlers | Open shelters, guard the road, load Drays | Stand |
-| Bring out the staff | Defend in lines, falling back as gates go | Stand |
-| Open the field | Restore a landing field for reinforcements | Long |
-| Set the stones | Survey and place Claim pillars in three places, with a person to witness each | Long |
-| Wake the big gun | Power a port's gun battery, load it, bring down the Shawl or Lien balloon fleet overhead | Long |
-| Titan | Stop a Sinkhole, Shawl or Long Tow [P3], or a Lifted Field [P4] | Long |
-| Sabotage | Supplies, crane racks, guns, power | Short |
-| Cut the road | Bridge, rail or supply route | Short |
-| Hold the town / Take the town | District by district | Long |
-| **The Impound** | Break into the Lien's city and take it apart building by building | Long |
-| **Break the weather** | Survey the storm from three high points to find its still centre, carry a marked gravestone there, and hold while the ring lies down [P4] | Long |
-| Escort | Convoy, drill crawler, slow lifter | Long |
-| Cave charge | Fight down a cave, plant, get out | Long |
-| Stop the heart | Carry a device through deep chambers against huge numbers | Short |
-| Relieve the company | A cut-off group of Dirts is running out of time | Short |
-| Bring them home | Recover the dead from an old battlefield | Long |
-| Raise the ward | Restore a colony's shield | Stand |
-| Take it whole | Capture a machine or officer [P3], or a stone [P4] | Short |
-| Photograph the graves | Someone must stand up and photograph several graves | Silent operation |
+**In single player they grow out of your own colonies** ✔. *The older list was full of other people's towns, archives, guns and lost crates. Those are out.*
 
-**Optional:** radar station (shows the map); colony gun battery; any special site from section 17; lost crate with records; research site gone wrong; pirate radio; shelter; broken anti-air; stuck train; ammunition works; unburied dead; live bomb; trapped squad; enemy convoy passing through; sleeping titan; **live cutting** (carry a piece of Heave out while it calls to the rest); second pick-up pad.
+| Objective | In short |
+|---|---|
+| Clear a nest | Reach it, plant the charge, get out |
+| Core sample | Place drill rigs, guard them |
+| Set the stones | Survey and place Claim pillars in three places, with a person to witness each |
+| Bring out the town | One of your colonies is falling: open shelters, guard the road, load Drays |
+| Hold the town / Take it back | District by district. It is yours either way |
+| Escort, fuel run | A convoy, a drill crawler, crude by road |
+| Cut the road | A bug road, or a bridge of your own that they now use |
+| Cave charge | Fight down a cave, plant, get out |
+| Relieve the company | A cut-off group of your Dirts is running out of time |
+| Bring them home | Recover your own dead from where you lost them |
+| Take one alive | For the study house |
 
-**Places to search** [P2]: crashed ship, two-person vault, buried crate, wrecked truck, old trench, lit beacon, farmhouse, roadside shrine, downed aircraft. They hold Stipend, Merit, cores, heavy weapons, packs, Field Notes, logs and trouble. In P2 they hold only weapons, packs, supply, Field Notes and logs.
+**Places to search** [P2]: **only what you lost yourself** ✔, such as a wrecked truck, a fallen trench, a downed aircraft or a town you left; and the bugs' own places.
 
-**Hand puzzles** in direct control, short and under fire: match pressures, tune a signal, align a dish, wire a panel, wind a generator in rhythm, sort index cards. Left to the soldiers, it takes a set time based on skill.
+**Hand puzzles** in direct control, short and under fire: match pressures, tune a signal, wire a panel, wind a generator in rhythm. Left to the soldiers, it takes a set time based on skill.
 
 ---
 
-## 22. The War [P3 simple, P4 full]
+## 22. The War [online, after release]
 
-One shared map, and a private offline copy for anyone who wants it.
+**Not part of single player,** where there is one planet and you have just landed on it. One shared map for everybody. Shortened on 4 December: the older version had many worlds and enemies that are gone.
 
-- **Sectors, worlds, regions.** Regions fall one by one. Cities count most.
-- **Claim 0 to 100%.** Won battles raise it, scaled to how many people are playing. Enemy pressure lowers it.
-- **Attack** and **defence** campaigns, defence with a deadline.
-- **Lanes** link worlds. You attack along them, and a cut-off world weakens. **Take the world an attack comes from and the attack stops.** Players get to argue about that gamble.
-- **Enemy moves:** invasions, raids, spreading scab, new versions, Fallow and Turned worlds, whole worlds lost.
-- **The Docket:** a shared order for a few days, sometimes a real choice where taking one loses the other. Winning can unlock a new call for everyone.
-- **Cases:** three to five linked Dockets over one to three weeks, with branches, stage rewards and a permanent record of who took part.
-- **The Allotment:** on a few great campaigns, **every replacement soldier in every battle comes from one shared number.** At zero, everyone withdraws. Every careless death is everybody's.
-- **The Great Work:** a giant earthwork the whole community pays into and votes to place: a fortress line, a shaft, a lift, a dam. While it runs, that world gets one of several effects the community pays for: extra heavy guns, blocked enemy reinforcement, free flights, better supply. **It stays on the map for good,** but only one is *manned* at a time: every few days players vote which, and only that one gives its effect, to its own world and those one lane away. Once in a while players may vote to blow one up for a huge effect, and it is gone.
-- **World bonuses** for what you hold, such as cheaper crates.
-- **Errands:** small personal goals. They stack up if you are away. **Lodge goals** for clans.
-- **War Desk:** orders, Cases, history, maps, statistics, lost worlds.
-- **Live tools:** the developer can move the map, start events and send broadcasts without a patch. The Lien and Holdouts can **break into broadcasts** and send false orders. `[LINE SLOTS]`
-- **Checks:** the War service ignores impossible results.
-- **Small numbers are fine.** The War adjusts. **If the servers close, the offline War remains.** Designed for from the start.
+- **Claim 0 to 100%** on each region. Won battles raise it, scaled to how many people are playing. Enemy pressure lowers it. Cut-off regions weaken.
+- **The Docket:** a shared order for a few days, sometimes a real choice where taking one loses the other.
+- **Cases:** three to five linked Dockets over one to three weeks, with branches and a permanent record of who took part.
+- **The Allotment:** on a few great campaigns, **every replacement soldier in every battle comes from one shared number.** At zero, everyone withdraws.
+- **The Great Work:** a giant earthwork the whole community pays into and votes to place. It stays on the map for good, but only one is *manned* at a time, by vote. Once in a while players may vote to blow one up for a huge effect.
+- **Errands:** small personal goals that stack up if you are away. **Lodge goals** for clans. **War Desk:** orders, history, maps.
+- **Live tools** let the developer move the map and send broadcasts `[LINE SLOTS]` without a patch. Impossible results are ignored. **If the servers close, an offline War remains.**
 
 ---
 
@@ -818,7 +768,7 @@ A cutaway ship seen from the game's own camera, with the crew at work.
 **Armour:** light, medium, heavy, with one trait: extra grenades, extra injectors, longer healing, steadier aim, more ammunition, proof against blast, fire, slurry or arc, quiet, longer throws, better scanning, faster digging, may survive a killing hit, stronger limbs, fights on briefly after death, melee, weather, harder to bury.
 **Weapon numbers:** damage, penetration, rate, kick, handling, magazine, spread, noise, heat, fire modes.
 
-**Dirts are equipped by squad plan,** not one by one, and veterans add their own touches. Holdouts use mixed and captured weapons. Lien units fit modules.
+**Dirts are equipped by squad plan,** not one by one, and veterans add their own touches. Holdouts use mixed and captured weapons.
 
 ---
 
@@ -838,7 +788,7 @@ A cutaway ship seen from the game's own camera, with the crew at work.
 
 ## 27. The computer commander [P2, better each phase]
 
-Runs Registry, Holdout and Lien armies and friendly forces. Goal: **it should feel like a person across the table.** How it decides, what it may know and how it fights are in [TACTICS.md](../TACTICS.md). What each side adds up before it acts is in [DOCTRINE.md](DOCTRINE.md) 6.
+Runs both sides and friendly forces. Goal: **it should feel like a person across the table.** How it decides, what it may know and how it fights are in [TACTICS.md](../TACTICS.md). What each side adds up before it acts is in [DOCTRINE.md](DOCTRINE.md) 6.
 
 **Its nature** *(the direction is the user's* ✔*, the workings are a proposal)*: the human commander leans towards scorched earth, more weight and spent lives, more or less by its temper. The bugs' computer is another mind altogether: it asks what can be carried home, keeps a spare link, and leaves when its carriers are full. Never give one the other's plan.
 
@@ -870,7 +820,7 @@ Runs Registry, Holdout and Lien armies and friendly forces. Goal: **it should fe
 
 **Settings:** resolution, graphics, window mode, ultrawide, interface size, camera speed and effects density are all separate.
 
-**Access:** all keys change; controller [P3]; text size; subtitles with speaker and direction; colour-blind shapes; enemies in standard colours (PAINT.md 5); hold or press; slow speed; click instead of strokes; less flash, shake and gore; simpler Heave shapes for those who need them; screen-reader labels for menus where the engine allows.
+**Access:** all keys change; controller [P3]; text size; subtitles with speaker and direction; colour-blind shapes; enemies in standard colours (PAINT.md 5); hold or press; slow speed; click instead of strokes; less flash, shake and gore; simpler bug shapes for those who need them; screen-reader labels for menus where the engine allows.
 
 **Languages:** English first, all text in files. **Photo mode** [P3].
 
@@ -893,16 +843,7 @@ Runs Registry, Holdout and Lien armies and friendly forces. Goal: **it should fe
 **Speed target:** 200 thinking soldiers and 300 crowd bodies at 60 frames a second on an RTX 3060 at 1080p, and 30 on a GTX 1650.
 
 ### 29.2 Phases
-Each ends with a question. **If the answer is no, fix it or stop.**
-
-| Phase | Build | Question |
-|---|---|---|
-| **P0 Proof** | Grey shapes. 20 Dirts, cover, shooting, dragging the wounded, one trench tool, Crumbs and Stoops, overnight tests, a 500-body speed test, rough Proving Ground | Is it interesting to *watch* with no orders? |
-| **P1 First playable** | Section 30 | Does a stranger want a second go? |
-| **P2 Demo** | Operations in two biomes, Dig In, Skirmish against the computer, bases, Pickets, tunnels, buildings, nine vehicles and weapons teams, computer-run Holdouts (tunnels, ambush, bombs), two-player co-op, training | Do people finish it and tell friends? |
-| **P3 Early access** | Lien, all three sides playable, The Line, Patrol, Disputed Plot, versus, four-player co-op, aircraft, full direct control, prisoners, Deep Bore, caves, conditions, progression, the Tender, simple War, Silent operations | Do people still play after a month? |
-| **P4 Full release** | The Standing, The Long Claim, editor, full War, all calls, ranked | Is it finished? |
-| **P5 After** | Campaign co-op, playable Heave, river boats, bigger battles | What do players ask for? |
+COLONIES.md 10.2 and PLAN.md have the build order. *(The older table here was about enemies and modes that are gone or wait until after release.)*
 
 ### 29.3 Art and sound
 - [ART.md](../ART.md) sets shapes and colours. The old `STYLE_ANCHOR.png` is rejected ✔. The look trends towards `art/concept/60_approved_wide.jpg` ✔.
@@ -916,9 +857,9 @@ Each ends with a question. **If the answer is no, fix it or stop.**
 
 ## 30. P1, exactly
 
-One map, one operation, solo. **20 Dirts (two squads) against the Heave. 15 to 20 minutes.**
+One map, one operation, solo. **20 Dirts (two squads) against the first Sextons. 15 to 20 minutes.**
 
-**In:** the squads, Heave, calls and builds below. Objectives: *Burn the bed* (three beds) and *Core sample* (one rig). Drills: those tagged P0 and P1. A Plot. A scripted Dray. Rough direct control of one soldier: run and tire, dive, shoot prone, reload, injector, grenade, dig, throw the Marker.
+**In:** the squads, Sextons, calls and builds below. Objectives: *Clear a nest* and *Core sample* (one rig). Drills: those tagged P0 and P1. A Plot. A scripted Dray. Rough direct control of one soldier: run and tire, dive, shoot prone, reload, injector, grenade, dig, throw the Marker.
 **Not in:** tunnels, bases, trucks, player vehicles, online, progression, the War, prisoners.
 
 **All numbers are first guesses, for testing.**
@@ -939,21 +880,8 @@ One map, one operation, solo. **20 Dirts (two squads) against the Heave. 15 to 2
 **Sight:** 150 m by day; 50 m for a still person in cover. **Hearing:** gunfire 400 m, digging 60, running 30.
 **Chance to hit a standing man at good range:** green 35%, seasoned 45%, veteran 55%. Halve it at most range, halve against low cover, quarter against a trench, halve when shaken, a tenth when pinned. These set the spread; bullets stay real.
 
-### 30.2 The Heave
-| | Points | Health | Armour | Speed | Attack |
-|---|---|---|---|---|---|
-| Crumb | 1 | 30 | 0 | 5 | Clings, 5 a second. Three on one man pin him; buried after 5 s |
-| Slip | 4 | 120 | 1 | 8 under, 5 up | Bursts up: 40 and knockdown, once in 10 s |
-| Stoop | 5 | 220 | 1 | 3.5 | Grabs at 1.5 m, 15 a second while dragging, under in 6 s unless shot or cut |
-| Spout | 10 | 300 | 1 | 1 | One shot in 6 s, 70 m, 4 m splash: slows, clogs, fills 1 m of trench |
-| Nurse | 15 | 400 | 2 | 2 | Raises bodies within 15 m, one in 8 s. Upwelling after a 6 s pulse |
-| Slump | 25 | 1500 | 2; one side 6 | 6 | 60 and knockdown, crushes light cover, fills 8 m of trench |
-
-- **Slump:** only one side is hard at a time, the one most damaged in the last 2 s. Changing side takes 1 s.
-- **Nurse:** a dead person rises as a Stoop, three dead Crumbs as three Crumbs, a dead Stoop as two Crumbs. Each body once. Burned or buried bodies never.
-- **Upwelling:** 20 points over 20 s. Closed by a charge, two grenades or Slow Burn. 90 s before the next.
-- **Bed:** 3000 health, armour 4. Sends 10 points every 60 s while anyone is within 80 m. Its mouth opens for 5 s each time, and one charge or Spike inside kills it.
-- **Pressure:** waves of 30 to 80 points, every 2 to 4 minutes, with 60 s of quiet after each. At most 120 bodies at once.
+### 30.2 The enemy
+The first Sextons: BUG_WORLD.md 6.1, with numbers in `data/battle`. *(The Heave's table was cut on 4 December. That enemy has been gone since the 2nd.)*
 
 ### 30.3 Calls
 All five are available, so any four can be tested together. Hold the Call key and drag. The call starts at the stroke's first point. Only calls you brought can match; no match is a botch.
@@ -977,7 +905,7 @@ Blast falls to a quarter at the edge. In a fighting trench take half, in a timbe
 | Signaller exposed | Stands when you start drawing. After the stroke: 3 s if clean and drawn in under 1 s, 4.5 s if readable or clicked. A botch means draw again while he stays up. A leader takes double |
 | Signaller hit | Before the Marker is lit (the last 1 s): nothing spent, no call. After: it drops at his feet, comes there, and is spent |
 | Killing hit | 65% down, 35% dead. Blast 50/50. Direct Spike or dropped crate: dead |
-| Down | 50 health, no armour. Bleeds out in 90 s. Stabilise 8 s, medic 4 s. Enemies prefer standing targets, except the Stoop. Third time down kills, as P1 has no evacuation |
+| Down | 50 health, no armour. Bleeds out in 90 s. Stabilise 8 s, medic 4 s. Enemies prefer standing targets. Third time down kills, as P1 has no evacuation |
 | Buried | 60 s of air, 10 s of digging by one person |
 | Morale, 0 to 100 | Starts 70. Shaken under 50: half accuracy, won't advance unless *at all costs*. Broken under 20: runs to a leader or aid post until back above 35. Squad mate dead −12, leader dead −20, own strike within 15 m −15, rescue +10, burial +5. Recovers 2 a second in cover out of contact, 1 more near a leader |
 | Pinned | 4 bullets within 1 m, or a blast within 8 m, in 2 s. Lasts 2 to 5 s |
@@ -1016,7 +944,7 @@ It is fine as a working name. **Choose a new public name, or get proper legal ad
 |---|---|---|---|
 | 1 | Public game title | New name, keep *Dirtside* inside the team | Legal check first |
 | 2 | The Burial Law as the premise | Yes. It ties story and rules together | The Plot and the satire need replacing |
-| 3 | ~~The four enemies~~ | *Settled: nine broods of bugs* ✔ *(BUG_WORLD.md), and the Holdouts* | |
+| 3 | ~~The four enemies~~ | *Settled: nine broods of bugs* ✔ *(BUG_WORLD.md)* | |
 | 4 | ~~First enemy~~ | *Out of date. The Sextons come first (COLONIES.md 10.2)* | |
 | 5 | Dirts die for good in Operations | Yes, with a softer setting | They recover between battles |
 | 6 | Money | One price, no cash shop, bigger paid expansions later | Decide before P3 |

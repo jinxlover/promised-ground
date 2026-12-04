@@ -1,6 +1,8 @@
 # Bug lessons
 
-**Made by `data/bug_research.py`. Edit that file, not this one.** The design is in [RESEARCH.md](RESEARCH.md) section 5. First guesses.
+**Made by `data/bug_research.py`. Edit that file, not this one.** The design is in [RESEARCH.md](RESEARCH.md) section 4. First guesses.
+
+**On the day we land they have none of these, not even the first row.** Nothing human was here before. What is theirs from the start, and is no lesson: tunnels, moving banks of earth, partners, resin, the hive's shared sight, a spare link, and carrying home their dead and hurt.
 
 ## Who teaches
 
@@ -9,7 +11,7 @@
 | **Elder** | one of their own who died old |
 | **Fallen** | one of their own who died fighting |
 | **Stranger** | a bug of another brood |
-| **Unassigned** | someone with no job. Teaches least |
+| **Unassigned** | carries, fetches and fills in. Teaches least |
 | **Field hand** | farms and food |
 | **Minder** | runs machines |
 | **Miner** | drills, wells and pits |
@@ -53,7 +55,7 @@
 | **Opening behind a shield** | 2 Gunner | Fields of fire | A Bier opens only with a Shoveller in front |
 | **What fire wants** | 1 Flame trooper | - | They scatter from a flamethrower before it lights |
 | **Wet shells** | 3 Flame trooper | What fire wants | Damp coats: fire does half |
-| **Carrying the hurt** | 1 Medic | - | They drag their wounded out of the open |
+| **Carrying the hurt** | 1 Medic | - | They always fetched their wounded. Now they do it low, and from behind a shield |
 | **Mending** | 3 Medic | Carrying the hurt | Half the badly hurt live |
 
 ## Depth 3: From people with a trade

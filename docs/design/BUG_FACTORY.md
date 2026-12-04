@@ -195,7 +195,7 @@ Same four things, same rule. Each brood turns the circle in its own way.
 | **Sextons** | The plain circle, done best. Underground, patient, deep stores |
 | **Paperers** | Build upward, with pulp. Fast, light, flammable. Walls are their memory |
 | **Drowned** | The river is their trail. They set gates, and water does the carrying |
-| **Dressers** | Almost no shell of their own. They need a steady stream of human scrap, so they must live beside us |
+| **Dressers** | Almost no shell of their own. They live on what others cast off. Ours is better and there is more of it, so once we leave things lying they move in beside us |
 | **Lamplings** | Gardens run on cold light. Every lamp fed is food not eaten |
 | **Sifters** | Nothing stays where it was put. They hold a pattern in moving sand, not a place |
 | **Orchard** | Chambers are plants. They grow, fruit, die back, and can't be hurried |
@@ -215,7 +215,7 @@ Same four things, same rule. Each brood turns the circle in its own way.
 4. **Stay linked, with a link to spare.** Nothing starts without one.
 5. Protect name walls and nurseries.
 6. Get back what was taken.
-7. Learn.
+7. Learn. *About us, from nothing: they had never seen a human.*
 8. Grow, if the country can bear it.
 
 Temperament differs between households, as it does between towns. Some are cautious, and some have lost too much.

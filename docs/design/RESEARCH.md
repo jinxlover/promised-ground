@@ -45,7 +45,7 @@ Each pack needs a longer line than the last. A study uses some of every pack up 
 Packs are used up in **study houses by researchers.** One researcher uses about 30 packs a day. Sixty packs a day needs two people; a year-three programme needs forty. They are colonists with names, and they are the people the bugs would most like to meet (section 4).
 
 ### 2.2 Field Notes and the other way
-**Field Notes** come from looking, not making: watching a brood, sparing Carriers, reading old logs, talking to Holdouts. They pay for a small, separate branch called **Listening**, which leads to Return yards and opened graves. No factory can speed it up.
+**Field Notes** come from looking, not making: watching a brood, sparing Carriers, keeping what they leave at the fence, standing by while they work. They pay for a small, separate branch called **Listening**, which leads to Return yards and opened graves. No factory can speed it up.
 
 ### 2.3 Themes
 Making, Power, Living, Moving, War, Great Works, Listening. No theme belongs to a place. A test tries 2,000 random orders of finding materials, to prove that **no planet can leave you stuck.**
@@ -92,6 +92,8 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 4. When enough of the **right kind** have been shared, the **lesson settles** and everyone in that household knows it.
 
 ### 4.2 Forty-five lessons, few bodies each
+**On the day we land they have none of them** ✔. They have what they always had: tunnels, moving banks of earth, partners, resin, the hive's shared sight, and a spare link. That is enough to make the first night hard (FIRST_TEN_DAYS.md). Every human trick they ever use was carried home by somebody you lost.
+
 Most need one to eight bodies of one kind. *One* soldier teaches what a rifle is. *Three* teach waiting for the reload. *Five* teach zigzag trenches. After that, more soldiers add nothing.
 
 | Depth | From | Example |

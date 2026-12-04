@@ -10,7 +10,7 @@ How colonists live, work, fight, grieve and leave. Part of [COLONIES.md](COLONIE
 
 ## 1. One person
 
-*Ines Okafor, 34, press hand. Steady. Came on the third ship with her brother. Sleeps badly since he was called up. Walks past the cemetery to work, though it is the long way.*
+*Ines Okafor, 34, press hand. Steady. Woke in the drawer next to her brother's. Sleeps badly since he was called up. Walks past the cemetery to work, though it is the long way.*
 
 Everybody has:
 
@@ -57,7 +57,7 @@ Nobody is given orders one by one. You set **how many** of each job a colony wan
 |---|---|
 | Dawn | Wake, wash, eat, talk |
 | Day | Work, with a break in the middle |
-| Dusk | Second meal, home guard musters |
+| Dusk | Second meal, home guard turns out |
 | Night | Sleep. Night shift if you run one |
 
 **Jobs** ✔: everyone needs one, and **the job decides what their corpse teaches the bugs** ([RESEARCH.md](RESEARCH.md) 3). Work: *unassigned (carries, fetches and fills in where it is short), field hand, miner, minder, builder, researcher, medic, crew* (trains, vehicles, aircraft). War: *soldier, gunner, flame trooper, signaller.* Cooks, trainers, wardens and captains count as unassigned unless they also serve.
@@ -73,11 +73,11 @@ One *minder* looks after three machines or extractors. A machine with no minder 
 | Soldiers, gunners, a signaller | 20 |
 | Minders, one to three machines and extractors | 19 |
 | Field hands | 5 |
-| Builders | 5 |
+| Builders, two teams of Engineers | 8 |
 | Researchers | 2 |
 | Kitchen | 2 |
 | Medic | 1 |
-| Carrying and filling in | 10 |
+| Carrying and filling in | 7 |
 | **Needed** | **64. You have 60** |
 
 *Those missing four are the game. A furnace runs slowly, or the study house is dark, or the line has sixteen rifles.*
@@ -127,38 +127,50 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 | Left on the field, known place | −4, until fetched |
 | Taken by the bugs | −3, and people want to go after them |
 | *The other side's dead, burned in a heap* | *Nothing. Nobody's mood moves. Some go and watch* |
-| Returned by the bugs' own custom, and seen | Nobody knows yet. Different people take it very differently |
+| Handed to the Carriers | Nobody knows yet. Different people take it very differently |
 
 ### Guards against a spiral
 - Peace never drags work below 70%.
 - Grief is shared out. Ten deaths in a night don't hurt ten times as much as one; they change the town instead (section 7).
 - A **common grave** can always be dug by hand with no materials. It is better than waiting and worse than a coffin, and it is remembered.
-- After a disaster, other colonies send people, food and coffins without being asked.
+- After a disaster, your other colonies send people, food and coffins without being asked.
 
 ---
 
 ## 6. Coming and going
 
-**New people are made, and they cost** ✔. Nobody arrives for free and nobody is born here. You order them at the **muster hall,** like anything else the works turn out. *(The rest of this part is a proposal, and the numbers are first guesses.)*
+**New people cost, and the headquarters recruits them** ✔ *(the user, 4 December 2026)*. Nobody arrives for free, nobody is born here, and nobody was here before. *(The rest is a proposal, and the numbers are first guesses.)*
+
+**The ship you landed in is the headquarters.** It opens where it stands, and never flies again. Its walls are drawers, and in each drawer lies a **sleeper:** a grown adult, kept cold. You pay, one is warmed and dressed, and walks out of the front door. **Every human on the planet came through it.** Thirty drawers by the door are fitted as bunks, and are your first beds. The rest are only for the cold. Its look, with reasons, is in GAME_BIBLE.md 8.6.
 
 | A new pair of hands | |
 |---|---|
 | **Costs** | 10 bread, 1 bedding, 2 linen, 1 tools. One free bed |
-| **Takes** | A quarter of a day each. A hall makes four a day, and a second hall makes four more |
+| **Takes** | A fifth of a day each, so five a day |
 | **Comes out** | An adult with a name, a temperament, a habit and no experience |
 | **A trade** | Pick the job. It counts after two days, as any change of job does |
 | **A soldier** | The same person, plus a kit and a rifle from the works |
+| **A team of Engineers** | Four people and 4 more tools, ordered as one ([ENGINEERS.md](ENGINEERS.md)). You start with two teams |
 
-- **Where they come from:** sleepers, stacked in the Tender's hold by the hundred thousand. You pay to have them brought down, warmed and dressed. That is why they are all grown, and why nobody's mother is asking.
+- **It never runs out, and it is never free.** It lands with about 600 sleepers. When half the drawers are empty, the Tender sends more down in a **lighter,** a plain cargo boat that can only land beside the headquarters. Losses are paid for in bread, cloth and beds, so a long war is felt in the bakery first.
 - **Skill can't be bought.** A lost veteran is replaced by a stranger for ten loaves and a blanket. *That is the whole human side in one price.*
-- **It never runs out, and it is never free.** Losses are paid for in bread, cloth and beds, so a long war is felt in the bakery first.
-- **Friends form here.** Two sleepers ordered together often stay friends, and some were brothers or partners before they slept.
+- **Friends form here.** Two woken together often stay friends, and some were brothers or partners before they slept.
+
+**It can be added to,** by Engineers, against its sides: a **second warming room** (five more a day), a **bunk wing** (24 beds), a **tool yard** (Engineers in half the time, their carts mended).
+
+**Other colonies get their people from it,** as a promise: *keep 50 people at Far Pit.* They walk, or go by Mule, coach or Dray, and the road is as safe as you made it. A town may build a **receiving house:** a stove, 20 beds and a name board, for those who have just arrived. It wakes nobody. There is one headquarters on the planet, and every road is measured from it.
+
+**If it is lost**
+1. **Broken,** it goes dark. No new people anywhere until Engineers mend it, but the hull and most sleepers are still there.
+2. **Taken,** it is opened drawer by drawer. They think they are letting the dead out. Nobody opened cold wakes up.
+3. The towns go on with the people they have. **One other ship can be brought down,** once, to a working beacon mast and a poured pad in any colony you still hold. It takes five days.
+4. With no headquarters and no town left, the game is over.
 
 **Illness and accident.** Fever in crowded homes, lung from dust and fumes, burns, crushed hands. Treated by medics with real supplies. Fittings and guards on machines prevent most of it.
 
-**Leaving.**
-- *Back up to the ship:* the disheartened, when one is in.
-- *Over to the Holdouts:* those whose Peace broke, often after they buried a friend. They go at night, and usually take their dead. You may meet them again. They may wave. *(They are not better people. They had to learn to live without using everything up, and some of them miss it.)*
+**Leaving.** There is nowhere else to go ✔.
+- *Back to sleep:* the disheartened ask for a drawer. They eat nothing, and remember everything when you wake them.
+- *Out of the gate:* when the bugs have somebody's friend, he may walk after him at night. They don't touch him. Most are back by morning, and quiet. Some have to be fetched.
 
 ---
 
@@ -181,6 +193,7 @@ About one every few days, always from something that truly happened, never from 
 - *The High Passes haven't had lamp oil for a week, and want to keep their wool until they do.*
 - *Two towns both claim the grave of a man who lived in both.*
 - *A field hand has been leaving bread out for the Carriers.*
+- *One of the women at Far Pit has asked to go home with the Carriers when her time comes. She says his field is greener.*
 - *The minders at First Field ask for a quiet day. It is a year since the fire.*
 - *First Field wants the hill across the stream burned before the holiday. Nothing lives there now. They would like the view.*
 
@@ -216,8 +229,8 @@ A careful Warden warns too often. A bold Captain goes out at night. When they ma
 | Step | What exists |
 |---|---|
 | **P0-C** | Ten people. Names, two needs (Body, Peace), three jobs, one friend each, one death, one funeral |
-| **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, the muster hall, funerals |
-| **P2** | Two towns, Wardens, Captains, character, requests, moving between towns, Holdouts |
+| **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, the headquarters, funerals, the Carriers at the fence |
+| **P2** | Two towns, Wardens, Captains, character, requests, moving between towns |
 | **P3 on** | Coming home, long memory, chronicles |
 
 **What the overnight tests must show**

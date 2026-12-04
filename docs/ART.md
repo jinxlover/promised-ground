@@ -55,6 +55,7 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 | **The dead** | White posts in rows on grey earth. Theirs in a black patch | A planted spiral. Ours beside theirs |
 | **Small life** | None | Birds, flies in the light, moving grass |
 
+**On the day we land all of it is theirs or wild,** and the only bare ground is the ring the ship burned.
 **How it changes.** It is slow, and it is in the ground, **never in a colour filter over a region.** First the feet, then the tracks, then the trees, then the green. Under fire human ground turns brown in a minute and stays. Ground that bugs take back greens from the craters outward, because craters hold water.
 **First colour guesses** (linear): tended green 0.07, 0.12, 0.04 · wild ash-olive 0.10, 0.12, 0.06 · worn 0.15, 0.14, 0.10 · dead 0.17, 0.165, 0.15.
 

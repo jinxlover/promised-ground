@@ -100,7 +100,7 @@ Watching Carriers|Listening|N10|Field medicine|*Carriers are marked on the map
 What the Surgeon wrote|Listening|N20|Watching Carriers|*See how much is missing from the ground
 Shed shell|Listening|N30 F60|What the Surgeon wrote|*Gather living goods slowly, without Hunger
 The Return yard|Listening|N60 F100 W100|Shed shell;Glassmaking;Timber works|Return yard
-Opening a grave|Listening|N100|The Return yard|*Open graves, with the family's leave
+Opening a grave|Listening|N100|The Return yard|*Open graves, with the leave of those who knew them
 Line methods|Making|F100 W100|Shell plate;Gum and rubber;Wax and cold light|Line study
 Wire methods|Making|F150 W150 L150|Motors;Optics;Timber works|Wire study
 Heavy methods|Making|F200 W200 L200 I200|Alloys;Heavy ore;Wire methods|Heavy study
