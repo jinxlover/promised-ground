@@ -29,5 +29,8 @@ The battle now has six howitzers and four mortars, as its data file always said.
 ## Tested
 `OrderTests` (same orders, same battle with 1 and 10 threads; squads go and come back; the salvo lands together when the guess said) and `CommandTests` (clicks and drags by script on a real battle).
 
+Also seen once in the real window (hidden, with `play/window` merged in a trial copy): selecting, attacking, aiming, the salvo, smoke and the menu's key page all work. Pictures: `E:/Dirtside-data/play-orders-pics`. Merging with `play/window` gave no conflicts; `play/tuning` touches nearby lines in `BattleData.cs`, `BattleSim.cs` and `State.cs`.
+
 ## Not done
+Nobody has played it by hand yet. 
 Howitzers and mortars are one group each, not gun by gun. Bugs' planning doesn't know about smoke: they lose sight through it, but don't use it. No heat, Walk, Hold fire, numbered points or double salvo (step B of ARTILLERY.md).

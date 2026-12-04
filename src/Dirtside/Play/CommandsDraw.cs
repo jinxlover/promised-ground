@@ -74,13 +74,14 @@ public sealed partial class Commands
 
     private void Aiming(PlayContext c, IUi ui)
     {
+        var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); // the lines of the tag stay apart from far away
         foreach (var o in _fires)
         {
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Block(ui, f, colour, 2.5f, !g.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
             for (var k = 0; k < n; k++) { ui.Ring(_stakes[k], MathF.Max(0.8f, g.Spread * 0.25f), colour with { W = 0.35f }, 1.2f); ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); }
-            if (bad) { ui.Word(mid, 3, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", Quiet, 13);
-            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
+            if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
+            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", Quiet, 13);
+            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
             foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) Halo(c, ui, b, 0.7f, Red, 2); }
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
         }
