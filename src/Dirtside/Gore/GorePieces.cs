@@ -165,7 +165,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
         if (_flying > 0 || _moved) _version++; _moved = _flying > 0;
     }
 
-    public bool HasContent => _used > 0;
+    public bool HasContent => _used > 0 && GorePart.Level > 0;
     public long ShadowVersion => _version;
     public void Prepare(in FrameInfo frame) => _eye = frame.CameraPosition;
 
@@ -208,13 +208,14 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
 
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {
-        if (kind != DepthPassKind.Shadow) return;
+        if (kind != DepthPassKind.Shadow || !HasContent) return;
         var texel = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f) / 2048f; See(viewProj, texel);
         Put(commands, new GorePush { ViewProj = viewProj, Info = new Vector4(1, 0, 0, texel) }, _shadow, _shadow, false);
     }
 
     public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame)
     {
+        if (!HasContent) return;
         See(frame.ViewProj, 0); Array.Copy(_ranges, _camera = _camera.Length == _ranges.Length ? _camera : new (int, int)[_ranges.Length], _ranges.Length);
         Put(commands, new GorePush { ViewProj = frame.ViewProj, Eye = new Vector4(frame.CameraPosition, 1) }, _velocity, _velocity, false);
     }

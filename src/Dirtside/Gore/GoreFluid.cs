@@ -100,7 +100,7 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 
     /// <summary>0 room for everything .. 1 full: new events then give less.</summary>
     public float Crowded => MathF.Max(Drops.Live / (float)MaxDrops, MathF.Max(Strings.Live / (float)MaxStrings, Sheets.Live / (float)MaxSheets));
-    public bool HasContent => Drops.Live + Strings.Live + Sheets.Live > 0;
+    public bool HasContent => GorePart.Level > 0 && Drops.Live + Strings.Live + Sheets.Live > 0;
     public long ShadowVersion => _version;
 
     public void Frame(Vector3 sun)
@@ -124,12 +124,12 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {
-        if (kind != DepthPassKind.Shadow) return;
+        if (kind != DepthPassKind.Shadow || !HasContent) return;
         var texel = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f) / 2048f; if (texel > 0.12f) return;
         Solid(commands, new GorePush { ViewProj = viewProj, Eye = new Vector4(_sun, 0), Info = new Vector4(1, 0, 0, texel) }, _dropShadow, _webShadow);
     }
 
-    public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame) => Solid(commands, new GorePush { ViewProj = frame.ViewProj, Eye = new Vector4(frame.CameraPosition, 1) }, _dropVelocity, _webVelocity);
+    public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame) { if (HasContent) Solid(commands, new GorePush { ViewProj = frame.ViewProj, Eye = new Vector4(frame.CameraPosition, 1) }, _dropVelocity, _webVelocity); }
 
     public void Draw(CommandBuffer commands, in FrameInfo frame) => Solid(commands, new GorePush { ViewProj = frame.ViewProj, Eye = new Vector4(frame.CameraPosition, 1) }, _dropColour, _webColour);
 
