@@ -28,6 +28,8 @@ public static class FactoryTool
             var before = GC.GetAllocatedBytesForCurrentThread(); one.Restart(); sim.Step(); var ms = one.Elapsed.TotalMilliseconds; worst = Math.Max(worst, ms); if (ms > 1) slow[0]++; if (ms > 3) slow[1]++; if (ms > 10) slow[2]++; gc += GC.GetAllocatedBytesForCurrentThread() - before;
             if (t % 2000 == 0 && sim.Rules.Audit() is { } bad) { if (wrong++ < 5) Console.WriteLine($"  WRONG at tick {t}: {bad}"); }
             if (t % (day / 2) == 0) foreach (ref readonly var b in sim.Bodies) hash = hash * 31 + BitConverter.DoubleToInt64Bits(b.X) + b.Id + (int)b.Act;
+            if (t % day == day / 4 && sim.Rules.People is { } pp) Console.WriteLine($"    hands at {pp.Hour:F0} s: " + string.Join(", ", pp.All.Where(q => !q.Dead).GroupBy(q => q.Job).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()} ({string.Join(" ", g.GroupBy(q => q.Doing).Select(e => $"{e.Key} {e.Count()}"))})")));
+            if (t == end - 2 * day && sim.Rules.Works is { } early) _before = early.Machines.ToArray();
             foreach (var d in at) if (t == Math.Min(end, (long)(d * day)) ) Pictures(sim, stem + FormattableString.Invariant($"_day{d:0.##}"), only);
             if (t % day == 0) { Report(sim, (int)(t / day), (watch.Elapsed - lastDay).TotalMilliseconds / day); lastDay = watch.Elapsed; }
         }
@@ -38,6 +40,7 @@ public static class FactoryTool
         return wrong == 0 ? 0 : 1;
     }
 
+    private static Machine[] _before = [];
     private static void Pictures(FactorySim sim, string stem, string? only)
     {
         if (only != "bugs") { TownPicture.Save(sim, stem + "_town.png", (Site.RoadX + 60) * 1.5 - 384, (Site.RoadZ + 14) * 1.5 - 384, 440, 2400, 1500); }
@@ -51,7 +54,7 @@ public static class FactoryTool
             int work = 0, starved = 0, full = 0, dark = 0; foreach (ref var m in w.Machines) switch (m.State) { case Doing.Working: work++; break; case Doing.Starved: starved++; break; case Doing.Full: full++; break; default: dark++; break; }
             var p = sim.Rules.People!; var s = sim.Rules.Steward!; var mood = p.All.Where(q => !q.Dead).Average(q => q.Mood); var items = w.Cat; long L(long[] a, string n) => a[items.Item(n)];
             Console.WriteLine($"day {day}: {p.Living} people (mood {mood:F0}, {p.All.Count(q => q.Rifle && !q.Dead)} armed), {w.LiveCount} things live, backlog {s.Backlog}; machines {w.Machines.Length} (working {work}, starved {starved}, full {full}, dark {dark}), {w.Extractors.Length} extractors; power {w.PowerAsked:F0}/{w.PowerSupply:F0} kW; " +
-                $"made iron {L(w.Ledger.Made, "Iron")}, cogs {L(w.Ledger.Made, "Cog")}, belts {L(w.Ledger.Made, "Belt")}, bread {L(w.Ledger.Made, "Bread")}, brick {L(w.Ledger.Made, "Brick")}, studies {L(w.Ledger.Made, "Field study")}, rifles {L(w.Ledger.Made, "Service rifle")}, rounds {L(w.Ledger.Made, "Service rounds")}, steel {L(w.Ledger.Made, "Steel")}, MGs {L(w.Ledger.Made, "Machine gun")}; studied {s.Studied.Count}, now {s.Studying}; {ms:F3} ms a tick");
+                $"made iron {L(w.Ledger.Made, "Iron")}, cogs {L(w.Ledger.Made, "Cog")}, belts {L(w.Ledger.Made, "Belt")}, bread {L(w.Ledger.Made, "Bread")}, brick {L(w.Ledger.Made, "Brick")}, studies {L(w.Ledger.Made, "Field study")}, rifles {L(w.Ledger.Made, "Service rifle")}, rounds {L(w.Ledger.Made, "Service rounds")}, steel {L(w.Ledger.Made, "Steel")}, MGs {L(w.Ledger.Made, "Machine gun")}; studied {s.Studied.Count}, now {s.Studying}; {ms:F3} ms a tick" + Environment.NewLine + "    waiting for: " + s.Waiting());
         }
         if (sim.Rules.Line() is { } l) Console.WriteLine($"day {day}: {l}");
     }
@@ -61,7 +64,7 @@ public static class FactoryTool
         var w = sim.Rules.Works!; var l = w.Ledger; var lines = new List<string> { "item,brought,dug,made,used,eaten or issued,burned,built in,lost,still there" };
         for (var i = 1; i < w.Cat.Items.Count; i++) if (l.Brought[i] + l.Dug[i] + l.Made[i] > 0) lines.Add($"{w.Cat.Items[i]},{l.Brought[i]},{l.Dug[i]},{l.Made[i]},{l.Used[i]},{l.Eaten[i]},{l.Burned[i]},{l.BuiltIn[i]},{l.Lost[i]},{l.Should(i)}");
         File.WriteAllLines(stem + "_books.csv", lines); var by = new SortedDictionary<string, (int N, double Work, double Starved, double Full, double Dark)>();
-        foreach (ref var m in w.Machines) { var t = Math.Max(1.0, m.Worked + m.Starved + m.Full + m.Dark); var k = w.Cat.Recipes[m.Recipe].Name; var o = by.GetValueOrDefault(k); by[k] = (o.N + 1, o.Work + m.Worked / t, o.Starved + m.Starved / t, o.Full + m.Full / t, o.Dark + m.Dark / t); }
+        for (var i = 0; i < w.Machines.Length; i++) { var m = w.Machines[i]; if (i < _before.Length) { m.Worked -= _before[i].Worked; m.Starved -= _before[i].Starved; m.Full -= _before[i].Full; m.Dark -= _before[i].Dark; } var t = Math.Max(1.0, m.Worked + m.Starved + m.Full + m.Dark); var k = w.Cat.Recipes[m.Recipe].Name; var o = by.GetValueOrDefault(k); by[k] = (o.N + 1, o.Work + m.Worked / t, o.Starved + m.Starved / t, o.Full + m.Full / t, o.Dark + m.Dark / t); }
         File.WriteAllLines(stem + "_machines.txt", by.Select(b => $"{b.Key,-18} x{b.Value.N,-2} worked {100 * b.Value.Work / b.Value.N,4:F0}%  starved {100 * b.Value.Starved / b.Value.N,4:F0}%  full {100 * b.Value.Full / b.Value.N,4:F0}%  dark {100 * b.Value.Dark / b.Value.N,4:F0}%"));
     }
 

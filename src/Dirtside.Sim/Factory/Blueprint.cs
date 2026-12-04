@@ -16,19 +16,23 @@ public sealed class Blueprint
     private sealed class Mine { public required Building B; public required Patch P; public int Item, Built, LineX, LineZ, Step, Right, FirstLeft, Group; public bool Started, Vertical; public readonly List<int> Things = []; }
 
     private readonly Works _w; private readonly Catalog _c; private readonly Map _m; private readonly JsonElement _plan; public readonly int X0, Z0; private readonly (int L, int R)[] _lanes; private readonly List<Column> _columns = []; private readonly Dictionary<int, List<Mine>> _mines = [];
-    private readonly int[] _beltFrom, _beltTo, _beltNeed, _join; private readonly HashSet<int> _taken = []; private readonly List<int> _postAt = []; private int _group = 1, _mainTo = -1; private bool _watered; private readonly int _zN, _zS; private int _townNext; public int RoadEnd { get; private set; }
+    private readonly int[] _beltFrom, _beltTo, _beltNeed, _join; private readonly HashSet<int> _taken = []; private readonly List<int> _postAt = []; private readonly bool[] _kept; private int _group = 1, _mainTo = -1; private bool _watered; private readonly int _zN, _zS; private int _townNext; public int RoadEnd { get; private set; }
     private readonly int[] _g, _from, _seen; private int _stamp; private readonly PriorityQueue<int, int> _open = new();
     public int TownX { get; private set; }
     public int TownZ { get; private set; }
     /// <summary>Things planned, in the order they should be built.</summary>
     public readonly List<int> Order = [];
     public readonly List<string> Log = [];
+    /// <summary>Where in <see cref="Order"/> the next plans go, or -1 for the end.</summary>
+    public int UrgentAt = -1;
 
     public Blueprint(Works w, int x0, int z0)
     {
         _w = w; _c = w.Cat; _m = w.Map; _plan = _c.Plan; X0 = x0; Z0 = z0; var b = _plan.GetProperty("belts"); _lanes = b.EnumerateArray().Select(l => (Id(l[0].GetString()!), Id(l[1].GetString()!))).ToArray();
         _beltFrom = new int[_lanes.Length]; _beltTo = new int[_lanes.Length]; _beltNeed = new int[_lanes.Length]; _join = new int[_c.Items.Count]; _zN = z0 - 2; _zS = Row(_lanes.Length - 1) + 2; _g = new int[_m.N * _m.N * 4]; _from = new int[_g.Length]; _seen = new int[_g.Length];
-        Arrange(); TownX = x0 + 18; TownZ = _zS + 33;
+        _kept = new bool[_m.N * _m.N]; Arrange(); foreach (var c in _columns) for (var r = 1; r < 3 + 4 * c.Slots.Length; r++) for (var x = c.X; x < c.X + 10; x++) _kept[_m.At(x, RowZ(c, r))] = true; for (var z = Z0 - 1; z < _zS; z++) for (var x = X0 - 7; x < RoadEnd + 12; x++) _kept[_m.At(x, z)] = true;
+        foreach (var p in _m.Patches) if (!p.Bugs) for (var x = p.X - p.Radius - 1; x <= p.X + p.Radius + 1; x++) _kept[_m.At(x, p.Z)] = true;
+        TownX = x0 + 18; TownZ = _zS + 33;
         for (var z = _zN - 30; z <= _zS + 30; z++) for (var x = X0; x <= RoadEnd + 12; x++) if (_m.In(x, z)) _m.Keep[_m.At(x, z)] = true;
     }
     private int Id(string n) => n == "" ? 0 : _c.Item(n);
@@ -107,16 +111,24 @@ public sealed class Blueprint
     /// <summary>A row of posts from the nearest one that stands or is planned, ending near the spot.</summary>
     private void Wire(int x, int z, int group, string why)
     {
+        int Side(int px, int pz) => px < X0 - 1 ? 0 : pz < Z0 ? -1 : pz > _zS - 2 ? 1 : 0;   // a line never crosses the road, it goes round its head
+        if (Side(x, z) != 0 && _postAt.TrueForAll(p => Side(p % _m.N, p / _m.N) == -Side(x, z))) Wire(X0 - 9, Z0 + _lanes.Length, group, why);
         while (true)
         {
-            var best = -1; var bd = long.MaxValue; foreach (var p in _postAt) { long dx = p % _m.N - x, dz = p / _m.N - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = p; } }
-            if (best < 0 || bd <= 13 * 13) { if (best < 0 || bd > 16) Post2(x, z); return; }
-            int bx = best % _m.N, bz = best / _m.N; var len = Math.Sqrt(bd); int nx = bx + (int)Math.Round((x - bx) * 12 / len), nz = bz + (int)Math.Round((z - bz) * 12 / len); if (!Post2(nx, nz)) return;
+            var best = -1; var bd = long.MaxValue; foreach (var p in _postAt) { if (Side(p % _m.N, p / _m.N) * Side(x, z) < 0) continue; long dx = p % _m.N - x, dz = p / _m.N - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = p; } }
+            if (best < 0 || bd <= 13 * 13) { if (best < 0 || bd > 16) Near(x, z, best); return; }
+            int bx = best % _m.N, bz = best / _m.N; var len = Math.Sqrt(bd); var done = false;
+            for (var step = 12; step >= 6 && !done; step -= 3) done = Near(bx + (int)Math.Round((x - bx) * step / len), bz + (int)Math.Round((z - bz) * step / len), best);
+            if (!done) { Log.Add($"no room for posts to {x},{z}"); return; }
         }
-        bool Post2(int px, int pz)
+        bool Near(int px, int pz, int last)
         {
-            for (var r = 0; r < 5; r++) for (var j = -r; j <= r; j++) for (var i = -r; i <= r; i++)
-                if (Math.Max(Math.Abs(i), Math.Abs(j)) == r && _m.In(px + i, pz + j) && Open("post", px + i, pz + j) && !_taken.Contains(_m.At(px + i, pz + j))) { var n = _postAt.Count; Post(px + i, pz + j, group, why); return _postAt.Count > n; }
+            for (var r = 0; r < 6; r++) for (var j = -r; j <= r; j++) for (var i = -r; i <= r; i++)
+            {
+                int qx = px + i, qz = pz + j; if (Math.Max(Math.Abs(i), Math.Abs(j)) != r || !_m.In(qx, qz) || !Open("post", qx, qz) || _kept[_m.At(qx, qz)]) continue;
+                if (last >= 0) { int dx = last % _m.N - qx, dz = last / _m.N - qz; if (dx * dx + dz * dz > 13 * 13) continue; int ox = last % _m.N - x, oz = last / _m.N - z; if ((qx - x) * (qx - x) + (qz - z) * (qz - z) >= ox * ox + oz * oz) continue; }
+                Post(qx, qz, group, why); return true;
+            }
             return false;
         }
     }
@@ -151,7 +163,7 @@ public sealed class Blueprint
     /// <summary>Plans the next places of a column until it has n.</summary>
     public void Extend(string name, int n)
     {
-        var c = Col(name); n = Math.Min(n, c.Slots.Length); if (n <= c.Built) return; var g = _group++; int o = c.North ? 3 : 1, inward = c.North ? 1 : 3; Log.Add($"plan {c.Name} to {n}");
+        var c = Col(name); n = Math.Min(n, c.Slots.Length); if (n <= c.Built) return; var g = _group++; int o = c.North ? 3 : 1, inward = c.North ? 1 : 3; Log.Add($"plan {c.Name} to {n}; belts so far {Order.Sum(i => _w.Of(i).Cost.Where(q => q.Item == _c.Item("Belt")).Sum(q => q.Count))}");
         if (!c.Started)
         {
             c.Started = true; c.Group = g; c.WestTo = 1; c.EastTo = 1; c.PipeTo = 0; if (c.W1 >= 0) Branch(c, c.W1, c.X + 1, g); if (c.W2 >= 0) Branch(c, c.W2, c.X, g);
@@ -240,11 +252,12 @@ public sealed class Blueprint
         for (var i = 0; i < 40; i++)
         {
             var x = m.Right - w + 1 - (i / 2) * w - i / 4; if (x < m.P.X - m.P.Radius) break; var north = i % 2 == 0; var z = north ? m.LineZ - w : m.LineZ + 1; if (!_m.Clear(x, z, w, w)) continue;
-            if (!farm && _w.OreUnder(m.B, x, z, m.Item) < 400) continue; n++;
-            if (!m.Started) { if (!Lead(m, g)) return false; m.Started = true; m.Group = g; }
+            if (!farm && _w.OreUnder(m.B, x, z, m.Item) < 4600) continue; n++;
+            if (!m.Started) { for (var q = m.P.X - m.P.Radius; q <= m.Right; q++) for (var k = m.LineZ - w; k <= m.LineZ + w; k++) _m.Keep[_m.At(q, k)] = true; if (!Lead(m, g)) return false; m.Started = true; m.Group = g; }
+            Put(kind, x, z, north ? 1 : 3, m.Item, farm ? $"grows {what.ToLowerInvariant()}" : $"digs {what.ToLowerInvariant()} for the road", g, m.Things); m.Built++;
             for (var q = m.FirstLeft - 1; q >= x + w / 2 - 1; q--) { if (_m.Top[_m.At(q, m.LineZ)] == 0 && !_m.Water[_m.At(q, m.LineZ)]) Put("belt", q, m.LineZ, 0, -1, $"carries {what} out of the {(farm ? "field" : "pit")}", g, m.Things); m.FirstLeft = Math.Min(m.FirstLeft, q); }
             if (m.B.Kw > 0) Wire(x - 1, z + (north ? w - 1 : 0), g, $"carries power to the {kind}s");
-            Put(kind, x, z, north ? 1 : 3, m.Item, farm ? $"grows {what.ToLowerInvariant()}" : $"digs {what.ToLowerInvariant()} for the road", g, m.Things); m.Built++; return true;
+            return true;
         }
         return false;
     }
@@ -268,7 +281,7 @@ public sealed class Blueprint
     {
         // A state is a tile and the way the belt points on it. Bridges are found as jumps: up on this tile, down on a later one, same way.
         var n = _m.N; _stamp++; _open.Clear(); int S(int x, int z, int d) => (z * n + x) * 4 + d;
-        bool Ok(int x, int z) => _m.In(x, z) && _m.Top[_m.At(x, z)] == 0 && !_m.Water[_m.At(x, z)] && (!_m.Keep[_m.At(x, z)] || x == ex && z == ez) && !(x == X0 - 1 && z != ez);
+        bool Ok(int x, int z) => _m.In(x, z) && _m.Top[_m.At(x, z)] == 0 && !_m.Water[_m.At(x, z)] && (!_m.Keep[_m.At(x, z)] || x == ex && z == ez) && !(x >= X0 - 6 && x < X0 && z != ez && Head(z, x));
         for (var d = 0; d < 4; d++) if (d != ((sd + 2) & 3) && Ok(sx, sz)) { var s = S(sx, sz, d); _g[s] = d == sd ? 0 : 30; _from[s] = -1; _seen[s] = _stamp; _open.Enqueue(s, _g[s]); }
         var goal = S(ex, ez, ed); var found = false; var guard = 0;
         while (_open.TryDequeue(out var s, out _) && guard++ < 2000000)
@@ -281,6 +294,8 @@ public sealed class Blueprint
         if (!found) return null; var back = new List<(int, int, int, bool)>(); for (var s = goal; s >= 0; s = _from[s]) { int t = s >> 2, p = _from[s]; back.Add((t % n, t / n, s & 3, false)); }
         back.Reverse(); for (var i = 0; i + 1 < back.Count; i++) if (Math.Abs(back[i].Item1 - back[i + 1].Item1) + Math.Abs(back[i].Item2 - back[i + 1].Item2) > 1) back[i] = (back[i].Item1, back[i].Item2, back[i].Item3, true);
         return back;
+        // the last few tiles before the road are kept for the line that belongs there
+        bool Head(int z, int x) { for (var b = 0; b < _lanes.Length; b++) { if (_c.Raws.ContainsKey(_lanes[b].L) && z == Row(b) - 1 || _c.Raws.ContainsKey(_lanes[b].R) && z == Row(b) + 1) return true; if (x == X0 - 1 && z == Row(b) && _beltFrom[b] < X0) return true; } return false; }
         void Try(int to, int cost, int from)
         {
             if (_seen[to] == _stamp && _g[to] <= cost) return; _seen[to] = _stamp; _g[to] = cost; _from[to] = from; int t = to >> 2; _open.Enqueue(to, cost + 10 * (Math.Abs(t % n - ex) + Math.Abs(t / n - ez)));

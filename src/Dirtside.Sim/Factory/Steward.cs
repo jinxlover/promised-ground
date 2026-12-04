@@ -56,6 +56,12 @@ public sealed class Steward
                 case Does.Aid: s.Want[I("Dressing")] = 24; break;
             }
     }
+    /// <summary>What the builders wait for: parts wanted on sites and not to be had anywhere.</summary>
+    public string Waiting()
+    {
+        var lack = new SortedDictionary<int, int>(); for (var k = _p.FirstOpen; k < Math.Min(Plans.Order.Count, _p.FirstOpen + People.Window); k++) { var id = Plans.Order[k]; ref var t = ref _w.Things[id]; if (t.Live || t.Gone) continue; var c = _w.Of(id).Cost; for (var j = 0; j < c.Length; j++) lack[c[j].Item] = lack.GetValueOrDefault(c[j].Item) + c[j].Count - t.Got[j]; }
+        return string.Join(", ", lack.Where(l => l.Value > 0).Select(l => { var have = 0; foreach (var s in _w.Stores) if (s.Want[l.Key] == 0) have += s.Has[l.Key]; return (l.Key, l.Value, have); }).Where(l => l.have < l.Value).Select(l => $"{_c.Items[l.Key]} {l.have}/{l.Value}"));
+    }
     private int I(string n) => _c.Item(n);
     private bool Known(string study) => _known.Contains(study);
 
@@ -75,8 +81,8 @@ public sealed class Steward
             s.Done = true; Say($"{s.What} {s.Name} {s.N}"); if (++ahead >= 1) return;
         }
     }
-    private bool Early => _steps.Any(s => !s.Done && s.Needs == "");
 
+    private readonly HashSet<int> _replaced = [];
     /// <summary>Whatever has worked without a pause since the last look is too small; whoever feeds it is asked first.</summary>
     private void Widen()
     {
@@ -92,21 +98,29 @@ public sealed class Steward
         {
             ref var e = ref _w.Extractors[i]; var total = e.Worked + e.Blocked + e.Dark; var dt = total - _wasDigTime[i]; var dw = e.Worked - _wasDug[i]; _wasDigTime[i] = total; _wasDug[i] = e.Worked; if (dt < 2000) continue; var k = dig.GetValueOrDefault(e.Item); dig[e.Item] = (k.Busy + (double)dw / dt, k.N + 1);
         }
-        if (Backlog > 60) return;
-        if (_w.PowerAsked > _w.PowerSupply * 0.85f && Grow("power house", "power is short")) return;
-        if (Early) return; var hands = _p.Living * 1.4; if (_w.Machines.Length + _w.Extractors.Length > hands) return;
+        // Fire and power come before everything else that waits.
+        if (_w.PowerAsked > _w.PowerSupply * 0.85f && Urgent(() => Grow("power house", "power is short"))) return;
+        for (var i = 0; i < _w.Extractors.Length; i++) { ref var e = ref _w.Extractors[i]; if (!e.Spent || !_replaced.Add(i)) continue; var item = e.Item; if (Urgent(() => Plans.AddMine(item))) { Say($"a new one for {_c.Items[item]}: the old spot is dug out"); return; } }
+        var cold = 0; foreach (ref var m in _w.Machines) if (m.State == Doing.NoFuel) cold++; var coal = dig.GetValueOrDefault(I("Coal"));
+        if ((cold > 0 || Started("power house") && _w.Engines.Length > 0 && Cold()) && coal.N > 0 && coal.N >= Plans.MineCount(I("Coal")) && coal.Busy / coal.N > 0.8 && Urgent(() => Plans.AddMine(I("Coal")))) { Say("another for Coal: fires are going out"); return; }
+        if (Backlog > 170) return; var hands = _p.Living * 1.4; if (_w.Machines.Length + _w.Extractors.Length > hands) return;
         foreach (var (item, (b, n)) in dig.OrderByDescending(x => x.Value.Busy / x.Value.N))
         {
             if (b / n < 0.93 || !_plan.GetProperty("mines").TryGetProperty(_c.Items[item], out var most) || Plans.MineCount(item) >= most.GetInt32() || n < Plans.MineCount(item)) continue; if (!Hungry(item, busy)) continue;
-            if (Plans.AddMine(item)) { Say($"another for {_c.Items[item]}: never idle, and somebody waits for it"); return; }
+            if (Urgent(() => Plans.AddMine(item))) { Say($"another for {_c.Items[item]}: never idle, and somebody waits for it"); return; }
         }
         foreach (var name in Plans.ColumnNames)
         {
-            if (!Plans.Started(name)) continue; var slots = Plans.SlotNames(name); var built = Plans.SlotsBuilt(name); if (built >= slots.Length) { if (name == "smelter" && Busy("Iron~") && Grow("second smelter", "the first is full")) return; continue; }
-            var next = slots[built].TrimEnd('!'); if (next == "engine" || next.StartsWith("shed", StringComparison.Ordinal) || !_c.HasRecipe(next)) continue; var r = _c.Recipe(next); if (_w.Allowed[r.Index] && Busy(next) && Grow(name, $"{next} is never idle")) return;
+            if (!Plans.Started(name)) continue; var slots = Plans.SlotNames(name); var built = Plans.SlotsBuilt(name); if (built >= slots.Length) { if (name == "smelter" && Busy("Iron~") && Urgent(() => Grow("second smelter", "the first is full"))) return; continue; }
+            for (var k = built; k < Math.Min(slots.Length, built + 2); k++)   // two machines that hand to each other come together
+            {
+                var next = slots[k].TrimEnd('!'); if (!_c.HasRecipe(next) || !_w.Allowed[_c.Recipe(next).Index] || !Busy(next)) continue; var to = k + 1; if (Urgent(() => Grow(name, $"{next} is never idle", to))) return;
+            }
         }
+        bool Started(string c) => Plans.Started(c); bool Cold() { foreach (ref var e in _w.Engines) if (e.Fuel == 0) return true; return false; }
+        bool Urgent(Func<bool> plan) { Plans.UrgentAt = _p.FirstOpen; var ok = plan(); Plans.UrgentAt = -1; return ok; }
         bool Busy(string recipe) => busy.TryGetValue(_c.Recipe(recipe).Index, out var k) && k.Busy / k.N > 0.9;
-        bool Grow(string column, string why) { var n = Plans.SlotsBuilt(column); if (n >= Plans.Slots(column)) return false; foreach (var id in Plans.ThingsOf(column)) if (!_w.Things[id].Live && !_w.Things[id].Gone) return false; Plans.Extend(column, n + 1); Say($"{column} to {n + 1}: {why}"); return true; }
+        bool Grow(string column, string why, int to = 0) { var n = Plans.SlotsBuilt(column); if (n >= Plans.Slots(column)) return false; foreach (var id in Plans.ThingsOf(column)) if (!_w.Things[id].Live && !_w.Things[id].Gone) return false; to = Math.Max(to, n + 1); Plans.Extend(column, to); Say($"{column} to {to}: {why}"); return true; }
     }
     private bool Hungry(int item, Dictionary<int, (double Busy, double Hungry, int N)> busy) { if (item == I("Coal")) return true; foreach (var (r, k) in busy) if (k.Hungry > 0 && _c.Recipes[r].In.Any(i => i.Item == item)) return true; return false; }
 

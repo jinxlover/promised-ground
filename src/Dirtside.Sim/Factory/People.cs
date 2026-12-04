@@ -271,20 +271,23 @@ public sealed class People
         }
         return false;
     }
+    /// <summary>The nearest site for what is in the hands, of the oldest plan that wants it: half-finished lines are no use to anybody.</summary>
     private bool NextSite(Person p, ref BodyView b)
     {
-        var order = Plans!.Order; var best = -1; var bd = double.MaxValue;
+        var order = Plans!.Order; int best = -1, group = -1; var bd = double.MaxValue;
         for (int k = FirstOpen, end = Math.Min(order.Count, FirstOpen + Window); k < end; k++)
         {
-            var id = order[k]; ref var t = ref _w.Things[id]; if (t.Live || t.Gone) continue; var c = _w.Of(id).Cost; for (var j = 0; j < c.Length; j++) if (c[j].Item == p.Item && t.Got[j] < c[j].Count) { var d = Far(b, id) + (k - FirstOpen) * 0.4; if (d < bd) { bd = d; best = id; } }
+            var id = order[k]; ref var t = ref _w.Things[id]; if (t.Live || t.Gone || group >= 0 && t.Group != group) continue; var c = _w.Of(id).Cost;
+            for (var j = 0; j < c.Length; j++) if (c[j].Item == p.Item && t.Got[j] < c[j].Count) { group = t.Group; var d = Far(b, id); if (d < bd) { bd = d; best = id; } }
         }
         if (best < 0) return false; p.Site = best; return Far(b, best) < 7 || Go(p, b, best);
     }
     private void Unload(Person p, ref BodyView b)
     {
-        var order = Plans!.Order; for (int k = FirstOpen, end = Math.Min(order.Count, FirstOpen + Window); k < end && p.Amount > 0; k++)
+        var order = Plans!.Order; var group = _w.Things[p.Site].Group;
+        for (int k = FirstOpen, end = Math.Min(order.Count, FirstOpen + Window); k < end && p.Amount > 0; k++)
         {
-            var id = order[k]; if (_w.Things[id].Live || _w.Things[id].Gone || Far(b, id) > 9 && id != p.Site) continue; var n = _w.Deliver(id, p.Item, p.Amount); p.Amount -= n; _comingToSites[p.Item] -= n;
+            var id = order[k]; if (_w.Things[id].Live || _w.Things[id].Gone || _w.Things[id].Group != group || Far(b, id) > 9 && id != p.Site) continue; var n = _w.Deliver(id, p.Item, p.Amount); p.Amount -= n; _comingToSites[p.Item] -= n;
         }
         b.Load = p.Amount > 0 ? new Cargo((ushort)p.Item, (ushort)p.Amount) : default; Do(ref b, Act.Lift); p.Timer = 1;
     }

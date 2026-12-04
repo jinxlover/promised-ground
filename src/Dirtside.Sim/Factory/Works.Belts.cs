@@ -267,6 +267,7 @@ public sealed partial class Works
 
     private void CountBelts(long[] held)
     {
+        foreach (var i in _looseItems) held[i.Item]++;   // between being loosened and laid again
         for (var r = 0; r < _runCount; r++)
         {
             if (_runs[r].Free) continue;
