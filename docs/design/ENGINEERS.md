@@ -71,7 +71,7 @@ In the army's style (`art/concept/73_infantry.jpg`). Player paint applies.
 
 ## 7. What this does to the elite troops
 - **The Fettlers are dropped as elite troops.** Laying track is now ordinary Engineers' work. The armoured gun truck they push (`E:\Dirtside-data\refs\75_fettlers.png`) is kept as an idea for a vehicle.
-- **The Beaters wait for the user.**
+- **The Beaters are out too** (the user). There are no elite troops. Regular squads, flame troopers and guns clear burrows.
 
 ## 8. The computer player
 Uses the same two. It sends Engineers with an escort, keeps one team at home, and its squads dig in by the list in section 2 whenever they are told to hold. A squad with no kit left asks for more.
