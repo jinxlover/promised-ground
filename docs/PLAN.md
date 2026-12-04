@@ -3,6 +3,7 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
+0. **The wide battle view is approved** (`art/concept/60_approved_wide.jpg`): "amazing... very close to what I saw in my head". Protect it; see `ART.md`.
 1. **Art: Defilade and Warhammer combined. Bugs: Tyranid and Helldivers' bugs combined,** heavily.
 2. **Tests:** none designed over 15 minutes; a hard cutoff; only for major changes, large batches, or changes likely to break everything.
 3. **The film shows late game,** proving everything works.
