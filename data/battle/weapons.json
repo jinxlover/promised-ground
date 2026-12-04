@@ -1,0 +1,11 @@
+{
+  "_": "Armour and penetration run from 0 to 10 (DESIGN.md 7). calibre mm; damage a hit; good/most metres; spread thousandths of a radian (one sigma) for a seasoned man, calm and still; shots a second inside a burst; pause seconds between bursts",
+  "rifle":    { "calibre": 7.6,  "damage": 27, "pen": 3.3, "good": 60,  "most": 150, "spread": 8.5, "shots": 2.0,  "burst": 1,  "pause": 0.5, "magazine": 30,  "magazines": 4, "reload": 2.6 },
+  "gun":      { "calibre": 12.7, "damage": 31, "pen": 4.4, "good": 90, "most": 200, "spread": 10.5, "shots": 10.0, "burst": 8,  "pause": 2.0,  "magazine": 200, "magazines": 3, "reload": 5.5 },
+  "launcher": { "calibre": 93,   "damage": 520, "pen": 7.5, "good": 60, "most": 120, "spread": 7.0, "shots": 0.16, "burst": 1,  "pause": 0.5,  "magazine": 1,   "magazines": 4, "reload": 5.5, "kg": 0.9 },
+  "grenade":  { "calibre": 64, "kg": 0.35, "reach": 32, "fly": 1.3, "fuse": 1.1, "each": 2, "pen": 3.0, "damage": 190 },
+  "howitzer": { "calibre": 155, "kg": 6.8, "fly": 6.0, "reload": 9.0, "rounds": 22, "error": 24, "settled": 5.5, "pen": 5.0, "damage": 700, "least": 120, "clear": 48 },
+  "mortar":   { "calibre": 81, "kg": 1.1, "fly": 9.0, "reload": 5.5, "rounds": 40, "error": 15, "settled": 5.0, "pen": 3.5, "damage": 320, "least": 45, "clear": 30 },
+  "spray":    { "reach": 46, "least": 12, "fly": 1.4, "pause": 5.0, "splash": 2.6, "damage": 24, "press": 0.9, "spread": 2.6 },
+  "bayonet":  { "damage": 46, "pause": 1.1, "reach": 1.1 }
+}
