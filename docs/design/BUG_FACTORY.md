@@ -70,7 +70,7 @@ One scraper lifts 400 barrow earth a day, which is 300 shell and 300 salt. With 
 | **Nursery** | Two parents and a ball of food for each brood. Raises new bugs | Steady warmth, quiet |
 | **Moulting hall** | Turns somebody into another kind, using shell, salt and sap. Keeps who they are | Damp, dark, undisturbed |
 | **Store** | Shell and salt, sorted and stacked | Dry |
-| **Great Comb** (great psy tower) | The stable link at the heart of every home. Work, warnings, meetings and decisions all pass through its circle, mind to mind ✔. Cost in 3.4 | Hard high ground, copper, sap |
+| **Great Comb** (the Hive) | **Their headquarters** ✔, one on the planet, at the great court. Losing it is defeat ([DEMO.md](../DEMO.md)). Other nests have an ordinary Comb. Work, warnings, meetings and decisions all pass through its circle, mind to mind ✔. Cost in 3.4 | Hard high ground, copper, sap |
 | **Comb** (psy tower) | The same, smaller, for works, gardens and roads further out | The same |
 | **Listening floor** | Feels digging and trains far off | Deep, silent |
 | **Name wall** | One mark for each of the returned. Steadies everyone near it | Nothing. They build it first |
@@ -129,7 +129,7 @@ The attack on the tenth night ([FIRST_TEN_DAYS.md](FIRST_TEN_DAYS.md)) costs the
 | | Shell | **Copper** | Salt | Sap | Days, six Masons (Cement bugs) | Circle |
 |---|---|---|---|---|---|---|
 | **Comb** (psy tower) | 120 | **60** | 20 | 60 | 2 | 250 m |
-| **Great Comb,** one at home from the start | 800 | **400** | 120 | 300 | 12 | 600 m |
+| **Great Comb,** the headquarters, there from the start and never built again | 800 | **400** | 120 | 300 | 12 | 2 km |
 
 - **Why copper:** it is what carries the link. So a copper seam is worth a war to them, and a household without one plans its towers one at a time.
 - **It is useful before it is finished.** After a quarter of a day it carries a circle of 80 m, like a Beadle. That is what a household grows as soon as it holds new ground.

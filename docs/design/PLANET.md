@@ -21,7 +21,7 @@ Everything else is a proposal, and numbers are first guesses. Where another file
 | Across | 32 km |
 | Districts | 64, each 4 km square |
 | Kinds of landscape | 10, **looks only** |
-| From First Field (where you land) to the Sextons' great court | **15 to 22 km** |
+| From First Field (where you land) to the Sextons' great court, where the Hive stands | **15 to 22 km** |
 | Patches to find | About 90, few and rich |
 
 Settings: *Small* (16 km, for shorter matches), *Standard* (32 km), *Vast* (48 km). Distances between the two sides scale with it.

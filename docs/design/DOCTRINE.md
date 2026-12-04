@@ -102,7 +102,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 
 | Circle | What it is | Radius, first guess |
 |---|---|---|
-| **The Comb** (psy tower) ✔ a building | **The stable link.** A tall grown tower ribbed with copper. Built by Masons, fed by Porters, hard to break. The player places it, and its circle shows on the ground. Every home starts with a great one | 250 m. The great one at home 600 m |
+| **The Comb** (psy tower) ✔ a building | **The stable link.** A tall grown tower ribbed with copper. Built by Masons, fed by Porters, hard to break. The player places it, and its circle shows on the ground. Every nest has one | 250 m. **The Great Comb is their headquarters** ✔ (our people say *the Hive*): 2 km, very high health, and losing it is defeat ([DEMO.md](../DEMO.md)) |
 | **The Beadle** (Psybug) ✔ walks | **The moving link,** for going beyond the towers | 80 m |
 | **Great kinds** (Bier, Verger) | A small circle for those on and round them | 20 m |
 

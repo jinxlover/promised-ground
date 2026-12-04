@@ -60,7 +60,7 @@ In W2 a battle starts with a given list of lessons. Earning them from bodies car
 
 ## 3. The link: keeping it, cutting it
 ✔ The link is psionic, not scent, touch or drumming. Circles come from the **Comb (psy tower)** and the **Beadle (Psybug)**. Being cut off is rare, difficult and the result of poor planning.
-Circles, first guess: Comb 250 m, great Comb 600 m, Psybug 80 m, **Bier (Truck bug)** and **Verger (Hill bug)** 20 m. Inside any circle, a bug is linked to the whole hive.
+Circles, first guess: Comb 250 m, Great Comb (the Hive, their headquarters) 2 km, Psybug 80 m, **Bier (Truck bug)** and **Verger (Hill bug)** 20 m. Inside any circle, a bug is linked to the whole hive.
 
 ### 3.1 How the computer keeps its bugs linked
 **The spare rule.** For each household, count the links covering its middle. A healthy Comb counts as two, and neighbours' circles count. **Take one away. What is left is its spare.**

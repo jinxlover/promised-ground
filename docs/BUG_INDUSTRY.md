@@ -55,7 +55,7 @@ The circle holds: nothing is made from nothing. What they mine is added once; af
 | **Turning place** | The dead | Material, and what they knew | Quiet. Keepers. Bodies laid in rows, theirs, and ours once there are any |
 | **Name wall** | | | One mark for each who came home |
 | **Comb** (psy tower) ✔ | **60 copper, 120 shell,** 20 salt, 60 sap. Masons build it, Porters feed it | **The stable link,** 250 m round it | A tall grown tower, pale shell ribs with green copper in the seams. No glow, no noise. Everything inside its circle flows in lanes and turns together |
-| **Great Comb** | **400 copper, 800 shell,** 120 salt, 300 sap | The same, 600 m. One at every home from the start | The tallest thing in the town. Roads, works and nursery lie inside its circle |
+| **Great Comb** | **400 copper, 800 shell,** 120 salt, 300 sap | **Their headquarters** ✔ (the Hive): the same, 2 km. One on the planet | The tallest thing in the town. Roads, works and nursery lie inside its circle |
 | **Gate** | | | Iron guards, a Mason's plug ready beside it |
 
 **What each place is called by us:** Seam, *bug pit* · Hearth, *smoke hole* · Cistern, *fuel hole* · Moulting hall, *hatchery* · Nursery, *egg hole* · Gardens, *weeds* · Turning place, *meat pile* · Name wall, *scratches* · Comb, *psy tower*.
