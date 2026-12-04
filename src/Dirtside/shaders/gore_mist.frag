@@ -16,6 +16,6 @@ void main()
     float d = texelFetch(goreDepth, ivec2(gl_FragCoord.xy), 0).r;
     if (d > 0.0) a *= clamp((frame.skyColour.w / d - frame.skyColour.w / gl_FragCoord.z) / (lit.w * 0.5), 0.0, 1.0);
     a *= shape.y * smoothstep(0.0, 0.05, shape.x) * (1.0 - shape.x) * (1.0 - shape.x * 0.5);
-    vec3 c = mix(vec3(0.26, 0.022, 0.060), vec3(0.32, 0.03, 0.02), shape.w) * lit.rgb;
+    vec3 c = mix(vec3(0.135, 0.0085, 0.028), vec3(0.32, 0.03, 0.02), shape.w) * lit.rgb;
     o = vec4(c * a, a);
 }

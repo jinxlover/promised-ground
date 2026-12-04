@@ -56,7 +56,7 @@ public sealed unsafe class Ring<T>(GoreGpu g, int binding, int size) : IDisposab
 public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 {
     public const int MaxDrops = 32768, MaxStrings = 6144, MaxSheets = 1536, MaxPuffs = 1024; public const float Gravity = 9.81f;
-    private const int SheetW = 9, SheetL = 10, StringL = 14;
+    private const int SheetW = 9, SheetL = 10, StringL = 22;
     private readonly GoreGpu _g; private readonly VkPipeline _dropColour, _dropVelocity, _dropShadow, _webColour, _webVelocity, _webShadow, _mist; private Vector3 _eye; private Vector3 _sun; private long _version; private bool _had;
     public readonly Ring<Drop> Drops; public readonly Ring<Web> Strings, Sheets; public readonly Ring<Puff> Puffs;
 

@@ -131,7 +131,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
             v = f.Speed + Vector3.Cross(f.Spin, r); var t = v - n * Vector3.Dot(v, n); var slide = t.Length(); if (slide < 1e-4f) continue; t /= slide;
             var rt = Vector3.Cross(r, t); var jt = -MathF.Min(slide / (1f + Vector3.Dot(rt, Solve(rt))), grip * j + 0.02f); f.Speed += t * jt; f.Spin += Solve(rt * jt);
         }
-        if (contacts > 0) { f.At.Y += MathF.Max(0, deepest - 0.008f) * 0.6f; f.Spin *= 1f - MathF.Min(0.9f, (s.Meat ? 9f : 3.5f) * dt); f.Speed *= 1f - 1.2f * dt; }
+        if (contacts > 0) { f.At.Y += MathF.Max(0, deepest - 0.008f) * 0.6f; f.Spin *= 1f - MathF.Min(0.9f, (s.Meat ? 4.5f : 3f) * dt); f.Speed *= 1f - 1.2f * dt; }
         return hard;
     }
     private Quaternion f_Turn;

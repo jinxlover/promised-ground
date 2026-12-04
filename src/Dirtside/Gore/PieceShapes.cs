@@ -154,9 +154,9 @@ public sealed class PieceShapes
             int nu = new[] { 14, 8, 4 }[d], nv = new[] { 7, 3, 2 }[d]; var arc = 1.28f;
             (Vector3, Vector4) At(float u, float v, float inset)
             {
-                var a = (u * 2 - 1) * arc; var side = MathF.Abs(u * 2 - 1); var peak = (1 - side) * 0.30f + 0.05f * Noise(u * 9, 1, seed); var x = (v - 0.5f) * reach * (1 + peak * v) - 0.10f * reach * side * side * (1 - v);
-                var flare = 1f + 0.10f * v * v - 0.12f * (1 - v); var r = wide * 0.5f * flare - inset; var ridge = 0.035f * wide * MathF.Exp(-side * side * 30f); var lift = v > 0.85f ? 0.012f : 0f;
-                var worn = v > 0.93f || side > 0.94f ? 1f : v > 0.78f ? 0.35f : 0f; var dent = 0.012f * Noise(u * 4 + 3, v * 3 + 5, seed + 1) * wide / 0.6f;
+                var a = (u * 2 - 1) * arc; var side = MathF.Abs(u * 2 - 1); var peak = MathF.Pow(1 - side, 1.6f) * 0.42f + MathF.Pow(side, 5) * 0.36f + 0.06f * Noise(u * 9, 1, seed); var x = (v - 0.5f) * reach + peak * reach * v * v - 0.16f * reach * side * side * (1 - v);
+                var flare = 0.74f + 0.26f * MathF.Sin(MathF.Min(1, v * 1.15f) * MathF.PI / 2) + 0.08f * v * v * v; var r = wide * 0.5f * flare - inset; var ridge = 0.035f * wide * MathF.Exp(-side * side * 30f); var lift = v > 0.85f ? 0.012f : 0f;
+                var worn = v > 0.97f || side > 0.96f ? 1f : v > 0.83f ? 0.62f : v > 0.7f ? 0.1f : 0f; var dent = 0.012f * Noise(u * 4 + 3, v * 3 + 5, seed + 1) * wide / 0.6f;
                 return (new Vector3(x, MathF.Cos(a) * (r + ridge + lift + dent) * (0.55f + bend), MathF.Sin(a) * (r + dent)), new Vector4(1, worn, 0.15f * (1 - v), 0));
             }
             Grid(nu, nv, (u, v) => At(u, v, 0));

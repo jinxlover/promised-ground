@@ -58,17 +58,26 @@ void main()
     float hz = stand(layerAt(i, map + vec2(0.0, e)).a) - stand(layerAt(i, map - vec2(0.0, e)).a);
     vec2 slope = vec2(hx, hz) / (2.0 * e) * 0.022; slope *= min(1.0, 0.9 / max(length(slope), 1e-4));
     // Earth, clods and lumps show through thin fluid; deep fluid is level with slow ripples.
-    float bump = mix(0.55, 0.10, smoothstep(0.3, 0.95, height));
+    float wetness = 1.0 - dry, level = smoothstep(0.25, 0.9, height), bump = mix(0.16, 0.03, level) + 0.22 * dry;
     vec2 rough2 = vec2(gfbm((map + vec2(0.012, 0.0)) * 13.0, 3u) - grain, gfbm((map + vec2(0.0, 0.012)) * 13.0, 3u) - grain) / 0.012 * 0.045 * bump;
     if (pixel < 0.03) rough2 += (vec2(gnoise(map * 60.0 + vec2(0.4, 0.0), 9u), gnoise(map * 60.0 + vec2(0.0, 0.4), 9u)) - fineNoise) * bump * 0.5;
-    vec3 n = normalize(geo - vec3(slope.x + rough2.x, 0.0, slope.y + rough2.y));
-
+    // Slow swells in standing fluid: they break the sun's reflection into long bright shapes.
+    vec4 swell = gnoise3(vec3(map * 2.1, 0.5)), swell2 = gnoise3(vec3(map * 6.3, 3.5));
+    rough2 += (swell.yz * 0.13 + swell2.yz * 0.075) * (0.35 + 0.65 * level) * mix(1.0, 0.5, dry);
+    // Clots and threads standing in it.
+    float clot = 0.0;
+    if (pixel < 0.06)
+    {
+        vec4 k = gnoise3(vec3(map * 17.0, 8.5)), m = gnoise3(vec3(map * 44.0, 4.5)); clot = smoothstep(0.60, 0.74, k.x) * level;
+        rough2 -= (k.yz * 0.42 * smoothstep(0.52, 0.62, k.x) + m.yz * 0.10 * clot) * level * (1.0 - smoothstep(0.03, 0.06, pixel));
+    }
     float thick = smoothstep(0.15, 0.85, height);
+    vec3 n = normalize(geo - vec3(slope.x + rough2.x, 0.0, slope.y + rough2.y));
     // Dried skin splits where it lay deep.
     float crack = 0.0;
     if (dry > 0.3 && pixel < 0.02) { float c = abs(gnoise(map * 8.0, 21u) - 0.5); crack = (1.0 - smoothstep(0.0, 0.035, c)) * smoothstep(0.35, 0.9, dry) * thick; }
-    vec3 albedo, through; fluidColour(thick, dry, human, albedo, through);
-    float rough = mix(mix(0.13, 0.24, skin), 0.55, dry); rough = mix(max(rough, 0.30), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
+    vec3 albedo, through; fluidColour(thick, dry, human, albedo, through); albedo *= mix(0.62, 0.8, thick);
+    float rough = mix(mix(0.17, 0.25, skin), 0.55, dry); rough = mix(max(rough, 0.42), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
     float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r * (1.0 - 0.6 * crack);
     vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.15, rough, ao, lightingNoise(gl_FragCoord.xy));
     float alpha = low * max(cover * mix(0.80, 0.985, thick), soak);

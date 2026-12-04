@@ -23,6 +23,22 @@ float satellites(vec2 p, float cell, uint s, float reach, float chance, vec2 dir
     return best;
 }
 
+// Jets thrown out from the middle: each its own length, some broken into beads.
+float jets(vec2 e, float rr, float t, float count, uint s, float longest, float wide)
+{
+    float g = t / 6.2831853 * count, best = 0.0;
+    for (int k = -1; k <= 1; k++)
+    {
+        float c = floor(g) + float(k); uvec3 id = uvec3(uint(mod(c + count, count)), s, 5u); vec2 j = ghash2(id); float l = mix(0.12, longest, j.x * j.x * j.x);
+        if (ghash1(id + uvec3(0, 0, 3)) < 0.25) continue;
+        float off = (g - (c + 0.25 + 0.5 * j.y)) / count * 6.2831853 * rr, x = rr / l;
+        off += (gnoise(vec2(rr * 7.0 + 9.0, c + 50.0), s) - 0.5) * 0.06 * x;
+        float w = wide * (0.5 + j.y) * (1.0 - 0.75 * x) * (0.55 + 0.9 * gnoise(vec2(rr * 14.0 + 3.0, c + 80.0), s + 2u)) + 0.018 * exp(-pow((x - 0.95) * 14.0, 2.0));
+        best = max(best, (1.0 - smoothstep(w * 0.6, w + 0.006, abs(off))) * (1.0 - smoothstep(0.97, 1.02, x)) * smoothstep(0.26, 0.36, gnoise(vec2(rr * 11.0 + 3.0, c + 20.0), s + 4u) + 0.35 * (1.0 - x)));
+    }
+    return best;
+}
+
 void main()
 {
     uint kind = code & 7u, seed = code >> 8; float amount = 0.0, r = length(q);
@@ -36,10 +52,11 @@ void main()
         // A splash: a ragged body, tongues thrown outwards, drops beyond. Kind 4 (a body burst) is mostly tongues.
         float burst = kind == 4u ? 1.0 : 0.0; vec2 e = vec2(q.x / a.y, q.y); float rr = length(e), t = atan(e.y, e.x);
         vec2 ring = vec2(cos(t), sin(t));
-        float lobes = gnoise(ring * 1.7 + 40.0, seed), tongues = gnoise(ring * mix(4.5, 7.5, burst) + 80.0, seed + 3u), fine = gnoise(ring * 15.0 + 160.0, seed + 5u);
-        float edge = mix(0.30, 0.20, burst) + 0.24 * lobes + mix(0.34, 0.75, burst) * pow(tongues, 2.6) + 0.10 * fine * tongues;
-        float along = rr / max(edge, 0.05);
-        amount = (1.0 - smoothstep(0.82, 1.0, along + 0.10 * (gnoise(q * 7.0 + 60.0, seed) - 0.5))) * mix(0.55, 1.0, 1.0 - smoothstep(0.1, 0.9, along));
+        vec2 warp = vec2(gnoise(e * 3.1 + 33.0, seed + 1u), gnoise(e * 3.1 + 73.0, seed + 2u)) - 0.5;
+        float body = length(e + warp * 0.42) + (gnoise(e * 9.0 + 60.0, seed) - 0.5) * 0.16, size = mix(0.46, 0.36, burst);
+        amount = (1.0 - smoothstep(size - 0.05, size, body)) * mix(1.0, 0.6, smoothstep(0.1, size, body) * gnoise(e * 6.0 + 20.0, seed + 8u));
+        amount = max(amount, jets(e, rr, t, mix(11.0, 19.0, burst), seed + 21u, mix(0.75, 0.97, burst), 0.055));
+        amount = max(amount, jets(e, rr, t, mix(23.0, 47.0, burst), seed + 25u, mix(0.8, 0.97, burst), 0.022) * 0.85);
         amount = max(amount, satellites(e, 0.13, seed + 11u, 0.98, 0.62, vec2(1, 0)) * 0.8);
         amount = max(amount, satellites(e, 0.052, seed + 17u, 0.98, 0.5, vec2(1, 0)) * 0.6);
     }

@@ -173,7 +173,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         for (var n = Count(26 * torn * v.Worth, 3); n > 0; n--)
         {
             var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * 0.75f) * _roll.Range(2.4f, 8f) * power;
-            String(middle + o * 0.03f, o * 0.22f + push * 0.4f, o + push, _roll.Range(0.010f, 0.032f) * r, v.Time, _roll.Range(0.5f, 1.15f), false);
+            var still = _roll.Range(0.15f, 0.75f); String(middle + _roll.Ball() * 0.28f * s, o * still + push * 0.4f, o * (1 - still) + push * 0.6f, _roll.Range(0.010f, 0.030f) * r * (0.7f + still), v.Time, _roll.Range(0.5f, 1.15f), false);
         }
         Spray(middle, Vector3.UnitY * 0.9f + push * 0.12f, 1f, Count(120 * torn * v.Worth, 8), 1.8f * power, 10f * power, 0.006f * r, 0.040f * r, v.Time, false);
         for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.62f, v.Time, _roll.Range(0.8f, 1.25f), false);
@@ -245,7 +245,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var shape = -1; if (_pieces.For(v.Info.Name, v.Info.Parts) is { Chunks.Length: > 0 } real) { shape = real.Chunks[(n + _roll.Below(2)) % real.Chunks.Length]; size = 1; }
         if (shape < 0) shape = _pieces.Shapes.Find(name);
         var heavy = MathF.Pow(v.Size, 0.25f);
-        _pieces.Throw(shape, at, Quaternion.Normalize(new Quaternion(_roll.Ball(), _roll.Bell())), speed / heavy, _roll.Ball() * _roll.Range(4f, 15f) / heavy, size, v.Shell, wet, bleed, v.Human, v.Time);
+        var whole = name == "carcass"; _pieces.Throw(shape, at, whole ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, v.Yaw - MathF.PI / 2 + _roll.Bell()) : Quaternion.Normalize(new Quaternion(_roll.Ball(), _roll.Bell())), speed / heavy, _roll.Ball() * (whole ? 3f : _roll.Range(4f, 15f)) / heavy, size, v.Shell, wet, bleed, v.Human, v.Time);
         if (bleed > 0.5f && v.Worth > 0.2f) String(at, speed * 0.1f, speed * 0.9f / heavy, 0.026f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.4f, 0.8f), v.Human, 0.15f);
     }
 
@@ -275,7 +275,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void String(Vector3 at, Vector3 slow, Vector3 reach, float width, float time, float life, bool human, float drag = 0.35f)
     {
-        _fluid.Strings.Add(new Web { From = at, Birth = time, Speed = slow, Life = life, Reach = reach, Drag = drag, Width = width, Chance = _roll.Unit(), Human = human ? 1 : 0, Tear = 1 }, time + life);
+        var across = Vector3.Normalize(Vector3.Cross(reach, _roll.Ball()) + new Vector3(1e-4f, 0, 0)); _fluid.Strings.Add(new Web { From = at, Birth = time, Speed = slow, Life = life, Reach = reach, Drag = drag, Side = across * reach.Length() * (drag < 0.2f ? 0.12f : _roll.Range(0.15f, 0.5f)), Width = width, Chance = _roll.Unit(), Human = human ? 1 : 0, Tear = 1 }, time + life);
         // It comes down as a line of drops.
         for (var k = 0; k < 3; k++)
         {
@@ -288,10 +288,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
     {
         var rise = _roll.Range(0.30f, 1.15f); var o = new Vector3(MathF.Cos(around) * MathF.Cos(rise), MathF.Sin(rise), MathF.Sin(around) * MathF.Cos(rise));
         var side = Vector3.Normalize(Vector3.Cross(o, Vector3.UnitY) + _roll.Ball() * 0.35f); var fast = _roll.Range(3.2f, 6.2f) * power; var life = _roll.Range(0.55f, 1.0f);
-        _fluid.Sheets.Add(new Web { From = at + o * 0.10f * r, Birth = time, Speed = o * fast * 0.28f + push * 0.4f, Life = life, Reach = o * fast + push * 0.6f, Drag = 0.5f, Side = side * _roll.Range(0.55f, 1.35f) * power, Width = 1, Chance = _roll.Unit(), Tear = _roll.Range(0.85f, 1.15f) }, time + life);
+        _fluid.Sheets.Add(new Web { From = at + o * 0.16f * r + _roll.Ball() * 0.12f * r, Birth = time, Speed = o * fast * _roll.Range(0.2f, 0.5f) + push * 0.4f, Life = life, Reach = o * fast * 0.75f + push * 0.6f, Drag = 0.5f, Side = side * _roll.Range(0.30f, 0.62f) * fast, Width = 1, Chance = _roll.Unit(), Tear = _roll.Range(0.85f, 1.15f) }, time + life);
         for (var k = 0; k < 4; k++)
         {
-            var v = o * fast * (0.45f + 0.28f * k) + side * _roll.Bell() * 1.2f + push; var t = GoreFluid.Landing(_ground, at, v, 0.5f); if (t < 2.5f) Splash(at, v, 0.5f, 0.045f * r, time, t, false);
+            var v = o * fast * (0.45f + 0.28f * k) + side * _roll.Bell() * 1.2f + push; var t = GoreFluid.Landing(_ground, at, v, 0.5f); if (t < 2.5f) for (var j = 0; j < 3; j++) Splash(at, v + _roll.Ball() * 0.7f, 0.5f, _roll.Range(0.010f, 0.034f) * r, time, t, false);
         }
     }
 

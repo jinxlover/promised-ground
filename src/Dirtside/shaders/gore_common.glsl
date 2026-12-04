@@ -74,10 +74,10 @@ vec2 screenOffset(vec4 now, vec4 before) { return (before.xy / before.w - now.xy
 // thick 0 a film light passes, 1 nearly black; age01 0 wet .. 1 dry tar.
 void fluidColour(float thick, float dry, float human, out vec3 albedo, out vec3 through)
 {
-    vec3 thin = mix(vec3(0.235, 0.009, 0.052), vec3(0.30, 0.012, 0.008), human);
-    vec3 deep = mix(vec3(0.040, 0.0022, 0.0165), vec3(0.060, 0.0022, 0.0018), human);
+    vec3 thin = mix(vec3(0.120, 0.0045, 0.026), vec3(0.17, 0.007, 0.005), human);
+    vec3 deep = mix(vec3(0.020, 0.0012, 0.0095), vec3(0.036, 0.0014, 0.0011), human);
     albedo = mix(thin, deep, clamp(thick, 0.0, 1.0));
-    through = mix(vec3(0.62, 0.018, 0.115), vec3(0.75, 0.03, 0.015), human) * (1.0 - clamp(thick, 0.0, 1.0)) * (1.0 - dry);
+    through = mix(vec3(0.42, 0.010, 0.070), vec3(0.75, 0.03, 0.015), human) * (1.0 - clamp(thick, 0.0, 1.0)) * (1.0 - dry);
     albedo = mix(albedo, mix(vec3(0.020, 0.011, 0.012), vec3(0.030, 0.012, 0.009), human), dry);
 }
 
@@ -85,9 +85,12 @@ void fluidColour(float thick, float dry, float human, out vec3 albedo, out vec3 
 vec3 fluidSky(vec3 r)
 {
     float up = smoothstep(-0.12, 0.1, r.y);
-    vec3 sky = frame.skyColour.rgb * mix(2.1, 0.8, sqrt(clamp(r.y, 0.0, 1.0)));
+    vec3 sky = mix(vec3(dot(frame.skyColour.rgb, vec3(0.33))), frame.skyColour.rgb, 0.45) * mix(2.3, 0.6, sqrt(clamp(r.y, 0.0, 1.0)));
+    // Broken cloud: without light and dark to mirror, wet looks like paint.
+    vec2 c = r.xz / (max(r.y, 0.0) + 0.35); float cloud = smoothstep(0.38, 0.62, gnoise(c * 2.6 + 50.0, 71u) * 0.65 + gnoise(c * 6.5 + 90.0, 73u) * 0.35);
+    sky *= mix(0.22, 1.95, cloud);
     float toSun = max(dot(r, frame.sunDirection.xyz), 0.0);
-    sky += frame.sunColour.rgb * (0.05 * pow(toSun, 6.0) + 0.16 * pow(toSun, 60.0));
+    sky += frame.sunColour.rgb * (0.10 * pow(toSun, 5.0) + 0.5 * pow(toSun, 40.0));
     return mix(frame.groundColour.rgb * 0.25, sky, up);
 }
 
@@ -96,7 +99,7 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
     vec3 v = normalize(frame.camera.xyz - p), l = frame.sunDirection.xyz;
     float nv = max(dot(n, v), 1e-3), nl = dot(n, l), a = rough * rough;
     float shadow = sunShadow(p, geo, noise);
-    vec3 f0 = vec3(0.042, 0.036, 0.050);
+    vec3 f0 = vec3(0.052, 0.043, 0.047);
     vec3 h = normalize(l + v), f = fresnelSchlick(f0, max(dot(v, h), 0.0));
     vec3 spec = min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 60.0) * f * max(nl, 0.0);
     vec3 c = (albedo * max((nl + 0.15) / 1.15, 0.0) + spec) * frame.sunColour.rgb * shadow;

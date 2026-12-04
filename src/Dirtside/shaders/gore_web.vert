@@ -20,6 +20,11 @@ vec3 speedAt(vec2 g)
 {
     // Uneven: no two parts leave alike.
     float a = gnoise(vec2(g.x * 1.6 + 7.0, g.y * 2.1 + 3.0), uint(seed * 4096.0)) - 0.5, b = gnoise(vec2(g.x * 2.3 + 17.0, g.y * 2.9 + 13.0), uint(seed * 4096.0) + 5u) - 0.5;
+    if (strand > 0.5)
+    {
+        uint s = uint(seed * 4096.0); float bend = gnoise(vec2(g.y * 2.2 + 5.0, 1.5), s + 7u) - 0.5, wave = gnoise(vec2(g.y * 6.5 + 5.0, 4.5), s + 8u) - 0.5, up = gnoise(vec2(g.y * 3.4 + 5.0, 7.5), s + 9u) - 0.5;
+        return w.speedLife.xyz + w.reachDrag.xyz * (g.y + 0.35 * up * g.y * (1.0 - g.y)) + w.sideWidth.xyz * (bend * 1.7 + wave * 0.45) * g.y + vec3(0.0, length(w.sideWidth.xyz) * up * g.y * 1.2, 0.0);
+    }
     float reach = g.y * (strand > 0.5 ? 1.0 : 0.72 + 0.28 * cos(g.x * 1.5) + 0.75 * a);
     return w.speedLife.xyz + w.reachDrag.xyz * reach + w.sideWidth.xyz * (g.x * (0.45 + 0.55 * g.y) + b * 0.9 * g.y) + vec3(0.0, 1.1 * a * g.y, 0.0) * (strand > 0.5 ? 0.8 : 1.0);
 }
@@ -42,7 +47,7 @@ void main()
         vec3 s = cross(e, v); float l = length(s); s = l > 1e-5 ? s / l : vec3(1.0, 0.0, 0.0);
         // Thins as it stretches, and gathers into beads before it parts.
         float bead = 0.5 + 0.5 * sin(g.y * (13.0 + 11.0 * seed) + seed * 40.0), pull = smoothstep(0.05, 0.6, t);
-        float r = w.sideWidth.w * mix(1.0, 0.40 + 0.85 * bead * bead, pull) * (0.35 + 0.65 * smoothstep(0.0, 0.2, g.y)) * (1.0 + 0.8 * smoothstep(0.85, 1.0, g.y)) / (1.0 + 1.4 * t);
+        float r = w.sideWidth.w * mix(1.0, 0.30 + 1.15 * bead * bead, pull) * mix(0.25, 1.0, smoothstep(0.0, 0.35, g.y)) * (0.75 + 0.5 * gnoise(vec2(g.y * 5.0, 2.0), uint(seed * 4096.0) + 3u)) * (1.0 + 1.3 * smoothstep(0.80, 0.93, g.y)) * smoothstep(1.0, 0.95, g.y) / (1.0 + 0.9 * t);
         widthPx = pc.eye.w > 0.5 ? r * goreP.view.x / far : 2.0; r *= max(1.0, 0.7 / max(widthPx, 0.02));
         off = s * g.x * r; world = p + off; nor = e; tanU = s; tanV = normalize(v + 1e-6);
     }
