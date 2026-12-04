@@ -2,6 +2,8 @@
 
 **The user's direction (4 December 2026)** ✔: *"bugs should have their own logic and priorities that make their tactics unique to their theme of recycling, re use, symbiosis vs the humans approach to strategy of scorched earth, destruction, expendable lives."*
 
+**The artistic core of the whole project** ✔ *(the user, the same day)*: *"thats the underlying theme of the project the artistic core that humans are destructive and evil natured."*
+
 Everything else here is a proposal. This file says **what each side wants and what it counts as winning**. `docs/TACTICS.md` says how that is done in a fight. `BUG_FACTORY.md` is the economy underneath it. Where an older file gives both sides the same reasons, this file wins.
 
 ## 1. The one difference everything grows from
@@ -17,7 +19,20 @@ Everything else here is a proposal. This file says **what each side wants and wh
 | **A bad day** | The line went back | The dead were burned |
 | **They stop when** | The objective is taken, or there is nobody left to send | They have what they came for, or the next hour costs more than it brings |
 
-**The cruelty is in the orders, not the people.** Human soldiers still drag their wounded home, share water and carve names. Command spends them anyway. That gap is the human side's whole story. Bugs aren't kind either: they will take a town apart for its iron. They just never waste any of it.
+### The core: what humans are
+**Humans are destructive by nature, and they do evil, and they feel righteous while they do it.** The user decided the second half on 2 December ("we are invaders but we see ourselves as morally righteous good guys") and the first on 4 December. They belong together.
+- **It isn't only bad orders.** Ordinary soldiers burn the garden after the fight is won. Nobody told them to. They cheer the barrage. They sleep well.
+- **They love their own, and it changes nothing.** They drag a friend home under fire and carve his name, then burn somebody else's dead in a heap. Their tenderness stops at the edge of their own kind, and that makes it worse.
+- **Their own lives are cheap to them too.** The same machine that eats the planet eats the people.
+- **It leaves nothing behind.** Wherever humans have been, things are grey, broken and fenced.
+- **The bugs are the other way to live.** Not saints: they kill, and they will take a town apart for its iron. But nothing is wasted, nobody is thrown away, and the land is alive where they are.
+
+### How the game says it
+- **Never in words.** No speech, no sermon, no "you are the villain" screen. The interface, medals and mission names keep calling it Relief, Rest and Restoring (BUG_WORLD.md 2).
+- **In pictures.** Green ground goes grey. Cathedrals of iron stand on burned earth. A carrier lies shot with a body still in its arms. The most beautiful place in the film is theirs.
+- **In systems.** Destroying is easy, quick, loud and rewarded at once. The bill comes later, and the player paid for it.
+- **It is fun to be the humans.** The guns must feel magnificent. The player enjoys it, and then sees the ground afterwards. That is the point of the work.
+- It is about **people as a kind**, never a real nation, faith or group.
 
 ## 2. Humans: three habits
 
@@ -82,7 +97,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 | The attack has succeeded | Push on until it breaks | Strip it, turn it round, share it out, rest |
 | They must give ground | Wreck it and burn it | Take everything, close the tunnels, leave a listener |
 | Being shelled | Dig, and shell back harder | Spread, go under, then use the craters as the way in |
-| Wounded in the open | Friends go for him. Command doesn't change the plan | Porters go for him, under a Shoveller. The plan changes to cover it |
+| Wounded in the open | Friends go for him, if there are any. Nobody changes the plan | Porters go for him, under a Shoveller. The plan changes to cover it |
 | A pile of enemy dead | Burn it | The reason for coming |
 | A long quiet | Stockpile for the next push | Heal the ground, raise the young, learn from who came home |
 | The last stand | Call fire on themselves | Hide the memory: the oldest are carried out first |

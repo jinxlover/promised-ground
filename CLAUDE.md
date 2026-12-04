@@ -3,6 +3,10 @@
 Sci-fi strategy: a Factorio-depth colony fighting a planet of bugs. C#/.NET 10 on BRUTAL (Vulkan). Started from a copy of
 WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\WinterLine-data`.**
 
+## What it is about (the user, 4 December 2026)
+**The artistic core: humans are destructive and evil natured, and believe they are righteous.** Bugs recycle, re-use and live by symbiosis. Humans burn, destroy and spend lives.
+Show it in ground, light, buildings and behaviour. Never say it in words. `docs/design/DOCTRINE.md`.
+
 ## Read first
 1. `docs/PLAN.md`: where we are, who builds what, the gates.
 2. `docs/ART.md` before making anything visible. `docs/BUG_INDUSTRY.md` before touching bugs. `docs/FILM.md`: what it all adds up to.

@@ -1,5 +1,7 @@
 # THE FILM
 
+**What the film is about, under everything** ✔ (the user, 4 December 2026): humans are destructive and evil natured, and think they are the good guys. No words say it. The viewer sees green land and whole communities on one side, and on the other, splendid machines standing on ground they have killed. `design/DOCTRINE.md`.
+
 **The user's direction** ✔: about **five minutes,** in engine, **1x speed,** cinematic pans over large fights of **AI against AI. Not scripted:** really fighting by the decisions the code gives them, as if watching two players.
 It shows both bases, industry, supply lines and the train. **It is late-game footage, proving that everything works.** Watching it, nobody should have to ask *why is that there?*
 
