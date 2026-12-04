@@ -38,7 +38,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
-        (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = MakePlaces();
+        (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = [];
         _hashStart = new int[HashSide * HashSide + 1]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n];
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
@@ -48,7 +48,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         {
             land.Wear(t.X + 1, t.Z, t.Mortar ? 3.5f : 6.5f, 0.85f); var out_ = t.Mortar ? 1.9f : 3.4f; for (var i = -2; i <= 2; i++) { var a = i * 0.42f; _g.Mound(t.X - MathF.Cos(a) * out_, t.Z + MathF.Sin(a) * out_ * 1.15f, t.Mortar ? 0.8f : 1.35f, t.Mortar ? 0.5f : 0.85f); }
         }
-        _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); Settle(setup.Gathered); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
+        _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); Settle(setup.Gathered); _places = MakePlaces(); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
         Show();
     }
 
@@ -87,7 +87,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) continue; b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && --b.Under == 0) ComesOut(ref b); continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -97,20 +97,20 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         b.X = c.X - MathF.Sin(c.Yaw) * 0.3f; b.Z = c.Z - MathF.Cos(c.Yaw) * 0.3f; b.Yaw = c.Yaw; b.InTrench = false;
     }
 
-    private void Publish(Household h) => h.Say = new Say { Plan = h.Plan, Target = h.Target, Goal = h.Goal, Able = h.Able, Beadles = h.Beadles, Breach = h.Breach, Accord = h.Accord, X = h.X, Z = h.Z, Ready = h.Ready, Signal = h.Signal, MassX = h.MassX, MassZ = h.MassZ, Since = h.Since };
+    private void Publish(Household h) => h.Say = new Say { Plan = h.Plan, Target = h.Target, Goal = h.Goal, Able = h.Able, Beadles = h.Beadles, Breach = h.Breach, Accord = h.Accord, X = h.X, Z = h.Z, Ready = h.Ready, Signal = h.Signal, MassX = h.MassX, MassZ = h.MassZ, GoX = h.GoX, GoZ = h.GoZ, Since = h.Since };
 
     private void Show()
     {
-        var n = 0; var bugs = 0; var men = 0; var down = 0;
+        var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
         for (var i = 0; i < _b.Length; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone) continue; ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
-            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
+            ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
+            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
-            v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
+            v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
         }
-        _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down;
+        _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
     }
 
     private void Log(int who, bool group, Side side, Choice what, Why why, float x, float z, int other)
@@ -153,7 +153,8 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
 /// <summary>Running totals of a battle.</summary>
 public sealed class BattleTally
 {
-    public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, WentDown, DownKilled, Bled, Bandaged, CarriedHome, PeopleCarried, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
+    /// <summary>Bugs that are in their burrows just now.</summary>
+    public int Inside; public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, WentDown, DownKilled, Bled, Bandaged, CarriedHome, PeopleCarried, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
 }
 
 /// <summary>A squad or household at a glance. A and B: ammunition and nerve for people, accord and distance to its aim for bugs.</summary>

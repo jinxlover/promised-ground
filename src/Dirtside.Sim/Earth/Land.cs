@@ -40,7 +40,7 @@ public interface ILand
 public sealed class Land : ILand
 {
     public const float RiverHalf = 13f, Bank = 1.7f, RoadHalf = 2.4f;
-    private readonly uint _s; private readonly double _riverShift, _ux, _uz;
+    private readonly uint _s; private readonly double _riverShift, _ux, _uz; private readonly float _bend1, _bend2, _draw;
     private readonly Dictionary<(int, int), List<(Vector2 A, Vector2 B)>> _roads = [];
     private const double RoadCell = 128;
 
@@ -52,7 +52,7 @@ public sealed class Land : ILand
         Seed = seed; HalfSize = halfSize; _s = (uint)Dice.Mix(seed + 77);
         // The river keeps about a kilometre from the middle: near enough to be seen, never through the first battle.
         var lie = new Dice(seed + 9).Unit() * Math.Tau; _ux = Math.Cos(lie); _uz = Math.Sin(lie); var at = RiverNoise(0, 0, out _); _riverShift = 950 - at;
-        LayRoads(new Dice(seed + 4));
+        var f = new Dice(seed + 21); _bend1 = f.Range(0, 6.28f); _bend2 = f.Range(0, 6.28f); _draw = f.Range(-55, 55); LayRoads(new Dice(seed + 4));
     }
 
     private void LayRoads(Dice d)
@@ -81,6 +81,18 @@ public sealed class Land : ILand
         var p = new Vector2((float)x, (float)z); var best = 1e6f;
         foreach (var (a, b) in list) { var ab = b - a; var t = Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1); best = Math.Min(best, Vector2.DistanceSquared(p, a + ab * t)); }
         return MathF.Sqrt(best);
+    }
+
+    /// <summary>
+    /// Old dry stream beds west of the middle, where the first battle stands: two long winding folds across the way to the line, about 88 and 138 m out,
+    /// and three draws that join them and run on towards it. Deep enough that a crowd in one can't be seen from the line. Metres below the rest.
+    /// </summary>
+    private float Folds(double wx, double wz)
+    {
+        if (wx < -200 || wx > -24 || Math.Abs(wz) > 340) return 0; var x = (float)wx; var z = (float)wz; static float Bell(float t) => MathF.Exp(-t * t);
+        var one = 3.3f * Bell((x + 88 + 11 * MathF.Sin(z / 47 + _bend1) + 4 * MathF.Sin(z / 19 + _bend2)) / 12.5f); var two = 3.6f * Bell((x + 140 + 15 * MathF.Sin(z / 61 + _bend2) + 4 * MathF.Sin(z / 23 + _bend1)) / 15f);
+        var along = Smooth(-150, -120, x) * (1 - Smooth(-66, -34, x)); var draws = 0f; for (var k = -1; k <= 1; k++) draws = MathF.Max(draws, 2.5f * along * Bell((z - _draw - k * 92 - 13 * MathF.Sin(x / 31 + _bend1 + k)) / 8));
+        return (MathF.Max(MathF.Max(one, two), draws) + 0.25f * MathF.Min(MathF.Min(one, two), draws)) * (1 - Smooth(250, 340, MathF.Abs(z)));
     }
 
     public float Height(double x, double z) => Sample(x, z, out _, false);
@@ -126,14 +138,14 @@ public sealed class Land : ILand
         h += (n23 * 0.26f + n8 * 0.09f + Noise(x / 3.1, z / 3.1, 8).X * 0.025f) * even;
         // The river's bed is its surface: nothing in the rules wades yet.
         var edge = river + n23 * 5f + n8 * 1.4f; var shore = Smooth(RiverHalf - 0.5f, RiverHalf + 5f, edge);
-        h = level + (Bank + h) * shore - 0.02f;
+        var fold = Folds(x, z); h = level + (Bank + h) * shore - 0.02f - fold;
         if (road < 6) h -= 0.10f * (1 - Smooth(1.6f, 3.6f, road)) + 0.07f * MathF.Max(0, 1 - MathF.Abs(road - 0.85f) / 0.32f);
         kind = default;
         if (wantKind)
         {
             var hollow = Smooth(0.12f, 0.42f, -n70 - 0.5f * n210 - 0.25f * n23) * (1 - Smooth(0.0f, 0.5f, up) * 0.6f);
             var wet = Math.Max(hollow * 0.85f, (1 - Smooth(RiverHalf + 4, 130, edge)) * (0.55f + 0.5f * n23));
-            var thin = Noise(rx / 47 + 2.2, rz / 47, 9).X; var bare = Smooth(0.28f, 0.55f, thin + 0.35f * n8 + 0.35f * up * Smooth(40, 140, ridge));
+            wet = Math.Max(wet, 0.55f * Smooth(1.6f, 3.4f, fold + 0.6f * n23)); var thin = Noise(rx / 47 + 2.2, rz / 47, 9).X; var bare = Smooth(0.28f, 0.55f, thin + 0.35f * n8 + 0.35f * up * Smooth(40, 140, ridge));
             kind = new LandKind(1 - road / LandKind.RoadReach, 0.5f + (RiverHalf - edge) / LandKind.WaterReach, wet, bare);
         }
         return h;

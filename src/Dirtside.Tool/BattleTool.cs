@@ -10,15 +10,15 @@ namespace Dirtside.Tool;
 internal sealed class Watch(BattleSim sim)
 {
     private sealed class One { public double X0, Z0, X1, Z1; public int Going, N; public double X, Z; public long At; public bool Lost, Seen; } private readonly Dictionary<int, One> _of = [];
-    public int Nowhere, NowhereBugs, Jumps; public double Longest; public readonly List<string> First = [];
+    public int Nowhere, NowhereBugs, Jumps; public double Longest; public readonly List<string> First = [], FirstBugs = [];
     public void Tick()
     {
         foreach (ref readonly var b in sim.Bodies)
         {
             if (!_of.TryGetValue(b.Id, out var o)) _of[b.Id] = o = new One { X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9 }; if (b.Act == Act.Dead) { o.Seen = false; continue; }
             if (o.Seen && o.At == sim.Tick - 1) { var d = Math.Sqrt((b.X - o.X) * (b.X - o.X) + (b.Z - o.Z) * (b.Z - o.Z)); if (d > 1.5) { Jumps++; if (d > Longest) { Longest = d; if (First.Count < 12) First.Add($"jump {d:F1} m at {sim.Tick / 20.0:F1} s: {sim.Describe(b.Id)}"); } } } o.X = b.X; o.Z = b.Z; o.At = sim.Tick; o.Seen = true;
-            if (sim.Tick % 20 != 0) continue; o.N++; if (b.Act is Act.Walk or Act.Run or Act.Carry or Act.Crawl or Act.Emerge) o.Going++; o.X0 = Math.Min(o.X0, b.X); o.X1 = Math.Max(o.X1, b.X); o.Z0 = Math.Min(o.Z0, b.Z); o.Z1 = Math.Max(o.Z1, b.Z); if (o.N < 20) continue;
-            var lost = o.Going >= 18 && o.X1 - o.X0 + o.Z1 - o.Z0 < 14; if (lost && !o.Lost) { if (b.Side == Side.Bugs) NowhereBugs++; else { Nowhere++; if (First.Count < 12) First.Add($"nowhere at {sim.Tick / 20.0:F0} s: {sim.Describe(b.Id)}"); } } o.Lost = lost; o.N = o.Going = 0; o.X0 = o.Z0 = 1e9; o.X1 = o.Z1 = -1e9;
+            if (sim.Tick % 20 != 0) continue; o.N++; if (b.Act is Act.Walk or Act.Run or Act.Carry or Act.Emerge) o.Going++; /* the wounded crawl slowly and mean to */ o.X0 = Math.Min(o.X0, b.X); o.X1 = Math.Max(o.X1, b.X); o.Z0 = Math.Min(o.Z0, b.Z); o.Z1 = Math.Max(o.Z1, b.Z); if (o.N < 20) continue;
+            var lost = o.Going >= 18 && o.X1 - o.X0 + o.Z1 - o.Z0 < 14; if (lost && !o.Lost) { if (b.Side == Side.Bugs) { NowhereBugs++; if (NowhereBugs % 12 == 1 && FirstBugs.Count < 14) FirstBugs.Add($"nowhere at {sim.Tick / 20.0:F0} s: {sim.Describe(b.Id)}"); } else { Nowhere++; if (First.Count < 12) First.Add($"nowhere at {sim.Tick / 20.0:F0} s: {sim.Describe(b.Id)}"); } } o.Lost = lost; o.N = o.Going = 0; o.X0 = o.Z0 = 1e9; o.X1 = o.Z1 = -1e9;
         }
     }
     public override string ToString() => $"getting nowhere for 20 s: {Nowhere} men, {NowhereBugs} bugs; jumps over 1.5 m: {Jumps}, longest {Longest:F1} m";
@@ -102,7 +102,7 @@ internal static class BattleTool
             if (folder is not null) map.Save(Path.Combine(folder, $"s{seed}_{i / 20:D4}.png"));
         }
         if (o.TryGetValue("--who", out var who)) foreach (var w in who.Split(',')) Console.WriteLine(sim.Describe(int.Parse(w)));
-        Console.WriteLine(eye); foreach (var l in eye.First) Console.WriteLine("  " + l);
+        Console.WriteLine(eye); foreach (var l in eye.First.Concat(eye.FirstBugs)) Console.WriteLine("  " + l);
         for (var k = 0; k < 8; k++) Console.WriteLine($"{sim.Kinds[k].Name,-15} fell at the line, then every 20 m out: {string.Join(" ", Enumerable.Range(0, 9).Select(q => $"{fell[k, q],5}"))}");
         Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; held up over 5 s: {sim.Tally.StuckMen} men, {sim.Tally.StuckBugs} bugs ({string.Join(" ", sim.Tally.StuckBy)}); choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;
     }

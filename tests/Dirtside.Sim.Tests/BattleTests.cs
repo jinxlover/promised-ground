@@ -42,7 +42,7 @@ public class BattleTests
         {
             s.Step(); if (i % 40 != 0) continue; foreach (ref readonly var b in s.Bodies) { Assert.Contains(b.Id, ids); Assert.True(double.IsFinite(b.X) && double.IsFinite(b.Z) && Math.Abs(b.X) <= s.HalfSize && Math.Abs(b.Z) <= s.HalfSize && float.IsFinite(b.Yaw) && float.IsFinite(b.Lift)); Assert.InRange(b.Health, 0, 1); }
         }
-        Assert.Equal(ids.Count, s.Bodies.Length + s.Tally.CarriedHome);
+        Assert.Equal(ids.Count, s.Bodies.Length + s.Tally.CarriedHome + s.Tally.Inside);
     }
 
     [Fact]
