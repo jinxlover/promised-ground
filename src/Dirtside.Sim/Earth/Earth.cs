@@ -191,7 +191,7 @@ public sealed class Earth
     public void Scorch(double x, double z, float radius) => Each(x, z, radius * 1.8f, radius * 1.8f, false, false, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
     {
         var s = MathF.Sqrt(dx * dx + dz * dz) / radius + 0.75f * Slow(ix, iz, 9) + 0.35f * Fine(ix, iz); if (s > 1.2f) return;
-        soil = Most(soil, 0.25f * (1 - Ramp(0.2f, 0.7f, s)), 0.7f * (1 - Ramp(0.5f, 1, s)), 1 - Ramp(0.55f, 1.05f, s), 0);
+        soil = Most(soil, 0.25f * (1 - Ramp(0.2f, 0.7f, s)), 0.7f * (1 - Ramp(0.5f, 1, s)), 0.95f - 0.95f * Ramp(0.25f, 1.15f, s), 0);
     });
 
     /// <summary>One wheel or track along a straight piece, <paramref name="half"/> metres to each side. Passing again presses deeper, up to a point.</summary>
@@ -219,7 +219,7 @@ public sealed class Earth
 
     private delegate void Touch(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz);
 
-    private void Each(double x, double z, float reachX, float reachZ, bool trench, bool height, Touch touch)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void Each(double x, double z, float reachX, float reachZ, bool trench, bool height, Touch touch)
     {
         int x0 = (int)Math.Floor((x - reachX) / Cell), x1 = (int)Math.Floor((x + reachX) / Cell), z0 = (int)Math.Floor((z - reachZ) / Cell), z1 = (int)Math.Floor((z + reachZ) / Cell);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)

@@ -76,13 +76,13 @@ void main()
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
         if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
         e.albedo *= 0.82 + 0.36 * wide.b * mid.g * 2.0;
-        wetten(e, damp * 0.9);
+        e.albedo *= 1.0 - 0.28 * track; wetten(e, damp * 0.9);
 
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
-        float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04; puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
+        float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
         e.albedo *= 1.0 - 0.50 * smoothstep(-0.6, 0.0, stand); 
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
@@ -90,7 +90,7 @@ void main()
     // ---- soot
     if (soil.b > 0.01)
     {
-        float b = clamp(soil.b + (ragged * 0.9 + (mid.g - 0.5) * 0.6) * smoothstep(0.0, 0.25, soil.b), 0.0, 1.0), char_ = smoothstep(0.12, 0.6, b);
+        float b = clamp(soil.b + (ragged * 0.9 + (mid.g - 0.5) * 0.6) * smoothstep(0.0, 0.25, soil.b), 0.0, 1.0), char_ = smoothstep(0.15, 0.9, b);
         s.albedo = mix(s.albedo, s.albedo * vec3(0.75, 0.50, 0.32), smoothstep(0.02, 0.2, b));
         vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.66, 0.9, fine.b) * 0.35);
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;

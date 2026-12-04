@@ -209,7 +209,7 @@ public sealed unsafe class GroundTiles : IDisposable
         t = new ChangeTile { Level = level, X = x, Z = z, Layer = _freeChange.Pop(), Used = _frame, Trench = trench, X1 = ChangeTexels - 1, Z1 = ChangeTexels - 1 }; _change[(level, x, z)] = t; return t;
     }
 
-    private void TakeChanges()
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void TakeChanges()
     {
         var all = _earth.Changes; if (_seen == all.Count) return;
         for (; _seen < all.Count; _seen++)
@@ -231,7 +231,7 @@ public sealed unsafe class GroundTiles : IDisposable
         if (x1 < x0) (x0, z0, x1, z1) = (ax, az, bx, bz); else (x0, z0, x1, z1) = (Math.Min(x0, ax), Math.Min(z0, az), Math.Max(x1, bx), Math.Max(z1, bz));
     }
 
-    private void PutChange(ChangeTile t)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void PutChange(ChangeTile t)
     {
         int w = t.X1 - t.X0 + 1, h = t.Z1 - t.Z0 + 1; long bytes = (long)w * h * 4; if (_cursor + bytes * 2 > StagingBytes) return;      // the rest goes with the next frame
         var shape = (uint*)(_mapped + _cursor); var soil = (uint*)(_mapped + _cursor + bytes); int pl = t.Level - ChangeMinLevel, gx = t.X * ChangeCells - ChangeBorder + t.X0, gz = t.Z * ChangeCells - ChangeBorder + t.Z0;

@@ -145,7 +145,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private static int Bucket(float want) => Math.Max(0, (int)MathF.Ceiling(MathF.Log(Math.Max(want, 4) / 4) / MathF.Log(1.3f)));
     private static int BucketSize(int b) => (int)MathF.Ceiling(4 * MathF.Pow(1.3f, b));
 
-    private void Scatter(ReadOnlySpan<Vector4> camera)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void Scatter(ReadOnlySpan<Vector4> camera)
     {
         _grassCells.Clear(); _stoneCells.Clear(); LastTufts = LastStones = 0;
         if (DrawGrass) foreach (var n in Tiles.Nodes)

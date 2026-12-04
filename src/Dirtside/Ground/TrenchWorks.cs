@@ -50,7 +50,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
 
     private void Due((int, int) k) { if (_isDue.Add(k)) _due.Enqueue(k); }
 
-    private void Make((int X, int Z) k)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void Make((int X, int Z) k)
     {
         _v.Clear(); const int n = (int)(16 / Step); var d = new float[(n + 1) * (n + 1)]; var any = false;
         for (var j = 0; j <= n; j++) for (var i = 0; i <= n; i++) { earth.Look(k.X * 16.0 + i * Step, k.Z * 16.0 + j * Step, out _, out var t); d[j * (n + 1) + i] = t; any |= t < Earth.TopHalf; }
@@ -93,7 +93,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         return n;
     }
 
-    private void Put((int X, int Z) k, ReadOnlySpan<Vector3> p, bool wall)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void Put((int X, int Z) k, ReadOnlySpan<Vector3> p, bool wall)
     {
         // Which way the wall faces: down the slope of the distance.
         Vector2 down = default;
@@ -120,7 +120,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
     }
 
     /// <summary>Where timber stands now: one matrix for each metre of wall that is still whole, and for the boards on the floor.</summary>
-    public void Timber(List<Matrix4x4>[] walls, List<Matrix4x4> boards)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] public void Timber(List<Matrix4x4>[] walls, List<Matrix4x4> boards)
     {
         foreach (var w in walls) w.Clear(); boards.Clear();
         foreach (var t in earth.Trenches)
