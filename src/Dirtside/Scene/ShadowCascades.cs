@@ -40,7 +40,9 @@ public static class ShadowCascades
     public static Matrix4x4[] Fit(OrbitCamera cam, float aspect, SunLight sun, int count) =>
         FitDetailed(cam, aspect, sun, count, Resolution).ViewProj;
 
-    public static CascadeSet FitDetailed(OrbitCamera cam, float aspect, SunLight sun, int count, int resolution)
+    /// <param name="seen">Nearest and farthest distance at which the camera sees ground, when the land itself was asked
+    /// (<see cref="Dirtside.Ground.GroundPass.Seen"/>); without it the ground is taken as flat at the focus.</param>
+    public static CascadeSet FitDetailed(OrbitCamera cam, float aspect, SunLight sun, int count, int resolution, (float Near, float Far)? seen = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(resolution, 16);
@@ -71,6 +73,8 @@ public static class ShadowCascades
             dNear = MathF.Min(dNear, (ReceiverAbove - eyeHeight) / dy);
             dFar = MathF.Max(dFar, (-ReceiverBelow - eyeHeight) / dy);
         }
+        if (seen is { } s)
+            (dNear, dFar) = s;
         dNear = MathF.Max(dNear, OrbitCamera.NearPlane);
         dFar = MathF.Max(dFar, dNear + 1f);
 
@@ -97,7 +101,8 @@ public static class ShadowCascades
             var cy = MathF.Round(centre.Y / texel) * texel;
 
             var zFar = centre.Z - radius;
-            var zNear = centre.Z + radius + CasterReach;
+            // Hills throw longer shadows than trees.
+            var zNear = centre.Z + radius + (seen is null ? CasterReach : radius > 100f ? 700f : 300f);
             var range = zNear - zFar;
             var ortho = new Matrix4x4(
                 1f / radius, 0f, 0f, 0f,
@@ -126,6 +131,7 @@ public static class ShadowCascades
         var t = i / (float)count;
         var log = near * MathF.Pow(far / near, t);
         var even = near + (far - near) * t;
-        return SplitLambda * log + (1f - SplitLambda) * even;
+        var lambda = far / near > 5f ? 0.92f : SplitLambda; // a view to the horizon: equal sharpness at every distance
+        return lambda * log + (1f - lambda) * even;
     }
 }

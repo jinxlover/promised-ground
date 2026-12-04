@@ -16,14 +16,14 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
 /// Each tick: everybody is copied into a table (so all can be read while all move); groups think; bodies think and move, many at once, writing
 /// only themselves; then what they did to each other is carried out in a fixed order. So the number of threads changes nothing but the time.
 /// </summary>
-public sealed partial class BattleSim : ISim, IDisposable
+public sealed partial class BattleSim : ISim, IEarthed, IDisposable
 {
     internal const float Dt = 1f / ISimView.TicksPerSecond; internal const int Hurrier = 0, Shoveller = 1, BierKind = 2, Rifleman = 3, GunnerKind = 4, BeadleKind = 5, CenserKind = 6, PorterKind = 7; private const int Piece = 64;
     /// <summary>What <see cref="Happening.What"/> of a <see cref="HappeningKind.Blast"/> means.</summary>
     public static readonly string[] Munitions = ["howitzer_155_he", "mortar_81_he", "grenade_m67", "rpg_pg7", "fuel_fire", "resin"];
     private const byte Howitzer = 0, Mortar = 1, Grenade = 2, Rocket = 3, CrudeBurst = 4, Resin = 5;
 
-    private readonly BattleData _d; private readonly Earth _g; private readonly Crew _crew; private readonly BattleField _field;
+    private readonly BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
     private readonly Body[] _b; private readonly Snap[] _s; private readonly Task[] _task; private readonly BodyView[] _out; private int _outN; private readonly PlaceView[] _places; private readonly List<Happening> _h = new(8192);
     private readonly Squad[] _squads; private readonly Household[] _houses; private readonly Tube[] _tubes; private readonly FxList[] _bodyFx, _groupFx; private readonly Finder[] _finders; private readonly Action<int, int> _prepare, _groups, _bodies, _look;
     private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[64]; private ulong _firedNow, _firedLast; private int _tick; private readonly float _dumpX, _dumpZ; private int _dump;
@@ -34,7 +34,7 @@ public sealed partial class BattleSim : ISim, IDisposable
 
     public BattleSim(BattleSetup setup)
     {
-        Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Earth(setup.Field);
+        Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Footing(setup.Field);
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
@@ -48,6 +48,8 @@ public sealed partial class BattleSim : ISim, IDisposable
         Show();
     }
 
+    /// <summary>The shared ground (only on a field that has one).</summary>
+    public Earth Earth => _field.Land ?? throw new InvalidOperationException("This battle's field has no Earth.");
     public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items { get; } = ["nothing", "ammunition"];
     public IReadOnlyList<KindInfo> Kinds => _kinds; public ReadOnlySpan<BodyView> Bodies => _out.AsSpan(0, _outN); public ReadOnlySpan<PlaceView> Places => _places; public ReadOnlySpan<Happening> Happenings => CollectionsMarshal.AsSpan(_h);
     public float Ground(double x, double z) => _g.Drawn((float)x, (float)z);
@@ -61,7 +63,13 @@ public sealed partial class BattleSim : ISim, IDisposable
         _tick++; _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
         var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_prepare, 2); Clock(0, ref t);
         _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (_tick % 20 == 0) Command(); Guns(); Clock(1, ref t);
-        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); Clock(3, ref t); Show(); Clock(4, ref t);
+        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); Show(); Clock(4, ref t);
+    }
+
+    /// <summary>Feet press the grass down, a few bodies each tick.</summary>
+    private void Tread(Earth e)
+    {
+        for (var i = _tick % 32; i < _b.Length; i += 32) { ref var b = ref _b[i]; if (!b.Gone && !b.Riding && !b.InTrench && b.VX * b.VX + b.VZ * b.VZ > 0.1f) e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); }
     }
 
     // Measuring only: nothing in the battle reads these.
@@ -95,7 +103,7 @@ public sealed partial class BattleSim : ISim, IDisposable
             ref var b = ref _b[i]; if (b.Gone) continue; ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
-            v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? 0.35f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Earth.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
+            v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
         }
         _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down;

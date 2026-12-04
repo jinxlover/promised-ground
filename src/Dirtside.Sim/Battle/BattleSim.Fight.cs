@@ -32,7 +32,7 @@ public sealed partial class BattleSim
         }
     }
 
-    private void Put(int carrier) { ref var c = ref _b[carrier]; if (c.Carries < 0) return; ref var v = ref _b[c.Carries]; v.Carrier = -1; var node = _g.NodeAt[_g.At(v.X, v.Z)]; if (v.Act != Act.Dead && node != Earth.Nowhere && c.InTrench) { v.InTrench = true; v.Node = node; } c.Carries = -1; c.Load = 0; if (v.Act != Act.Dead) Tally.Rescued++; }
+    private void Put(int carrier) { ref var c = ref _b[carrier]; if (c.Carries < 0) return; ref var v = ref _b[c.Carries]; v.Carrier = -1; var node = _g.NodeAt[_g.At(v.X, v.Z)]; if (v.Act != Act.Dead && node != Footing.Nowhere && c.InTrench) { v.InTrench = true; v.Node = node; } c.Carries = -1; c.Load = 0; if (v.Act != Act.Dead) Tally.Rescued++; }
 
     private static float Plates(in Body b, int part) => part is >= 6 and <= 10 && (b.PartsLost & 1 << part) != 0 ? 0.3f : 1;
 
@@ -137,7 +137,7 @@ public sealed partial class BattleSim
     private void Blast(float x, float z, float up, int what, int by, int struck, float at, float size = 0)
     {
         var (kg, damage, pen) = what switch { Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
-        Tally.Blasts++; _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeAt[_g.At(x, z)]; var inside = node != Earth.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
+        Tally.Blasts++; _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeAt[_g.At(x, z)]; var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
         var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half);
         for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
         {

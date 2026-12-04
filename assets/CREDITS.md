@@ -187,3 +187,5 @@ library; its licence files ship in the package's LICENSES folder) through the BR
 | crawl_snow__1.wav | made | synthesised | made for this project | 42 KB |
 | crawl_snow__2.wav | made | synthesised | made for this project | 42 KB |
 
+## Ground (made for this project)
+`textures/ground/*` come from `tools/textures/build_ground.py`: grass, clods, chalk and noise are drawn from seeded noise; mud and planks are the Poly Haven sets listed above, repacked. `models/dead_tree_*.glb` come from `tools/blender/build_dead_trees.py`.

@@ -49,11 +49,11 @@ public sealed partial class BattleSim
         {
             if (!s.InTrench) { if (d < 9) { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.TargetNear, b.X, b.Z); } return true; } var way = _g.PathLength(b.Node, s.Node); if (way > 40) { if (d < 8) { Leave(ref b); return true; } b.Threat = -1; return false; } if (way > 2) (tx, tz) = AlongTrench(ref b, s.Node);
         }
-        else if (k.Leap && s.InTrench && d < 5 && _g.NodeAt[_g.At(b.X, b.Z)] != Earth.Nowhere && DropIn(i, ref b, fx)) return true;
+        else if (k.Leap && s.InTrench && d < 5 && _g.NodeAt[_g.At(b.X, b.Z)] != Footing.Nowhere && DropIn(i, ref b, fx)) return true;
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * run, uz * run, true); Do(ref b, Act.Run); return true;
     }
 
-    private bool DropIn(int i, ref Body b, FxList fx) { var n = _g.NodeAt[_g.At(b.X, b.Z)]; if (n == Earth.Nowhere || _g.TrenchDistance(b.X, b.Z, out _) > 1.3f) return false; b.InTrench = true; b.Node = n; b.Climb = 0.25f; if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.DropIn, Why.TargetNear, b.X, b.Z); } return true; }
+    private bool DropIn(int i, ref Body b, FxList fx) { var n = _g.NodeAt[_g.At(b.X, b.Z)]; if (n == Footing.Nowhere || _g.TrenchDistance(b.X, b.Z, out _) > 1.3f) return false; b.InTrench = true; b.Node = n; b.Climb = 0.25f; if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.DropIn, Why.TargetNear, b.X, b.Z); } return true; }
 
     /// <summary>Down the household's way for a few squares ahead, each on its own line so they don't walk in file.</summary>
     private void Way(ref Body b, Household h, float tx, float tz, bool direct)

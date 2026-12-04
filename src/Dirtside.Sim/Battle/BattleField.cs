@@ -22,6 +22,22 @@ public sealed class BattleField
     public IReadOnlyList<Block> Blocks { get; init; } = [];
     /// <summary>Old shell holes to dig before the first tick (they are reported as happenings of tick 1).</summary>
     public IReadOnlyList<Vector3> OldCraters { get; init; } = [];
+    /// <summary>The planet's own ground, with the trenches already dug into it. Craters and banks are then made in it, so rules and picture stand on one thing.</summary>
+    public Earth? Land { get; init; }
+
+    /// <summary>
+    /// A front on the real land: a zigzag trench with a second one 60 m behind it, joined on both sides of a bastion that stands between them, and old shell holes before it.
+    /// Digs the trenches into <paramref name="earth"/>.
+    /// </summary>
+    public static BattleField Country(Earth earth, ulong seed, int men, float half = 300)
+    {
+        var d = new Dice(seed ^ 0xC0127); var sector = Math.Clamp(men * 0.4f, 40, 120); var lines = new List<IReadOnlyList<Vector2>>(); var end = Math.Min(half - 8, sector + 60);
+        lines.Add(Zigzag(new Vector2(3, -end), new Vector2(0, end), 8.5f, 1.9f, ref d)); lines.Add(Zigzag(new Vector2(62, -sector - 20), new Vector2(64, sector + 20), 9, 1.9f, ref d));
+        foreach (var z in (ReadOnlySpan<float>)[-sector * 0.95f, -50, 50, sector * 0.95f]) if (Math.Abs(z) <= 50 || Math.Abs(z) > 68) lines.Add(Zigzag(new Vector2(2, z), new Vector2(62, z + d.Range(-4, 4)), 7.5f, 1.6f, ref d));
+        foreach (var l in lines) for (var i = 0; i + 1 < l.Count; i++) earth.Dig(l[i].X, l[i].Y, l[i + 1].X, l[i + 1].Y);
+        var old = new List<Vector3>(); while (old.Count < 90) { float x = d.Range(-190, -5), z = d.Range(-sector - 60, sector + 60), r = d.Range(1.2f, 3.2f); if (x + 2 * r < -5) old.Add(new Vector3(x, z, r)); }
+        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth };
+    }
 
     /// <summary>
     /// The battle's own ground for headless work: barrow country. Two long folds lie across the bugs' way, a draw leads east from them towards the

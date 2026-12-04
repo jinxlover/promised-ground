@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
 /// as a net of points; and for up to 64 lookouts which 4 m squares each can see.
 /// </summary>
-internal sealed class Earth
+internal sealed class Footing
 {
     public const int Nowhere = 0xFFFF; public const float NodeStep = 1.5f; private const int Fine = 2;
     public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f;
@@ -17,7 +17,7 @@ internal sealed class Earth
     // 4 m squares.
     public const float Cell = 4; public readonly int C; public readonly ulong[] SeenBy; public readonly byte[] Rough; public Vector3[] Lookout = []; private int _refresh;
 
-    public Earth(BattleField f)
+    public Footing(BattleField f)
     {
         _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; Solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = new float[_n2 * _n2];
         Parallel.For(0, N, z => { for (var x = 0; x < N; x++) _base[z * N + x] = f.Surface(x - Half, z - Half); }); _base.CopyTo(_walk, 0); _base.CopyTo(_top, 0);
@@ -67,6 +67,21 @@ internal sealed class Earth
             var dd = Vector2.Distance(Node[i], new Vector2(x - Half, z - Half)); if (dd < near[z * N + x]) { near[z * N + x] = dd; NodeAt[z * N + x] = (ushort)i; }
         }
         C = (int)MathF.Ceiling(2 * Half / Cell); SeenBy = new ulong[C * C]; Rough = new byte[C * C]; for (var i = 0; i < C * C; i++) Roughen(i);
+        if (f.Land is { } land) { _rise0 = new float[N * N]; for (var z = 0; z < N; z++) for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }
+    }
+
+    // With a shared Earth: how much it had risen where no shell has fallen yet (parapets), which riflemen look over rather than into.
+    private float[]? _rise0;
+
+    /// <summary>Takes heights again from the shared Earth round a change. The rules leave the trench's parapet out: men stand on a step behind it.</summary>
+    private void Resample(float x, float z, float reach)
+    {
+        var e = _f.Land!; int x0 = Math.Max(0, (int)(x - reach + Half)), x1 = Math.Min(N - 1, (int)(x + reach + Half) + 1), z0 = Math.Max(0, (int)(z - reach + Half)), z1 = Math.Min(N - 1, (int)(z + reach + Half) + 1);
+        for (var iz = z0; iz <= z1; iz++) for (var ix = x0; ix <= x1; ix++)
+        {
+            var i = iz * N + ix; var raised = _top[i] - _walk[i]; e.Look(ix - Half, iz - Half, out var rise, out _); _walk[i] = _base[i] + rise - _rise0![i]; _top[i] = _walk[i] + raised;
+        }
+        Roughen(x, z, reach);
     }
 
     private static void Join(List<int[]> l, int a, int b) { Add(l[a], b); Add(l[b], a); static void Add(int[] k, int v) { for (var i = 0; i < 4; i++) { if (k[i] == v) return; if (k[i] < 0) { k[i] = v; return; } } } }
@@ -83,11 +98,12 @@ internal sealed class Earth
     }
 
     /// <summary>The ground for the picture: trenches, craters, banks.</summary>
-    public float Drawn(float x, float z) => (_f.Drawn is { } d ? d(x, z) : _f.Surface(x, z) - Cut(x, z)) + Change(x, z);
+    public float Drawn(float x, float z) => _f.Land is { } e ? e.Height(x, z) : (_f.Drawn is { } d ? d(x, z) : _f.Surface(x, z) - Cut(x, z)) + Change(x, z);
 
     /// <summary>How deep the trench is cut here (0 outside it).</summary>
     public float Cut(float x, float z)
     {
+        if (_f.Land is { } e) return e.Roofed(x, z) - e.Height(x, z);
         var d = TrenchDistance(x, z, out _); const float batter = 0.24f; return d >= _f.TrenchHalf + batter ? 0 : _f.TrenchDepth * (1 - Math.Clamp((d - _f.TrenchHalf) / batter, 0, 1));
     }
 
@@ -112,10 +128,10 @@ internal sealed class Earth
     public float PathLength(int a, int b) => _far[b * Nodes + a] == Nowhere ? 1e6f : _far[b * Nodes + a] * NodeStep;
 
     /// <summary>Digs a shell hole: a bowl 0.3 r deep with a raised rim. Holes deepen each other, to a limit.</summary>
-    public void Crater(float x, float z, float r) => Stamp(x, z, r * 1.7f, r, 0);
+    public void Crater(float x, float z, float r) { if (_f.Land is { } e) { e.Crater(x, z, r); Resample(x, z, r * 3.2f); } else Stamp(x, z, r * 1.7f, r, 0); }
 
     /// <summary>A pushed-up bank of earth.</summary>
-    public void Mound(float x, float z, float r, float height) => Stamp(x, z, r, r, height);
+    public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); } else Stamp(x, z, r, r, height); }
 
     private static float Dig(float d, float s, float r)
     {
@@ -135,6 +151,11 @@ internal sealed class Earth
         {
             var i = iz * N + ix; var raised = _top[i] - _walk[i]; _walk[i] = _base[i] + _delta[iz * Fine * _n2 + ix * Fine]; _top[i] = _walk[i] + raised;
         }
+        Roughen(x, z, reach);
+    }
+
+    private void Roughen(float x, float z, float reach)
+    {
         var c = (int)(reach / Cell) + 1; var m = CellAt(x, z); for (var dz = -c; dz <= c; dz++) for (var dx = -c; dx <= c; dx++) { int cx = m % C + dx, cz = m / C + dz; if ((uint)cx < C && (uint)cz < C) Roughen(cz * C + cx); }
     }
 

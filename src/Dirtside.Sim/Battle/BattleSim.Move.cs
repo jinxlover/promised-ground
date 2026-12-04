@@ -59,7 +59,7 @@ public sealed partial class BattleSim
         if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return false; }
         if (b.InTrench)
         {
-            var goal = node >= 0 ? node : _g.NodeAt[_g.At(x, z)] is var q && q != Earth.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
+            var goal = node >= 0 ? node : _g.NodeAt[_g.At(x, z)] is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
             else if (goal >= 0)
             {
                 var way = _g.PathLength(b.Node, goal); if (way > 1e5f || openOk && way > 14 + d * 2.2f) Leave(ref b);
@@ -68,7 +68,7 @@ public sealed partial class BattleSim
         }
         else
         {
-            if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Earth.Nowhere && _g.PathLength(here, node) < 14 + d * 1.6f && Enter(ref b, here)) { } }
+            if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Footing.Nowhere && _g.PathLength(here, node) < 14 + d * 1.6f && Enter(ref b, here)) { } }
         }
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
     }
