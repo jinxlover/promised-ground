@@ -140,7 +140,7 @@ public sealed unsafe class CrowdPart : ILivePart
         if (dead) s.DeadFor += Dt;
         s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : 0));
 
-        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Rest(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost) * s.Size; }
+        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
         s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * 0.25f; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
@@ -199,6 +199,13 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         if (gone == 0) return default; ReadOnlySpan<float> down = [0, 0.10f, 0.38f, 0.85f, 1]; ReadOnlySpan<float> tip = [0, 0.11f, 0.12f, 0.10f, 0]; var n = Math.Min(4, gone * 4 / Math.Max(1, legs));
         return new Vector3(down[n] * Rest(kind, kind.Acts[(int)Act.Idle][0].Clip, limbs), lean.X * tip[n], lean.Y * tip[n]);
+    }
+
+    /// <summary>How far the dead come down: until the trunk lies, not until a claw's tip touches. Stiff limbs may go into grass and earth by a third of the body's height.</summary>
+    private static float Fallen(CrowdKind kind, int clip, ushort lost, float height)
+    {
+        var limbs = lost; for (var p = 0; p < kind.PartNames.Length; p++) if (kind.PartNames[p].StartsWith("leg", StringComparison.Ordinal) || kind.PartNames[p].StartsWith("arm", StringComparison.Ordinal) || kind.PartNames[p] == "head") limbs |= (ushort)(1 << p);
+        var all = Rest(kind, clip, lost); return limbs == lost ? all : MathF.Max(all, MathF.Min(Rest(kind, clip, limbs), all + height * 0.33f));
     }
 
     /// <summary>The lowest point of what is left of a body at the end of its death clip: it comes down onto that, so one without its plates doesn't hang in the air.</summary>

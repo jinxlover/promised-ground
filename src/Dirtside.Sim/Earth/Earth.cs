@@ -131,21 +131,23 @@ public sealed class Earth
     }
 
     /// <summary>A shell hole: steep bowl with a sharp lip, a heaped rim, clods and rays of thrown earth, grass pressed outwards.</summary>
-    public void Crater(double x, double z, float radius)
+    /// <param name="age">0 fresh .. 1 weeks old: half filled, the lip washed round, no soot, grass coming back.</param>
+    public void Crater(double x, double z, float radius, float age = 0)
     {
         Land.Sample(x, z, out var kind); if (kind.Water > 0.5f || radius <= 0) return;
-        var deep = 0.46f * MathF.Pow(radius, 0.92f); Look(x, z, out var was, out _);
+        var deep = 0.46f * MathF.Pow(radius, 0.92f) * (1 - 0.48f * age); Look(x, z, out var was, out _);
         deep *= Math.Clamp(1 + was / (1.7f * deep), 0.12f, 1); var heap = deep * 0.42f; var reach = radius * 3.2f;
         var seed = (int)(Dice.Mix((ulong)BitConverter.DoubleToInt64Bits(x) ^ (ulong)BitConverter.DoubleToInt64Bits(z) * 31) & 255);
         Each(x, z, reach, reach, false, true, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
         {
             var far = MathF.Sqrt(dx * dx + dz * dz); if (far > reach) return;
             float slow = Slow(ix, iz, seed), fine = Fine(ix, iz), ray = Slow(ix, iz, seed + 7), s = far / (radius * (1 + 0.30f * slow + 0.07f * fine)), rise = 0;
-            if (s < 1) { var s3 = s * s * s; rise = -deep * (1 - s3) + heap * s3 * s3 + fine * 0.06f * radius * (0.3f + s); }
+            if (s < 1) { var s3 = s * s * s; rise = -deep * (1 - (s3 + (s * s - s3) * age)) + heap * s3 * s3 + fine * 0.06f * radius * (0.3f + s); }
             else if (s < 2.6f) { var e = MathF.Exp(-(s - 1) * 3.1f); rise = heap * e * (0.85f + 0.9f * slow + 0.5f * fine) + MathF.Max(0, fine - 0.25f) * 0.22f * radius * e; }
             var earth = 1 - Ramp(1.25f + 0.8f * ray, 2.0f + 2.0f * ray + 0.7f * fine, s); if (s < 3.1f && fine + 0.35f * ray > 0.17f + 0.07f * s) earth = Math.Max(earth, 0.95f);
             var burnt = (1 - Ramp(0.35f, 1.5f + 0.8f * slow, s)) * 0.8f; var flat = 1 - Ramp(1.6f, 3.2f, s);
             var chalk = deep > 0.7f ? Ramp(0.15f, 0.45f, slow + fine * 0.4f) * (1 - Ramp(0.8f, 2.1f, s)) * Math.Min(1, deep - 0.4f) : 0;
+            if (age > 0) { burnt *= 1 - age; earth *= 1 - age * Math.Clamp(0.45f + 1.1f * slow + 0.5f * (s - 1), 0, 1); }
             if (rise != 0) shape = Raise(shape, rise);
             soil = Most(soil, earth, flat, burnt, chalk);
         });

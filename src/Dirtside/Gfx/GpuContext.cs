@@ -227,6 +227,9 @@ public sealed unsafe class GpuContext : IDisposable
     }
 
     /// <summary>Records commands, submits them and blocks until the GPU has finished them.</summary>
+    /// <summary>Called when the card has been given its work and the processor would only wait: the moment to step the simulation.</summary>
+    public Action? WhileWaiting { get; set; }
+
     public void SubmitAndWait(Action<CommandBuffer> record) => SubmitAndWait(record, null);
 
     /// <summary>
@@ -247,6 +250,7 @@ public sealed unsafe class GpuContext : IDisposable
             Queue.Submit([s.Wait], [s.WaitStage], [_commandBuffer], [s.Signal], _fence);
         else
             Queue.Submit([], [], [_commandBuffer], [], _fence);
+        WhileWaiting?.Invoke();
         var result = Device.WaitForFence(_fence, checked((nint)SubmitTimeoutNanoseconds));
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");

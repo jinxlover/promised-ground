@@ -121,7 +121,8 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
 }
 
 // Haze between a thing and the eye. Every gore pass goes through here.
-vec3 goreAir(vec3 c, vec3 p) { return hazed(c, p); }
+// A not-a-number at a pixel's edge would be smeared by everything after it: it becomes plain dark blood.
+vec3 goreAir(vec3 c, vec3 p) { vec3 h = hazed(c, p); return h.r + h.g + h.b < 1e5 && h.r + h.g + h.b >= 0.0 ? h : vec3(0.02, 0.003, 0.006); }
 
 // Ground height at a map point from the half-metre grid (GoreHeights); below -1e8 where not known yet.
 float heightPoint(ivec2 i)

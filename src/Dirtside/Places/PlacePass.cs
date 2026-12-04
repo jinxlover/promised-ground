@@ -186,12 +186,12 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
 /// the ray-marched smoke of the effects track: switch it off with <see cref="On"/> if that takes the stacks over.</summary>
 public sealed unsafe class PlaceSmokePass : IOpaquePass, IDisposable
 {
-    public const int Puffs = 34;
+    public const int Puffs = 56;
     [StructLayout(LayoutKind.Sequential)] public struct Stack { public Vector4 At, How; }
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly DescriptorSets _set; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly MappedBuffer _buffer; private Stack[] _stacks = new Stack[64]; private float[] _far = new float[64];
     public int Count { get; private set; }
     public bool On { get; set; } = true;
-    public Vector3 Wind { get; set; } = new(1.5f, 0, 0.7f);
+    public Vector3 Wind { get; set; } = new(2.1f, 0, 1.0f);
 
     public PlaceSmokePass(GpuContext gpu, FrameLighting frame)
     {

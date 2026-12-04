@@ -128,7 +128,7 @@ internal sealed class Footing
     public float PathLength(int a, int b) => _far[b * Nodes + a] == Nowhere ? 1e6f : _far[b * Nodes + a] * NodeStep;
 
     /// <summary>Digs a shell hole: a bowl 0.3 r deep with a raised rim. Holes deepen each other, to a limit.</summary>
-    public void Crater(float x, float z, float r) { if (_f.Land is { } e) { e.Crater(x, z, r); Resample(x, z, r * 3.2f); } else Stamp(x, z, r * 1.7f, r, 0); }
+    public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f); } else Stamp(x, z, r * 1.7f, r, 0); }
 
     /// <summary>A pushed-up bank of earth.</summary>
     public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); } else Stamp(x, z, r, r, height); }

@@ -43,7 +43,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
         foreach (var h in _houses) { h.Heat = new float[HeatSide * HeatSide]; h.Field = new int[_g.C * _g.C]; }
-        foreach (var c in setup.Field.OldCraters) _g.Crater(c.X, c.Y, c.Z);
+        foreach (var c in setup.Field.OldCraters) _g.Crater(c.X, c.Y, c.Z, 0.5f + 0.5f * _dice.Unit());
         _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); Settle(setup.Gathered); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
         Show();
     }

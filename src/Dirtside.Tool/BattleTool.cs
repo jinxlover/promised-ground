@@ -18,6 +18,7 @@ internal static class BattleTool
             Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
             Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
             Dirtside.Tool battle --smooth [--seconds S]                                                                    how calmly bodies move
+            Dirtside.Tool battle --moments WIDTH [--seconds S]                                                             where and when most happens at once
             All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat|--country] [--gathered] [--data <folder>]   --every also sets how often a line is printed
             """;
         var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--smooth" or "--held" or "--flat" or "--country") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
@@ -42,6 +43,23 @@ internal static class BattleTool
                 var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome} (ours {t.PeopleCarried}); went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
             });
             foreach (var l in lines) Console.WriteLine(l); return 0;
+        }
+        if (o.TryGetValue("--moments", out var wide))
+        {
+            // Where and when the most happens at once, for pictures and films: shells just burst, bugs close to people, in a circle this wide.
+            using var s = Make(seed, threads); var r = float.Parse(wide) / 2; var bursts = new List<(double T, double X, double Z, float Kg)>(); var found = new List<(double Score, double T, double X, double Z, string Why)>();
+            for (var i = 1; i <= ticksAll; i++)
+            {
+                s.Step(); var t = i / 20.0; foreach (ref readonly var h in s.Happenings) if (h.Kind == HappeningKind.Blast) bursts.Add((t, h.X, h.Z, h.Size)); bursts.RemoveAll(b => b.T < t - 2.5); if (i % 10 != 0) continue;
+                for (var z = -90; z <= 90; z += 10) for (var x = -60; x <= 10; x += 10)
+                {
+                    double fire = 0; int bugs = 0, men = 0, big = 0; foreach (var b in bursts) if (t - b.T > 0.1 && (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r * 0.7) { fire += Math.Sqrt(Math.Min(b.Kg, 10)); if (b.Kg > 3) big++; }
+                    foreach (ref readonly var b in s.Bodies) if (b.Act != Act.Dead && (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r) { if (b.Side == Side.Bugs) bugs++; else men++; }
+                    found.Add((fire * 6 + Math.Min(bugs, 250) * 0.12 + Math.Min(men, 40) * 0.5, t, x, z, $"{big} heavy, fire {fire:F0}, {bugs} bugs, {men} people"));
+                }
+            }
+            var said = new List<(double T, double X, double Z)>(); foreach (var m in found.OrderByDescending(m => m.Score)) { if (said.Any(q => Math.Abs(q.T - m.T) < 4 && Math.Abs(q.X - m.X) + Math.Abs(q.Z - m.Z) < r * 2)) continue; said.Add((m.T, m.X, m.Z)); Console.WriteLine($"--from {m.T:F1} --focus {m.X:F0},{m.Z:F0},{wide}   score {m.Score:F0}: {m.Why}"); if (said.Count == 12) break; }
+            return 0;
         }
         if (o.ContainsKey("--smooth"))
         {

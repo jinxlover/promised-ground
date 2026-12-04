@@ -102,7 +102,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
     {
         var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1 };
         // The file's browns are for winter soil; each burst takes a little of the ground it tore up.
-        s.Tint = (Vector3.One + (earth / new Vector3(0.21f, 0.145f, 0.092f) - Vector3.One) * 0.25f) * d.Range(0.82f, 1.15f);
+        s.Tint = (Vector3.One + (earth / new Vector3(0.21f, 0.145f, 0.092f) - Vector3.One) * 0.25f) * d.Range(0.5f, 1.08f);
         if (kg < 2.6f)
         {
             var i = kg < 0.12f ? 0 : kg < 0.6f ? 1 : d.Chance(0.5f) ? 2 : 3;

@@ -50,13 +50,20 @@ void main()
     if (bare < 0.97)
     {
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
-        float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.70) * tone;
+        float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.58) * tone * 0.92;
         // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
         vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
         s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;
         s.albedo *= 0.62 + 0.72 * lump;
         s.albedo = mix(s.albedo, s.albedo * vec3(1.15, 1.03, 0.86), soil.g * 0.6); // pressed grass shows its pale stems
         s.height = s.height * 0.8 + 0.2 * mid.b;
+        // From further off the small pattern would look woven: it gives way to lumps of every size that never repeat.
+        float off = smoothstep(0.014, 0.05, footprint);
+        if (off > 0.0)
+        {
+            float a = texture(NOISE, whole / 5.3).g, b = texture(NOISE, whole.yx / 11.9 + 0.4).b, c = texture(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0).r;
+            vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * 0.72); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
+        }
     }
     float puddle = 0.0;
     if (bare > 0.02)
@@ -71,7 +78,7 @@ void main()
             gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
-        e.albedo *= vec3(1.20, 1.30, 1.36); e.bend *= 0.5; m.albedo *= vec3(1.14, 1.15, 1.12); m.bend *= 0.8;
+        e.albedo = mix(vec3(dot(e.albedo, vec3(0.3, 0.6, 0.1))), e.albedo, 0.62) * vec3(1.24, 1.24, 1.22); e.bend *= 0.5; m.albedo *= vec3(1.14, 1.15, 1.12); m.bend *= 0.8;
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
         if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
@@ -96,6 +103,8 @@ void main()
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
     }
 
+    if (rise < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, rise)); // dug earth is umber, not rust
+
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
     lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
@@ -106,7 +115,7 @@ void main()
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
-        lit.albedo = mix(lit.albedo, vec3(0.170, 0.148, 0.118), puddle); lit.metallic = puddle * 0.46; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, vec3(0.052, 0.045, 0.035), puddle); lit.metallic = puddle * 0.10; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {
@@ -115,5 +124,8 @@ void main()
         for (int i = 0; i < 5; i++) { float d = 0.35 * exp2(float(i) * 0.8); rim = max(rim, smoothstep(-0.08, 0.10, textureLod(changeShape, changeAt + vec3(way * d * changeScale / CHANGE_TEXELS, 0.0), 0.0).r - rise - climb * d)); }
         lit.occlusion *= 1.0 - 0.72 * rim * puddle;
     }
-    outColour = vec4(shade(lit, worldPosition), 1.0);
+    vec3 colour = shade(lit, worldPosition);
+    // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
+    float down = smoothstep(-0.05, -0.9, rise); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
+    outColour = vec4(colour, 1.0);
 }

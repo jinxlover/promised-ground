@@ -78,26 +78,33 @@ public static class LiveRun
     {
         const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var watch = new Stopwatch();
         // Sim.Tick ticks are done; tick k covers (k-1)*tick .. k*tick. A frame at time t needs tick floor(t/tick)+1 finished.
+        // While the card draws, the next tick is worked out on other threads (nothing reads the simulation then); the parts are told of it before the frame that needs it.
+        var told = c.Sim.Tick; Task? ahead = null; var next = -1.0; var stepWatch = new Stopwatch();
+        void Step() { stepWatch.Restart(); c.Sim.Step(); simMs.Add(stepWatch.Elapsed.TotalMilliseconds); }
+        long Need(double t) => (long)Math.Floor(t / tick + 1e-9) + 1;
+        c.Gpu.WhileWaiting = () => { if (ahead is null && next >= 0 && Need(next) > told) ahead = Task.Run(Step); };
         void Reach(double t)
         {
-            var need = (long)Math.Floor(t / tick + 1e-9) + 1;
-            while (c.Sim.Tick < need)
+            var need = Need(t); ahead?.GetAwaiter().GetResult();
+            while (told < need)
             {
-                watch.Restart(); c.Sim.Step(); simMs.Add(watch.Elapsed.TotalMilliseconds); if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (c.Sim.Tick - 1) * tick;
+                if (c.Sim.Tick == told) Step(); ahead = null; told++; if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (told - 1) * tick;
                 foreach (var p in parts) p.OnTick(c);
             }
             c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
         }
         void Move(float s)
         {
+            ahead?.GetAwaiter().GetResult(); // the ground may be changing just now
             c.Camera.Focus = At(o.X + o.Drift.X * s, o.Z + o.Drift.Y * s); c.Camera.ViewWidthMetres = o.Width * MathF.Pow(o.Drift.Z, s); c.Camera.YawDeg = o.Yaw + o.Drift.W * s;
         }
-        void Draw(double t, double previous, int index, float? blend)
+        void Draw(double t, double previous, int index, float? blend, double then = -1)
         {
+            next = -1;
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
             var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; if (blend is { } b) post = post with { TaaBlend = b };
-            dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); c.Renderer.Render(c.Camera, (float)t, index, post);
+            dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); next = then; c.Renderer.Render(c.Camera, (float)t, index, post); next = -1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.Out))!); var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Out))!, Path.GetFileNameWithoutExtension(o.Out));
         Vector3 At(float x, float z) => c.Place(x, z) with { Y = earth.Roofed(x, z) };
@@ -109,7 +116,7 @@ public static class LiveRun
             for (var f = 0; f < o.Frames; f++)
             {
                 if (o.Drift != new Vector4(0, 0, 1, 0)) Move(f / (float)o.Frames);
-                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
+                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null, o.From + (31 + f) / 60.0); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
                 foreach (var (n, ms) in c.Renderer.LastTimings) { gpu[f] += ms; passes[n] = passes.GetValueOrDefault(n) + ms / o.Frames; }
             }
             static double Worst(double[] v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Length / 100)).Average();
@@ -125,7 +132,7 @@ public static class LiveRun
             for (var f = 0; f < frames; f++)
             {
                 Move(f / (float)frames);
-                Draw(o.From + f / (double)o.Fps, o.From + Math.Max(0, f - 1) / (double)o.Fps, 16 + f, null);
+                Draw(o.From + f / (double)o.Fps, o.From + Math.Max(0, f - 1) / (double)o.Fps, 16 + f, null, o.From + (f + 1) / (double)o.Fps);
                 PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), o.W, o.H, c.Renderer.Output.ReadRgba8());
             }
             Say($"Clip: {frames} frames at {o.Fps} a second beside {stem}");
@@ -147,6 +154,7 @@ public static class LiveRun
                 o = o with { X = p[0], Z = p[1], Width = p[2], Yaw = p.Length > 3 ? p[3] : 0, Pitch = p.Length > 4 ? p[4] : 40 }; c.Camera.PitchDeg = o.Pitch; Move(0); Still(Path.Combine(Path.GetDirectoryName(stem)!, cut[0] + ".png"));
             }
         }
+        c.Gpu.WhileWaiting = null; ahead?.GetAwaiter().GetResult();
         foreach (var p in parts) if (p.Summary is { } s) Console.WriteLine($"{p.Name}: {s}");
         static void Say(FormattableString s) => Console.WriteLine(FormattableString.Invariant(s));
     }
