@@ -22,9 +22,9 @@ G2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # game 
 
 # part group -> (kind, sRGB colour); kinds are in material()
 LOOK = {
-    "coat": ("wax", (94, 84, 64)), "skirt": ("wax", (92, 81, 60)), "trousers": ("cloth", (62, 56, 48)), "scarf": ("cloth", (112, 92, 66)),
+    "coat": ("wax", (84, 77, 62)), "skirt": ("wax", (80, 72, 57)), "trousers": ("cloth", (62, 56, 48)), "scarf": ("cloth", (128, 104, 74)),
     "gloves": ("leather", (70, 50, 36)), "boots": ("leather", (48, 38, 31)), "face": ("skin", (186, 138, 108)), "eyes": ("leather", (26, 22, 20)),
-    "iron": ("iron", (122, 110, 95)), "helmet": ("iron", (126, 113, 97)), "orange": ("iron", (222, 96, 14)), "belt": ("leather", (54, 40, 29)),
+    "iron": ("iron", (108, 97, 84)), "helmet": ("iron", (88, 79, 69)), "orange": ("iron", (222, 96, 14)), "belt": ("leather", (54, 40, 29)),
     "kit": ("cloth", (96, 82, 58)), "steel": ("steel", (98, 95, 91)), "gun": ("steel", (76, 73, 70)), "wood": ("wood", (124, 80, 44)),
     "brass": ("steel", (182, 138, 66)), "lamp": ("glow", (255, 226, 170)), "lining": ("cloth", (42, 36, 30))}
 RIVETED = ("breast", "backplate", "shoulderL", "shoulderR", "kneeLeft", "kneeRight", "bracerLeft", "bracerRight", "tasset1", "tasset-1", "ammobox")

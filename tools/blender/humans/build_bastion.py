@@ -80,7 +80,8 @@ def wall(k):
         k.bar((.45, 1.75, -.55), (.45, 7.1, -.55), .22, .16, "iron", .03); k.rivets(k.line((.45, 1.9, -.46), (.45, 6.9, -.46), .32), (0, 0, 1), .04)
         for y in (2.6, 5.0): k.box((.45, y, -.55), (3.0 - max(0, y - 4.5) * .9, .24, .12), "iron", .02); k.rivets(k.line((-.95, y, -.49), (1.85, y, -.49), .28), (0, 0, 1), .04)
         k.lamp((.45, 5.35, -.28), 1.15); k.bar((.45, 5.30, -.55), (.45, 5.30, -.15), .10, .10, "iron")
-        k.pipe([(-1.62, 1.5, .10), (-1.62, 7.0, .10), (-1.62, 7.0, -.3)], .10, "rust", 8)
+        k.pipe([(-1.62, 1.4, .16), (-1.62, 7.0, .16), (-1.62, 7.0, -.3)], .13, "rust", 10); k.pipe([(2.2, 1.4, .14), (2.2, 6.2, .14), (2.2, 6.2, -.2)], .09, "brass", 8); k.box((2.2, 2.6, .24), (.42, .7, .28), "iron", .03); k.chain((-2.5, 7.4, .85), (.45, 7.55, .16), .7, .17); k.chain((.45, 7.55, .16), (2.5, 7.4, .85), .7, .17)
+        for s in (-1, 1): k.box((.45 + s * 1.95, 4.2, .05), (.34, 1.5, .10), "plate", .02, sides="xXyYZ") if s < 0 else None
     buttress(k, -2.5, 8.0); cornice(k, x0, x1, 8.05, 0); merlons(k, x0, x1, 8.3, .16)
     k.face([(x1, 1.42, -3), (x0, 1.42, -3), (x0, 8.2, -3), (x1, 8.2, -3)], "concrete"); walkway(k, x0, x1, 8.28, -3.3, -.35); k.box((0, 8.10, -1.6), (5, .25, 3.0), "concrete", 0, sides="yYzZ")
     if k.d < 2:
@@ -196,12 +197,15 @@ def bell(k):
 def hall(k):
     """Furnace hall, one 5 m bay: coal goes in by the low hatches behind, iron comes out of the mouth in front. Busy drives the glow."""
     x0, x1 = -2.5, 2.5; zf, zb = 0.0, -11.0; e = 8.6; extrude(k, [(zb - .5, 0), (zf + .5, 0), (zf + .5, .9), (zf + .1, 1.2), (zb - .1, 1.2), (zb - .5, .9)], x0, x1, "concrete")
-    k.arch_wall(I, x0, x1, 1.2, e, [(.4, 2.7, 3.7, 5.9, 8.1)], "concrete", .55, back="glow", rim="iron", rim_w=.2, rim_out=.1); buttress(k, -2.5, 8.2, .95, (1.9, 1.3, .8)); k.box((.4, 3.62, 0), (3.2, .2, .5), "iron", .03)
+    k.arch_wall(I, x0, x1, 1.2, e, [(.4, 2.7, 3.7, 5.9, 8.1)], "plate", .55, reveal="concrete", back="glow", rim="iron", rim_w=.2, rim_out=.1); buttress(k, -2.5, 8.2, .95, (1.9, 1.3, .8)); k.box((.4, 3.62, 0), (3.2, .2, .5), "iron", .03)
     if k.d < 2:
         for x in (-.28, .4, 1.08): k.bar((x, 3.7, -.46), (x, 7.2, -.46), .12, .14, "iron")
         for y in (4.5, 5.4, 6.3): k.box((.4, y, -.46), (2.7, .12, .12), "iron")
     # furnace mouth
     k.box((.4, 2.1, .25), (2.6, 2.2, .7), "brick", .05); k.box((.4, 3.25, .30), (2.9, .22, .95), "iron", .03); k.arch_rim([p + V((0, 0, .61)) for p in k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d])], .20, .08, "iron"); o = k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d]); k.face([p + V((0, 0, .615)) for p in o], "fire", split=False); k.light((.4, 1.9, 1.3), 1.4, 5.0, 0.0); k.box((.4, 1.12, .95), (1.7, .18, .9), "iron", .03); k.light((.4, 6, .6), .5, 4, .2)
+    k.pipe([(2.05, 1.2, .30), (2.05, 7.6, .30), (2.05, 7.6, -.2)], .17, "rust", 12); k.pipe([(-1.45, 3.0, .28), (-1.45, 6.6, .28), (-1.45, 6.6, -.2)], .12, "brass", 10); k.lathe([(0, 0), (.30, .05), (.36, .22), (.36, 1.35), (.30, 1.52), (.12, 1.58), (.12, 1.75), (0, 1.75)], (-1.45, 1.15, .42), (0, 1, 0), "rust", 14)
+    for y in (1.5, 2.3): k.cyl((-1.45, y, .42), (-1.45, y + .08, .42), .385, "iron", 14)
+    k.chain((-2.5, 7.9, .95), (.4, 8.3, .30), .55, .17); k.chain((.4, 8.3, .30), (2.4, 7.9, .5), .45, .17)
     cornice(k, x0, x1, e + .05, zf, .5, .26)
     with k.under(at(0, 0, zb) @ rot("Y", 180)): k.arch_wall(I, x0, x1, 1.2, e, [(0, 2.4, 2.6, 5.6, 7.6)], "concrete", .4, back="plate", rim="iron"); cornice(k, x0, x1, e + .05, 0, .5, .26); buttress(k, 2.5, 8.2, .95, (1.6, 1.1, .7)); k.box((0, 2.0, .35), (1.6, 1.4, .8), "iron", .04); k.box((0, 2.75, .55), (1.8, .12, 1.3), "plate", .02, m=rot("X", 14))
     # riveted roof, five facets, with a raised ridge vent
@@ -450,10 +454,11 @@ def trench_timber(k):
     if k.d < 2:
         for i in range(2): reuse(k, "revet_a", at(-1.25 + i * 1.25, -.75, -.02) @ rot("X", -9) @ Matrix.Diagonal((1.24, 1, 1, 1)), 260 if k.d == 0 else 60)
     for x in (-1.05, 0, 1.05): k.bar((x, -.4, -.06), (x, 1.32, -.30), .13, .13, "timber", .02, turn=True); k.bar((x, 0, -1.0), (x, .95, -.25), .10, .10, "timber", .01, turn=True)
-    pts = [(1.55, 0), (1.15, .22), (.55, .78), (.16, 1.06), (-.16, 1.10), (-.16, 0)]; n = (6, 3, 1)[k.d]; import random; r = random.Random(3)
-    J = [[(0 if i in (0, n) else r.uniform(-.06, .06)) * (0 < j < 5) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
+    pts = [(1.95, -.10), (1.30, .20), (.72, .66), (.30, .98), (.02, 1.10), (-.16, 1.06)]; n = (6, 3, 1)[k.d]; import random; r = random.Random(3)
+    J = [[(0 if i in (0, n) else r.uniform(-.09, .09)) * (0 < j < 5) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
     for i in range(n):
-        for j in range(4): q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q, "earth", uv=[(v.x, v.z * 1.2 + v.y) for v in q], split=False)
+        for j in range(5): q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q, "earth", uv=[(v.x, v.z - v.y * .9) for v in q], split=False)
+    for x in (-1.25, 1.25): e = [V((x, y, z)) for z, y in pts] + [V((x, -.3, -.16))]; k.face(e if x < 0 else e[::-1], "earth")
     bags(k, -1.25, 1.25, 1.08, -.02, 2, 7)
 
 

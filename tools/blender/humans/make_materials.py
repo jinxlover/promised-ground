@@ -62,11 +62,11 @@ def save(i, name, tile, col, rough, metal, h, ao=None):
 @layer("concrete", 4.0)
 def concrete(s):
     """Poured between boards: board lines, tie holes, pour lines, blow holes, spalls, weeping stains."""
-    n1, n2, n3 = noise(1, 2.2, 2), noise(2, 1.2, 20), noise(3, 2.0, 2, sx=3.0, sy=.35); d, ids, dx, dy = cells(1, 16, 0); grain = noise(4, 1.5, 8, sy=3.0, sx=.12); r = np.random.default_rng(5)
+    n1, n2, n3 = noise(1, 2.2, 2), noise(2, 1.2, 20), noise(3, 2.0, 2, sx=.35); d, ids, dx, dy = cells(1, 16, 0); grain = noise(4, 1.5, 8, sy=3.0, sx=.12); r = np.random.default_rng(5)
     line = step(dy * 4, .010, .003); pour = step(np.abs(((Y * 4) % 2) - 1 + (noise(6, 2.4, 2, 24) - .5) * .06), .035, .01); hole = stamp([(x, y) for x in (.125, .375, .625, .875) for y in (.156, .406, .656, .906)], .008, lambda d: 1 - d ** 6)
     pits = stamp(r.random((420, 2)), .0022, lambda d: 1 - d * d); spall = step(noise(7, 2.6, 4), .76, .79)
-    h = (ids - .5) * .006 - line * .005 + grain * .0035 + n2 * .0030 - pits * .004 - hole * .025 - spall * .010 * (0.6 + .8 * n2) - pour * .003
-    base = mix(rgb(106, 100, 91), rgb(134, 127, 115), step(n1, .22, .78)); base = base * (.90 + .20 * ids[..., None]) * (.92 + .16 * grain[..., None]); base = mix(base, rgb(160, 150, 134), spall * .40); base = mix(base, rgb(70, 60, 50), np.clip(step(n3, .50, .95) * .62 + line * .35 + pits * .5 + hole * .9 + pour * .4, 0, 1)); base = mix(base, rgb(110, 66, 38), stamp([(x, y + .012 + .012 * k) for x in (.125, .625) for y in (.156, .656) for k in range(7)], .011, lambda d: 1 - d) * .5)
+    h = (ids - .5) * .009 - line * .005 + grain * .0035 + n2 * .0030 - pits * .004 - hole * .025 - spall * .010 * (0.6 + .8 * n2) - pour * .003
+    base = mix(rgb(92, 87, 79), rgb(117, 110, 100), step(n1, .22, .78)); base = base * (.96 + .08 * ids[..., None]) * (.95 + .10 * grain[..., None]); base = mix(base, rgb(160, 150, 134), spall * .40); base = mix(base, rgb(70, 60, 50), np.clip(step(n3, .52, .95) * .5 + line * .45 + pits * .5 + hole * .9 + pour * .4, 0, 1)); base = mix(base, rgb(110, 66, 38), stamp([(x, y + .012 + .012 * k) for x in (.125, .625) for y in (.156, .656) for k in range(7)], .011, lambda d: 1 - d) * .5)
     return base, .86 - .12 * step(n3, .56, .78), n1 * 0, h
 
 

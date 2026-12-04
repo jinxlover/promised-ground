@@ -16,5 +16,5 @@ void main()
     float strength = s.how.x; float rise = (1.0 + 1.6 * strength) * (1.0 - exp(-t * 0.42)) / 0.42 * (0.85 + 0.3 * r1); vec3 p = s.at.xyz + vec3(0, rise, 0) + wind.xyz * (t - (1.0 - exp(-t * 0.5)) / 0.5) * (0.85 + 0.3 * r2) + vec3(r1 - 0.5, (r3 - 0.5) * 0.6, r2 - 0.5) * (0.5 * s.at.w + t * 0.42);
     float r = s.at.w * 1.15 + t * (0.22 + 0.12 * r3) * (0.6 + 0.8 * min(1.0, s.at.w)) + 0.05;
     vec3 back = normalize(frame.camera.xyz - p), right = normalize(cross(vec3(0, 1, 0), back)), upv = cross(back, right); vec2 c = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1))[gl_VertexIndex];
-    disc = c; puff = vec4(age, r1, 0.62 * strength * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.7), s.how.z); centre = p; axisR = vec4(right, r); axisU = upv; gl_Position = strength <= 0.001 ? vec4(2, 2, 2, 1) : frame.viewProj * vec4(p + (right * c.x + upv * c.y) * r, 1.0);
+    disc = c; puff = vec4(age, r1, 0.8 * sqrt(strength) * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.7), s.how.z); centre = p; axisR = vec4(right, r); axisU = upv; gl_Position = strength <= 0.001 ? vec4(2, 2, 2, 1) : frame.viewProj * vec4(p + (right * c.x + upv * c.y) * r, 1.0);
 }

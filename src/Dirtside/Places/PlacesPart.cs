@@ -118,7 +118,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         }
         if (v.Health < 0.4f && v.Built >= 1 && m.Max.Y > 4 && _rubble is not null)
         {
-            var n = Math.Max(1, (int)((m.Max.X - m.Min.X) / 5f)); for (var i = 0; i < n; i++) { var p = World(new Vector3((i - (n - 1) / 2f) * 4.6f, 0, m.Max.Z * 0.6f)); _extras.Add((_rubble, new PlaceInstance { Place = new Vector4(p, v.Yaw + i * 1.9f + v.Id), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, 0.5f, 0), Tint = new Vector4(1.2f, 1.1f, 0.95f, 0) })); }
+            var n = Math.Max(1, (int)((m.Max.X - m.Min.X) / 5f)); for (var i = 0; i < n; i++) { var p = World(new Vector3((i - (n - 1) / 2f) * 4.6f, 0, m.Max.Z * 0.6f)); _extras.Add((_rubble, new PlaceInstance { Place = new Vector4(p, v.Yaw + i * 1.9f + v.Id), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, 0.5f, 0), Tint = new Vector4(0.62f, 0.54f, 0.45f, 0) })); }
         }
     }
 

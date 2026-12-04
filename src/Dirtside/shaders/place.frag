@@ -45,9 +45,9 @@ void main()
         }
         // Rain streaks: soot washed down from ledges, rust under iron, longest where the wall is closed in.
         vec2 along = vec2(dot(worldPosition, normalize(vec3(n0.z, 0, -n0.x) + vec3(1e-4, 0, 0))), worldPosition.y); float drip = placeNoise(vec3(along.x * 3.1, along.y * 0.16, light.z * 5.0)) * 0.65 + placeNoise(vec3(along.x * 9.0, along.y * 0.35, 3.0)) * 0.35;
-        float streak = steep * smoothstep(0.50, 0.74, drip) * (0.35 + 0.65 * (1.0 - colour.b)); albedo = mix(albedo, stone ? vec3(0.055, 0.047, 0.040) : vec3(0.085, 0.045, 0.024), streak * (stone ? 0.55 : 0.40)); rough = mix(rough, 0.75, streak * 0.4);
+        float streak = steep * smoothstep(0.50, 0.74, drip) * (0.35 + 0.65 * (1.0 - colour.b)); albedo = mix(albedo, stone ? vec3(0.055, 0.047, 0.040) : vec3(0.085, 0.045, 0.024), streak * (stone ? 0.70 : 0.45)); rough = mix(rough, 0.75, streak * 0.4);
         // Soot: what the model says (chimneys), and everything high up near the smoke.
-        float soot = clamp(colour.g * 1.1 + smoothstep(0.45, 1.0, up / max(tint.w, 4.0)) * 0.30 * smoothstep(3.0, 9.0, tint.w) + (1.0 - colour.b) * 0.22, 0.0, 1.0) * smoothstep(0.26, 0.70, big * 0.5 + mid * 0.5 + 0.12);
+        float soot = clamp(colour.g * 1.1 + smoothstep(0.45, 1.0, up / max(tint.w, 4.0)) * 0.30 * 1.5 * smoothstep(3.0, 9.0, tint.w) + (1.0 - colour.b) * 0.22, 0.0, 1.0) * smoothstep(0.26, 0.70, big * 0.5 + mid * 0.5 + 0.12);
         albedo = mix(albedo, vec3(0.026, 0.023, 0.021), soot * 0.68); metal *= 1.0 - soot * 0.7; rough = mix(rough, 0.92, soot * 0.6);
         // Mud thrown up from the ground, and damp above it.
         float mud = smoothstep(0.95, 0.0, up + (mid - 0.5) * 0.9) * (loose ? 0.0 : 1.0); albedo = mix(albedo * (1.0 - 0.25 * smoothstep(2.4, 0.3, up + big)), vec3(0.105, 0.075, 0.048) * (0.7 + 0.6 * mid), mud * 0.75); metal *= 1.0 - mud; rough = mix(rough, 0.8, mud * 0.7);
@@ -68,7 +68,7 @@ void main()
     if (fire)
     {
         float burn = placeNoise(vec3(local.xz * 2.2 + local.y * vec2(1.3, -1.7), pc.misc.x * 1.7)) * 0.6 + placeNoise(vec3(local.xz * 6.0 - local.y, pc.misc.x * 3.1)) * 0.4;
-        result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.2, 0.9, c.a)) * c.a * (0.5 + burn) * (0.10 + 15.0 * fireOn);
+        result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.2, 0.9, c.a)) * c.a * (0.5 + burn) * (0.08 + 5.5 * fireOn);
     }
     result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
     outColour = vec4(result, 1.0);
