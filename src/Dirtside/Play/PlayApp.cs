@@ -21,7 +21,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class PlayApp
 {
-    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high]\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER)";
+    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high]\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
 
     private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
@@ -33,6 +33,7 @@ public sealed class PlayApp
     public Hands Hands => _hands;
     public Swapchain Window => _swapchain;
     public PlaySound? Sound => _sound;
+    public IReadOnlyList<IPlayPart> Parts => _parts;
     public int Battles { get; private set; }
     public float Fps { get; private set; }
 
@@ -49,7 +50,7 @@ public sealed class PlayApp
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; string? folder = null, data = null, quality = null; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
@@ -57,7 +58,7 @@ public sealed class PlayApp
                 if (args[i] == "--play") continue; if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} needs a value."); var (flag, v) = (args[i], args[++i]); int N() => int.Parse(v, CultureInfo.InvariantCulture);
                 switch (flag)
                 {
-                    case "--play-smoke": folder = Path.GetFullPath(v); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
+                    case "--play-smoke": folder = Path.GetFullPath(v); break; case "--minutes": minutes = double.Parse(v, CultureInfo.InvariantCulture); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
                     case "--data": data = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
@@ -72,7 +73,7 @@ public sealed class PlayApp
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
             _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data ?? last.Data), smoke ? new PlaySmoke(folder!) : null).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data ?? last.Data), smoke ? new PlaySmoke(folder!, minutes) : null).Run(); } finally { Glfw.Terminate(); }
         }
         catch (Exception e) { if (smoke) { Console.Error.WriteLine(e); return 1; } Trouble(e, log); return 1; }
     }
@@ -83,7 +84,7 @@ public sealed class PlayApp
         foreach (var folder in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(PlaySettings.Usual)! })
             try
             {
-                Directory.CreateDirectory(folder); var path = Path.Combine(folder, "dirtside-log.txt"); var w = TextWriter.Synchronized(new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true });
+                Directory.CreateDirectory(folder); var path = Path.Combine(folder, "dirtside-log.txt"); if (File.Exists(path)) File.Move(path, Path.Combine(folder, "dirtside-log-before.txt"), true); var w = TextWriter.Synchronized(new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true });
                 w.WriteLine(FormattableString.Invariant($"Dirtside, {DateTime.Now:yyyy-MM-dd HH:mm:ss}")); if (GetConsoleProcessList(new uint[2], 2) <= 1) FreeConsole(); Console.SetOut(w); Console.SetError(w); return path;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -116,7 +117,7 @@ public sealed class PlayApp
             _want = Setup; var watch = Stopwatch.StartNew(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null or { Long: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
                 {
@@ -131,6 +132,7 @@ public sealed class PlayApp
         finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
     }
 
+    public void Look(Vector2 at, float width, float yaw) => _camera?.GoTo(at, width, yaw, now: true);
     public void Quit() => _window.ShouldClose = true;
     public void Remember(PlaySettings s) { Settings = s; s.Save(_settingsFile); }
     public void Continue() { if (_menu.Front) GoHome(); _menu.Close(); }
