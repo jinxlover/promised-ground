@@ -75,16 +75,18 @@ public sealed partial class BattleSim
         var seen = p.Guns > 0 && Watched(p.Mid.X, p.Mid.Y); var smoke = fire.Kind == OrderKind.Smoke; var spread = smoke ? d.Settled : seen ? d.First : d.Blind; return new FireGuess(p.Can, p.Why, p.Wait + p.Flight, spread, shells, left, p.Guns == 0 ? 0 : Inside(p, spread * 0.5f, Side.Bugs), smoke || p.Guns == 0 ? 0 : Inside(p, d.Danger + spread, Side.Humans), seen, p.Deep, p.Wide);
     }
 
-    public int CopyStakes(in Told fire, Span<Vector2> into)
+    public int CopyStakes(in Told fire, Span<Vector2> into, out FireNow block)
     {
-        if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(_batteries[fire.Group - Infantry], fire, at); var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into); return n;
+        block = default; if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(_batteries[fire.Group - Infantry], fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
+        block = Block(p, fire.Kind == OrderKind.Smoke, Watched(p.Mid.X, p.Mid.Y), p.Wait + p.Flight, p.Wait + p.Flight, Salvos(fire.What)); return n;
     }
+
+    private static FireNow Block(in FirePlan p, bool smoke, bool seen, float lands, float of, int left) { var a = p.Mid - p.Along * (p.Wide / 2); var b = p.Mid + p.Along * (p.Wide / 2); return new FireNow(true, smoke, seen, a.X, a.Y, b.X, b.Y, p.Deep, MathF.Max(0, lands), MathF.Max(0.1f, of), left); }
 
     public FireNow Firing(int group)
     {
-        if (group < Infantry || group >= Infantry + _batteries.Length || !_batteries[group - Infantry].Firing) return default; var y = _batteries[group - Infantry]; var a = y.Plan.Mid - y.Plan.Along * (y.Plan.Wide / 2); var b = y.Plan.Mid + y.Plan.Along * (y.Plan.Wide / 2);
-        var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
-        return new FireNow(true, y.Smoke, y.Seen, a.X, a.Y, b.X, b.Y, y.Plan.Deep, MathF.Max(0, land - now), MathF.Max(0.1f, land - from), y.Salvos == int.MaxValue ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0));
+        if (group < Infantry || group >= Infantry + _batteries.Length || !_batteries[group - Infantry].Firing) return default; var y = _batteries[group - Infantry]; var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
+        return Block(y.Plan, y.Smoke, y.Seen, land - now, land - from, y.Salvos == int.MaxValue ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0));
     }
 
     /// <summary>The player's guns: each fires so that its shell lands with the others. The next salvo is loaded while the last is in the air.</summary>

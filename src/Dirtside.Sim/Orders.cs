@@ -46,8 +46,8 @@ public interface ICommanded : ISim
     /// <summary>The group a body belongs to, or -1.</summary>
     int GroupOf(int body);
     FireGuess Guess(in Order fire);
-    /// <summary>Where the first shells of such an order should fall, one for each gun.</summary>
-    int CopyStakes(in Order fire, Span<System.Numerics.Vector2> into) => 0;
+    /// <summary>Where the first shells of such an order should fall, one for each gun, and the block they fill (it may have been drawn to a crowd close by).</summary>
+    int CopyStakes(in Order fire, Span<System.Numerics.Vector2> into, out FireNow block) { block = default; return 0; }
     /// <summary>What a battery's order has come to.</summary>
     FireNow Firing(int group) => default;
 }

@@ -43,7 +43,7 @@ public class OrderTests
     [InlineData(GroupKind.Mortars, 4)]
     public void TheFirstSalvoLandsTogetherWhenTheGuessSaidItWould(GroupKind kind, int guns)
     {
-        using var s = Make(6, bugs: 60); Play(s, 5); var n = Guns(s, kind).Number; var f = new Order(OrderKind.Fire, n, -110, -18, -110, 18, (int)FireSize.Full); var guess = s.Guess(f); Assert.True(guess.Can, guess.Why); Assert.Equal(guns * 6, guess.Shells); Assert.InRange(guess.Seconds, 10, 16); Span<Vector2> stakes = new Vector2[16]; Assert.Equal(guns, s.CopyStakes(f, stakes));
+        using var s = Make(6, bugs: 60); Play(s, 5); var n = Guns(s, kind).Number; var f = new Order(OrderKind.Fire, n, -110, -18, -110, 18, (int)FireSize.Full); var guess = s.Guess(f); Assert.True(guess.Can, guess.Why); Assert.Equal(guns * 6, guess.Shells); Assert.InRange(guess.Seconds, 10, 16); Span<Vector2> stakes = new Vector2[16]; Assert.Equal(guns, s.CopyStakes(f, stakes, out _));
         s.Give(f); var at = new List<float>(); var what = kind == GroupKind.Howitzers ? 0 : 1; for (var i = 0; i < 1600; i++) { s.Step(); foreach (ref readonly var h in s.Happenings) if (h.Kind == HappeningKind.Blast && h.What == what && (kind == GroupKind.Howitzers || h.X < -70)) at.Add((i + h.At) / 20f); } at.Sort();
         Assert.Equal(guess.Shells, at.Count); Assert.InRange(at[0], guess.Seconds - 1.2f, guess.Seconds + 0.5f); Assert.True(at[guns - 1] - at[0] < 0.45f, $"spread over {at[guns - 1] - at[0]:F2} s"); Assert.False(s.Firing(n).Busy); Assert.InRange(at[^1], 35, 75);
     }
