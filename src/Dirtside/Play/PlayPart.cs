@@ -1,0 +1,82 @@
+using System.Numerics;
+using Dirtside.Live;
+using Dirtside.Scene;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// One share of the playable game: the menu, the commands, the settings... Every non-abstract class with a public constructor
+/// taking a <see cref="PlayContext"/> is found and made by itself: nobody edits a shared list. Made anew with every battle.
+/// </summary>
+public interface IPlayPart : IDisposable
+{
+    string Name { get; }
+    /// <summary>Lower goes first (default 100), for input and for drawing.</summary>
+    int Order => 100;
+    /// <summary>Once a frame, before the picture, between steps of the rules. Take what you use out of the input.</summary>
+    void Update(PlayContext c, PlayInput input);
+    /// <summary>Once a frame, after the picture: panels, words, lines on the ground.</summary>
+    void Draw(PlayContext c, IUi ui);
+    /// <summary>After each step of the rules, like <see cref="ILivePart.OnTick"/>.</summary>
+    void OnTick(PlayContext c) { }
+}
+
+public sealed class PlayContext
+{
+    public required LiveContext Live { get; init; }
+    public required ICommanded Battle { get; init; }
+    public required OrbitCamera Camera { get; init; }
+    /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
+    public float Speed { get; set; } = 1;
+    /// <summary>Seconds of battle so far.</summary>
+    public double Time { get; set; }
+    /// <summary>The map point under a window pixel, or null (sky, or over a panel).</summary>
+    public required Func<Vector2, Vector2?> Ground { get; init; }
+    /// <summary>The body nearest to a window pixel within that many pixels, or -1.</summary>
+    public required Func<Vector2, float, int> Pick { get; init; }
+    /// <summary>Ends this battle and begins another at the end of the frame.</summary>
+    public required Action<PlaySetup> Begin { get; init; }
+    public required PlaySetup Setup { get; init; }
+    public required Action Quit { get; init; }
+}
+
+/// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>
+public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, string? Data = null);
+
+/// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>
+public sealed class PlayInput
+{
+    public Vector2 Mouse, MouseMoved; public float Wheel, Dt; public bool Shift, Ctrl, Alt;
+    public bool LeftDown, LeftPressed, LeftReleased, RightDown, RightPressed, RightReleased, MiddleDown;
+    public readonly List<string> Pressed = []; public readonly HashSet<string> Held = [];
+    /// <summary>The mouse is over a panel: nothing on the ground should answer.</summary>
+    public bool OverPanel;
+    public bool Take(string key) => Pressed.Remove(key);
+}
+
+/// <summary>Words, buttons, sliders and lines, asked for anew each frame. Sizes in points that grow with the window. Colours: linear RGB and alpha.</summary>
+public interface IUi
+{
+    Vector2 Size { get; }
+    /// <summary>A panel that can be dragged by its title, folded and scrolled. Everything until EndPanel goes in it, top to bottom. Returns false when folded.</summary>
+    bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true);
+    void EndPanel();
+    void Text(string text, Vector4? colour = null, float size = 15);
+    bool Button(string text, float width = 0);
+    bool Toggle(string text, ref bool on);
+    /// <summary>Drag, or click the number and type it. True when changed.</summary>
+    bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null);
+    bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names);
+    bool TextBox(string id, ref string text, float width = 0);
+    void SameLine(); void Space(float points = 8);
+    // Anywhere on the window, not in a panel.
+    void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false);
+    void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0);
+    void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
+    // On the ground, in map metres, following its shape and hidden by nothing.
+    void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
+    /// <summary>part 0..1 of a ring, for things that fill.</summary>
+    void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1);
+    void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14);
+}
