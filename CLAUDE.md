@@ -20,6 +20,12 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - Within a batch: run only the tests of the part you changed. The whole suite runs once, at integration.
 - A check that has never failed proves nothing: break it on purpose once.
 
+## Balance belongs to the user (4 December 2026)
+- *"leave balance to me ... prefer getting a build into my hands to balance and use over doing rounds and rounds of internal balancing please."*
+- **No balance simulations, tuning rounds or fairness tests.** Pick a sensible first number, put it in a data file, expose it in the game, move on. Test that things work, not that they are fair.
+- Older lines in the docs that ask for balance runs, win rates or tuning sweeps are cancelled by this.
+- When there is a choice, do what gets a playable build to the user sooner.
+
 ## Graphics card and PC
 - One job at a time on the graphics card. `python tools/run.py --gpu --max 20 -- <command>` waits its turn, kills at the cutoff, and is the only way to run
   the game, a capture, a bench, or a Blender GPU render. Compiling and headless simulation don't need it.
