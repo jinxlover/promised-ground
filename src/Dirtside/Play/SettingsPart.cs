@@ -68,7 +68,7 @@ public sealed class SettingsPart : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (Comparing) ui.TextAt(new Vector2(ui.Size.X / 2, 100), "THE GAME'S OWN NUMBERS (let go of F2 for yours)", Orange, 18, middle: true); if (!_open) return;
-        var wide = MathF.Min(600, ui.Size.X - 16); if (ui.Panel("settings", "Balance (F1)", new Vector2(ui.Size.X - wide - 8, 52), new Vector2(wide, ui.Size.Y - 60))) Body(c, ui); ui.EndPanel(); if (_counting) Tell(c, ui);
+        var wide = MathF.Min(600, ui.Size.X - 16); if (ui.Panel("settings", "Balance (F1)", new Vector2(ui.Size.X - wide - 8, 52), new Vector2(wide, ui.Size.Y - 112))) Body(c, ui); ui.EndPanel(); if (_counting) Tell(c, ui);
     }
 
     private void Body(PlayContext c, IUi ui)
