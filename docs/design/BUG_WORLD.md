@@ -30,7 +30,7 @@ A world belongs to whoever has their dead in its ground. It began as a promise a
 ### What our soldiers believe
 1. We came to a good, empty world and buried our first dead with care.
 2. Something dug them up.
-3. It took our children's bodies as well as our soldiers'.
+3. It took our bakers' bodies as well as our soldiers'.
 4. We will bring every one of them home.
 
 All four are true as far as they know. They cross open ground under fire to bring back a friend's body. They carve names by hand. **None of it is an act.**
@@ -107,7 +107,7 @@ Never in a speech. Always through things you can notice.
 1. **Carriers are unarmed.** In any battle, some bugs only pick up bodies, theirs and ours. If you let them work, attacks slacken and then stop for a while. Shoot them, and everything attacks at once. Nobody tells you. *(Field name: the Quiet.)*
 2. **They don't kill the ones carrying dead.** A soldier with a body over his shoulder is the last one they shoot at.
 3. **Your lost soldiers come back, a little.** A bug that returned one of your named Dirts may use his favourite flank, tap his habit on a wall, or stop in front of his old squad.
-4. **Fields near Holdout villages are green.** Fields near big cemeteries are grey.
+4. **Fields near Holdout settlements are green.** Fields near big cemeteries are grey.
 5. **Turning places** look like horror from the air: spirals of bones. On the ground they are tidy, scented and planted, with something small left beside each place.
 6. **The Surgeon's notes** describe shared memory and are filed under nutrition.
 7. **The spiral at First Field** is still there under the memorial. A late mission has you dig it up.

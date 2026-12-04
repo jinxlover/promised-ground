@@ -281,7 +281,7 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 - **The Lien** impounds people in cages, to be won back. **The Standing** leave them asleep in rings, to be woken.
 - Other sources: scouts, drones, radar, terminals, papers, listening posts.
 
-> **Killing prisoners and civilians carries no penalty** ✔ (the user, 4 December 2026). Our soldiers sleep well, and the game never scolds: **morale, Claim and Stipend are untouched,** and it earns nothing either. What follows comes by itself: a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, villages stop trading and talking, and some join the Holdouts. Nobody says why.
+> **Killing prisoners carries no penalty** ✔ *(and there are no civilians ✔)* (the user, 4 December 2026). Our soldiers sleep well, and the game never scolds: **morale, Claim and Stipend are untouched,** and it earns nothing either. What follows comes by itself: a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, and Holdout settlements that used to trade with you stop. Nobody says why.
 
 ---
 
@@ -381,14 +381,14 @@ Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, sup
 - Airdrops are the expensive way round a cut road.
 
 ### 12.4 Points
-Real places: village square, farm, pump station, strongpoint. Each gives Manpower, supply, sight or something special, and all of them count toward winning.
+Real places: old town square, farm, pump station, strongpoint. Each gives Manpower, supply, sight or something special, and all of them count toward winning.
 
 ### 12.5 Research
 A short tree for each side, with three branches (people, machines, ground) and choices that exclude each other. It unlocks heavier guns, aircraft, deep tunnels and stronger calls. **Artillery is capped per side.**
 
 ### 12.6 The Plot
 The Burial Law in play. Registry and Holdouts only.
-- Every death **among your own people** costs a little Claim. Prisoners, Holdouts and civilians you kill cost none (section 9). **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
+- Every death **among your own people** costs a little Claim. Prisoners and Holdouts you kill cost none (section 9). **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
 - In modes that don't move the War, read *Claim* as tickets in Skirmish, held ground in The Line, and a region's loyalty in The Long Claim.
 - The other side's dead can be handed back, for morale and a better chance of prisoner exchange.
 - Each burial steadies troops nearby.
@@ -412,7 +412,7 @@ Silent operations use their own rules, in 20.1.
 |---|---|---|---|
 | **Strength** | All-round, Overhead, engineering | Tunnels, ambush, surprise | Armour, artillery, theft |
 | **Weakness** | Slow, expensive | Weak in the open | Slow to adapt, needs masts |
-| **People resource** | Manpower | Goodwill from villages they protect | Scrap from wrecks and stolen goods |
+| **People resource** | Manpower | Goodwill from the settlements they protect | Scrap from wrecks and stolen goods |
 | **Elite** | None ✔ | Old Hands, arriving by tunnel anywhere near a hatch | Magistrate group, lowered by balloon |
 | **Support calls** | Tender guns, flights, crates | Racks, catapulted smoke, hidden caches, prepared bombs, borrowed drones | Gavel fire, deliveries, floodlights, jamming |
 | **Who calls** | Signaller or leader | Anyone near a field phone or hatch | Any machine linked to a mast |
@@ -545,9 +545,9 @@ Walls break where hit. Rooms, floors and roofs fall separately, and tall buildin
 
 Plants and ground too: bursting pods, deep snow, thin ice, quicksand, clinging brush, stinging vines.
 
-**Battle modifiers:** slower calls; longer cooldowns; one call fewer; **smudged strokes** (strokes are mirrored); heavy anti-air; poor map; more patrols; two enemy factions fighting each other and you; one faction's special version; a roaming titan; low supply; no Dirts; **friendly Dirts fighting across the map**; civilians present; a named enemy commander.
+**Battle modifiers:** slower calls; longer cooldowns; one call fewer; **smudged strokes** (strokes are mirrored); heavy anti-air; poor map; more patrols; two enemy factions fighting each other and you; one faction's special version; a roaming titan; low supply; no Dirts; **friendly Dirts fighting across the map**; a named enemy commander.
 
-**Civilians** run, hide, follow soldiers who lead them, and can be carried. Killing them carries no penalty ✔, only what follows from it (section 9).
+**There are no civilians** ✔ (the user, 4 December 2026). Every human on the planet has a job on somebody's side. Workers caught in a fight drop what they carry and run for the nearest shelter or squad.
 
 **Friendly Dirts** arrive by Dray in named squads. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
 
@@ -578,7 +578,7 @@ Rosters are in the bible, sections 6 to 9.
 | Hidden attackers | Sleeper pit | Slinger post | Skip pair | Ambush cellar |
 | Holds or uses people | Grave field | Cage lot | Sleeping ring | Holding cellar |
 | Changes the map | Scab heart | Scrap mill | Hinge, weather stone | Minefield |
-| Fortress | Great bed | Compound | Great court | Dug-in village |
+| Fortress | Great bed | Compound | Great court | Dug-in settlement |
 
 Destroy the site that stops aircraft, and flights return.
 
@@ -695,7 +695,7 @@ One continent, caught between the Registry, the Holdouts and what wakes undernea
 - **Turns on a campaign map, fights in real time.** Each turn is a few days: move, rest, dig, scout, supply, choose a fight. An enemy commander takes turns too.
 - **Regions help:** an airfield makes aircraft cheaper, a mine gives tunnels, a hospital heals faster.
 - **Death is permanent.** Soldiers carry rank, wounds, friends and gear.
-- **Holdout villages** can be protected, ignored or cleared, and they remember. Alliances are possible.
+- **Holdout settlements** can be protected, ignored or cleared, and they remember. Alliances are possible.
 - Ground keeps its scars and graves.
 - Several endings, including changing sides. Normal saves, or one save only.
 

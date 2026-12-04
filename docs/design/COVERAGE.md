@@ -121,7 +121,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Planet guns against a ship overhead | Wake the big gun | 21 |
 | Weather-making enemy structure | Break the weather | 16, 21 |
 | Caves without support | Same, with shafts | 11 |
-| Cities, civilians, friendly soldiers, gestures they answer | Same | 16, 26, B10 |
+| Cities, friendly soldiers, gestures they answer | Same. **Civilians: none, on purpose** ✔ | 16, 26, B10 |
 | Biomes, hazards, storms, modifiers | Same | 16, B10 |
 | Worlds swallowed or altered | Fallow and Turned worlds | 22, B6, B8 |
 | Galactic war, sectors, regions, supply lines, attack and defence, gambits | The War | 22 |

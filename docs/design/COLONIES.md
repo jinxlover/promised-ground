@@ -16,9 +16,9 @@ Everything else here is a proposal. Numbers are first guesses. Where this file a
 
 - The **ground** gives materials. The richest ground belongs to someone.
 - The **factory** turns them into food, homes, shells, tanks and coffins.
-- The **people** run the factory. They have names, families and limits.
+- The **people** run the factory. They have names, friends and limits.
 - Some of them become **soldiers**. They think for themselves, and they can die.
-- Soldiers win more ground. Every one lost leaves a job empty, a family grieving and a coffin to be made.
+- Soldiers win more ground. Every one lost leaves a job empty, friends grieving and a coffin to be made.
 
 No link can be skipped. That is the difference from other factory games: **nothing you lose is only a number on a belt.**
 
@@ -105,15 +105,15 @@ Those are *basic* machines working all day. Better ones run two and four times a
 
 ## 4. The people
 
-About **30 at the start, up to around 1,500 across the planet**. Everyone has a name, age, skills, family, temperament, home, job and memory. The full design is in [PEOPLE.md](PEOPLE.md). *(The four hidden temperament values from DESIGN.md 5.4 are the same ones. A soldier is a colonist with a rifle.)*
+About **30 at the start, up to around 1,500 across the planet**. Everyone has a name, age, skills, friends, temperament, home, **a job** ✔ and memory. **There are no civilians** ✔. The full design is in [PEOPLE.md](PEOPLE.md). *(The four hidden temperament values from DESIGN.md 5.4 are the same ones. A soldier is a colonist with a rifle.)*
 
 **They need** five things: body (food, water, warmth, health), safety, rest, company, and **peace: to know their dead are looked after.**
 
-**They do:** run machines, haul, build, farm, cook, teach, heal, mend, guard. Machines work without a skilled hand, only worse. They choose their own small moments: who they eat with, where they sit, whose grave they visit.
+**They do:** run machines, haul, build, farm, cook, train, heal, mend, guard. Machines work without a skilled hand, only worse. They choose their own small moments: who they eat with, where they sit, whose grave they visit.
 
-**They come from:** ships the Tender brings down, births, refugees, freed prisoners and Holdouts who trust you. People arrive because they believe in the cause.
+**They come from the muster hall, and each one costs** ✔ bread, bedding, cloth and tools ([PEOPLE.md](PEOPLE.md) 6). No births, refugees or free ships. A freed prisoner comes back to his own job.
 
-**They leave by:** age, sickness, accident, war, or walking off to the Holdouts.
+**They leave by:** sickness, accident, war, or walking off to the Holdouts.
 
 ### 4.1 Call-up
 Soldiers come from your own towns. **Every squad is a street with its lights off.** Call up the millers and the bread slows. Send them home, and they are better for what they learned, or worse. Veterans make fine foremen and bad sleepers. Conscription, volunteers and shifts of home guard are policies you set for each colony.
@@ -165,7 +165,7 @@ So a crude field becomes a town of stills and tank trains, a far pit becomes a f
 | **Survey** | 6 | A team, a tent, a map of what is below |
 | **Camp** | 15 | Extractors, a Picket, crates out by truck |
 | **Hamlet** | 50 | First works, homes, a graveyard |
-| **Town** | 150 | Its own industry, school, aid post, company of Dirts, a name people use |
+| **Town** | 150 | Its own industry, muster hall, aid post, company of Dirts, a name people use |
 | **City** | 400 | Great Works, its own character and its own mind |
 
 A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow a **character** from what happened to them: proud, pious, hard, frightened, easy. They can quarrel with each other, refuse an order, or ask to be left alone.

@@ -19,12 +19,12 @@ Everybody has:
 | **Name, age, look, voice** | Never changes |
 | **Temperament** | The same four hidden values soldiers use: boldness, discipline, patience, quickness. Shown as one plain word |
 | **Skills** | Machines, farming, building, cooking, healing, teaching, shooting, digging, leading. Each 0 to 10, learned by doing |
-| **Ties** | Family, two or three friends, maybe one person they can't stand |
+| **Ties** | A brother, sister or partner for some. Two or three friends, maybe one person they can't stand |
 | **Home and job** | A bed and a place |
 | **Memory** | The ten things that mattered most to them, kept in order. This is where their stories come from |
 | **One habit** | A small thing they do when they can: feed birds, whistle, mend, sit by the furnace |
 
-**Children** (under 14) go to school, play near machines they shouldn't, and change how everyone near them behaves. They never fight or work machines, and cannot be ordered to.
+**There are no civilians** ✔ *(the user, 4 December 2026: "No civilians at all, everyone has a job and cost to make new people")*. Everybody is a grown adult with a job. No children, nobody too old to work, no refugees, nobody who came for free. Section 6 says what a new person costs.
 
 ---
 
@@ -37,7 +37,7 @@ Five needs, each 0 to 100. Most days a decent town keeps them high with no atten
 | **Body** | Two meals a day, water, warmth, sleep, health | Slow, then ill |
 | **Safety** | Walls, Dirts, quiet nights, shelters | Jumpy. Won't work near the edge |
 | **Rest** | A bed of their own, time off, a place to sit | Mistakes, accidents |
-| **Company** | Friends, family near, a mess hall, a shared job | Withdrawn, drifts away |
+| **Company** | Friends near, a mess hall, a shared job | Withdrawn, drifts away |
 | **Peace** | Their dead are looked after, and they believe in what they are doing | See section 5 |
 
 **Mood** is the average, pulled toward the lowest. It does only three things, so that it is easy to read:
@@ -60,13 +60,13 @@ Nobody is given orders one by one. You set **how many** of each job a colony wan
 | Dusk | Second meal, home guard musters |
 | Night | Sleep. Night shift if you run one |
 
-**Jobs** ✔: everyone needs one, and **the job decides what their corpse teaches the bugs** ([RESEARCH.md](RESEARCH.md) 3). Work: *unassigned, field hand, miner, minder, builder, researcher, medic, crew* (trains, vehicles, aircraft). War: *soldier, gunner, flame trooper, signaller.* Cooks, teachers, wardens and captains count as unassigned unless they also serve.
+**Jobs** ✔: everyone needs one, and **the job decides what their corpse teaches the bugs** ([RESEARCH.md](RESEARCH.md) 3). Work: *unassigned (carries, fetches and fills in where it is short), field hand, miner, minder, builder, researcher, medic, crew* (trains, vehicles, aircraft). War: *soldier, gunner, flame trooper, signaller.* Cooks, trainers, wardens and captains count as unassigned unless they also serve.
 
 One *minder* looks after three machines or extractors. A machine with no minder still runs at half speed. One *researcher* uses about 30 science packs a day. **A job counts once it has been held for two days.**
 
 **Night shift** doubles what a works makes, and costs Rest, light and quiet.
 
-**Example: First Field on day ten.** 60 people: 8 children, 2 too old to work, so 50 pairs of hands. The factory plan for that day needs 44 machines and 11 extractors.
+**Example: First Field on day ten.** 60 people, and all of them work. The factory plan for that day needs 44 machines and 11 extractors.
 
 | Job | People |
 |---|---|
@@ -77,7 +77,8 @@ One *minder* looks after three machines or extractors. A machine with no minder 
 | Researchers | 2 |
 | Kitchen | 2 |
 | Medic | 1 |
-| **Needed** | **54. You have 50** |
+| Carrying and filling in | 10 |
+| **Needed** | **64. You have 60** |
 
 *Those missing four are the game. A furnace runs slowly, or the study house is dark, or the line has sixteen rifles.*
 
@@ -112,12 +113,12 @@ A soldier returns with what he learned and what he saw.
 The centre of the whole design, so it must be **heavy but never a punishment loop**.
 
 ### What happens
-1. **The news.** Family and close friends feel it at once, and others in their own measure. Peace drops, most for those closest.
+1. **The news.** Close friends feel it at once, and others in their own measure. Peace drops, most for those closest.
 2. **The body.** If it isn't home, people ask about it. Some will volunteer to fetch it.
 3. **The coffin.** Plain or sealed. The dead wait in a cold room until there is one.
 4. **The funeral.** At dusk. Anyone who wants to comes. Work stops for them, about an hour. Somebody speaks. `[LINE SLOTS: words at a burial]`
 5. **After.** Peace returns, higher than it was for those who stood together.
-6. **Later.** Visits. A name scratched on a machine. A child named after someone.
+6. **Later.** Visits. A name scratched on a machine.
 
 | The dead | Peace of the town, each day |
 |---|---|
@@ -138,15 +139,26 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 
 ## 6. Coming and going
 
-**Arriving.** The Tender brings a small ship about every five days with 6 to 15 people. How many depends on beds, food in store, and what is said about your colony. They come as families and friends, not as a number.
+**New people are made, and they cost** ✔. Nobody arrives for free and nobody is born here. You order them at the **muster hall,** like anything else the works turn out. *(The rest of this part is a proposal, and the numbers are first guesses.)*
 
-**Birth.** Rare, and a great event.
+| A new pair of hands | |
+|---|---|
+| **Costs** | 10 bread, 1 bedding, 2 linen, 1 tools. One free bed |
+| **Takes** | A quarter of a day each. A hall makes four a day, and a second hall makes four more |
+| **Comes out** | An adult with a name, a temperament, a habit and no experience |
+| **A trade** | Pick the job. It counts after two days, as any change of job does |
+| **A soldier** | The same person, plus a kit and a rifle from the works |
+
+- **Where they come from:** sleepers, stacked in the Tender's hold by the hundred thousand. You pay to have them brought down, warmed and dressed. That is why they are all grown, and why nobody's mother is asking.
+- **Skill can't be bought.** A lost veteran is replaced by a stranger for ten loaves and a blanket. *That is the whole human side in one price.*
+- **It never runs out, and it is never free.** Losses are paid for in bread, cloth and beds, so a long war is felt in the bakery first.
+- **Friends form here.** Two sleepers ordered together often stay friends, and some were brothers or partners before they slept.
 
 **Illness and accident.** Fever in crowded homes, lung from dust and fumes, burns, crushed hands. Treated by medics with real supplies. Fittings and guards on machines prevent most of it.
 
 **Leaving.**
 - *Back up to the ship:* the disheartened, when one is in.
-- *Over to the Holdouts:* those whose Peace broke, often after they buried a child. They go at night, and usually take their dead. You may meet them again. They may wave. *(They are not better people. They had to learn to live without using everything up, and some of them miss it.)*
+- *Over to the Holdouts:* those whose Peace broke, often after they buried a friend. They go at night, and usually take their dead. You may meet them again. They may wave. *(They are not better people. They had to learn to live without using everything up, and some of them miss it.)*
 
 ---
 
@@ -161,14 +173,14 @@ A colony remembers as a person does. Each keeps a **chronicle** of its largest e
 | **Devout** | Many funerals, well kept | Peace recovers quickly. Refuses to leave the dead waiting |
 | **Hard** | Hunger, loss, no help | Works well in want. Slow to trust or share |
 | **Easy** | Long quiet, good food | High moods. Poor in a crisis |
-| **Curious** | Schools, studies, strange finds | Faster research. Asks awkward questions |
+| **Curious** | Studies, strange finds | Faster research. Asks awkward questions |
 | **Estranged** | Promises broken by you | Keeps its own stores first. May stop answering |
 
 ### Requests and quarrels
 About one every few days, always from something that truly happened, never from a random deck.
 - *The High Passes haven't had lamp oil for a week, and want to keep their wool until they do.*
 - *Two towns both claim the grave of a man who lived in both.*
-- *A teacher has been taking the children to watch the Carriers.*
+- *A field hand has been leaving bread out for the Carriers.*
 - *The minders at First Field ask for a quiet day. It is a year since the fire.*
 - *First Field wants the hill across the stream burned before the holiday. Nothing lives there now. They would like the view.*
 
@@ -204,7 +216,7 @@ A careful Warden warns too often. A bold Captain goes out at night. When they ma
 | Step | What exists |
 |---|---|
 | **P0-C** | Ten people. Names, two needs (Body, Peace), three jobs, one friend each, one death, one funeral |
-| **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, school, funerals, ships |
+| **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, the muster hall, funerals |
 | **P2** | Two towns, Wardens, Captains, character, requests, moving between towns, Holdouts |
 | **P3 on** | Coming home, long memory, chronicles |
 

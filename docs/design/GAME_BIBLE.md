@@ -731,7 +731,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | 12 | **Jump, hover and step packs, beams, arc guns, ward bubbles** (DESIGN.md 14.3, and the *Ward* in the factory tables) | Some came from enemies who no longer exist. None has a reason, and they don't fit this army or its presses | Leave them out. If the user wants one back, it gets a line first |
 | 13 | **A glowing globe table on the Tender** (picture 07) | The Registry runs on paper | A paper map with lead counters, changed by hand |
 
-**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, children, train, vehicle and air crews, drone operators); missile teams and their posts; anti-air posts, radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, landing-field buildings, the repair yard, barracks, schools and halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
+**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, train, vehicle and air crews, drone operators); missile teams and their posts; anti-air posts, radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, landing-field buildings, the repair yard, barracks, the muster hall and other halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
 
 ---
 
@@ -739,7 +739,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 **Who they are:** settlers who let the Carriers (Body snatchers) take their dead, and have lived in peace with the bugs since. The Registry declared them unlawful. Farmers, miners, deserters and doctors. **They are people too, with the same nature.** They found another way to live with it, and have to choose it again every year.
 
-**Fighting them:** every quiet village is a question. **Playing them:** weak in the open, very hard to shift at home.
+**Fighting them:** every quiet settlement is a question. There are no bystanders in it: everybody works, and everybody can fight. **Playing them:** weak in the open, very hard to shift at home.
 
 **Look:** soft where ours is blocky. Work clothes, broad cloth hats, faded **blue tarpaulin**, welded scrap, hand paint, household things as armour. Almost no shell, because they know whose it is. Their fields are green. No real militia clothing or flags.
 **Sound:** generators, local radio, hand bells as alarms.
@@ -768,7 +768,7 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 
 **Conditions** are in DESIGN.md section 16.
 
-**Places found on many maps:** farms, pump stations, ore lifts, schools, water towers, relay masts, rail yards, landing pads, memorial halls, cemeteries, crashed ships, old trenches, and turning places. *(No chapels. The foundries look like churches, and nobody worships in them.)*
+**Places found on many maps:** farms, pump stations, ore lifts, water towers, relay masts, rail yards, landing pads, memorial halls, cemeteries, crashed ships, old trenches, and turning places. *(No chapels. The foundries look like churches, and nobody worships in them.)*
 
 ---
 
@@ -808,7 +808,7 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 ## 12. The story of the War
 See BUG_WORLD.md sections 4 and 5 for the history, what is hidden and the endings. It is told through broadcasts, crew talk, field logs, soldiers' conversations, names on graves, Cases, and changes to the map of Tilth.
 
-**The shape of it.** The player starts certain. The first days are kind: bread, houses, a school. Then we need something, and take it, and it was somebody's. Every step is reasonable. **No step is ever called wrong.** By the end you can do anything, and you can see what it cost, from above, in one picture.
+**The shape of it.** The player starts certain. The first days are kind: bread, houses, a warm hall. Then we need something, and take it, and it was somebody's. Every step is reasonable. **No step is ever called wrong.** By the end you can do anything, and you can see what it cost, from above, in one picture.
 
 **No speech of regret, and no twist where a villain was behind it.** It was us, and it was popular. What the player does next is theirs. Win, and the planet begins to die. Lose, and our dead are left behind. Between them is the hard thing the Holdouts found: open the graves, carefully, and let some of them go.
 

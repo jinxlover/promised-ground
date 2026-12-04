@@ -58,7 +58,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 
 | Job | They do | What their body can teach |
 |---|---|---|
-| **Unassigned** | Odd work, resting, arriving | Little: who is dangerous, what people are |
+| **Unassigned** | Carrying, fetching, filling in | Little: who is dangerous, what people are |
 | **Field hand** | Crops, ponds, pens | Where food comes from, better gardens |
 | **Miner** | Drills, wells, scrapers | Where we dig, richer ground |
 | **Minder** | Machines | The one machine that stops a works |
@@ -72,7 +72,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 | **Crew** | Trains, vehicles, aircraft | Weak points, stopping engines |
 | **Veteran** *(as well as the job)* | Anyone of veteran rank | Patience, drills, somebody's habits |
 
-**Children are never taken, and teach nothing.** If one dies near bugs, the body is found at the fence in the morning, covered with flowers.
+**There are no children or other civilians** ✔. Everybody has a job, so every body teaches something.
 
 ### What this does to human play
 - **Who stands where matters.** Builders laying track far out, and signallers on hills, are the knowledge you risk.
@@ -139,4 +139,3 @@ The hive tells everyone linked what is happening **now.** A **lesson** goes deep
 | 1 | Bugs need a few of the right bodies, not many of any | Yes. It answers the mass-production problem |
 | 2 | Their own dead give a slow base that can't be stopped | Yes |
 | 3 | Two days in a job before it counts | Yes. Stops last-minute swapping |
-| 4 | Children never taken | Yes |

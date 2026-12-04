@@ -26,10 +26,10 @@ Year 33. The Registry lost the grasslands two years ago, in the **Withdrawal**. 
 | **1** | Not to starve | Place drills, a pit, a pump, a field. Crews carry everything by hand. First furnace, first iron. Put up tents | Placing, crews, stores, people sort their own jobs | *I know what to do next* |
 | **2** | To stop carrying | Cogs, then belts and arms. The first line that runs by itself: ore to iron to cogs. Homes of brick | Belts, arms, machines, power from the stream | **The first time it runs without you** |
 | **3** | Bread | Mill and oven. Food meets mouths: 60 loaves a day for 30 people. A quiet night. Something stands at the fence and goes away | Chains, mixing inputs, the morning page | Comfort. One question |
-| **4** | Room | The first ship lands with 10 people. Beds before dark. Linen and bedding. **Field studies** start research | Growth, needs, research | *They came because of me* |
+| **4** | Room | The muster hall. Order the first 10 people, and pay for them ✔. Beds before dark. Linen and bedding. **Field studies** start research | Growth, needs, research | *I can make more of them* |
 | **5** | To be safe | Nitre beds, powder, casings, shot, rounds. It is slow and it annoys you. Draw a trench. Ten volunteers | Longer chains, shared inputs, digging | *This powder is hopeless* |
 | **6** | To see | A patrol goes to the hills. They meet pale, tall things carrying something between them. Your choice: watch, follow, or shoot. **No order is suggested** | Soldiers, drills, Carriers | Unease |
-| **7** | Better everything | Rebuild the iron line properly. Copy it as a plan. Second ship, 12 people. First faster machines | Plans, ratios, fittings | **Pride in a clean layout** |
+| **7** | Better everything | Rebuild the iron line properly. Copy it as a plan. Order people in batches, as bread allows. First faster machines | Plans, ratios, fittings | **Pride in a clean layout** |
 | **8** | Powder | Scouts bring back white salt from the hills. The map offers **Reclaim**. Earth from there, washed, gives more nitre than fifteen beds do here | Expansion, a second site, trucks by hand road | Delight |
 | **9** | Nothing. It's going well | Salt rolls in and the powder problem is over. At noon a worker at the diggings finds a blue stone beside every hollow. At dusk the birds leave. **The forecast says tomorrow night** | Forecasts, Pickets, resupply | The floor tilting |
 | **10** | To hold | All day to prepare. Then the Sextons come, in pairs, behind moving walls of earth | Everything at once | Below |
