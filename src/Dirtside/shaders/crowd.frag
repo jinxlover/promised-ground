@@ -93,7 +93,7 @@ void main()
             shell = base.a;
             float tone = brightness(base.rgb) / max(pc.material.y, 0.01);
             vec3 plate = lookShell.rgb * mix(vec3(tone), base.rgb / max(pc.material.y, 0.01), 0.3);
-            plate = mix(plate, lookWear.rgb * min(tone * 0.5, 1.4), smoothstep(1.7, 2.9, tone) * 0.85);
+            plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), smoothstep(1.35, 2.1, tone) * 0.9);
             albedo = mix(albedo, plate, shell);
             roughness = mix(roughness, clamp(arm.g * lookShell.a / 0.75, 0.08, 1.0), shell);
             metallic = mix(metallic, lookWear.a, shell);
@@ -102,7 +102,7 @@ void main()
         float worn = (1.0 - colour.a) * smoothstep(0.25, 0.65, fine);
         albedo = mix(albedo, looks ? lookWear.rgb : vec3(0.25, 0.245, 0.215), worn * 0.7);
     }
-    albedo *= 0.80 + 0.42 * own;
+    albedo *= painted ? 0.58 + 0.36 * own : 0.74 + 0.40 * own;
 
     // Mud: thick on the feet, splashed up the sides, rubbed in broad patches; more on the ones that came out of the ground.
     vec3 earth = texture(earthAlbedoMap, at.xz / 1.7).rgb * vec3(0.55, 0.46, 0.38);
@@ -117,9 +117,9 @@ void main()
     float old = clamp(float(lookAge.y) / 80.0, 0.0, 1.0);
     if (mood.z > 0.0)
     {
-        float run = noise3(at * vec3(4.0, 1.6, 4.0) + 71.0) * 0.75 + fine * 0.25;
-        float line = 0.90 - mood.z * 0.36;
-        float blood = smoothstep(line, line + 0.07, run);
+        float run = noise3(at * vec3(3.2, 1.8, 3.2) + 71.0) * 0.42 + noise3(at * vec3(11.0, 5.0, 11.0) + 29.0) * 0.36 + fine * 0.22;
+        float line = 0.80 - mood.z * 0.27;
+        float blood = smoothstep(line, line + 0.09, run);
         albedo = mix(albedo, mix((flags & 8) != 0 ? vec3(0.085, 0.004, 0.003) : vec3(0.046, 0.0025, 0.016), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
         roughness = mix(roughness, mix(0.12, 0.4, old), blood);
         metallic *= 1.0 - blood;
