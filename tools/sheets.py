@@ -3,7 +3,7 @@
     python tools/sheets.py --ref REF.jpg --ours OURS.png --label "wide | normal | 60 fps" --out SHEET.png
 
 Both images are scaled to the same height (default 720 px) without changing their aspect ratio. Reference
-images are for looking at only: sheets go to E:\\WinterLine-data\\out, never into the project.
+images are for looking at only: sheets go to E:\\Dirtside-data\\out, never into the project.
 """
 
 import argparse

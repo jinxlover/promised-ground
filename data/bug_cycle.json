@@ -1,0 +1,182 @@
+{
+ "kinds": {
+  "Keeper": [
+   2,
+   1,
+   2,
+   1
+  ],
+  "Carrier": [
+   3,
+   1,
+   3,
+   2
+  ],
+  "Rider": [
+   1,
+   0,
+   1,
+   1
+  ],
+  "Hurrier": [
+   4,
+   1,
+   4,
+   2
+  ],
+  "Shoveller": [
+   8,
+   2,
+   4,
+   3
+  ],
+  "Censer": [
+   6,
+   2,
+   8,
+   3
+  ],
+  "Lych": [
+   10,
+   2,
+   4,
+   3
+  ],
+  "Beadle": [
+   10,
+   4,
+   8,
+   6
+  ],
+  "Mourner": [
+   8,
+   2,
+   8,
+   3
+  ],
+  "Underminer": [
+   8,
+   2,
+   6,
+   3
+  ],
+  "Bier": [
+   30,
+   6,
+   12,
+   6
+  ],
+  "Verger": [
+   400,
+   80,
+   120,
+   20
+  ]
+ },
+ "night_ten": {
+  "Rider": 60,
+  "Shoveller": 14,
+  "Hurrier": 5,
+  "Censer": 2,
+  "Bier": 2,
+  "Beadle": 1
+ },
+ "night_ten_cost": [
+  274,
+  53,
+  184
+ ],
+ "scenarios": [
+  [
+   "Left alone",
+   [
+    805,
+    759,
+    750,
+    750
+   ],
+   100,
+   100,
+   100,
+   null
+  ],
+  [
+   "We raid them, the dead go home",
+   [
+    663,
+    461,
+    418,
+    417
+   ],
+   100,
+   100,
+   72,
+   null
+  ],
+  [
+   "We raid them and burn the dead",
+   [
+    662,
+    452,
+    364,
+    274
+   ],
+   97,
+   79,
+   0,
+   null
+  ],
+  [
+   "One scraper from day 8",
+   [
+    801,
+    432,
+    17,
+    0
+   ],
+   20,
+   0,
+   100,
+   17
+  ],
+  [
+   "Three scrapers from day 8",
+   [
+    793,
+    190,
+    7,
+    0
+   ],
+   0,
+   0,
+   100,
+   11
+  ],
+  [
+   "One scraper, stopped on day 30",
+   [
+    801,
+    485,
+    365,
+    362
+   ],
+   47,
+   48,
+   100,
+   17
+  ],
+  [
+   "One scraper, stopped on day 30, then a Return yard",
+   [
+    801,
+    498,
+    620,
+    749
+   ],
+   54,
+   100,
+   100,
+   17
+  ]
+ ]
+}

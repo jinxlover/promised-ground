@@ -1,7 +1,7 @@
 """The look test's troop carrier (task 5): an invented wheeled 8x8 armoured carrier, built here from primitives.
 
 Run: blender -b --factory-startup --python tools/blender/build_carrier.py
-Writes assets/models/carrier.glb, assets/models/carrier.vehicle.json and E:\\WinterLine-data\\blender\\carrier.blend.
+Writes assets/models/carrier.glb, assets/models/carrier.vehicle.json and E:\\Dirtside-data\\blender\\carrier.blend.
 
 Based on a real 8x8 infantry carrier of the Stryker / LAV III family for logical sense (user rule 2026-11-30: real
 counterparts, minute details changed): about 6.8 x 2.7 m, roof about 2 m with a remote gun mount on top, 12.00 R20

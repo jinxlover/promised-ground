@@ -1,0 +1,46 @@
+# Dirtside: rules for every agent
+
+Sci-fi strategy: a Factorio-depth colony fighting a planet of bugs. C#/.NET 10 on BRUTAL (Vulkan). Started from a copy of
+WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\WinterLine-data`.**
+
+## Read first
+1. `docs/PLAN.md`: where we are, who builds what, the gates.
+2. `docs/ART.md` before making anything visible. `docs/BUG_INDUSTRY.md` before touching bugs. `docs/FILM.md`: what it all adds up to.
+3. `docs/design/COLONIES.md` is the heart of the game. Where files disagree: the user's latest words (PLAN.md section 1), then
+   the docs in `docs/`, then COLONIES, then the rest of `docs/design/`.
+
+## Testing: the user's rule (4 December 2026)
+- **Test only major changes, large batches, or changes likely to break everything.** Not every edit. Build often, test rarely.
+- **Never design a test to take more than 15 minutes.** If one overruns that is fine, but **every test has a hard cutoff: 20 minutes,
+  then it is killed** and reported as "cut off", never quietly rerun. Use `python tools/run.py --max 20 -- <command>`.
+- Within a batch: run only the tests of the part you changed. The whole suite runs once, at integration.
+- A check that has never failed proves nothing: break it on purpose once.
+
+## Graphics card and PC
+- One job at a time on the graphics card. `python tools/run.py --gpu --max 20 -- <command>` waits its turn, kills at the cutoff, and is the only way to run
+  the game, a capture, a bench, or a Blender GPU render. Compiling and headless simulation don't need it.
+- Headless, hidden and silent always. Never open a visible window, move the mouse, play sound aloud, or close anything you didn't open.
+- Blender: `E:\Blender\4.2\blender.exe -b`. Prefer CPU geometry work; keep bakes short.
+- Ask before downloading or installing anything. NuGet is an allowlist. No paid generation.
+
+## Working in copies
+- Each track has its own worktree in `E:\Dirtside-data\wt\<track>` on branch `track/<track>`. Use full paths or `git -C`. Stage only your own files; never `git add -A`.
+- Never put a junction or symlink inside a worktree. Never delete a worktree you didn't make.
+- **Write your report file early** (`docs/reports/<track>.md`, one screen) and update it as you go, so a cut-off run can be picked up. Commit small and often.
+- If a worktree already has commits from an earlier run, read its report and continue; don't start over.
+
+## Code
+- `src/Dirtside.Sim`: the rules. No graphics, no packages, no wall clock, no `System.Random`; same seed, same battle. 20 ticks a second.
+- `src/Dirtside`: draws what the simulation says. It never decides anything about the game.
+- They meet only in `src/Dirtside.Sim/View.cs`. Changing that file needs a line in your report.
+- Numbers about the game live in `data/`, not in code.
+- The simulation must not allocate each tick; the renderer must not allocate per body.
+
+## Originality
+Warhammer, Tyranids, Helldivers and Defilade are **inspiration for feeling, shape language and quality.** Every design, name, symbol,
+sound and model is ours. No eagles, skull-and-wing badges, huge round shoulder armour, or recognisable creatures from those games.
+Never use their files. Never name them in anything a player sees.
+
+## Style of writing
+Docs are short and plain; the owner isn't technical. Jokes and slogans are `[LINE SLOT]`: the owner writes or clears them.
+Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never push or publish.

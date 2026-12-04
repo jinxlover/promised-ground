@@ -23,11 +23,11 @@ new pieces take them from the nearest shell surface (rigid kit from one anchor p
 hip / thigh blend). No vertex is weighted to Rifle. Export through export_body.py (copies the shipped skin).
 Masks (COLOR_0): r snow allowance, g dirt, b cavity (ray cast), a edge wear.
 
-For the texturer: E:\\WinterLine-data\\blender\\soldiers_1944.blend (one collection per model with the separate
-parts, unwrapped, plus the joined LOD0), and E:\\WinterLine-data\\blender\\soldiers_1944\\<model>_parts.png (part ID
+For the texturer: E:\\Dirtside-data\\blender\\soldiers_1944.blend (one collection per model with the separate
+parts, unwrapped, plus the joined LOD0), and E:\\Dirtside-data\\blender\\soldiers_1944\\<model>_parts.png (part ID
 map in UV space) with parts.json (part -> fabric, ID colour). Placeholder maps are flat part colours; they are only
 rewritten while they are still this script's own placeholders (hashes kept in placeholder_hashes.json).
-Review renders (Cycles on the CPU): E:\\WinterLine-data\\review\\1944-soldiers\\.
+Review renders (Cycles on the CPU): E:\\Dirtside-data\\review\\1944-soldiers\\.
 """
 import hashlib
 import json
@@ -54,7 +54,7 @@ from common import MeshBuilder  # noqa: E402
 SHIPPED = os.path.join(common.MODELS, "soldier_skinned.glb")
 WORK = os.path.join(common.WORK, "soldiers_1944")
 BLEND_NAME = "soldiers_1944"
-REVIEW = r"E:\WinterLine-data\review\1944-soldiers"
+REVIEW = r"E:\Dirtside-data\review\1944-soldiers"
 ANIM = os.path.join(common.ASSETS, "anim")
 SET = "body"
 MAP = 2048

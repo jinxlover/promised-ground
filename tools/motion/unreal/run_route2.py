@@ -7,7 +7,7 @@ Per clip: setup_clip.py builds a level sequence + Generated Animation section (s
 guidance 2/2 as route 1, plus the plugin's post-processing); the generator's QualityMode is set to Override with
 ObjectToolset (its enum is not exposed to Python); the Sequencer toolbar "Generate" button is clicked through
 SlateInspector (no scripting call starts generation); the editor log is watched for this request's
-"Generation complete"; export_clip.py writes E:\\WinterLine-data\\motion\\fbx\\unreal\\<clip>.fbx.
+"Generation complete"; export_clip.py writes E:\\Dirtside-data\\motion\\fbx\\unreal\\<clip>.fbx.
 """
 
 import argparse
@@ -57,7 +57,7 @@ def main():
     ap.add_argument("--prompts", default=os.path.join(HERE, "..", "prompts.json"))
     ap.add_argument("--log", required=True)
     ap.add_argument("--clip", action="append")
-    ap.add_argument("--out", default="E:/WinterLine-data/motion/fbx/unreal")
+    ap.add_argument("--out", default="E:/Dirtside-data/motion/fbx/unreal")
     ap.add_argument("--timeout", type=int, default=900)
     args = ap.parse_args()
     spec = json.load(open(args.prompts, encoding="utf-8"))

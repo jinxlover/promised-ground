@@ -9,7 +9,7 @@ Blender Studio "Human Base Meshes" bundle v1.4.1 (https://studio.blender.org). U
 "GEO-body_male_realistic" (asset "Body Male - Realistic"), author **Dan Ulrich**, asset licence **CC0** (the bundle
 README: "All provided assets are public domain under the CC0 license"). Its base level is the starting surface of the
 soldiers (soldier_*.glb): clothes, boots, kit, rifle, rig and poses are built by tools/blender/build_soldier.py. The
-bundle stays on E: (E:\WinterLine-data\downloads\human-base), never in the project.
+bundle stays on E: (E:\Dirtside-data\downloads\human-base), never in the project.
 
 ## Made for this project (no third-party content)
 - Textures paint, cloth, skin, leather: generated from seeded noise by tools/blender/build_textures.py.
@@ -23,11 +23,11 @@ bundle stays on E: (E:\WinterLine-data\downloads\human-base), never in the proje
 This slice is for local use. If it is ever distributed to players, the licence requires: the copyright notice in
 the credits, the BRUTAL logo (ahwoo.com/brutal-branding) before gameplay, and NOTICE.txt shipped alongside.
 
-## Sound (task 8a, downloaded 2026-11-30; raw packs kept on E:\WinterLine-data\audio, never in the project)
+## Sound (task 8a, downloaded 2026-11-30; raw packs kept on E:\Dirtside-data\audio, never in the project)
 Every file in assets/audio is listed below: what it is, where it came from, licence and size (139 files, 24.2 MB,
 mono 16-bit 48 kHz). "recording" = sliced from a real recording; "made" = synthesised by this project's code
-(src/WinterLine/Audio/SoundBuild.cs, WinterLine --build-sounds), some with a real recording mixed in as a layer.
-The bank is rebuilt from the staged sources with tools/audio/stage_sources.sh and WinterLine --build-sounds.
+(src/Dirtside/Audio/SoundBuild.cs, Dirtside --build-sounds), some with a real recording mixed in as a layer.
+The bank is rebuilt from the staged sources with tools/audio/stage_sources.sh and Dirtside --build-sounds.
 
 Sources (all CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/ ; no attribution required, given anyway):
 - **The Free Firearm Sound Library** ("Prepared SFX Library.7z", 194 MB), by Ben Jaszczak, Brian Nelson, Kevin Heras

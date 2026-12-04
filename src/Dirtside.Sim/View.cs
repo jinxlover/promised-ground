@@ -1,0 +1,116 @@
+using System.Numerics;
+
+namespace Dirtside.Sim;
+
+// The one border between the rules (Dirtside.Sim) and the picture (Dirtside). The picture reads these and never writes them.
+// Coordinates: metres, X east, Y up, Z south, origin at the map's middle. Positions are double so a 32 km map stays exact;
+// the renderer subtracts the camera's origin before it makes floats.
+
+public enum Side : byte { Nobody = 0, Humans = 1, Bugs = 2 }
+
+/// <summary>What a body is doing, as the picture needs it. The clip for (kind, act) is the renderer's business.</summary>
+public enum Act : byte
+{
+    Idle, Walk, Run, Crawl, TakeCover, Aim, Fire, Reload, Throw, Strike, Work, Lift, Carry, Feed, Fly, Emerge, Flinch, Wounded, Dead, Ride,
+}
+
+/// <summary>What a carried, piled or moved load looks like (an index into the item list of the game data).</summary>
+public readonly record struct Cargo(ushort Item, ushort Amount) { public bool Any => Amount > 0; }
+
+/// <summary>One living or dead thing: colonist, soldier, bug, vehicle, engine, wagon. Filled in place each tick.</summary>
+public struct BodyView
+{
+    /// <summary>Never reused in one game. Bodies may move to another place in the list between ticks.</summary>
+    public int Id;
+    /// <summary>Index into <see cref="ISimView.Kinds"/>.</summary>
+    public ushort Kind;
+    public Side Side;
+    public Act Act;
+    public double X, Z;
+    /// <summary>Height above the ground surface (0 for walkers; flyers, riders and tunnellers use it).</summary>
+    public float Lift;
+    /// <summary>Radians, 0 = facing +Z, growing towards +X. <see cref="AimYaw"/>: turret, or the soldier's rifle.</summary>
+    public float Yaw, AimYaw;
+    public Vector2 Velocity;
+    /// <summary>Seconds in this act, so clips start when the act did.</summary>
+    public float ActTime;
+    /// <summary>0 dead .. 1 whole.</summary>
+    public float Health;
+    /// <summary>Bit per breakable part gone (limbs and plates, in the order the model names them).</summary>
+    public ushort PartsLost;
+    /// <summary>Shell material for bugs, paint or job for humans: index into the kind's looks.</summary>
+    public byte Look;
+    public Cargo Load;
+    /// <summary>Body this one rides or is carried by, or -1.</summary>
+    public int Carrier;
+}
+
+/// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
+public struct PlaceView
+{
+    public int Id;
+    public ushort Kind;
+    public Side Side;
+    public double X, Z;
+    public float Yaw;
+    /// <summary>0 planned .. 1 finished. Below 1 the picture shows it being built or grown.</summary>
+    public float Built;
+    public float Health;
+    /// <summary>0 stopped .. 1 flat out. Drives smoke, wheels, glow, pulsing.</summary>
+    public float Busy;
+    /// <summary>How full it is, 0..1, and of what: piles, tanks, belts, cisterns show it.</summary>
+    public float Full;
+    public Cargo Holds;
+    /// <summary>Changes whenever anything but Busy/Full changes, so the picture can keep what it built.</summary>
+    public int Version;
+}
+
+public enum HappeningKind : byte
+{
+    /// <summary>A weapon went off at From towards To. Size = calibre in mm.</summary>
+    Shot,
+    /// <summary>Something burst at To. What = munition index. Size = kg of explosive.</summary>
+    Blast,
+    /// <summary>Body was hit at To, from direction From. Size = damage share 0..1. What = part index, 255 none.</summary>
+    Hit,
+    /// <summary>Body lost part What at To, thrown along From.</summary>
+    PartOff,
+    /// <summary>Body died at To. From = direction and strength of what killed it. Size: 0 fell whole, 1 torn to pieces.</summary>
+    Death,
+    /// <summary>The ground changed (crater, trench dug or filled, mound). Size = radius. What = GroundShape.</summary>
+    Ground,
+    Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
+}
+
+public enum GroundShape : byte { Crater, Trench, Fill, Mound, Scorch, Rut }
+
+/// <summary>Something that happened in one tick: what effects and sound are made from.</summary>
+public readonly record struct Happening(HappeningKind Kind, float At, int Body, int Other, ushort What, double X, double Z, float Lift,
+    Vector3 From, float Size);
+
+/// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>
+public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts);
+
+/// <summary>The state after a tick. Spans are valid until the next call to Step.</summary>
+public interface ISimView
+{
+    const int TicksPerSecond = 20;
+    long Tick { get; }
+    IReadOnlyList<KindInfo> Kinds { get; }
+    IReadOnlyList<string> Items { get; }
+    ReadOnlySpan<BodyView> Bodies { get; }
+    ReadOnlySpan<PlaceView> Places { get; }
+    /// <summary>Everything that happened during this tick, in order.</summary>
+    ReadOnlySpan<Happening> Happenings { get; }
+    /// <summary>Ground height in metres, with every crater and trench so far.</summary>
+    float Ground(double x, double z);
+    /// <summary>Half the width of the square map, in metres.</summary>
+    double HalfSize { get; }
+    ulong Seed { get; }
+}
+
+/// <summary>A game that can be stepped: the real one, and small stand-ins that the picture is built against.</summary>
+public interface ISim : ISimView
+{
+    void Step();
+}

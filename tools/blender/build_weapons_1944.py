@@ -9,7 +9,7 @@ Frames. Each .glb's own (glTF) node space IS the frame the weapon is modelled in
 as they are:
 - Held weapons (m1, kar98k, rpzb54): the soldier's Rifle joint frame (glTF joint local of soldier_skinned.glb):
   metres, bore +Y, top +Z, right +X; right grip (0, 0, -0.05), left hand on the handguard (0, 0.22, -0.012), stock
-  end near (0, -0.37, 0.02) (E:/WinterLine-data/motion/retarget/rifle_points.json). An optional hold offset in the
+  end near (0, -0.37, 0.02) (E:/Dirtside-data/motion/retarget/rifle_points.json). An optional hold offset in the
   sidecar is applied as joint @ hold @ vertex.
 - Rocket in flight: nose +Y, top +Z, origin at the nozzle exit.
 - Rocket pair: the soldier's model space at rest (front +X, up +Y, right +Z), origin on the wearer's back.

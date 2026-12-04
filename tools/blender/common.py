@@ -28,11 +28,11 @@ PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ASSETS = os.path.join(PROJECT, "assets")
 MODELS = os.path.join(ASSETS, "models")
 TEXTURES = os.path.join(ASSETS, "textures")
-WORK = r"E:\WinterLine-data\blender"
+WORK = r"E:\Dirtside-data\blender"
 PREVIEWS = os.path.join(WORK, "previews")
 
 # Materials the game knows (assets/textures/<name>/Diffuse.png|jpg, nor_gl, arm). Keep in step with
-# MeshPass.MaterialLibrary in src/WinterLine/Render/MeshPass.cs; check_assets.py compares them.
+# MeshPass.MaterialLibrary in src/Dirtside/Render/MeshPass.cs; check_assets.py compares them.
 MATERIALS = ("bark", "twig_card", "planks", "burlap", "metal", "snow", "earth", "paint", "cloth", "skin", "leather")
 
 

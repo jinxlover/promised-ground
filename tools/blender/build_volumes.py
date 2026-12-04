@@ -8,10 +8,10 @@ Python error (--python-exit-code 1).
     python tools/blender/build_volumes.py proof|mfblast|mfsmoke [--no-preview] [--export-only]
 
 Default: blast and smoke, made by procedural_volume.py -> assets/volumes/blast_ground.wlvol and smoke_white.wlvol
-(about 1 min each to generate, ~3 min each for previews). Previews: E:\\WinterLine-data\\volumes\\<preset>\\previews.
+(about 1 min each to generate, ~3 min each for previews). Previews: E:\\Dirtside-data\\volumes\\<preset>\\previews.
 proof / mfblast / mfsmoke: the Mantaflow route (bake_blast.py + export_wlvol.py); results stay on E:.
 Before anything runs, the preset's old .wlvol, stats.json and check.png are deleted, so a failed build never leaves
-an older file that looks like this build's result. Logs: E:\\WinterLine-data\\volumes\\<preset>\\*.log.
+an older file that looks like this build's result. Logs: E:\\Dirtside-data\\volumes\\<preset>\\*.log.
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -23,7 +23,7 @@ import time
 BLENDER = r"E:\Blender\4.2\blender.exe"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
-VOLUMES = r"E:\WinterLine-data\volumes"
+VOLUMES = r"E:\Dirtside-data\volumes"
 PROCEDURAL = {"blast": "blast_ground", "smoke": "smoke_white", "directional": "blast_directional", "column": "blast_column",
               "airburst": "airburst", "snowburst": "snow_burst", "muzzle": "muzzle_large", "fire": "vehicle_fire",
               "column_smoke": "black_smoke_column", "smoke_grenade": "smoke_grenade", "cookoff": "cookoff_fireball"}

@@ -1,15 +1,15 @@
 """Soldier animation clips (stage 2, task 2): retarget Kimodo BVH onto SoldierRig, export the skinned soldier and the
 .wlanim clips, check them, and render review videos.
 
-    blender -b --factory-startup --disable-autoexec E:\\WinterLine-data\\blender\\soldier.blend \\
+    blender -b --factory-startup --disable-autoexec E:\\Dirtside-data\\blender\\soldier.blend \\
         --python tools/blender/export_clips.py -- STAGE [--clip NAME ...] [--force] [--max-seconds N]
 
 STAGE
-    solve    retarget each clip (tools/motion/clips.json) -> E:\\WinterLine-data\\motion\\retarget\\<clip>.npz
+    solve    retarget each clip (tools/motion/clips.json) -> E:\\Dirtside-data\\motion\\retarget\\<clip>.npz
     export   skinned soldier glbs + assets/anim/<clip>.wlanim for every solved clip, then the checks. Exit 1 if
              any clip fails a check (its .wlanim is not written; the failures are printed and in checks.json).
     render   skinned review frames (game camera 40 degrees down + side view) and <clip>.mp4 in
-             E:\\WinterLine-data\\motion\\review\\clips\\; `reel` joins them into review\\all_clips.mp4.
+             E:\\Dirtside-data\\motion\\review\\clips\\; `reel` joins them into review\\all_clips.mp4.
     sheet    a small contact sheet per clip (to choose between attempts quickly).
 Every stage skips work whose output exists unless --force, so a cut-off run resumes. soldier.blend is never saved.
 
@@ -44,7 +44,7 @@ import common  # noqa: E402
 import retarget as rt  # noqa: E402
 from build_soldier import BONES, FACTIONS  # noqa: E402
 
-MOTION = r"E:\WinterLine-data\motion"
+MOTION = r"E:\Dirtside-data\motion"
 RETARGET_DIR = DEFAULT_RETARGET_DIR = os.path.join(MOTION, "retarget")
 NO_CONTACTS = False   # --no-contacts: solve with every contact label off (to prove the slide gate fails)
 REVIEW_DIR = os.path.join(MOTION, "review", "clips")

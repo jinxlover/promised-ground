@@ -4,11 +4,11 @@ Run (always with --disable-autoexec: the base mesh comes from a downloaded .blen
     blender -b --factory-startup --disable-autoexec --python tools/blender/build_soldier.py [-- --preview [--gpu]]
 Writes assets/models/soldier_<pose>.glb (faction A) and soldier_<pose>_b.glb (faction B) for the poses run,
 kneel_aim, prone and crouch_walk, assets/models/soldier_contacts.json (where each pose touches the ground), and
-E:\\WinterLine-data\\blender\\soldier.blend: the rest-pose mesh skinned to the rig (armature modifier kept), the
+E:\\Dirtside-data\\blender\\soldier.blend: the rest-pose mesh skinned to the rig (armature modifier kept), the
 rifle, and one action per pose, ready for motion capture in stage 2.
 
 Base body: "Body Male - Realistic" by Dan Ulrich from the Blender Studio Human Base Meshes bundle v1.4.1 (CC0),
-appended from E:\\WinterLine-data\\downloads\\human-base\\unpacked\\ (base level of its multires; nothing else from
+appended from E:\\Dirtside-data\\downloads\\human-base\\unpacked\\ (base level of its multires; nothing else from
 the bundle is used). Everything else is built here: the clothes are the body surface pushed out with procedural
 folds (jacket with hem / cuff / collar lips, trousers bloused into boots, gloves, neck gaiter), boots with soles,
 helmet with cover, band, rails and strap, plate carrier with cummerbund, shoulder straps and pouches, belt kit,
@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import common  # noqa: E402
 from common import MeshBuilder  # noqa: E402
 
-BUNDLE = r"E:\WinterLine-data\downloads\human-base\unpacked\human-base-meshes-bundle-v1.4.1\human_base_meshes_bundle.blend"
+BUNDLE = r"E:\Dirtside-data\downloads\human-base\unpacked\human-base-meshes-bundle-v1.4.1\human_base_meshes_bundle.blend"
 BODY = "GEO-body_male_realistic"
 SCALE = 1.05            # 1.69 m base -> 1.775 m soldier
 POSES = ("run", "kneel_aim", "prone", "crouch_walk")

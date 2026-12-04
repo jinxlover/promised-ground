@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
   Makes the stage 1 review materials: three labelled comparison sheets (wide vs ss1, medium vs ss3, extreme vs the
-  extreme reference frame) and a 10 s clip per view, in E:\WinterLine-data\review\<date>\.
+  extreme reference frame) and a 10 s clip per view, in E:\Dirtside-data\review\<date>\.
 
 .DESCRIPTION
   Everything renders offscreen (no window). Each step has a time limit and stops only the process it started.
-  Reference images are read from E:\WinterLine-data\reference and are never copied into the project.
+  Reference images are read from E:\Dirtside-data\reference and are never copied into the project.
 
   powershell -ExecutionPolicy Bypass -File tools\make_review.ps1 [-Validate] [-ClipSeconds 10] [-ClipFps 24]
 
@@ -20,15 +20,15 @@ param(
     [int] $ClipHeight = 720,
     # From the first smoke columns rising, through the hero blast (-0.6), to the last smoke fading.
     [double] $ClipStart = -2.5,
-    [string] $OutRoot = 'E:\WinterLine-data\review',
-    [string] $References = 'E:\WinterLine-data\reference',
+    [string] $OutRoot = 'E:\Dirtside-data\review',
+    [string] $References = 'E:\Dirtside-data\reference',
     [int] $CaptureTimeoutSec = 300,
     [int] $ClipTimeoutSec = 1500
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $root 'src\WinterLine\WinterLine.csproj'
-$exe = Join-Path $root 'src\WinterLine\bin\Release\net10.0\WinterLine.exe'
+$project = Join-Path $root 'src\Dirtside\Dirtside.csproj'
+$exe = Join-Path $root 'src\Dirtside\bin\Release\net10.0\Dirtside.exe'
 $layer = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\Vulkan\Win64'
 $date = Get-Date -Format 'yyyy-MM-dd'
 $out = Join-Path $OutRoot $date
@@ -64,8 +64,8 @@ function Invoke-Limited([string] $file, [string[]] $arguments, [int] $timeoutSec
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
     $psi.Environment['DOTNET_CLI_TELEMETRY_OPTOUT'] = '1'
-    # Validation is opt-in in the game (WINTERLINE_VALIDATE); the layer is found through VK_LAYER_PATH only.
-    if ($Validate) { $psi.Environment['VK_LAYER_PATH'] = $layer; $psi.Environment['WINTERLINE_VALIDATE'] = '1' }
+    # Validation is opt-in in the game (DIRTSIDE_VALIDATE); the layer is found through VK_LAYER_PATH only.
+    if ($Validate) { $psi.Environment['VK_LAYER_PATH'] = $layer; $psi.Environment['DIRTSIDE_VALIDATE'] = '1' }
     $p = [System.Diagnostics.Process]::Start($psi)
     $stdout = $p.StandardOutput.ReadToEndAsync()
     $stderr = $p.StandardError.ReadToEndAsync()

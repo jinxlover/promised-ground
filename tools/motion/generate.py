@@ -23,7 +23,7 @@ import threading
 import time
 
 ENGINE_KIMODO = r"E:\Epic Games\UE_5.9\Engine\Plugins\Experimental\Animation\Kimodo\Content\Python\kimodo"
-DATA_ROOT = r"E:\WinterLine-data\motion"
+DATA_ROOT = r"E:\Dirtside-data\motion"
 WATCHDOG_SECONDS = 40 * 60
 
 

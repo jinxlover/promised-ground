@@ -14,7 +14,7 @@ if not actor:
     actor = actors.spawn_actor_from_object(mesh, unreal.Vector(0, 0, 0))
     actor.set_actor_label(label)
 
-folder = '/Game/WinterLine'
+folder = '/Game/Dirtside'
 unreal.LevelSequenceEditorBlueprintLibrary.close_level_sequence()
 name, n = f'LS_{clip}', 1
 while unreal.EditorAssetLibrary.does_asset_exist(f'{folder}/{name}'):

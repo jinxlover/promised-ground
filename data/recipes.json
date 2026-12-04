@@ -1,0 +1,3130 @@
+{
+ "day_seconds": 2400,
+ "liquids": [
+  "Acid",
+  "Brine",
+  "Crude",
+  "Lift fuel",
+  "Light gas",
+  "Light oil",
+  "Resin",
+  "Resin fuel",
+  "Rock gas",
+  "Spirit",
+  "Tar",
+  "Water"
+ ],
+ "raw": {
+  "Water": {
+   "tier": 0,
+   "kind": "F",
+   "extractor": "Pump",
+   "rate": 40.0
+  },
+  "Grain": {
+   "tier": 0,
+   "kind": "F",
+   "extractor": "Field plot",
+   "rate": 4.0
+  },
+  "Flax": {
+   "tier": 0,
+   "kind": "F",
+   "extractor": "Field plot",
+   "rate": 2.67
+  },
+  "Timber": {
+   "tier": 1,
+   "kind": "L",
+   "extractor": "Cutter",
+   "rate": 8.0
+  },
+  "Iron ore": {
+   "tier": 1,
+   "kind": "M",
+   "extractor": "Drill",
+   "rate": 10.0
+  },
+  "Copper ore": {
+   "tier": 1,
+   "kind": "M",
+   "extractor": "Drill",
+   "rate": 10.0
+  },
+  "Coal": {
+   "tier": 1,
+   "kind": "M",
+   "extractor": "Drill",
+   "rate": 10.0
+  },
+  "Stone": {
+   "tier": 1,
+   "kind": "M",
+   "extractor": "Drill",
+   "rate": 10.0
+  },
+  "Barrow earth": {
+   "tier": 2,
+   "kind": "L",
+   "extractor": "Scraper",
+   "rate": 10.0
+  },
+  "Crude": {
+   "tier": 3,
+   "kind": "M",
+   "extractor": "Well",
+   "rate": 10.0
+  },
+  "Heavy ore": {
+   "tier": 4,
+   "kind": "M",
+   "extractor": "Drill",
+   "rate": 5.0
+  }
+ },
+ "recipes": [
+  {
+   "stage": 1,
+   "machine": "Furnace",
+   "time": 48,
+   "inputs": {
+    "Iron ore": 4
+   },
+   "outputs": {
+    "Iron": 3,
+    "Slag": 1
+   },
+   "poor": true,
+   "note": "straight from the ground",
+   "main": "Iron"
+  },
+  {
+   "stage": 1,
+   "machine": "Furnace",
+   "time": 48,
+   "inputs": {
+    "Copper ore": 4
+   },
+   "outputs": {
+    "Copper": 3,
+    "Slag": 1
+   },
+   "poor": true,
+   "note": "straight from the ground",
+   "main": "Copper"
+  },
+  {
+   "stage": 1,
+   "machine": "Crusher",
+   "time": 24,
+   "inputs": {
+    "Stone": 2
+   },
+   "outputs": {
+    "Limestone": 1,
+    "Sand": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Limestone"
+  },
+  {
+   "stage": 1,
+   "machine": "Washer",
+   "time": 32,
+   "inputs": {
+    "Stone": 2,
+    "Water": 1
+   },
+   "outputs": {
+    "Clay": 2,
+    "Sand": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Clay"
+  },
+  {
+   "stage": 1,
+   "machine": "Kiln",
+   "time": 32,
+   "inputs": {
+    "Clay": 3
+   },
+   "outputs": {
+    "Brick": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Brick"
+  },
+  {
+   "stage": 1,
+   "machine": "Kiln",
+   "time": 80,
+   "inputs": {
+    "Offcuts": 4
+   },
+   "outputs": {
+    "Charcoal": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Charcoal"
+  },
+  {
+   "stage": 1,
+   "machine": "Kiln",
+   "time": 80,
+   "inputs": {
+    "Coal": 4
+   },
+   "outputs": {
+    "Charcoal": 2
+   },
+   "poor": true,
+   "note": "",
+   "main": "Charcoal"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 16,
+   "inputs": {
+    "Iron": 1
+   },
+   "outputs": {
+    "Nails": 4
+   },
+   "poor": false,
+   "note": "",
+   "main": "Nails"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 24,
+   "inputs": {
+    "Iron": 2
+   },
+   "outputs": {
+    "Cog": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Cog"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 24,
+   "inputs": {
+    "Iron": 2
+   },
+   "outputs": {
+    "Pipe": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Pipe"
+  },
+  {
+   "stage": 1,
+   "machine": "Crusher",
+   "time": 24,
+   "inputs": {
+    "Limestone": 2
+   },
+   "outputs": {
+    "Lime": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Lime"
+  },
+  {
+   "stage": 1,
+   "machine": "Mixer",
+   "time": 32,
+   "inputs": {
+    "Lime": 1,
+    "Slag": 1,
+    "Water": 1
+   },
+   "outputs": {
+    "Mortar": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Mortar"
+  },
+  {
+   "stage": 1,
+   "machine": "Mill",
+   "time": 20,
+   "inputs": {
+    "Grain": 2
+   },
+   "outputs": {
+    "Flour": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Flour"
+  },
+  {
+   "stage": 1,
+   "machine": "Oven",
+   "time": 80,
+   "inputs": {
+    "Flour": 3,
+    "Water": 1
+   },
+   "outputs": {
+    "Bread": 5
+   },
+   "poor": false,
+   "note": "",
+   "main": "Bread"
+  },
+  {
+   "stage": 1,
+   "machine": "Still",
+   "time": 120,
+   "inputs": {
+    "Grain": 6,
+    "Water": 2
+   },
+   "outputs": {
+    "Spirit": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Spirit"
+  },
+  {
+   "stage": 1,
+   "machine": "Loom",
+   "time": 32,
+   "inputs": {
+    "Flax": 2
+   },
+   "outputs": {
+    "Linen": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Linen"
+  },
+  {
+   "stage": 1,
+   "machine": "Loom",
+   "time": 24,
+   "inputs": {
+    "Flax": 1
+   },
+   "outputs": {
+    "Rope": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Rope"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Linen": 1,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Dressing": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Dressing"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 20,
+   "inputs": {
+    "Cog": 1,
+    "Iron": 1
+   },
+   "outputs": {
+    "Belt": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Belt"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 32,
+   "inputs": {
+    "Cog": 2,
+    "Iron": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Arm": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Arm"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Cog": 3,
+    "Iron": 4,
+    "Pipe": 2
+   },
+   "outputs": {
+    "Machine frame": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Machine frame"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Iron": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Tools": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Tools"
+  },
+  {
+   "stage": 1,
+   "machine": "Grower",
+   "time": 240,
+   "inputs": {
+    "Grain": 3,
+    "Lime": 1,
+    "Water": 2
+   },
+   "outputs": {
+    "Nitre": 2
+   },
+   "poor": true,
+   "note": "slow garden beds",
+   "main": "Nitre"
+  },
+  {
+   "stage": 1,
+   "machine": "Mixer",
+   "time": 40,
+   "inputs": {
+    "Nitre": 3,
+    "Charcoal": 1
+   },
+   "outputs": {
+    "Powder": 3
+   },
+   "poor": true,
+   "note": "weak, smoky",
+   "main": "Powder"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 12,
+   "inputs": {
+    "Iron": 1
+   },
+   "outputs": {
+    "Casing": 2
+   },
+   "poor": true,
+   "note": "iron, jams more",
+   "main": "Casing"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 12,
+   "inputs": {
+    "Iron": 1
+   },
+   "outputs": {
+    "Shot": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Shot"
+  },
+  {
+   "stage": 1,
+   "machine": "Press",
+   "time": 240,
+   "inputs": {
+    "Casing": 20,
+    "Powder": 10,
+    "Shot": 5
+   },
+   "outputs": {
+    "Service rounds": 1
+   },
+   "poor": false,
+   "note": "one crate = 10 loads",
+   "main": "Service rounds"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Iron": 4,
+    "Cog": 2,
+    "Boards": 2
+   },
+   "outputs": {
+    "Service rifle": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Service rifle"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 100,
+   "inputs": {
+    "Iron": 3,
+    "Linen": 2,
+    "Rope": 1
+   },
+   "outputs": {
+    "Infantry kit": 1
+   },
+   "poor": false,
+   "note": "helmet, plate, overalls",
+   "main": "Infantry kit"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Casing": 1,
+    "Powder": 2,
+    "Iron": 2
+   },
+   "outputs": {
+    "Grenade": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Grenade"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Boards": 6,
+    "Nails": 12,
+    "Linen": 1
+   },
+   "outputs": {
+    "Plain coffin": 1
+   },
+   "poor": false,
+   "note": "accepted, not loved",
+   "main": "Plain coffin"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Linen": 2,
+    "Boards": 1,
+    "Rope": 1
+   },
+   "outputs": {
+    "Bedding": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Bedding"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 16,
+   "inputs": {
+    "Boards": 4,
+    "Rope": 2,
+    "Nails": 3
+   },
+   "outputs": {
+    "Trench set": 2
+   },
+   "poor": false,
+   "note": "timbering and wire posts, 2 m each",
+   "main": "Trench set"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Cog": 1,
+    "Linen": 1,
+    "Brick": 1
+   },
+   "outputs": {
+    "Field study": 2
+   },
+   "poor": false,
+   "note": "research",
+   "main": "Field study"
+  },
+  {
+   "stage": 2,
+   "machine": "Washer",
+   "time": 40,
+   "inputs": {
+    "Iron ore": 5,
+    "Water": 2
+   },
+   "outputs": {
+    "Washed iron": 5,
+    "Nickel dust": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Washed iron"
+  },
+  {
+   "stage": 2,
+   "machine": "Furnace",
+   "time": 48,
+   "inputs": {
+    "Washed iron": 4
+   },
+   "outputs": {
+    "Iron": 5,
+    "Slag": 1
+   },
+   "poor": false,
+   "note": "more metal from the same ore",
+   "main": "Iron"
+  },
+  {
+   "stage": 2,
+   "machine": "Washer",
+   "time": 40,
+   "inputs": {
+    "Copper ore": 5,
+    "Water": 2
+   },
+   "outputs": {
+    "Washed copper": 5,
+    "Rare dust": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Washed copper"
+  },
+  {
+   "stage": 2,
+   "machine": "Furnace",
+   "time": 48,
+   "inputs": {
+    "Washed copper": 4
+   },
+   "outputs": {
+    "Copper": 5,
+    "Sulphur": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Copper"
+  },
+  {
+   "stage": 2,
+   "machine": "Washer",
+   "time": 40,
+   "inputs": {
+    "Barrow earth": 4,
+    "Water": 2
+   },
+   "outputs": {
+    "Shell": 3,
+    "Barrow salt": 3,
+    "Barrow resin": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Shell"
+  },
+  {
+   "stage": 2,
+   "machine": "Mill",
+   "time": 32,
+   "inputs": {
+    "Timber": 2,
+    "Water": 1
+   },
+   "outputs": {
+    "Pulp": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Pulp"
+  },
+  {
+   "stage": 2,
+   "machine": "Grower",
+   "time": 240,
+   "inputs": {
+    "Grain": 3,
+    "Water": 4
+   },
+   "outputs": {
+    "Fish": 6
+   },
+   "poor": false,
+   "note": "a pond",
+   "main": "Fish"
+  },
+  {
+   "stage": 2,
+   "machine": "Grower",
+   "time": 240,
+   "inputs": {
+    "Grain": 4,
+    "Water": 2
+   },
+   "outputs": {
+    "Wool": 3
+   },
+   "poor": false,
+   "note": "a pen",
+   "main": "Wool"
+  },
+  {
+   "stage": 2,
+   "machine": "Grower",
+   "time": 240,
+   "inputs": {
+    "Lime": 1,
+    "Water": 2,
+    "Nitre": 1
+   },
+   "outputs": {
+    "Bloom": 2
+   },
+   "poor": false,
+   "note": "medicine beds",
+   "main": "Bloom"
+  },
+  {
+   "stage": 2,
+   "machine": "Mill",
+   "time": 40,
+   "inputs": {
+    "Grain": 4,
+    "Water": 1
+   },
+   "outputs": {
+    "Sugar": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Sugar"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 56,
+   "inputs": {
+    "Steel": 2,
+    "Copper": 1
+   },
+   "outputs": {
+    "Spares": 3
+   },
+   "poor": false,
+   "note": "fine parts",
+   "main": "Spares"
+  },
+  {
+   "stage": 2,
+   "machine": "Mixer",
+   "time": 60,
+   "inputs": {
+    "Barrow resin": 2,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Keeping balm": 2
+   },
+   "poor": false,
+   "note": "food lasts, and the dead can wait without shame",
+   "main": "Keeping balm"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 120,
+   "inputs": {
+    "Barrow resin": 2,
+    "Shell plate": 1
+   },
+   "outputs": {
+    "Black shell": 1
+   },
+   "poor": false,
+   "note": "the Sextons' own hard shell",
+   "main": "Black shell"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Black shell": 2,
+    "Infantry kit": 1
+   },
+   "outputs": {
+    "Black kit": 1
+   },
+   "poor": false,
+   "note": "the best armour a Dirt can wear",
+   "main": "Black kit"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Black shell": 1,
+    "White metal": 2
+   },
+   "outputs": {
+    "Smooth bearing": 1
+   },
+   "poor": false,
+   "note": "machines that never wear out",
+   "main": "Smooth bearing"
+  },
+  {
+   "stage": 2,
+   "machine": "Still",
+   "time": 48,
+   "inputs": {
+    "Barrow resin": 3
+   },
+   "outputs": {
+    "Resin": 2
+   },
+   "poor": false,
+   "note": "what the Sextons keep their dead with",
+   "main": "Resin"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 80,
+   "inputs": {
+    "Shell": 4,
+    "Resin": 1
+   },
+   "outputs": {
+    "Shell plate": 2
+   },
+   "poor": false,
+   "note": "light, strong. The better armour for people",
+   "main": "Shell plate"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 32,
+   "inputs": {
+    "Shell": 2
+   },
+   "outputs": {
+    "Horn pane": 1
+   },
+   "poor": false,
+   "note": "windows. A comfort",
+   "main": "Horn pane"
+  },
+  {
+   "stage": 2,
+   "machine": "Kiln",
+   "time": 40,
+   "inputs": {
+    "Shell": 1,
+    "Clay": 2
+   },
+   "outputs": {
+    "Roof tile": 4
+   },
+   "poor": false,
+   "note": "dry, quiet, fireproof homes",
+   "main": "Roof tile"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 32,
+   "inputs": {
+    "Belt": 2,
+    "Shell plate": 1
+   },
+   "outputs": {
+    "Buried belt": 2
+   },
+   "poor": false,
+   "note": "runs under roads, trenches and walls",
+   "main": "Buried belt"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Steel": 2,
+    "Mortar": 1,
+    "Resin": 1
+   },
+   "outputs": {
+    "Pile": 2
+   },
+   "poor": false,
+   "note": "foundations for soft ground",
+   "main": "Pile"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Cog": 2,
+    "Steel": 1,
+    "Resin": 1
+   },
+   "outputs": {
+    "Fast fitting": 1
+   },
+   "poor": false,
+   "note": "machine upgrade",
+   "main": "Fast fitting"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Cog": 1,
+    "Shell plate": 2
+   },
+   "outputs": {
+    "Thrift fitting": 1
+   },
+   "poor": false,
+   "note": "machine upgrade: wastes less",
+   "main": "Thrift fitting"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Machine frame": 1,
+    "Steel": 3,
+    "Shell plate": 2
+   },
+   "outputs": {
+    "Works frame": 1
+   },
+   "poor": false,
+   "note": "machines twice as fast",
+   "main": "Works frame"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Wagon": 1,
+    "Shell plate": 4,
+    "Machine gun": 1
+   },
+   "outputs": {
+    "Armoured wagon": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Armoured wagon"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 32,
+   "inputs": {
+    "Steel": 2,
+    "Boards": 1,
+    "Resin": 1
+   },
+   "outputs": {
+    "Rail": 2
+   },
+   "poor": true,
+   "note": "costly sleepers",
+   "main": "Rail"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Steel": 4,
+    "Boards": 1,
+    "Limestone": 2
+   },
+   "outputs": {
+    "Rail": 2
+   },
+   "poor": true,
+   "note": "iron sleepers on stone, possible anywhere",
+   "main": "Rail"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Machine frame": 1,
+    "Steel": 8
+   },
+   "outputs": {
+    "Works frame": 1
+   },
+   "poor": true,
+   "note": "heavy",
+   "main": "Works frame"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Linen": 2,
+    "Tools": 1,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Survey set": 1
+   },
+   "poor": true,
+   "note": "hand-drawn",
+   "main": "Survey set"
+  },
+  {
+   "stage": 1,
+   "machine": "Saw",
+   "time": 24,
+   "inputs": {
+    "Timber": 2
+   },
+   "outputs": {
+    "Boards": 4,
+    "Offcuts": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Boards"
+  },
+  {
+   "stage": 2,
+   "machine": "Furnace",
+   "time": 64,
+   "inputs": {
+    "Iron": 4,
+    "Charcoal": 1
+   },
+   "outputs": {
+    "Steel": 3,
+    "Slag": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Steel"
+  },
+  {
+   "stage": 2,
+   "machine": "Crusher",
+   "time": 32,
+   "inputs": {
+    "Barrow salt": 3
+   },
+   "outputs": {
+    "Nitre": 4
+   },
+   "poor": false,
+   "note": "",
+   "main": "Nitre"
+  },
+  {
+   "stage": 2,
+   "machine": "Mixer",
+   "time": 40,
+   "inputs": {
+    "Nitre": 4,
+    "Charcoal": 1,
+    "Sulphur": 1
+   },
+   "outputs": {
+    "Powder": 8
+   },
+   "poor": false,
+   "note": "",
+   "main": "Powder"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 12,
+   "inputs": {
+    "Copper": 1
+   },
+   "outputs": {
+    "Casing": 6
+   },
+   "poor": false,
+   "note": "",
+   "main": "Casing"
+  },
+  {
+   "stage": 2,
+   "machine": "Furnace",
+   "time": 56,
+   "inputs": {
+    "Sand": 4,
+    "Lime": 1
+   },
+   "outputs": {
+    "Glass": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Glass"
+  },
+  {
+   "stage": 2,
+   "machine": "Still",
+   "time": 80,
+   "inputs": {
+    "Timber": 4
+   },
+   "outputs": {
+    "Charcoal": 2,
+    "Tar": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Charcoal"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 40,
+   "inputs": {
+    "Pulp": 3,
+    "Water": 1
+   },
+   "outputs": {
+    "Paper": 4
+   },
+   "poor": false,
+   "note": "",
+   "main": "Paper"
+  },
+  {
+   "stage": 3,
+   "machine": "Oven",
+   "time": 80,
+   "inputs": {
+    "Fish": 3,
+    "Salt": 1
+   },
+   "outputs": {
+    "Salt fish": 4
+   },
+   "poor": false,
+   "note": "",
+   "main": "Salt fish"
+  },
+  {
+   "stage": 3,
+   "machine": "Evaporator",
+   "time": 80,
+   "inputs": {
+    "Brine": 6
+   },
+   "outputs": {
+    "Salt": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Salt"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Steel": 4,
+    "Cog": 3,
+    "Pipe": 2
+   },
+   "outputs": {
+    "Engine": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Engine"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Steel": 3,
+    "Cog": 2,
+    "Boards": 1
+   },
+   "outputs": {
+    "Machine gun": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Machine gun"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Engine": 1,
+    "Steel": 6,
+    "Boards": 6,
+    "Cog": 2
+   },
+   "outputs": {
+    "Mule": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Mule"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 32,
+   "inputs": {
+    "Steel": 2,
+    "Boards": 1,
+    "Tar": 1
+   },
+   "outputs": {
+    "Rail": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Rail"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Engine": 4,
+    "Steel": 10,
+    "Pipe": 8
+   },
+   "outputs": {
+    "Locomotive": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Locomotive"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Steel": 4,
+    "Boards": 6,
+    "Cog": 2
+   },
+   "outputs": {
+    "Wagon": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Wagon"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 48,
+   "inputs": {
+    "Steel": 2,
+    "Powder": 4,
+    "Casing": 1
+   },
+   "outputs": {
+    "Mortar bomb": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Mortar bomb"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Steel": 4,
+    "Pipe": 2,
+    "Cog": 1
+   },
+   "outputs": {
+    "Mortar tube": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Mortar tube"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Paper": 4,
+    "Glass": 1
+   },
+   "outputs": {
+    "Survey set": 1
+   },
+   "poor": false,
+   "note": "opens a new district",
+   "main": "Survey set"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Bread": 1,
+    "Salt fish": 1,
+    "Paper": 1
+   },
+   "outputs": {
+    "Field ration": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Field ration"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Steel": 2,
+    "Paper": 1,
+    "Tar": 1
+   },
+   "outputs": {
+    "Crate": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Crate"
+  },
+  {
+   "stage": 2,
+   "machine": "Oven",
+   "time": 60,
+   "inputs": {
+    "Fish": 3,
+    "Coal": 1
+   },
+   "outputs": {
+    "Smoked fish": 4
+   },
+   "poor": false,
+   "note": "keeps for weeks",
+   "main": "Smoked fish"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Glass": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Window": 2
+   },
+   "poor": false,
+   "note": "light and warmth indoors",
+   "main": "Window"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Glass": 2,
+    "Smoked fish": 1
+   },
+   "outputs": {
+    "Preserves": 2
+   },
+   "poor": false,
+   "note": "a welcome change",
+   "main": "Preserves"
+  },
+  {
+   "stage": 2,
+   "machine": "Loom",
+   "time": 40,
+   "inputs": {
+    "Flax": 2,
+    "Rope": 1
+   },
+   "outputs": {
+    "Matting": 2
+   },
+   "poor": false,
+   "note": "firm footing on soft ground",
+   "main": "Matting"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Boards": 10,
+    "Iron": 4,
+    "Matting": 2
+   },
+   "outputs": {
+    "Barge": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Barge"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Pipe": 4,
+    "Cog": 2,
+    "Matting": 2
+   },
+   "outputs": {
+    "Tide wheel": 1
+   },
+   "poor": false,
+   "note": "power",
+   "main": "Tide wheel"
+  },
+  {
+   "stage": 2,
+   "machine": "Loom",
+   "time": 40,
+   "inputs": {
+    "Wool cloth": 2,
+    "Linen": 1
+   },
+   "outputs": {
+    "Blanket": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Blanket"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 40,
+   "inputs": {
+    "Wool": 2
+   },
+   "outputs": {
+    "Felt": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Felt"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Felt": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Quiet floor": 1
+   },
+   "poor": false,
+   "note": "machines standing on it make less Noise",
+   "main": "Quiet floor"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Linen": 8,
+    "Light gas": 10,
+    "Rope": 2
+   },
+   "outputs": {
+    "Watch balloon": 1
+   },
+   "poor": false,
+   "note": "sees a whole district",
+   "main": "Watch balloon"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Steel": 4,
+    "Cog": 2,
+    "Rope": 2,
+    "Felt": 1
+   },
+   "outputs": {
+    "Cableway tower": 1
+   },
+   "poor": false,
+   "note": "crosses what roads can't",
+   "main": "Cableway tower"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Nickel steel": 3
+   },
+   "outputs": {
+    "Hard drill head": 1
+   },
+   "poor": false,
+   "note": "extractors a third faster",
+   "main": "Hard drill head"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Fire brick": 12,
+    "Steel": 6
+   },
+   "outputs": {
+    "Hot furnace": 1
+   },
+   "poor": false,
+   "note": "furnaces that run on Kiln heat",
+   "main": "Hot furnace"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Fire brick": 2,
+    "Pipe": 4
+   },
+   "outputs": {
+    "Heat main": 1
+   },
+   "poor": false,
+   "note": "carries heat like water",
+   "main": "Heat main"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Fire brick": 1,
+    "Iron": 2
+   },
+   "outputs": {
+    "House stove": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "House stove"
+  },
+  {
+   "stage": 5,
+   "machine": "Press",
+   "time": 160,
+   "inputs": {
+    "Heavy steel": 2,
+    "Cog": 1
+   },
+   "outputs": {
+    "Gun barrel": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Gun barrel"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Gun barrel": 1,
+    "Steel": 6,
+    "Boards": 2
+   },
+   "outputs": {
+    "Siege mortar": 1
+   },
+   "poor": false,
+   "note": "slow, very heavy",
+   "main": "Siege mortar"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 80,
+   "inputs": {
+    "Gum": 3,
+    "Charcoal": 1
+   },
+   "outputs": {
+    "Rubber": 2
+   },
+   "poor": true,
+   "note": "soft, wears out",
+   "main": "Rubber"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 40,
+   "inputs": {
+    "Rubber": 1,
+    "Linen": 1
+   },
+   "outputs": {
+    "Hose": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Hose"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Hose": 2,
+    "Pipe": 1,
+    "Cog": 1
+   },
+   "outputs": {
+    "Fire pump": 1
+   },
+   "poor": false,
+   "note": "puts out fires, drains trenches",
+   "main": "Fire pump"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Rubber": 2,
+    "Iron": 1
+   },
+   "outputs": {
+    "Tyre": 2
+   },
+   "poor": false,
+   "note": "faster trucks",
+   "main": "Tyre"
+  },
+  {
+   "stage": 2,
+   "machine": "Mixer",
+   "time": 48,
+   "inputs": {
+    "Sugar": 1,
+    "Spirit": 1,
+    "Bloom": 1
+   },
+   "outputs": {
+    "Tonic": 3
+   },
+   "poor": false,
+   "note": "for long nights",
+   "main": "Tonic"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Copper": 6,
+    "Pipe": 4
+   },
+   "outputs": {
+    "Boiler": 1
+   },
+   "poor": false,
+   "note": "steam power",
+   "main": "Boiler"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Copper": 3,
+    "Brick": 2
+   },
+   "outputs": {
+    "Sun still": 1
+   },
+   "poor": false,
+   "note": "clean water from brine, and power by day",
+   "main": "Sun still"
+  },
+  {
+   "stage": 2,
+   "machine": "Mixer",
+   "time": 40,
+   "inputs": {
+    "Sulphur": 1,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Fire bomb": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Fire bomb"
+  },
+  {
+   "stage": 3,
+   "machine": "Evaporator",
+   "time": 80,
+   "inputs": {
+    "Salt": 2,
+    "Grain": 1
+   },
+   "outputs": {
+    "Pickles": 3
+   },
+   "poor": false,
+   "note": "keeps for months",
+   "main": "Pickles"
+  },
+  {
+   "stage": 3,
+   "machine": "Press",
+   "time": 32,
+   "inputs": {
+    "Wax": 1,
+    "Rope": 1
+   },
+   "outputs": {
+    "Candle": 4
+   },
+   "poor": false,
+   "note": "",
+   "main": "Candle"
+  },
+  {
+   "stage": 3,
+   "machine": "Loom",
+   "time": 40,
+   "inputs": {
+    "Linen": 1,
+    "Wax": 1
+   },
+   "outputs": {
+    "Waxed cloth": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Waxed cloth"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Cold light": 1,
+    "Wax": 1
+   },
+   "outputs": {
+    "Cold lamp": 2
+   },
+   "poor": false,
+   "note": "light with no flame, no smoke",
+   "main": "Cold lamp"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Crystal": 1,
+    "Steel": 2
+   },
+   "outputs": {
+    "Crystal bit": 1
+   },
+   "poor": false,
+   "note": "cuts rock and fused shell",
+   "main": "Crystal bit"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Waxed cloth": 2,
+    "Boards": 1
+   },
+   "outputs": {
+    "Dry store": 1
+   },
+   "poor": false,
+   "note": "powder kept safe in the wet",
+   "main": "Dry store"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Spares": 2,
+    "Copper": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Field telephone": 1
+   },
+   "poor": false,
+   "note": "orders along a wire, can't be copied",
+   "main": "Field telephone"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Spares": 3,
+    "Steel": 3
+   },
+   "outputs": {
+    "Engine": 1
+   },
+   "poor": true,
+   "note": "rebuilt",
+   "main": "Engine"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 200,
+   "inputs": {
+    "Engine": 1,
+    "Spares": 4,
+    "Steel": 2
+   },
+   "outputs": {
+    "Hound": 1
+   },
+   "poor": false,
+   "note": "fast scout car",
+   "main": "Hound"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Spares": 1,
+    "Tools": 1
+   },
+   "outputs": {
+    "Repair kit": 2
+   },
+   "poor": false,
+   "note": "crews mend twice as fast",
+   "main": "Repair kit"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Rare metal": 1,
+    "Copper": 2,
+    "Cog": 2
+   },
+   "outputs": {
+    "Dynamo": 1
+   },
+   "poor": false,
+   "note": "power",
+   "main": "Dynamo"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 56,
+   "inputs": {
+    "Copper": 1,
+    "Steel": 1,
+    "Nitre": 1
+   },
+   "outputs": {
+    "Works study": 2
+   },
+   "poor": false,
+   "note": "research",
+   "main": "Works study"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 48,
+   "inputs": {
+    "Sulphur": 3,
+    "Iron": 1,
+    "Water": 6
+   },
+   "outputs": {
+    "Acid": 6
+   },
+   "poor": false,
+   "note": "chemistry starts here",
+   "main": "Acid"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 56,
+   "inputs": {
+    "Rare dust": 3,
+    "Acid": 2
+   },
+   "outputs": {
+    "Rare metal": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Rare metal"
+  },
+  {
+   "stage": 3,
+   "machine": "Furnace",
+   "time": 64,
+   "inputs": {
+    "Steel": 3,
+    "Nickel": 1
+   },
+   "outputs": {
+    "Nickel steel": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Nickel steel"
+  },
+  {
+   "stage": 3,
+   "machine": "Furnace",
+   "time": 56,
+   "inputs": {
+    "Copper": 3,
+    "Nickel": 1
+   },
+   "outputs": {
+    "White metal": 3
+   },
+   "poor": false,
+   "note": "springs, bearings, instrument cases",
+   "main": "White metal"
+  },
+  {
+   "stage": 3,
+   "machine": "Press",
+   "time": 40,
+   "inputs": {
+    "Nickel steel": 1
+   },
+   "outputs": {
+    "Barrel": 2
+   },
+   "poor": false,
+   "note": "carries any liquid by belt or truck",
+   "main": "Barrel"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Wagon": 2,
+    "Nickel steel": 4,
+    "Pipe": 4
+   },
+   "outputs": {
+    "Tank wagon": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Tank wagon"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Cog": 2,
+    "Pipe": 2,
+    "White metal": 1
+   },
+   "outputs": {
+    "Pump": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Pump"
+  },
+  {
+   "stage": 3,
+   "machine": "Still",
+   "time": 64,
+   "inputs": {
+    "Crude": 6
+   },
+   "outputs": {
+    "Tar": 2,
+    "Light oil": 2,
+    "Rock gas": 2,
+    "Brine": 2
+   },
+   "poor": false,
+   "note": "the great splitter: use all four or choke",
+   "main": "Tar"
+  },
+  {
+   "stage": 3,
+   "machine": "Still",
+   "time": 48,
+   "inputs": {
+    "Light oil": 3
+   },
+   "outputs": {
+    "Raw wax": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Raw wax"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 48,
+   "inputs": {
+    "Rock gas": 2,
+    "Light oil": 1
+   },
+   "outputs": {
+    "Gum": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Gum"
+  },
+  {
+   "stage": 3,
+   "machine": "Still",
+   "time": 48,
+   "inputs": {
+    "Rock gas": 3
+   },
+   "outputs": {
+    "Light gas": 2,
+    "Sulphur": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Light gas"
+  },
+  {
+   "stage": 3,
+   "machine": "Evaporator",
+   "time": 160,
+   "inputs": {
+    "Sand": 4,
+    "Salt": 1,
+    "Water": 2
+   },
+   "outputs": {
+    "Crystal": 1
+   },
+   "poor": false,
+   "note": "grown, not found",
+   "main": "Crystal"
+  },
+  {
+   "stage": 3,
+   "machine": "Grower",
+   "time": 240,
+   "inputs": {
+    "Barrow earth": 2,
+    "Water": 2
+   },
+   "outputs": {
+    "Cold light": 2
+   },
+   "poor": false,
+   "note": "glowing threads from their soil",
+   "main": "Cold light"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 64,
+   "inputs": {
+    "Shell plate": 1,
+    "Rubber": 1,
+    "Wax": 1
+   },
+   "outputs": {
+    "Line study": 2
+   },
+   "poor": false,
+   "note": "research",
+   "main": "Line study"
+  },
+  {
+   "stage": 3,
+   "machine": "Still",
+   "time": 48,
+   "inputs": {
+    "Tar": 3
+   },
+   "outputs": {
+    "Resin": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Resin"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 60,
+   "inputs": {
+    "Gum": 3,
+    "Sulphur": 1
+   },
+   "outputs": {
+    "Rubber": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Rubber"
+  },
+  {
+   "stage": 3,
+   "machine": "Still",
+   "time": 80,
+   "inputs": {
+    "Resin": 3,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Resin fuel": 5
+   },
+   "poor": false,
+   "note": "",
+   "main": "Resin fuel"
+  },
+  {
+   "stage": 2,
+   "machine": "Still",
+   "time": 120,
+   "inputs": {
+    "Bloom": 2,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Medicine": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Medicine"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Medicine": 1,
+    "Glass": 1,
+    "Rubber": 1
+   },
+   "outputs": {
+    "Injector": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Injector"
+  },
+  {
+   "stage": 3,
+   "machine": "Oven",
+   "time": 80,
+   "inputs": {
+    "Sugar": 1,
+    "Flour": 2
+   },
+   "outputs": {
+    "Sweet bread": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Sweet bread"
+  },
+  {
+   "stage": 2,
+   "machine": "Loom",
+   "time": 48,
+   "inputs": {
+    "Wool": 3
+   },
+   "outputs": {
+    "Wool cloth": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Wool cloth"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Wool cloth": 2,
+    "Rubber": 1
+   },
+   "outputs": {
+    "Winter kit": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Winter kit"
+  },
+  {
+   "stage": 3,
+   "machine": "Mixer",
+   "time": 48,
+   "inputs": {
+    "Raw wax": 3
+   },
+   "outputs": {
+    "Wax": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Wax"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 200,
+   "inputs": {
+    "Steel": 3,
+    "Boards": 4,
+    "Wax": 1,
+    "Wool cloth": 1
+   },
+   "outputs": {
+    "Coffin": 1
+   },
+   "poor": false,
+   "note": "sealed and lined",
+   "main": "Coffin"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Shell plate": 3,
+    "Linen": 1,
+    "Tools": 1
+   },
+   "outputs": {
+    "Digger armour": 1
+   },
+   "poor": false,
+   "note": "Gravedigger plate",
+   "main": "Digger armour"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 360,
+   "inputs": {
+    "Engine": 1,
+    "Steel": 6,
+    "Shell plate": 4,
+    "Rubber": 2,
+    "Machine gun": 1
+   },
+   "outputs": {
+    "Litter": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Litter"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 440,
+   "inputs": {
+    "Engine": 2,
+    "Steel": 8,
+    "Shell plate": 6,
+    "Rubber": 2,
+    "Machine gun": 2
+   },
+   "outputs": {
+    "Badger": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Badger"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Steel": 2,
+    "Powder": 3,
+    "Resin": 1
+   },
+   "outputs": {
+    "Demolition charge": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Demolition charge"
+  },
+  {
+   "stage": 3,
+   "machine": "Assembler",
+   "time": 360,
+   "inputs": {
+    "Engine": 2,
+    "Steel": 10,
+    "Cog": 4,
+    "Rubber": 2
+   },
+   "outputs": {
+    "Plough": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Plough"
+  },
+  {
+   "stage": 4,
+   "machine": "Press",
+   "time": 16,
+   "inputs": {
+    "Copper": 1
+   },
+   "outputs": {
+    "Wire": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Wire"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 24,
+   "inputs": {
+    "Wire": 3,
+    "Wax": 1
+   },
+   "outputs": {
+    "Sealed wire": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Sealed wire"
+  },
+  {
+   "stage": 4,
+   "machine": "Press",
+   "time": 48,
+   "inputs": {
+    "Glass": 2,
+    "Crystal": 1
+   },
+   "outputs": {
+    "Lens": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Lens"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 56,
+   "inputs": {
+    "Lens": 1,
+    "Spares": 1
+   },
+   "outputs": {
+    "Sight": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Sight"
+  },
+  {
+   "stage": 4,
+   "machine": "Mixer",
+   "time": 60,
+   "inputs": {
+    "Cold light": 2,
+    "Glass": 1
+   },
+   "outputs": {
+    "Cold cell": 2
+   },
+   "poor": false,
+   "note": "lamp and battery",
+   "main": "Cold cell"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 72,
+   "inputs": {
+    "Sealed wire": 3,
+    "Rare metal": 1,
+    "Crystal": 1,
+    "Acid": 2
+   },
+   "outputs": {
+    "Ledger board": 1
+   },
+   "poor": false,
+   "note": "control logic",
+   "main": "Ledger board"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 100,
+   "inputs": {
+    "Ledger board": 1,
+    "Sealed wire": 2,
+    "Cold cell": 1
+   },
+   "outputs": {
+    "Radio": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Radio"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Sealed wire": 4,
+    "Iron": 2,
+    "Cog": 1
+   },
+   "outputs": {
+    "Motor": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Motor"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Motor": 1,
+    "Ledger board": 1,
+    "Lens": 1,
+    "Rubber": 1
+   },
+   "outputs": {
+    "Midge": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Midge"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 140,
+   "inputs": {
+    "Midge": 1,
+    "Demolition charge": 1
+   },
+   "outputs": {
+    "Wren": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Wren"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 200,
+   "inputs": {
+    "Machine gun": 1,
+    "Motor": 1,
+    "Ledger board": 1,
+    "Sight": 1
+   },
+   "outputs": {
+    "Gun turret": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Gun turret"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 320,
+   "inputs": {
+    "Steel": 8,
+    "Cog": 2,
+    "Sight": 1,
+    "Rubber": 2
+   },
+   "outputs": {
+    "Field gun": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Field gun"
+  },
+  {
+   "stage": 4,
+   "machine": "Press",
+   "time": 60,
+   "inputs": {
+    "Steel": 2,
+    "Powder": 5,
+    "Casing": 2
+   },
+   "outputs": {
+    "Field shell": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Field shell"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Motor": 1,
+    "Cold cell": 1,
+    "Ledger board": 2,
+    "Shell plate": 2
+   },
+   "outputs": {
+    "Hauling drone": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Hauling drone"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 200,
+   "inputs": {
+    "Works frame": 1,
+    "Motor": 1,
+    "Ledger board": 1
+   },
+   "outputs": {
+    "Line frame": 1
+   },
+   "poor": false,
+   "note": "machines four times as fast",
+   "main": "Line frame"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 60,
+   "inputs": {
+    "Rubber": 2,
+    "Wool cloth": 1,
+    "Resin": 1
+   },
+   "outputs": {
+    "Quiet fitting": 1
+   },
+   "poor": false,
+   "note": "machine upgrade: less Noise",
+   "main": "Quiet fitting"
+  },
+  {
+   "stage": 4,
+   "machine": "Assembler",
+   "time": 72,
+   "inputs": {
+    "Motor": 1,
+    "Cold cell": 1,
+    "Paper": 1
+   },
+   "outputs": {
+    "Wire study": 2
+   },
+   "poor": false,
+   "note": "research",
+   "main": "Wire study"
+  },
+  {
+   "stage": 5,
+   "machine": "Washer",
+   "time": 64,
+   "inputs": {
+    "Heavy ore": 4,
+    "Water": 2
+   },
+   "outputs": {
+    "Heavy concentrate": 3,
+    "Tailings": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Heavy concentrate"
+  },
+  {
+   "stage": 5,
+   "machine": "Mixer",
+   "time": 48,
+   "inputs": {
+    "Clay": 2,
+    "Tailings": 1
+   },
+   "outputs": {
+    "Fire clay": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Fire clay"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Heavy steel": 1,
+    "Nickel": 1,
+    "Fire brick": 1
+   },
+   "outputs": {
+    "Heavy study": 1
+   },
+   "poor": false,
+   "note": "research",
+   "main": "Heavy study"
+  },
+  {
+   "stage": 5,
+   "machine": "Furnace",
+   "time": 120,
+   "inputs": {
+    "Heavy concentrate": 3,
+    "Steel": 2
+   },
+   "outputs": {
+    "Heavy steel": 2,
+    "Slag": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Heavy steel"
+  },
+  {
+   "stage": 2,
+   "machine": "Furnace",
+   "time": 80,
+   "inputs": {
+    "Nickel dust": 3
+   },
+   "outputs": {
+    "Nickel": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Nickel"
+  },
+  {
+   "stage": 5,
+   "machine": "Kiln",
+   "time": 48,
+   "inputs": {
+    "Fire clay": 3
+   },
+   "outputs": {
+    "Fire brick": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Fire brick"
+  },
+  {
+   "stage": 5,
+   "machine": "Press",
+   "time": 120,
+   "inputs": {
+    "Heavy steel": 2,
+    "Shell plate": 2,
+    "Fire brick": 1
+   },
+   "outputs": {
+    "Tank plate": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Tank plate"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Engine": 2,
+    "Spares": 2,
+    "Nickel steel": 2,
+    "White metal": 1
+   },
+   "outputs": {
+    "Heavy engine": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Heavy engine"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 960,
+   "inputs": {
+    "Heavy engine": 1,
+    "Tank plate": 10,
+    "Rubber": 6,
+    "Sight": 2,
+    "Radio": 1,
+    "Sealed wire": 6
+   },
+   "outputs": {
+    "Ox": 1
+   },
+   "poor": false,
+   "note": "main battle tank",
+   "main": "Ox"
+  },
+  {
+   "stage": 5,
+   "machine": "Press",
+   "time": 80,
+   "inputs": {
+    "Heavy steel": 2,
+    "Powder": 6,
+    "Casing": 2
+   },
+   "outputs": {
+    "Tank shell": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Tank shell"
+  },
+  {
+   "stage": 5,
+   "machine": "Mixer",
+   "time": 80,
+   "inputs": {
+    "Light gas": 4,
+    "Resin fuel": 1
+   },
+   "outputs": {
+    "Lift fuel": 3
+   },
+   "poor": false,
+   "note": "",
+   "main": "Lift fuel"
+  },
+  {
+   "stage": 5,
+   "machine": "Furnace",
+   "time": 120,
+   "inputs": {
+    "Nickel": 2,
+    "Rare metal": 2,
+    "Light gas": 1
+   },
+   "outputs": {
+    "Air alloy": 2
+   },
+   "poor": false,
+   "note": "",
+   "main": "Air alloy"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 960,
+   "inputs": {
+    "Heavy engine": 2,
+    "Air alloy": 8,
+    "Motor": 4,
+    "Radio": 1,
+    "Rubber": 4
+   },
+   "outputs": {
+    "Dray": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Dray"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 800,
+   "inputs": {
+    "Heavy engine": 2,
+    "Air alloy": 8,
+    "Motor": 2,
+    "Sight": 1,
+    "Machine gun": 2
+   },
+   "outputs": {
+    "Billhook": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Billhook"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Cold cell": 4,
+    "Crystal": 2,
+    "Ledger board": 1,
+    "Heavy steel": 1
+   },
+   "outputs": {
+    "Ward": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Ward"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Heavy steel": 2,
+    "Powder": 12,
+    "Ledger board": 1
+   },
+   "outputs": {
+    "Tender shell": 2
+   },
+   "poor": false,
+   "note": "fired from orbit by calls",
+   "main": "Tender shell"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 360,
+   "inputs": {
+    "Heavy steel": 2,
+    "Steel": 2,
+    "Fire brick": 2,
+    "Wax": 1,
+    "Wool cloth": 1
+   },
+   "outputs": {
+    "Drop coffin": 1
+   },
+   "poor": false,
+   "note": "the Gravedigger pod",
+   "main": "Drop coffin"
+  },
+  {
+   "stage": 5,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Lift fuel": 10,
+    "Crate": 1,
+    "Ledger board": 1
+   },
+   "outputs": {
+    "Lift charge": 1
+   },
+   "poor": false,
+   "note": "sends one load to the Tender",
+   "main": "Lift charge"
+  },
+  {
+   "stage": 6,
+   "machine": "Heavy works",
+   "time": 1200,
+   "inputs": {
+    "Heavy steel": 20,
+    "Heavy engine": 4,
+    "Motor": 6,
+    "Fire brick": 20
+   },
+   "outputs": {
+    "Bore section": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Bore section"
+  },
+  {
+   "stage": 6,
+   "machine": "Heavy works",
+   "time": 1200,
+   "inputs": {
+    "Air alloy": 20,
+    "Motor": 6,
+    "Ledger board": 10,
+    "Sealed wire": 20
+   },
+   "outputs": {
+    "Lift ring": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Lift ring"
+  },
+  {
+   "stage": 6,
+   "machine": "Heavy works",
+   "time": 1200,
+   "inputs": {
+    "Mortar": 60,
+    "Heavy steel": 20,
+    "Brick": 20,
+    "Motor": 2
+   },
+   "outputs": {
+    "Dam gate": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Dam gate"
+  },
+  {
+   "stage": 6,
+   "machine": "Heavy works",
+   "time": 2400,
+   "inputs": {
+    "Powder": 100,
+    "Heavy steel": 20,
+    "Ledger board": 10,
+    "Ward": 10
+   },
+   "outputs": {
+    "Deep charge": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Deep charge"
+  },
+  {
+   "stage": 6,
+   "machine": "Heavy works",
+   "time": 800,
+   "inputs": {
+    "Brick": 20,
+    "Glass": 10,
+    "Paper": 6,
+    "Pipe": 4,
+    "Linen": 2
+   },
+   "outputs": {
+    "Return yard": 1
+   },
+   "poor": false,
+   "note": "gives matter back. No Registry plan exists for it",
+   "main": "Return yard"
+  }
+ ],
+ "end_items": [
+  "Arm",
+  "Armoured wagon",
+  "Badger",
+  "Barge",
+  "Barrel",
+  "Bedding",
+  "Belt",
+  "Billhook",
+  "Black kit",
+  "Blanket",
+  "Boiler",
+  "Bore section",
+  "Bread",
+  "Brick",
+  "Buried belt",
+  "Cableway tower",
+  "Candle",
+  "Coffin",
+  "Cold lamp",
+  "Crystal bit",
+  "Dam gate",
+  "Deep charge",
+  "Digger armour",
+  "Dray",
+  "Dressing",
+  "Drop coffin",
+  "Dry store",
+  "Dynamo",
+  "Fast fitting",
+  "Field gun",
+  "Field ration",
+  "Field shell",
+  "Field study",
+  "Field telephone",
+  "Fire bomb",
+  "Fire pump",
+  "Grenade",
+  "Gun turret",
+  "Hard drill head",
+  "Hauling drone",
+  "Heat main",
+  "Heavy study",
+  "Horn pane",
+  "Hot furnace",
+  "Hound",
+  "House stove",
+  "Infantry kit",
+  "Injector",
+  "Keeping balm",
+  "Lift charge",
+  "Lift ring",
+  "Line frame",
+  "Line study",
+  "Litter",
+  "Locomotive",
+  "Machine frame",
+  "Mortar",
+  "Mortar bomb",
+  "Mortar tube",
+  "Mule",
+  "Ox",
+  "Pickles",
+  "Pile",
+  "Plain coffin",
+  "Plough",
+  "Preserves",
+  "Pump",
+  "Quiet fitting",
+  "Quiet floor",
+  "Rail",
+  "Repair kit",
+  "Return yard",
+  "Roof tile",
+  "Service rifle",
+  "Service rounds",
+  "Siege mortar",
+  "Smoked fish",
+  "Smooth bearing",
+  "Sun still",
+  "Survey set",
+  "Sweet bread",
+  "Tank shell",
+  "Tank wagon",
+  "Tender shell",
+  "Thrift fitting",
+  "Tide wheel",
+  "Tonic",
+  "Trench set",
+  "Tyre",
+  "Wagon",
+  "Watch balloon",
+  "Window",
+  "Winter kit",
+  "Wire study",
+  "Works study",
+  "Wren"
+ ]
+}

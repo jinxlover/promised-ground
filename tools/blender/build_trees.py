@@ -5,7 +5,7 @@ Writes:
 - assets/textures/twig_card/{Diffuse,nor_gl,arm}.png: a 2 x 2 atlas of snow-laden twig sprays, rendered here
   from real twig geometry (top view, emission only, so it is pure albedo / tangent normals).
 - assets/models/tree_*.glb (LOD0 <= 60k triangles, LOD1 <= 20k), bush_*.glb.
-Work files go to E:\\WinterLine-data\\blender; previews to E:\\WinterLine-data\\blender\\previews.
+Work files go to E:\\Dirtside-data\\blender; previews to E:\\Dirtside-data\\blender\\previews.
 """
 import math
 import os

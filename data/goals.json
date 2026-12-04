@@ -1,0 +1,72 @@
+{
+ "Day 10": {
+  "Grain": 255,
+  "Water": 344,
+  "Flax": 111,
+  "Timber": 126,
+  "Iron ore": 1137,
+  "Stone": 565
+ },
+ "A garrison of 100, one hard night": {
+  "Copper ore": 328,
+  "Water": 452,
+  "Barrow earth": 240,
+  "Timber": 263,
+  "Iron ore": 152,
+  "Flax": 40,
+  "Grain": 218,
+  "Crude": 225
+ },
+ "One Ox tank a day": {
+  "Iron ore": 45,
+  "Water": 84,
+  "Timber": 20,
+  "Copper ore": 23,
+  "Heavy ore": 35,
+  "Barrow earth": 58,
+  "Stone": 32,
+  "Crude": 61
+ },
+ "One sealed coffin a day": {
+  "Iron ore": 3,
+  "Water": 2,
+  "Timber": 5,
+  "Crude": 7,
+  "Grain": 2
+ },
+ "One Gravedigger squad a day (4 pods, 4 armours)": {
+  "Heavy ore": 40,
+  "Water": 72,
+  "Iron ore": 20,
+  "Timber": 16,
+  "Stone": 12,
+  "Crude": 27,
+  "Grain": 8,
+  "Barrow earth": 68,
+  "Flax": 8
+ },
+ "Year three": {
+  "Grain": 2010,
+  "Water": 4832,
+  "Flax": 510,
+  "Timber": 1596,
+  "Iron ore": 3391,
+  "Stone": 1975,
+  "Copper ore": 1718,
+  "Barrow earth": 2160,
+  "Crude": 3876,
+  "Heavy ore": 190
+ },
+ "A full planet": {
+  "Grain": 4941,
+  "Water": 21999,
+  "Flax": 1577,
+  "Timber": 5475,
+  "Iron ore": 18669,
+  "Stone": 8041,
+  "Copper ore": 5920,
+  "Barrow earth": 7311,
+  "Crude": 14603,
+  "Heavy ore": 6090
+ }
+}

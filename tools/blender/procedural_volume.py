@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 import export_wlvol  # noqa: E402
 
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
-VOLUMES = r"E:\WinterLine-data\volumes"
+VOLUMES = r"E:\Dirtside-data\volumes"
 T_MAX = 4500.0  # kelvin at byte 255 (white-yellow; ~2000 K reads orange, ~1000 K dull red)
 
 PRESETS = {

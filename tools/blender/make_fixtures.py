@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import common  # noqa: E402
 
-OUT = os.path.join(common.PROJECT, "tests", "WinterLine.Tests", "fixtures")
+OUT = os.path.join(common.PROJECT, "tests", "Dirtside.Tests", "fixtures")
 
 common.reset_scene()
 b = common.MeshBuilder()

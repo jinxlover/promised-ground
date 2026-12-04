@@ -3,8 +3,8 @@ Runs inside Blender, which bundles pyopenvdb and numpy:
 
     blender -b --factory-startup --python tools/blender/export_wlvol.py -- <preset> [--out PATH]
 
-Reads E:\\WinterLine-data\\volumes\\<preset>\\{meta.json,cache}; the noise (upres) cache is used when present.
-Writes E:\\WinterLine-data\\volumes\\<preset>\\<name>.wlvol (the Mantaflow route stays on E:; the game's assets come
+Reads E:\\Dirtside-data\\volumes\\<preset>\\{meta.json,cache}; the noise (upres) cache is used when present.
+Writes E:\\Dirtside-data\\volumes\\<preset>\\<name>.wlvol (the Mantaflow route stays on E:; the game's assets come
 from procedural_volume.py, which shares write_checked below), stats.json and check.png (projections made from the
 bytes, to confirm orientation). write_checked refuses to write (and removes old outputs) when a frame is empty or
 more than EDGE_LIMIT of a frame's mass lies within EDGE_BAND voxels of the sides or top.
@@ -32,7 +32,7 @@ import pyopenvdb as vdb
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
-VOLUMES = r"E:\WinterLine-data\volumes"
+VOLUMES = r"E:\Dirtside-data\volumes"
 # Mantaflow results stay on E: (the game assets are made by procedural_volume.py, see build_volumes.py).
 NAMES = {"proof": "proof", "mfblast": "mf_blast_ground", "mfsmoke": "mf_smoke_white"}
 

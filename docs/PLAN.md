@@ -1,0 +1,73 @@
+# THE PLAN
+
+Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
+
+## 1. What the user has asked for, newest first (these win over everything)
+1. **Art: Defilade and Warhammer combined. Bugs: Tyranid and Helldivers' bugs combined,** heavily.
+2. **Tests:** none designed over 15 minutes; a hard cutoff; only for major changes, large batches, or changes likely to break everything.
+3. **The film shows late game,** proving everything works.
+4. About five minutes, in engine, 1x, AI against AI, unscripted, both bases, industry, supply lines, the train. Every "why is that there?" answers itself.
+5. Bugs are high quality, read as bugs, rule a planet, and have industry with logical jobs and bodies made of resources.
+6. Plan it all with many agents and begin.
+7. BRUTAL, starting from WinterLine's code.
+8. Effects better than the Defilade demo, heavy gore, large numbers, the whole processor and graphics card used well. **The prototype isn't done before that.**
+
+Earlier decisions are in `docs/design/` (marked ✔).
+
+## 2. How the work runs
+- **One workflow at a time,** each with about six to ten agents. I look at the result myself before the next one starts.
+- **Contracts first.** Before a workflow I write the files where tracks meet (`View.cs`, `Live/LivePart.cs`, `BODIES.md`), so nobody waits for anybody.
+- **Each track: own folder, own branch, own report.** Then one integrator joins them, then people who didn't build it judge it, then one round of repair.
+- **If three agents fail in a row the run stops** and is picked up from the reports.
+- Testing follows `CLAUDE.md`.
+
+## 3. The workflows
+Worked backwards from the film.
+
+| | Workflow | Tracks | Finished when |
+|---|---|---|---|
+| **W0** | Ground laid ✔ | Project, rules, contracts, live harness, stand-in battle | Done |
+| **W1** | **The look and the engine room** | Crowd · effects from live events · gore · ground · first bugs · first humans and bastion · battle rules · factory rules | **Graphics gate** (section 4) |
+| **W2** | **Two armies that think** | Squads, cover, suppression, morale, medics · vehicles and guns · orbit calls and coffins · bug fighters (Censer, Lych, Underminer, Mourner, Beadle, Verger) and how they decide · trenches and tunnels · voices of both | Two AI armies fight for 15 simulated minutes, and neither does anything a watcher calls stupid more than once a minute. 3,000 bodies, 45 fps |
+| **W3** | **Two industries that work** | Human machines, belts, pipes, power, jobs, people's days · the buildings · bug trades, trails, seam, Hearth, Cistern, Moulting hall · the bug workers · both computers as builders | Each side, left alone, grows from day 1 to day 10 and arms itself only from what it dug |
+| **W4** | **Lines and planet** | Maps from a seed, whole planet drawn near and far · railway, stations, promises · research on both sides · colonies, expansion, strategy of both computers | A headless match reaches late game. A cut line hurts, both ways |
+| **W5** | **Late game at full size** | Balance from many fast matches · saving and loading · speed · weather and time of day · sound | A late-game save that has everything in `FILM.md` 1.5. Heaviest moment 30 fps live, aim 60 |
+| **W6** | **The film** | Camera director · rendering · sound mix · **the interrogation** · repairs, two or more rounds | `FILM.md` passes, and the user says yes |
+| **W7** | **A game to play** | Commands, building by hand, the map, the interface, first ten days, co-op, players as bugs | The user plays the first ten days |
+
+W7 needs nothing from the film, so its interface parts can begin beside W5.
+
+## 4. The graphics gate (end of W1)
+One running battle, offscreen on the RTX 3060 at 1920x1080. All from the simulation's events, nothing timed by hand.
+
+| | Pass |
+|---|---|
+| Bugs on screen, animated, with shadows | **3,000,** aim 10,000 |
+| Soldiers firing | 200 |
+| Large explosions at once | 10, casting shadow and light |
+| Deaths a second, with parts, spray and lasting stains | 50, aim 100 |
+| Speed | **45 fps or better** during it; aim 60 |
+| Looks | `ART.md` section 7, against the reference stills, by judges who didn't build it. **Then the user** |
+
+## 5. Who owns which files in W1
+| Track | Owns | Must not touch |
+|---|---|---|
+| `crowd` | `src/Dirtside/Crowd/*`, `shaders/crowd*` | |
+| `effects` | `src/Dirtside/Effects/*`, `VolumePass`, `VolumeAsset`, `ParticlePass`, `TrailPass`, `DynamicFx`, `volume*`, `particle*` shaders | |
+| `gore` | `src/Dirtside/Gore/*`, `shaders/gore*` | particle shaders: ask `effects` through your report |
+| `ground` | `src/Dirtside/Ground/*`, `TerrainPass`, `GroundMarks*`, `FrameRenderer`, `LiveRun`, `OrbitCamera`, `terrain*`, `trench*`, `ground_marks*`, `lighting.glsl`, `PostPass` | |
+| `bugs` | `tools/blender/bugs/*`, `assets/**/bug_*` | |
+| `humans` | `tools/blender/humans/*`, `assets/**/{soldier_rifle,soldier_gunner,bastion_*,coffin*}`, `src/Dirtside/Places/*` | |
+| `battle` | `src/Dirtside.Sim/Battle/*`, `data/battle/*` | |
+| `factory` | `src/Dirtside.Sim/Factory/*`, `data/factory/*` | |
+
+Small edits elsewhere are allowed when unavoidable. List them in the report so the integrator expects them.
+
+## 6. Known risks
+| Risk | Answer |
+|---|---|
+| Generated bug models look cheap | The look gate comes first. Blender builds from the approved sheets, judged beside them, rebuilt until they hold |
+| One graphics card for many agents | One turn at a time through `tools/run.py`. Half the tracks don't need it |
+| The computer players are dull to watch | W2 is judged by watching, not by win rates |
+| Late game never happens by itself | Headless matches every workflow from W3 on |
+| The names *Dirtside* and *Gravediggers* are used by others | New names or legal advice before anything is public |

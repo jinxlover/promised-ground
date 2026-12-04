@@ -3,7 +3,7 @@
 #  2. a bake of the level sequence onto a new AnimSequence (SequencerTools.export_anim_sequence), which also
 #     carries any motion the plugin moved onto the actor instead of the root bone.
 # run_route2.py replaces the CONFIG line.
-CONFIG = {"clip": "rifle_run", "seq": "/Game/WinterLine/LS_rifle_run_1.LS_rifle_run_1", "out": "E:/WinterLine-data/motion/fbx/unreal", "frames": 120}
+CONFIG = {"clip": "rifle_run", "seq": "/Game/Dirtside/LS_rifle_run_1.LS_rifle_run_1", "out": "E:/Dirtside-data/motion/fbx/unreal", "frames": 120}
 
 import os
 log = []
@@ -47,7 +47,7 @@ if section_anim:
 mesh = unreal.load_asset('/Kimodo/Characters/Soma/soma_neutral.soma_neutral')
 skel = mesh.get_editor_property('skeleton')
 name = f'A_{clip}'
-folder = '/Game/WinterLine/Baked'
+folder = '/Game/Dirtside/Baked'
 n = 1
 while unreal.EditorAssetLibrary.does_asset_exist(f'{folder}/{name}'):
     name, n = f'A_{clip}_{n}', n + 1

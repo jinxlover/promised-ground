@@ -3,7 +3,7 @@ each faction's colours, and the tank with a soldier for scale.
 
 Run after build_soldier.py and build_tank.py (it opens their saved .blend files on E:, not the downloaded bundle):
     blender -b --factory-startup --python tools/blender/render_lineup.py [-- --gpu]
-Writes E:\\WinterLine-data\\blender\\previews\\lineup_faction_{a,b}.png and lineup_tank.png.
+Writes E:\\Dirtside-data\\blender\\previews\\lineup_faction_{a,b}.png and lineup_tank.png.
 """
 import math
 import os

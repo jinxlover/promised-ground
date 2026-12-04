@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Converts the chosen raw sound downloads to mono 48 kHz float WAV for the bank builder
-# (WinterLine --build-sounds <stage>). Raw packs live on E: (never in the project); see README.md here and
+# (Dirtside --build-sounds <stage>). Raw packs live on E: (never in the project); see README.md here and
 # assets/CREDITS.md for where each came from. Needs ffmpeg. Nothing in the downloads is run.
 set -euo pipefail
-A="${1:-/e/WinterLine-data/audio}"
+A="${1:-/e/Dirtside-data/audio}"
 S="$A/stage"
 F="$A/raw_firearm/Prepared SFX Library"
 mkdir -p "$S"

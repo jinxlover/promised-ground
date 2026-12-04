@@ -3,8 +3,8 @@ from primitives, with intact, damaged and burnt-out states, a declared cargo and
 
 Run: blender -b --factory-startup --python tools/blender/build_truck.py [-- --preview]
 Writes assets/models/truck.glb, assets/models/truck.vehicle.json, assets/models/debris_truck_*.glb, flat placeholder
-own sets under assets/textures/models/<model>/ (the texturer replaces them), E:\\WinterLine-data\\blender\\truck.blend
-and truck_debris.blend; --preview also renders review stills to E:\\WinterLine-data\\review\\1944-truck\\.
+own sets under assets/textures/models/<model>/ (the texturer replaces them), E:\\Dirtside-data\\blender\\truck.blend
+and truck_debris.blend; --preview also renders review stills to E:\\Dirtside-data\\review\\1944-truck\\.
 
 Based on a real counterpart for logical sense (user rule 2026-11-30): the GMC CCKW-353 with winch, 1944 open cab
 (public figures only: 6.86 x 2.24 m, 2.36 m to the cab top, 2.77 m over the tilt, 4.17 m from the front axle to the
@@ -37,7 +37,7 @@ from common import MeshBuilder, box  # noqa: E402
 import build_tank as bt  # noqa: E402  (loft, cyl, lathe, place, mirror_profile, game, gbox)
 
 MODEL = "truck"
-REVIEW = r"E:\WinterLine-data\review\1944-truck"
+REVIEW = r"E:\Dirtside-data\review\1944-truck"
 
 # ---------------------------------------------------------------------------------------------- dimensions (metres)
 R_TYRE = 0.455            # 7.50-20 tyre

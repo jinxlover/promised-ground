@@ -1,0 +1,1590 @@
+{
+ "start": [
+  "Iron~",
+  "Copper~",
+  "Limestone",
+  "Clay",
+  "Brick",
+  "Boards",
+  "Charcoal",
+  "Charcoal~",
+  "Nails",
+  "Cog",
+  "Pipe",
+  "Lime",
+  "Mortar",
+  "Flour",
+  "Bread",
+  "Linen",
+  "Rope",
+  "Belt",
+  "Arm",
+  "Machine frame",
+  "Tools",
+  "Bedding",
+  "Plain coffin",
+  "Trench set",
+  "Field study"
+ ],
+ "techs": {
+  "Field medicine": {
+   "theme": "Living",
+   "cost": {
+    "F": 15
+   },
+   "needs": [],
+   "unlocks": [
+    "Spirit",
+    "Dressing"
+   ]
+  },
+  "Garden powder": {
+   "theme": "War",
+   "cost": {
+    "F": 20
+   },
+   "needs": [],
+   "unlocks": [
+    "Nitre~",
+    "Powder~",
+    "Casing~",
+    "Shot",
+    "Service rounds"
+   ]
+  },
+  "Arming the militia": {
+   "theme": "War",
+   "cost": {
+    "F": 25
+   },
+   "needs": [
+    "Garden powder"
+   ],
+   "unlocks": [
+    "Service rifle",
+    "Infantry kit",
+    "Grenade"
+   ]
+  },
+  "Survey parties": {
+   "theme": "Moving",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Field medicine"
+   ],
+   "unlocks": [
+    "Survey set~",
+    "*Open a new district"
+   ]
+  },
+  "Steelmaking": {
+   "theme": "Making",
+   "cost": {
+    "F": 40
+   },
+   "needs": [],
+   "unlocks": [
+    "Steel"
+   ]
+  },
+  "Plans": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [],
+   "unlocks": [
+    "*Copy, paste and share plans"
+   ]
+  },
+  "Engines": {
+   "theme": "Moving",
+   "cost": {
+    "F": 60
+   },
+   "needs": [
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Engine",
+    "Mule",
+    "*Build roads"
+   ]
+  },
+  "Machine guns": {
+   "theme": "War",
+   "cost": {
+    "F": 40
+   },
+   "needs": [
+    "Steelmaking",
+    "Arming the militia"
+   ],
+   "unlocks": [
+    "Machine gun"
+   ]
+  },
+  "Mortars": {
+   "theme": "War",
+   "cost": {
+    "F": 60
+   },
+   "needs": [
+    "Steelmaking",
+    "Garden powder"
+   ],
+   "unlocks": [
+    "Mortar tube",
+    "Mortar bomb"
+   ]
+  },
+  "Track and trains": {
+   "theme": "Moving",
+   "cost": {
+    "F": 100
+   },
+   "needs": [
+    "Engines",
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Rail~",
+    "Locomotive",
+    "Wagon",
+    "*Stations and promises"
+   ]
+  },
+  "Signals": {
+   "theme": "Moving",
+   "cost": {
+    "F": 80
+   },
+   "needs": [
+    "Track and trains"
+   ],
+   "unlocks": [
+    "*Block signals, many trains on one line"
+   ]
+  },
+  "Heavier machines": {
+   "theme": "Making",
+   "cost": {
+    "F": 90
+   },
+   "needs": [
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Works frame~"
+   ]
+  },
+  "Deep digging": {
+   "theme": "War",
+   "cost": {
+    "F": 80
+   },
+   "needs": [
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "*Shallow tunnels"
+   ]
+  },
+  "Track gangs": {
+   "theme": "Moving",
+   "cost": {
+    "F": 120
+   },
+   "needs": [
+    "Signals"
+   ],
+   "unlocks": [
+    "*Track train: lays three times faster"
+   ]
+  },
+  "Barrow salts": {
+   "theme": "War",
+   "cost": {
+    "F": 20
+   },
+   "needs": [
+    "Garden powder"
+   ],
+   "unlocks": [
+    "Shell",
+    "Nitre"
+   ]
+  },
+  "Horn and tile": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Mound resin"
+   ],
+   "unlocks": [
+    "Horn pane",
+    "Roof tile"
+   ]
+  },
+  "Mound resin": {
+   "theme": "Making",
+   "cost": {
+    "F": 120,
+    "W": 120
+   },
+   "needs": [
+    "Barrow salts"
+   ],
+   "unlocks": [
+    "Resin"
+   ]
+  },
+  "Shell plate": {
+   "theme": "War",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Mound resin"
+   ],
+   "unlocks": [
+    "Shell plate",
+    "Digger armour"
+   ]
+  },
+  "Keeping balm": {
+   "theme": "Living",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Mound resin",
+    "Field medicine"
+   ],
+   "unlocks": [
+    "Keeping balm"
+   ]
+  },
+  "Black shell": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Shell plate",
+    "Arming the militia"
+   ],
+   "unlocks": [
+    "Black shell",
+    "Black kit",
+    "Smooth bearing"
+   ]
+  },
+  "Soft ground": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Mound resin",
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Pile",
+    "Buried belt"
+   ]
+  },
+  "Fine fittings": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Shell plate",
+    "Heavier machines"
+   ],
+   "unlocks": [
+    "Fast fitting",
+    "Thrift fitting",
+    "Works frame"
+   ]
+  },
+  "Armoured trains": {
+   "theme": "War",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Shell plate",
+    "Track and trains",
+    "Machine guns"
+   ],
+   "unlocks": [
+    "Armoured wagon",
+    "*Guns that fire from the rails"
+   ]
+  },
+  "Timber works": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Pulp",
+    "Paper"
+   ]
+  },
+  "Tarred track": {
+   "theme": "Moving",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Wells and crude",
+    "Timber works",
+    "Track and trains"
+   ],
+   "unlocks": [
+    "Rail",
+    "Crate"
+   ]
+  },
+  "Glassmaking": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Glass",
+    "Fish",
+    "Smoked fish"
+   ]
+  },
+  "Bright homes": {
+   "theme": "Living",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Glassmaking"
+   ],
+   "unlocks": [
+    "Window",
+    "Preserves"
+   ]
+  },
+  "Boats": {
+   "theme": "Moving",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Glassmaking"
+   ],
+   "unlocks": [
+    "Matting",
+    "Barge",
+    "*Harbours and tide timetables"
+   ]
+  },
+  "Tide power": {
+   "theme": "Power",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Boats"
+   ],
+   "unlocks": [
+    "Tide wheel"
+   ]
+  },
+  "Steam": {
+   "theme": "Power",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Copperwork"
+   ],
+   "unlocks": [
+    "Boiler"
+   ]
+  },
+  "Sun works": {
+   "theme": "Power",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Copperwork"
+   ],
+   "unlocks": [
+    "Sun still"
+   ]
+  },
+  "True powder": {
+   "theme": "War",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Ore washing",
+    "Garden powder"
+   ],
+   "unlocks": [
+    "Powder",
+    "Fire bomb"
+   ]
+  },
+  "Salted stores": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wells and crude",
+    "Glassmaking"
+   ],
+   "unlocks": [
+    "Pickles",
+    "Salt fish"
+   ]
+  },
+  "Rebuilt engines": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Fine parts",
+    "Engines"
+   ],
+   "unlocks": [
+    "Engine~",
+    "Hound"
+   ]
+  },
+  "Good repair": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Fine parts"
+   ],
+   "unlocks": [
+    "Repair kit"
+   ]
+  },
+  "Wire talk": {
+   "theme": "Power",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Fine parts"
+   ],
+   "unlocks": [
+    "Field telephone",
+    "Dynamo"
+   ]
+  },
+  "Wax and cold light": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wells and crude",
+    "Barrow salts"
+   ],
+   "unlocks": [
+    "Raw wax",
+    "Wax",
+    "Candle",
+    "Cold light",
+    "Cold lamp"
+   ]
+  },
+  "Dry stores": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wax and cold light"
+   ],
+   "unlocks": [
+    "Waxed cloth",
+    "Dry store"
+   ]
+  },
+  "Hoses": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Gum and rubber"
+   ],
+   "unlocks": [
+    "Hose",
+    "Fire pump"
+   ]
+  },
+  "Tyres": {
+   "theme": "Moving",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Gum and rubber",
+    "Engines"
+   ],
+   "unlocks": [
+    "Tyre"
+   ]
+  },
+  "Small comforts": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Medicine beds"
+   ],
+   "unlocks": [
+    "Tonic",
+    "Sweet bread"
+   ]
+  },
+  "Wool": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Wool",
+    "Wool cloth",
+    "Blanket"
+   ]
+  },
+  "Felt": {
+   "theme": "Making",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Wool"
+   ],
+   "unlocks": [
+    "Felt",
+    "Quiet floor"
+   ]
+  },
+  "Watch balloons": {
+   "theme": "Moving",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wool",
+    "Wells and crude"
+   ],
+   "unlocks": [
+    "Light gas",
+    "Watch balloon"
+   ]
+  },
+  "Cableways": {
+   "theme": "Moving",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Felt",
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Cableway tower"
+   ]
+  },
+  "Hard metal": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Alloys"
+   ],
+   "unlocks": [
+    "Hard drill head"
+   ]
+  },
+  "Kiln heat": {
+   "theme": "Making",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Heavy ore"
+   ],
+   "unlocks": [
+    "Hot furnace",
+    "Heat main"
+   ]
+  },
+  "Great mortars": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Heavy ore",
+    "Mortars"
+   ],
+   "unlocks": [
+    "Gun barrel",
+    "Siege mortar"
+   ]
+  },
+  "Travelling food": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Field ration"
+   ]
+  },
+  "Good maps": {
+   "theme": "Moving",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Timber works",
+    "Glassmaking"
+   ],
+   "unlocks": [
+    "Survey set"
+   ]
+  },
+  "Resin fuel": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Mound resin",
+    "Field medicine"
+   ],
+   "unlocks": [
+    "Resin fuel"
+   ]
+  },
+  "Demolition": {
+   "theme": "War",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Mound resin",
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Demolition charge"
+   ]
+  },
+  "Cured rubber": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Gum and rubber",
+    "Ore washing"
+   ],
+   "unlocks": [
+    "Rubber"
+   ]
+  },
+  "Great Ploughs": {
+   "theme": "Moving",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Engines",
+    "Gum and rubber"
+   ],
+   "unlocks": [
+    "Plough"
+   ]
+  },
+  "The sealed coffin": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wax and cold light",
+    "Wool"
+   ],
+   "unlocks": [
+    "Coffin"
+   ]
+  },
+  "Winter war": {
+   "theme": "War",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wool",
+    "Gum and rubber"
+   ],
+   "unlocks": [
+    "Winter kit"
+   ]
+  },
+  "Injectors": {
+   "theme": "Living",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Medicine beds",
+    "Gum and rubber",
+    "Glassmaking"
+   ],
+   "unlocks": [
+    "Injector"
+   ]
+  },
+  "Armoured ambulance": {
+   "theme": "War",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Shell plate",
+    "Gum and rubber",
+    "Machine guns"
+   ],
+   "unlocks": [
+    "Litter"
+   ]
+  },
+  "Infantry carriers": {
+   "theme": "War",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Armoured ambulance"
+   ],
+   "unlocks": [
+    "Badger"
+   ]
+  },
+  "Copper wire": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Copperwork",
+    "Wax and cold light"
+   ],
+   "unlocks": [
+    "Wire",
+    "Sealed wire"
+   ]
+  },
+  "Optics": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Glassmaking",
+    "Wax and cold light",
+    "Crystal growing"
+   ],
+   "unlocks": [
+    "Lens",
+    "Cold cell"
+   ]
+  },
+  "Gun sights": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Optics",
+    "Fine parts"
+   ],
+   "unlocks": [
+    "Sight"
+   ]
+  },
+  "Ledger boards": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Copper wire",
+    "Acid",
+    "Crystal growing"
+   ],
+   "unlocks": [
+    "Ledger board",
+    "*Rules for stores, belts and trains"
+   ]
+  },
+  "Radio": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Ledger boards",
+    "Optics"
+   ],
+   "unlocks": [
+    "Radio",
+    "*Beacon masts: orbit reaches further"
+   ]
+  },
+  "Motors": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Copper wire"
+   ],
+   "unlocks": [
+    "Motor"
+   ]
+  },
+  "Scouting drones": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Motors",
+    "Ledger boards",
+    "Optics",
+    "Gum and rubber"
+   ],
+   "unlocks": [
+    "Midge"
+   ]
+  },
+  "Attack drones": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Scouting drones",
+    "Demolition"
+   ],
+   "unlocks": [
+    "Wren"
+   ]
+  },
+  "Gun turrets": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Motors",
+    "Ledger boards",
+    "Gun sights",
+    "Machine guns"
+   ],
+   "unlocks": [
+    "Gun turret"
+   ]
+  },
+  "Field guns": {
+   "theme": "War",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Gun sights",
+    "Gum and rubber",
+    "Mortars"
+   ],
+   "unlocks": [
+    "Field gun",
+    "Field shell"
+   ]
+  },
+  "Quiet works": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Felt",
+    "Gum and rubber",
+    "Mound resin"
+   ],
+   "unlocks": [
+    "Quiet fitting"
+   ]
+  },
+  "Hauling drones": {
+   "theme": "Moving",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Motors",
+    "Ledger boards",
+    "Optics",
+    "Shell plate"
+   ],
+   "unlocks": [
+    "Hauling drone"
+   ]
+  },
+  "Fast machines": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Motors",
+    "Ledger boards",
+    "Fine fittings"
+   ],
+   "unlocks": [
+    "Line frame"
+   ]
+  },
+  "Laminated armour": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Shell plate",
+    "Heavy ore"
+   ],
+   "unlocks": [
+    "Tank plate",
+    "Tank shell"
+   ]
+  },
+  "Great engines": {
+   "theme": "Making",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Engines",
+    "Fine parts",
+    "Alloys"
+   ],
+   "unlocks": [
+    "Heavy engine"
+   ]
+  },
+  "Battle tanks": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Laminated armour",
+    "Great engines",
+    "Radio",
+    "Gun sights"
+   ],
+   "unlocks": [
+    "Ox"
+   ]
+  },
+  "Light metal": {
+   "theme": "Making",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Alloys",
+    "Acid",
+    "Resin fuel",
+    "Watch balloons"
+   ],
+   "unlocks": [
+    "Air alloy",
+    "Lift fuel"
+   ]
+  },
+  "Transport aircraft": {
+   "theme": "Moving",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Light metal",
+    "Great engines",
+    "Motors",
+    "Radio"
+   ],
+   "unlocks": [
+    "Dray",
+    "*Pads, hops and air routes"
+   ]
+  },
+  "Gunships": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Transport aircraft",
+    "Gun sights"
+   ],
+   "unlocks": [
+    "Billhook"
+   ]
+  },
+  "Wards": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Ledger boards",
+    "Optics",
+    "Heavy ore",
+    "Crystal growing"
+   ],
+   "unlocks": [
+    "Ward"
+   ]
+  },
+  "Supplying orbit": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Light metal",
+    "Ledger boards",
+    "Tarred track",
+    "Heavy ore"
+   ],
+   "unlocks": [
+    "Tender shell",
+    "Lift charge",
+    "*Launch lift"
+   ]
+  },
+  "Drop coffins": {
+   "theme": "War",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "The sealed coffin",
+    "Heavy ore"
+   ],
+   "unlocks": [
+    "Drop coffin"
+   ]
+  },
+  "Deep bores": {
+   "theme": "Great Works",
+   "cost": {
+    "F": 500,
+    "W": 500,
+    "L": 500,
+    "I": 500,
+    "H": 500
+   },
+   "needs": [
+    "Great engines",
+    "Motors"
+   ],
+   "unlocks": [
+    "Bore section"
+   ]
+  },
+  "The great lift": {
+   "theme": "Great Works",
+   "cost": {
+    "F": 500,
+    "W": 500,
+    "L": 500,
+    "I": 500,
+    "H": 500
+   },
+   "needs": [
+    "Light metal",
+    "Motors",
+    "Ledger boards"
+   ],
+   "unlocks": [
+    "Lift ring"
+   ]
+  },
+  "Dams": {
+   "theme": "Great Works",
+   "cost": {
+    "F": 500,
+    "W": 500,
+    "L": 500,
+    "I": 500,
+    "H": 500
+   },
+   "needs": [
+    "Motors",
+    "Heavy ore"
+   ],
+   "unlocks": [
+    "Dam gate"
+   ]
+  },
+  "The Deep Bore charge": {
+   "theme": "Great Works",
+   "cost": {
+    "F": 500,
+    "W": 500,
+    "L": 500,
+    "I": 500,
+    "H": 500
+   },
+   "needs": [
+    "Deep bores",
+    "Wards"
+   ],
+   "unlocks": [
+    "Deep charge"
+   ]
+  },
+  "Watching Carriers": {
+   "theme": "Listening",
+   "cost": {
+    "N": 10
+   },
+   "needs": [
+    "Field medicine"
+   ],
+   "unlocks": [
+    "*Carriers are marked on the map"
+   ]
+  },
+  "What the Surgeon wrote": {
+   "theme": "Listening",
+   "cost": {
+    "N": 20
+   },
+   "needs": [
+    "Watching Carriers"
+   ],
+   "unlocks": [
+    "*See how much is missing from the ground"
+   ]
+  },
+  "Shed shell": {
+   "theme": "Listening",
+   "cost": {
+    "N": 30,
+    "F": 60
+   },
+   "needs": [
+    "What the Surgeon wrote"
+   ],
+   "unlocks": [
+    "*Gather living goods slowly, without Hunger"
+   ]
+  },
+  "The Return yard": {
+   "theme": "Listening",
+   "cost": {
+    "N": 60,
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Shed shell",
+    "Glassmaking",
+    "Timber works"
+   ],
+   "unlocks": [
+    "Return yard"
+   ]
+  },
+  "Opening a grave": {
+   "theme": "Listening",
+   "cost": {
+    "N": 100
+   },
+   "needs": [
+    "The Return yard"
+   ],
+   "unlocks": [
+    "*Open graves, with the family's leave"
+   ]
+  },
+  "Line methods": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Shell plate",
+    "Gum and rubber",
+    "Wax and cold light"
+   ],
+   "unlocks": [
+    "Line study"
+   ]
+  },
+  "Wire methods": {
+   "theme": "Making",
+   "cost": {
+    "F": 180,
+    "W": 180,
+    "L": 180
+   },
+   "needs": [
+    "Motors",
+    "Optics",
+    "Timber works"
+   ],
+   "unlocks": [
+    "Wire study"
+   ]
+  },
+  "Heavy methods": {
+   "theme": "Making",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Alloys",
+    "Heavy ore",
+    "Wire methods"
+   ],
+   "unlocks": [
+    "Heavy study"
+   ]
+  },
+  "Fine parts": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Survey parties",
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Spares"
+   ]
+  },
+  "Gum and rubber": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wells and crude"
+   ],
+   "unlocks": [
+    "Gum",
+    "Rubber~"
+   ]
+  },
+  "Copperwork": {
+   "theme": "Making",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Casing",
+    "Works study"
+   ]
+  },
+  "Heavy ore": {
+   "theme": "Making",
+   "cost": {
+    "F": 280,
+    "W": 280,
+    "L": 280,
+    "I": 280
+   },
+   "needs": [
+    "Acid",
+    "Alloys"
+   ],
+   "unlocks": [
+    "Heavy concentrate",
+    "Fire clay",
+    "Fire brick",
+    "Heavy steel",
+    "House stove"
+   ]
+  },
+  "Ore washing": {
+   "theme": "Making",
+   "cost": {
+    "F": 60,
+    "W": 30
+   },
+   "needs": [
+    "Copperwork",
+    "Steelmaking"
+   ],
+   "unlocks": [
+    "Washed iron",
+    "Iron",
+    "Washed copper",
+    "Copper"
+   ]
+  },
+  "Wells and crude": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Ore washing",
+    "Engines"
+   ],
+   "unlocks": [
+    "Tar",
+    "Pump",
+    "Salt",
+    "*Wells, tanks and pressure"
+   ]
+  },
+  "Acid": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wells and crude",
+    "Ore washing"
+   ],
+   "unlocks": [
+    "Acid",
+    "Rare metal",
+    "Barrel"
+   ]
+  },
+  "Alloys": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Ore washing",
+    "Wells and crude"
+   ],
+   "unlocks": [
+    "Nickel",
+    "Nickel steel",
+    "White metal"
+   ]
+  },
+  "Liquids by rail": {
+   "theme": "Moving",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Alloys",
+    "Track and trains"
+   ],
+   "unlocks": [
+    "Tank wagon"
+   ]
+  },
+  "Medicine beds": {
+   "theme": "Living",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Field medicine",
+    "Survey parties"
+   ],
+   "unlocks": [
+    "Bloom",
+    "Medicine",
+    "Sugar"
+   ]
+  },
+  "Crystal growing": {
+   "theme": "Making",
+   "cost": {
+    "F": 100,
+    "W": 100
+   },
+   "needs": [
+    "Wells and crude"
+   ],
+   "unlocks": [
+    "Crystal",
+    "Crystal bit",
+    "*Deep tunnels"
+   ]
+  }
+ },
+ "studies": {
+  "F": "Field study",
+  "W": "Works study",
+  "L": "Line study",
+  "I": "Wire study",
+  "H": "Heavy study"
+ },
+ "repeat": {
+  "Better drills": "extractors +10%",
+  "Quicker machines": "machines +10%",
+  "Longer trains": "train loads +10%",
+  "Straighter guns": "gun damage +5%",
+  "Deeper healing": "recovery +10%",
+  "Faster hands": "crews and diggers +10%"
+ }
+}

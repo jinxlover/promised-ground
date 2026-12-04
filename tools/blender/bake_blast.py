@@ -4,10 +4,10 @@
 
 Presets: proof (48^3, 20 frames: proves the headless path), mfblast (Mantaflow ground blast), mfsmoke (Mantaflow
 white smoke). The game assets are procedural now (procedural_volume.py); these remain as the simulation route.
-Stages: `bake` builds the scene, saves E:\\WinterLine-data\\blender\\vol_<preset>.blend and bakes the OpenVDB cache to
-E:\\WinterLine-data\\volumes\\<preset>\\cache (a re-run deletes that cache and bakes again: restartable, not resumable);
+Stages: `bake` builds the scene, saves E:\\Dirtside-data\\blender\\vol_<preset>.blend and bakes the OpenVDB cache to
+E:\\Dirtside-data\\volumes\\<preset>\\cache (a re-run deletes that cache and bakes again: restartable, not resumable);
 `preview` opens the saved .blend and renders Cycles CPU previews of several frames to
-E:\\WinterLine-data\\volumes\\<preset>\\previews. Default: both. Then run export_wlvol.py. build_volumes.py runs all of
+E:\\Dirtside-data\\volumes\\<preset>\\previews. Default: both. Then run export_wlvol.py. build_volumes.py runs all of
 it with time and memory limits.
 
 Blender world: metres, Z up, the ground is z = 0 and the domain's bottom face sits on it, centred on x = y = 0.
@@ -24,8 +24,8 @@ import time
 import bpy
 from mathutils import Vector
 
-VOLUMES = r"E:\WinterLine-data\volumes"
-WORK = r"E:\WinterLine-data\blender"
+VOLUMES = r"E:\Dirtside-data\volumes"
+WORK = r"E:\Dirtside-data\blender"
 
 
 def script_args():

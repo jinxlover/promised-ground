@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MODELS = os.path.join(PROJECT, "assets", "models")
 TEXTURES = os.path.join(PROJECT, "assets", "textures")
-MESHPASS = os.path.join(PROJECT, "src", "WinterLine", "Render", "MeshPass.cs")
+MESHPASS = os.path.join(PROJECT, "src", "Dirtside", "Render", "MeshPass.cs")
 COMMON = os.path.join(HERE, "common.py")
 FOLDERS = {"planks": "weathered_brown_planks", "snow": "snow_02", "earth": "brown_mud_leaves_01"}
 

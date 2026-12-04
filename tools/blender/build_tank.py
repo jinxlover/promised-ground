@@ -1,7 +1,7 @@
 """The look test's main battle tank, built here from primitives.
 
 Run: blender -b --factory-startup --python tools/blender/build_tank.py [-- --preview [--gpu]]
-Writes assets/models/tank.glb and E:\\WinterLine-data\\blender\\tank.blend (previews in ...\\previews\\tank_*.png).
+Writes assets/models/tank.glb and E:\\Dirtside-data\\blender\\tank.blend (previews in ...\\previews\\tank_*.png).
 
 Based on a real counterpart for logical sense (user rule 2026-11-30: real counterparts, minute details changed): a
 Soviet-pattern 125 mm main battle tank of the T-72 family (public figures only: about 6.9 m hull, 9.5-9.7 m with the

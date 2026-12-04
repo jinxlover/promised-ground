@@ -3,9 +3,9 @@ soldier's hands on clip frames, plus a launcher-to-head clearance figure. Workbe
 
 Run: E:\\Blender\\4.2\\blender.exe -b --factory-startup --python tools/blender/preview_weapons_1944.py [-- stage ...]
      stages: close hands clear game (default all).
-Out: E:/WinterLine-data/review/1944-weapons/ (default).
+Out: E:/Dirtside-data/review/1944-weapons/ (default).
 
-Posing: the clip solves in E:/WinterLine-data/motion/retarget/<clip>.npz hold Blender pose matrices P (frames, 29, 4, 4)
+Posing: the clip solves in E:/Dirtside-data/motion/retarget/<clip>.npz hold Blender pose matrices P (frames, 29, 4, 4)
 in build_soldier.BONES + ["Rifle"] order. Game skin matrix S_j = K @ P_j @ IBM_j (K as export_clips.py), so the
 posed Rifle joint in game space is K @ P_rifle and a weapon vertex goes to K @ P_rifle @ hold @ v.
 """
@@ -23,9 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common  # noqa: E402
 
-OUT = r"E:\WinterLine-data\review\1944-weapons"
+OUT = r"E:\Dirtside-data\review\1944-weapons"
 STAGES = common.script_args() or ["close", "hands", "clear", "game"]
-RETARGET = r"E:\WinterLine-data\motion\retarget"
+RETARGET = r"E:\Dirtside-data\motion\retarget"
 RZ = np.array([[0.0, -1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
 YUP = np.array([[1.0, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]])
 K = YUP @ RZ
