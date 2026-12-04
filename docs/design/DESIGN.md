@@ -388,7 +388,7 @@ A short tree for each side, with three branches (people, machines, ground) and c
 
 ### 12.6 The Plot
 The Burial Law in play. Registry and Holdouts only.
-- Every **Dirt, Holdout or civilian** death costs a little Claim. **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
+- Every death **among your own people** costs a little Claim. Prisoners, Holdouts and civilians you kill cost none (section 9). **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
 - In modes that don't move the War, read *Claim* as tickets in Skirmish, held ground in The Line, and a region's loyalty in The Long Claim.
 - The other side's dead can be handed back, for morale and a better chance of prisoner exchange.
 - Each burial steadies troops nearby.
