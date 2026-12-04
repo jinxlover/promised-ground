@@ -129,23 +129,15 @@ void main()
     }
     // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
     float top = smoothstep(0.15, 0.85, n0.y);
-    bool human = (flags & 8) != 0;
-    if (lookAge.y > 0u)
-    {
-        float gone = smoothstep(0.1, 1.0, old), grey = brightness(albedo);
-        vec3 dust = mix(vec3(grey) * vec3(0.62, 0.54, 0.46), earth * 0.62, 0.30 + 0.35 * top * (0.4 + 0.9 * broad));
-        albedo = mix(albedo, dust, gone * mix(0.88, 0.45, wet));
-        roughness = mix(roughness, 0.92, gone * 0.9);
-        metallic *= 1.0 - gone;
-    }
-    else if (human)
-    {
-        // Helmets and shoulders are bleached and dusty: men show as light points in a dark trench.
-        float high = smoothstep(1.18, 1.45, pattern.y);
-        albedo = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), high * top * 0.80);
-    }
-    else
-        albedo *= 0.72 + 0.44 * top * shell; // the sun and the dust of the road on a living back
+    float man = (flags & 8) != 0 ? 1.0 : 0.0, dead = lookAge.y > 0u ? 1.0 : 0.0; // mixed, not branched: from branches the compiler made a choice between vectors that spirv-val refuses
+    float gone = dead * smoothstep(0.1, 1.0, old), grey = brightness(albedo);
+    vec3 dust = mix(vec3(grey) * vec3(0.62, 0.54, 0.46), earth * 0.62, 0.30 + 0.35 * top * (0.4 + 0.9 * broad));
+    // Helmets and shoulders are bleached and dusty: men show as light points in a dark trench. On a living bug's back lie sun and the dust of the road.
+    vec3 bleached = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), smoothstep(1.18, 1.45, pattern.y) * top * 0.80 * man);
+    vec3 alive = bleached * mix(0.72 + 0.44 * top * shell, 1.0, man);
+    albedo = mix(alive, mix(albedo, dust, gone * mix(0.88, 0.45, wet)), dead);
+    roughness = mix(roughness, 0.92, gone * 0.9);
+    metallic *= 1.0 - gone;
 
     Surface s;
     s.albedo = albedo;

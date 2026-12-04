@@ -47,10 +47,13 @@ public static unsafe partial class ShaderLoader
         }
 
         using (spirv)
-            return ShaderModuleExtensions.FromSpirv(
-                gpu.Device,
-                new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()),
-                null);
+        {
+            var errors = gpu.ValidationErrorCount;
+            var module = ShaderModuleExtensions.FromSpirv(gpu.Device, new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()), null);
+            if (gpu.ValidationErrorCount != errors)
+                Console.Error.WriteLine($"That error is about {fileName}.");
+            return module;
+        }
     }
 
     /// <summary>Expands includes and adds the stage define after the #version line. Public for tests.</summary>

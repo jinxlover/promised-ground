@@ -323,7 +323,7 @@ Lit make(Event e, uint what, uint j, int ground)
             if (fade < 0.01)
                 return none();
             vec3 p = at + vec3(0.0, k * (0.5 + 0.25 * float(j)), 0.0) + (r.xyz - 0.5) * 0.5 * k;
-            Lit o = glow(p, p - vec3(0.0, 0.01, 0.0), k * (j == 0u ? 1.5 : j == 1u ? 4.2 : 9.0) * (0.8 + t * 3.0 / q), j == 0u ? vec3(1.0, 0.82, 0.55) : vec3(1.0, 0.42, 0.12), (j == 0u ? 46.0 : j == 1u ? 7.0 : 1.5) * fade, 1.0);
+            Lit o = glow(p, p - vec3(0.0, 0.01, 0.0), k * (j == 0u ? 1.5 : j == 1u ? 4.2 : 9.0) * (0.8 + t * 3.0 / q), mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.82, 0.55), float(j == 0u)), (j == 0u ? 46.0 : j == 1u ? 7.0 : 1.5) * fade, 1.0);
             o.par.y = 2.0; // round and soft
             o.amb.w = k * 2.0;
             return o;

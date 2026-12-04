@@ -76,9 +76,9 @@ void main()
         if (strong > 0.0)
         {
             float a = own * 37.0; vec2 along = vec2(cos(a), sin(a)); float across = dot(whole, vec2(-along.y, along.x)) + (mid.g - 0.5) * 0.5 + (patches_ - 0.5) * 2.5;
-            float keep = smoothstep(0.34, 0.60, patches_ * 0.6 + mid.r * 0.4 + 0.10) * strong * smoothstep(0.55, 0.16, footprint), wave = sin(across * 5.2);
+            float keep = smoothstep(0.34, 0.60, patches_ * 0.6 + mid.r * 0.4 + 0.16) * strong * smoothstep(0.55, 0.16, footprint), wave = sin(across * 5.2);
             s.bend += vec2(-along.y, along.x) * cos(across * 5.2) * 0.42 * keep * smoothstep(0.25, 0.05, footprint);
-            s.albedo *= 1.0 + 0.34 * wave * keep;
+            s.albedo *= 1.0 + 0.44 * wave * keep;
             bare = max(bare, smoothstep(0.15, 0.95, -wave + (fine.g - 0.5) * 1.6 + (mid.b - 0.5) * 1.5) * keep * 0.62);
         }
     }

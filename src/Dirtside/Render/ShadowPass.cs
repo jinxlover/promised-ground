@@ -130,10 +130,10 @@ public sealed unsafe class ShadowPass : IDisposable
                 _cache.Invalidate();
             LastKept = LastStaticKept = false;
             DrawCascades(commands, Map, cascades, statics, clear: true,
-                VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit);
+                VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit);
             Map.Transition(commands, VkImageLayout.DepthStencilReadOnlyOptimal,
                 VkPipelineStageFlags.LateFragmentTestsBit,
-                VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+                VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
                 VkAccessFlags.DepthStencilAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
             return;
         }
@@ -169,7 +169,7 @@ public sealed unsafe class ShadowPass : IDisposable
 
         // Lay the still cascades into the map (last read by the previous frame's shading), then draw the moving casters on top.
         Map.Transition(commands, VkImageLayout.TransferDstOptimal,
-            VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.TransferBit,
+            VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.TransferBit,
             VkAccessFlags.None, VkAccessFlags.TransferWriteBit, discard: true);
         var layers = new VkImageSubresourceLayers
         {
@@ -190,7 +190,7 @@ public sealed unsafe class ShadowPass : IDisposable
         DrawCascades(commands, Map, cascades, moving, clear: false, VkPipelineStageFlags.None);
         Map.Transition(commands, VkImageLayout.DepthStencilReadOnlyOptimal,
             VkPipelineStageFlags.LateFragmentTestsBit,
-            VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+            VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
             VkAccessFlags.DepthStencilAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
         _mapHasMoving = true;
         _cache.Invalidate(); // the still-only path must redraw if the moving casters go away

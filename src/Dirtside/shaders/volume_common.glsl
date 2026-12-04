@@ -101,7 +101,7 @@ float volumeEdgeFade(int i, vec3 u, bool fine)
     float lumpy = big * 0.6 + small * 0.4;
     // Ellipsoid centred 30% up, reaching the side faces' centres and 105% of the box height above its centre.
     vec3 q = (u - vec3(0.5, 0.3, 0.5)) / vec3(0.5, 0.75, 0.5);
-    float r = length(q) + 0.24 * (0.5 - lumpy);
+    float r = length(q) + (abs(vols.v[i].look.x - 0.25) < 0.01 ? 0.42 : 0.24) * (0.5 - lumpy); // bursts: deeper bays and capes, so nothing shows of the box
     float fade = 1.0 - smoothstep(0.56, 0.86, r);
     vec3 face = smoothstep(vec3(0.0), vec3(0.03), min(u, 1.0 - u));
     return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
