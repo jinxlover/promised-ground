@@ -12,7 +12,8 @@ Written 4 December 2026. Kept current by whoever runs the work. **Done is marked
 - **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
 - **Every design needs a practical reason why it was made that way, written in the game bible.** People, weapons, vehicles, buildings, bugs. No reason, no model.
 - **Everything Gravedigger is out:** the unit, the name, the drop coffins, the shovels and shovel emblem, the brown plate and brimmed miner's helmet (`STYLE_ANCHOR.png`). The elite troops are designed again from nothing. *The Burial Law, graves and what the bugs do with the dead stay.*
-- **Soldiers are heavy trench infantry:** thick layered chest, shoulder and shin plates, a sealed full-face helmet, a long armoured coat. Between Defilade and Warhammer, copying neither.
+- **Soldiers: think Astra Militarum** (the user, later on 4 December): a mass army of ordinary people in thick plate and long coats. **Black, white and orange** ✔ (*"look good though I like that"*). **No breathing pipe, no air filters, nothing that resists gas.** This replaces the sealed roofed helmet, the flue and the filters in `ARMS_AND_ARMOUR.md`, `ART.md`, `GAME_BIBLE.md`, `ARTILLERY.md` and `TACTICS.md`, **which are out of date on these points until rewritten.** Ours, not copied: no eagles, skulls or their regiments' helmets.
+- **Gas means retreat.** When a gas bug gets close enough to fill a section of trench, the soldiers leave that section. They have no other answer of their own.
 - **Artillery is designed for both sides, bug artillery included, and must be as fun to use as Defilade's.**
 - **WinterLine's military tactics research is ported** for this game: `docs/TACTICS.md`.
 

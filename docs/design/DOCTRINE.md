@@ -188,12 +188,13 @@ A human *player* may fight more carefully than this. The computer commander lean
 | **Acid** | Etching glands, fed on salt and copper | Cuts stone, cleans metal from ore | Eats armour, gun barrels, concrete, slowly and for a long time | Scrape it off, throw away the plate, move the gun |
 | **Fire** | Crucible, Cask, fed on coal and crude | Melts ore, warms the nursery | Lobbed burning gouts, or a pour down a slope | Earth cover, breaks in the trench, distance |
 | **Flood:** heavy liquids | Great bellies, fed on resin, water, clay | Seals walls, fills cisterns, casts floors | **Runs downhill and fills the trench.** Thin ones drown and drive men out. Resin sets hard with their legs in it | Drains, dams, steps, high ground. Get out in time |
-| **Gas** | Vent rows on the back | Puts the hurt and the unborn to sleep | **Men slow, stumble and drop, alive.** It is heavier than air, lies in hollows and drifts with the wind | The sealed helmet, while the filter lasts. Wind, fans, fire |
+| **Gas** | Vent rows on the back | Puts the hurt and the unborn to sleep | **Men slow, stumble and drop, alive.** It is heavier than air, lies in hollows and drifts with the wind | **Leave.** They have nothing that resists gas ✔ (the user). Once a gas bug is close enough to fill their section, they give it up and fall back. Kill it before it gets there |
 
 - **Gas takes people without wasting them.** It is the most bug-like weapon there is: the body comes home whole, with everything it knew. What happens to the sleeping is in the hive's hands, and our soldiers never find out which rumour is true.
 - **Liquids and gas belong to the ground.** They follow the real shape of trenches, craters and slopes. Digging well is the defence, and digging badly is a trap. They soak in, dry, set or blow away.
 - **They fill a trench to take it, not to spoil it.** Set resin becomes a floor. Acid is kept off ground they want.
-- **The human answer explains the human look:** sealed helmets against gas, thick shoulders against claws from above, a coat and plates that can be dropped when acid is on them.
+- **A gas bug takes ground by walking.** It is a slow, visible thing that empties a trench one section at a time, and everybody behind the line knows what it means when it comes over the rise. Guns, marksmen and fire are for it before anything else. Those who leave late, or are ordered to stay, are carried home asleep.
+- **The human answer explains the human look:** thick shoulders against claws from above, a coat and plates that can be dropped when acid is on them. Against gas, nothing: filters cost more than the men.
 - **The same things in human hands** would be used to burn and poison ground for good. That is the difference.
 - *Colours are ours:* acid is clear to straw-yellow and smokes; resin amber to black; gas a low pale haze. **No neon, no glowing green.**
 
