@@ -11,8 +11,8 @@ Written 4 December 2026. Kept current by whoever runs the work. **Done is marked
 - **Each side has its own logic.** Bugs: recycling, re-use, symbiosis. Humans: scorched earth, destruction, expendable lives. Tactics, artillery and both computer players follow from it: `docs/design/DOCTRINE.md`.
 - **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
 - **Every design needs a practical reason why it was made that way, written in the game bible.** People, weapons, vehicles, buildings, bugs. No reason, no model.
-- **Everything Gravedigger is out:** the unit, the name, the drop coffins, the shovels and shovel emblem, the brown plate and brimmed miner's helmet (`STYLE_ANCHOR.png`). The elite troops are designed again from nothing. *The Burial Law, graves and what the bugs do with the dead stay.*
-- **Soldiers: think Astra Militarum** (the user, later on 4 December): a mass army of ordinary people in thick plate and long coats. **Black, white and orange** ✔ (*"look good though I like that"*). **No breathing pipe, no air filters, nothing that resists gas.** This replaces the sealed roofed helmet, the flue and the filters in `ARMS_AND_ARMOUR.md`, `ART.md`, `GAME_BIBLE.md`, `ARTILLERY.md` and `TACTICS.md`, **which are out of date on these points until rewritten.** Ours, not copied: no eagles, skulls or their regiments' helmets.
+- **Everything Gravedigger is out:** the unit, the name, the drop coffins, the shovels and shovel emblem, the brown plate and brimmed miner's helmet (`STYLE_ANCHOR.png`). *The Burial Law, graves and what the bugs do with the dead stay.*
+- **Soldiers: think Astra Militarum** (the user, later on 4 December): a mass army of ordinary people in thick plate and long coats. **Black, white and orange** ✔ (*"look good though I like that"*). **No breathing pipe, no air filters, nothing that resists gas.** Ours, not copied: no eagles, skulls or their regiments' helmets.
 - **The soldier is `art/concept/73_infantry.jpg`** (the user: *"looks good"*, about the same squad in grey, and black, white and orange: *"I like that"*). Read it with one correction: **every** soldier has the orange left shoulder.
 - **Players can change the colour scheme** ✔ (the user: *"make the color scheme a customizable option for players, they love it with warhammer"*). Black, white and orange is only the default. Every human model is built with paint masks from the start.
 - **Who builds** ✔: Engineers, a builder unit as in Company of Heroes, build everything. Every infantry squad has one engineer of its own who builds field defences only. `design/ENGINEERS.md`. This replaces the Fettlers.
@@ -63,7 +63,7 @@ W7 needs nothing from the film, so its interface parts can begin beside W5.
 3. **The ten-minute artillery toy** (`ARTILLERY.md` 10, step A). **The user plays it.** No new gun or bug battery is modelled before they like it.
 4. The rest of W2, by the tables in `TACTICS.md` 8 and `ARTILLERY.md` 10. **Fix first:** today's bug AI knows things it hasn't seen, and killing one Psybug stuns its whole household.
 
-**Owed before they are needed:** small rules for aiming (`ARTILLERY.md` 2 and 8) · factory recipes for the new soldier (`ARMS_AND_ARMOUR.md` 8) · four bug lessons · what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
+**Owed before they are needed:** four bug lessons · what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
 **Speed is measured only when nothing else uses the graphics card.** The bench's SSAO time is the check: about 0.85 ms on a free card.
 ## 4. The graphics gate (end of W1)
 One running battle, offscreen on the RTX 3060 at 1920x1080. All from the simulation's events, nothing timed by hand.

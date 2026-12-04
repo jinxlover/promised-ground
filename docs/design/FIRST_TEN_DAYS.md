@@ -40,7 +40,7 @@ Year 33. The Registry lost the grasslands two years ago, in the **Withdrawal**. 
 
 **What comes:** about 60 Riders, 14 Shovellers, 5 Hurriers, 2 Censers, 2 Biers and **two Beadles (Psybugs),** well apart, who keep them all linked to the hive. And six Carriers, who don't fight. *(Your people say Ticks, Shield bugs, Blade bugs, Glue bugs, Truck bugs and Body snatchers, and the game shows only those names.)*
 
-**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, and one strike left from orbit. *(Whether a few elite troops can be sent down, and how, waits for their design.)*
+**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, and one strike left from orbit.
 
 **How it goes**
 1. Earth starts moving in the long grass.
@@ -89,7 +89,7 @@ Nobody tells the player to open the hills. The numbers do.
 
 ## What we deliberately leave out of the first ten days
 
-Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, the elite troops, direct control beyond one soldier, the drawn fire of a whole battery, and any explanation of the bugs.
+Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, direct control beyond one soldier, the drawn fire of a whole battery, and any explanation of the bugs.
 
 ---
 

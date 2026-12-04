@@ -105,9 +105,6 @@ A soldier returns with what he learned and what he saw.
 
 - **What they did out there doesn't weigh on them.** They tell it at supper, and people are proud. What they grieve for is their own.
 
-### The elite troops
-They come from the same towns. Who volunteers, how they live and what it does to a family waits for the user's choice ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4; waiting list in DESIGN.md 13).
-
 ---
 
 ## 5. Death
@@ -209,7 +206,7 @@ A careful Warden warns too often. A bold Captain goes out at night. When they ma
 | **P0-C** | Ten people. Names, two needs (Body, Peace), three jobs, one friend each, one death, one funeral |
 | **P1** | 60 people, all five needs, jobs, call-up by volunteers or turns, homes, school, funerals, ships |
 | **P2** | Two towns, Wardens, Captains, character, requests, moving between towns, Holdouts |
-| **P3 on** | Coming home, long memory, chronicles, the elite troops' part in town life |
+| **P3 on** | Coming home, long memory, chronicles |
 
 **What the overnight tests must show**
 - A town with food, beds and no war stays well for a year with no player.

@@ -87,8 +87,8 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Feature | In Dirtside | Where |
 |---|---|---|
 | Third-person shooting: dive, stamina, sway, reloads, heat, injuries, injectors | Direct control | 3.1 |
-| Your own customised character | Your own named soldier *(waiting for the elite troops' design)* | 3.2 |
-| Cheap death, quick return | *Waiting for the elite troops' design* | 13, 12.7 |
+| Your own customised character | Your own named soldier | 3.2 |
+| Cheap death, quick return | Out: there are no elite troops ✔ | 13, 12.7 |
 | Friendly fire always on, danger close | Same; dodging is not automatic | 5.2, 7 |
 | Calling support with a typed code under pressure | Drawing a stroke under pressure (changed on purpose) | 14.1 |
 | Thrown beacon, delay, cooldown, four slots | Marker, ring, four calls | 14 |
@@ -98,7 +98,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Demolition bomb, drills, data drives, flag, flare, artillery | Mission calls, Stake, Light | 14.3 |
 | Crushing things with a pod or crate | Anything from orbit crushes | 7 |
 | Drop pods: launch, steer, land, climb out | Dropped by the user (4 December 2026) | 13 |
-| Reinforcement budget and slow refill | *Waiting for the elite troops' design* | 13 |
+| Reinforcement budget and slow refill | Out, for the same reason | 13 |
 | Team boosters | Fittings *(the general ones stay, the rest wait)* | 13 |
 | Armour classes, penetration, weak parts, bounces | Same | 7 |
 | Weapon families, throwables, armour traits, weapon levels, attachments | Kit, Mastery | 25, 23 |

@@ -4,7 +4,8 @@
 - **The artistic core: humans are destructive and evil natured, and believe they are righteous.** Shown, never said. Section 0 is how it is drawn.
 - The whole game: **Defilade and Warhammer combined.**
 - The bugs: **Tyranids and Helldivers' bugs combined,** heavily. High quality, unmistakably bugs, and believable owners of a planet. **Their weapons are fused into their bodies;** look to Tyranids for how.
-- Soldiers: **heavy trench infantry.** Thick layered plates, a sealed full-face helmet, a long armoured coat.
+- Soldiers: **`art/concept/73_infantry.jpg`** (*"looks good"*). *"Think more astra militarum."* Ordinary people, thick plate, long coats. **No breathing pipe, no filters, nothing that resists gas.**
+- **Black, white and orange,** and **players can change it.**
 - **Every design has a practical reason,** in the register, [GAME_BIBLE.md section 8](design/GAME_BIBLE.md). No line there, no model.
 - Effects better than [the Defilade demo](https://youtu.be/YfwYuUn_Xjs). High blood and gore.
 
@@ -18,17 +19,18 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 | Picture | Look at it for |
 |---|---|
 | `art/concept/60_approved_wide.jpg` | Light, distance, crowd, how a battle reads |
+| **`73_infantry.jpg`** ✔ | **The soldier.** Every human body starts here |
 | `50_bug_fighters.jpg`, `51_bug_workers.jpg` | **How bugs look.** Newest, they win |
 | `52_bug_assault.jpg` | Bugs in the game's view |
 | `42_grim_battle_target.jpg` | Explosions, weight, foundry fortress |
 | `41_grim_bug_industry.jpg` | Mood and trades of bug industry only |
 | `E:\Dirtside-data\refs\sheet_def.jpg`, `d_*.png` | Stills of the demo to beat |
-| **Soldiers: no approved picture yet** | Use the words in [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md) 2, 3 and 7 until the user approves one |
 
 **`STYLE_ANCHOR.png` is no longer an anchor. The user rejected it** ✔: brown plate, brimmed helmet, shovel, coffin wall. Never feed it, or anything made from it, into new art. The full list of rejected pictures is in GAME_BIBLE.md 16.
 
 **Read the pictures with these corrections**
-- **Soldiers** in every picture are out of date: round helmets and shoulders, brown coats, bare faces.
+- **73:** **everybody** has the orange shoulder (it forgot the gunner and the flame trooper), and it goes on the soldier's own **left.** No small print above the number, no badge on the buckle.
+- **Soldiers** in every other picture are out of date: round helmets and shoulders, brown coats. The sealed soldiers with a chimney (`70`, `71`) are out ✔.
 - **Coffin walls and upright coffins** are in 42, 52 and 60. They are out ✔. Think them away.
 - **Spades** on gates, gables and towers: out. Plain until the new emblem is chosen.
 - **60:** the grass is as green beside our fortress as on their side. Ours should be trodden, grey and fenced (section 0).
@@ -86,33 +88,32 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 ## 2. Light and colour
 - Sun 18 to 30 degrees up, warm; sky fill cool. Shadows long enough to read what stands.
 - Ground: ash-olive grass, wet umber earth, chalk where it is dug, changed by whoever holds it (section 0). **Saturation is kept for what matters.**
-- **Humans:** tar black, soot grey, gun iron, small patches of lime white, one safety-orange shoulder. Furnace light 1,900 K. **No brown plate.**
+- **Humans:** dull black, soot grey, gun iron, a worn white chest, one orange shoulder. That is the default paint. Furnace light 1,900 K. **No brown plate.**
 - **Bugs:** shell colour says **what they are made of** (BUG_INDUSTRY.md). Flesh between plates: raw wine red. Blood: thick, wet, **violet-crimson when fresh, drying to black tar.** Acid clear to straw-yellow, and smoking. Resin amber to black. Gas a low pale haze. **Never neon, never glowing green.**
 - Human blood is red and there is less of it.
 
 ## 3. Humans
-**Details and every reason:** [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md), GAME_BIBLE.md 8.2 to 8.8. ✔ is the user's; the shapes are proposals until a picture is approved.
+**Details and every reason:** [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md), GAME_BIBLE.md 8.2 to 8.8. ✔ is the user's.
 
-- **Soldiers** ✔ *heavy trench infantry.* **A small black house with a white front door.** Low black roofed helmet with a flat ridge and **one** wide amber window. White door. Dark plates lapping like slates. A big flat **orange** slab on the left shoulder, a small white one on the right. Long soot-grey wool coat in panels. A thin iron **flue** behind, steam from the ridge. Struck-out numbers on the chest.
-- **How much of each:** white about 15%, never clean. Orange, one shoulder. Bare shell in chips, under 5%. The rest dark.
-- **From above,** the army is a black ridge, one orange side, one small white side and a wisp of steam. **Each job is one big honest object** above or beside the shoulders.
-- **They move like weight.** Wide stance, rolling step, hands never above the brow. He turns his shoulders to look.
-- **Elite troops: not designed yet** ✔. Nothing of the Gravediggers returns, pods and coffins included. Two ideas wait for the user.
-- **Guns** have a second thin bar for the sights, a stepped stock, and a trigger hoop as big as a fist. You can see every bolt.
+- **Soldiers** ✔ `73_infantry.jpg`. An open, tired, ordinary face in a blocky black helmet, with a small flat top and a white brow band. Thick flat plates, stacked and riveted. White upper chest with a black number. **Orange left shoulder on everybody.** Dark quilted coat to the knee. Square knees, tall flat shins. Boxy guns with a holed sleeve round the barrel.
+- **How much of each:** black half, soot-grey coat a third, white a tenth and never clean. Bare shell in chips, under 5%.
+- **From above,** the army is a black mass, a spark of orange on every man, and a white flash when they turn to face you. **One working object tells each job.**
+- **They move like weight.** Wide stance, rolling step. Getting up is a job. They look at each other.
+- **Players repaint the army** ✔. Models are grey under paint masks from the first one ([BODIES.md](BODIES.md)). Zones, ready-made schemes and limits: [PAINT.md](design/PAINT.md). Pictures and the film use the default.
 - **Buildings:** poured concrete and riveted iron, tall narrow arches, buttresses that carry real loads, chimneys in ranks, bells, lamps in niches. **A foundry that came out looking like a cathedral, for four practical reasons** (GAME_BIBLE.md 8.6). **Every building shows its job from outside:** what goes in, what comes out, where it burns. *Proposed changes to what is built: a sloped roof over the wall-walk, shutters on the firing slits, a water tower under the bell (8.12).*
-- **Vehicles:** flat bolted plates, overhanging roofs, disc wheels, one orange plate on top. Black, not brown *(proposal)*.
+- **Vehicles:** flat bolted plates, overhanging roofs, disc wheels, one orange plate on top. Black, not brown *(proposal)*. They follow the army's paint.
 - **The train:** an armoured engine as tall as a house, with slab sides, lamps and a plough. Wagons show their load.
 - **Symbols:** bell, door, number, and the new emblem when chosen (the Plumb is recommended). **No spades.** No skulls, wings, eagles, crosses.
 
-**Masks and long coats: what exactly is still banned.** Sealed helmets with long coats used to be banned and are now the design ✔. Still banned, because they belong to others:
-- two round lenses, lit goggles, a T-shaped slot, anything that glows in a face;
-- a hose, snout, or filter box in front;
-- a round, brimmed, crested, spiked or flared steel helmet;
-- a buttoned greatcoat with lapels, epaulettes or a tight belt; black leather;
-- large round shoulders; both shoulders alike;
-- **any pointed white head, or long white cloth on anybody.**
+**Must be in every picture of a soldier:** the flat-topped box helmet with an open face, slabs with thick edges, the quilted coat. Lose one, and he is somebody else's army. Throw it away.
 
-**Three things must be in every picture of a soldier: the roof, the single window, the flue.** Lose one, and it has drifted into somebody else's army.
+**Banned on soldiers**
+- **anything for breathing** ✔: chimney, pipe, hose, filter, mask, sealed helmet, goggles;
+- a round, brimmed, crested, spiked or flared helmet, or a badge on the brow;
+- **any Warhammer regiment's helmet or badge** (Cadia and Krieg above all), or any real army's;
+- a smooth muscled breastplate; large round shoulders;
+- a buttoned greatcoat with lapels or epaulettes; black leather; fur hats; capes;
+- brown plate ✔; any pointed white head, or long white cloth on anybody.
 
 ## 3b. Artillery, both sides
 **Owner: [ARTILLERY.md](design/ARTILLERY.md),** section 6 for how it looks and sounds second by second, section 9 for shapes. ✔ It must be as fun to use as Defilade's.

@@ -36,8 +36,8 @@ Each pack needs a longer line than the last. A study uses some of every pack up 
 | **4 Wire study** | Motor, cold-light cell, paper | Chemistry and wiring |
 | **5 Heavy study** | Heavy steel, nickel, fire brick | Heavy ore from far away, and alloys |
 
-- **104 studies,** costing about **40,000 packs** in all.
-- The starting zone and Field studies alone give 16 days of research at 60 packs a day. **The first two packs, made entirely near home, finish 73 of the 104 studies.** The third needs crude, and the fifth heavy ore, so you travel when you are ready and not before.
+- **107 studies,** costing about **40,000 packs** in all.
+- The starting zone and Field studies alone give 18 days of research at 60 packs a day. **The first two packs, made entirely near home, finish 77 of the 107 studies.** The third needs crude, and the fifth heavy ore, so you travel when you are ready and not before.
 - **Six studies repeat for ever,** each time half as dear again: better drills, quicker machines, longer trains, straighter guns, deeper healing, faster hands.
 - There is always more than one sensible next study. Nothing is hidden: the whole ladder can be read from day one.
 
@@ -66,11 +66,10 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 | **Researcher** | Study houses | **What we are studying, and the answer to it** |
 | **Medic** | Aid posts | Saving their wounded |
 | **Soldier** | Rifles | Cover, reloads, trenches |
-| **Gunner** | Machine guns, mortars, rockets, field guns | Going round guns, killing crews first |
+| **Gunner** | Machine guns, mortars, launchers, field guns | Going round guns, killing crews first |
 | **Flame trooper** | Flamethrowers | Scattering early, damp shells |
 | **Signaller** | Radios, telephones, balloons | False signals, knowing when a call is drawn |
 | **Crew** | Trains, vehicles, aircraft | Weak points, stopping engines |
-| **Elite** | The elite troops *(waiting for their design)* | How they come, where they are weak, what they are sent to do |
 | **Veteran** *(as well as the job)* | Anyone of veteran rank | Patience, drills, somebody's habits |
 
 **Children are never taken, and teach nothing.** If one dies near bugs, the body is found at the fence in the morning, covered with flowers.
@@ -92,7 +91,7 @@ Every colonist has a job. **The last job held for at least two days** decides wh
 3. What it knew is taken into the hive there. Those who were nearest take in the most. This takes about a day.
 4. When enough of the **right kind** have been shared, the **lesson settles** and everyone in that household knows it.
 
-### 4.2 Forty-four lessons, few bodies each
+### 4.2 Forty-five lessons, few bodies each
 Most need one to eight bodies of one kind. *One* soldier teaches what a rifle is. *Three* teach waiting for the reload. *Five* teach zigzag trenches. After that, more soldiers add nothing.
 
 | Depth | From | Example |
@@ -100,7 +99,7 @@ Most need one to eight bodies of one kind. *One* soldier teaches what a rifle is
 | **1** | Their own old and fallen. **Always available,** slow and steady | Warmer nurseries, longer trails |
 | **2** | First meetings with us, or with other broods | What a rifle is; carrying the hurt |
 | **3** | People with a trade | The iron road; false signals; the answer first |
-| **4** | Those who mattered | How our best come; somebody's habits |
+| **4** | Those who mattered | Where the gun stands; somebody's habits |
 
 **For a bug player** this makes every raid a question: *who do we need, and where do they work?* A night's target may be one signaller on a hill.
 
@@ -109,14 +108,14 @@ Tested by `data/bug_research.py`: how much of their own list each side has finis
 
 | | Day 20 | Day 40 | Day 60 | Day 80 | Day 100 |
 |---|---|---|---|---|---|
-| **Humans,** with a growing factory | 5% | 31% | 79% | 100% | 100% |
-| Bugs, if all our dead are carried off | 28% | 51% | 77% | 89% | 96% |
-| **Bugs, if half are** | 20% | 38% | 57% | 70% | 80% |
-| Bugs, if one in ten is | 13% | 21% | 33% | 37% | 44% |
-| Bugs, if none are | 11% | 16% | 23% | 23% | 23% |
+| **Humans,** with a growing factory | 5% | 31% | 81% | 100% | 100% |
+| Bugs, if all our dead are carried off | 29% | 56% | 82% | 92% | 96% |
+| **Bugs, if half are** | 20% | 41% | 62% | 76% | 85% |
+| Bugs, if one in ten is | 12% | 21% | 31% | 38% | 44% |
+| Bugs, if none are | 11% | 15% | 22% | 22% | 22% |
 
 - **Early, bugs learn faster.** Later, humans pull ahead by sheer output. The dangerous middle is around days 20 to 50.
-- **Farming bodies doesn't pay.** Taking *all* the dead instead of *half* adds only 19 points by day 80.
+- **Farming bodies doesn't pay.** Taking *all* the dead instead of *half* adds only 16 points by day 80.
 - **They can't be shut out.** Their own old dead always teach something.
 - **Guarding your dead really works.** It is the strongest research weapon humans have.
 

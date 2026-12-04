@@ -93,7 +93,6 @@ Broods are peoples, not breeds. Each began in one kind of country and still carr
 | **7** | **The Lifting.** In one silent night every grave in First Field is opened. No living person is touched. At dawn the dead are found three miles away, laid in a great spiral, cleaned, covered in flowers, some already shared out | The Desecration. The reason for the war |
 | **7, one week later** | The town burns the spiral, and everything standing around it. The bugs didn't run. They didn't know what was happening | First Recovery. A medal exists for it |
 | **8 to 20** | Open war in the grasslands. The Registry sends an army, because people begged it to and because the land was good. Everybody involved is proud of it. By the end most of the grassland is ash | The Relief |
-| **21** | The first **elite troops** are formed. *(Who they are waits for the user's choice: [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4)* | |
 | **24** | Bugs are first seen digging trenches | "Mimicry" |
 | **30** | Some settlers let the carriers take their dead. They are left alone, and their fields grow. They are declared unlawful: the **Holdouts** | "The Abandoners" |
 | **31** | The bugs come together for the first time and take back the grasslands in a season. Every town is emptied. The army goes back to the ships | "The Withdrawal" |
@@ -217,7 +216,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
-| Crowd | **Glim** | Flashes in your eyes, then in your scope | Goggles, look away, scatter shot |
+| Crowd | **Glim** | Flashes in your eyes, then in your scope | Look away, scatter shot |
 | Fighter | **Groper** | Blind. Finds you by touch and sound | Stand still |
 | Fast | **Taper** | Many legs, runs on ceilings | Look up, flame |
 | Link | **Signalman** | Its link is dark and silent. Its light is for **us:** it copies our lamps and flares, with false orders and false Markers | Check with a password |
@@ -238,7 +237,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Fast | **Blink** | So quick that it runs blind, and must stop to look | Shoot when it stops |
 | Link | **Dowser** | Feels footsteps a mile off, and everyone linked has felt them too | Walk out of step, drop decoy thumpers |
 | Armour | **Cobble** | Small and nearly uncrushable. Tanks throw a track on it | Lever it over |
-| Ranged | **Flinger** | Throws volleys of sand that blind, jam and bury | Goggles, covers, get uphill |
+| Ranged | **Flinger** | Throws volleys of sand that blind, jam and bury | Turn your back, cover the guns, get uphill |
 | Ambush | **Funnel** | A pit that opens under you | Ropes, lie flat, fill it with a shell |
 | Air | **Haze** | Locust cloud. Eats cloth, nets, sandbags and food, not people | Smoke, metal cover |
 | Siege | **Shifter** | A thousand working together to walk a dune over your base | Break their line at its foot |
@@ -249,10 +248,10 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
-| Crowd | **Petal** | Falls like blossom, then crawls into collars | Hoods, smoke |
+| Crowd | **Petal** | Falls like blossom, then crawls into collars | Collars up, smoke |
 | Fighter | **Pruner** | Folded arms that take the rifle out of your hands before anything else | Sling your weapon, shoot first |
 | Fast | **Springer** | Jumps thirty metres on legs with gears in them | It can't turn in the air |
-| Link | **Blossom** | Links the others, and breathes a gas that makes men calm and wander off. The gas is a weapon, not a message | Shut helmets, hold hands, wind |
+| Link | **Blossom** | Links the others, and breathes a gas that makes men calm and wander off. The gas is a weapon, not a message | Give up the place, upwind, hand in hand. Or shoot it first |
 | Armour | **Thornback** | Looks like a briar, and is as hard to climb as one | Low shots under the skirt |
 | Ranged | **Burr** | Throws hooked seeds tied to vines | Cut the vine |
 | Ambush | **Bough** | The fallen tree you took cover behind | Real logs have moss on one side |
@@ -272,7 +271,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Armour | **Muff** | So much wool that bullets catch in it | Fire, shaped charges |
 | Ranged | **Bellows** | One boom that knocks a squad flat | Get below ground when it breathes in |
 | Ambush | **Hush** | Takes the sound away. You can't hear your own rifle, or a friend shouting | When it goes quiet, look round |
-| Air | **Duster** | Great moths shedding scales that choke men and engines | Masks, filters, flares draw them off |
+| Air | **Duster** | Great moths shedding scales that choke men and engines | Get under a roof and shut the door. Flares draw them off |
 | Siege | **Tuner** | Finds the note a wall or snowfield breaks on | Spoil it with noise |
 | Titan | **The Organ** | Sits on a mountain and plays it down on you | Climb to it |
 
@@ -289,7 +288,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Ranged | **Kettle** | Mixes two liquids and fires boiling bursts, very accurately | It has to turn its back to aim |
 | Ambush | **Oven** | Beneath the thin crust, waiting for weight | Test the ground, spread out |
 | Air | **Spark** | A cloud that lands on fuel | Keep fuel covered, sand buckets |
-| Siege | **Flue** | Digs channels that bring gas or lava to your trench | Cut the channel uphill |
+| Siege | **Flue** | Digs channels that bring gas or lava to your trench | Cut the channel uphill, or leave in time |
 | Titan | **The Chimney** | A mound city on the move, smoking | Block its vents |
 
 ### Between the broods

@@ -503,16 +503,31 @@
    "machine": "Assembler",
    "time": 100,
    "inputs": {
-    "Iron": 3,
-    "Linen": 2,
+    "Iron": 4,
+    "Linen": 3,
     "Rope": 1
    },
    "outputs": {
     "Infantry kit": 1
    },
    "poor": false,
-   "note": "helmet, plate, overalls",
+   "note": "a recruit's: thin iron helmet, chest, shins and one shoulder",
    "main": "Infantry kit"
+  },
+  {
+   "stage": 1,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Iron": 1,
+    "Cog": 1
+   },
+   "outputs": {
+    "Sergeant's pistol": 1
+   },
+   "poor": false,
+   "note": "for sergeants and machine gunners",
+   "main": "Sergeant's pistol"
   },
   {
    "stage": 1,
@@ -797,17 +812,177 @@
   {
    "stage": 2,
    "machine": "Assembler",
+   "time": 240,
+   "inputs": {
+    "Infantry kit": 1,
+    "Shell plate": 5,
+    "Wool cloth": 3,
+    "Tar": 1
+   },
+   "outputs": {
+    "Trench suit": 1
+   },
+   "poor": false,
+   "note": "the line soldier's thick plate and quilted coat",
+   "main": "Trench suit"
+  },
+  {
+   "stage": 2,
+   "machine": "By hand",
+   "time": 20,
+   "inputs": {
+    "Trench suit": 1
+   },
+   "outputs": {
+    "Recovered suit": 1
+   },
+   "poor": false,
+   "note": "taken off the dead before burial. Comes back on the empty ammunition cart",
+   "main": "Recovered suit"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 80,
+   "inputs": {
+    "Recovered suit": 1,
+    "Shell plate": 1
+   },
+   "outputs": {
+    "Trench suit": 1
+   },
+   "poor": true,
+   "note": "one plate instead of a whole suit. The old number is struck out",
+   "main": "Trench suit"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
    "time": 160,
    "inputs": {
     "Black shell": 2,
-    "Infantry kit": 1
+    "Trench suit": 1
    },
    "outputs": {
     "Black kit": 1
    },
    "poor": false,
-   "note": "the best armour a Dirt can wear",
+   "note": "veterans' armour, the best a Dirt can wear",
    "main": "Black kit"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Service rifle": 1,
+    "Pipe": 1,
+    "Glass": 1
+   },
+   "outputs": {
+    "Marksman's rifle": 1
+   },
+   "poor": false,
+   "note": "longer, with a tube sight",
+   "main": "Marksman's rifle"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 100,
+   "inputs": {
+    "Steel": 2,
+    "Cog": 1,
+    "Boards": 1
+   },
+   "outputs": {
+    "Short gun": 1
+   },
+   "poor": false,
+   "note": "three barrels. For Engineers, and whatever climbs out of a hole",
+   "main": "Short gun"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 120,
+   "inputs": {
+    "Steel": 2,
+    "Pipe": 2,
+    "Cog": 1
+   },
+   "outputs": {
+    "Launcher": 1
+   },
+   "poor": false,
+   "note": "",
+   "main": "Launcher"
+  },
+  {
+   "stage": 2,
+   "machine": "Press",
+   "time": 60,
+   "inputs": {
+    "Steel": 1,
+    "Pipe": 1,
+    "Powder": 4,
+    "Casing": 1
+   },
+   "outputs": {
+    "Launcher rocket": 2
+   },
+   "poor": false,
+   "note": "one man can stop a great body",
+   "main": "Launcher rocket"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 160,
+   "inputs": {
+    "Steel": 2,
+    "Pipe": 3,
+    "Cog": 1,
+    "Shell plate": 1,
+    "Wool cloth": 1
+   },
+   "outputs": {
+    "Flame set": 1
+   },
+   "poor": false,
+   "note": "thrower, bottle, visor and apron",
+   "main": "Flame set"
+  },
+  {
+   "stage": 2,
+   "machine": "Mixer",
+   "time": 40,
+   "inputs": {
+    "Tar": 2,
+    "Spirit": 1
+   },
+   "outputs": {
+    "Flame fill": 4
+   },
+   "poor": false,
+   "note": "ten seconds of fire each",
+   "main": "Flame fill"
+  },
+  {
+   "stage": 2,
+   "machine": "Assembler",
+   "time": 48,
+   "inputs": {
+    "Tar": 1,
+    "Powder": 1,
+    "Casing": 1
+   },
+   "outputs": {
+    "Smoke tin": 2
+   },
+   "poor": false,
+   "note": "thrown by hand",
+   "main": "Smoke tin"
   },
   {
    "stage": 3,
@@ -1381,22 +1556,6 @@
    "poor": false,
    "note": "24 to a salvo, gone in six seconds",
    "main": "Sower rocket"
-  },
-  {
-   "stage": 2,
-   "machine": "Assembler",
-   "time": 32,
-   "inputs": {
-    "Felt": 1,
-    "Charcoal": 2,
-    "Linen": 1
-   },
-   "outputs": {
-    "Filter": 4
-   },
-   "poor": false,
-   "note": "for sealed helmets and gun crews, against gas",
-   "main": "Filter"
   },
   {
    "stage": 2,
@@ -2394,22 +2553,6 @@
   {
    "stage": 3,
    "machine": "Assembler",
-   "time": 160,
-   "inputs": {
-    "Shell plate": 3,
-    "Linen": 1,
-    "Tools": 1
-   },
-   "outputs": {
-    "Elite armour": 1
-   },
-   "poor": false,
-   "note": "for the elite troops. Their design isn't chosen yet",
-   "main": "Elite armour"
-  },
-  {
-   "stage": 3,
-   "machine": "Assembler",
    "time": 360,
    "inputs": {
     "Engine": 1,
@@ -3008,24 +3151,6 @@
   {
    "stage": 5,
    "machine": "Assembler",
-   "time": 360,
-   "inputs": {
-    "Heavy steel": 2,
-    "Steel": 2,
-    "Fire brick": 2,
-    "Wax": 1,
-    "Wool cloth": 1
-   },
-   "outputs": {
-    "Elite craft": 1
-   },
-   "poor": false,
-   "note": "to be designed, or removed, with the elite troops",
-   "main": "Elite craft"
-  },
-  {
-   "stage": 5,
-   "machine": "Assembler",
    "time": 160,
    "inputs": {
     "Lift fuel": 10,
@@ -3153,18 +3278,17 @@
   "Dressing",
   "Dry store",
   "Dynamo",
-  "Elite armour",
-  "Elite craft",
   "Fast fitting",
   "Field gun",
   "Field ration",
   "Field shell",
   "Field study",
   "Field telephone",
-  "Filter",
   "Fire bomb",
   "Fire head",
   "Fire pump",
+  "Flame fill",
+  "Flame set",
   "Great shell",
   "Grenade",
   "Gun turret",
@@ -3179,6 +3303,8 @@
   "Infantry kit",
   "Injector",
   "Keeping balm",
+  "Launcher",
+  "Launcher rocket",
   "Lift charge",
   "Lift ring",
   "Line frame",
@@ -3186,6 +3312,7 @@
   "Litter",
   "Locomotive",
   "Machine frame",
+  "Marksman's rifle",
   "Mortar",
   "Mortar bomb",
   "Mortar tube",
@@ -3203,10 +3330,13 @@
   "Repair kit",
   "Return yard",
   "Roof tile",
+  "Sergeant's pistol",
   "Service rifle",
   "Service rounds",
+  "Short gun",
   "Siege mortar",
   "Smoke head",
+  "Smoke tin",
   "Smoked fish",
   "Smooth bearing",
   "Sower",

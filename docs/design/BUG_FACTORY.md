@@ -101,6 +101,7 @@ A player who loves belts will recognise the feeling: a working mound **breathes,
 | Bier (Truck bug) | Troop carrier | Heavy loads between districts |
 | Mourner (Bomber bug) | Drops stones | Carries the dead home from far away |
 | Beadle (Psybug) | The moving link, 80 m, for going beyond the Combs | The same, for parties working far out |
+| Vigil (Gas bug) | Walks up to a trench and empties it with gas | Sits up with the hurt and the unborn, and lets them sleep |
 | Verger (Hill bug) | Buries trenches | Plants whole hillsides |
 
 **So every attack stops something at home.** The humans feel the same thing when they call up the millers.
@@ -154,7 +155,7 @@ The great court has its own starting pool, and the rest of their living ground i
 
 **The link and the lessons are two things.** Through the hive, everybody linked knows what is happening **now.** What a life **learned** goes deeper: it lives in the bodies that took it in at the turning place. Linked neighbours can be told, and act on it for that fight. Only those who shared the dead keep it. *(A proposal, so that forgetting and trading lessons in RESEARCH.md 4.4 still work.)*
 
-So bugs don't choose from a research tree. They go and fetch it. The 44 lessons, the balance against human mass production, and the simulation are in [RESEARCH.md](RESEARCH.md) and [BUG_LESSONS.md](BUG_LESSONS.md).
+So bugs don't choose from a research tree. They go and fetch it. The lessons, the balance against human mass production, and the simulation are in [RESEARCH.md](RESEARCH.md) and [BUG_LESSONS.md](BUG_LESSONS.md).
 
 ---
 

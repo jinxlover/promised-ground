@@ -1,6 +1,6 @@
 """Research tree for Dirtside. Run after build_recipes.py: python data/build_research.py
 Every material can be anywhere, so studies go by stage, not by place. Checks that every recipe is unlocked exactly once and that
-the tree can be finished whatever order materials are found in. Writes data/research.json and docs/RESEARCH_TABLES.md."""
+the tree can be finished whatever order materials are found in. Writes data/research.json and docs/design/RESEARCH_TABLES.md."""
 import json, random, sys
 from collections import Counter, defaultdict
 from statistics import median
@@ -10,30 +10,34 @@ START = """Iron~;Copper~;Limestone;Clay;Brick;Boards;Charcoal;Charcoal~;Nails;Co
 # name | theme | cost (F40 = 40 field studies, W works, L line, I wire, H heavy, N field notes) | needs | unlocks (~ the poorer recipe, *an ability)
 T = """Field medicine|Living|F15||Spirit;Dressing
 Garden powder|War|F20||Nitre~;Powder~;Casing~;Shot;Service rounds
-Arming the militia|War|F25|Garden powder|Service rifle;Infantry kit;Grenade
+Arming the militia|War|F25|Garden powder|Service rifle;Infantry kit;Sergeant's pistol;Grenade
 Survey parties|Moving|F30|Field medicine|Survey set~;*Open a new district
 Steelmaking|Making|F40||Steel
 Plans|Making|F30||*Copy, paste and share plans
 Engines|Moving|F60|Steelmaking|Engine;Mule;*Build roads
 Machine guns|War|F40|Steelmaking;Arming the militia|Machine gun
-Mortars|War|F60|Steelmaking;Garden powder|Mortar tube;Mortar bomb;Smoke head
+Mortars|War|F60|Steelmaking;Garden powder|Mortar tube;Mortar bomb;Smoke head;Smoke tin
+Launchers|War|F60|Mortars|Launcher;Launcher rocket
 Track and trains|Moving|F100|Engines;Survey parties|Rail~;Locomotive;Wagon;*Stations and promises
 Signals|Moving|F80|Track and trains|*Block signals, many trains on one line
 Heavier machines|Making|F90|Steelmaking|Works frame~
-Deep digging|War|F80|Steelmaking|*Shallow tunnels
+Deep digging|War|F80|Steelmaking|Short gun;*Shallow tunnels
 Track gangs|Moving|F120|Signals|*Track train: lays three times faster
 Barrow salts|War|F20|Garden powder|Shell;Nitre
 Horn and tile|Making|F40 W40|Mound resin|Horn pane;Roof tile
 Mound resin|Making|F120 W120|Barrow salts|Resin
-Shell plate|War|F120 W120|Mound resin|Shell plate;Elite armour
+Shell plate|War|F100 W100|Mound resin|Shell plate
+Trench suits|War|F40 W40|Shell plate;Wool;Arming the militia|Trench suit;Recovered suit;Trench suit~
+Flame troops|War|F40 W40|Shell plate;Wool;Field medicine|Flame set;Flame fill
 Keeping balm|Living|F40 W40|Mound resin;Field medicine|Keeping balm
-Black shell|Making|F40 W40|Shell plate;Arming the militia|Black shell;Black kit;Smooth bearing
+Black shell|Making|F40 W40|Trench suits|Black shell;Black kit;Smooth bearing
 Soft ground|Making|F40 W40|Mound resin;Steelmaking|Pile;Buried belt
 Fine fittings|Making|F40 W40|Shell plate;Heavier machines|Fast fitting;Thrift fitting;Works frame
 Armoured trains|War|F40 W40|Shell plate;Track and trains;Machine guns|Armoured wagon;*Guns that fire from the rails
 Timber works|Making|F30|Survey parties|Pulp;Paper
 Tarred track|Moving|F40 W40|Wells and crude;Timber works;Track and trains|Rail;Crate
 Glassmaking|Making|F30|Survey parties|Glass;Fish;Smoked fish
+Marksmen|War|F30|Glassmaking;Arming the militia|Marksman's rifle
 Bright homes|Living|F40 W40|Glassmaking|Window;Preserves
 Boats|Moving|F40 W40|Glassmaking|Matting;Barge;*Harbours and tide timetables
 Tide power|Power|F40 W40|Boats|Tide wheel
@@ -50,7 +54,7 @@ Hoses|Living|F40 W40|Gum and rubber|Hose;Fire pump
 Tyres|Moving|F40 W40|Gum and rubber;Engines|Tyre
 Small comforts|Living|F120 W120|Medicine beds|Tonic;Sweet bread
 Wool|Making|F30|Survey parties|Wool;Wool cloth;Blanket
-Felt|Making|F40 W40|Wool|Felt;Quiet floor;Filter
+Felt|Making|F40 W40|Wool|Felt;Quiet floor
 Watch balloons|Moving|F40 W40|Wool;Wells and crude|Light gas;Watch balloon
 Cableways|Moving|F40 W40|Felt;Steelmaking|Cableway tower
 Hard metal|Making|F40 W40|Alloys|Hard drill head
@@ -88,7 +92,6 @@ Transport aircraft|Moving|F260 W260 L260 I260|Light metal;Great engines;Motors;R
 Gunships|War|F260 W260 L260 I260|Transport aircraft;Gun sights|Billhook
 Wards|War|F260 W260 L260 I260|Ledger boards;Optics;Heavy ore;Crystal growing|Ward
 Supplying orbit|War|F260 W260 L260 I260|Light metal;Ledger boards;Tarred track;Heavy ore|Tender shell;Lift charge;*Launch lift
-Elite craft|War|F260 W260 L260 I260|The sealed coffin;Heavy ore|Elite craft
 Deep bores|Great Works|F500 W500 L500 I500 H500|Great engines;Motors|Bore section
 The great lift|Great Works|F500 W500 L500 I500 H500|Light metal;Motors;Ledger boards|Lift ring
 Dams|Great Works|F500 W500 L500 I500 H500|Motors;Heavy ore|Dam gate
@@ -153,7 +156,7 @@ json.dump(dict(start=START, techs=techs, studies=S, repeat=REPEAT), open("data/r
 o = ["# Research tables", "", "**Made by `data/build_research.py`. Edit that file, not this one.** It checks that every recipe is unlocked exactly once, and that the tree can be finished in %d random orders of finding materials. Costs are first guesses. The design is in [RESEARCH.md](RESEARCH.md)." % N, "", "**%d studies,** and %d that can be repeated for ever. Known at the start: %s." % (len(techs), len(REPEAT), ", ".join(s.replace("~", " (poor)") for s in START))]
 for b in dict.fromkeys(t["theme"] for t in techs.values()):
     o += ["", "## " + b, "", "| Study | Costs | Needs first | Gives |", "|---|---|---|---|"]
-    o += ["| **%s** | %s | %s | %s |" % (n, txt(t["cost"]), ", ".join(t["needs"]) or "-", ", ".join(("*%s*" % u[1:]) if u[0] == "*" else u.replace("~", " (poor)") for u in t["unlocks"])) for n, t in techs.items() if t["theme"] == b]
+    o += ["| **%s** | %s | %s | %s |" % (n, txt(t["cost"]), ", ".join(t["needs"]) or "-", ", ".join(("*%s*" % u[1:]) if u[0] == "*" else u.replace("Trench suit~", "Trench suit (made good)").replace("~", " (poor)") for u in t["unlocks"])) for n, t in techs.items() if t["theme"] == b]
 o += ["", "## Repeated", "", "Each costs 300 of all five studies, then half as much again every time.", "", "| Study | Each time |", "|---|---|"] + ["| **%s** | %s |" % z for z in REPEAT.items()]
 open("docs/design/RESEARCH_TABLES.md", "w", encoding="utf8", newline="\n").write("\n".join(o) + "\n")
 steps.sort(); print(len(techs), "studies.", N, "random orders of discovery, never stuck. From the starting zone alone:", len(d0), "studies,", len(i0), "items")

@@ -69,7 +69,7 @@ Pause at any time when alone, and speed up when quiet. Most nights are small. A 
 
 **Seven things are dug, scraped or pumped:** iron ore, copper ore, coal, stone, barrow earth, crude, heavy ore. Water and trees are common, and grain and flax are farmed. **Any of them can turn up anywhere on the planet,** except that **the advanced ones, crude and heavy ore, always lie far from your start.** You don't need them, or trains, early ([PLANET.md](PLANET.md) 4.5).
 
-From those come about **200 items in six stages,** on 15 kinds of machine: crushing, washing, smelting, alloys, stills, chemistry, wiring. Every item and recipe is in [FACTORY_TABLES.md](FACTORY_TABLES.md), made and checked by a program.
+From those come about **210 items in six stages,** on 15 kinds of machine: crushing, washing, smelting, alloys, stills, chemistry, wiring. Every item and recipe is in [FACTORY_TABLES.md](FACTORY_TABLES.md), made and checked by a program.
 
 | From the ground | Taken further |
 |---|---|
@@ -85,7 +85,7 @@ From those come about **200 items in six stages,** on 15 kinds of machine: crush
 |---|---|---|
 | Day 10, 60 people | 11 | 44 |
 | Year three, 600 people, two tanks a day | 63 | 284 |
-| A full planet, 1,500 people, orbit and air | 248 | 1,017 |
+| A full planet, 1,500 people, orbit and air | 249 | 1,023 |
 
 Those are *basic* machines working all day. Better ones run two and four times as fast. Players who chase speed will build many times this.
 
@@ -99,7 +99,7 @@ Those are *basic* machines working all day. Better ones run two and four times a
 - So the fight on the ridge is a question about a casing line, a powder mill two towns away, and the train between them.
 
 ### 3.4 Research
-✔ **Five science packs, as in Factorio,** each made by a longer line than the last and used up in study houses by researchers. 104 studies, about 40,000 packs, and six that repeat for ever. The bugs research in a completely different way, from the dead. Both are in [RESEARCH.md](RESEARCH.md).
+✔ **Five science packs, as in Factorio,** each made by a longer line than the last and used up in study houses by researchers. 107 studies, about 40,000 packs, and six that repeat for ever. The bugs research in a completely different way, from the dead. Both are in [RESEARCH.md](RESEARCH.md).
 
 ---
 
@@ -127,8 +127,8 @@ Soldiers come from your own towns. **Every squad is a street with its lights off
 
 A sealed coffin takes **steel, boards, wax and wool**, which between them need iron, trees, crude and farms. Until then there are plain ones of boards and nails. The same steel and wool go into guns and soldiers' coats. **There will be nights when you choose between the dead and the living.**
 
-### 4.3 The elite troops
-Few, proud, and from your own towns. Who they are waits for the user's choice ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4, and the waiting list in DESIGN.md 13). *(The old "second contract", where the dead served again, went out with them.)*
+### 4.3 What they wear
+A recruit goes out in thin iron. Once you have barrow earth and wool, he gets a **trench suit:** 5 shell plates, 3 wool cloth, and his old kit inside it. **Suits come home on the empty ammunition cart.** One taken off the dead is made good for a single plate, the old number is struck out, and the next man wears it ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md)). Players choose their army's colours ✔, and each colony's company may have its own *(proposal,* [PAINT.md](PAINT.md)*)*. Paint costs nothing. There are no elite troops ✔.
 
 ---
 

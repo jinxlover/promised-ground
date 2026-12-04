@@ -21,6 +21,8 @@ The world, the sides, the look, the sound, and **why every thing is built the wa
 | How each side thinks, the hive, names, bug weapons | [DOCTRINE.md](DOCTRINE.md) |
 | Looks | [ART.md](../ART.md) |
 | Soldiers and their arms | [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) |
+| How players paint their army | [PAINT.md](PAINT.md) |
+| Who builds what | [ENGINEERS.md](ENGINEERS.md) |
 | Artillery, both sides | [ARTILLERY.md](ARTILLERY.md) |
 | How both computers fight | [TACTICS.md](../TACTICS.md) |
 | Bug trades and works | [BUG_INDUSTRY.md](../BUG_INDUSTRY.md), [BUG_FACTORY.md](BUG_FACTORY.md) |
@@ -129,7 +131,6 @@ The history and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we
 | Word | Meaning |
 |---|---|
 | **Dirts** | Nickname for the Colonial Infantry, the regular army |
-| **The elite troops** | The few special soldiers. **Not named or designed yet** (5.2) |
 | **Coffin** | A box for a dead person. Nothing else. *(It used to mean a drop pod. Out since 4 December 2026 ✔)* |
 | **Suit number** | A number stamped on a plate. It belongs to the plate, not the man |
 | **Tender** | The player's support ship |
@@ -138,8 +139,7 @@ The history and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we
 | **Signaller** | A soldier with a wire or radio, who makes calls |
 | **Marker** | The smoke-and-light beacon a Signaller throws |
 | **Shoot** | One order to the guns |
-| **Contract** | The pool of replacement elite troops in a battle. *Wording waits for their design* |
-| **Authority** | What you spend on Overhead and elites in base-building modes only |
+| **Authority** | What you spend on Overhead, in base-building modes only |
 | **Claim** | A percentage: how much of a world a side legally holds |
 | **Plot** | A field cemetery |
 | **Picket** | A small crewed strongpoint linked to a base |
@@ -147,7 +147,7 @@ The history and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we
 | **Case** | Several linked Dockets over some weeks |
 | **Great Work** | A giant building or earthwork that takes a country's output |
 | **Cores** | Ground samples carried out to upgrade the Tender |
-| **Fitting** | An upgrade slotted into a machine. *(The team bonuses once built into drop pods need a new home)* |
+| **Fitting** | An upgrade slotted into a machine. |
 | **Field Notes** | What you have learned about an enemy |
 | **Pressure** | How hard the enemy is pushing right now |
 | **Brood** | One of the nine bug peoples of Tilth |
@@ -205,40 +205,29 @@ Words that never appear in public are in section 14.
 
 ## 5. The Registry's forces (playable)
 
-**Shapes** *(proposal)*: flat iron, bolts, hoops and slopes. Things a small colony press can bend and a tired crew can swap. **Everything slopes and overhangs, because here death comes from above:** claws, stones, acid, resin.
-**Colours:** tar black, soot grey, gun iron, a little lime white, **safety orange** where it must be seen. Brown plate is **out** for soldiers ✔. Clay brown is proposed out for machines too, so that the army is one army.
+**Shapes** *(proposal)*: flat iron, bolts, hoops and slopes. Things a small colony press can bend and a tired crew can swap. **Buildings, guns and vehicles slope and overhang, because here death comes from above:** claws, stones, acid, resin. A man can't carry a roof, so he wears his thickest plate on head and shoulders.
+**Colours:** **black, white and orange** ✔ (the user: *"look good though I like that"*), with soot grey cloth and gun iron. Orange goes where it must be seen. This is the default, and players can change it (5.2). Brown plate is **out** for soldiers ✔. Clay brown is proposed out for machines too, so that the army is one army.
 **Feel:** heavy, mended, proud. They polish the edges.
 
-### 5.1 The regular soldier (the Dirts)
-✔ *"Heavy trench infantry: thick layered chest, shoulder and shin plates, a sealed full-face helmet, a long armoured coat. Closest to Defilade plus Warhammer."* The rest of this is a proposal from [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md), which owns the details.
+### 5.1 The soldier (the Dirts)
+✔ **The soldier is [73_infantry.jpg](../../art/concept/73_infantry.jpg)** (the user: *"looks good"*). ✔ *"Think more astra militarum for the humans."* A mass army of ordinary people, and ours, not copied. Reasons and details are proposals from [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md), which owns them.
 
-**In one picture:** a man built like a small black house with a white front door. A low roofed helmet with one wide amber window. Dark plates that lap like slates. One large orange shoulder. A little iron chimney behind him, and steam off the ridge of the roof. A long dark wool coat. A row of numbers on the chest, all but the last crossed out.
+**In one picture:** a tired, ordinary face in a blocky black helmet with a white band across the brow. Thick riveted black plates. A white upper chest with a black number. One orange shoulder, the left, **on everybody** (the picture forgot two). A dark quilted coat to the knee. A boxy rifle with holes along the barrel. There are ten thousand of him.
 
-**Four ideas under the suit**
-1. **Thick because it is light.** Shell plate weighs a fifth of steel, so it can be worn five times as thick.
-2. **Shaped like a roof.** Things fall on him.
-3. **Tarred, and limed at the throat.** Tar is slow to dissolve. Lime eats acid and shows where he was hit.
-4. **Under the paint, it is bug.** The shell comes out of barrows, where the bugs' dead lie. The growth rings show in the chips. Nobody ever mentions it.
+**Three ideas under the suit**
+1. **Thick, because it is light.** Shell plate weighs a fifth of steel, so it can be worn five times as thick.
+2. **Flat pieces, stacked and riveted.** Pressed shell cracks if you beat it into a curve, and one broken piece can be swapped.
+3. **Under the paint, it is bug.** The shell comes out of barrows, where the bugs' dead lie. The growth rings show in the chips. Nobody ever mentions it.
 
-**Weight:** suit 34 kg, with kit 46 kg. He walks at 1.6 m/s and can run for about twelve seconds.
+**Nothing on him resists gas** ✔. When a gas bug is close enough to fill his section of trench, he leaves it. How that plays: [ARTILLERY.md](ARTILLERY.md) and [TACTICS.md](../TACTICS.md).
 
-**Jobs, each with one big honest object you can tell from the sky:** rifleman (plain), machine gunner, ammunition bearer, flame trooper, mortar crew, field gun crew, medic, Signaller, engineer, leader. Smaller jobs: marksman, launcher, grenadier.
+**Weight:** suit 30 kg, with kit 45. It drops in seconds when acid or resin has it.
+**Jobs** are told apart by one working object each (8.3). **Count the men with two thick shoulders, and you know how old a line is:** a recruit has only the orange one, in thin iron.
 
-**Green against veteran:** a recruit is the same man, thinner. One orange shoulder, one iron plate, no chimney. **Count the men with two shoulders and a chimney, and you know how old a line is.**
+**Who they are:** conscripts, volunteers and debtors from your own towns. They are good to each other. They burn what they are pointed at, and often what they aren't. In snow and heat they change cloth, never plates. **There are no elite troops** ✔. This is everybody.
 
-**Who they are:** conscripts, volunteers and debtors from your own towns. They are good to each other. They burn what they are pointed at, and often what they aren't. In snow and heat they change cloth, never plates.
-
-### 5.2 The elite troops: waiting for the user
-✔ **Everything Gravedigger is out** (the user, 4 December 2026: *"Do not use those Shovel/Grave digger designs I dont like em"*). That means the unit and its name, the drop coffins, shovels and the shovel emblem, the brown plate and the brimmed miner's helmet. They start again from nothing.
-
-**Two ideas wait in ARMS_AND_ARMOUR.md section 4.** Two others were dropped there: *Platelayers,* because it was the old coffin wall again, and *Sodbusters,* because it broke the planet's distance rules.
-
-| Idea | In one word | What they do |
-|---|---|---|
-| **A. The Beaters** *(recommended)* | Take | Walk 30 m behind our own falling shells, and kill what hides in holes before it can come up |
-| **B. The Fettlers** | Reach | Lay light railway at the enemy and push one heavy thing up it |
-
-Until the user chooses, every file says only **the elite troops.** They are people, few, and splendid. They are not dead in law. **Drop pods, or any other way down from orbit: to be designed with the elite troops,** or not at all.
+### 5.2 Players paint their own army ✔
+*"Make the color scheme a customizable option for players, they love it with warhammer."* Black, white and orange is only the default. Plates, coat, chest, one shoulder, helmet band and marks can each be repainted, and vehicles, trains and banners follow. **Every human model is built with paint masks from the start.** Job shapes, the medic's white square and the shell under the chips never change. The rest is proposed in [PAINT.md](PAINT.md).
 
 ### 5.3 Vehicles and aircraft
 Ground vehicles are named for working animals and loads, aircraft for farm tools and carts, and drones for small flying things. **Why each is shaped as it is: section 8.7.**
@@ -252,7 +241,7 @@ Ground vehicles are named for working animals and loads, aircraft for farm tools
 | **Badger** | Infantry fighting vehicle: autocannon, missile, carries a squad |
 | **Hound** | Fast open car with a gun, four seats. Fits: gun, flame, supply |
 | **Ox** | Main battle tank |
-| **Bull** | Heavy crewed gun vehicle. *It used to drop from orbit; that waits with the elite troops* |
+| **Bull** | Heavy crewed gun vehicle. It comes by rail |
 | **Span** | Bridge-laying tank |
 | **Thatch** | Anti-air vehicle and drone jammer |
 | **Hod** | One-person walking work frame |
@@ -277,7 +266,6 @@ An old cargo hauler with a gun deck, a flight deck and a records room. Home betw
 | **The Gun Chief** | Orbital guns | Pride in careful work. Has never seen where it lands |
 | **The Flight Boss** | Aircraft | Nerves, superstition, warnings |
 | **The Quartermaster** | Kit and crates | Counts what war costs, and gets the sum right every time |
-| **The Foreman** | Commands the elite troops | *To be written again with them. No longer dead in law* |
 | **The Surgeon** | Wounded | Knows what the graves did. Files it under nutrition |
 
 Personal quirks and lines are `[LINE SLOT]`s. The player names the ship.
@@ -306,7 +294,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | | What changes | What doesn't |
 |---|---|---|
 | **People** | Standing and climbing are a tenth easier. The same jump goes 11% higher | Starting, stopping, turning, being knocked over |
-| **Armour** | 80 kg of soldier with 46 kg on loads his legs like 33 kg would on Earth. **That is the excuse for armour that looks heavy and sci-fi** ✔. It is worth about 12 kg more, not double | 46 kg is as hard to get moving as anywhere, and as bulky and hot |
+| **Armour** | 80 kg of soldier with 45 kg on loads his legs like 33 kg would on Earth. **That is the excuse for armour that looks heavy and sci-fi** ✔. It is worth about 12 kg more, not double | 45 kg is as hard to get moving as anywhere, and as bulky and hot |
 | **Guns and shells** | A lobbed shell from the same gun goes about **11% further** and stays up about 11% longer, before air drag. The weight holding a gun down is a tenth less, so guns **rock and slide slightly more.** Hence earth boxes on their feet | The kick itself |
 | **Trains and vehicles** | Grip falls a tenth. A train pulls away slower and **needs about 11% more track to stop.** Wheels spin sooner. Hence sand boxes, and an engine that is *meant* to be heavy. They also sink a little less in mud | The steepest hill a train can climb: its grip and the pull of the hill fall together |
 | **Buildings** | Walls carry a tenth less of themselves. **But a wall that stands by its own weight is a tenth easier to push over,** by wind, blast or a Bier (Truck bug). Hence wide feet, buttresses, and weights on top of them | The shove of a blast or a blow |
@@ -339,7 +327,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 | | |
 |---|---|
-| **Good** | *Claws come down over the parapet, so his shoulder plates hang from the collar like eaves and take the blow into his whole frame; he can't raise his arms above his head.* |
+| **Good** | *Claws come down over the parapet, so his shoulders carry thick flat slabs hung from the collar, which take the blow into his whole frame; he can't lift his arms far above his head, and throws from the side.* |
 | **Bad** | *Large shoulder plates give extra protection.* From what? Why there? What did it cost? |
 | **Bad** | *It is traditional.* That only moves the question |
 | **Bad** | *Lower gravity allows it.* It allows a tenth |
@@ -353,67 +341,66 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 | What | Striking shape | Why | Price |
 |---|---|---|---|
-| **All plates** | Thick slabs that lap like slates | Shell weighs a fifth of steel, so it can be thick and stiff, and a blow spreads. Laps shed claws, stones and acid | Bulk, and gaps wherever he bends |
-| **Tar** | A dull black man | Acid is the worst enemy shell has. Tar is slow to dissolve and stays on in rain | Nothing hides him |
-| **Lime** | White door, white breast, one small white shoulder | Lime eats acid and shows a friend where it landed, so it goes where acid would kill first | Wears off. Brushed on every evening |
-| **Helmet, the gable** | A low roof with a flat ridge | A blow from above slides off instead of driving the neck down. The weight sits on the collar | Turns 45° each way. He can't look up |
-| **Window** | One wide amber strip, deep under a brow | One strip lets both eyes judge distance, and a flat pane is swapped in seconds. Amber because it is bug horn. The brow keeps off stones and glare | He never sees his own feet |
-| **Face door** | A flat white door, hinged at the bottom | He must eat, shout and be sick. A raised visor catches on everything in a dugout. One palm shuts it when somebody shouts gas | His voice through it is mud |
-| **Yoke and collar** | A stiff ring standing round the neck | Everything hangs from it, so a blow goes into his whole frame. It stops a claw hooked in behind the neck | He can't put his chin down, or sleep in it |
-| **Chest, three slabs** | Three wide slates with a V rib | Claws from above slide off, claws from below hit the V and go sideways. Three, so he can bend, and so that one can be replaced | Can't lie quite flat |
-| **Back, two slabs** | Plainer, half as thick | Splinters from behind. The weight was spent in front, because nobody plans for him to turn round | Weak from behind, and everybody knows it |
-| **Shoulders, the eaves** | Flat sloping slabs: big orange left, small white right | Claws reach over the parapet and find the shoulder first. The left is bigger because he stands left side forward, and orange because it is seen from the sky and down the line | Arms don't go above the head |
-| **Forearms** | One curved gutter with a raised edge | Arms go up by instinct when a blade comes down | Armpits and elbows are bare |
-| **Belly apron** | Four wide slats on webbing | Hurriers (Blade bugs) come in low and cut upwards, and slats move when he climbs | Clacks when he runs |
-| **Long coat** | Four dark wool panels to below the knee, closed down one side | Wool chars and goes out, and molten drops tend to roll off. The panels hang from toggles that tear away, so he can step out of set resin | Kilos heavier when wet |
-| **Shins and knees** | A flat black plate with a square kneecap | The first thing a low blade meets, and he kneels on stone all day. One strap, so it comes off in a second when stuck or burning | Weight on the legs costs most |
-| **Boots** | Wide, blunt, with a loop at the heel | Wide soles sink less, and cleats make up for the lost tenth of grip. The loop is for friends to pull him out | Useless for creeping |
-| **Breathing flue** | A flat tin chimney behind the right shoulder | Sleeping gas is heavier than air, so he breathes from as high as he can without showing over the parapet. Nothing in front to snag | Changing his own filter takes 20 seconds. Lying down in gas is the worst thing to do |
-| **Steam from the ridge** | A wisp off the roof of the helmet | Breath must leave where his own intake won't find it | Gives him away on a cold morning |
-| **Suit numbers** | A row of numbers, all but the last struck out | Plates are issued, returned and mended, so each carries its own record. A recovered suit costs one plate instead of a whole suit | Each line is a death, and he wears them |
-| **Rank bars** | Bright strips on the orange edge | Told by feel, in the dark, in gloves | They catch the light |
-| **Recruit's kit** | Half the man: one shoulder, one iron plate, no chimney | Shell plate comes in the second stage of industry. Before that there is thin iron, and more people | Cut down easily, and gas takes him first |
-| **Veteran's kit** | A dead friend's slab lashed over the weak back | He knows where the holes in the suit are | Slower still |
+| **All plates** | Thick flat slabs, stacked and riveted | Shell weighs a fifth of steel, so it can be thick, and thick plate spreads a blow. It cracks if beaten into a curve, so it is pressed flat or bent once. One broken piece can be swapped | Bulk, and gaps wherever he bends |
+| **Helmet** | A blocky box of facets with a small flat top. Straight sides, cheek plates | Blades, stones and splinters come from above, and the slopes turn most of them. The top is flat because that is where the press holds the piece | A blow square on the flat goes into his neck |
+| **Open face** | An ordinary tired face | He must see sideways, shout and breathe hard, and a sealed helmet costs more than the man | Splinters and acid find it. **Gas takes him, so he leaves** ✔ |
+| **Brow band** | A thick white strip across the front | It covers the joint between crown and front, where a blade lands. White, so friends see which way a head faces in smoke | It shows over a parapet |
+| **Collar** | A low stiff ring | Stops a scythe hooked in behind the neck. The other plates hang from it | He can't put his chin right down |
+| **Upper chest** | Two big white slabs, one lapped over the other | Thickest over heart and lungs. Two, so his arms come forward and half can be replaced. White, so his own gunners know him from a bug through dust | The seam is the weak line |
+| **Belly** | Dark bands and a hanging plate with cut corners | Hurriers (Blade bugs) come in low and cut upwards. Bands, so he can bend and step up | Clacks when he runs |
+| **Back** | One dark plate, a smaller one over the spine | Splinters and falls. Thin, because the weight was spent in front, and nobody plans for him to turn round | Weak from behind |
+| **Shoulders** | Two slabs a side, bent once. **The left all orange** | Claws reach over the parapet and find the shoulder first. Orange on the left, because he stands left side forward, and that side is seen from the line and the sky | He throws from the side |
+| **Coat** | Dark, quilted in diamonds, to the knee, split behind | Warmth, and small splinters. The stitching keeps the fleece from sliding down. Wool chars and goes out. Cut away in front so he can kneel and climb | Drinks water. Kilos heavier when wet |
+| **Knees and shins** | A square dark kneecap over one tall flat plate | The first thing a low blade meets, and he kneels on stone and wire all day | Weight on the legs costs most. Bare calves |
+| **Boots** | Blunt, wide, cleated | Wide soles sink less. Cleats make up for the lost tenth of grip | Loud on boards |
+| **The drop cord** | One cord at the left hip | Chest, back and belly fall off in three seconds when acid or resin has them, and he steps out of the coat | He is alive, and he is a man in a shirt |
+| **Suit numbers** | A black number on the white, older ones struck out | The number is the plate's, not the man's. A recovered suit is made good for one plate instead of a whole new suit | Each line is a death, and he wears them |
+| **Rank bars** | One to four metal bars on the front edge of the orange | Fingers can read them in the dark | They catch the light |
+| **Recruit's kit** | The same man, thinner. Thin iron, one flat white chest plate, **only the orange shoulder** | Shell plate comes in the second stage of industry. Before that there is thin iron, and more people | Cut down easily |
+| **Veteran's kit** | Extra slabs down one arm, a dead friend's plate lashed over the weak back | He knows where the holes in the suit are | Slower still |
+| **Paint** ✔ | Any scheme a player likes. Black, white and orange if he doesn't ask | Companies come from towns, and each paints with what its sheds hold. They would rather be seen by their own gunners than hidden | Nothing hides them. **It all chips to the same dark shell** |
 | **Emblem: the Plumb** *(awaiting the user)* | A bar, a line, a fat weight hanging | A plumb line is the first tool out of the ship: it tells you a wall is true. Three strokes of a stencil. *Also a shell, falling* | Drawn thin, it looks like a dagger |
 
 ### 8.3 The jobs, seen from the sky
-*Owner: ARMS_AND_ARMOUR.md 3.*
+*Owner: ARMS_AND_ARMOUR.md 4, and [ENGINEERS.md](ENGINEERS.md) for who builds.* **Everybody wears the same suit. One working object tells the job.**
 
 | Job | Striking shape | Why | Price |
 |---|---|---|---|
-| **Rifleman** | Plain | The job is the rifle, so he carries nothing else that shows | Can't hurt anything large |
-| **Machine gunner** | A long bar across the body, upright in a trench | The gun hangs from his yoke, so his hands only point it | Can't run with it ready, or shoot upwards from the hook |
+| **Rifleman** | Plain | The job is the rifle, so nothing else shows | Can't hurt anything large |
+| **Machine gunner** | A fat drum across the back, a loop of belt at the hip | The gun feeds from his back, so it fires from a walk and needs no loader. Crossways, so it sits close and clears a trench wall | Can't run with it ready. The belt snags |
+| **Sergeant** | A cleaver, extra slabs down one arm. *Added:* an orange number board on a staff behind the shoulder | The arm that points is the arm that gets hit. In smoke, men need one thing to follow and the guns one thing to count | When he falls the next man takes the board, and the board doesn't notice |
+| **Flame trooper** | A long scorched apron, one upright bottle, a raised visor | The apron and visor keep off his own heat and drips. *They don't stop gas.* The pipe inside the bottle draws from the bottom, so it stands up. One, so the trench stays passable | He walks alone |
 | **Ammunition bearer** | A box in front and a box behind | Balanced, and still fits a trench | Slow, and a thinking enemy picks him first |
-| **Flame trooper** | A bell: a wet black felt skirt to mid-shin, one fat keg low across the hips | The skirt keeps off his own heat, and the water does the work. The keg is low because that is below the parapet, and if it goes, friends may live | He walks alone |
 | **Mortar crew, four** | The dish, the pipe, the legs, the rack | About 40 kg of gun has to come apart into what one person can lift | All four must arrive |
-| **Field gun crew** | Thin men with wide heads, no coat tails, no flue | They lift heavy shells all day, so they strip. Heat and deafness hurt them, hence ear boxes. Their air comes from one filter box on the gun | Bugs that reach them find men half undressed |
-| **Medic** | Two poles upright above the head, a white square with an orange open hand | Poles on the back leave both hands free. The square is so that a man on the ground can find him | Labelled, and bugs go for whoever the others depend on |
-| **Signaller** | A leaning whip and a drum of wire | Wire can't be listened to. The whip leans so it clears a trench roof | The wire can be followed |
-| **Engineer** | A slatted board upright on the back | Laid over resin, wire, mud and gaps, climbed as a ladder, used as a roof | Heavy, and stands above the parapet |
-| **Leader** | An orange board with a huge number on a staff | In smoke, forty identical men need one thing to follow and the guns need one thing to count | When he falls the next man takes the staff, and the board doesn't notice |
-| **Marksman** | Sacking over ridge and shoulders | One glint or one patch of white tells every linked bug where he is | His own side can't see him either |
-| **Launcher** | A fat pipe level across the back, three rockets in a rack | One man has to be able to stop a Bier (Truck bug) | Heavy, and the flame behind him shows everybody |
-| **Grenadier** | A deep basket on the chest | Grenades must come to hand while he swings from the side | Nobody likes to stand near it |
-| **The elite troops** | *Waiting for the user (5.2)* | *If Beaters:* a big white and orange board on the back, because our guns must see exactly where the line is, and it stops our own short shells. A helmet bolted leaning forward, because he walks into splinters as into rain. *If Fettlers:* a ladder of light track between two people, because on rails two can push what twenty couldn't drag through mud | *Beaters:* useless without shells, and about one in ten is hit by his own side. *Fettlers:* slow, and the line shows where they are going |
+| **Field gun crew** | Thin people with boxes over both ears. No coat tails or shins, and only the orange shoulder, in thin iron | They lift heavy shells all day, so they strip. Heat and deafness are what hurt them | Bugs that reach them find them half undressed. In gas they leave the gun |
+| **Medic** | Two poles upright above the head, a white square with an orange open hand | Poles on the back leave both hands free. A man on the ground can find the square | Labelled, and bugs go for whoever the others depend on |
+| **Signaller** | A drum of wire and a leaning aerial | Wire can't be listened to. The aerial leans so it clears a trench roof | The wire can be followed |
+| **Engineers** | A tool frame with a bundle of long handles standing up, big gloves, an apron of pockets. In fours, round a handcart | Both hands stay free, tools are found by feel, and the cart carries what four can't | Slow. No heavy chest slab, because they bend all day |
+| **Squad engineer** | A slatted board upright on the back | Laid over resin, wire, mud and gaps, climbed as a ladder, used as a roof | Heavy, and shows over the parapet |
+| **Marksman** | Sacking over helmet and shoulders | One glint or one patch of white tells every linked bug where he is | His own side can't see him either |
+| **Launcher** | A fat pipe and three rockets in a rack | One man has to be able to stop a Bier (Truck bug) | Heavy, and the flame behind him shows everybody |
+| **Grenadier** | A basket on the chest | Grenades must come to hand while he swings from the side | Nobody likes to stand near it |
+| **Gas watch** | Any rifleman, with a rattle on his belt | Nobody has a better answer to gas than shouting early | He has to be looking the right way |
 
 ### 8.4 What they carry
-*Owner: ARMS_AND_ARMOUR.md 2b.* **One problem shapes them all:** his helmet sits on his collar, so he can't bend his neck to a gun, and his hands are in doubled gloves. So the guns come up to his eye and hang from his yoke.
+*Owner: ARMS_AND_ARMOUR.md 3.*
 
 | What | Striking shape | Why | Price |
 |---|---|---|---|
-| **All guns** | A second thin bar beside the barrel, a stepped stock with a hook, a trigger hoop big as a fist | The sights must reach an eye that can't come down. The hook puts the kick into the plate. Flat iron, because a colony press can bend plate and can't carve | His eyes clear the parapet before his barrel does |
-| **Service rifle** | A flat iron box with a handle like a door bolt | Iron cases and smoky powder jam, so he hits the handle with his palm | At arm's length it shoots low |
-| **Bayonet** | A square iron spike | An edge skates off shell, a spike finds the gap | Can't cut. Can be wrenched away |
-| **Machine gun** | A jacket much wider than tall, and an iron foot | Lies on a parapet without tipping, and slots let heat rise. The foot bites, because grip is a tenth worse | 12 kg before ammunition |
-| **Marksman's rifle** | A longer barrel, a closed tube for sights | Reach, and shade for the glass | Long in a trench |
-| **Grenade** | A fat six-sided tin with a loop of rope | His arm won't go over his head, so he swings it, and the rope gives back the reach. Flat sides don't roll back in | Wild in a crowd |
-| **Smoke tin** | Twice as long, with a ring of holes | He must know it by feel, in the dark | One grenade fewer |
-| **Launcher** | A fat pipe with an iron hoop round the back | The hoop keeps the open end off the earth, which would choke it | Needs 3 m clear behind. Never indoors |
-| **Flamethrower** | A long pipe with a bent tip and a gutter | Fire goes round a corner and he doesn't. The gutter carries drips off his hands | He can't aim along it. Ten seconds in all |
-| **Short gun** | Three fat barrels in a flat row | Something climbs out of a hole at three metres. One pull each, little to jam | Three shots, then six seconds of both hands |
-| **Pistol** | Short, square, on a cord | For people whose hands belong to something else. Gloves drop things | Barely opens shell |
-| **Charge** | A flat tin loaf with a strap | Flat, so it hangs against a wall, a vent or a hinge | Somebody has to walk there |
-| **Trench pick** | A point and a narrow adze, kept under the coat | Everybody digs. *Never a broad blade, never on show, never a badge* | Slower than a spade would be |
+| **All guns** | Flat iron boxes and plain boards, every bolt on show. **A barrel sleeve full of round holes** | A colony press bends plate and can't carve. The sleeve keeps bare hands off a hot barrel, lets the heat out, and is the cheapest thing a press makes | Heavy |
+| **Service rifle** | A fat square magazine with a pressed cross, a wooden stock | The cross stiffens thin sheet. Wood, because the colony has more trees than steel, for now | Smoky powder jams it |
+| **Bayonet** | A plain knife under the barrel | A trench tool first: rope, feelers, resin, bread | The edge skates off shell. It has to find a joint |
+| **Machine gun** | The same box, larger, on two folding legs | Same press, same sleeve, same spares | 12 kg before ammunition |
+| **Marksman's rifle** | The service rifle, longer, its tube sight in a cloth sleeve | The cloth hides the flash of glass | Long in a trench |
+| **Sergeant's pistol** | A short square machine pistol | His other hand is for pointing, pulling and the cleaver | Nothing past 30 m |
+| **Cleaver** | A broad straight butcher's blade with a hole in the corner | Its weight goes through a feeler, a web, or the resin round somebody's boots. A spike can't free a friend. It hangs from the hole | Too short to fight a Blade bug with |
+| **Grenade** | A fat six-sided tin with a belt hook | Flat sides don't roll back in | Thrown from the side, so it needs room |
+| **Smoke tin** | Twice as long, with holes | He must know it by feel | One grenade fewer |
+| **Launcher** | A plain pipe, a small flat plate in front of his face, a hoop round the back | The plate is there because his face is bare. The hoop keeps earth out | Needs 3 m clear behind. Never indoors |
+| **Flamethrower** | A long thin pipe with holes near the mouth, a small pilot flame | The holes let in air, so the pilot stays lit | About 25 m, and ten seconds in all |
+| **Short gun** | Three fat barrels side by side | Something climbs out of a hole at three metres. One pull each, little to jam | Three shots, then six seconds of both hands |
+| **Charge** | A flat tin loaf with a strap | Hangs against a wall, a vent or a hinge | Somebody has to walk there |
+| **Trench pick** | A point and a narrow adze, kept under the blanket roll | Everybody digs. *Never a broad blade, never on show, never a badge* | Slower than a spade would be |
 | **Automatic turret** | A machine gun on a low wide plate, with a motor box and one eye | Somebody must stand the corner nobody will stand. Wide, so the kick doesn't walk it | Shoots whatever moves, ours included |
 | **Mines** | Flat dishes | Shallow to bury, wide to step on. A post that needs no food | They stay after everyone has gone home |
 
@@ -428,7 +415,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Every gun: black ground in front** | A dead fan | Blast strips it, and crews burn the rest so that it can't catch | From above it points at the gun, and it stays |
 | **Pestle,** 81 mm mortar *(built as `gun_mortar`; check the plate, hoop and box)* | A round base plate, a short steep tube | Round, so it turns any way without digging in again. Wide, because the kick goes down into soft ground | Four people for a small gun |
 | **Drum,** 155 mm field gun *(built as `gun_howitzer`, **change:** it has spoked wheels, an upright shield and no drum)* | The barrel comes out of a fat round drum. A sloped iron hood. Plain disc wheels | Built light so that a Mule can tow it, so it needs a long soft brake, and cast iron with poor oil only works at low pressure: hence fat. The hood, because acid and splinters come from above. Discs, because jaws pull spokes out | Nose-heavy to tow. The crew see little |
-| **Sower,** 24 rockets | One flat row 8 m wide, opened like a hay rake | One row, so no rocket lights its neighbour. It folds, because roads are narrow. Feet at the tips, because long wings droop | Its smoke stands over it for a minute. Two minutes to reload |
+| **Sower,** 24 rockets | One flat row 8 m wide, opened like a hay rake | The rails are bent sheet, which is cheap, where steel tubes are dear. **An open rail can't shield one rocket from the next one's flame,** so they lie side by side, never stacked. It folds, because roads are narrow. Feet at the tips, because long wings droop | Wide. Its smoke stands over it for a minute. Two minutes to reload |
 | **Stamp,** 300 mm siege mortar | A squat iron bell, mouth to the sky, sunk to its waist under a crane | It fires almost straight up, so the kick goes straight down and would punch wheels into the ground. The crane lifts 230 kg shells | Can't leave. The crew blow it up |
 | **Furlong,** railway gun *(parked)* | An absurdly long barrel hanging from a bridge of struts | Weak steel and weak powder push gently, so they must push for a long time. It sags, so it hangs | Aimed by laying curved track |
 | **Pit rail** | Two pits joined by 40 m of light track | Four people can push three tonnes on rails and not through mud | Dug beforehand, and seen from above |
@@ -451,7 +438,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Buttresses** | Stepped piers leaning on the wall, deeper at the foot | The roof, the crane and the steam hammer push the wall outwards. Steps put the concrete low, where the push lands. Each holds its own bay when the next is gone | **Dead ground beside each one,** sheltered from fire along the wall. So towers stand forward |
 | **Weights on the buttresses** (pinnacles) | Pointed caps | **Weight on top turns the sideways push downward,** inside the buttress's foot. Real masons did this. Pointed, so rain, stones and resin run off | It must be solid (8.12) |
 | **Iron straps and rivets** | Bands round the concrete | It is poured a lift a day, and each join is weak. A strap holds it, and can be tightened after shelling | Rust streaks |
-| **Bells** | A bell in an open tower | Telephones get cut, and a signaller's set hisses near a psy tower. A bell needs no power and no training, and carries through smoke to people in sealed helmets. Each signal has its own count | Everybody hears it, and it rings for the dead as well |
+| **Bells** | A bell in an open tower | Telephones get cut, and a signaller's set hisses near a psy tower. A bell needs no power and no training, and carries through smoke to people who are busy. Each signal has its own count | Everybody hears it, and it rings for the dead as well |
 | **Lamps in niches** | Small lamps set back in the wall | Out of the wind, rain and blast, and hidden from the side and above. One beside each door and valve, because those must be found in the dark | Marks the doors for others. They go out at the alarm |
 | **Chimneys in ranks** | A row of tall stacks | One for each fire, so that one can be swept or lost while the rest burn on. Tall for draught (about 11% taller here), and to put the smoke over the crew's heads and onto somebody else's field | Seen for miles. Falls the length of the yard |
 | **Amber windows** | Warm panes in small iron frames | **Horn, pressed from shell.** Clear glass goes to lenses, bottles and sights. A pane is only as big as a plate, so a big window is many small ones | Dim, and browns with age. *Nobody asks whose plate it was* |
@@ -537,7 +524,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Lander** | The ship you came in, sitting on burned ground | It only had to land once, so its hull is your first store | Never leaves |
 | **Forward base** | A poured blockhouse with a ramp and a mast | Everything drives in under a roof and nobody unloads in the open | The centre of every enemy sum |
 | **Picket** | A short bent trench round a sandbagged core | Six people who shoot in front and not behind, because behind is where help comes from | Weak from behind |
-| **Bunker** | A low slab with a slot and a wide roof | The roof is thicker than the walls, like the helmet. Wide, so it takes longer to dig under | Nearly blind |
+| **Bunker** | A low slab with a slot and a wide roof | The roof is thicker than the walls, because most of what hits it comes down. Wide, so it takes longer to dig under | Nearly blind |
 | **Dugout** | A steep stair under the parapet | Shells make the roof, stairs stop the splinters | Gas and floods come down stairs too |
 | **Watchtower, watch balloon** | A cage on legs; a fat bag on a rope | To see over, and to place shells for the guns | The man in it |
 | **Beacon mast** | A thin mast with long stay-wires and a hut | Calls from orbit need one within 4 km. Stays use less iron than legs | Three wires, three cuts |
@@ -573,7 +560,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Pannier** | Shelves down both sides behind iron shutters, opening at chest height | Men in a trench take what they need without climbing in or asking | When it burns, it all burns |
 | **Litter** | A tall soft-riding box with a very wide ramp and the orange hand on top | Stretchers go in level. Wide tracks and long springs, because shell ground kills the wounded | Tall and slow. One gun, because bugs go for what the others depend on |
 | **Plough** | A blade in front, a big toothed wheel behind | The blade fills, the wheel cuts. **The wheel is as wide as a trench floor,** so one drive is one trench. Each balances the other | Can't fight. Unmakes ground faster than anything alive |
-| **Badger** | A tall armoured box with a small gun turret and a full-width ramp | Armoured men can't crouch or climb, so the roof is as high as a standing helmet and they walk out together | A barn door to hit |
+| **Badger** | A tall armoured box with a small gun turret and a full-width ramp | Men in 45 kg are slow to get up and slow to climb, so the roof is as high as a standing helmet and they walk out together | A barn door to hit |
 | **Hound** | An open car with a ring of rail | Everybody sees and shoots every way, and can fall out in a second. Safe only while it moves | One burst of resin |
 | **Ox** | A low wide hull, a fat turret, a deep slot for the gun to dip | Its enemies are close and low, so the gun must point well **down** over a bank. That needs room above the breech, so the turret is fat. Thickest on the roof | Sees nothing near its own hull. Needs men beside it |
 | **Bull** | One huge gun fixed in the front of the hull, no turret | Without a turret the same hull carries a far heavier gun | To aim, the whole vehicle turns |
@@ -678,7 +665,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 | Own name (ours) | Striking shape | Why | Price |
 |---|---|---|---|
-| **Comb (psy tower)** ✔ | A tall tapering tower, ribbed all the way up with green-edged copper | **More ribs, more reach.** It grows upward because that takes the least garden. Thin ribs with air between, because they warm as they work. *Height isn't for seeing over hills: the link goes through earth* | 60 copper, food every day, and seen by every gun. About eight good hits from a Stamp |
+| **Comb (psy tower)** ✔ | A tall tapering tower, ribbed all the way up with green-edged copper | **More ribs, more reach, and working ribs get hot.** They need moving air, and air hardly moves near the ground. So they stand up in the wind, thin, with gaps between. *Height isn't for seeing over hills: the link goes through earth* | **The best target for miles.** 60 copper, food every day, about eight good hits from a Stamp |
 | **Great Comb** | Several grown into one, with a Mason's path winding up | The first household's, added to by each generation | 400 copper standing in one place. Too big to take down in a hurry |
 | **False comb** | A plain mound of the same height | A little earth draws a great many shells | No use to anyone who looks closely |
 | **Household mound (Nest)** | A low round turfed hill with small earth chimneys | Warm air rises and pulls cool air in below, so the whole mound breathes, as termite mounds do. Turf keeps the rain out | Steams on a frosty morning |
@@ -730,7 +717,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 | | What | The trouble | Smallest change |
 |---|---|---|---|
-| 1 | **Battlements open to the sky** *(built)* | In a war of claws, stones and slag from above, the wall-walk has no roof. The helmet is shaped like a roof, and the fortress isn't | A sloped iron roof over the wall-walk, open at the front. It also makes the skyline ours, and less a castle |
+| 1 | **Battlements open to the sky** *(built)* | In a war of claws, stones and slag from above, the wall-walk has no roof. The soldier wears his thickest plate against them, and the fortress wears nothing | A sloped iron roof over the wall-walk, open at the front. It also makes the skyline ours, and less a castle |
 | 2 | **Firing slits that glow from inside** *(built)* | A lit slit shows every head that passes | Iron shutters. Glow at the furnaces, dark at the slits. **A fortress going dark before an attack is a good moment in itself** |
 | 3 | **The bell tower's tall lit windows** *(built)* | Eight metres of empty, lit shaft | Make the shaft the **water tower:** height gives pressure for boilers and fire hoses. Dark iron louvres, one lamp at the lookout |
 | 4 | **Pointed caps of thin iron** on gate, wall and corner piers *(built)* | A pinnacle works by being heavy | Solid poured concrete with an iron tip. The cone on the corner pier becomes the vent of the stair under it |
@@ -754,7 +741,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 **Fighting them:** every quiet village is a question. **Playing them:** weak in the open, very hard to shift at home.
 
-**Look:** soft where ours is roofed. Work clothes, broad cloth hats, open faces with a wet cloth, faded **blue tarpaulin**, welded scrap, hand paint, household things as armour. Almost no shell, because they know whose it is. Their fields are green. No real militia clothing or flags.
+**Look:** soft where ours is blocky. Work clothes, broad cloth hats, faded **blue tarpaulin**, welded scrap, hand paint, household things as armour. Almost no shell, because they know whose it is. Their fields are green. No real militia clothing or flags.
 **Sound:** generators, local radio, hand bells as alarms.
 
 **Signature tools:** deep tunnels with barracks and aid posts; ambush; buried bombs and booby traps; **Tumblers** (small explosive ground drones); **stacking** (bolt rocket, gun and anti-air crews onto any vehicle, all firing); prisoners questioned underground; branch cover; captured weapons.
@@ -792,9 +779,9 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 
 **Readability beats beauty**
 1. You can tell whose side any soldier is on in one second from the highest battle zoom.
-2. Side accents: Registry **orange**, Holdouts **blue**. Each brood has its own body shape, shell and two colours.
-3. **Player colours** are separate: a base ring, a map colour and an icon shape, for mirror matches and co-op.
-4. Jobs, elites and trades have a shape you can spot without colour.
+2. Side accents: Registry **orange** by default, Holdouts **blue**. Each brood has its own body shape, shell and two colours.
+3. **Player paint never touches** base rings, map colours and icon shapes. Two armies that look alike, and the switch for standard enemy colours: PAINT.md 5.
+4. Jobs and trades have a shape you can spot without colour.
 5. Ground danger is always a thin ring that fills as time runs out.
 6. **Your own soldiers show as outlines through smoke, dust and leaves.** An effects slider thins smoke without changing the rules.
 7. Every side is tested on snow, sand, mud and at night.
@@ -811,7 +798,7 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 **Sound**
 - A far shot arrives late and dull. A near miss **cracks** past. Each size of explosion has its own voice.
 - Zooming changes the mix, but gunfire never disappears.
-- **Humans:** bells, hammers, engines, boots on boards, voices like mud behind a door.
+- **Humans:** bells, hammers, engines, boots on boards, people shouting to each other.
 - **Bugs:** one low tone under everything while they are linked, felt more than heard. Feet in time. **When the link goes, it stops,** and the ear knows before the eye.
 - **Where humans have been a while, there are no birds.** Nobody points it out.
 - Music: low strings, brass, and percussion made from tools. It marks the line about to break, the barrage, the pick-up and the ride home. Each side has a theme. Nothing close to an existing game's march.
@@ -849,8 +836,11 @@ The game uses common ideas from war games and science fiction, and the structure
 
 **Never in anything public or shipped**
 - Names, slogans, unit names, planets or symbols from another game, film or book
-- **Sealed helmets with long coats are allowed now** ✔ (4 December 2026, reversing the old ban). **What stays banned is the copied version:** two round lenses; a hose, snout or filter in front; a round, crested, spiked or flared helmet; a buttoned greatcoat with lapels, epaulettes or a tight belt; black leather; lit goggles. Ours keeps three things in every picture: **the roof, the single window, the flue behind**
-- Large **round** shoulder armour. Flat sloping slabs are ours
+- **Anything on a soldier that is for breathing** ✔ (the user): chimney, pipe, hose, filter, mask, sealed helmet, goggles. Our people have faces
+- **Any Warhammer regiment's helmet or badge,** Cadian and Krieg above all, or any real army's. No round, brimmed, crested, spiked or flared helmet, and no badge on the brow
+- A buttoned greatcoat with lapels or epaulettes; black leather; fur hats
+- Large **round** shoulder armour. Ours are flat slabs, bent once
+- **A soldier who has lost one of his three marks: the flat-topped box helmet with an open face, the slabs with thick edges, the quilted coat.** Without them he drifts into somebody else's army. Throw the picture away
 - **A white pointed head, or long white cloth on anybody.** It looks like a real hate group
 - A soldier who reads as a Star Wars trooper (white over black, one orange shoulder). If it does, take white away
 - Capes, black-and-yellow elite armour, glowing red eyes
@@ -915,7 +905,7 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | [Base, road and Pickets](../../bible_art/08_base.png) | Coffin walls, brown everything | Layout, trucks as income |
 | [The Deep Bore](../../bible_art/14_deep_bore.png) | Coffin walls | The derrick, and a district going up |
 | [Ambush](../../bible_art/24_holdout_ambush.png) | Drop coffins, brown soldiers, a tank like a real one | Attic, barn, hatch and haystack, all at once |
-| [Dirts](../../bible_art/02_dirts.png) | Brown, soft round helmets, bare faces. **Replaced by ARMS_AND_ARMOUR.md** | Nothing but the list of jobs |
+| [Dirts](../../bible_art/02_dirts.png) | Brown, soft round helmets. **Replaced by [73_infantry.jpg](../../art/concept/73_infantry.jpg)** ✔ | Nothing but the list of jobs |
 | [Vehicles](../../bible_art/04_vehicles.png), [Aircraft](../../bible_art/05_aircraft.png) | Brown. Shapes don't follow section 8.7 yet | Size and kind |
 | [Holdouts](../../bible_art/23_holdouts.png) | The Old Hand's brimmed helmet | Blue tarpaulin, welded scrap |
 
@@ -936,9 +926,11 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 
 | Decided before | Now | When |
 |---|---|---|
-| ✔ The Gravediggers: name, look, coffins, shovel emblem, soldiers who are dead in law | **Out, all of it** ✔. The elite troops start from nothing | The user, 4 December 2026 |
-| ✔ The approved style anchor (soldier and coffin wall) | Rejected ✔. Soldiers are heavy trench infantry ✔ | The user, 4 December |
-| Masks with long coats banned; then allowed for gas and flame troops only | Sealed full-face helmets and long armoured coats for everyone ✔. What is still banned is in section 14 | The user, 4 December |
+| ✔ The Gravediggers: name, look, coffins, shovel emblem, soldiers who are dead in law | **Out, all of it** ✔ | The user, 4 December 2026 |
+| ✔ The approved style anchor (soldier and coffin wall) | Rejected ✔. The soldier is `73_infantry.jpg` ✔ | The user, 4 December |
+| Sealed roofed helmets, a window, limed plates, a breathing chimney, filters | Out ✔. Open faces, long quilted coats, black, white and orange. Nothing resists gas: they retreat | The user, later on 4 December |
+| Elite troops, with two ideas waiting (Beaters, Fettlers) | **There are none** ✔ | The user, 4 December |
+| One colour scheme for the army | A default that players repaint ✔ | The user, 4 December |
 | "Dirts are worth saving. Gravediggers are there to be spent" | All are spent by the Registry, and all have names | Follows from the core ✔ |
 | "We see ourselves as the good guys" ✔, in a bible that mostly agreed with them | They still see themselves that way ✔. **The bible no longer does** ✔ | The user, 4 December |
 | Bugs have no hive | They are linked, and go wild without it ✔. Still no queen | The user, 4 December |
@@ -954,13 +946,12 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 
 | | Question | Recommendation |
 |---|---|---|
-| 1 | **The elite troops:** Beaters or Fettlers (5.2) | Beaters. See ARMS_AND_ARMOUR.md |
-| 2 | **The emblem** that replaces the spade on gates and shoulders | The Plumb, drawn fat. Until then, plain |
-| 3 | The thirteen fixes in 8.12 | Yes to all. **1, 2 and 3 change the fortress most:** a roofed wall, dark slits, a water tower under the bell |
-| 4 | Vehicles in the army's black, lime and orange instead of brown | Yes |
-| 5 | Windows of bug horn, as the armour is of bug shell, never explained | Yes |
-| 6 | Striking the number, in place of the shovel ritual (section 3) | Yes |
-| 7 | Dull names for the nine peoples and the new places (4.1) | Yes, as working names |
+| 1 | **The emblem** that replaces the spade on gates and shoulders | The Plumb, drawn fat. Until then, plain |
+| 2 | The thirteen fixes in 8.12 | Yes to all. **1, 2 and 3 change the fortress most:** a roofed wall, dark slits, a water tower under the bell |
+| 3 | Vehicles in the army's black, white and orange instead of brown | Yes |
+| 4 | Windows of bug horn, as the armour is of bug shell, never explained | Yes |
+| 5 | Striking the number, in place of the shovel ritual (section 3) | Yes |
+| 6 | Dull names for the nine peoples and the new places (4.1) | Yes, as working names |
 
 ## Where the real facts came from
 - **Pinnacles and pointed arches:** [Pinnacle](https://en.wikipedia.org/wiki/Pinnacle), [Washington National Cathedral](https://cathedral.org/discover/art-architecture/gothic-architecture-101/), [Smarthistory](https://smarthistory.org/gothic). Search summaries, not engineering papers.

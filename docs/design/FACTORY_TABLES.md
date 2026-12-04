@@ -2,7 +2,7 @@
 
 **Made by `data/build_recipes.py`. Edit that file, not this one.** It checks that every item can be made, nothing is a dead end, no recipe needs something from a later stage, nothing loops, and everything in stage 1, and the first trains and guns, can be made from the starting zone alone. All numbers are first guesses.
 
-**205 items:** 11 raw, 194 made. **196 recipes** on 15 kinds of machine. A day is 2400 seconds.
+**212 items:** 11 raw, 201 made. **204 recipes** on 15 kinds of machine. A day is 2400 seconds.
 
 ## Raw materials
 
@@ -54,7 +54,8 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **3 Shot** | 1 Iron | Press | 12 | 2 |  |
 | **1 Service rounds** | 20 Casing, 10 Powder, 5 Shot | Press | 240 | 5 | one crate = 10 loads |
 | **1 Service rifle** | 4 Iron, 2 Cog, 2 Boards | Assembler | 120 | 3 |  |
-| **1 Infantry kit** | 3 Iron, 2 Linen, 1 Rope | Assembler | 100 | 3 | helmet, plate, overalls |
+| **1 Infantry kit** | 4 Iron, 3 Linen, 1 Rope | Assembler | 100 | 3 | a recruit's: thin iron helmet, chest, shins and one shoulder |
+| **1 Sergeant's pistol** | 1 Iron, 1 Cog | Assembler | 48 | 2 | for sergeants and machine gunners |
 | **2 Grenade** | 1 Casing, 2 Powder, 2 Iron | Assembler | 60 | 5 |  |
 | **1 Plain coffin** | 6 Boards, 12 Nails, 1 Linen | Assembler | 160 | 4 | accepted, not loved |
 | **1 Bedding** | 2 Linen, 1 Boards, 1 Rope | Assembler | 80 | 2 |  |
@@ -79,7 +80,17 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **3 Spares** | 2 Steel, 1 Copper | Assembler | 56 | 4 | fine parts |
 | **2 Keeping balm** | 2 Barrow resin, 1 Spirit | Mixer | 60 | 3 | food lasts, and the dead can wait without shame |
 | **1 Black shell** | 2 Barrow resin, 1 Shell plate | Press | 120 | 2 | the Sextons' own hard shell |
-| **1 Black kit** | 2 Black shell, 1 Infantry kit | Assembler | 160 | 4 | the best armour a Dirt can wear |
+| **1 Trench suit** | 1 Infantry kit, 5 Shell plate, 3 Wool cloth, 1 Tar | Assembler | 240 | 6 | the line soldier's thick plate and quilted coat |
+| **1 Recovered suit** | 1 Trench suit | By hand | 20 | 6 | taken off the dead before burial. Comes back on the empty ammunition cart |
+| **1 Trench suit** *(made good)* | 1 Recovered suit, 1 Shell plate | Assembler | 80 | 6 | one plate instead of a whole suit. The old number is struck out |
+| **1 Black kit** | 2 Black shell, 1 Trench suit | Assembler | 160 | 6 | veterans' armour, the best a Dirt can wear |
+| **1 Marksman's rifle** | 1 Service rifle, 1 Pipe, 1 Glass | Assembler | 120 | 4 | longer, with a tube sight |
+| **1 Short gun** | 2 Steel, 1 Cog, 1 Boards | Assembler | 100 | 3 | three barrels. For Engineers, and whatever climbs out of a hole |
+| **1 Launcher** | 2 Steel, 2 Pipe, 1 Cog | Assembler | 120 | 3 |  |
+| **2 Launcher rocket** | 1 Steel, 1 Pipe, 4 Powder, 1 Casing | Press | 60 | 5 | one man can stop a great body |
+| **1 Flame set** | 2 Steel, 3 Pipe, 1 Cog, 1 Shell plate, 1 Wool cloth | Assembler | 160 | 5 | thrower, bottle, visor and apron |
+| **4 Flame fill** | 2 Tar, 1 Spirit | Mixer | 40 | 3 | ten seconds of fire each |
+| **2 Smoke tin** | 1 Tar, 1 Powder, 1 Casing | Assembler | 48 | 5 | thrown by hand |
 | **2 Resin** | 3 Barrow resin | Still | 48 | 2 | what the Sextons keep their dead with |
 | **2 Shell plate** | 4 Shell, 1 Resin | Press | 80 | 2 | light, strong. The better armour for people |
 | **1 Horn pane** | 2 Shell | Press | 32 | 2 | windows. A comfort |
@@ -113,7 +124,6 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **2 Fire head** | 1 Fire bomb, 1 Tar, 1 Casing | Assembler | 48 | 4 | screwed on at the gun. Nothing burned goes home |
 | **1 Sower** | 8 Steel, 6 Pipe, 2 Cog, 4 Boards | Assembler | 240 | 3 | 24 rockets on a towed trailer |
 | **2 Sower rocket** | 2 Steel, 2 Pipe, 7 Powder | Press | 60 | 5 | 24 to a salvo, gone in six seconds |
-| **4 Filter** | 1 Felt, 2 Charcoal, 1 Linen | Assembler | 32 | 4 | for sealed helmets and gun crews, against gas |
 | **1 Survey set** | 4 Paper, 1 Glass | Assembler | 60 | 3 | opens a new district |
 | **2 Crate** | 2 Steel, 1 Paper, 1 Tar | Assembler | 60 | 4 |  |
 | **4 Smoked fish** | 3 Fish, 1 Coal | Oven | 60 | 3 | keeps for weeks |
@@ -182,7 +192,6 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **1 Winter kit** | 2 Wool cloth, 1 Rubber | Assembler | 80 | 4 |  |
 | **2 Wax** | 3 Raw wax | Mixer | 48 | 1 |  |
 | **1 Coffin** | 3 Steel, 4 Boards, 1 Wax, 1 Wool cloth | Assembler | 200 | 5 | sealed and lined |
-| **1 Elite armour** | 3 Shell plate, 1 Linen, 1 Tools | Assembler | 160 | 5 | for the elite troops. Their design isn't chosen yet |
 | **1 Litter** | 1 Engine, 6 Steel, 4 Shell plate, 2 Rubber, 1 Machine gun | Assembler | 360 | 6 |  |
 | **1 Badger** | 2 Engine, 8 Steel, 6 Shell plate, 2 Rubber, 2 Machine gun | Assembler | 440 | 6 |  |
 | **1 Demolition charge** | 2 Steel, 3 Powder, 1 Resin | Assembler | 48 | 5 |  |
@@ -235,7 +244,6 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **1 Billhook** | 2 Heavy engine, 8 Air alloy, 2 Motor, 1 Sight, 2 Machine gun | Assembler | 800 | 6 |  |
 | **1 Ward** | 4 Cold cell, 2 Crystal, 1 Ledger board, 1 Heavy steel | Assembler | 240 | 8 |  |
 | **2 Tender shell** | 2 Heavy steel, 12 Powder, 1 Ledger board | Assembler | 240 | 8 | fired from orbit by calls |
-| **1 Elite craft** | 2 Heavy steel, 2 Steel, 2 Fire brick, 1 Wax, 1 Wool cloth | Assembler | 360 | 7 | to be designed, or removed, with the elite troops |
 | **1 Lift charge** | 10 Lift fuel, 1 Crate, 1 Ledger board | Assembler | 160 | 8 | sends one load to the Tender |
 
 ## Stage 6: Great Works
@@ -270,11 +278,11 @@ Whole machines, working all day, with no credit for by-products. Power and fuel 
 
 ### One battle for a garrison's guns (ARTILLERY.md 3)
 
-- **Goal:** 250 Field shell, 48 Sower rocket, 20 Smoke head, 100 Filter
-- **Raw a day:** 666 Timber, 535 Water, 437 Copper ore, 402 Barrow earth, 357 Iron ore, 50 Flax, 34 Grain, 30 Crude
-- **Extractors:** 12 in all (1 Iron ore, 1 Water, 3 Timber, 2 Barrow earth, 2 Copper ore, 1 Crude, 1 Grain, 1 Flax)
-- **Machines:** 38 in all (8 Press, 8 Furnace, 6 Washer, 4 Saw, 3 Kiln, 2 Mixer, 2 Crusher, 2 Assembler, 1 Still, 1 Grower, 1 Loom)
-- **Different raw materials:** 8
+- **Goal:** 250 Field shell, 48 Sower rocket, 20 Smoke head
+- **Raw a day:** 533 Timber, 518 Water, 437 Copper ore, 402 Barrow earth, 357 Iron ore, 30 Crude
+- **Extractors:** 9 in all (1 Iron ore, 1 Water, 2 Timber, 2 Barrow earth, 2 Copper ore, 1 Crude)
+- **Machines:** 33 in all (8 Furnace, 7 Press, 6 Washer, 3 Kiln, 3 Saw, 2 Mixer, 2 Crusher, 1 Assembler, 1 Still)
+- **Different raw materials:** 6
 
 ### One Ox tank a day
 
@@ -292,13 +300,13 @@ Whole machines, working all day, with no credit for by-products. Power and fuel 
 - **Machines:** 11 in all (2 Furnace, 2 Still, 1 Assembler, 1 Washer, 1 Kiln, 1 Saw, 1 Mixer, 1 Loom, 1 Grower)
 - **Different raw materials:** 5
 
-### One elite squad a day (4 craft, 4 armours; waiting for their design)
+### Ten new soldiers in trench suits, with their weapons
 
-- **Goal:** 4 Elite craft, 4 Elite armour
-- **Raw a day:** 73 Water, 68 Barrow earth, 40 Heavy ore, 27 Crude, 21 Iron ore, 17 Timber, 12 Stone, 8 Grain, 8 Flax
-- **Extractors:** 9 in all (1 Heavy ore, 1 Water, 1 Iron ore, 1 Timber, 1 Stone, 1 Crude, 1 Grain, 1 Barrow earth, 1 Flax)
-- **Machines:** 22 in all (4 Washer, 3 Assembler, 3 Furnace, 3 Still, 2 Kiln, 2 Mixer, 2 Loom, 1 Saw, 1 Grower, 1 Press)
-- **Different raw materials:** 9
+- **Goal:** 10 Trench suit, 8 Service rifle, 1 Machine gun, 2 Sergeant's pistol, 1 Launcher, 20 Grenade, 10 Smoke tin
+- **Raw a day:** 296 Barrow earth, 231 Water, 116 Iron ore, 70 Flax, 60 Grain, 45 Crude, 22 Timber, 15 Copper ore
+- **Extractors:** 8 in all (1 Iron ore, 1 Water, 1 Flax, 1 Barrow earth, 1 Grain, 1 Crude, 1 Timber, 1 Copper ore)
+- **Machines:** 30 in all (8 Assembler, 4 Washer, 4 Press, 3 Furnace, 3 Loom, 2 Still, 2 Grower, 1 Saw, 1 Kiln, 1 Mixer, 1 Crusher)
+- **Different raw materials:** 8
 
 ### Year three: 600 people, three garrisons, steady research, two tanks a day
 
@@ -310,8 +318,8 @@ Whole machines, working all day, with no credit for by-products. Power and fuel 
 
 ### A full planet: 1,500 people, six garrisons, all research, orbit, air
 
-- **Goal:** 3000 Bread, 150 Dressing, 25 Bedding, 1600 Belt, 320 Arm, 128 Machine frame, 2400 Brick, 320 Trench set, 1000 Field study, 1000 Works study, 1000 Line study, 1000 Wire study, 1000 Heavy study, 180 Service rounds, 360 Mortar bomb, 360 Grenade, 1200 Field ration, 300 Field shell, 200 Rail, 6 Ox, 300 Tank shell, 1 Dray, 1 Billhook, 60 Tender shell, 20 Lift charge, 16 Elite craft, 16 Elite armour, 12 Coffin, 200 Injector, 10 Hauling drone, 6 Gun turret
-- **Raw a day:** 22000 Water, 18669 Iron ore, 14604 Crude, 8042 Stone, 7311 Barrow earth, 6090 Heavy ore, 5921 Copper ore, 5475 Timber, 4941 Grain, 1577 Flax
-- **Extractors:** 248 in all (31 Grain, 14 Water, 15 Flax, 18 Timber, 47 Iron ore, 21 Stone, 15 Copper ore, 19 Barrow earth, 37 Crude, 31 Heavy ore)
-- **Machines:** 1017 in all (193 Washer, 179 Assembler, 172 Furnace, 99 Still, 95 Press, 64 Mixer, 50 Kiln, 41 Grower, 29 Oven, 25 Saw, 22 Mill, 22 Crusher, 14 Loom, 12 Evaporator)
+- **Goal:** 3000 Bread, 150 Dressing, 25 Bedding, 1600 Belt, 320 Arm, 128 Machine frame, 2400 Brick, 320 Trench set, 1000 Field study, 1000 Works study, 1000 Line study, 1000 Wire study, 1000 Heavy study, 180 Service rounds, 360 Mortar bomb, 360 Grenade, 1200 Field ration, 300 Field shell, 200 Rail, 6 Ox, 300 Tank shell, 1 Dray, 1 Billhook, 60 Tender shell, 20 Lift charge, 30 Trench suit, 12 Coffin, 200 Injector, 10 Hauling drone, 6 Gun turret
+- **Raw a day:** 22265 Water, 18684 Iron ore, 14586 Crude, 7994 Stone, 7889 Barrow earth, 5930 Heavy ore, 5921 Copper ore, 5410 Timber, 5089 Grain, 1755 Flax
+- **Extractors:** 249 in all (32 Grain, 14 Water, 17 Flax, 17 Timber, 47 Iron ore, 20 Stone, 15 Copper ore, 20 Barrow earth, 37 Crude, 30 Heavy ore)
+- **Machines:** 1023 in all (194 Washer, 178 Assembler, 170 Furnace, 100 Still, 97 Press, 64 Mixer, 49 Kiln, 45 Grower, 29 Oven, 25 Saw, 22 Mill, 22 Crusher, 16 Loom, 12 Evaporator)
 - **Different raw materials:** 10

@@ -6,7 +6,10 @@
 
 > **NEWEST (4 December 2026). These beat anything older below.**
 > - **The artistic core** ✔: humans are destructive and evil natured, and believe they are righteous. Bugs recycle, re-use and depend on each other. [DOCTRINE.md](DOCTRINE.md).
-> - **Everything Gravedigger is out** ✔: the unit, the drop coffins, the shovels. Below, *the elite troops* means a unit the user hasn't chosen yet. What waits for that choice is listed in section 13.
+> - **Everything Gravedigger is out** ✔: the unit, the drop coffins, the shovels. **There are no elite troops** ✔.
+> - **Nothing our soldiers wear resists gas** ✔. They retreat from it: ARTILLERY.md, TACTICS.md.
+> - **Players repaint their army** ✔. Black, white and orange is the default: [PAINT.md](PAINT.md).
+> - **Engineers build everything; each squad's own engineer builds field defences only** ✔: [ENGINEERS.md](ENGINEERS.md).
 > - **Soldiers, their suits and weapons:** [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md). **Artillery, both sides:** [ARTILLERY.md](ARTILLERY.md). **How both computers think and fight:** [TACTICS.md](../TACTICS.md).
 > - **The bugs are linked to the hive** ✔ and go wild without it, rarely: DOCTRINE.md 3b.
 > - **Gravity is 0.9 of Earth's** ✔ (8.83 m/s2), everywhere.
@@ -87,7 +90,7 @@ Take over one person. The camera drops low behind him. The army carries on with 
 | Hands | Dig with a trench pick, swap, pick up any weapon, throw, use an injector, drag a friend, dig, work a machine |
 | Loss of control | Blasts throw you and you stay in view, tumbling. You can be buried, and dug out |
 | Calls | You draw the stroke in the air, which only *chooses* the call, then throw the Marker. Where it lands sets the place, and the direction you throw sets the direction. You can walk while drawing, not shoot. You **don't** see the danger ring, only the smoke |
-| Going down | You choose: hang on (crawl, fire a pistol, wait for help) or **let go**. After letting go or dying you choose within two seconds: back above the battle, or another living soldier. *(A third choice, the next elite soldier to arrive, waits for their design: 13)* |
+| Going down | You choose: hang on (crawl, fire a pistol, wait for help) or **let go**. After letting go or dying you choose within two seconds: back above the battle, or another living soldier. |
 
 He is no tougher than anyone else. In Operations, Skirmish and Dig In he can do everything his class can. Switching it off is a lobby option for versus.
 
@@ -95,7 +98,7 @@ He is no tougher than anyone else. In Operations, Skirmish and Dig In he can do 
 **Drones** can be flown by hand, with range limit and a picture that breaks up near jammers [P3].
 
 ### 3.2 Your own soldier [P3]
-Each player has one **named soldier** with a chosen face door, voice, markings and title. He is your default body, and friends see your name on him. *Whether he is one of the elite troops, and what happens when he dies, waits for their design (13).*
+Each player has one **named soldier** with a chosen face, voice, markings and title. He is your default body, and friends see your name on him. *Not decided: what you lose when he dies.*
 
 ---
 
@@ -174,9 +177,8 @@ A few times a second he compares his options: stay, move, shoot, reload, help, h
 
 ### 5.3 Morale
 **Steady, shaken, broken.** (*Pinned* is separate: it comes from near misses and passes quickly.)
-Fear: losses, flanks, fire, dark, monsters, being cut off, friendly strikes, seeing the dead left behind, being hit, running low on ammunition, and armour close by with nothing to stop it. Courage: leaders, cover, winning, rescues, veterans and elite troops nearby.
+Fear: losses, flanks, fire, dark, monsters, being cut off, friendly strikes, seeing the dead left behind, being hit, running low on ammunition, and armour close by with nothing to stop it. Courage: leaders, cover, winning, rescues and veterans nearby.
 Broken men run or hide, and recover near friends. Cut off outdoors, they may surrender to human enemies (section 9). Nobody surrenders inside a building or to the Heave, Lien or Standing.
-*Whether the elite troops can break waits for their design (13). They can be pinned.*
 
 ### 5.4 Who he is
 - A name, a job, a rank, kills, rescues and wounds.
@@ -257,8 +259,6 @@ A drill that is clearly failing is dropped for *Break away*, unless the squad is
 4. Treatment behind cover. Anyone can stabilise a man. Medics are twice as fast.
 5. Anyone knocked flat gets a hand up from the nearest friend, and **the buried are dug out**.
 
-*Whether friends risk themselves for a downed elite soldier waits for their design (13).*
-
 They follow the squad's casualty setting. After one failed try nobody goes again without smoke, suppression or an order, and a *too dangerous* mark shows over the man. A wounded man can't be used to bleed a whole squad dry.
 
 **Stretcher pairs** come from aid posts, and lift men out of trenches and tunnels. If one of the pair falls, the other drags.
@@ -281,6 +281,8 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 - **The Lien** impounds people in cages, to be won back. **The Standing** leave them asleep in rings, to be woken.
 - Other sources: scouts, drones, radar, terminals, papers, listening posts.
 
+> **PROPOSAL, for the user.** Our own soldiers sleep well, and the game never scolds. The line above about killing prisoners, and those about civilians in 12.6 and 16, do scold. *Change to:* **our men's morale never falls for killing prisoners or civilians, and Claim is untouched. The bill comes by itself:** a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, villages stop trading and talking, and some join the Holdouts. Nobody says why. *Until you say yes, the old rule stands.*
+
 ---
 
 ## 10. Trenches and fortifications [P0 trench, P1 basics, P2 full]
@@ -296,9 +298,9 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 | Fighting trench | 50 | Standing cover, step, corners |
 | Timbered trench | 80, plus supply | Survives shelling and wet, slows the Heave |
 
-Diggers count as: soldier 1, engineer 2, Old Hand 3, Plough 40. *So ten Dirts dig 20 m of fighting trench in 100 seconds. The elite troops' figure waits for their design (13).*
+Diggers count as: soldier 1, engineer 2, Old Hand 3, Plough 40. *So ten Dirts dig 20 m of fighting trench in 100 seconds.*
 
-**Digging well is now also the defence against liquid and gas:** drains, sumps, a sandbag step, and not putting the kitchen in a dip ([ARTILLERY.md](ARTILLERY.md) 4).
+**Digging well is now also the defence against liquid:** drains, sumps, a sandbag step, and not putting the kitchen in a dip ([ARTILLERY.md](ARTILLERY.md) 4). **Against gas, dig a way out.** Who may build what: ENGINEERS.md 2.
 
 Soil matters: sand caves in, rock is slow, mud floods, scab heals shut, frost needs picks or blasting. Trenches can be shelled flat, flooded, filled, drained, driven over, blown in and captured.
 
@@ -355,7 +357,7 @@ Full in Skirmish, The Line and The Long Claim. Operations are light: you land wi
 |---|---|---|
 | **Supply** | Trucks, points, salvage, crates | Units, buildings, ammunition |
 | **Manpower** | A pool that **always refills slowly**, faster with towns and recovered men | Human units |
-| **Authority** | Time, points, objectives | Overhead and elites, **base modes only** |
+| **Authority** | Time, points, objectives | Overhead, **base modes only** |
 | **Research** | Research post, samples, captured things | Unlocks in this battle |
 
 **Catch-up:** the side holding fewer points gets better Manpower refill and cheaper Pickets, up to a limit. Goodwill and scrap follow the same rule: a slow refill that never stops, and the same catch-up.
@@ -363,7 +365,7 @@ Full in Skirmish, The Line and The Long Claim. Operations are light: you land wi
 ### 12.2 Buildings
 Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, supply dump, repair yard, radio mast, anti-air post, holding post, Plot, bore rig (section 19).
 
-- The starting force includes a **Plough**. It builds fastest. Soldiers can build too. Either way **somebody must go there and do it**, under fire if need be.
+- The starting force includes a **Plough**. It builds fastest, with Engineers beside it. Ordinary squads can't put up buildings ✔. **Somebody must go there and do it**, under fire if need be.
 - Build inside a base's area, shown on the ground. Bases must be a minimum distance from each other and from enemy bases.
 - A new base raises your unit limit and opens a road.
 - **Each base shows its ammunition stock** and can run dry.
@@ -373,7 +375,7 @@ Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, sup
 - Supply starts at a **depot on the map edge**. Each base builds a road to the last one.
 - **Trucks are your income.** A base comes with one Mule, and you can buy up to three more for it. Longer roads mean slower money and more risk.
 - Cut the road or kill the trucks, and everything past that point goes short.
-- Soldiers or a Plough can repair a cut road. Broken bridges need engineers, a Span or a Bridge Kit.
+- Engineers or a Plough can repair a cut road. Broken bridges need Engineers, a Span or a Bridge Kit.
 - Trucks can be escorted, re-routed, armoured and fitted with a drone jammer.
 - The **Pannier** parks behind the line. Squads re-arm from it. It refills itself by a safe route.
 - Airdrops are the expensive way round a cut road.
@@ -386,7 +388,7 @@ A short tree for each side, with three branches (people, machines, ground) and c
 
 ### 12.6 The Plot
 The Burial Law in play. Registry and Holdouts only.
-- Every **Dirt, Holdout or civilian** death costs a little Claim. **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one. Elite troops count like anyone else until their design says otherwise.
+- Every **Dirt, Holdout or civilian** death costs a little Claim. **Burying your dead in a Plot wins back most of it, never more.** So a death is always a loss, and leaving the body is a worse one.
 - In modes that don't move the War, read *Claim* as tickets in Skirmish, held ground in The Line, and a region's loyalty in The Long Claim.
 - The other side's dead can be handed back, for morale and a better chance of prisoner exchange.
 - Each burial steadies troops nearby.
@@ -398,7 +400,6 @@ The Burial Law in play. Registry and Holdouts only.
 | | Operations, Dig In | Skirmish, The Line, Long Claim | Patrol, Disputed Plot |
 |---|---|---|---|
 | Overhead limited by | Cooldown and uses. **Free** | Authority and cooldown | Fixed number each |
-| Elites limited by | *Waiting for their design (13)* | Authority and a cap | Fixed |
 | Bases | Light | Full | None |
 | Unlocks carried in | Yes (co-op) | Solo and co-op: yes. **Versus: never** | Never |
 
@@ -412,7 +413,7 @@ Silent operations use their own rules, in 20.1.
 | **Strength** | All-round, Overhead, engineering | Tunnels, ambush, surprise | Armour, artillery, theft |
 | **Weakness** | Slow, expensive | Weak in the open | Slow to adapt, needs masts |
 | **People resource** | Manpower | Goodwill from villages they protect | Scrap from wrecks and stolen goods |
-| **Elite** | The elite troops *(to be chosen, 13)* | Old Hands, arriving by tunnel anywhere near a hatch | Magistrate group, lowered by balloon |
+| **Elite** | None ✔ | Old Hands, arriving by tunnel anywhere near a hatch | Magistrate group, lowered by balloon |
 | **Support calls** | Tender guns, flights, crates | Racks, catapulted smoke, hidden caches, prepared bombs, borrowed drones | Gavel fire, deliveries, floodlights, jamming |
 | **Who calls** | Signaller or leader | Anyone near a field phone or hatch | Any machine linked to a mast |
 | **Losses** | Rescue, aid post, burial | Rescue, underground aid, burial | Tow the wreck, recover the ledger |
@@ -424,37 +425,9 @@ Silent operations use their own rules, in 20.1.
 
 ---
 
-## 13. The elite troops: to be designed
-**The user's decision (4 December 2026)** ✔: everything Gravedigger is out, and the elite troops start again from nothing. They are heavy trench infantry like the rest of our soldiers: thick layered chest, shoulder and shin plates, a sealed full-face helmet, a long armoured coat.
+## 13. Fittings
+One per player, shared by the team.
 
-**Two ideas wait for the user's choice,** with looks, kit, weights and costs, in [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) section 4:
-- **The Beaters** *(recommended)*: walk close behind our own shells and kill the bugs in their holes before they can come up. No craft.
-- **The Fettlers:** lay light rails up to a strongpoint and push one heavy thing along them.
-
-Until then every file says only *the elite troops*. In both ideas they are living people, few, proud, and spent without much thought.
-
-### 13.1 Waiting for the elite troops' design
-Old rules that only made sense with the coffins, or with soldiers who were already dead. **None of them is in force.** Each is kept here so that nothing is lost by accident. Once the user chooses, each line is answered or struck out.
-
-| Old rule | Was in | What the new design must answer |
-|---|---|---|
-| Four to a squad, never break, dig five times faster, carry heavy kit | 5.3, 10, 13 | Squad size, nerve, digging, weight |
-| Arrive from orbit, steered, about three seconds after the rings appear | 13, 14 | How they get to the fight. *Neither new idea drops* |
-| Coffins landing in a pattern (wall, box, spread, on target) | 13 | Nothing, unless they bring cover with them |
-| Coffins as walls that stop bullets: sides always, front to the waist, back when shut, skirts closing the gaps | 7, 12.8, 13 | Nothing. The wall of coffins is gone ✔ |
-| Crushing landings, and no landing near bases, bridges and pads | 7, 13 | Crates, turrets and vehicles still crush |
-| The ride down, seen from inside | 13 | Whether they have a first-person moment at all. *A Walk behind the shells could be one* |
-| **The Contract:** six replacements each, then one every 90 seconds, free | 12.7, 13, 20, 30.4 | What limits them. In the colony game, the people in your towns |
-| **Replace,** a standard call needing only one living person | 14.3, 30.3 | Whether anything replaces it, so that losing a Signaller never ends a battle |
-| Your own named soldier, who carries on as the next one out | 3.1, 3.2 | What you lose when he dies |
-| Their dead cost no Claim and win none back, and friends don't risk themselves for them | 8, 12.6 | Their place in the Burial Law. *As living people they would count like anyone* |
-| **The second contract:** a dead legend comes back as one of them | 13, PEOPLE.md 4, COLONIES.md 4.3 | Where they come from, and what the town thinks |
-| Sleepers in old coffins, as replacements in Silent operations | 20.1 | Another way to replace a loss there |
-| Coffin lids, the coffin bay, coffin steering. Coffin fittings: fire, smoke, gas and shock landings, an armed coffin, rockets or trench liner in every coffin, faster replacement, a bigger Contract | 13, 23, 24 | Looks and rooms of their own |
-| Three bug lessons learned from their bodies | BUG_LESSONS.md | What their dead teach. *For Beaters: when our guns will lift* |
-| *Elite armour* and *Elite craft* in the factory, and the study *Elite craft* | FACTORY_TABLES.md, RESEARCH_TABLES.md | Recipes. They are the old ones under neutral names. *Neither idea needs the craft* |
-
-### 13.2 Fittings that don't depend on them (one per player, shared by the team)
 Extra ammunition; extra injectors; stronger limbs; less tiredness; easier rough ground; better night sight; scanner pulse; quicker pick-up; fewer patrols; richer cores; fires go out fast; a Hound with a chosen fit for the squad [P3].
 
 ---
@@ -484,7 +457,7 @@ Extra ammunition; extra injectors; stronger limbs; less tiredness; easier rough 
 Jammers (mufflers, quiet stones) add delay and scatter, and stop calls completely only within about 30 metres. Storms scatter. Anti-air stops aircraft, not guns. Caves need a shaft.
 
 ### 14.3 The list
-**Standard, always there:** Replace *(waiting, 13)*; Resupply; Reload flight (send the strike craft home to rearm); Open channel (ask for players); Pick-up; Light (illumination flare).
+**Standard, always there:** Resupply; Reload flight (send the strike craft home to rearm); Open channel (ask for players); Pick-up; Light (illumination flare).
 
 **Guns.** Long cooldown, no use limit
 | Call | Effect |
@@ -574,7 +547,7 @@ Plants and ground too: bursting pods, deep snow, thin ice, quicksand, clinging b
 
 **Battle modifiers:** slower calls; longer cooldowns; one call fewer; **smudged strokes** (strokes are mirrored); heavy anti-air; poor map; more patrols; two enemy factions fighting each other and you; one faction's special version; a roaming titan; low supply; no Dirts; **friendly Dirts fighting across the map**; civilians present; a named enemy commander.
 
-**Civilians** run, hide, follow soldiers who lead them, and can be carried. Those you kill cost Stipend, Claim and morale.
+**Civilians** run, hide, follow soldiers who lead them, and can be carried. Those you kill cost Stipend, Claim and morale. *(A change is proposed in section 9.)*
 
 **Friendly Dirts** arrive by Dray in named squads. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
 
@@ -689,15 +662,15 @@ Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driv
 
 **Claim:** finishing the objective gives half. The other half is shared across the Dirts you landed with: each one who gets out pays a full share, each one buried pays 60% of a share, and each one left behind pays nothing. Rushing in to die still counts, but it is never the best way.
 
-**Dirts in an operation:** 40 solo; 25 each for two players; 18 each for three; 14 each for four. Plus a squad of elite troops each *(waiting, 13)* and up to 28 friendly computer Dirts. P1 uses 20.
+**Dirts in an operation:** 40 solo; 25 each for two players; 18 each for three; 14 each for four. Plus up to 28 friendly computer Dirts. P1 uses 20.
 
-**You lose if** the main objective is unfinished when nobody is left alive and no replacement can come, when it becomes impossible, or when the last Dray leaves. If it is finished and nobody gets out, that is a **half win**: the objective's half of Claim, but no cores or survivors. Losing the elite troops doesn't end it while Dirts live.
+**You lose if** the main objective is unfinished when nobody is left alive and no replacement can come, when it becomes impossible, or when the last Dray leaves. If it is finished and nobody gets out, that is a **half win**: the objective's half of Claim, but no cores or survivors.
 
 **Length types:** *long* (40 minutes), *short* (15, one hard objective, no slack) and *stand* (12, hold or cull).
 
 **Difficulty 1 to 10** adds enemy types, bigger sites, modifiers, better cores and longer operations. Clear one to open the next. Leaving an operation early loses its bonus.
 
-**Silent operation** [P3]. One squad of four, or four players with one soldier each. The Tender can't be seen there, so you get **two calls in total**, whenever you choose. No Dirts. *How you replace a loss waits for the elite troops' design (13).* Every alarm raises the threat for good. Objectives are a set of graves to photograph, a ledger to swap for a false one, or a person to walk out.
+**Silent operation** [P3]. One squad of four, or four players with one soldier each. The Tender can't be seen there, so you get **two calls in total**, whenever you choose. No Dirts. *Not decided: how you replace a loss.* Every alarm raises the threat for good. Objectives are a set of graves to photograph, a ledger to swap for a false one, or a person to walk out.
 
 ### 20.2 Skirmish
 **Tickets:** both sides start with a number, and the side holding fewer points loses them steadily. Zero loses. So does having no base, and none being built, for three minutes. Typical match: 35 minutes.
@@ -807,9 +780,9 @@ One shared map, and a private offline copy for anyone who wants it.
 
 - **Cores are physical.** Drop them and anyone can pick them up. The team shares what gets out.
 - **Kit Books:** themed sets of weapons, armour, calls, fittings and looks. Always available, any order.
-- **Mastery:** weapons improve with use and open sights, barrels, suppressors (quieter, less reach), magazines, grips, ammunition types and paint.
+- **Mastery:** weapons improve with use and open sights, barrels, suppressors (quieter, less reach), magazines, grips and ammunition types.
 - **Company roll:** your named people, their records and graves. Dirts killed in Operations are dead. A setting can soften that outside The Long Claim.
-- **Looks:** armour paint, helmet and shoulder marks, vehicles, ship rooms, banners, cards, gestures, voices.
+- **Looks:** ship rooms, cards, gestures, voices. **Army paint is free from the start and never a reward** ([PAINT.md](PAINT.md), a proposal).
 - Achievements, records, replays with a free camera [P4].
 
 ---
@@ -818,7 +791,7 @@ One shared map, and a private offline copy for anyone who wants it.
 
 A cutaway ship seen from the game's own camera, with the crew at work.
 
-**Rooms:** war table; armoury; *a ready room for the elite troops (waiting, 13)*; records room; mess (soldiers between battles, emptier after a bad day); Proving Ground. You see your ship's guns flash overhead in battle, and the Dray flies you home with whoever is left, talking or not. Friends can visit and drop from your ship.
+**Rooms:** war table; armoury; records room; mess (soldiers between battles, emptier after a bad day); Proving Ground. You see your ship's guns flash overhead in battle, and the Dray flies you home with whoever is left, talking or not. Friends can visit and drop from your ship.
 
 **Upgrades are people and rooms, not a shop.** Cores refit a room, and each refit brings a new crew member who changes how it works.
 
@@ -842,10 +815,10 @@ A cutaway ship seen from the game's own camera, with the crew at work.
 **Main weapons:** service rifle, carbine, marksman rifle, shotgun, submachine gun, automatic rifle, explosive rifle, silent bolt thrower, beam rifle, plasma gun, arc gun, flame carbine, gas carbine.
 **Sidearms:** pistol, heavy pistol, machine pistol, pocket launcher, beam pistol, trench pick, hatchet, shock baton, spear.
 **Thrown:** blast, heavy blast, sticky, fire, gas, smoke, shock, stun, anti-armour, knife, decoy, small drone, instant sandbag, seeking mine, stick charge.
-**Armour:** light, medium, heavy, with one trait: extra grenades, extra injectors, longer healing, steadier aim, more ammunition, proof against blast, fire, slurry, gas or arc, quiet, longer throws, better scanning, faster digging, may survive a killing hit, stronger limbs, fights on briefly after death, melee, weather, harder to bury.
+**Armour:** light, medium, heavy, with one trait: extra grenades, extra injectors, longer healing, steadier aim, more ammunition, proof against blast, fire, slurry or arc, quiet, longer throws, better scanning, faster digging, may survive a killing hit, stronger limbs, fights on briefly after death, melee, weather, harder to bury.
 **Weapon numbers:** damage, penetration, rate, kick, handling, magazine, spread, noise, heat, fire modes.
 
-**Dirts are equipped by squad plan,** not one by one, and veterans add their own touches. Elite troops can be equipped one by one. Holdouts use mixed and captured weapons. Lien units fit modules.
+**Dirts are equipped by squad plan,** not one by one, and veterans add their own touches. Holdouts use mixed and captured weapons. Lien units fit modules.
 
 ---
 
@@ -897,7 +870,7 @@ Runs Registry, Holdout and Lien armies and friendly forces. Goal: **it should fe
 
 **Settings:** resolution, graphics, window mode, ultrawide, interface size, camera speed and effects density are all separate.
 
-**Access:** all keys change; controller [P3]; text size; subtitles with speaker and direction; colour-blind shapes; hold or press; slow speed; click instead of strokes; less flash, shake and gore; simpler Heave shapes for those who need them; screen-reader labels for menus where the engine allows.
+**Access:** all keys change; controller [P3]; text size; subtitles with speaker and direction; colour-blind shapes; enemies in standard colours (PAINT.md 5); hold or press; slow speed; click instead of strokes; less flash, shake and gore; simpler Heave shapes for those who need them; screen-reader labels for menus where the engine allows.
 
 **Languages:** English first, all text in files. **Photo mode** [P3].
 
@@ -943,7 +916,7 @@ Each ends with a question. **If the answer is no, fix it or stop.**
 
 ## 30. P1, exactly
 
-One map, one operation, solo. **20 Dirts (two squads) and one squad of elite troops *(waiting, 13)* against the Heave. 15 to 20 minutes.**
+One map, one operation, solo. **20 Dirts (two squads) against the Heave. 15 to 20 minutes.**
 
 **In:** the squads, Heave, calls and builds below. Objectives: *Burn the bed* (three beds) and *Core sample* (one rig). Drills: those tagged P0 and P1. A Plot. A scripted Dray. Rough direct control of one soldier: run and tire, dive, shoot prone, reload, injector, grenade, dig, throw the Marker.
 **Not in:** tunnels, bases, trucks, player vehicles, online, progression, the War, prisoners.
@@ -951,7 +924,7 @@ One map, one operation, solo. **20 Dirts (two squads) and one squad of elite tro
 **All numbers are first guesses, for testing.**
 
 ### 30.1 People
-**Squad 1:** leader, Signaller, medic, engineer, rocket, two automatic rifles, three riflemen. **Squad 2:** the same, but a two-person machine gun team replaces one automatic rifle and one rifleman. **Elite troops:** *waiting (13).* The numbers below are a stand-in until then. *(The trench suit also changes the armour column and the speeds, and there is no automatic rifle in the first version: ARMS_AND_ARMOUR.md 2, 2b and 8, which win.)*
+**Squad 1:** leader, Signaller, medic, engineer, rocket, two automatic rifles, three riflemen. **Squad 2:** the same, but a two-person machine gun team replaces one automatic rifle and one rifleman. *(The trench suit also changes the armour column and the speeds, and there is no automatic rifle in the first version: ARMS_AND_ARMOUR.md, which wins.)*
 
 | | Health, armour | Weapon | Damage | Penetration | Range good / most | Magazine, carried | Shots a second |
 |---|---|---|---|---|---|---|---|
@@ -959,10 +932,9 @@ One map, one operation, solo. **20 Dirts (two squads) and one squad of elite tro
 | Automatic rifle | 100, 1 | | 30 | 3 | 60 / 150 m | 100, three | 8 |
 | Machine gun team | 100, 1 | | 38 | 4 | 100 / 220 m | 200, four | 10 |
 | Rocket | 100, 1 | Launcher | 450, blast 5 m | 7 | 40 / 120 m | 1, three | one in 6 s |
-| Elite *(stand-in)* | 130, 3 | Carbine | 36 | 4 | 45 / 110 m | 40, six | 6 |
 | Everyone | | Pistol | 25 | 2 | 15 / 40 m | 12, two | 3 |
 
-**Carried:** 2 grenades each (150, blast 5 m, penetration 3), 1 smoke (8 m, 25 s). Engineers and elite troops: 2 charges (1500, blast 4 m, penetration 8, 5 s fuse). Elite troops: 2 injectors.
+**Carried:** 2 grenades each (150, blast 5 m, penetration 3), 1 smoke (8 m, 25 s). Engineers: 2 charges (1500, blast 4 m, penetration 8, 5 s fuse).
 **Speed (metres a second):** crawl 0.7, crouch 1.5, walk 2, run 5 for 15 s and then 3.5, dragging 1.
 **Sight:** 150 m by day; 50 m for a still person in cover. **Hearing:** gunfire 400 m, digging 60, running 30.
 **Chance to hit a standing man at good range:** green 35%, seasoned 45%, veteran 55%. Halve it at most range, halve against low cover, quarter against a trench, halve when shaken, a tenth when pinned. These set the spread; bullets stay real.
@@ -993,7 +965,6 @@ All five are available, so any four can be tested together. Hold the Call key an
 | Furrow | Line with a hook | 5 s | 200 s | 30 shells of 300, blast 5 m, over 15 s | 4 | 60 × 25 m | Craters, fills trenches |
 | Trencher | Zigzag | 4 s | 120 s | 250 along the line | 4 | 25 × 6 m | 25 m of fighting trench |
 | Slow Burn | Spiral | 5 s | 220 s | 25 a second for 25 s, and 5 s after leaving | Ignores armour up to 3 | 18 m | Burns cover |
-| Replace | *Waiting for the elite troops' design (13)* | | | | | | |
 | Resupply | Closed square | 6 s | 150 s | Crushes | | 1.5 m | 12 loads |
 | Pick-up | Closed triangle | 120 s | Once | | | Pad | |
 
@@ -1013,7 +984,6 @@ Blast falls to a quarter at the edge. In a fighting trench take half, in a timbe
 | Build (supply, work) | Trench: section 10. Sandbags 3 and 10 a metre; wire 2 and 5 a metre; timber 4 a metre; machine gun nest 60 and 300; aid post 100 and 400, holds 6 for 60 s each; Plot free and 100, then 20 work a burial. Salvage returns half |
 | Stock | 400 supply and a dump of 60 loads. One load refills one soldier. The search site has 100 supply and 20 loads, and is the only income |
 | Rig | 10 s to start, 240 s to drill, stops below half health. 1500 health, armour 3. An engineer repairs 30 a second. Gives a core one person must carry to the Dray |
-| Elite replacements | *Waiting (13). Was 6, then one more every 90 s* |
 | Dray | Scripted, can't be destroyed. First at 120 s, then every 45 s, for as many trips as needed plus one |
 | Battle clock | 25 minutes |
 | Win | Both objectives and at least one person out. Both and nobody out: half win. Leaving early: loss |
@@ -1039,20 +1009,20 @@ Blast falls to a quarter at the edge. In a fighting trench take half, in a timbe
 ### 31.2 The game's name is already in use
 - **Dirtside** ✔ is also a series of science-fiction ground-combat tabletop games (*Dirtside*, 1989; *Dirtside II*, 1993; Ground Zero Games). Nothing here comes from them.
 
-It is fine as a working name. **Choose a new public name, or get proper legal advice, before a store page, trailer or public post.** *(The elite troops' old name was also taken, by a Warmachine army. That unit is gone.)*
+It is fine as a working name. **Choose a new public name, or get proper legal advice, before a store page, trailer or public post.**
 
 ### 31.3 For the user to decide
 | | Question | Recommendation | If not |
 |---|---|---|---|
 | 1 | Public game title | New name, keep *Dirtside* inside the team | Legal check first |
-| 2 | Which elite troops: Beaters or Fettlers ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md) 4) | Beaters | Two more ideas, from nothing. Everything in section 13 waits |
-| 3 | The Burial Law as the premise | Yes. It ties story and rules together | The Plot and the satire need replacing |
-| 4 | ~~The four enemies~~ | *Settled: nine broods of bugs* ✔ *(BUG_WORLD.md), and the Holdouts* | |
-| 5 | ~~First enemy~~ | *Out of date. The Sextons come first (COLONIES.md 10.2)* | |
-| 6 | Dirts die for good in Operations | Yes, with a softer setting | They recover between battles |
-| 7 | Money | One price, no cash shop, bigger paid expansions later | Decide before P3 |
-| 8 | Co-op before versus | Yes | Versus needs balance and servers sooner |
-| 9 | Draft lines in bible section 15 | Yours to write or clear | |
+| 2 | The Burial Law as the premise | Yes. It ties story and rules together | The Plot and the satire need replacing |
+| 3 | ~~The four enemies~~ | *Settled: nine broods of bugs* ✔ *(BUG_WORLD.md), and the Holdouts* | |
+| 4 | ~~First enemy~~ | *Out of date. The Sextons come first (COLONIES.md 10.2)* | |
+| 5 | Dirts die for good in Operations | Yes, with a softer setting | They recover between battles |
+| 6 | Money | One price, no cash shop, bigger paid expansions later | Decide before P3 |
+| 7 | Co-op before versus | Yes | Versus needs balance and servers sooner |
+| 8 | Draft lines in bible section 15 | Yours to write or clear | |
+| 9 | Killing prisoners and civilians: no telling off, only consequences (section 9) | Yes | Morale and Claim still fall |
 
 ---
 
