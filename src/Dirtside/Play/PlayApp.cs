@@ -70,7 +70,7 @@ public sealed class PlayApp
         try
         {
             if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
-            if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); }
+            if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); if (minutes > 0) { Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true)); } }
             if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); if (quality is not null) settings = settings with { Quality = quality };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
@@ -123,7 +123,7 @@ public sealed class PlayApp
         Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close();
-        Console.WriteLine($"Letters: {_pass.Font.Name}"); if (script is not null) return; _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
+        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
     private int Run()
@@ -199,6 +199,7 @@ public sealed class PlayApp
         view.Set(_ui.Size, _picture.Aspect); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
         _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++;
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
 

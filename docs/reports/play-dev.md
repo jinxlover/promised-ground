@@ -1,6 +1,6 @@
 # Playable build: the DEVELOPER panel (F12)
 
-**State: done.** Branch `play/dev`, copy `E:\Dirtside-data\wt\play-dev`. It holds the joined build `play/base` as of 6abc715 (window, orders, balance, soldiers, repaired rules). Keys: [play-dev-howto.md](play-dev-howto.md). Pictures: `play-dev/`.
+**State: done.** Branch `play/dev`, copy `E:\Dirtside-data\wt\play-dev`. It holds the joined build `play/base` as of b036d08 (window, orders, balance, soldiers, repaired rules). Keys: [play-dev-howto.md](play-dev-howto.md). Pictures: `play-dev/`.
 
 ## What works
 - **Cheats** go through one door, `ICheatable.Do` (`Dirtside.Sim/Cheats.cs`, `BattleSim.Cheats.cs`), as `Cheat` records between steps. Same seed, orders, cheats and numbers at the same ticks: same battle, with 1 or 10 threads. All in the brief are there. New bodies go into places kept free from the start (3000 bugs, 220 people); after that it says "Full".
@@ -28,5 +28,5 @@
 - The howitzers and mortars are 6 and 4 again in `tactics.json`, as the orders part says; the first balance commit had made them 5 and 5.
 
 ## To join it
-Another agent had begun joining `play/base`, so it was left alone. `play/dev` already holds all of it (up to 6abc715) with the meeting places sorted out: `git -C E:/Dirtside-data/wt/play merge play/dev` only moves it forward, as long as nothing newer was added there.
+Another agent had begun joining `play/base`, so it was left alone. `play/dev` already holds all of it (up to b036d08) with the meeting places sorted out: `git -C E:/Dirtside-data/wt/play merge play/dev` only moves it forward, as long as nothing newer was added there.
 The session logs replace `dirtside-log.txt` beside the program.
