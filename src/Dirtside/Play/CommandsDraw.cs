@@ -14,12 +14,9 @@ public sealed partial class Commands
         _ui = ui.Size; _n = c.Battle.CopyGroups(_g); Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1 + 4 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 0.8f - (_now - _sentAt) }, 2.5f);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
-        if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { var k = Scale(c); Vector2 a = _press * k, b = _mouse * k; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
+        if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(ui);
     }
-
-    /// <summary>From window pixels, as the mouse has them, to the units of <see cref="IUi.Size"/> (the same, unless the interface counts in points).</summary>
-    private Vector2 Scale(PlayContext c) => c.Live.Width > 0 && c.Live.Height > 0 ? _ui / new Vector2(c.Live.Width, c.Live.Height) : Vector2.One;
 
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
     private static Vector2 Where(PlayContext c, in BodyView b) => new((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond);
@@ -78,31 +75,31 @@ public sealed partial class Commands
         }
     }
 
-    // ---- the strip ----
+    // ---- the strip ---- (points, like the mouse)
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (Mine(_g[i])) _cellOf[_cells++] = i; var s = MathF.Max(0.6f, _ui.Y / 1080); _cell = new Vector2(Math.Clamp((_ui.X - 40 * s) / Math.Max(1, _cells), 24 * s, 84 * s), 44 * s); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8 * s);
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (Mine(_g[i])) _cellOf[_cells++] = i; _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
     }
 
     /// <summary>The mouse on the strip. True when it was used up there.</summary>
     private bool Strip(PlayContext c, PlayInput input)
     {
-        Layout(); _stripOver = -1; if (input.OverPanel) return false; var p = input.Mouse * Scale(c) - _stripAt; if (p.X < 0 || p.Y < 0 || p.Y > _cell.Y || p.X >= _cell.X * _cells) return false;
+        Layout(); _stripOver = -1; if (input.OverPanel) return false; var p = input.Mouse - _stripAt; if (p.X < 0 || p.Y < 0 || p.Y > _cell.Y || p.X >= _cell.X * _cells) return false;
         ref var g = ref _g[_cellOf[(int)(p.X / _cell.X)]]; if (g.Able > 0) { _stripOver = g.Number; if (input.LeftPressed) Click(c, g.Number, input.Shift, true); } _at = null; Take(input); return true;
     }
 
     private void DrawStrip(IUi ui)
     {
-        Layout(); var s = MathF.Max(0.6f, _ui.Y / 1080); var pad = 2 * s; for (var k = 0; k < _cells; k++)
+        Layout(); const float pad = 2; for (var k = 0; k < _cells; k++)
         {
-            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k * _cell.X + pad, 0); var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; ui.Box(at, size, mine ? new Vector4(0.16f, 0.15f, 0.13f, 0.9f) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3 * s);
-            ui.Box(at, new Vector2(size.X, 3 * s), gone ? Grey with { W = 0.3f } : State(g)); if (mine) ui.Box(at + new Vector2(0, size.Y - 2 * s), new Vector2(size.X, 2 * s), White);
-            ui.TextAt(at + new Vector2(5 * s, 6 * s), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : Quiet, 12); if (!Guns(g) || _cell.X > 60 * s) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13) * s, 5 * s), Num(g.Able), gone ? Grey : White, 15); if (gone) continue;
+            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k * _cell.X + pad, 0); var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; ui.Box(at, size, mine ? new Vector4(0.16f, 0.15f, 0.13f, 0.9f) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
+            ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g)); if (mine) ui.Box(at + new Vector2(0, size.Y - 2), new Vector2(size.X, 2), White);
+            ui.TextAt(at + new Vector2(5, 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : Quiet, 12); if (!Guns(g) || _cell.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), 5), Num(g.Able), gone ? Grey : White, 15); if (gone) continue;
             Bar(27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
-            void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5 * s, y * s), new Vector2(size.X - 10 * s, 3.5f * s), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5 * s, y * s), new Vector2((size.X - 10 * s) * Math.Clamp(part, 0.02f, 1), 3.5f * s), colour); }
+            void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
-        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24 * s); ui.TextAt(line, _now < _saidUntil ? _said : Help(), _now < _saidUntil ? Orange : White, 15, true);
+        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); ui.TextAt(line, _now < _saidUntil ? _said : Help(), _now < _saidUntil ? Orange : White, 15, true);
     }
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };
