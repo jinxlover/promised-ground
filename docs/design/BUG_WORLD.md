@@ -236,7 +236,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Ambush | **Ringer** | Is the crate, the truck or the coffin | Check the tracks around it |
 | Air | **Streamer** | Moths trailing wire into propellers and aerials | Cut wires, fly high |
 | Siege | **Drawbar** | Hauls guns and vehicles away on silk ropes at night | Chain things down, sentries |
-| Titan | **The Depot** | Lives in the largest thing you ever lost, a train, a Dray or a headquarters, and drags it along | Open the hull, flush it out |
+| Titan | **The Depot** | Lives in the largest thing you ever lost, a train or a Dray, and drags it along | Open the hull, flush it out |
 
 ### 6.5 The Lamplings: caves and the long night
 *Fireflies, cave crickets, glow-worms.* **Look:** pale, half clear, with cold blue-green light. **Build:** wax halls. **Fight:** with light, and the lack of it. **Custom:** one light is kept for each of the dead.

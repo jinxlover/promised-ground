@@ -178,7 +178,7 @@ A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow 
 - **One alert list** in order of importance, with days until it bites.
 
 ### 5.5 Losing one
-A colony can fall. People are evacuated along whatever still runs. **The standing plan is to wreck the rest on the way out:** charges in the works, fuel on the stores, the bridge dropped. You can say no. What is left whole is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. Losing the headquarters stops new people everywhere, and can be put right once (PEOPLE.md 6). Losing the last town ends it.
+A colony can fall. People are evacuated along whatever still runs. **The standing plan is to wreck the rest on the way out:** charges in the works, fuel on the stores, the bridge dropped. You can say no. What is left whole is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. **Losing the headquarters ends it** ✔ (PEOPLE.md 6).
 
 ---
 

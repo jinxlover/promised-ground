@@ -160,11 +160,12 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 
 **Other colonies get their people from it,** as a promise: *keep 50 people at Far Pit.* They walk, or go by Mule, coach or Dray, and the road is as safe as you made it. A town may build a **receiving house:** a stove, 20 beds and a name board, for those who have just arrived. It wakes nobody. There is one headquarters on the planet, and every road is measured from it.
 
-**If it is lost**
-1. **Broken,** it goes dark. No new people anywhere until Engineers mend it, but the hull and most sleepers are still there.
-2. **Taken,** it is opened drawer by drawer. They think they are letting the dead out. Nobody opened cold wakes up.
-3. The towns go on with the people they have. **One other ship can be brought down,** once, to a working beacon mast and a poured pad in any colony you still hold. It takes five days.
-4. With no headquarters and no town left, the game is over.
+**Lose the headquarters and you lose the game** ✔ *(the user, 4 December 2026: "Losing headquarters is a defeat and should be difficult, a very high HP structure, part of balnace")*.
+- It is **the toughest thing on the planet** by a long way. One bad night can't take it. It falls to a siege you failed to answer.
+- It shows its state from far away: plates gone, then fire, then the lamps going out along the walls. The alarm is the loudest in the game, long before the end.
+- Engineers can mend it under fire. It can't be captured, moved or replaced.
+- *The last thing you see (a proposal, kept from the older rule):* they open it drawer by drawer, gently. They think they are letting the dead out.
+- **Its health and armour are settings the user owns.**
 
 **Illness and accident.** Fever in crowded homes, lung from dust and fumes, burns, crushed hands. Treated by medics with real supplies. Fittings and guards on machines prevent most of it.
 
