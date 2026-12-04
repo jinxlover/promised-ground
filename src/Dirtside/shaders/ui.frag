@@ -1,0 +1,32 @@
+#version 460
+struct Piece { vec4 at; vec4 uv; vec4 colour; vec4 clip; vec4 kind; };
+layout(std430, set = 0, binding = 0) readonly buffer Pieces { Piece pieces[]; };
+layout(set = 0, binding = 1) uniform sampler2D letters;
+layout(location = 0) in vec2 pixel;
+layout(location = 1) in vec2 uv;
+layout(location = 2) flat in int piece;
+layout(location = 0) out vec4 outColour;
+
+void main()
+{
+    Piece p = pieces[piece];
+    if (pixel.x < p.clip.x || pixel.y < p.clip.y || pixel.x > p.clip.z || pixel.y > p.clip.w) discard;
+    float a;
+    if (p.kind.x > 1.5)
+    {
+        vec2 d = p.at.zw - p.at.xy; float t = clamp(dot(pixel - p.at.xy, d) / max(dot(d, d), 1e-4), 0.0, 1.0);
+        a = clamp(p.kind.y + 0.5 - distance(pixel, p.at.xy + d * t), 0.0, 1.0);
+    }
+    else if (p.kind.x > 0.5)
+        a = texelFetch(letters, ivec2(uv), 0).r;
+    else
+    {
+        vec2 h = (p.at.zw - p.at.xy) * 0.5; float r = min(p.kind.y, min(h.x, h.y));
+        vec2 q = abs(pixel - p.at.xy - h) - h + r;
+        a = clamp(0.5 - (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r), 0.0, 1.0);
+    }
+    a *= p.colour.a;
+    vec3 c = clamp(p.colour.rgb, 0.0, 1.0); // the window wants sRGB numbers
+    c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+    outColour = vec4(c * a, a);
+}

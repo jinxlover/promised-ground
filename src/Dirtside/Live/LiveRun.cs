@@ -64,7 +64,7 @@ public static class LiveRun
         return 0;
     }
 
-    private static List<ILivePart> Make(LiveContext c, string[]? only)
+    internal static List<ILivePart> Make(LiveContext c, string[]? only)
     {
         var made = new List<ILivePart>();
         var types = Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(ILivePart).IsAssignableFrom(t) && t.GetConstructor([typeof(LiveContext)]) is not null);
