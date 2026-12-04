@@ -81,5 +81,5 @@ void main()
     float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r * (1.0 - 0.6 * crack);
     vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.15, rough, mix(0.18, 1.0, smoothstep(0.12, 0.75, height)) * mix(1.0, 0.6, dry), ao, lightingNoise(gl_FragCoord.xy));
     float alpha = low * max(cover * mix(0.80, 0.985, thick), soak);
-    o = vec4(c * alpha, alpha);
+    o = vec4(goreAir(c, p) * alpha, alpha);
 }

@@ -27,5 +27,5 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
         Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = geo; s.roughness = rough; s.metallic = metal; s.occlusion = ao; s.translucency = 0.0;
         dryLit = shadeWithAo(s, world, texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r, noise);
     }
-    return mix(dryLit, wetLit, coat);
+    return goreAir(mix(dryLit, wetLit, coat), world);
 }
