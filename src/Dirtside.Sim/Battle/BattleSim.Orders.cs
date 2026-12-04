@@ -11,9 +11,9 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
-        var o = order; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (uint)o.Group >= (uint)(Infantry + _batteries.Length)) return;
+        var o = order; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || o.Group < 0 || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
-        if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
+        if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
         var q = _squads[o.Group]; if (Standing(q) == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         switch (o.Kind)
         {
@@ -90,8 +90,8 @@ public sealed partial class BattleSim
     {
         var n = 0; for (var k = 0; k < Infantry && n < into.Length; k++)
         {
-            var q = _squads[k]; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
-            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men));
+            var q = _squads[k]; if (q.Spare && q.Used == 0) continue; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
+            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men));
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
         {
@@ -99,7 +99,7 @@ public sealed partial class BattleSim
             x /= y.Count; z /= y.Count; var most = y.Count * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
             into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds));
         }
-        foreach (var h in _houses) { if (n == into.Length) break; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, h.X, h.Z, h.Able, h.Count, 1, 1, false, "?"); }
+        var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
         return n;
     }
 

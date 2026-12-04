@@ -26,7 +26,7 @@ public sealed partial class BattleSim
                 case FxKind.Home: { ref var b = ref _b[f.A]; if (b.Carries >= 0) { if (_b[b.Carries].Side == Side.Humans) Tally.PeopleCarried++; _b[b.Carries].Gone = true; _b[b.Carries].Carrier = -1; b.Carries = -1; b.Load = 0; Tally.CarriedHome++; } if (f.W == 1) b.Gone = true; break; }
                 case FxKind.Box: if (_dump > 0 && _b[f.A].Load == 0) { _dump--; _b[f.A].Load = 1; _places[_tubes.Length].Full = _dump / (float)_d.Squads.DumpLoads; _places[_tubes.Length].Holds = new Cargo(1, (ushort)_dump); } break;
                 case FxKind.Deal: { if (_b[f.A].Load != 1) break; _b[f.A].Load = 0; var q = _squads[_b[f.A].Group]; for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able) continue; m.Mags += m.Role == Role.Gunner ? 2 : _d.Squads.BoxRounds; m.Grenades = Math.Min(m.Grenades + 1, _d.Grenade.Each); } break; }
-                case FxKind.Die: if (_b[f.A].Act != Act.Dead) { if (_b[f.A].Side == Side.Bugs) Tally.ByRounds++; else Tally.Bled++; Kill(f.A, default, 0, f.At); } break;
+                case FxKind.Die: if (_b[f.A].Act != Act.Dead && !Spared(ref _b[f.A])) { if (_b[f.A].Side == Side.Bugs) Tally.ByRounds++; else Tally.Bled++; Kill(f.A, default, 0, f.At); } break;
                 case FxKind.Decide: Log(f.P > 0 ? f.A : _b[f.A].Id, f.P > 0, f.P > 0 ? f.Q > 0 ? Side.Bugs : Side.Humans : _b[f.A].Side, (Choice)f.W, (Why)f.V, f.X, f.Z, f.B); break;
             }
         }
@@ -61,24 +61,24 @@ public sealed partial class BattleSim
         b.Chip += f.Q * (through <= 0 ? 0.35f : 0.8f) * (part is >= 6 and <= 10 || part is 4 or 5 ? 1 : 0.5f);
         if (b.Chip > 40 + b.Full * 0.16f && (b.PartsLost & 1 << part) == 0 && part != 11) { b.Chip = 0; Off(ref b, part, dir * 5, f.At); }
         else if (damage > 0 && (b.PartsLost & 1 << part) == 0 && b.Dice.Chance(damage / b.Full * 0.75f) && (part != 11 || b.Hp <= damage)) Off(ref b, part, dir * 5, f.At);
-        b.Hp -= damage; if (b.Hp <= 0) { Tally.ByRounds++; Kill(f.B, dir * (4 + f.Q * 0.08f), b.Dice.Chance(0.12f) ? 0.35f : 0.05f, f.At); }
+        b.Hp -= Mighty(damage, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; Kill(f.B, dir * (4 + f.Q * 0.08f), b.Dice.Chance(0.12f) ? 0.35f : 0.05f, f.At); }
     }
 
     private void Off(ref Body b, int part, Vector3 push, float at)
     {
-        b.PartsLost |= (ushort)(1 << part); Tally.PartsOff++; _h.Add(new Happening(HappeningKind.PartOff, at, b.Id, -1, (ushort)part, b.X, b.Z, _d.Kinds[b.Kind].Height * 0.5f, push, 1)); if (part < 6) b.Bleed += b.Full * 0.012f; if (part == 11) b.Hp = 0;
+        if (part == 11 && On(CheatKind.TheirsLive)) return; b.PartsLost |= (ushort)(1 << part); Tally.PartsOff++; _h.Add(new Happening(HappeningKind.PartOff, at, b.Id, -1, (ushort)part, b.X, b.Z, _d.Kinds[b.Kind].Height * 0.5f, push, 1)); if (part < 6) b.Bleed += b.Full * 0.012f; if (part == 11) b.Hp = 0;
     }
 
     private void Struck(in Fx f)
     {
         ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
-        if (v.Side == Side.Humans) { _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind) { v.Climb = MathF.Max(v.Climb, 0.8f); } HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); }
-        else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); v.Hp -= dmg; if (v.Hp <= 0) { Tally.ByBlade++; Kill(f.B, dir * 3, 0, f.At); } }
+        if (v.Side == Side.Humans) { _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind && !On(CheatKind.NoStun)) { v.Climb = MathF.Max(v.Climb, 0.8f); } HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); }
+        else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Kill(f.B, dir * 3, 0, f.At); } }
     }
 
     private void HurtPerson(int i, float damage, Vector3 push, float torn, float at, float downShare)
     {
-        ref var b = ref _b[i]; b.Hp -= damage; b.Hurt = 1; b.Nerve -= damage * 0.15f; if (b.Hp > 0) return;
+        ref var b = ref _b[i]; if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at); return; } } b.Hp -= damage; b.Hurt = 1; b.Nerve -= damage * 0.15f; if (b.Hp > 0) return;
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at); return; }
         if (b.Downs >= 2 || !b.Dice.Chance(downShare) || damage > b.Full * 2.2f) { Kill(i, push, torn, at); return; }
         b.Down = true; b.Downs++; Tally.WentDown++; b.Stable = false; b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
@@ -107,7 +107,7 @@ public sealed partial class BattleSim
 
     private void Launch(int what, float x, float z, float after, int by, float size = 0)
     {
-        if (_flyN == _fly.Length) return; _fly[_flyN++] = new Flying { Due = _tick * Dt + after, X = x, Z = z, What = (byte)what, By = by, At = size };
+        if (_flyN == _fly.Length) { ShellsLost++; return; } _fly[_flyN++] = new Flying { Due = _tick * Dt + after, X = x, Z = z, What = (byte)what, By = by, At = size };
     }
 
     /// <summary>Everything whose time has come bursts.</summary>
@@ -136,7 +136,7 @@ public sealed partial class BattleSim
     /// <summary>A burst: torn close by, splinters further out, both stopped by earth. Digs a hole if it is big enough.</summary>
     private void Blast(float x, float z, float up, int what, int by, int struck, float at, float size = 0)
     {
-        var (kg, damage, pen) = what switch { Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
+        var (kg, damage, pen) = what switch { Howitzer when size > 0 => (size, _d.Howitzer.Damage * MathF.Sqrt(size / MathF.Max(0.1f, _d.Howitzer.Kg)), _d.Howitzer.Pen), Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
         Tally.Blasts++; _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeAt[_g.At(x, z)]; var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
         var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half);
         for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
@@ -154,7 +154,7 @@ public sealed partial class BattleSim
                 var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (pen * (1 - 0.5f * d / far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) continue; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
                 var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * root), MathF.Min(1, share)));
                 var parts = Math.Min(5, (int)(share * 3.2f + b.Dice.Unit())); for (var p = 0; p < parts; p++) { var q = p == 0 ? part : b.Dice.Below(11); if ((b.PartsLost & 1 << q) == 0 && (q != 11 || b.Hp <= all)) Off(ref b, q, dir * (4 + 4 * root), at); }
-                b.Hp -= all; if (b.Hp <= 0) { Tally.ByBlast++; Kill(i, dir * (4 + 4 * root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), at); }
+                b.Hp -= Mighty(all, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; Kill(i, dir * (4 + 4 * root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), at); }
             }
         }
         if (kg >= 0.8f && !inside) { var hole = MathF.Min(3.4f, 1.25f * root + 0.25f); _g.Crater(x, z, hole); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, hole)); }

@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     private void ThinkHouse(Household h, FxList fx, int worker)
     {
         if ((_tick + h.I) % Every != 0) return; var t = _d.Bugs; Muster(h); if (h.Able == 0) { h.Plan = Plan.Leave; h.Ready = false; return; }
-        Learn(h); var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
+        Learn(h); if (h.Player) { if (h.Goal >= 0 && (h.FieldGoal != h.Goal || _tick - h.FieldAt > 160)) FindWays(h, _finders[worker]); Ask(h, _g.Lookout[0]); return; } var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
         // Too few to go on: home. But not while they hold part of the line and it costs them little.
         if (h.Plan is not (Plan.Leave or Plan.Rest) && h.Fighters < h.Start * t.Spent && (h.Plan != Plan.Attack || h.Reached == 0 || _tick - h.Reached > 200 || h.Fighters < h.Start * t.Spent * 0.4f)) { Set(h, Plan.Leave, fx, Choice.Leave, Why.CostTooMuch); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ)); }
         switch (h.Plan)
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
     /// <summary>Tells every member what is wanted of it now.</summary>
     private void Ask(Household h, Vector3 enemy)
     {
-        var t = _d.Bugs; enemy = h.Target >= 0 ? _g.Lookout[h.Target] : enemy; float ex = enemy.X - h.X, ez = enemy.Z - h.Z, el = MathF.Max(1, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el; float fl = MathF.Max(1, MathF.Sqrt((enemy.X - h.GoX) * (enemy.X - h.GoX) + (enemy.Z - h.GoZ) * (enemy.Z - h.GoZ))), fx = (enemy.X - h.GoX) / fl, fz = (enemy.Z - h.GoZ) / fl; var shield = h.First - 1; var row = 0; var probes = (int)(h.Fighters * t.ProbeShare); var swarm = 0;
+        var t = _d.Bugs; enemy = h.Player && h.Plan == Plan.Attack ? new Vector3(h.GoX, 0, h.GoZ) : h.Target >= 0 ? _g.Lookout[h.Target] : enemy; float ex = enemy.X - h.X, ez = enemy.Z - h.Z, el = MathF.Max(1, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el; float fl = MathF.Max(1, MathF.Sqrt((enemy.X - h.GoX) * (enemy.X - h.GoX) + (enemy.Z - h.GoZ) * (enemy.Z - h.GoZ))), fx = (enemy.X - h.GoX) / fl, fz = (enemy.Z - h.GoZ) / fl; var shield = h.First - 1; var row = 0; var probes = (int)(h.Fighters * t.ProbeShare); var swarm = 0;
         for (var i = h.First; i < h.First + h.Count; i++)
         {
             ref var b = ref _b[i]; if (!b.Able) continue; ref var k = ref _task[i]; if (b.Role == Role.Porter || h.Plan is Plan.Leave or Plan.Regroup && b.Role == Role.Swarm && b.Slot % (h.Plan == Plan.Leave ? 2 : 5) == 0) { Burial(h, i, ref b, ref k); continue; } if (k.Duty == Duty.Scout && (h.Plan == Plan.Scout || b.State != 0)) continue;
@@ -208,7 +208,7 @@ public sealed partial class BattleSim
         var home = (_tick - h.Since) * Dt; if (b.Carries >= 0) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; k.Other = -1; return; } if (k.Duty == Duty.Carry && k.Other >= 0) { ref var v = ref _b[k.Other]; if (v.Act == Act.Dead && !v.Gone && v.Carrier < 0 && QuietAt(v.X, v.Z)) return; }
         k.Other = -1; var best = -1; var bd = 1e9f; if (h.Plan is not (Plan.Attack or Plan.Probe)) for (var v = h.First; v < h.First + h.Count; v++) { ref var w = ref _b[v]; if (w.Act != Act.Dead || w.Gone || w.Carrier >= 0 || w.Kind is BierKind) continue; if (v % 7 != b.Slot % 7 && b.Role == Role.Porter && h.Count - h.Able > 20) continue; var d = (w.X - b.X) * (w.X - b.X) + (w.Z - b.Z) * (w.Z - b.Z); if (d >= bd || !QuietAt(w.X, w.Z)) continue; var taken = false; for (var o = h.First; o < h.First + h.Count; o++) if (o != i && _task[o].Duty == Duty.Carry && _task[o].Other == v && _b[o].Able) { taken = true; break; } if (taken) continue; bd = d; best = v; }
         // Their custom: every body, anyone's. When their own are home they come for ours.
-        if (best < 0 && h.Plan == Plan.Leave) for (var v = b.Slot % 3; v < FirstBug; v += 3) { ref var w = ref _b[v]; if (v / 3 % _houses.Length != h.I || w.Act != Act.Dead || w.Gone || w.Carrier >= 0 || !QuietAt(w.X, w.Z)) continue; var d = (w.X - b.X) * (w.X - b.X) + (w.Z - b.Z) * (w.Z - b.Z); if (d >= bd) continue; var taken = false; for (var o = h.First; o < h.First + h.Count; o++) if (o != i && _task[o].Duty == Duty.Carry && _task[o].Other == v && _b[o].Able) { taken = true; break; } if (taken) continue; bd = d; best = v; }
+        if (best < 0 && h.Plan == Plan.Leave) for (var v = b.Slot % 3; v < FirstBug; v += 3) { ref var w = ref _b[v]; if (v / 3 % Math.Max(1, _houseUsed) != h.I || w.Act != Act.Dead || w.Gone || w.Carrier >= 0 || !QuietAt(w.X, w.Z)) continue; var d = (w.X - b.X) * (w.X - b.X) + (w.Z - b.Z) * (w.Z - b.Z); if (d >= bd) continue; var taken = false; for (var o = h.First; o < h.First + h.Count; o++) if (o != i && _task[o].Duty == Duty.Carry && _task[o].Other == v && _b[o].Able) { taken = true; break; } if (taken) continue; bd = d; best = v; }
         if (best >= 0) { k.Duty = Duty.Carry; k.Other = best; k.X = _b[best].X; k.Z = _b[best].Z; return; }
         if (h.Plan == Plan.Leave && home > 20) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; return; } k.Duty = Duty.Rest; var a = b.Slot * 2.4f; k.X = h.GoX - 12 + 5 * MathF.Cos(a); k.Z = h.GoZ + 7 * MathF.Sin(a);
     }

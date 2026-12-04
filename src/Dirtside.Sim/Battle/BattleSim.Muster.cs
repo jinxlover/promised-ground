@@ -68,6 +68,11 @@ public sealed partial class BattleSim
             }
             sq.RearX = back; sq.RearZ = Math.Clamp(sq.PostZ[0], -half * 0.8f, half * 0.8f);
         }
+        // Places kept free for soldiers put in later: squads of nobody.
+        for (var s = many; s < Math.Min(64, many + setup.SpareMen / Math.Max(1, q.Size)); s++)
+        {
+            var sq = new Squad(q.Size) { I = s, First = bodies.Count, Count = q.Size, Leader = bodies.Count, OldLeader = bodies.Count, Order = Order.Reserve, Nerve = 1, Spare = true, RearX = back }; squads.Add(sq); for (var m = 0; m < q.Size; m++) { sq.PostNode[m] = -1; bodies.Add(Nobody(id++, s, m, Side.Humans)); }
+        }
         for (var t = 0; t < tubeCount; t++)
         {
             var mortar = t >= big; var k = mortar ? t - big : t; var per = mortar ? tubeCount - big : big; var z = mortar ? (k - (per - 1) / 2f) * 9 + 30 : (k - (per - 1) / 2f) * 15 - 25;
@@ -86,6 +91,17 @@ public sealed partial class BattleSim
         var w = role == Role.Gunner ? _d.Gun : _d.Rifle; var k = role == Role.Gunner ? GunnerKind : Rifleman;
         return new Body { Id = id, Group = group, Slot = slot, Kind = (byte)k, Role = role, Side = Side.Humans, Act = Act.Idle, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Pace = _dice.Range(0.9f, 1.08f), Skill = skill, Nerve = _d.People.Nerve + (skill - 1) * 30, Target = -1, Carrier = -1, Carries = -1, Node = -1,
             Yaw = -MathF.PI / 2, AimYaw = -MathF.PI / 2, Dice = new Dice(Dice.Mix(Seed ^ (ulong)id * 7919)), Rounds = w.Magazine, Mags = w.Magazines, Mounds = role == Role.Launcher ? _d.Launcher.Magazines : 0, Threat = -1, Grenades = role == Role.Crew ? 0 : _d.Grenade.Each, ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.2f) };
+    }
+
+    /// <summary>A place in a group where nobody is yet.</summary>
+    private static Body Nobody(int id, int group, int slot, Side side) => new() { Id = id, Group = group, Slot = slot, Side = side, Kind = (byte)(side == Side.Humans ? Rifleman : Hurrier), Act = Act.Dead, Gone = true, Full = 1, Node = -1, Target = -1, Threat = -1, Carrier = -1, Carries = -1 };
+
+    private Body Insect(int id, Household h, int slot, Role role, int shell, float ahead, float aside)
+    {
+        var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
+        var b = new Body { Ahead = ahead, Aside = aside, Id = id, Group = h.I, Slot = slot, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1,
+            X = h.HomeX + ahead, Z = h.HomeZ + aside, Yaw = MathF.PI / 2 + _dice.Range(-0.8f, 0.8f), Dice = new Dice(Dice.Mix(Seed ^ 0xB06UL ^ (ulong)(id + 1) * 104729)), ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.3f) };
+        b.Hp = b.Full; b.AimYaw = b.Yaw; return b;
     }
 
     private void PostsInTrench(Squad s, int anchor, int every)
@@ -114,7 +130,7 @@ public sealed partial class BattleSim
 
     private Household[] Houses(BattleSetup setup, List<Body> bodies, ref int id)
     {
-        var hd = _d.Household; var many = Math.Max(1, (int)MathF.Round(setup.Bugs / (float)hd.Size)); var houses = new Household[many]; var half = _field.HalfSize; var wide = MathF.Min(half - 25, _field.SectorHalf * 1.35f + many * 1.2f); var rows = Math.Max(1, (int)MathF.Ceiling(many * 44f / (wide * 2)));
+        var hd = _d.Household; var many = Math.Max(1, (int)MathF.Round(setup.Bugs / (float)hd.Size)); var houses = new Household[many + setup.SpareBugs / Math.Max(1, hd.Size)]; _houseUsed = many; var half = _field.HalfSize; var wide = MathF.Min(half - 25, _field.SectorHalf * 1.35f + many * 1.2f); var rows = Math.Max(1, (int)MathF.Ceiling(many * 44f / (wide * 2)));
         for (var h = 0; h < many; h++)
         {
             var size = (int)((h + 1L) * setup.Bugs / many - (long)h * setup.Bugs / many); var row = h % rows; var col = h / rows; var cols = (many + rows - 1) / rows; var depth = MathF.Min(30, (half - 190) / Math.Max(1, rows - 0.5f));
@@ -127,13 +143,14 @@ public sealed partial class BattleSim
             for (var m = 0; m < size; m++)
             {
                 var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < porters) role = Role.Porter; else role = Role.Swarm;
-                var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, _ => Hurrier }; var k = _d.Kinds[kind]; var shell = role == Role.Beadle ? 2 : role == Role.Porter ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var sh = _d.Shells[shell];
-                var (ahead, aside) = Rank(role, left, size, shields, biers); var b = new Body { Ahead = ahead, Aside = aside, Id = id++, Group = h, Slot = m, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1,
-                    X = house.HomeX + ahead, Z = house.HomeZ + aside, Yaw = MathF.PI / 2 + _dice.Range(-0.8f, 0.8f), Dice = new Dice(Dice.Mix(Seed ^ 0xB06UL ^ (ulong)id * 104729)), ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.3f) };
-                b.Hp = b.Full; b.AimYaw = b.Yaw; bodies.Add(b);
+                var shell = role == Role.Beadle ? 2 : role == Role.Porter ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); bodies.Add(Insect(id++, house, m, role, shell, ahead, aside));
             }
             // Biers take riders from the swarm: the last ones.
             for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { var i = bodies.Count - 1 - r; var b = bodies[i]; b.Riding = true; b.Carrier = house.First + r / _d.Kinds[BierKind].Riders; bodies[i] = b; }
+        }
+        for (var h = many; h < houses.Length; h++)
+        {
+            houses[h] = new Household { I = h, First = bodies.Count, Count = hd.Size, HomeX = -half + 18, Plan = Plan.Leave, Spare = true }; for (var m = 0; m < hd.Size; m++) bodies.Add(Nobody(id++, h, m, Side.Bugs));
         }
         return houses;
     }
@@ -153,7 +170,7 @@ public sealed partial class BattleSim
     {
         foreach (var h in _houses)
         {
-            float ox = h.HomeX, oz = h.HomeZ; var best = _g.CellAt(ox, oz); var bs = 1e9f; var c0 = _g.C; for (var cz = 3; cz < c0 - 3; cz++) for (var cx = 3; cx < c0 - 3; cx++)
+            if (h.Spare) continue; float ox = h.HomeX, oz = h.HomeZ; var best = _g.CellAt(ox, oz); var bs = 1e9f; var c0 = _g.C; for (var cz = 3; cz < c0 - 3; cz++) for (var cx = 3; cx < c0 - 3; cx++)
             {
                 var c = cz * c0 + cx; var m = _g.CellMiddle(c); var front = FrontOf(m.Y) - m.X; if (front < (gathered ? 60 : 180) || _g.Rough[c] > 120) continue; float seen = 0; for (var z = -3; z <= 3; z++) for (var x = -2; x <= 2; x++) seen += MathF.Min(6, BitOperations.PopCount(_g.SeenBy[c + z * c0 + x]));
                 var score = seen * 1.3f + MathF.Abs(m.Y - oz) * (gathered ? 1 : 1.2f) + (gathered ? front * 0.6f : MathF.Abs(m.X - ox)); foreach (var o in _houses) { if (o.I >= h.I) break; float dx = MathF.Abs(o.GoX - m.X), dz = MathF.Abs(o.GoZ - m.Y); if (dx < 32 && dz < 34) score += (1 - dx / 34) * (36 - dz) * 12; } if (score < bs) { bs = score; best = c; }

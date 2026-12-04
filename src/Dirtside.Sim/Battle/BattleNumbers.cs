@@ -75,7 +75,7 @@ public sealed class BattleNumbers
     public BattleNumber? Find(string key) => _byKey.GetValueOrDefault(key);
 
     /// <summary>The battle's numbers with some of them changed. Keys that no longer exist are passed over. Not for every tick: it reads the files anew.</summary>
-    public BattleData Make(IReadOnlyDictionary<string, float> changed) { var made = Files(changed); return BattleData.Load(n => made[n[..^5]].Deserialize<JsonElement>()); }
+    public BattleData Make(IReadOnlyDictionary<string, float> changed) { var made = Files(changed); var d = BattleData.Load(n => made[n[..^5]].Deserialize<JsonElement>()); d.Changed = new Dictionary<string, float>(changed); return d; }
 
     /// <summary>The same as whole files in a folder, for a battle that starts with them.</summary>
     public void Write(string folder, IReadOnlyDictionary<string, float> changed)

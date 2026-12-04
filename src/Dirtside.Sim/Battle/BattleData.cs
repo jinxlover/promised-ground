@@ -31,6 +31,9 @@ public sealed class BattleData
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
         float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost);
 
+    /// <summary>What was changed from the game's own to make these, if that is known. For writing it down; the rules don't read it.</summary>
+    public IReadOnlyDictionary<string, float>? Changed { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     internal static JsonElement Read(string name, string? folder = null)

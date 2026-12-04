@@ -9,6 +9,9 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
     public BattleData? Data { get; init; }
     /// <summary>True: the households lie gathered in the nearest dead ground and have scouted on days before, so the first attack comes within half a minute. False: they begin at home and know nothing.</summary>
     public bool Gathered { get; init; }
+    /// <summary>Places kept free for people and bugs that come later (<see cref="CheatKind.Put"/>). None: the battle can't grow.</summary>
+    public int SpareMen { get; init; }
+    public int SpareBugs { get; init; }
 }
 
 /// <summary>
@@ -65,8 +68,9 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     public void Step()
     {
         _tick++; _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
+        if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
         var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_prepare, 2); Clock(0, ref t);
-        _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (_tick % 20 == 0) Command(); Guns(); Batteries(); Clock(1, ref t);
+        _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { if (_tick % 20 == 0) Command(); Guns(); Batteries(); } Clock(1, ref t);
         _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); Show(); Clock(4, ref t);
     }
 
@@ -83,11 +87,11 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
     private void LookPiece(int k, int worker) => _g.Look(k);
-    private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
+    private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (Frozen(i < _squads.Length ? Side.Humans : Side.Bugs)) return; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) continue; b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) continue; if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -108,7 +112,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
-            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b)) n--; } else if (b.Down) down++; else men++;
         }
         _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down;
     }
@@ -121,8 +125,8 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>What each group is about, for maps and checks.</summary>
     public int CopyGroups(Span<GroupView> into)
     {
-        var n = 0; foreach (var q in _squads) if (n < into.Length) into[n++] = new GroupView(Side.Humans, q.I, q.Order.ToString(), q.X, q.Z, q.Anchor >= 0 ? _g.Node[q.Anchor].X : q.X, q.Anchor >= 0 ? _g.Node[q.Anchor].Y : q.Z, q.Able, q.Ammo, q.Nerve);
-        foreach (var h in _houses) if (n < into.Length) { var l = h.Target >= 0 ? _g.Lookout[h.Target] : new Vector3(h.X, 0, h.Z); into[n++] = new GroupView(Side.Bugs, h.I, h.Plan.ToString(), h.X, h.Z, l.X, l.Z, h.Able, h.Accord, h.Front); } return n;
+        var n = 0; foreach (var q in _squads) if (n < into.Length && !(q.Spare && q.Used == 0)) into[n++] = new GroupView(Side.Humans, q.I, q.Order.ToString(), q.X, q.Z, q.Anchor >= 0 ? _g.Node[q.Anchor].X : q.X, q.Anchor >= 0 ? _g.Node[q.Anchor].Y : q.Z, q.Able, q.Ammo, q.Nerve);
+        foreach (var h in _houses) if (n < into.Length && !(h.Spare && h.Used == 0)) { var l = h.Target >= 0 ? _g.Lookout[h.Target] : new Vector3(h.X, 0, h.Z); into[n++] = new GroupView(Side.Bugs, h.I, h.Plan.ToString(), h.X, h.Z, l.X, l.Z, h.Able, h.Accord, h.Front); } return n;
     }
 
     /// <summary>How many lookouts of the line see a place (0: dead ground).</summary>

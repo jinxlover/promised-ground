@@ -61,7 +61,10 @@ internal sealed class Squad
 {
     public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
     /// <summary>Under the player's orders. Away: further from every lookout than it can share its eyes, so it looks for itself (Own: which 4 m squares it sees).</summary>
-    public bool Player, Away, Quick; public float GoX, GoZ; public bool[]? Own; public int OwnAt = -1;
+    public bool Player, Away, Quick; public float GoX, GoZ;
+    /// <summary>Kept free for people put in later. Used: how many of its places are taken.</summary>
+    public bool Spare; public int Used;
+    public bool[]? Own; public int OwnAt = -1;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
@@ -78,6 +81,8 @@ internal sealed class Household
 {
     public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Turned, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
     public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready, MovedUp; public ulong Empty; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
+    /// <summary>Under the player's orders (a cheat). Spare: kept free for bugs put in later; Used: how many places are taken.</summary>
+    public bool Player, Spare; public int Used;
     /// <summary>When a squad that came to them last hit one of them.</summary>
     public int StungAt = -100000;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>

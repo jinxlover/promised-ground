@@ -16,7 +16,7 @@ public sealed partial class BattleSim : IChanging
 
     public void Change(BattleData to)
     {
-        var was = _d; if (ReferenceEquals(was, to)) return; if (to.Kinds.Length != was.Kinds.Length || to.Shells.Length != was.Shells.Length) throw new ArgumentException("Changed numbers must be for the same kinds and shells."); _d = to;
+        var was = _d; if (ReferenceEquals(was, to)) return; if (to.Kinds.Length != was.Kinds.Length || to.Shells.Length != was.Shells.Length) throw new ArgumentException("Changed numbers must be for the same kinds and shells."); if (Door is { } door && !door.Pass(_tick, to)) return; _d = to;
         for (var i = 0; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue;
