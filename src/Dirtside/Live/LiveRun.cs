@@ -36,6 +36,7 @@ public static class LiveRun
             "battle" => new Dirtside.Sim.Battle.BattleSim(new Dirtside.Sim.Battle.BattleSetup(o.Seed, o.Bugs, o.Men, Dirtside.Sim.Battle.BattleField.Country(earth, o.Seed, o.Men)) { Gathered = true }),
             "factory" => new Dirtside.Sim.Factory.FactorySim(o.Seed, earth.Height),
             "yard" => new Crowd.CrowdYard(earth.Height), // every kind of body on parade
+            "range" => new Effects.FxRange(o.Seed, earth.Height),
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
         // A game that keeps its own ground is drawn on that; for the others the picture digs along with what they say happened.

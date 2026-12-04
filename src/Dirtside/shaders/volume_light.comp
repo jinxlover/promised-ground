@@ -14,7 +14,7 @@ layout(set = 1, binding = 6, rgba16f) uniform writeonly image3D lightGrid;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x active volume count
+    vec4 params; // x volume slot
 } pc;
 
 // Unshaped density at a coarse mip for the fill: a mip averages the raw density, so the optical depth of the dense body
@@ -33,8 +33,10 @@ float lightDensity(int i, vec3 u, float lod)
     vec2 raw = volumeRaw(i, u, lod);
     if (raw.x < 0.003)
         return 0.0;
+    if (volumeCarved(i))
+        return volumeShapeDensity(i, raw.x, volumeEdgeFade(i, u, false), textureLod(detailNoise, volumeNoisePoint(i, u), 0.0).g, u.y) * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
     // The march's shaping with the detail noise at its mean, so only smoke that is drawn casts a shadow.
-    float d = volumeShapeDensity(i, raw.x, volumeEdgeFade(i, u, false), 0.5);
+    float d = volumeShapeDensity(i, raw.x, volumeEdgeFade(i, u, false), 0.5, u.y);
     return d * VOL_EXTINCTION * volumeExtinctionScale(i, volumeGlow(raw.y));
 }
 
@@ -63,10 +65,9 @@ float sunOpticalDepth(int slot, vec3 u, vec3 du, float ds, float phase, float lo
 void main()
 {
     ivec3 cell = ivec3(gl_GlobalInvocationID);
-    int slot = cell.z / LIGHT_Z;
-    if (slot >= int(pc.params.x) || cell.x >= LIGHT_X || cell.y >= LIGHT_Y)
-        return;
-    ivec3 local = ivec3(cell.x, cell.y, cell.z - slot * LIGHT_Z);
+    int slot = int(pc.params.x);
+    ivec3 local = cell;
+    cell.z += slot * LIGHT_Z;
     vec3 u = (vec3(local) + 0.5) / vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
     vec3 box = vols.v[slot].box.xyz;
 
