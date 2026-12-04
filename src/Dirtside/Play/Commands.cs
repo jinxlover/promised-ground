@@ -18,6 +18,12 @@ public sealed partial class Commands : IPlayPart
 
     public string Name => "commands";
     public int Order => 60;
+    /// <summary>For the page of keys in the menu.</summary>
+    public IReadOnlyList<(string Key, string What)> Keys =>
+    [
+        ("Left click, or drag a box", "take command of squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "attack there, or go for that bug"), ("M, then click", "go there without stopping to fight"), ("H", "hold here; guns stop firing"), ("B", "fall back to the next trench behind"), ("U", "give them back to the computer"),
+        ("G, then drag", "shells along that line. G again: more of them. Right click: never mind"), ("Shift+G, then drag", "a wall of smoke"), ("Ctrl+1 to 9, then 1 to 9", "remember a group and take it again; twice goes there"),
+    ];
     /// <summary>The numbers of the groups in hand.</summary>
     public IReadOnlyCollection<int> Chosen => _chosen;
 
@@ -32,7 +38,7 @@ public sealed partial class Commands : IPlayPart
     {
         _now += input.Dt; _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k);
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c);
-        var strip = _hand is Hand.Free or Hand.Move && Strip(c, input); Keys(c, input); if (strip) return;
+        var strip = _hand is Hand.Free or Hand.Move && Strip(c, input); Press(c, input); if (strip) return;
         switch (_hand)
         {
             case Hand.Aim or Hand.Draw or Hand.Sure: Artillery(c, input); break;
@@ -45,7 +51,7 @@ public sealed partial class Commands : IPlayPart
 
     private static void Take(PlayInput i) => i.LeftPressed = i.LeftReleased = i.RightPressed = i.RightReleased = false;
 
-    private void Keys(PlayContext c, PlayInput input)
+    private void Press(PlayContext c, PlayInput input)
     {
         if (input.Pressed.Contains("G"))
         {
