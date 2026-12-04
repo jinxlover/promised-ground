@@ -47,7 +47,7 @@ public sealed class BattleField
         var old = new Vector3[70]; for (var i = 0; i < old.Length; i++) { float x = d.Range(-190, -8), z = d.Range(-half * 0.75f, half * 0.75f); old[i] = new Vector3(x, z, d.Range(1.3f, 3.4f)); }
         var blocks = new List<Block>();
         foreach (var side in (ReadOnlySpan<float>)[-sector - 8, sector + 8])
-            for (var i = 0; i < 9; i++) if (i % 3 != 2) blocks.Add(new Block("coffin", 10 + i * 1.25f, side, 0, 0.6f, 0.5f, 2.3f));
+            for (var i = 0; i < 9; i++) if (i % 3 != 2) blocks.Add(new Block("coffin_closed", 10 + i * 1.25f, side, 0, 0.6f, 0.5f, 2.3f));
         return new BattleField { HalfSize = half, Surface = Surface, Trenches = lines, OldCraters = old, SectorHalf = sector, Blocks = blocks };
     }
 

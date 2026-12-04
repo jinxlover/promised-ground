@@ -9,8 +9,6 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
     public BattleData? Data { get; init; }
     /// <summary>True: the households lie gathered in the nearest dead ground and have scouted on days before, so the first attack comes within half a minute. False: they begin at home and know nothing.</summary>
     public bool Gathered { get; init; }
-    /// <summary>Asked for each body kind: whether the picture has a model of it. Kinds without one are shown as their stand-in until it exists.</summary>
-    public Func<string, bool>? HasModel { get; init; }
 }
 
 /// <summary>
@@ -38,7 +36,7 @@ public sealed partial class BattleSim : ISim, IDisposable
     {
         Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Earth(setup.Field);
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
-        _kinds = MakeKinds(setup.HasModel);
+        _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
         (_dumpX, _dumpZ) = DumpSpot(); _dump = _d.Squads.DumpLoads; _places = MakePlaces();
         _hashStart = new int[HashSide * HashSide + 1]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n];
@@ -50,7 +48,7 @@ public sealed partial class BattleSim : ISim, IDisposable
         Show();
     }
 
-    public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items { get; } = ["nothing", "ammunition", "body"];
+    public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items { get; } = ["nothing", "ammunition"];
     public IReadOnlyList<KindInfo> Kinds => _kinds; public ReadOnlySpan<BodyView> Bodies => _out.AsSpan(0, _outN); public ReadOnlySpan<PlaceView> Places => _places; public ReadOnlySpan<Happening> Happenings => CollectionsMarshal.AsSpan(_h);
     public float Ground(double x, double z) => _g.Drawn((float)x, (float)z);
     public int Threads => _crew.Workers;
@@ -95,7 +93,7 @@ public sealed partial class BattleSim : ISim, IDisposable
         for (var i = 0; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Gone) continue; ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
-            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier < 0 ? -1 : _b[b.Carrier].Id; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
+            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? 0.35f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Earth.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
@@ -134,14 +132,14 @@ public sealed partial class BattleSim : ISim, IDisposable
     public void Dispose() => _crew.Dispose();
 
     private static float Angle(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
-    private static float Turn(float a, float b, float most) => a + Math.Clamp(Angle(a, b), -most, most);
+    private static float Turn(float a, float b, float most) => a + Math.Clamp(Angle(a, b) * 0.35f, -most, most);
     private static void Do(ref Body b, Act a) { if (b.Act == a) return; b.Act = a; b.ActTime = 0; }
 }
 
 /// <summary>Running totals of a battle.</summary>
 public sealed class BattleTally
 {
-    public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, Saved, Bandaged, CarriedHome, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
+    public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, WentDown, DownKilled, Bled, Bandaged, CarriedHome, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
 }
 
 /// <summary>A squad or household at a glance. A and B: ammunition and nerve for people, accord and distance to its aim for bugs.</summary>

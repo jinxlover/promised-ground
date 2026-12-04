@@ -38,8 +38,10 @@ public sealed partial class BattleSim
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
         var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
         if (b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
-        if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } Shooting(i, ref b, w, q, fx); return; }
+        b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt; if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } Shooting(i, ref b, w, q, fx); return; }
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
+        // He stays at his sights a moment after a target is gone.
+        if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
         b.Burst = 0; b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); b.Yaw = Turn(b.Yaw, q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
     }
 

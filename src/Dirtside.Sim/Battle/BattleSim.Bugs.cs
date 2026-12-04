@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>
     private void Sense(int i, ref Body b, Household h, ref Task t)
     {
-        if (b.Role == Role.Porter) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat < 0 && t.Duty == Duty.Attack) b.Threat = Closest(b.X, b.Z, 4, Side.Humans, false);
+        if (b.Role == Role.Porter) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false);
         if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.SeenBy[_g.CellAt(b.X, b.Z)]; b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= 1UL << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
     }
 

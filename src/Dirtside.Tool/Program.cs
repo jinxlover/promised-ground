@@ -11,9 +11,10 @@ const string usage = """
     Dirtside.Tool battle --curves N [--seconds S]                                                                  losses over time for seeds 1..N
     Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
     Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
+    Dirtside.Tool battle --smooth [--seconds S]                                                                    how calmly bodies move
     All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--gathered] [--data <folder>]   --every also sets how often a line is printed
     """;
-var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--held" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--smooth" or "--held" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
 if (args.Length < 1 || args[0] != "battle") { Console.Error.WriteLine(usage); return 1; }
 double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seconds = Num("--seconds", 300); var every = Num("--every", 30); var ticksAll = (int)(seconds * ISimView.TicksPerSecond);
 BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Gathered = o.ContainsKey("--gathered"), Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
@@ -32,9 +33,16 @@ if (o.TryGetValue("--curves", out var n))
     Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 5 }, k =>
     {
         using var s = Make((ulong)k + 1, 2); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); }
-        var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; bandaged {t.Bandaged}, rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
+        var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
     });
     foreach (var l in lines) Console.WriteLine(l); return 0;
+}
+if (o.ContainsKey("--smooth"))
+{
+    // How calmly bodies move: turns and about-faces from one tick to the next, by what they are doing.
+    using var s = Make(seed, threads); var was = new Dictionary<int, BodyView>(); var seen = new Dictionary<(string, Act), (long N, long Turns, long Flips, long Acts)>();
+    for (var i = 0; i < ticksAll; i++) { s.Step(); foreach (ref readonly var b in s.Bodies) { if (b.Act != Act.Dead && was.TryGetValue(b.Id, out var p)) { var key = (s.Kinds[b.Kind].Name, b.Act); var v = seen.GetValueOrDefault(key); v.N++; if (Math.Abs(MathF.IEEERemainder(b.Yaw - p.Yaw, MathF.Tau)) > 0.28f) v.Turns++; if (System.Numerics.Vector2.Dot(b.Velocity, p.Velocity) < -0.02f) v.Flips++; if (b.Act != p.Act) v.Acts++; seen[key] = v; } was[b.Id] = b; } }
+    foreach (var (k, v) in seen.OrderBy(k => k.Key.Item1).ThenByDescending(k => k.Value.N)) if (v.N > 2000) Console.WriteLine($"{k.Item1,-15} {k.Item2,-10} {v.N / 20,8} s: sharp turns {v.Turns * 20.0 / v.N:F3}, about-faces {v.Flips * 20.0 / v.N:F3}, new acts {v.Acts * 20.0 / v.N:F3} a second"); return 0;
 }
 using var sim = Make(seed, threads); Console.WriteLine($"seed {seed}: {sim.Bodies.Length} bodies, {sim.Threads} threads");
 if (o.ContainsKey("--bench"))

@@ -17,7 +17,7 @@ namespace Dirtside.Live;
 public static class LiveRun
 {
     public const string Usage =
-        "usage: Dirtside --live standin --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
+        "usage: Dirtside --live standin|battle --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
         "  --drift   over the clip: metres east and south, zoom factor and degrees of turn";
@@ -31,6 +31,7 @@ public static class LiveRun
         ISim sim = o.Sim switch
         {
             "standin" => new StandIn(o.Seed, o.Bugs, o.Men, (x, z) => terrain.Height((float)x, (float)z)),
+            "battle" => Battle(o, terrain),
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
         var gpu = GpuContext.CreateHeadless();
@@ -45,9 +46,17 @@ public static class LiveRun
             try { Play(o, c, parts, terrain); }
             finally { for (var i = parts.Count - 1; i >= 0; i--) parts[i].Dispose(); }
         }
-        finally { gpu.Dispose(); }
+        finally { gpu.Dispose(); (sim as IDisposable)?.Dispose(); }
         if (gpu.ValidationErrorCount > 0) { Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s)."); return 1; }
         return 0;
+    }
+
+    /// <summary>The real rules on this picture's ground. The households begin gathered, so the first attack is under way by --from 30 or so.</summary>
+    private static ISim Battle(Options o, Terrain terrain)
+    {
+        var d = new Dice(o.Seed ^ 0xC4A7); var old = new List<Vector3>(); while (old.Count < 45) { float x = d.Range(-170, 0), z = d.Range(-140, 140); if (terrain.DistanceToTrench(x, z) > 7) old.Add(new Vector3(x, z, d.Range(1.2f, 3f))); }
+        var field = new Dirtside.Sim.Battle.BattleField { Surface = terrain.GroundHeight, Drawn = terrain.Height, Trenches = terrain.Trenches, TrenchHalf = Terrain.TrenchFloorHalfWidth, TrenchDepth = Terrain.TrenchDepth, OldCraters = old, SectorHalf = Math.Clamp(o.Men * 0.4f, 25, 120) };
+        return new Dirtside.Sim.Battle.BattleSim(new Dirtside.Sim.Battle.BattleSetup(o.Seed, o.Bugs, o.Men, field) { Gathered = true });
     }
 
     private static List<ILivePart> Make(LiveContext c, string[]? only)
