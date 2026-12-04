@@ -36,7 +36,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < 26; i++) { var n = NodeNear(0, FrontX(-half + i * half * 2 / 25), -half + i * half * 2 / 25); Add(_g.Node[n].X, _g.Node[n].Y, 0.5f); }
         _frontLookouts = l.Count; foreach (var s in _squads) if (s.Order is Order.Outpost) Add(s.PostX[0], s.PostZ[0], 1.2f);
         for (var i = 0; i < 16; i++) { var z = -half + i * half * 2 / 15; if (HasSecondLine) { var n = NodeNear(1, 60, z); Add(_g.Node[n].X, _g.Node[n].Y, 0.5f); } else Add(FrontX(z) + 42, z, 1.2f); }
-        foreach (var t in _tubes) if (!t.Mortar) Add(t.X, t.Z, 1.4f);
+        foreach (var t in _tubes) Add(t.X, t.Z, 1.4f);
         return l.ToArray();
     }
     private int _frontLookouts;

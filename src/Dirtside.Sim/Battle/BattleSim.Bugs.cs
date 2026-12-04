@@ -141,7 +141,7 @@ public sealed partial class BattleSim
     {
         if (b.InTrench && b.Climb <= 0) Leave(ref b); if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } if (t.Duty == Duty.Carry && b.Carries < 0)
         {
-            ref var v = ref _s[t.Other]; float ox = v.X - b.X, oz = v.Z - b.Z, o = MathF.Sqrt(ox * ox + oz * oz); if (o < k.Radius + 0.9f) { fx.Add(FxKind.Pick, i, t.Other); Do(ref b, Act.Lift); Move(i, ref b, 0, 0, false); if (_tick - b.LastDeed > 100) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CarryDead, Why.OwnDead, v.X, v.Z, t.Other); } return; }
+            ref var v = ref _s[t.Other]; float ox = v.X - b.X, oz = v.Z - b.Z, o = MathF.Sqrt(ox * ox + oz * oz); if (o < k.Radius + 0.9f) { fx.Add(FxKind.Pick, i, t.Other); Do(ref b, Act.Lift); Move(i, ref b, 0, 0, false); if (_tick - b.LastDeed > 100) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CarryDead, v.Side == Side.Bugs ? Why.OwnDead : Why.TheirDead, v.X, v.Z, t.Other); } return; }
             float ux = ox / o, uz = oz / o, s = k.Run * pace * 0.75f; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); Do(ref b, Act.Run); return;
         }
         float dx = h.HomeX - b.X, dz = h.HomeZ - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 9) { if (b.Carries >= 0) { fx.Add(FxKind.Home, i); fx.Decide(i, false, Choice.BringHome, Why.OwnDead, b.X, b.Z); } Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }

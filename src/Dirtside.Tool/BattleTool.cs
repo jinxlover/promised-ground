@@ -39,7 +39,7 @@ internal static class BattleTool
             Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 5 }, k =>
             {
                 using var s = Make((ulong)k + 1, 2); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); }
-                var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
+                var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome} (ours {t.PeopleCarried}); went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
             });
             foreach (var l in lines) Console.WriteLine(l); return 0;
         }

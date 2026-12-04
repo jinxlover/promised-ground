@@ -51,7 +51,8 @@ public static class LiveRun
         return 0;
     }
 
-    /// <summary>The real rules on this picture's ground. The households begin gathered, so the first attack is under way by --from 30 or so.</summary>
+    /// <summary>The real rules on this picture's ground. The households begin gathered; on ground this level they still need
+    /// about a minute and a half to come up, and the thick of it is --from 130 to 240.</summary>
     private static ISim Battle(Options o, Terrain terrain)
     {
         var d = new Dice(o.Seed ^ 0xC4A7); var old = new List<Vector3>(); while (old.Count < 45) { float x = d.Range(-170, 0), z = d.Range(-140, 140); if (terrain.DistanceToTrench(x, z) > 7) old.Add(new Vector3(x, z, d.Range(1.2f, 3f))); }

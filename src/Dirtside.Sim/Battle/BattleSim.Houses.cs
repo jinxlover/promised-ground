@@ -13,7 +13,8 @@ public sealed partial class BattleSim
     {
         if ((_tick + h.I) % Every != 0) return; var t = _d.Bugs; Muster(h); if (h.Able == 0) { h.Plan = Plan.Leave; h.Ready = false; return; }
         Learn(h); var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
-        if (h.Plan is not (Plan.Leave or Plan.Rest) && h.Fighters < h.Start * t.Spent) { Set(h, Plan.Leave, fx, Choice.Leave, Why.CostTooMuch); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ)); }
+        // Too few to go on: home. But not while they hold part of the line and it costs them little.
+        if (h.Plan is not (Plan.Leave or Plan.Rest) && h.Fighters < h.Start * t.Spent && (h.Plan != Plan.Attack || h.Reached == 0 || _tick - h.Reached > 200 || h.Fighters < h.Start * t.Spent * 0.4f)) { Set(h, Plan.Leave, fx, Choice.Leave, Why.CostTooMuch); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ)); }
         switch (h.Plan)
         {
             case Plan.Rest: if (since > h.Patience) { h.Target = NearLookout(h.X, h.Z, 0); Set(h, Plan.Scout, fx, Choice.Scout, Why.KnowTooLittle); SendScouts(h, fx); } break;
@@ -63,7 +64,7 @@ public sealed partial class BattleSim
         for (var i = h.First + off; i < h.First + h.Count; i += step) { ref var b = ref _b[i]; if (!b.Able || _task[i].Duty == Duty.Scout) continue; var m = _g.SeenBy[_g.CellAt(b.X, b.Z)]; guns |= m & _firedLast; saw |= b.Saw; }
         // A scout's news counts only when it reaches a Beadle.
         for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.State != 2) continue; saw |= b.Saw; guns |= b.SawGun; }
-        for (var k = 0; k < _g.Lookout.Length; k++) { var bit = 1UL << k; if ((guns & bit) != 0) h.Gun[k] = MathF.Min(1, h.Gun[k] + 0.25f); else if ((saw & bit) != 0) h.Gun[k] = MathF.Max(h.Gun[k], 0.45f); }
+        h.Empty &= ~(saw | guns); for (var k = 0; k < _g.Lookout.Length; k++) { var bit = 1UL << k; if ((guns & bit) != 0) h.Gun[k] = MathF.Min(1, h.Gun[k] + 0.25f); else if ((saw & bit) != 0) h.Gun[k] = MathF.Max(h.Gun[k], 0.45f); }
     }
 
     private int NearLookout(float x, float z, int from) { var best = 0; var bd = 1e9f; for (var k = from; k < _frontLookouts; k++) { float dx = _g.Lookout[k].X - x, dz = _g.Lookout[k].Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } } return best; }
@@ -143,11 +144,15 @@ public sealed partial class BattleSim
         var t = _d.Bugs; var lost = 1 - h.Fighters / (float)Math.Max(1, h.AbleThen); if (h.Inside >= 5 || h.Front < 5) { h.Breach = h.Target; h.Reached = _tick; } else if (_tick - h.Reached > 160) h.Breach = -1; var holding = h.Reached > 0 && _tick - h.Reached < 100; var nerve = h.Nerve + (holding ? 0.34f : h.Front < 24 ? 0.12f : 0) + (h.Beadles == 0 ? -0.12f : 0) + 0.05f * Math.Min(3, Others(h).Item1);
         if (lost > nerve || since > 100 && !holding && h.Front > 30) { h.Cost[h.Target] += holding ? 0.5f : 1.2f; h.Accord = t.AccordLost; Retreat(h, 0); Set(h, Plan.Back, fx, Choice.PullBack, lost > nerve ? Why.CostTooMuch : Why.Waited); return; }
         // Neighbours who broke in call others to the place; those still on their way turn to it.
-        if (h.Breach < 0 && h.Front > 40) foreach (var o in _houses) if (o != h && o.Say.Breach >= 0 && o.Say.Breach != h.Target && Hears(h, o) && Bound(o.Say.Breach) < t.Partners) { var l = _g.Lookout[o.Say.Breach]; if ((l.X - h.X) * (l.X - h.X) + (l.Z - h.Z) * (l.Z - h.Z) < t.BreachCall * t.BreachCall) { h.Target = o.Say.Breach; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.Breach, l.X, l.Z, h.Target); break; } }
+        if (h.Breach < 0 && h.Front > 40) foreach (var o in _houses) if (o != h && o.Say.Breach >= 0 && o.Say.Breach != h.Target && (h.Empty & 1UL << o.Say.Breach) == 0 && Hears(h, o) && Bound(o.Say.Breach) < t.Partners) { var l = _g.Lookout[o.Say.Breach]; if ((l.X - h.X) * (l.X - h.X) + (l.Z - h.Z) * (l.Z - h.Z) < t.BreachCall * t.BreachCall) { h.Target = o.Say.Breach; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.Breach, l.X, l.Z, h.Target); break; } }
         if (!holding || h.Front > 12 || _tick - h.Turned < 120) return; { var l = _g.Lookout[h.Target]; if (Closest(l.X, l.Z, 16, Side.Humans, true) >= 0) return; }
-        // Nobody left here: on to the next place where they know of somebody.
-        var best = -1; var bs = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++) { if (k == h.Target || h.Gun[k] < 0.2f && k < _frontLookouts && h.Cost[k] == 0 && Math.Abs(k - h.Target) > 3) continue; var l = _g.Lookout[k]; float dx = l.X - h.X, dz = l.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz) - h.Gun[k] * 35 + h.Cost[k] * 40 + Bound(k) * 14; if (d < bs) { bs = d; best = k; } }
-        if (best >= 0) { h.Turned = _tick; h.Cost[h.Target] += 0.02f; h.Gun[h.Target] = 0; h.Target = best; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.NobodyHere, _g.Lookout[best].X, _g.Lookout[best].Z, best); }
+        // Nobody left here: on to the next place where they know of somebody, then to what lies behind the line, until there is nobody left to look for.
+        h.Empty |= 1UL << h.Target; h.Gun[h.Target] = 0; h.Turned = _tick; var best = -1; var bs = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++)
+        {
+            if (k == h.Target || (h.Empty & 1UL << k) != 0 || h.Gun[k] < 0.2f && k < _frontLookouts && Math.Abs(k - h.Target) > 3) continue; var l = _g.Lookout[k]; float dx = l.X - h.X, dz = l.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz) - h.Gun[k] * 35 + h.Cost[k] * 20 + Bound(k) * 14; if (d < bs) { bs = d; best = k; }
+        }
+        if (best >= 0) { h.Since = _tick; h.Target = best; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.NobodyHere, _g.Lookout[best].X, _g.Lookout[best].Z, best); return; }
+        Set(h, Plan.Leave, fx, Choice.Leave, Why.BattleOver); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ));
     }
 
     private void Retreat(Household h, float further)
@@ -202,6 +207,8 @@ public sealed partial class BattleSim
     {
         var home = (_tick - h.Since) * Dt; if (b.Carries >= 0) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; k.Other = -1; return; } if (k.Duty == Duty.Carry && k.Other >= 0) { ref var v = ref _b[k.Other]; if (v.Act == Act.Dead && !v.Gone && v.Carrier < 0 && QuietAt(v.X, v.Z)) return; }
         k.Other = -1; var best = -1; var bd = 1e9f; if (h.Plan is not (Plan.Attack or Plan.Probe)) for (var v = h.First; v < h.First + h.Count; v++) { ref var w = ref _b[v]; if (w.Act != Act.Dead || w.Gone || w.Carrier >= 0 || w.Kind is BierKind) continue; if (v % 7 != b.Slot % 7 && b.Role == Role.Porter && h.Count - h.Able > 20) continue; var d = (w.X - b.X) * (w.X - b.X) + (w.Z - b.Z) * (w.Z - b.Z); if (d >= bd || !QuietAt(w.X, w.Z)) continue; var taken = false; for (var o = h.First; o < h.First + h.Count; o++) if (o != i && _task[o].Duty == Duty.Carry && _task[o].Other == v && _b[o].Able) { taken = true; break; } if (taken) continue; bd = d; best = v; }
+        // Their custom: every body, anyone's. When their own are home they come for ours.
+        if (best < 0 && h.Plan == Plan.Leave) for (var v = b.Slot % 3; v < FirstBug; v += 3) { ref var w = ref _b[v]; if (v / 3 % _houses.Length != h.I || w.Act != Act.Dead || w.Gone || w.Carrier >= 0 || !QuietAt(w.X, w.Z)) continue; var d = (w.X - b.X) * (w.X - b.X) + (w.Z - b.Z) * (w.Z - b.Z); if (d >= bd) continue; var taken = false; for (var o = h.First; o < h.First + h.Count; o++) if (o != i && _task[o].Duty == Duty.Carry && _task[o].Other == v && _b[o].Able) { taken = true; break; } if (taken) continue; bd = d; best = v; }
         if (best >= 0) { k.Duty = Duty.Carry; k.Other = best; k.X = _b[best].X; k.Z = _b[best].Z; return; }
         if (h.Plan == Plan.Leave && home > 20) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; return; } k.Duty = Duty.Rest; var a = b.Slot * 2.4f; k.X = h.GoX - 12 + 5 * MathF.Cos(a); k.Z = h.GoZ + 7 * MathF.Sin(a);
     }
