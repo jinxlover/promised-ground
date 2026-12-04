@@ -7,13 +7,13 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>Plays the window by script: hidden, without a speaker, without touching the real mouse. Each step does something or checks something, then waits some frames.</summary>
-public sealed partial class PlaySmoke(string folder)
+public sealed partial class PlaySmoke(string folder, double minutes = 0)
 {
     /// <summary>What the window is said to measure, when the script pretends it was minimised.</summary>
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
     /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
     public string? Only { get; init; }
 
@@ -78,6 +78,8 @@ public sealed partial class PlaySmoke(string folder)
             Check(false, "no soldier in the picture");
         });
 
+        Commanding();
+
         // Pause and speed, by key and by button.
         Press("Space"); Do(20, () => t = C.Time); Do(1, () => Check(C.Speed == 0 && C.Time == t, "Space didn't pause")); Press("Space"); Press("Equal"); Do(60, () => t = C.Time); Do(1, () => Check(C.Speed == 2 && C.Time - t is > 1 and < 2.1, $"at speed 2 a second of frames gave {C.Time - t:F2} s of battle"));
         Press("Minus"); Press("Minus"); Press("Minus"); Do(1, () => Check(C.Speed == 0.25f, $"three steps slower than 2x is {C.Speed}")); Click("4x"); Do(300, () => Check(C.Speed == 4, "the button 4x did nothing")); Click("1x"); Press("Home"); Picture("playing.png", 90);
@@ -92,13 +94,13 @@ public sealed partial class PlaySmoke(string folder)
 
         // Esc waits. Other graphics in the middle of a battle.
         Press("Escape"); Do(20, () => { Check(_app.Menu.Open, "Esc didn't open the menu"); t = C.Time; }); Do(1, () => Check(C.Time == t, "the battle went on under the menu")); Click("Graphics"); Click("Low"); Click("Use these"); Do(30, () => { });
-        Do(1, () => Check(_app.Settings.Quality == "low" && _app.Battles == 2 && C.Live.Quality.Name == "low", "the graphics weren't changed")); Press("Escape"); Press("Escape"); Do(30, () => Check(!_app.Menu.Open, "Esc didn't close the menu"));
+        Do(1, () => Check(_app.Settings.Quality == "low" && _app.Battles == 3 && C.Live.Quality.Name == "low", "the graphics weren't changed")); Press("Escape"); Press("Escape"); Do(30, () => Check(!_app.Menu.Open, "Esc didn't close the menu"));
 
         // Another shape of window, then none at all, then back.
         Do(20, () => _window.Size = new int2(1280, 800)); Do(1, () => Check(_app.Window.Width == 1280 && _app.Window.Height == 800, "the window's size wasn't followed")); Picture("small.png"); Do(20, () => Size = new int2(0, 0)); Do(20, () => Size = null); Do(20, () => _window.Size = new int2(1600, 900)); Do(1, () => Check(_app.Window.Width == 1600 && _skipped >= 15, "minimising and coming back went wrong"));
 
         // A small battle to its end, and again.
-        Do(2, () => C.Begin(new PlaySetup(3, 60, 120))); Do(5, () => { Check(_app.Battles == 3, "a part couldn't begin a battle"); C.Speed = 4; }); Until(4000, () => _app.Ui.Find("Keep watching") is not null, "the end wasn't told"); Picture("end.png", 5); Click("Again"); Do(5, () => { }); Do(1, () => Check(_app.Battles == 4 && C.Setup.Bugs == 60, "Again didn't begin the same battle"));
+        Do(2, () => C.Begin(new PlaySetup(3, 60, 120))); Do(5, () => { Check(_app.Battles == 4, "a part couldn't begin a battle"); C.Speed = 4; }); Until(4000, () => _app.Ui.Find("Keep watching") is not null, "the end wasn't told"); Picture("end.png", 5); Click("Again"); Do(5, () => { }); Do(1, () => Check(_app.Battles == 5 && C.Setup.Bugs == 60, "Again didn't begin the same battle"));
         Do(10, () => _window.Maximize()); Do(1, () => Check(_app.Window.Width == _window.FramebufferSize.X && !_window.Visible, "the largest window went wrong"));
         Developer(); Press("Escape"); Click("Quit"); Do(5, () => { });
     }
@@ -106,7 +108,7 @@ public sealed partial class PlaySmoke(string folder)
     /// <summary>Before each frame of a battle. False when the script is over.</summary>
     public bool Before()
     {
-        if (++_frames > 16000) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
+        Note(); if (++_frames > 22000 && !Long) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (Long && _steps.Count == 0) PlayOn(); if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
     }
     public void Skipped() => _skipped++;
     public void After()
