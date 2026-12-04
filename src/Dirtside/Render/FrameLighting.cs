@@ -21,6 +21,9 @@ public struct PointLightArray { private Vector4 _e; }
 [InlineArray(FrameLighting.MaxVolumes)]
 public struct VolumeMatrixArray { private Matrix4x4 _e; }
 
+[InlineArray(FrameLighting.SunTiles * FrameLighting.SunTiles)]
+public struct SunTileArray { private uint _e; }
+
 /// <summary>
 /// Per-frame constants, std140, mirrored by <c>FrameUniforms</c> in shaders/lighting.glsl (set 0, binding 0).
 /// Matrices are System.Numerics row-vector matrices uploaded as-is (GLSL computes <c>m * vec4(p, 1)</c>).
@@ -60,6 +63,8 @@ public struct FrameConstants
     public Vector4 VolumeInfo;
     /// <summary>Per volume slot: world to unit box coordinates (see VolumeInstance.WorldToUnit).</summary>
     public VolumeMatrixArray VolumeToUnit;
+    /// <summary>Per square of the world as the sun sees it: a bit per volume that may shade it (lighting.glsl sunTiles).</summary>
+    public SunTileArray SunTiles;
 }
 
 /// <summary>
@@ -70,6 +75,9 @@ public sealed unsafe class FrameLighting : IDisposable
 {
     public const int MaxPointLights = 16;
     public const int MaxVolumes = 32;
+    /// <summary>Squares a side of the repeating sun grid, and their size in metres (lighting.glsl SUN_TILE).</summary>
+    public const int SunTiles = 32;
+    public const float SunTileMetres = 7f;
     /// <summary>Cells of one volume's light grid (x, y, z); slot i fills atlas Z slices i*LightZ .. i*LightZ+LightZ-1.</summary>
     public const int LightX = 48, LightY = 64, LightZ = 48;
 

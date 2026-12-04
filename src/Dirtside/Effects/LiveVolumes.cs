@@ -15,8 +15,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
 {
     /// <summary>The big bursts made for the live battle (tools/blender/live_volumes.py): fourteen seconds, unevenly spaced frames.</summary>
     private static readonly string[] Bursts = ["burst_1", "burst_2", "burst_3"];
-    private const string Ground = "blast_ground", Flat = "blast_directional", Column = "blast_column", Air = "airburst", Flame = "vehicle_fire",
-        Black = "black_smoke_column", White = "smoke_grenade";
+    private const string Ground = "blast_ground", Flat = "blast_directional", Column = "blast_column", Air = "airburst", White = "smoke_grenade", Blaze = "blaze";
     private static readonly string[] Small = ["dyn_autocannon#10", "dyn_grenade#10", "dyn_mortar#10", "dyn_mortar#4"];
     private static readonly float[] SmallKg = [0.05f, 0.24f, 1f, 1f];
 
@@ -48,7 +47,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
     private readonly VolumePass _pass;
     private readonly string[] _names;
     private readonly int[] _bursts, _small;
-    private readonly int _ground, _flat, _column, _air, _flame, _black, _white;
+    private readonly int _ground, _flat, _column, _air, _white, _blaze;
     private int _frame;
     private Vector3 _eye;
     private float _pixels = 3400f; // pixels per (metre / distance)
@@ -63,10 +62,10 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public static List<(string Name, string Path, VolumeSequence Sequence)> Load()
     {
         var folder = Path.Combine(AssetFolder.Find(), "volumes"); var list = new List<(string, string, VolumeSequence)>();
-        foreach (var n in new[] { Ground, Flat, Column, Air, Flame, Black, White }.Concat(Bursts))
+        foreach (var n in new[] { Ground, Flat, Column, Air, White, Blaze }.Concat(Bursts))
         {
             var path = Path.Combine(folder, n + ".wlvol");
-            if (Bursts.Contains(n) && !File.Exists(path)) { Console.WriteLine($"effects: {path} is missing, the older blast stands in (make it with tools/blender/live_volumes.py)"); continue; }
+            if (Bursts.Contains(n) && !File.Exists(path)) { Console.WriteLine($"effects: {path} is missing, an older one stands in (make it with tools/blender/live_volumes.py)"); continue; }
             list.Add((n, path, VolumeAsset.Read(path)));
         }
         foreach (var n in Small) list.Add((n, DynamicFx.CachePath(n), DynamicFx.Load(n).Sequence));
@@ -77,7 +76,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
     {
         _pass = pass; _names = [.. pass.Assets.Select(a => a.Name)];
         int Find(string n) => Array.IndexOf(_names, n);
-        _ground = Find(Ground); _flat = Find(Flat); _column = Find(Column); _air = Find(Air); _flame = Find(Flame); _black = Find(Black); _white = Find(White);
+        _ground = Find(Ground); _flat = Find(Flat); _column = Find(Column); _air = Find(Air); _white = Find(White); _blaze = Find(Blaze);
         _bursts = [.. Bursts.Select(Find).Where(i => i >= 0)]; if (_bursts.Length == 0) _bursts = [_ground];
         _small = [.. Small.Select(Find)];
     }
@@ -107,7 +106,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         if (kg < 2.6f)
         {
             var i = kg < 0.12f ? 0 : kg < 0.6f ? 1 : d.Chance(0.5f) ? 2 : 3;
-            s.Asset = (byte)_small[i]; s.Play = Play.Once; s.Scale = MathF.Cbrt(kg / SmallKg[i]) * d.Range(0.88f, 1.2f); s.Rate = d.Range(0.85f, 1.15f) / MathF.Sqrt(s.Scale); s.Kind = 0; s.Drift = 0.5f;
+            s.Asset = (byte)_small[i]; s.Play = Play.Once; s.Scale = MathF.Cbrt(kg / SmallKg[i]) * d.Range(0.88f, 1.2f); s.Rate = d.Range(0.85f, 1.15f) / MathF.Sqrt(s.Scale); s.Kind = 0.25f; s.Drift = 0.5f;
         }
         else
         {
@@ -116,7 +115,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             else if (flat && pick < 0.6f) { s.Asset = (byte)_flat; s.Play = Play.Once; s.Kind = 0; s.Yaw = MathF.Atan2(-from.Z, from.X) + d.Range(-0.3f, 0.3f); }
             else if (pick > 0.93f) { s.Asset = (byte)_column; s.Play = Play.Once; s.Kind = 0; }
             else { s.Asset = (byte)_bursts[d.Below(_bursts.Length)]; s.Play = _bursts[0] == _ground ? Play.Once : Play.Burst; s.Kind = 0.25f; }
-            s.Scale = BlastLook.ReferenceScale * k * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f);
+            s.Scale = BlastLook.ReferenceScale * MathF.Pow(k, 0.88f) * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f);
         }
         s.Lean = d.Range(0.6f, 1.3f); s.At.Y -= 0.12f * s.Scale;
         var length = _pass.Assets[s.Asset].Life; s.Life = (s.Play == Play.Burst ? BurstSeconds : Tail(length)) / s.Rate;
@@ -136,27 +135,25 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public bool Fire(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d)
     {
         var scale = Math.Clamp(size / 2.6f, 0.35f, 3f);
-        var ok = Lasting(_flame, at - new Vector3(0, 0.1f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(1), 0.25f, 0.5f, 0.25f, ref d);
-        return ok && Lasting(_black, at + new Vector3(0, 1.6f * scale, 0), scale * 0.62f, d.Range(0.85f, 1.1f), seconds + 3, start + 0.6, owner, new Vector3(0.55f), 0.25f, 0, 0.3f, ref d);
+        return Lasting(_blaze, at - new Vector3(0, 0.15f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(0.75f), 1, 0.28f, 0.25f, 0.17f, ref d);
     }
 
     /// <summary>Smoke that lasts: white screen smoke, or black from something that smoulders.</summary>
     public bool Smoke(Vector3 at, float size, float seconds, bool black, double start, int owner, ref Sim.Dice d) =>
-        Lasting(black ? _black : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
-            black ? new Vector3(0.7f) : new Vector3(0.95f, 0.93f, 0.9f), black ? 0.25f : 1f, 0, 0.25f, ref d);
+        Lasting(black ? _blaze : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
+            black ? new Vector3(0.9f) : new Vector3(0.8f, 0.79f, 0.77f), black ? 0 : 1, black ? 0.28f : 1f, 0, black ? 0.17f : 0.25f, ref d);
 
-    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float kind, float light, float lean, ref Sim.Dice d)
+    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d)
     {
         for (var i = 0; i < _slots.Length; i++)
         {
             ref var o = ref _slots[i];
             if (o.Used && o.Play == Play.Loop && o.Asset == asset && (owner >= 0 ? o.Owner == owner : Vector3.DistanceSquared(o.At, at) < 4)) { o.Life = (float)(start - o.Start) + seconds; return true; }
         }
-        // The columns were drawn leaning along +X.
         var s = new Slot
         {
-            Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f),
-            Seed = d.Range(1, 4000), Kind = kind, Glow = 1, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner,
+            Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
+            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner,
         };
         return Take(s, false);
     }
@@ -210,7 +207,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var asset = pass.Assets[s.Asset]; float at, fade, look; int a, b; float blend; var share = t / s.Life;
             if (s.Play == Play.Burst)
             {
-                var own = t * s.Rate; at = FrameAt(own); look = own < 1.2f ? own * 0.65f : 0.78f + (own - 1.2f) * 0.2f; fade = 1 - Smooth(0.5f, 1f, share);
+                var own = t * s.Rate; at = FrameAt(own); look = own < 1.2f ? own * 0.65f : 0.78f + (own - 1.2f) * 0.22f; fade = 1 - Smooth(0.4f, 1f, share);
                 a = Math.Min((int)at, asset.FrameCount - 1); b = Math.Min(a + 1, asset.FrameCount - 1);
             }
             else if (s.Play == Play.Once)
@@ -231,7 +228,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
                 * Matrix4x4.CreateScale((s.Mirror ? -1f : 1f) / size.X, 1f / size.Y, 1f / size.Z) * Matrix4x4.CreateTranslation(0.5f, 0f, 0.5f);
             var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s); covered += radius * radius;
             // Old thin smoke is smooth: longer steps. Small on the screen: longer steps too.
-            var step = (1f + 0.9f * Smooth(0.15f, 0.6f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f);
+            var step = (s.Play == Play.Loop ? 1.5f : 1f + 1.9f * Smooth(0.1f, 0.5f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f);
             table[i] = new VolumePass.VolumeGpu
             {
                 WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(pass.SlotOf(_names[s.Asset]), asset.FrameCount, asset.DimZ, asset.DensityMax),
@@ -259,7 +256,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             constants.PointLights[slot * 2] = new Vector4(g.At, g.Radius); constants.PointLights[slot * 2 + 1] = new Vector4(g.Colour, 0); constants.Jitter.W = slot + 1;
         }
         // Half resolution once smoke fills a good part of the picture; back when it clears (two thresholds, so it doesn't flap).
-        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); if (part > (_half ? 0.10f : 0.16f) != _half) _half = !_half;
+        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); if (part > (_half ? 0.40f : 0.55f) != _half) _half = !_half;
         pass.Divisor = Force ?? (_half ? 2 : 1);
     }
 

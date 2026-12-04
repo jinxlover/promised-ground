@@ -1,9 +1,9 @@
 """Big explosions for the live battle: a fireball that boils up inside black smoke, rolls over into a cap and hangs
 for fourteen seconds. Three different ones from three seeds. Runs inside Blender (its numpy), no graphics card:
 
-    E:\\Blender\\4.2\\blender.exe -b --factory-startup --python-exit-code 1 --python tools/blender/live_volumes.py -- <1|2|3> [--out PATH]
+    E:\\Blender\\4.2\\blender.exe -b --factory-startup --python-exit-code 1 --python tools/blender/live_volumes.py -- <1|2|3|blaze> [--out PATH]
 
-Writes assets/volumes/burst_<n>.wlvol (about 250 MB, not in git, 5 to 15 minutes each; run all three at once).
+Writes assets/volumes/burst_<n>.wlvol (255 MB each) and blaze.wlvol (84 MB), not in git: two to three minutes each, all four at once.
 Built from the same lumps as procedural_volume.py. New here:
 - frames are not evenly spaced: 40 a second in the flash, one every 0.4 s at the end (frame_time; LiveVolumes.FrameAt in
   the game is its inverse), so fourteen seconds cost no more than four did;
@@ -147,9 +147,67 @@ KINDS = {"1": dict(seed=101, height=8.6, ring=2.6, lean=0.6, cap_lumps=48),
          "3": dict(seed=303, height=11.0, ring=2.1, lean=4.4, cap_lumps=44)}
 
 
+# ------------------------------------------------------------------------------------------------ a fire that lasts
+BLAZE_DIMS, BLAZE_VOXEL, BLAZE_FRAMES, BLAZE_FPS = (64, 160, 64), 0.2, 64, 10
+
+
+def build_blaze(seed, period):
+    """Flames 2.6 m across with their own black smoke, 30 m of it, as one seamless loop (the two older files for fire and for
+    smoke never joined). It climbs straight up: the game leans it in the wind. Every lump starts again when its time is up."""
+    rng = np.random.default_rng(seed)
+    parts = []
+    for i in range(92):
+        parts.append(dict(t0=period * (i + rng.uniform(0, 1)) / 92, life=period * 0.985, az=rng.uniform(0, 6.28), off=rng.uniform(0.0, 0.9), out=rng.uniform(0.0, 0.30),
+                          rise=rng.uniform(4.0, 4.9), r=rng.uniform(0.4, 0.62), grow=rng.uniform(0.30, 0.44), heat=0.45 * T_MAX if rng.random() < 0.5 else 0.0, smoke=True,
+                          wob=rng.uniform(0, 6.28), seed=tuple(rng.uniform(0, 64, 3)), rough=rng.uniform(0.5, 0.62),
+                          kids=[(rng.normal(size=3), rng.uniform(0.4, 0.65), tuple(rng.uniform(0, 64, 3))) for _ in range(int(rng.integers(2, 5)))]))
+    for i in range(110):
+        parts.append(dict(t0=period * rng.uniform(0, 1), life=rng.uniform(0.7, 1.5), az=rng.uniform(0, 6.28), off=1.25 * math.sqrt(rng.uniform(0, 1)), out=-0.7, rise=rng.uniform(2.6, 4.6),
+                          r=rng.uniform(0.32, 0.66), grow=-0.14, heat=T_MAX * rng.uniform(0.46, 0.62), smoke=False, wob=rng.uniform(0, 6.28), seed=tuple(rng.uniform(0, 64, 3)), rough=0.6, kids=[]))
+
+    def frame(g, t):
+        for p in parts:
+            u = (t - p["t0"]) % period
+            if u >= p["life"]:
+                continue
+            s = u / p["life"]
+            rad = max(p["off"] + p["out"] * u, 0.0)
+            sway = 0.28 * u ** 0.8 if p["smoke"] else 0.15 * u
+            c = np.array([math.cos(p["az"]) * rad + math.sin(u * 1.3 + p["wob"]) * sway, 0.25 + p["rise"] * u, math.sin(p["az"]) * rad + math.cos(u * 1.1 + p["wob"]) * sway])
+            r = p["r"] + p["grow"] * u
+            c[1] = max(c[1], r * 0.45)
+            if p["smoke"]:
+                dens = (0.25 + 0.95 * ease(0.2, 1.1, u)) * (1 - 0.75 * ease(0.55, 1.0, s))
+                temp, erode = p["heat"] * math.exp(-u / 0.6), 0.75 * ease(0.35, 1.0, s)
+            else:
+                dens, temp, erode = 0.85 * ease(0.0, 0.12, u) * (1 - ease(0.6, 1.0, s)), p["heat"] * (1 - 0.35 * s), 0.6 * s
+            g.splat(c, r, dens, temp, p["seed"], rough=p["rough"], erode=erode, sy=1.0 if p["smoke"] else 1.7)
+            for o, kr, sd in p["kids"]:
+                o = o / np.linalg.norm(o)
+                kc = c + o * r * 0.9
+                kc[1] = max(kc[1], r * kr * 0.4)
+                g.splat(kc, r * kr, dens, temp * 0.9, sd, rough=p["rough"], erode=erode)
+
+    return frame
+
+
 def main():
     args = script_args()
     n = args[0]
+    if n == "blaze":
+        out, root = os.path.join(PROJECT, "assets", "volumes", "blaze.wlvol"), os.path.join(WORK, "blaze")
+        os.makedirs(root, exist_ok=True)
+        export_wlvol.remove_stale(out, root)
+        g, dens, temp = Grid(BLAZE_DIMS, BLAZE_VOXEL, make_noise(64, 4, seed=71)), [], []
+        frame = build_blaze(404, BLAZE_FRAMES / BLAZE_FPS)
+        for f in range(BLAZE_FRAMES):
+            g.clear()
+            frame(g, f / BLAZE_FPS)
+            d, k = g.result()
+            dens.append(d)
+            temp.append(k)
+        export_wlvol.write_checked(out, root, dens, temp, float(BLAZE_FPS), BLAZE_VOXEL, T_MAX, density_max=1.25, extra=dict(source="live_volumes.py", kind=n))
+        return
     out = args[args.index("--out") + 1] if "--out" in args else os.path.join(PROJECT, "assets", "volumes", f"burst_{n}.wlvol")
     root = os.path.join(WORK, f"burst_{n}")
     os.makedirs(root, exist_ok=True)

@@ -350,12 +350,31 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         if (_active == 0)
             return;
         Array.Clear(_tiles);
+        var sun = new Vector3(constants.SunDirection.X, constants.SunDirection.Y, constants.SunDirection.Z);
+        var sunA = Vector3.Normalize(new Vector3(-sun.Z, 0f, sun.X) + new Vector3(1e-5f, 0f, 0f));
+        var sunB = Vector3.Cross(sun, sunA);
         for (var bits = _inUse; bits != 0; bits &= bits - 1)
         {
             var i = BitOperations.TrailingZeroCount(bits);
             ref var v = ref _staging[i];
             if (!Matrix4x4.Invert(v.WorldToUnit, out var toWorld))
                 continue;
+            // Which squares of the sun's grid it shades (2 m of margin: the shadow's edge is shifted about by noise).
+            Vector2 from = new(1e9f), to = new(-1e9f);
+            for (var c = 0; c < 8; c++)
+            {
+                var w = Vector3.Transform(new Vector3((c & 1) != 0 ? v.BoundsMax.X : v.BoundsMin.X, (c & 2) != 0 ? v.BoundsMax.Y : v.BoundsMin.Y,
+                    (c & 4) != 0 ? v.BoundsMax.Z : v.BoundsMin.Z), toWorld);
+                var s = new Vector2(Vector3.Dot(w, sunA), Vector3.Dot(w, sunB));
+                from = Vector2.Min(from, s);
+                to = Vector2.Max(to, s);
+            }
+            const int n = FrameLighting.SunTiles;
+            int a0 = (int)MathF.Floor((from.X - 2f) / FrameLighting.SunTileMetres), a1 = (int)MathF.Floor((to.X + 2f) / FrameLighting.SunTileMetres);
+            int b0 = (int)MathF.Floor((from.Y - 2f) / FrameLighting.SunTileMetres), b1 = (int)MathF.Floor((to.Y + 2f) / FrameLighting.SunTileMetres);
+            for (var y = b0; y <= Math.Min(b1, b0 + n - 1); y++)
+            for (var x = a0; x <= Math.Min(a1, a0 + n - 1); x++)
+                constants.SunTiles[(y & n - 1) * n + (x & n - 1)] |= 1u << i;
             var toClip = toWorld * frame.ViewProj;
             Vector2 lo = new(1e9f), hi = new(-1e9f);
             for (var c = 0; c < 8; c++)

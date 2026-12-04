@@ -19,6 +19,7 @@
 #define LIGHT_X 48
 #define LIGHT_Y 64
 #define LIGHT_Z 48
+#define SUN_TILE 7.0
 #define PI 3.14159265
 
 layout(set = 0, binding = 0) uniform FrameUniforms
@@ -40,6 +41,9 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
     vec4 volumeInfo;          // x 1 + highest volume slot in use, y floatBitsToUint = bit per slot in use
     mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
+    // Seen from the sun the world is cut into 32 x 32 squares of SUN_TILE metres, over and over; each lists the volumes that can
+    // shade anything in it (a bit each), so a lit point only asks those (VolumePass.FinishPrepare).
+    uvec4 sunTiles[256];
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
@@ -103,7 +107,13 @@ float volumeSunTransmittance(vec3 p)
     // cloud's outline (shown in task 8 fix round 3: unchanged with the edge mask off and with the asset's billow ring
     // removed). The lookup is shifted sideways (across the sun) by up to 1.1 m with fixed 2D noise on the ground, so
     // the shadow outline wanders in and out at the size of a smoke lump; deep inside the shadow nothing changes.
-    if (int(frame.volumeInfo.x) > 0)
+    if (int(frame.volumeInfo.x) == 0)
+        return 1.0;
+    vec3 sunA = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0)), sunB = cross(frame.sunDirection.xyz, sunA);
+    uvec2 tile = uvec2(ivec2(floor(vec2(dot(p, sunA), dot(p, sunB)) / SUN_TILE)) & 31);
+    uint tileAt = tile.y * 32u + tile.x, inUse = frame.sunTiles[tileAt >> 2][tileAt & 3u];
+    if (inUse == 0u)
+        return 1.0;
     {
         vec3 across = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0));
         // Two octaves on rotated grids (no square-cell pattern), lump-sized.
@@ -115,8 +125,6 @@ float volumeSunTransmittance(vec3 p)
         p += across * (n - 0.5) * 2.2;
     }
     float t = 1.0;
-    int n = int(frame.volumeInfo.x);
-    uint inUse = n > 0 ? floatBitsToUint(frame.volumeInfo.y) : 0u;
     while (inUse != 0u)
     {
         int i = findLSB(inUse);

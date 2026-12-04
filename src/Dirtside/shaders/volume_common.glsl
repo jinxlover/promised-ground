@@ -109,6 +109,8 @@ float volumeEdgeFade(int i, vec3 u, bool fine)
 
 // Kind 0.25 (live bursts, fires, black smoke).
 bool volumeCarved(int i) { return abs(vols.v[i].look.x - 0.25) < 0.05; }
+// Kind 0.28: fires and columns that go on.
+bool volumeLasting(int i) { return abs(vols.v[i].look.x - 0.28) < 0.01; }
 
 // Fade-out: edges eat in and the rest thins, reaching nothing at fade 0.
 float volumeFadeDensity(float d, float fade)
@@ -122,7 +124,7 @@ float volumeFadeDensity(float d, float fade)
 // mean, since its 0.35 m cells cannot hold the noise). Edge fade both scales the density and raises the erosion
 // threshold, so toward the edge lumps are eaten through the noise rather than thinned into a soft wall. Then a
 // softer falloff and the fade-out.
-float volumeShapeDensity(int i, float d, float edge, float detail)
+float volumeShapeDensity(int i, float d, float edge, float detail, float up)
 {
     float age = vols.v[i].params.y;
     if (volumeCarved(i))
@@ -130,7 +132,10 @@ float volumeShapeDensity(int i, float d, float edge, float detail)
         // Live bursts: billows are carved out of a softened density, so the lumps the voxels hold (half a metre at best) get
         // crisp cauliflower skins and creases at every size. With age the skin softens and the creases open into wisps.
         float old = smoothstep(0.7, 2.8, age);
-        float cut = mix(0.80, 1.0, old) * (1.0 - detail) + 0.75 * (1.0 - edge);
+        float cut = mix(1.25, 1.35, old) * (1.0 - detail) + 0.5 * (1.0 - edge);
+        d *= edge;
+        if (volumeLasting(i))
+            cut = cut * mix(0.15, 1.0, smoothstep(0.04, 0.25, up)) + 0.7 * smoothstep(0.3, 1.0, up); // whole flames at its foot, torn to wisps as it climbs
         return volumeFadeDensity(clamp((d - cut) / mix(0.14, 0.6, old), 0.0, 1.0), vols.v[i].frames.w);
     }
     bool blast = vols.v[i].look.x < 0.5;
@@ -159,7 +164,7 @@ vec3 volumeNoisePoint(int i, vec3 u)
     vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;
     float kind = V.look.x;
     // White smoke takes finer noise (wisps a metre or two across); live bursts coarser, for big lumps with small ones on them.
-    return (u * V.box.xyz / V.params.w - vec3(0.0, V.lo.w * (kind < 0.5 ? 0.9 : 0.5), 0.0)) / (volumeCarved(i) ? 8.5 : kind < 0.5 ? 6.0 : 3.6) + seedOff;
+    return (u * V.box.xyz / V.params.w - vec3(0.0, V.lo.w * (kind < 0.5 ? 0.9 : 0.5), 0.0)) / (volumeCarved(i) ? 0.29 * V.box.y / V.params.w : kind < 0.5 ? 6.0 : 3.6) + seedOff;
 }
 
 // Old smoke thins (so the late cloud is never a solid rock) ; fresh hot gas is thin too.
@@ -167,6 +172,9 @@ float volumeExtinctionScale(int i, float glow)
 {
     float age = vols.v[i].params.y;
     float kind = vols.v[i].look.x;
+    // Live bursts: solid while they boil, then ever thinner, so what hangs is a veil and not a wall.
+    if (volumeCarved(i))
+        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.06, smoothstep(0.85, 2.7, age))) * mix(1.0, 0.6, glow);
     // White smoke is thinner throughout so light passes into it and its edges read as translucent wisps.
     float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : 0.38 * mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
     return old * mix(1.0, 0.6, glow);

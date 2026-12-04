@@ -42,34 +42,34 @@ void main()
     }
     else if (shape == K_FLASH)
     {
-        float n = textureLod(billows, vec3(s * 0.22 - seed * 3.7, c / max(rH, 1.0) * 0.12 + seed, seed * 1.9), 0.0).g;
-        float rr = mix(rT, rH, sin(min(s * 1.7, 1.0) * 3.1416)) * (0.55 + 0.9 * n) * sqrt(max(1.0 - s * s, 0.0)) + 0.4;
+        // A tongue of burning gas: narrow at the muzzle, full a third of the way out, torn to a point.
+        float n = textureLod(billows, vec3(s * 0.3 - seed * 3.7, c / max(rH, 1.0) * 0.16 + seed, seed * 1.9), 0.0).g;
+        float along = clamp(a / max(len * 1.25, 1.0), 0.0, 1.0);
+        float rr = max(rH, rT) * (0.35 + 1.4 * sqrt(along)) * pow(1.0 - along, 1.15) * (0.45 + 1.0 * n) + 0.35;
         float q = length(vec2(c, max(-a, 0.0)));
-        cover = 1.0 - smoothstep(rr * 0.25, rr * 1.25, q);
-        rgb = mix(vec3(1.0, 0.8, 0.5), vec3(1.0, 0.3, 0.06), smoothstep(0.1, 0.9, s)) * vColour.rgb * vColour.a * (0.5 + n);
+        cover = exp(-2.2 * q * q / (rr * rr)) * step(0.0, 1.25 * len - a);
+        rgb = mix(vec3(1.0, 0.82, 0.5), vec3(1.0, 0.27, 0.05), clamp(0.35 + 0.75 * along + 0.6 * (q / rr - 0.4), 0.0, 1.0)) * vColour.rgb * vColour.a * (0.5 + n);
         adds = true;
     }
     else if (shape == K_DIRT)
     {
-        // A chain of these makes one jet: the noise runs on from link to link (place along the jet), the ends overlap softly.
-        float along = mix(vPar.w, vPar.z, s);
-        vec3 nc = vec3(along * 1.15 + seed * 7.1, c / r * 0.1 + seed * 3.3, seed * 5.7 + along * 0.2);
-        vec4 n = textureLod(billows, nc, 0.0);
-        vec4 f = textureLod(billows, nc * vec3(3.3, 4.1, 3.7) + 0.4, 0.0);
-        float body = n.g * 0.6 + f.b * 0.4;
-        float rr = r * (0.45 + 0.85 * n.b);
-        float e = abs(c) / rr;
-        float big = smoothstep(6.0, 40.0, r);
-        cover = 1.0 - smoothstep(mix(0.75, 0.35, big), 1.0 + 0.6 / max(rr, 0.6), e);
-        // Broken up toward the tip and as it thins: clods and gaps, not a stick.
-        float gaps = smoothstep(0.25, 1.0, along) * 0.5 + 0.42 * (1.0 - vRad.z) - 0.02;
-        cover *= smoothstep(gaps - 0.1, gaps + 0.16, body + 0.22 * (1.0 - e));
-        float endT = clamp(1.0 + a / max(rT * 0.8, 1.0), 0.0, 1.0), endH = clamp(1.0 - (a - len) / max(rH * 0.8, 1.0), 0.0, 1.0);
-        cover *= endT * endH;
+        // A chain of these makes one jet: not a stick but a swarm of clods and crumbs, packed solid along the middle and loose at the
+        // edges and the tip. Two sizes of round lump from the billow noise; the thinner the swarm, the smaller the lumps left of it.
+        float along = mix(vPar.w, vPar.z, s), over = len > 0.5 ? max(max(-a, a - len), 0.0) : dist;
+        float e = length(vec2(c, over)) / r;
+        float stretch = clamp(len / r, 1.0, 14.0);
+        vec3 nc = vec3(s * stretch * 0.034 + vPar.w * 5.3 + seed * 3.17, c / r * 0.075 + seed * 1.31, seed * 2.71);
+        float lumps = textureLod(billows, nc, 0.0).a, crumbs = textureLod(billows, nc * 2.6 + 0.37, 0.0).a;
+        float drift = textureLod(billows, vec3(along * 0.5 + seed, seed * 5.1, c / r * 0.03), 0.0).g;
+        float pack = (1.15 - 1.1 * e - 0.45 * smoothstep(0.55, 1.0, along)) * (0.55 + 0.75 * drift) * min(vRad.z, 1.0);
+        float fineness = smoothstep(3.0, 9.0, r); // a few pixels wide: no room for lumps, just thinner or thicker
+        float body = mix(0.62, max(lumps, crumbs * 0.95), fineness);
+        cover = smoothstep(0.98 - 0.9 * pack, 1.12 - 0.9 * pack, body + 0.12);
+        cover = mix(0.85 * smoothstep(0.05, 0.75, pack), max(cover, 0.5 * smoothstep(0.1, 0.8, pack)), fineness); // fine dust between; all there is to see from far off
         vec2 sx = vec2(-ax.y, ax.x) * sign(c);
         vec3 nrm = normalize((vRight * sx.x - vUp * sx.y) * e * 0.9 + vBack * max(1.05 - 0.6 * e, 0.1) + vUp * 0.2);
         float nl = max(dot(nrm, l), 0.0);
-        rgb = vColour.rgb * (0.55 + 0.9 * body) * (vSun * (0.18 + 0.95 * nl) + vAmb * 0.8);
+        rgb = vColour.rgb * (0.45 + 0.85 * body) * (vSun * (0.3 + 0.8 * nl) + vAmb * 0.8);
         rgb += vec3(1.0, 0.36, 0.08) * vColour.a;
     }
     else if (shape == K_LUMP)
@@ -79,7 +79,7 @@ void main()
         vec2 t = vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y);
         t.x *= 0.78 + 0.35 * fract(seed * 7.3);
         float ang = atan(t.y, t.x);
-        float rim = 0.74 + 0.12 * sin(3.0 * ang + seed * 40.0) + 0.08 * sin(5.0 * ang + seed * 91.0);
+        float rim = 0.6 + 0.4 * textureLod(billows, vec3(vec2(cos(ang), sin(ang)) * 0.07 + seed * 3.1, seed * 7.7), 0.0).g + 0.05 * sin(5.0 * ang + seed * 91.0);
         float q = length(t);
         cover = clamp((rim - q) * rH + 0.5, 0.0, 1.0);
         float z = sqrt(max(1.0 - q * q / (rim * rim), 0.02));
@@ -102,18 +102,18 @@ void main()
             discard;
         float turn = seed * 6.28 + vPar.z * 0.5, cs = cos(turn), sn = sin(turn);
         vec2 t = vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y);
-        vec3 nc = vec3(t * 0.085, seed * 4.7 + vPar.z * 0.09);
+        vec3 nc = vec3(t * 0.2 + seed * 2.3, seed * 4.7 + vPar.z * 0.12);
         vec4 n = textureLod(billows, nc, 0.0);
         float fine = textureLod(billows, nc * 2.9 + 0.3, 0.0).g;
         float body = n.g * 0.55 + n.r * 0.2 + fine * 0.25;
-        float dens = 1.0 - q2 - (1.0 - body) * (0.75 + 0.5 * vPar.z);
-        cover = smoothstep(-0.05, 0.5, dens);
+        float dens = 1.1 - q2 - (1.0 - body) * (1.05 + 0.6 * vPar.z);
+        cover = smoothstep(0.0, 0.55, dens);
         vec3 nrm = normalize(vRight * o.x - vUp * o.y + vBack * sqrt(max(1.0 - min(q2, 1.0), 0.05)));
         float through = exp(-1.6 * clamp(0.6 - 0.75 * dot(nrm, l), 0.0, 2.0));
         rgb = vColour.rgb * (0.45 + 1.1 * body) * (vSun * (0.12 + 1.05 * through) + vAmb * (0.75 + 0.3 * nrm.y));
         rgb += mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.75, 0.4), clamp(vColour.a / 20.0, 0.0, 1.0)) * vColour.a * smoothstep(0.35, 0.9, body);
     }
-    cover = min(cover * vRad.z, 1.0);
+    cover = min(cover * (shape == K_DIRT ? min(vRad.z * 4.0, 1.0) : vRad.z), 1.0);
     if (cover < 0.003)
         discard;
 

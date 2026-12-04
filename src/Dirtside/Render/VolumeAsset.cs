@@ -38,7 +38,7 @@ public sealed unsafe class VolumeAsset : IDisposable
     public float[] Emission { get; }
     /// <summary>Per frame: emission-weighted centre in unit box coordinates (pivot (0.5, 0, 0.5) when nothing glows).</summary>
     public Vector3[] HotCentre { get; }
-    /// <summary>Per frame: the unit-box corners round everything that is not empty (one voxel of margin).</summary>
+    /// <summary>Per frame: the unit-box corners round everything that is not empty (six voxels of margin: the live shading reads blurred mips).</summary>
     public (Vector3 Min, Vector3 Max)[] Bounds { get; }
     /// <summary>The largest of <see cref="Emission"/>.</summary>
     public float PeakEmission { get; }
@@ -116,7 +116,7 @@ public sealed unsafe class VolumeAsset : IDisposable
                     z0 = Math.Min(z0, z); z1 = Math.Max(z1, z);
                 }
             bounds[f] = x1 < 0 ? (Vector3.Zero, Vector3.Zero)
-                : (Vector3.Max(new Vector3(x0 - 1, y0 - 1, z0 - 1), Vector3.Zero) / size, Vector3.Min(new Vector3(x1 + 2, y1 + 2, z1 + 2), size) / size);
+                : (Vector3.Max(new Vector3(x0 - 6, y0 - 6, z0 - 6), Vector3.Zero) / size, Vector3.Min(new Vector3(x1 + 7, y1 + 7, z1 + 7), size) / size);
         });
         var burnsIn = new bool[seq.FrameCount];
         Parallel.For(0, seq.FrameCount, f =>
