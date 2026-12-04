@@ -1,6 +1,6 @@
 # Track humans: report
 
-**State (4 Dec):** first version finished: both soldiers, 36 places, and the part that draws them. Seen working with the ground, crowd and factory tracks joined in a scratch tree.
+**State (4 Dec):** first version finished: both soldiers, 35 places, and the part that draws them. Seen working with the ground, crowd and factory tracks joined in a scratch tree.
 Pictures: `E:\Dirtside-data\out\humans\` (`c5` whole front, `c1`, `c4`, `f2` the real factory's smelters, `s1` soldiers, `mv_*` moving parts).
 
 ## What is there
