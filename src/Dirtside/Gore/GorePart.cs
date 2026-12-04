@@ -73,7 +73,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
-        Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
+        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
         foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
     }
@@ -93,7 +93,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     /// <summary>How much detail something there is worth: 1 in a normal view, less far out of it or when the view is very wide.</summary>
     private float Worth(float x, float z)
     {
-        var d = Vector2.Distance(new Vector2(x, z), _focus) / (_view * 0.62f); return (d < 1 ? 1f : MathF.Max(0.12f, 1f / (d * d))) * Math.Clamp(110f / _view, 0.5f, 1f) * (Level == 1 ? 0.35f : 1f);
+        var d = Vector2.Distance(new Vector2(x, z), _focus) / (_view * 0.62f); return (d < 1 ? 1f : MathF.Max(0.12f, 1f / (d * d))) * Math.Clamp(110f / _view, 0.5f, 1f) * (Level == 1 ? 0.35f : 1f) * Math.Clamp(2.2f - 2.4f * _fluid.Crowded, 0.15f, 1f);
     }
 
     private void Happen(in Happening h, ReadOnlySpan<BodyView> bodies)
@@ -163,7 +163,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)
                 String(middle, dir + Vector3.UnitY, (dir + _roll.Ball() * 0.35f + Vector3.UnitY * 0.35f) * _roll.Range(2.5f, 6.5f), 0.018f * r, v.Time, _roll.Range(0.5f, 0.9f), false);
             if (v.Worth > 0.25f) Puff(middle + dir * 0.3f, dir * 2.2f, 0.4f * s, 0.4f, v.Time, 0.7f, false);
-            Stain(StampKind.Smear, v.At + flat * 0.9f * s, 0.34f * s, flat * 2.6f, 0.8f, v.Time + 0.3f, false); Pool(v.At + Around(0.25f * s), 0.62f * s, v.Time + 0.35f, 12f, false);
+            Stain(_roll.Chance(0.4f) ? StampKind.Smear : StampKind.Splat, v.At + flat * _roll.Range(0.5f, 1.1f) * s, _roll.Range(0.30f, 0.62f) * s, flat * _roll.Range(1.1f, 1.9f), 0.8f, v.Time + 0.3f, false); Pool(v.At + Around(0.25f * s), 0.62f * s, v.Time + 0.35f, 12f, false);
             if (torn > 0.12f && _roll.Chance(v.Worth)) Throw(v, "shard_0", middle, dir * 2.5f + Vector3.UnitY * 3f, r, 0.6f, 0.3f);
             return;
         }
@@ -232,7 +232,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var ahead = new Vector3(MathF.Sin(v.Yaw), 0, MathF.Cos(v.Yaw)); var x = name.StartsWith("plate", StringComparison.Ordinal) ? -ahead : name == "head" ? ahead : side;
             shape = Stand(name); turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-x.Z, x.X));
         }
-        var heavy = MathF.Pow(v.Size, 0.25f); _pieces.Throw(shape, at, turn, speed / heavy, _roll.Ball() * _roll.Range(5f, 17f) / heavy, size, v.Shell, _roll.Range(0.25f, 0.75f) * wet, 0.8f, v.Human, v.Time);
+        var heavy = MathF.Pow(v.Size, 0.25f); _pieces.Throw(shape, at, turn, speed / heavy, _roll.Ball() * _roll.Range(5f, 17f) / heavy, size, v.Shell, _roll.Range(0.05f, 0.60f) * wet, 0.8f, v.Human, v.Time);
         if (v.Worth > 0.2f) String(at, speed * 0.12f, speed * 0.88f / heavy, 0.020f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.35f, 0.7f), v.Human, 0.15f);
     }
 
@@ -400,7 +400,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             Origin = new Vector4((float)c.OriginX, (float)c.OriginZ, (float)c.Time, (float)c.PreviousTime), Layer0 = _stains.Window(0), Layer1 = _stains.Window(1), Layer2 = _stains.Window(2), Heights = _ground.Window,
             View = new Vector4(c.Height * 0.5f / MathF.Tan(Scene.OrbitCamera.VerticalFovDeg * MathF.PI / 360f), 0, 0, 0),
         };
-        _pieces.Frame(c.Time, c.PreviousTime, c.TickTime, c.Blend, new Vector2((float)c.OriginX, (float)c.OriginZ)); _fluid.Frame(c.Time, c.PreviousTime, c.Renderer.Sun.Direction);
+        _pieces.Frame(c.Time, c.PreviousTime, c.TickTime, c.Blend, new Vector2((float)c.OriginX, (float)c.OriginZ)); _fluid.Frame(c.Renderer.Sun.Direction);
     }
 
     public void Prepare(in FrameInfo frame) { _pieces.Prepare(frame); _fluid.Prepare(frame); }

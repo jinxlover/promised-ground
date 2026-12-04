@@ -63,10 +63,11 @@ void main()
     else if (kind == 2u)
     {
         // A smear: wide where it struck, running out into streaks and drops.
-        float x = q.x / a.y * 0.5 + 0.5; float w = 0.5 * smoothstep(0.0, 0.16, x) * (1.0 - 0.72 * smoothstep(0.15, 1.0, x));
-        float streak = gnoise(vec2(q.y * 5.5 + 30.0, x * 1.6 + 9.0), seed), run = gnoise(vec2(q.y * 12.0 + 30.0, x * 2.3), seed + 1u);
-        float side = abs(q.y + (gnoise(vec2(x * 4.0, 3.0), seed + 2u) - 0.5) * 0.25);
-        amount = (1.0 - smoothstep(w * 0.65, w + 0.04, side)) * smoothstep(x * 1.05 - 0.18, x * 1.05 + 0.06, 0.35 + 0.8 * streak * (0.5 + run));
+        float x = q.x / a.y * 0.5 + 0.5, bent = q.y + (gnoise(vec2(x * 3.0, 3.0), seed + 2u) - 0.5) * 0.5 * x;
+        float w = 0.42 * smoothstep(0.0, 0.10 + 0.12 * gnoise(vec2(q.y * 4.0 + 9.0, 1.0), seed + 4u), x) * mix(1.0, 0.55, x) * (0.65 + 0.7 * gnoise(vec2(x * 5.0, 9.0), seed + 6u));
+        float streak = gnoise(vec2(bent * 7.5 + 30.0, x * 1.3 + 9.0), seed), run = gnoise(vec2(bent * 17.0 + 30.0, x * 2.3), seed + 1u);
+        float side = abs(bent);
+        amount = (1.0 - smoothstep(w * 0.7, w + 0.05, side)) * smoothstep(x * 0.95 - 0.02, x * 0.95 + 0.10, 0.10 + 0.95 * streak * (0.45 + run));
         amount *= 1.0 - 0.6 * x;
         amount = max(amount, satellites(q, 0.14, seed + 11u, a.y, 0.45, vec2(1, 0)) * step(0.35, x) * (1.0 - smoothstep(0.35, 0.85, side / (0.25 + 0.75 * x))) * 0.8);
     }
@@ -74,8 +75,9 @@ void main()
     {
         // A pool: lobed, with a clean edge.
         vec2 e = vec2(q.x / a.y, q.y); r = length(e); float t = atan(e.y, e.x); vec2 ring = vec2(cos(t), sin(t));
-        float edge = 0.62 + 0.30 * gnoise(ring * 1.6 + 20.0, seed) + 0.10 * gnoise(ring * 5.0 + 50.0, seed + 1u);
-        amount = 1.0 - smoothstep(edge - 0.22, edge, r);
+        vec2 warp = vec2(gnoise(e * 1.9 + 33.0, seed + 1u), gnoise(e * 1.9 + 73.0, seed + 2u)) - 0.5, warp2 = vec2(gnoise(e * 6.0 + 13.0, seed + 3u), gnoise(e * 6.0 + 43.0, seed + 4u)) - 0.5;
+        float edge = 0.60 + 0.22 * gnoise(ring * 1.6 + 20.0, seed); r = length(e + warp * 0.62 + warp2 * 0.14);
+        amount = 1.0 - smoothstep(edge - 0.16, edge, r);
     }
     amount *= a.z;
     if (amount < 0.002) discard;

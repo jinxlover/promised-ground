@@ -15,5 +15,5 @@ void main()
         deep = clamp(0.35 + thick * 2.6, 0.0, 1.0);
     }
     vec3 albedo, through; fluidColour(deep, 0.0, shape.z, albedo, through);
-    o = vec4(shadeFluid(n, n, world, albedo, through, 0.11, 1.0, lightingNoise(gl_FragCoord.xy)), 1.0);
+    o = vec4(shadeFluid(n, n, world, albedo, through, 0.11, 1.0, 1.0, lightingNoise(gl_FragCoord.xy)), 1.0);
 }

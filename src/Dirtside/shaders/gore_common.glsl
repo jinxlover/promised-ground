@@ -94,19 +94,19 @@ vec3 fluidSky(vec3 r)
     return mix(frame.groundColour.rgb * 0.25, sky, up);
 }
 
-vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough, float ao, float noise)
+vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough, float gloss, float ao, float noise)
 {
     vec3 v = normalize(frame.camera.xyz - p), l = frame.sunDirection.xyz;
     float nv = max(dot(n, v), 1e-3), nl = dot(n, l), a = rough * rough;
     float shadow = sunShadow(p, geo, noise);
     vec3 f0 = vec3(0.052, 0.043, 0.047);
     vec3 h = normalize(l + v), f = fresnelSchlick(f0, max(dot(v, h), 0.0));
-    vec3 spec = min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 60.0) * f * max(nl, 0.0);
+    vec3 spec = min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 22.0) * f * max(nl, 0.0) * gloss;
     vec3 c = (albedo * max((nl + 0.15) / 1.15, 0.0) + spec) * frame.sunColour.rgb * shadow;
     c += through * frame.sunColour.rgb * shadow * (0.10 * max(-nl, 0.0) + 0.55 * pow(max(dot(-v, l), 0.0), 4.0) + 0.06);
     vec3 irradiance = mix(frame.groundColour.rgb * 0.5, frame.skyColour.rgb, n.y * 0.5 + 0.5);
     c += (albedo + through * 0.25) * irradiance * ao;
-    c += fluidSky(reflect(-v, n)) * environmentBrdf(f0, rough, nv) * ao * mix(0.55, 1.0, shadow);
+    c += fluidSky(reflect(-v, n)) * environmentBrdf(f0, rough, nv) * ao * mix(0.55, 1.0, shadow) * gloss;
     int lights = int(frame.jitter.w);
     for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
     {

@@ -57,7 +57,7 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 {
     public const int MaxDrops = 32768, MaxStrings = 6144, MaxSheets = 1536, MaxPuffs = 1024; public const float Gravity = 9.81f;
     private const int SheetW = 9, SheetL = 10, StringL = 22;
-    private readonly GoreGpu _g; private readonly VkPipeline _dropColour, _dropVelocity, _dropShadow, _webColour, _webVelocity, _webShadow, _mist; private Vector3 _eye; private Vector3 _sun; private long _version; private bool _had;
+    private readonly GoreGpu _g; private readonly VkPipeline _dropColour, _dropVelocity, _dropShadow, _webColour, _webVelocity, _webShadow, _mist; private Vector3 _sun; private long _version; private bool _had;
     public readonly Ring<Drop> Drops; public readonly Ring<Web> Strings, Sheets; public readonly Ring<Puff> Puffs;
 
     public GoreFluid(GoreGpu g)
@@ -98,16 +98,21 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 
     // ------------------------------------------------------------------ drawing
 
+    /// <summary>0 room for everything .. 1 full: new events then give less.</summary>
+    public float Crowded => MathF.Max(Drops.Live / (float)MaxDrops, MathF.Max(Strings.Live / (float)MaxStrings, Sheets.Live / (float)MaxSheets));
     public bool HasContent => Drops.Live + Strings.Live + Sheets.Live > 0;
     public long ShadowVersion => _version;
 
-    public void Frame(double time, double previous, Vector3 sun)
+    public void Frame(Vector3 sun)
     {
-        var t = Math.Min(time, previous) - 0.2; Drops.Forget(t); Strings.Forget(t); Sheets.Forget(t); Puffs.Forget(t); _sun = Vector3.Normalize(sun);
+        _sun = Vector3.Normalize(sun);
         if (HasContent || _had) _version++; _had = HasContent;
     }
 
-    public void Prepare(in FrameInfo frame) => _eye = frame.CameraPosition;
+    /// <summary>Frees what was over before this moment (frames are drawn up to a tick behind).</summary>
+    public void Forget(double time) { Drops.Forget(time); Strings.Forget(time); Sheets.Forget(time); Puffs.Forget(time); }
+
+    public void Prepare(in FrameInfo frame) { }
 
     private void Solid(CommandBuffer c, in GorePush push, VkPipeline drop, VkPipeline web)
     {
