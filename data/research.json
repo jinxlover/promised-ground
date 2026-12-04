@@ -63,6 +63,7 @@
    "unlocks": [
     "Service rifle",
     "Infantry kit",
+    "Sergeant's pistol",
     "Grenade"
    ]
   },
@@ -137,7 +138,22 @@
    ],
    "unlocks": [
     "Mortar tube",
-    "Mortar bomb"
+    "Mortar bomb",
+    "Smoke head",
+    "Smoke tin"
+   ]
+  },
+  "Launchers": {
+   "theme": "War",
+   "cost": {
+    "F": 60
+   },
+   "needs": [
+    "Mortars"
+   ],
+   "unlocks": [
+    "Launcher",
+    "Launcher rocket"
    ]
   },
   "Track and trains": {
@@ -189,6 +205,7 @@
     "Steelmaking"
    ],
    "unlocks": [
+    "Short gun",
     "*Shallow tunnels"
    ]
   },
@@ -254,8 +271,40 @@
     "Mound resin"
    ],
    "unlocks": [
+    "Shell plate"
+   ]
+  },
+  "Trench suits": {
+   "theme": "War",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
     "Shell plate",
-    "Digger armour"
+    "Wool",
+    "Arming the militia"
+   ],
+   "unlocks": [
+    "Trench suit",
+    "Recovered suit",
+    "Trench suit~"
+   ]
+  },
+  "Flame troops": {
+   "theme": "War",
+   "cost": {
+    "F": 40,
+    "W": 40
+   },
+   "needs": [
+    "Shell plate",
+    "Wool",
+    "Field medicine"
+   ],
+   "unlocks": [
+    "Flame set",
+    "Flame fill"
    ]
   },
   "Keeping balm": {
@@ -279,8 +328,7 @@
     "W": 100
    },
    "needs": [
-    "Shell plate",
-    "Arming the militia"
+    "Trench suits"
    ],
    "unlocks": [
     "Black shell",
@@ -378,6 +426,19 @@
     "Smoked fish"
    ]
   },
+  "Marksmen": {
+   "theme": "War",
+   "cost": {
+    "F": 30
+   },
+   "needs": [
+    "Glassmaking",
+    "Arming the militia"
+   ],
+   "unlocks": [
+    "Marksman's rifle"
+   ]
+  },
   "Bright homes": {
    "theme": "Living",
    "cost": {
@@ -458,7 +519,10 @@
    ],
    "unlocks": [
     "Powder",
-    "Fire bomb"
+    "Fire bomb",
+    "Fire head",
+    "Sower",
+    "Sower rocket"
    ]
   },
   "Salted stores": {
@@ -692,7 +756,8 @@
    ],
    "unlocks": [
     "Gun barrel",
-    "Siege mortar"
+    "Siege mortar",
+    "Great shell"
    ]
   },
   "Travelling food": {
@@ -1201,22 +1266,6 @@
     "Tender shell",
     "Lift charge",
     "*Launch lift"
-   ]
-  },
-  "Drop coffins": {
-   "theme": "War",
-   "cost": {
-    "F": 280,
-    "W": 280,
-    "L": 280,
-    "I": 280
-   },
-   "needs": [
-    "The sealed coffin",
-    "Heavy ore"
-   ],
-   "unlocks": [
-    "Drop coffin"
    ]
   },
   "Deep bores": {

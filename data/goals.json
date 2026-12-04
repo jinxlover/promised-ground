@@ -17,6 +17,14 @@
   "Grain": 218,
   "Crude": 225
  },
+ "One battle for a garrison's guns (ARTILLERY.md 3)": {
+  "Iron ore": 356,
+  "Water": 518,
+  "Timber": 533,
+  "Barrow earth": 402,
+  "Copper ore": 436,
+  "Crude": 30
+ },
  "One Ox tank a day": {
   "Iron ore": 45,
   "Water": 84,
@@ -34,16 +42,15 @@
   "Crude": 7,
   "Grain": 2
  },
- "One Gravedigger squad a day (4 pods, 4 armours)": {
-  "Heavy ore": 40,
-  "Water": 72,
-  "Iron ore": 20,
-  "Timber": 16,
-  "Stone": 12,
-  "Crude": 27,
-  "Grain": 8,
-  "Barrow earth": 68,
-  "Flax": 8
+ "Ten new soldiers in trench suits, with their weapons": {
+  "Iron ore": 116,
+  "Water": 230,
+  "Flax": 70,
+  "Barrow earth": 296,
+  "Grain": 60,
+  "Crude": 45,
+  "Timber": 21,
+  "Copper ore": 14
  },
  "Year three": {
   "Grain": 2010,
@@ -58,15 +65,15 @@
   "Heavy ore": 190
  },
  "A full planet": {
-  "Grain": 4941,
-  "Water": 21999,
-  "Flax": 1577,
-  "Timber": 5475,
-  "Iron ore": 18669,
-  "Stone": 8041,
+  "Grain": 5089,
+  "Water": 22264,
+  "Flax": 1755,
+  "Timber": 5410,
+  "Iron ore": 18684,
+  "Stone": 7993,
   "Copper ore": 5920,
-  "Barrow earth": 7311,
-  "Crude": 14603,
-  "Heavy ore": 6090
+  "Barrow earth": 7889,
+  "Crude": 14585,
+  "Heavy ore": 5930
  }
 }

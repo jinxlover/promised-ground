@@ -3,6 +3,10 @@
 Sci-fi strategy: a Factorio-depth colony fighting a planet of bugs. C#/.NET 10 on BRUTAL (Vulkan). Started from a copy of
 WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\WinterLine-data`.**
 
+## What it is about (the user, 4 December 2026)
+**The artistic core: humans are destructive and evil natured, and believe they are righteous.** Bugs recycle, re-use and live by symbiosis. Humans burn, destroy and spend lives.
+Show it in ground, light, buildings and behaviour. Never say it in words. `docs/design/DOCTRINE.md`.
+
 ## Read first
 1. `docs/PLAN.md`: where we are, who builds what, the gates.
 2. `docs/ART.md` before making anything visible. `docs/BUG_INDUSTRY.md` before touching bugs. `docs/FILM.md`: what it all adds up to.
@@ -15,6 +19,12 @@ WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\Winte
   then it is killed** and reported as "cut off", never quietly rerun. Use `python tools/run.py --max 20 -- <command>`.
 - Within a batch: run only the tests of the part you changed. The whole suite runs once, at integration.
 - A check that has never failed proves nothing: break it on purpose once.
+
+## Balance belongs to the user (4 December 2026)
+- *"leave balance to me ... prefer getting a build into my hands to balance and use over doing rounds and rounds of internal balancing please."*
+- **No balance simulations, tuning rounds or fairness tests.** Pick a sensible first number, put it in a data file, expose it in the game, move on. Test that things work, not that they are fair.
+- Older lines in the docs that ask for balance runs, win rates or tuning sweeps are cancelled by this.
+- When there is a choice, do what gets a playable build to the user sooner.
 
 ## Graphics card and PC
 - One job at a time on the graphics card. `python tools/run.py --gpu --max 20 -- <command>` waits its turn, kills at the cutoff, and is the only way to run
@@ -35,6 +45,14 @@ WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\Winte
 - They meet only in `src/Dirtside.Sim/View.cs`. Changing that file needs a line in your report.
 - Numbers about the game live in `data/`, not in code.
 - The simulation must not allocate each tick; the renderer must not allocate per body.
+
+## Every design has a practical reason (the user, 4 December 2026)
+- Nothing gets modelled until its reason is in the register in `docs/design/GAME_BIBLE.md`: the problem, the shape that solves it, the price it pays.
+- Gravity is 0.9 of Earth's: **8.83 m/s2**, for rules and picture alike. Weight falls by a tenth; mass does not.
+- No Gravediggers, drop coffins, shovel emblems, brimmed miner helmets or brown plate. The user rejected them.
+
+## Build on what exists (the user, 4 December 2026)
+- Look first for what is already designed, coded or being worked on, and **add to it.** Don't overwrite it wholesale unless absolutely necessary. If you must, say what was replaced and why.
 
 ## Originality
 Warhammer, Tyranids, Helldivers and Defilade are **inspiration for feeling, shape language and quality.** Every design, name, symbol,

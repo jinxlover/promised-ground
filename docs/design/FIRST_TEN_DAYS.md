@@ -26,10 +26,10 @@ Year 33. The Registry lost the grasslands two years ago, in the **Withdrawal**. 
 | **1** | Not to starve | Place drills, a pit, a pump, a field. Crews carry everything by hand. First furnace, first iron. Put up tents | Placing, crews, stores, people sort their own jobs | *I know what to do next* |
 | **2** | To stop carrying | Cogs, then belts and arms. The first line that runs by itself: ore to iron to cogs. Homes of brick | Belts, arms, machines, power from the stream | **The first time it runs without you** |
 | **3** | Bread | Mill and oven. Food meets mouths: 60 loaves a day for 30 people. A quiet night. Something stands at the fence and goes away | Chains, mixing inputs, the morning page | Comfort. One question |
-| **4** | Room | The first ship lands with 10 people. Beds before dark. Linen and bedding. **Field studies** start research | Growth, needs, research | *They came because of me* |
+| **4** | Room | The muster hall. Order the first 10 people, and pay for them ✔. Beds before dark. Linen and bedding. **Field studies** start research | Growth, needs, research | *I can make more of them* |
 | **5** | To be safe | Nitre beds, powder, casings, shot, rounds. It is slow and it annoys you. Draw a trench. Ten volunteers | Longer chains, shared inputs, digging | *This powder is hopeless* |
 | **6** | To see | A patrol goes to the hills. They meet pale, tall things carrying something between them. Your choice: watch, follow, or shoot. **No order is suggested** | Soldiers, drills, Carriers | Unease |
-| **7** | Better everything | Rebuild the iron line properly. Copy it as a plan. Second ship, 12 people. First faster machines | Plans, ratios, fittings | **Pride in a clean layout** |
+| **7** | Better everything | Rebuild the iron line properly. Copy it as a plan. Order people in batches, as bread allows. First faster machines | Plans, ratios, fittings | **Pride in a clean layout** |
 | **8** | Powder | Scouts bring back white salt from the hills. The map offers **Reclaim**. Earth from there, washed, gives more nitre than fifteen beds do here | Expansion, a second site, trucks by hand road | Delight |
 | **9** | Nothing. It's going well | Salt rolls in and the powder problem is over. At noon a worker at the diggings finds a blue stone beside every hollow. At dusk the birds leave. **The forecast says tomorrow night** | Forecasts, Pickets, resupply | The floor tilting |
 | **10** | To hold | All day to prepare. Then the Sextons come, in pairs, behind moving walls of earth | Everything at once | Below |
@@ -38,22 +38,24 @@ Year 33. The Registry lost the grasslands two years ago, in the **Withdrawal**. 
 
 ## The tenth night
 
-**What comes:** about 60 Riders, 14 Shovellers, 5 Hurriers, 2 Censers, 2 Biers and one Beadle drumming on the nearest hill. And six Carriers, who don't fight.
+**What comes:** about 60 Riders, 14 Shovellers, 5 Hurriers, 2 Censers, 2 Biers and **two Beadles (Psybugs),** well apart, who keep them all linked to the hive. And six Carriers, who don't fight. *(Your people say Ticks, Shield bugs, Blade bugs, Glue bugs, Truck bugs and Body snatchers, and the game shows only those names.)*
 
-**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, one squad of Gravediggers on the Tender with **four coffins, and no way to make more.**
+**What you have, if you played fairly well:** 20 Dirts, 60 to 80 metres of trench, two machine guns, a few crates of rounds, an aid post, and one strike left from orbit.
 
 **How it goes**
 1. Earth starts moving in the long grass.
 2. Shovellers push banks of soil ahead of them. Bullets don't stop earth. Grenades do.
 3. A Hurrier gets into the trench. Your zigzags matter, or their absence does.
 4. Somebody you know sinks to the waist. Somebody else you know goes to him.
-5. The drumming. You see the Beadle. You have a strike left, and it is close to your own left flank.
+5. The field telephone fills with static and your hands feel slow. One man says he can taste copper. Then you see a Psybug, close to your own left flank, and you have one strike left. Take it, and the attack hardly stumbles: there is a second one, further back.
 6. Carriers walk through the middle of it to your dead and theirs. If nobody shoots them, around half an hour before dawn **it simply stops.**
 
 **They are not trying to wipe you out.** They go for the diggings, the cemetery and the dead. A player who abandons the scraper will see them slow, cover the hollows again, and leave. Very few players will try that the first time.
 
 ### Dawn
 The morning page gives names. Two to five, usually. There are planks for one plain coffin a day, if the saw isn't cutting trench boards. There is a funeral at dusk if you can manage it.
+
+By then your soldiers have raked the bugs they killed into a heap and lit it. You didn't order it. From above, the grass round the trench is grey, and the far side of the stream is still green.
 
 Then the last line of the page: *the salt has started coming in again.*
 
@@ -87,7 +89,7 @@ Nobody tells the player to open the hills. The numbers do.
 
 ## What we deliberately leave out of the first ten days
 
-Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, the second contract, direct control beyond one Gravedigger, and any explanation of the bugs.
+Trains, crude and pipes beyond water, tanks, tunnels, other colonies, towns that argue, direct control beyond one soldier, the drawn fire of a whole battery, and any explanation of the bugs.
 
 ---
 

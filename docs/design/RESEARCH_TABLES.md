@@ -2,7 +2,7 @@
 
 **Made by `data/build_research.py`. Edit that file, not this one.** It checks that every recipe is unlocked exactly once, and that the tree can be finished in 2000 random orders of finding materials. Costs are first guesses. The design is in [RESEARCH.md](RESEARCH.md).
 
-**104 studies,** and 6 that can be repeated for ever. Known at the start: Iron (poor), Copper (poor), Limestone, Clay, Brick, Boards, Charcoal, Charcoal (poor), Nails, Cog, Pipe, Lime, Mortar, Flour, Bread, Linen, Rope, Belt, Arm, Machine frame, Tools, Bedding, Plain coffin, Trench set, Field study.
+**107 studies,** and 6 that can be repeated for ever. Known at the start: Iron (poor), Copper (poor), Limestone, Clay, Brick, Boards, Charcoal, Charcoal (poor), Nails, Cog, Pipe, Lime, Mortar, Flour, Bread, Linen, Rope, Belt, Arm, Machine frame, Tools, Bedding, Plain coffin, Trench set, Field study.
 
 ## Living
 
@@ -24,15 +24,19 @@
 | Study | Costs | Needs first | Gives |
 |---|---|---|---|
 | **Garden powder** | 20 Field study | - | Nitre (poor), Powder (poor), Casing (poor), Shot, Service rounds |
-| **Arming the militia** | 25 Field study | Garden powder | Service rifle, Infantry kit, Grenade |
+| **Arming the militia** | 25 Field study | Garden powder | Service rifle, Infantry kit, Sergeant's pistol, Grenade |
 | **Machine guns** | 40 Field study | Steelmaking, Arming the militia | Machine gun |
-| **Mortars** | 60 Field study | Steelmaking, Garden powder | Mortar tube, Mortar bomb |
-| **Deep digging** | 80 Field study | Steelmaking | *Shallow tunnels* |
+| **Mortars** | 60 Field study | Steelmaking, Garden powder | Mortar tube, Mortar bomb, Smoke head, Smoke tin |
+| **Launchers** | 60 Field study | Mortars | Launcher, Launcher rocket |
+| **Deep digging** | 80 Field study | Steelmaking | Short gun, *Shallow tunnels* |
 | **Barrow salts** | 20 Field study | Garden powder | Shell, Nitre |
-| **Shell plate** | 100 Field study, 100 Works study | Mound resin | Shell plate, Digger armour |
+| **Shell plate** | 100 Field study, 100 Works study | Mound resin | Shell plate |
+| **Trench suits** | 40 Field study, 40 Works study | Shell plate, Wool, Arming the militia | Trench suit, Recovered suit, Trench suit (made good) |
+| **Flame troops** | 40 Field study, 40 Works study | Shell plate, Wool, Field medicine | Flame set, Flame fill |
 | **Armoured trains** | 40 Field study, 40 Works study | Shell plate, Track and trains, Machine guns | Armoured wagon, *Guns that fire from the rails* |
-| **True powder** | 40 Field study, 40 Works study | Ore washing, Garden powder | Powder, Fire bomb |
-| **Great mortars** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Heavy ore, Mortars | Gun barrel, Siege mortar |
+| **Marksmen** | 30 Field study | Glassmaking, Arming the militia | Marksman's rifle |
+| **True powder** | 40 Field study, 40 Works study | Ore washing, Garden powder | Powder, Fire bomb, Fire head, Sower, Sower rocket |
+| **Great mortars** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Heavy ore, Mortars | Gun barrel, Siege mortar, Great shell |
 | **Demolition** | 100 Field study, 100 Works study | Mound resin, Steelmaking | Demolition charge |
 | **Winter war** | 100 Field study, 100 Works study | Wool, Gum and rubber | Winter kit |
 | **Armoured ambulance** | 100 Field study, 100 Works study | Shell plate, Gum and rubber, Machine guns | Litter |
@@ -48,7 +52,6 @@
 | **Gunships** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Transport aircraft, Gun sights | Billhook |
 | **Wards** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Ledger boards, Optics, Heavy ore, Crystal growing | Ward |
 | **Supplying orbit** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Light metal, Ledger boards, Tarred track, Heavy ore | Tender shell, Lift charge, *Launch lift* |
-| **Drop coffins** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | The sealed coffin, Heavy ore | Drop coffin |
 
 ## Moving
 
@@ -79,7 +82,7 @@
 | **Heavier machines** | 90 Field study | Steelmaking | Works frame (poor) |
 | **Horn and tile** | 40 Field study, 40 Works study | Mound resin | Horn pane, Roof tile |
 | **Mound resin** | 120 Field study, 120 Works study | Barrow salts | Resin |
-| **Black shell** | 100 Field study, 100 Works study | Shell plate, Arming the militia | Black shell, Black kit, Smooth bearing |
+| **Black shell** | 100 Field study, 100 Works study | Trench suits | Black shell, Black kit, Smooth bearing |
 | **Soft ground** | 40 Field study, 40 Works study | Mound resin, Steelmaking | Pile, Buried belt |
 | **Fine fittings** | 40 Field study, 40 Works study | Shell plate, Heavier machines | Fast fitting, Thrift fitting, Works frame |
 | **Timber works** | 30 Field study | Survey parties | Pulp, Paper |

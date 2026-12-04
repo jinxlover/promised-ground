@@ -5,7 +5,9 @@ import json, os
 KIND = {  # shell, salt, sap, days to raise
  "Keeper": (2, 1, 2, 1), "Carrier": (3, 1, 3, 2), "Rider": (1, 0, 1, 1), "Hurrier": (4, 1, 4, 2), "Shoveller": (8, 2, 4, 3), "Censer": (6, 2, 8, 3),
  "Lych": (10, 2, 4, 3), "Beadle": (10, 4, 8, 6), "Mourner": (8, 2, 8, 3), "Underminer": (8, 2, 6, 3), "Bier": (30, 6, 12, 6), "Verger": (400, 80, 120, 20)}
-NIGHT_TEN = {"Rider": 60, "Shoveller": 14, "Hurrier": 5, "Censer": 2, "Bier": 2, "Beadle": 1}
+NIGHT_TEN = {"Rider": 60, "Shoveller": 14, "Hurrier": 5, "Censer": 2, "Bier": 2, "Beadle": 2}   # two links, never one: DOCTRINE.md 3b
+COPPER = {"Beadle": 4, "Comb": 60, "Great Comb": 400}                           # what carries the hive link. Dug once, then used again and again
+BUILT = {"Comb": (120, 20, 60, 2), "Great Comb": (800, 120, 300, 12)}           # shell, salt, sap, days for six Masons. Circles: DOCTRINE.md 3b
 SHELL, SALT, SAP = 4, 1, 3             # an average body
 SALT0, SHELL0, GARDEN = 12000, 16000, 120  # ground salt, ground shell, sap a day at full health
 UPKEEP, AGE = 0.10, 0.02               # sap a day each; share that dies of age each day
@@ -44,4 +46,4 @@ for n, k in S:
     print("%-52s bugs d10/40/100/200 %-24s ground d40 %3d%% d200 %3d%%  memory left %3d%%  hungry from day %s" % ((n,) + rows[-1][1:2] + rows[-1][2:]))
 tot = [sum(KIND[k][i] * q for k, q in NIGHT_TEN.items()) for i in range(3)]
 print("night-ten force costs shell/salt/sap", tot, "= bodies", sum(NIGHT_TEN.values()), "; days of spare garden sap:", round(tot[2] / (GARDEN * .4), 1))
-json.dump(dict(kinds=KIND, night_ten=NIGHT_TEN, night_ten_cost=tot, scenarios=rows), open(os.path.join(os.path.dirname(__file__), "bug_cycle.json"), "w"), indent=1)
+json.dump(dict(kinds=KIND, night_ten=NIGHT_TEN, night_ten_cost=tot, copper=COPPER, built=BUILT, scenarios=rows), open(os.path.join(os.path.dirname(__file__), "bug_cycle.json"), "w"), indent=1)

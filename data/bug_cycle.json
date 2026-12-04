@@ -79,13 +79,32 @@
   "Hurrier": 5,
   "Censer": 2,
   "Bier": 2,
-  "Beadle": 1
+  "Beadle": 2
  },
  "night_ten_cost": [
-  274,
-  53,
-  184
+  284,
+  57,
+  192
  ],
+ "copper": {
+  "Beadle": 4,
+  "Comb": 60,
+  "Great Comb": 400
+ },
+ "built": {
+  "Comb": [
+   120,
+   20,
+   60,
+   2
+  ],
+  "Great Comb": [
+   800,
+   120,
+   300,
+   12
+  ]
+ },
  "scenarios": [
   [
    "Left alone",

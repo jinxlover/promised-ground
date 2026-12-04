@@ -2,7 +2,7 @@
 
 **The user's direction (2 December 2026)** ✔: full Factorio-depth factory building **and** colony gameplay are the underlying heart of the game, on one large planet, with several colonies that depend on each other.
 
-Everything else here is a proposal. Numbers are first guesses. Where this file and DESIGN.md disagree, **this file wins**. The planet, its countries and its bugs are in [BUG_WORLD.md](BUG_WORLD.md).
+Everything else here is a proposal. Numbers are first guesses. Where this file and DESIGN.md disagree, **this file wins**. The planet, its countries and its bugs are in [BUG_WORLD.md](BUG_WORLD.md). What each side is, and why, is in [DOCTRINE.md](DOCTRINE.md), which wins over this file.
 
 ---
 
@@ -16,17 +16,19 @@ Everything else here is a proposal. Numbers are first guesses. Where this file a
 
 - The **ground** gives materials. The richest ground belongs to someone.
 - The **factory** turns them into food, homes, shells, tanks and coffins.
-- The **people** run the factory. They have names, families and limits.
+- The **people** run the factory. They have names, friends and limits.
 - Some of them become **soldiers**. They think for themselves, and they can die.
-- Soldiers win more ground. Every one lost leaves a job empty, a family grieving and a coffin to be made.
+- Soldiers win more ground. Every one lost leaves a job empty, friends grieving and a coffin to be made.
 
 No link can be skipped. That is the difference from other factory games: **nothing you lose is only a number on a belt.**
+
+**What it is about** ✔ *(the user, 4 December 2026)*: humans are destructive and evil natured, and believe they are righteous. The colony game is where that is played and not told. The works are splendid, the towns are full of people who love each other, and the country round them goes grey. Destroying is quick and rewarded at once. The bill comes later, and the player paid for it.
 
 **Four rules**
 1. **Built by hand, then runs by itself.** Design is the fun. Babysitting is not.
 2. **Everything fired was made.** No free shells, soldiers or support in the colony game.
 3. **Every colony is a real place,** with its own building puzzle, people and enemy. Never a lonely drill with a guard.
-4. **Prosperity has a price,** and the price is paid by the planet first.
+4. **Prosperity has a price,** and the price is paid by the planet first. Then by the people.
 
 ---
 
@@ -67,7 +69,7 @@ Pause at any time when alone, and speed up when quiet. Most nights are small. A 
 
 **Seven things are dug, scraped or pumped:** iron ore, copper ore, coal, stone, barrow earth, crude, heavy ore. Water and trees are common, and grain and flax are farmed. **Any of them can turn up anywhere on the planet,** except that **the advanced ones, crude and heavy ore, always lie far from your start.** You don't need them, or trains, early ([PLANET.md](PLANET.md) 4.5).
 
-From those come about **200 items in six stages,** on 15 kinds of machine: crushing, washing, smelting, alloys, stills, chemistry, wiring. Every item and recipe is in [FACTORY_TABLES.md](FACTORY_TABLES.md), made and checked by a program.
+From those come about **210 items in six stages,** on 15 kinds of machine: crushing, washing, smelting, alloys, stills, chemistry, wiring. Every item and recipe is in [FACTORY_TABLES.md](FACTORY_TABLES.md), made and checked by a program.
 
 | From the ground | Taken further |
 |---|---|
@@ -83,7 +85,7 @@ From those come about **200 items in six stages,** on 15 kinds of machine: crush
 |---|---|---|
 | Day 10, 60 people | 11 | 44 |
 | Year three, 600 people, two tanks a day | 63 | 284 |
-| A full planet, 1,500 people, orbit and air | 248 | 1,017 |
+| A full planet, 1,500 people, orbit and air | 249 | 1,023 |
 
 Those are *basic* machines working all day. Better ones run two and four times as fast. Players who chase speed will build many times this.
 
@@ -97,21 +99,21 @@ Those are *basic* machines working all day. Better ones run two and four times a
 - So the fight on the ridge is a question about a casing line, a powder mill two towns away, and the train between them.
 
 ### 3.4 Research
-✔ **Five science packs, as in Factorio,** each made by a longer line than the last and used up in study houses by researchers. 104 studies, about 40,000 packs, and six that repeat for ever. The bugs research in a completely different way, from the dead. Both are in [RESEARCH.md](RESEARCH.md).
+✔ **Five science packs, as in Factorio,** each made by a longer line than the last and used up in study houses by researchers. 107 studies, about 40,000 packs, and six that repeat for ever. The bugs research in a completely different way, from the dead. Both are in [RESEARCH.md](RESEARCH.md).
 
 ---
 
 ## 4. The people
 
-About **30 at the start, up to around 1,500 across the planet**. Everyone has a name, age, skills, family, temperament, home, job and memory. The full design is in [PEOPLE.md](PEOPLE.md). *(The four hidden temperament values from DESIGN.md 5.4 are the same ones. A soldier is a colonist with a rifle.)*
+About **30 at the start, up to around 1,500 across the planet**. Everyone has a name, age, skills, friends, temperament, home, **a job** ✔ and memory. **There are no civilians** ✔. The full design is in [PEOPLE.md](PEOPLE.md). *(The four hidden temperament values from DESIGN.md 5.4 are the same ones. A soldier is a colonist with a rifle.)*
 
 **They need** five things: body (food, water, warmth, health), safety, rest, company, and **peace: to know their dead are looked after.**
 
-**They do:** run machines, haul, build, farm, cook, teach, heal, mend, guard. Machines work without a skilled hand, only worse. They choose their own small moments: who they eat with, where they sit, whose grave they visit.
+**They do:** run machines, haul, build, farm, cook, train, heal, mend, guard. Machines work without a skilled hand, only worse. They choose their own small moments: who they eat with, where they sit, whose grave they visit.
 
-**They come from:** ships the Tender brings down, births, refugees, freed prisoners and Holdouts who trust you. People arrive because they believe in the cause.
+**They come from the muster hall, and each one costs** ✔ bread, bedding, cloth and tools ([PEOPLE.md](PEOPLE.md) 6). No births, refugees or free ships. A freed prisoner comes back to his own job.
 
-**They leave by:** age, sickness, accident, war, or walking off to the Holdouts.
+**They leave by:** sickness, accident, war, or walking off to the Holdouts.
 
 ### 4.1 Call-up
 Soldiers come from your own towns. **Every squad is a street with its lights off.** Call up the millers and the bread slows. Send them home, and they are better for what they learned, or worse. Veterans make fine foremen and bad sleepers. Conscription, volunteers and shifts of home guard are policies you set for each colony.
@@ -123,10 +125,10 @@ Soldiers come from your own towns. **Every squad is a street with its lights off
 4. **No coffins in stock?** The dead wait. A town whose dead are waiting goes quiet, then angry.
 5. The grave raises Claim, and starves the soil a little more.
 
-A sealed coffin takes **steel, boards, wax and wool**, which between them need iron, trees, crude and farms. Until then there are plain ones of boards and nails. The same works makes drop pods for Gravediggers. **There will be nights when you choose between the two.**
+A sealed coffin takes **steel, boards, wax and wool**, which between them need iron, trees, crude and farms. Until then there are plain ones of boards and nails. The same steel and wool go into guns and soldiers' coats. **There will be nights when you choose between the dead and the living.**
 
-### 4.3 Second contract
-Anyone who dies in service may have signed it (DESIGN.md 13.5). Gravediggers in the colony game are your own dead townspeople, with papers. Their families know.
+### 4.3 What they wear
+A recruit goes out in thin iron. Once you have barrow earth and wool, he gets a **trench suit:** 5 shell plates, 3 wool cloth, and his old kit inside it. **Suits come home on the empty ammunition cart.** One taken off the dead is made good for a single plate, the old number is struck out, and the next man wears it ([ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md)). Players choose their army's colours ✔, and each colony's company may have its own *(proposal,* [PAINT.md](PAINT.md)*)*. Paint costs nothing. There are no elite troops ✔.
 
 ---
 
@@ -163,7 +165,7 @@ So a crude field becomes a town of stills and tank trains, a far pit becomes a f
 | **Survey** | 6 | A team, a tent, a map of what is below |
 | **Camp** | 15 | Extractors, a Picket, crates out by truck |
 | **Hamlet** | 50 | First works, homes, a graveyard |
-| **Town** | 150 | Its own industry, school, aid post, company of Dirts, a name people use |
+| **Town** | 150 | Its own industry, muster hall, aid post, company of Dirts, a name people use |
 | **City** | 400 | Great Works, its own character and its own mind |
 
 A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow a **character** from what happened to them: proud, pious, hard, frightened, easy. They can quarrel with each other, refuse an order, or ask to be left alone.
@@ -176,7 +178,7 @@ A full planet is perhaps **8 to 12 colonies** and a few dozen camps. Towns grow 
 - **One alert list** in order of importance, with days until it bites.
 
 ### 5.5 Losing one
-A colony can fall. People are evacuated along whatever still runs. What you leave is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. Losing First Field, with nowhere to take its people, does.
+A colony can fall. People are evacuated along whatever still runs. **The standing plan is to wreck the rest on the way out:** charges in the works, fuel on the stores, the bridge dropped. You can say no. What is left whole is used: Dressers wear it, Paperers nest in it. The graves stay behind. You can go back for them. Losing one colony hurts the web but never ends the game. Losing First Field, with nowhere to take its people, does.
 
 ---
 
@@ -198,7 +200,7 @@ Two measures, shown on the map in our own polite words.
 ### 6.1 Each brood is a different engineering problem
 | Brood | What it does to a factory |
 |---|---|
-| **Sextons** | Undermine foundations, take bodies and coffins |
+| **Sextons** | Undermine foundations, take bodies, and open coffins |
 | **Paperers** | Eat timber, and wall off your belts with paper |
 | **Drowned** | Flood pits, move the river your power comes from |
 | **Dressers** | Steal parts, and later whole engines |
@@ -210,6 +212,8 @@ Two measures, shown on the map in our own polite words.
 
 The answer is sometimes guns, and sometimes **design**: metal sleepers, raised belts, spare loops, quiet fittings, changing signals, a river you leave alone.
 
+**Every brood is joined by the hive** inside the circles of its towers (Combs, our *psy towers*) and walking links (our *Psybugs*). So a brood reaches as far as its towers do, and you can see on the ground where that is. Being cut off is rare for them, and wild bugs are as bad for a factory as for an army: they care for nothing and go for whatever moved last ([DOCTRINE.md](DOCTRINE.md) 3b).
+
 ### 6.2 The other way
 A second branch of research opens if you watch, spare Carriers and listen to the Surgeon. **Return yards** give matter back. Open graves feed the soil. Shed shell is gathered instead of dug. It yields less, needs more thought, and the broods slowly stop coming. The Registry will not approve.
 
@@ -219,9 +223,10 @@ A second branch of research opens if you watch, spare Carriers and listen to the
 
 ## 7. How the army fits
 
-- **Everything in DESIGN.md about soldiers still holds:** thinking, drills, rescue, trenches, Pickets, tunnels, direct control.
+- **Everything in DESIGN.md about soldiers still holds:** thinking, drills, rescue, trenches, Pickets, tunnels, direct control. How both computers fight is [TACTICS.md](../TACTICS.md). What soldiers wear and carry is [ARMS_AND_ARMOUR.md](ARMS_AND_ARMOUR.md).
+- **The guns are fed by the factory.** You drag a shape on the ground and it comes true ([ARTILLERY.md](ARTILLERY.md)). A garrison battle uses 200 to 300 field shells, about three days of one press. Cut the line, and the guns go quiet a little later.
 - **Expeditions** go out from a colony with what you can spare, and come home with prisoners, samples and fewer people, or more.
-- **Overhead is made, not given.** A **launch lift** sends shells, bombs, coffins and fuel up to the Tender. Calls still have cooldowns, and now each also uses stock. Run out, and the sky goes quiet. *(The free calls in DESIGN.md 12.7 apply to stand-alone Operations only.)*
+- **Overhead is made, not given.** A **launch lift** sends shells, bombs, crates and fuel up to the Tender. Calls still have cooldowns, and now each also uses stock. Run out, and the sky goes quiet. *(The free calls in DESIGN.md 12.7 apply to stand-alone Operations only.)*
 - **Trenches and works share ground.** A belt can feed a gun pit. A spoil heap is a wall. A drain is a ditch.
 - **Field works:** a rail gun on your own rails, a repair shop that moves up, a bakery behind the line.
 - **The Deep Bore** is a Great Work that takes a country's output for a season.
@@ -256,14 +261,14 @@ This is now two deep games joined together. It can't also be six modes at once.
 | The colony game, solo and co-op | Versus, The Line, Patrol, Disputed Plot |
 | Thinking soldiers, digging, rescue | Stand-alone Operations and the online War |
 | Nine broods, added in stages, each with its own living economy | Silent operations, playable broods after the Sextons |
-| Direct control (simple) | The ride down, vehicles by hand |
+| Direct control (simple) | Vehicles by hand |
 
 ### 10.2 New build order
 Each step answers a question. **If the answer is no, fix it or stop.**
 
 | Step | Build | Question |
 |---|---|---|
-| **P0-Look** ✔ *(the user's gate)* | One scene, no game: thousands of bugs, volumetric smoke, explosions and gore at 60 frames a second ([ENGINE.md](ENGINE.md) 6) | Does it look better than the Defilade demo video? **The prototype isn't done until it does** |
+| **P0-Look** ✔ *(the user's gate)* | One scene, no game: thousands of bugs, volumetric smoke, explosions and gore at 60 frames a second ([ENGINE.md](../ENGINE.md)) | Does it look better than the Defilade demo video? **The prototype isn't done until it does** |
 | **P0-A Soldiers** | Grey shapes, cover, rescue, a trench, two bugs | Is it interesting to watch with no orders? |
 | **P0-B Factory** | Grey boxes. Drills, belts, arms, six machines, twelve items, power. No enemies | Does a tester redesign a line nobody asked them to? |
 | **P0-C Together** | Ten colonists, B's factory, A's soldiers, one night attack, one coffin | Does losing one person change how you build? |
@@ -276,7 +281,7 @@ Each step answers a question. **If the answer is no, fix it or stop.**
 **P2 is the real test.** One good colony is a known kind of game. Two that need each other, and both worth loving, is this one.
 
 ### 10.3 Technology, in plain words
-- **Engine:** a Rust brain with an Unreal 5 picture is recommended. See [ENGINE.md](ENGINE.md). On this PC the brain ran 50,000 bodies and a 10,000-machine factory inside its time budget.
+- **Engine** ✔: C# on BRUTAL. See [ENGINE.md](../ENGINE.md). On this PC the rules ran 50,000 bodies inside their time budget.
 - **Belts are cheap if you don't move every item.** Store the gaps between things and only touch the ends. It is a published method used by the best-known game of this kind.
 - **The whole planet runs all the time,** so factory rules must be small and exact, separate from the pictures, and able to run alone, fast.
 - **Only people you can see are fully thoughtful.** Elsewhere they follow the same needs in larger steps.

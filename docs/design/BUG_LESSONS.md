@@ -17,11 +17,10 @@
 | **Researcher** | works in a study house |
 | **Medic** | medics and nurses |
 | **Soldier** | rifle and automatic rifle |
-| **Gunner** | machine gun, mortar, rocket and field gun |
+| **Gunner** | machine gun, mortar, launcher and field gun |
 | **Flame trooper** | flamethrowers and fire crews |
 | **Signaller** | radio, telephone and balloon watchers |
 | **Crew** | trains, vehicles and aircraft |
-| **Gravedigger** | one of the already dead |
 | **Veteran** | anyone of veteran rank, as well as their job |
 
 ## Depth 1: From their own
@@ -51,6 +50,7 @@
 | **Furrows** | 3 Field hand | Where food comes from | Gardens in rows, a tenth more |
 | **Fields of fire** | 1 Gunner | Waiting for the reload | They go round guns, not at them |
 | **Silencing guns** | 3 Gunner | Fields of fire | Censers aim for crews and barrels first |
+| **Opening behind a shield** | 2 Gunner | Fields of fire | A Bier opens only with a Shoveller in front |
 | **What fire wants** | 1 Flame trooper | - | They scatter from a flamethrower before it lights |
 | **Wet shells** | 3 Flame trooper | What fire wants | Damp coats: fire does half |
 | **Carrying the hurt** | 1 Medic | - | They drag their wounded out of the open |
@@ -60,6 +60,7 @@
 
 | Lesson | Bodies needed | After | Gives |
 |---|---|---|---|
+| **Where they fall back to** | 8 Soldier | Zigzag trenches | When gas empties a trench, a Lych already lies on the way out they used last time |
 | **Where walls fail** | 2 Builder | Zigzag trenches | Underminers find the weakest wall |
 | **The iron road** | 4 Builder | Where walls fail | They know track, points and bridges, and how to spoil them quietly |
 | **Built like ours** | 7 Builder | The iron road | Chambers braced our way: half again as strong |
@@ -83,18 +84,17 @@
 |---|---|---|---|
 | **How to ask** | 4 Researcher | The answer first | Every lesson settles in half the time |
 | **Someone's habits** | 8 Veteran | Drills | Beadles fight in the manner of soldiers you knew |
-| **Falling from the sky** | 1 Gravedigger | Knowing the stroke | They are under cover before coffins land |
-| **The open back** | 3 Gravedigger | Falling from the sky | They take coffin walls from behind |
-| **The second death** | 6 Gravedigger | The open back | Their own dead may be asked to stay on |
+| **Where the gun stands** | 5 Gunner | Silencing guns | A gun that fires is found one step sooner, and they walk round its numbered points |
+| **All at once** | 7 Gunner | Where the gun stands | Different batteries land in the same second |
 | **Names** | 6 Unassigned | What people are | They set up markers with our letters on them |
 
 ## Keeping pace with mass-produced science (simulated)
 
 | | Day 10 | Day 20 | Day 40 | Day 60 | Day 80 | Day 100 |
 |---|---|---|---|---|---|---|
-| Humans: share of 40660 packs' worth of studies | 1% | 5% | 31% | 79% | 100% | 100% |
-| Bugs, when 0% of our dead are carried off | 2% | 11% | 16% | 23% | 23% | 23% |
-| Bugs, when 10% of our dead are carried off | 3% | 13% | 21% | 33% | 37% | 44% |
-| Bugs, when 25% of our dead are carried off | 3% | 16% | 28% | 45% | 53% | 61% |
-| Bugs, when 50% of our dead are carried off | 4% | 20% | 38% | 57% | 70% | 80% |
-| Bugs, when 100% of our dead are carried off | 6% | 28% | 51% | 77% | 89% | 96% |
+| Humans: share of 39790 packs' worth of studies | 1% | 5% | 32% | 81% | 100% | 100% |
+| Bugs, when 0% of our dead are carried off | 2% | 11% | 16% | 22% | 22% | 22% |
+| Bugs, when 10% of our dead are carried off | 3% | 13% | 21% | 32% | 38% | 45% |
+| Bugs, when 25% of our dead are carried off | 3% | 16% | 29% | 47% | 56% | 66% |
+| Bugs, when 50% of our dead are carried off | 4% | 20% | 41% | 63% | 76% | 86% |
+| Bugs, when 100% of our dead are carried off | 6% | 29% | 56% | 82% | 93% | 96% |

@@ -3,6 +3,30 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
+**Newest (4 December 2026, midday). These beat anything older in any file:**
+- **THE ARTISTIC CORE: humans are destructive and evil natured,** and see themselves as the righteous good guys. Shown, never said. `docs/design/DOCTRINE.md` section 1. Every picture, system and story choice serves it.
+- **Bugs are linked to the hive and go wild without it** (Tyranid-like). **The link is psionic.** A building (the Comb, or psy tower) makes a stable circle; Psybugs carry smaller ones. **Being cut off is rare, difficult and the result of poor planning.** `design/DOCTRINE.md` section 3b. This replaces every older line that says *no hive*.
+- **Bug weapons are part of their bodies:** tooth, claw, acid, fire, liquids that fill trenches, gases that incapacitate. *"Look to tyrannids for these designs."* Their principles, never their models or names. `design/DOCTRINE.md` 3d, `ART.md` 4. Older bans on acid mean neon green spit only.
+- **Humans give the bugs dull, unoriginal names:** a Beadle is a *Psybug*. The human player sees only those. List and rule: `design/DOCTRINE.md` section 3c. Every new bug thing needs both names.
+- **Each side has its own logic.** Bugs: recycling, re-use, symbiosis. Humans: scorched earth, destruction, expendable lives. Tactics, artillery and both computer players follow from it: `docs/design/DOCTRINE.md`.
+- **The planet's gravity is 0.9 of Earth's (8.83 m/s2).** Soldiers can wear slightly heavier armour than real ones, so armour may look heavy and sci-fi.
+- **Every design needs a practical reason why it was made that way, written in the game bible.** People, weapons, vehicles, buildings, bugs. No reason, no model.
+- **Everything Gravedigger is out:** the unit, the name, the drop coffins, the shovels and shovel emblem, the brown plate and brimmed miner's helmet (`STYLE_ANCHOR.png`). *The Burial Law, graves and what the bugs do with the dead stay.*
+- **Soldiers: think Astra Militarum** (the user, later on 4 December): a mass army of ordinary people in thick plate and long coats. **Black, white and orange** ✔ (*"look good though I like that"*). **No breathing pipe, no air filters, nothing that resists gas.** Ours, not copied: no eagles, skulls or their regiments' helmets.
+- **The soldier is `art/concept/73_infantry.jpg`** (the user: *"looks good"*, about the same squad in grey, and black, white and orange: *"I like that"*). Read it with one correction: **every** soldier has the orange left shoulder.
+- **Players can change the colour scheme** ✔ (the user: *"make the color scheme a customizable option for players, they love it with warhammer"*). Black, white and orange is only the default. Every human model is built with paint masks from the start.
+- **Who builds** ✔: Engineers, a builder unit as in Company of Heroes, build everything. Every infantry squad has one engineer of its own who builds field defences only. `design/ENGINEERS.md`. This replaces the Fettlers.
+- **Vehicles and supply are in** ✔: vehicle crews, armed vehicles, sci-fi tanks, shells, logistics, making and using ammunition, resupply. `design/VEHICLES.md` and `design/SUPPLY.md` (being written).
+- **A build in the user's hands comes first, and balance is theirs** ✔ (*"prefer getting a build into my hands to balance and use"*). No internal balancing rounds. Every number is a setting they can change in the game.
+- **The feel of the whole game is an arms race** ✔: we research them, they evolve under what kills them. *Not a mode or a separate version.* Ideas in `design/ARMS_RACE.md`. Scripted story missions come after the proof of concept works.
+- **In single player, humans have just arrived when the game starts** ✔ (*"no random villages of people this breaks lore we just arrived when the game starts in single player"*). No human towns, settlements, ruins, graves, roads, old war or rebels on the planet but what the player makes. **The main headquarters recruits people** ✔ (*"Main headquarters for humans shoudl do this job"*); there is no separate muster hall.
+- **No civilians at all** ✔: *"everyone has a job and cost to make new people"*. No children, births, refugees or free arrivals. New people are ordered at the headquarters and paid for (`design/PEOPLE.md` 6).
+- **No elite troops.** The user removed the Beaters (*"i'd just remove that unit"*): their back board had no good reason. Don't design a replacement unless asked. Anything in older files that waits for "the elite troops" goes.
+- **Gas means retreat.** When a gas bug gets close enough to fill a section of trench, the soldiers leave that section. They have no other answer of their own.
+- **Artillery is designed for both sides, bug artillery included, and must be as fun to use as Defilade's.**
+- **WinterLine's military tactics research is ported** for this game: `docs/TACTICS.md`.
+
+0. **Things should trend towards the look of** `art/concept/60_approved_wide.jpg`, which the user loved. A direction, not a rule or a limit.
 1. **Art: Defilade and Warhammer combined. Bugs: Tyranid and Helldivers' bugs combined,** heavily.
 2. **Tests:** none designed over 15 minutes; a hard cutoff; only for major changes, large batches, or changes likely to break everything.
 3. **The film shows late game,** proving everything works.
@@ -28,8 +52,8 @@ Worked backwards from the film.
 |---|---|---|---|
 | **W0** | Ground laid ✔ | Project, rules, contracts, live harness, stand-in battle | Done |
 | **W1** | **The look and the engine room** | Crowd · effects from live events · gore · ground · first bugs · first humans and bastion · battle rules · factory rules | **Graphics gate** (section 4) |
-| **W2** | **Two armies that think** | Squads, cover, suppression, morale, medics · vehicles and guns · orbit calls and coffins · bug fighters (Censer, Lych, Underminer, Mourner, Beadle, Verger) and how they decide · trenches and tunnels · voices of both | Two AI armies fight for 15 simulated minutes, and neither does anything a watcher calls stupid more than once a minute. 3,000 bodies, 45 fps |
-| **W3** | **Two industries that work** | Human machines, belts, pipes, power, jobs, people's days · the buildings · bug trades, trails, seam, Hearth, Cistern, Moulting hall · the bug workers · both computers as builders | Each side, left alone, grows from day 1 to day 10 and arms itself only from what it dug |
+| **W2** | **Two armies that think** | **Soldiers remodelled as heavy trench infantry; coffins, shovels and the old soldier removed** · **gravity 8.83 in one place, used by rules, effects, gore and shaders** · **each side's own sums and habits, from `design/DOCTRINE.md`** · squads, cover, suppression, morale, medics, from `TACTICS.md` · **artillery for both sides, from `design/ARTILLERY.md`** · **liquids and gas that follow the real shape of trenches and craters** · **the first two vehicles and their crews** (`design/VEHICLES.md`) · **ammunition used, carried and resupplied in battle** (`design/SUPPLY.md`) · **the squad engineer and his field defences** (`design/ENGINEERS.md`) · bug fighters (Censer, Lych, Underminer, Mourner, Beadle, Verger) and how they decide · trenches and tunnels · voices of both | **The user says the artillery is as fun as Defilade's.** Two AI armies fight for 15 simulated minutes, and neither does anything a watcher calls stupid more than once a minute. 3,000 bodies, 45 fps |
+| **W3** | **Two industries that work** | **The headquarters: new people ordered there and paid for** (its look and its reason come first) · **Ammunition made in the works, and only what was made can be fired** · **Engineers who build everything you draw** (`design/ENGINEERS.md`), Masons for the bugs · Human machines, belts, pipes, power, jobs, people's days · the buildings · bug trades, trails, seam, Hearth, Cistern, Moulting hall · the bug workers · both computers as builders | Each side, left alone, grows from day 1 to day 10 and arms itself only from what it dug |
 | **W4** | **Lines and planet** | Maps from a seed, whole planet drawn near and far · railway, stations, promises · research on both sides · colonies, expansion, strategy of both computers | A headless match reaches late game. A cut line hurts, both ways |
 | **W5** | **Late game at full size** | Balance from many fast matches · saving and loading · speed · weather and time of day · sound | A late-game save that has everything in `FILM.md` 1.5. Heaviest moment 30 fps live, aim 60 |
 | **W6** | **The film** | Camera director · rendering · sound mix · **the interrogation** · repairs, two or more rounds | `FILM.md` passes, and the user says yes |
@@ -37,6 +61,14 @@ Worked backwards from the film.
 
 W7 needs nothing from the film, so its interface parts can begin beside W5.
 
+### W2 opens with these, in this order
+1. **Clean the picture:** coffins, spade signs, the old soldiers and WinterLine's Second World War models out; gravity 8.83 in one place (exact places: GAME_BIBLE 17, and the cold reader's list in the design commit).
+2. **The battle in a window:** real speed, mouse to ground, lines drawn on the ground, sound, pause. Today it is only drawn to pictures and film. One owner.
+3. **The ten-minute artillery toy** (`ARTILLERY.md` 10, step A). **The user plays it.** No new gun or bug battery is modelled before they like it.
+4. The rest of W2, by the tables in `TACTICS.md` 8 and `ARTILLERY.md` 10. **Fix first:** today's bug AI knows things it hasn't seen, and killing one Psybug stuns its whole household.
+
+**Owed before they are needed:** four bug lessons · what colonists wear, before W3 · everything in GAME_BIBLE 8.12.
+**Speed is measured only when nothing else uses the graphics card.** The bench's SSAO time is the check: about 0.85 ms on a free card.
 ## 4. The graphics gate (end of W1)
 One running battle, offscreen on the RTX 3060 at 1920x1080. All from the simulation's events, nothing timed by hand.
 
@@ -70,4 +102,4 @@ Small edits elsewhere are allowed when unavoidable. List them in the report so t
 | One graphics card for many agents | One turn at a time through `tools/run.py`. Half the tracks don't need it |
 | The computer players are dull to watch | W2 is judged by watching, not by win rates |
 | Late game never happens by itself | Headless matches every workflow from W3 on |
-| The names *Dirtside* and *Gravediggers* are used by others | New names or legal advice before anything is public |
+| The name *Dirtside* is used by others. *(So was the old elite unit's, which is out)* | New names or legal advice before anything is public |
