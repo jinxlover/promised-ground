@@ -52,8 +52,8 @@ void main()
         // Mud thrown up from the ground, and damp above it.
         float mud = smoothstep(0.95, 0.0, up + (mid - 0.5) * 0.9) * (loose ? 0.0 : 1.0); albedo = mix(albedo * (1.0 - 0.25 * smoothstep(2.4, 0.3, up + big)), vec3(0.105, 0.075, 0.048) * (0.7 + 0.6 * mid), mud * 0.75); metal *= 1.0 - mud; rough = mix(rough, 0.8, mud * 0.7);
         // Damage: scorch from half health down, ragged bright edges where it broke.
-        float hurt = clamp(1.0 - state.y, 0.0, 1.0); float scorch = smoothstep(1.0 - hurt * 1.1, 1.25 - hurt * 1.1, placeNoise(worldPosition * 0.55 + light.z * 11.0) * 0.7 + mid * 0.3 + 0.25); albedo = mix(albedo, vec3(0.016, 0.014, 0.013), scorch * 0.85); metal *= 1.0 - scorch * 0.8; rough = mix(rough, 0.95, scorch);
-        if (state.y < 0.5 && under < 0.22) { albedo = mix(stone ? vec3(0.30, 0.27, 0.23) : vec3(0.10, 0.07, 0.05), albedo, smoothstep(0.03, 0.22, under)); metal *= 0.3; }
+        float hurt = clamp(1.0 - state.y, 0.0, 1.0); float scorch = smoothstep(1.0 - hurt * 1.1, 1.25 - hurt * 1.1, placeNoise(worldPosition * 0.55 + light.z * 11.0) * 0.7 + mid * 0.3 + 0.25); albedo = mix(albedo, vec3(0.016, 0.014, 0.013), scorch * 0.68); metal *= 1.0 - scorch * 0.8; rough = mix(rough, 0.95, scorch);
+        if (state.y < 0.5 && under < 0.22) { albedo = mix(stone ? vec3(0.20, 0.18, 0.155) : vec3(0.10, 0.07, 0.05), albedo, smoothstep(0.03, 0.22, under)); metal *= 0.3; }
         if (state.x < 0.999) { float fresh = smoothstep(1.2, 0.1, under); albedo = mix(albedo, albedo * 1.25 + 0.02, fresh); }
     }
     if (inside) { albedo *= 0.5; occlusion *= 0.45; metal = 0.0; rough = 0.95; }

@@ -28,7 +28,7 @@ layout(location = 6) in vec4 iPlace;   // xyz, w yaw
 layout(location = 7) in vec4 iState;   // built, health, busy, full
 layout(location = 8) in vec4 iMove;    // phase, previous phase, seed, first part
 layout(location = 9) in vec4 iTint;    // what it holds: rgb, w height of the place (m)
-layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1)
+layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1), z size (1 as built)
 
 mat3 yawMatrix(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
 
@@ -70,7 +70,7 @@ vec3 movePart(vec3 p, uint part, float stepAt, float phase, float busy, float fu
     return p + k * amp * busy; // 8: opens with Busy
 }
 
-vec3 placeWorld(vec3 local) { return iPlace.xyz + yawMatrix(iPlace.w) * local; }
+vec3 placeWorld(vec3 local) { return iPlace.xyz + yawMatrix(iPlace.w) * (local * iLight.z); }
 // Foundations: what stands on the ground at y 0 reaches down into it, so slopes never show a gap.
 vec3 founded(vec3 p) { if (p.y < 0.004 && inWhat.y == 0u) p.y -= 1.2; return p; }
 #endif

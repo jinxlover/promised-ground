@@ -455,7 +455,7 @@ def trench_timber(k):
         for i in range(2): reuse(k, "revet_a", at(-1.25 + i * 1.25, -.75, -.02) @ rot("X", -9) @ Matrix.Diagonal((1.24, 1, 1, 1)), 260 if k.d == 0 else 60)
     for x in (-1.05, 0, 1.05): k.bar((x, -.4, -.06), (x, 1.32, -.30), .13, .13, "timber", .02, turn=True); k.bar((x, 0, -1.0), (x, .95, -.25), .10, .10, "timber", .01, turn=True)
     pts = [(1.95, -.10), (1.30, .20), (.72, .66), (.30, .98), (.02, 1.10), (-.16, 1.06)]; n = (6, 3, 1)[k.d]; import random; r = random.Random(3)
-    J = [[(0 if i in (0, n) else r.uniform(-.09, .09)) * (0 < j < 5) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
+    J = [[(0 if i in (0, n) else r.uniform(-.09, .09)) * (0 < j < 5) + (.28 * math.sin(i * 2 * math.pi / n) + .16 * math.sin(i * 4 * math.pi / n + 1) - .13 if j == 0 else 0) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
     for i in range(n):
         for j in range(5): q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q, "earth", uv=[(v.x, v.z - v.y * .9) for v in q], split=False)
     for x in (-1.25, 1.25): e = [V((x, y, z)) for z, y in pts] + [V((x, -.3, -.16))]; k.face(e if x < 0 else e[::-1], "earth")
@@ -508,7 +508,7 @@ def drill(k):
     with k.under(at(0, 1.35, 1.35) @ rot("X", 24)): k.box((0, -.06, 1.0), (1.2, .08, 2.6), "steel", .01); [k.box((s * .62, .16, 1.0), (.08, .5, 2.6), "iron", .015) for s in (-1, 1)]; k.box((0, .05, 1.0), (1.0, .16, 2.4), "lumps", 0)
     k.bar((-.5, .3, 3.0), (-.5, .75, 3.0), .12, .12, "iron"); k.bar((.5, .3, 3.0), (.5, .75, 3.0), .12, .12, "iron"); k.box((0, 1.35, .4), (1.7, 1.5, 1.9), "iron", .06); k.box((0, 1.25, 1.38), (1.3, .5, .05), "orange", .01)
     k.moving(SPIN, (0, 0, 0), (0, 1, 0), 5.0); k.lathe([(0, 0), (.30, .2), (.34, .55), (.22, .7), (.16, .8), (.16, 5.4)], (0, 1.9, 0), (0, 1, 0), "steel", 10)
-    for i in range((24, 12, 5)[k.d]): a, b = i * .8, (i + 1) * .8; y = 2.1 + i * (5.0 / (24, 12, 5)[k.d]); r = .30; dy = 5.0 / (24, 12, 5)[k.d]; q = [(0.12 * math.cos(a), y, .12 * math.sin(a)), (r * math.cos(a), y, r * math.sin(a)), (r * math.cos(b), y + dy, r * math.sin(b)), (.12 * math.cos(b), y + dy, .12 * math.sin(b))]; k.face(q, "steel", .6, split=False); k.face(q[::-1], "steel", .6, split=False)
+    for i in range((24, 12, 5)[k.d]): a, b = i * .8, (i + 1) * .8; y = 2.1 + i * (5.0 / (24, 12, 5)[k.d]); r = .30; dy = 5.0 / (24, 12, 5)[k.d]; q = [(0.12 * math.cos(a), y, .12 * math.sin(a)), (r * math.cos(a), y, r * math.sin(a)), (r * math.cos(b), y + dy, r * math.sin(b)), (.12 * math.cos(b), y + dy, .12 * math.sin(b))]; k.face(q, "steel", .6, split=False)
     k.moving(SLIDE, (0, 0, 0), (0, 1, 0), .35, -.45); k.box((0, 5.2, 0), (1.1, .5, .9), "iron", .05); k.box((0, 5.2, 0), (.7, .56, 1.0), "orange", .02); k.still()
 
 
@@ -575,6 +575,71 @@ def wires(k):
         for s in (-1, 1):
             p = [V((s * w, y - 4 * sag * t * (1 - t), 25 * t)) for t in [i / n for i in range(n + 1)]]
             for a, b in zip(p, p[1:]): k.bar(a, b, .035, .035, "iron")
+
+
+@kind("machine_tank")
+def tank(k):
+    """A riveted tank, 4.5 m across: a lit gauge strip on its front, pipes in at the top and out at the foot."""
+    k.box((0, .2, 0), (4.4, .4, 4.4), "concrete", .05, sides="xXYzZ"); k.lathe([(1.95, 0), (1.95, 4.2), (1.80, 4.55), (.9, 5.05), (.45, 5.15)], (0, .4, 0), (0, 1, 0), "plate", 20); k.lathe([(.45, 0), (.45, .25), (.55, .28), (.55, .38), (0, .42)], (0, 5.5, 0), (0, 1, 0), "iron", 12)
+    for y in (.45, 1.75, 3.05, 4.4): k.cyl((0, y, 0), (0, y + .16, 0), 2.0, "iron", 20, bevel=.02)
+    k.pipe([(0, 5.7, 0), (0, 6.2, 0), (1.9, 6.2, 0), (2.25, 6.2, 0), (2.25, .9, 0)], .14, "rust", 10); k.pipe([(0, .9, 1.8), (0, .9, 2.25), (-1.4, .9, 2.25)], .16, "brass", 10); k.box((.7, 2.4, 1.86), (.22, 3.2, .16), "iron", .02, rot("Y", 0)); k.box((.7, 2.4, 1.95), (.09, 2.9, .03), "glow"); k.light((.7, 2.4, 2.2), .35, 2.2)
+    if k.d == 0:
+        for i in range(13): k.box((-.9, .7 + i * .36, 1.86), (.40, .035, .035), "iron", m=I)
+        for s in (-.2, .2): k.bar((-.9 + s, .5, 1.88), (-.9 + s, 5.1, 1.88), .05, .05, "iron")
+
+
+@kind("machine_arm")
+def arm(k):
+    """A loading arm, one 1.5 m tile: swings from back to front, its claw down at each end."""
+    k.box((0, .10, 0), (1.1, .2, 1.1), "iron", .03); k.lathe([(.36, 0), (.36, .25), (.26, .35), (.24, .75)], (0, .2, 0), (0, 1, 0), "plate", 12); k.box((-.42, .45, -.3), (.22, .5, .4), "orange", .02)
+    k.moving(SWING, (0, 0, 0), (0, 1, 0), .33, 1.57); k.lathe([(.28, 0), (.30, .05), (.30, .25), (.2, .35), (0, .36)], (0, .95, 0), (0, 1, 0), "iron", 12); k.bar((0, 1.12, 0), (.55, 1.95, 0), .20, .17, "orange", .02, up=(0, 0, 1)); k.cyl((.55, 1.95, -.16), (.55, 1.95, .16), .13, "steel", 10); k.bar((.55, 1.95, 0), (1.35, 1.35, 0), .16, .14, "iron", .02, up=(0, 0, 1)); k.bar((.12, 1.45, .12), (.62, 1.72, .12), .06, .06, "steel")
+    k.cyl((1.35, 1.40, -.12), (1.35, 1.40, .12), .09, "steel", 8); k.bar((1.35, 1.35, 0), (1.35, 1.05, 0), .09, .09, "steel")
+    for s in (-1, 1): k.bar((1.35, 1.08, s * .05), (1.35, .90, s * .20), .07, .05, "iron"); k.bar((1.35, .90, s * .20), (1.35, .72, s * .12), .07, .05, "iron")
+    k.still()
+
+
+@kind("machine_post")
+def post(k):
+    """A timber post for wires, 7 m, with a lamp."""
+    k.lathe([(.17, 0), (.13, 7.0), (0, 7.05)], (0, 0, 0), (0, 1, 0), "timber", 8); k.bar((-.8, 6.4, 0), (.8, 6.4, 0), .12, .14, "timber", .01); k.bar((-.5, 6.35, 0), (0, 5.8, 0), .05, .05, "iron"); k.bar((.5, 6.35, 0), (0, 5.8, 0), .05, .05, "iron")
+    for x in (-.7, -.3, .3, .7): k.lathe([(.03, 0), (.06, .04), (.03, .08), (.06, .12), (0, .17)], (x, 6.46, 0), (0, 1, 0), "rust", 8)
+    k.bar((0, 4.2, 0), (0, 4.25, .5), .05, .05, "iron"); k.lamp((0, 3.75, .5), .8)
+
+
+def gabled(k, w, d, h, ridge, wall, roof="sheet"):
+    for z, f in ((d / 2, 1), (-d / 2, -1)): q = [(-w / 2, 0, z), (w / 2, 0, z), (w / 2, h, z), (0, ridge, z), (-w / 2, h, z)]; k.face((q if f > 0 else q[::-1])[:3] + (q if f > 0 else q[::-1])[3:], wall)
+    for x, f in ((w / 2, 1), (-w / 2, -1)): q = [(x, 0, d / 2), (x, 0, -d / 2), (x, h, -d / 2), (x, h, d / 2)]; k.face(q if f > 0 else q[::-1], wall)
+    for f in (1, -1):
+        a = V((f * (w / 2 + .35), h - .28, 0)); b = V((0, ridge + .05, 0)); n = (b - a).cross(V((0, 0, f))).normalized(); t = V((0, .07, 0)); q = [a + V((0, 0, d / 2 + .3)), a - V((0, 0, d / 2 + .3)), b - V((0, 0, d / 2 + .3)), b + V((0, 0, d / 2 + .3))]; q = q if f > 0 else q[::-1]; k.face([p + t for p in q], roof); k.face([p - t for p in q[::-1]], roof)
+    k.bar((0, ridge + .12, -d / 2 - .3), (0, ridge + .12, d / 2 + .3), .35, .1, "iron", .02)
+
+
+@kind("house")
+def house(k):
+    """A house for six: brick on a concrete foot, a tin roof, a stove pipe, lamps at the windows. 7.5 by 6 m."""
+    k.box((0, .25, 0), (7.4, .5, 5.8), "concrete", .05, sides="xXYzZ")
+    with k.under(at(0, .5, 0)): gabled(k, 6.8, 5.2, 3.3, 5.2, "brick"); door(k, at(0, 0, 2.6), 1.05, 2.15, "timber")
+    for x in (-2.2, 2.2):
+        for z, yaw in ((2.6, 0), (-2.6, 180)):
+            with k.under(at(x if yaw == 0 else -x, 2.2, z) @ rot("Y", yaw)): k.box((0, 0, .03), (1.25, 1.35, .12), "timber", .02); k.box((0, 0, .10), (.95, 1.05, .02), "glow", sides="Z"); k.bar((0, -.5, .12), (0, .5, .12), .06, .04, "timber"); k.box((0, -.76, .12), (1.45, .12, .3), "concrete", .02); k.light((0, 0, .6), .4, 2.4, .5)
+    for x in (-3.4, 3.4):
+        for z in (-2.6, 2.6): k.box((x, 2.0, z), (.45, 3.4, .45), "concrete", .03, sides="xXzZY")
+    k.lathe([(.16, 0), (.14, 2.0), (.24, 2.05), (.2, 2.2), (0, 2.4)], (1.6, 4.4, -.9), (0, 1, 0), "rust", 10); k.smoke((1.6, 6.9, -.9), .16, .4); k.box((-3.75, .65, 1.2), (.5, 1.1, 1.8), "timber", .03)
+
+
+@kind("store_shed", stack=True)
+def shed(k):
+    """An open-fronted store, 4.5 m: what is in it shows."""
+    k.box((0, .08, 0), (4.5, .16, 4.5), "concrete", .03, sides="xXYzZ"); H = 3.5
+    for x in (-2.1, 0, 2.1):
+        for z in (-2.1, 2.1):
+            if x == 0 and z > 0: continue
+            k.bar((x, .1, z), (x, H + (.6 if z > 0 else 0), z), .2, .2, "timber", .02, turn=True)
+    for x, f in ((-2.15, -1), (2.15, 1)): q = [(x, .3, 2.1), (x, .3, -2.1), (x, H, -2.1), (x, H + .6, 2.1)]; k.face(q if f > 0 else q[::-1], "sheet")
+    q = [(2.1, .3, -2.15), (-2.1, .3, -2.15), (-2.1, H, -2.15), (2.1, H, -2.15)]; k.face(q, "sheet"); r = [(-2.5, H + .75, 2.6), (2.5, H + .75, 2.6), (2.5, H - .02, -2.5), (-2.5, H - .02, -2.5)]; k.face(r, "sheet", turn=False); k.face([V(p) - V((0, .08, 0)) for p in r[::-1]], "timber"); k.bar((-2.2, H + .55, 2.1), (2.2, H + .55, 2.1), .22, .16, "timber"); k.lamp((1.7, 2.9, 2.35), .8); k.box((-1.6, H + .58, 2.25), (.9, .5, .06), "bone", .01)
+    k.moving(STACK); n = 18
+    for i in range(n): stack(k, i, n); x = (i % 3 - 1) * 1.15; z = -1.35 + (i // 3 % 2) * 1.05; y = .16 + (i // 6) * .82; k.box((0, 0, 0), (1.02, .78, .94), "timber", .02, at(x, y + .39, z) @ rot("Y", i * 31 % 7 - 3)); k.box((0, .18, 0), (1.05, .09, .97), "iron", .01, at(x, y + .39, z) @ rot("Y", i * 31 % 7 - 3)) if k.d < 2 else None
+    k.still()
 
 
 # ------------------------------------------------------------------------------------------------ pictures (Cycles on the processor, for judging shapes)

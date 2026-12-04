@@ -21,7 +21,7 @@ public struct PlaceInstance
     public Vector4 Move;
     /// <summary>Colour of what it holds, w height (the pass fills it in).</summary>
     public Vector4 Tint;
-    /// <summary>Lamps, fires, 0..1.</summary>
+    /// <summary>Lamps, fires, 0..1; z size (1 as built).</summary>
     public Vector4 Light;
 }
 
@@ -39,7 +39,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     private sealed class Kind
     {
         public required PlaceModel Model; public required Level[] Levels; public int FirstPart; public Vector3 Centre; public float Radius; public bool Moves;
-        public PlaceInstance[] Items = new PlaceInstance[16]; public Vector3[] Points = new Vector3[16]; public byte[] Lod = new byte[16]; public int Count;
+        public PlaceInstance[] Items = new PlaceInstance[16]; public Vector3[] Points = new Vector3[16]; public byte[] Lod = new byte[16]; public int Count; public float Reach = 1;
         public int[] First = new int[3], Number = new int[3]; // the camera's own instance runs, shared by its passes
     }
 
@@ -96,11 +96,11 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     public void Set(int kind, ReadOnlySpan<PlaceInstance> items, bool stillChanged)
     {
         var k = _kinds[kind]; if (k.Items.Length < items.Length) { var n = (int)BitOperations.RoundUpToPowerOf2((uint)items.Length); k.Items = new PlaceInstance[n]; k.Points = new Vector3[n]; k.Lod = new byte[n]; }
-        items.CopyTo(k.Items); k.Count = items.Length; if (stillChanged) ShadowVersion++;
+        items.CopyTo(k.Items); k.Count = items.Length; k.Reach = 1; if (stillChanged) ShadowVersion++;
         for (var i = 0; i < k.Count; i++)
         {
             ref var t = ref k.Items[i]; t.Move.W = k.FirstPart; t.Tint.W = k.Model.Max.Y; var (s, c) = MathF.SinCos(t.Place.W);
-            k.Points[i] = new Vector3(t.Place.X + k.Centre.X * c + k.Centre.Z * s, t.Place.Y + k.Centre.Y, t.Place.Z - k.Centre.X * s + k.Centre.Z * c);
+            var m = k.Centre * t.Light.Z; k.Points[i] = new Vector3(t.Place.X + m.X * c + m.Z * s, t.Place.Y + m.Y, t.Place.Z - m.X * s + m.Z * c); k.Reach = MathF.Max(k.Reach, t.Light.Z);
         }
     }
 
@@ -119,7 +119,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         {
             for (var i = 0; i < k.Count; i++)
             {
-                if (!MeshPass.SphereVisible(planes, k.Points[i], k.Radius)) { k.Lod[i] = 255; continue; }
+                if (!MeshPass.SphereVisible(planes, k.Points[i], k.Radius * k.Reach)) { k.Lod[i] = 255; continue; }
                 var px = k.Radius / MathF.Max(1f, Vector3.Distance(frame.CameraPosition, k.Points[i])) * perRadian; k.Lod[i] = (byte)(px >= NearPixels ? 0 : px >= NearPixels / 4 ? 1 : 2);
             }
             for (byte l = 0; l < 3; l++)
@@ -157,7 +157,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         foreach (var k in _kinds)
         {
             var level = k.Levels[l]; var (from, count) = moving ? (level.Still, level.Count - level.Still) : (0, level.Still); if (count == 0 || k.Count == 0 || k.Radius * 2 < width / 1200f) continue;
-            var first = _cursor; for (var i = 0; i < k.Count && _cursor < _capacity; i++) if (MeshPass.SphereVisible(planes, k.Points[i], k.Radius)) data[_cursor++] = k.Items[i];
+            var first = _cursor; for (var i = 0; i < k.Count && _cursor < _capacity; i++) if (MeshPass.SphereVisible(planes, k.Points[i], k.Radius * k.Reach)) data[_cursor++] = k.Items[i];
             if (_cursor == first) continue;
             if (!bound)
             {
