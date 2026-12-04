@@ -115,8 +115,11 @@ public sealed class SettingsState
     /// <summary>The folder of battle files a new battle starts from, written now; null when the game's own will do.</summary>
     public string? MakeBattleFiles() { if (!Changed.Keys.Any(k => !k.StartsWith("battle."))) return null; var folder = Path.Combine(Home, "battle"); Numbers.Write(folder, Changed); return folder; }
 
-    /// <summary>For the first battle after the game is started: the files with what the player used last time, or null.</summary>
-    public static string? LastBattleFiles() { try { var s = new SettingsState(); s.LoadLast(); return s.MakeBattleFiles(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+    /// <summary>For the first battle after the game is started: the size and the numbers the player used last time, or the setup as it is.</summary>
+    public static PlaySetup LastUsed(PlaySetup setup)
+    {
+        try { var s = new SettingsState(); if (!File.Exists(s.Last)) return setup; s.LoadLast(); return setup with { Bugs = (int)s[s.Numbers.Find("battle.bugs")!], Men = (int)s[s.Numbers.Find("battle.men")!], Data = s.MakeBattleFiles() }; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return setup; }
+    }
 
     // ---- In words
 

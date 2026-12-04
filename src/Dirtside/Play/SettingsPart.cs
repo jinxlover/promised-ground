@@ -26,13 +26,13 @@ public sealed class SettingsPart : IPlayPart
     private sealed record Row(BattleNumber Number, string Label, string Tip, string Format);
     private enum Asking { Nothing, Save, Load, ResetAll }
     private readonly IChanging? _battle; private readonly Dictionary<string, float> _begun = []; private readonly Row[] _rows; private readonly Dictionary<string, string[]> _moves = []; private readonly string[] _tabs;
-    private int _acted = -1, _kept; private bool _actedOwn; private float _sinceChange, _saidFor; private string _summary = "", _name = "", _note = "", _said = "", _handleOpen = ""; private bool _bad; private Asking _asking; private List<(string Path, string Name, string Date, string Note)> _files = [];
+    private int _acted = -1, _kept, _mine; private bool _actedOwn; private float _sinceChange, _saidFor; private string _summary = "", _name = "", _note = "", _said = "", _handleOpen = ""; private bool _bad; private Asking _asking; private List<(string Path, string Name, string Date, string Note)> _files = [];
 
     public SettingsPart(PlayContext c)
     {
         State = new SettingsState(); State.LoadLast(); var n = State.Numbers; _tabs = [.. n.Tabs]; _battle = c.Battle as IChanging ?? c.Live?.Sim as IChanging;
         // The size of this battle is what was asked for, wherever that was. The other numbers it began with are in its folder.
-        if (State[Bugs] != c.Setup.Bugs) { if (n.Handles.FirstOrDefault(h => h.Id == "bugs") is { } h) State.Set(h, 1); State.Set(Bugs, c.Setup.Bugs); } if (State[Men] != c.Setup.Men) State.Set(Men, c.Setup.Men); _kept = State.Version;
+        var begun = State.Version; if (State[Bugs] != c.Setup.Bugs) { State.Set(Bugs, Bugs.Own); if (n.Handles.FirstOrDefault(h => h.Id == "bugs") is { } h) State.Set(h, c.Setup.Bugs / Bugs.Own); if (State[Bugs] != c.Setup.Bugs) State.Set(Bugs, c.Setup.Bugs); } if (State[Men] != c.Setup.Men) State.Set(Men, c.Setup.Men); _kept = State.Version; if (begun != _kept) Remember();
         if (c.Setup.Data is { } folder) try { foreach (var (k, v) in n.Read(folder)) _begun[k] = v; } catch (Exception e) when (e is IOException or JsonException) { } _begun[Bugs.Key] = State[Bugs]; _begun[Men.Key] = State[Men];
         _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* Needs a new battle.", Acts.Next => "\n+ Felt when he next loads.", _ => "\nFelt at once." }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
     }
@@ -44,7 +44,7 @@ public sealed class SettingsPart : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        if (input.Take("F1")) _open = !_open; input.Take("F2"); Comparing = input.Held.Contains("F2") && State.Changed.Count > 0; if (_acted != State.Version || _actedOwn != Comparing) Act();
+        if (input.Take("F1")) _open = !_open; input.Take("F2"); Comparing = input.Held.Contains("F2") && _mine > 0; if (_acted != State.Version || _actedOwn != Comparing) Act();
         if (_kept != State.Version) { _kept = State.Version; _sinceChange = 0.001f; } else if (_sinceChange > 0 && (_sinceChange += input.Dt) > 0.6f) Remember(); if (_saidFor > 0) _saidFor -= input.Dt;
     }
 
@@ -52,7 +52,7 @@ public sealed class SettingsPart : IPlayPart
     private void Act()
     {
         _acted = State.Version; _actedOwn = Comparing; Waiting = 0; var use = new Dictionary<string, float>(); foreach (var n in State.Numbers.All) { var fresh = n.Acts == Acts.New; var v = fresh ? Begun(n) : Comparing ? n.Own : State[n]; if (v != n.Own) use[n.Key] = v; if (fresh && State[n] != Begun(n)) Waiting++; }
-        _battle?.Change(State.Numbers.Make(use)); _moves.Clear(); var many = State.Changed.Count; _summary = many == 0 ? "Everything is the game's own." : many == 1 ? "1 number is yours. Hold F2 to see the game's own." : $"{many} numbers are yours. Hold F2 to see the game's own.";
+        _battle?.Change(State.Numbers.Make(use)); _moves.Clear(); var many = _mine = State.Changed.Keys.Count(k => !k.StartsWith("battle.")); _summary = many == 0 ? "Everything is the game's own." : many == 1 ? "1 number is yours. Hold F2 to see the game's own." : $"{many} numbers are yours. Hold F2 to see the game's own.";
     }
 
     private void Remember() { _sinceChange = 0; if (State.SaveLast() is { } e) Say(e, true); }
@@ -73,7 +73,7 @@ public sealed class SettingsPart : IPlayPart
 
     private void Body(PlayContext c, IUi ui)
     {
-        var s = State; ui.Text(_summary, s.Changed.Count == 0 ? Dim : Orange, 14);
+        var s = State; ui.Text(_summary, _mine == 0 ? Dim : Orange, 14);
         if (ui.Button("Start again with these")) Again(c); ui.SameLine(); ui.Text(Waiting == 0 ? "The same battle from the beginning." : Waiting == 1 ? "1 change waits for this." : $"{Waiting} changes wait for this.", Waiting == 0 ? Dim : Orange, 14);
         if (ui.Button("Save as...")) _asking = _asking == Asking.Save ? Asking.Nothing : Asking.Save; ui.SameLine(); if (ui.Button("Load")) { _asking = _asking == Asking.Load ? Asking.Nothing : Asking.Load; _files = s.List(); } ui.SameLine();
         if (ui.Button("Copy my changes")) { if (SettingsClipboard.Copy(s.Readable())) Say("Copied. Paste it wherever you like."); else Say("Windows wouldn't give up the clipboard. Try again.", true); } ui.SameLine(); if (ui.Button("Reset all")) _asking = Asking.ResetAll;
