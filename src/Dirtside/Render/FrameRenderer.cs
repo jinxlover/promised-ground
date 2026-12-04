@@ -148,6 +148,7 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Whether the last frame kept the still casters' shadow cascades (moving casters drawn on top).</summary>
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
+    public Dictionary<string, double> Writing => _timer.Writing;
 
     public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality) { }
 

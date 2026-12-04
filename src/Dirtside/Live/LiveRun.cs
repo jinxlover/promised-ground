@@ -76,7 +76,7 @@ public static class LiveRun
 
     private static void Play(Options o, LiveContext c, List<ILivePart> parts, Earth earth, GroundDressing dressing)
     {
-        const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var watch = new Stopwatch();
+        const double tick = 1.0 / ISimView.TicksPerSecond; var simMs = new List<double>(); var digMs = new List<double>(); var partMs = parts.ToDictionary(p => p.Name, _ => 0.0); var tickMs = parts.ToDictionary(p => p.Name, _ => 0.0); var ticks = 0; var renderMs = 0.0; var waitMs = 0.0; var watch = new Stopwatch();
         // Sim.Tick ticks are done; tick k covers (k-1)*tick .. k*tick. A frame at time t needs tick floor(t/tick)+1 finished.
         // While the card draws, the next tick is worked out on other threads (nothing reads the simulation then); the parts are told of it before the frame that needs it.
         // A start days into a game (the factory's) is reached by the rules alone; the picture joins for the last minute.
@@ -87,11 +87,11 @@ public static class LiveRun
         c.Gpu.WhileWaiting = () => { if (ahead is null && next >= 0 && Need(next) > told) ahead = Task.Run(Step); };
         void Reach(double t)
         {
-            var need = Need(t); ahead?.GetAwaiter().GetResult();
+            var need = Need(t); watch.Restart(); ahead?.GetAwaiter().GetResult(); waitMs += watch.Elapsed.TotalMilliseconds;
             while (told < need)
             {
                 if (c.Sim.Tick == told) Step(); ahead = null; told++; if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (told - 1) * tick;
-                foreach (var p in parts) p.OnTick(c);
+                foreach (var p in parts) { watch.Restart(); p.OnTick(c); tickMs[p.Name] += watch.Elapsed.TotalMilliseconds; } ticks++;
             }
             c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
         }
@@ -106,14 +106,14 @@ public static class LiveRun
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
             var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; if (blend is { } b) post = post with { TaaBlend = b };
-            dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); next = then; c.Renderer.Render(c.Camera, (float)t, index, post); next = -1;
+            dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); next = then; watch.Restart(); c.Renderer.Render(c.Camera, (float)t, index, post); renderMs += watch.Elapsed.TotalMilliseconds; next = -1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.Out))!); var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Out))!, Path.GetFileNameWithoutExtension(o.Out));
         Vector3 At(float x, float z) => c.Place(x, z) with { Y = earth.Roofed(x, z) };
         if (o.Bench)
         {
             for (var i = 0; i < 30; i++) Draw(o.From + i / 60.0, o.From + Math.Max(0, i - 1) / 60.0, i, null);
-            foreach (var k in partMs.Keys.ToList()) partMs[k] = 0;
+            foreach (var k in partMs.Keys.ToList()) partMs[k] = tickMs[k] = 0; ticks = 0; renderMs = waitMs = 0; c.Renderer.Writing.Clear(); var (record0, card0) = (c.Gpu.RecordMs, c.Gpu.WaitMs);
             simMs.Clear(); digMs.Clear(); dressing.WorstMs = 0; var bin = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration().TotalMilliseconds, GC.GetTotalAllocatedBytes()); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
             for (var f = 0; f < o.Frames; f++)
             {
@@ -126,6 +126,7 @@ public static class LiveRun
             Say($"  card: {string.Join(", ", passes.Select(p => $"{p.Key} {p.Value:F2}"))}");
             Say($"  garbage: {GC.CollectionCount(0) - bin.Item1}/{GC.CollectionCount(1) - bin.Item2}/{GC.CollectionCount(2) - bin.Item3} collections, {GC.GetTotalPauseDuration().TotalMilliseconds - bin.Item4:F1} ms paused, {(GC.GetTotalAllocatedBytes() - bin.Item5) / 1024.0 / o.Frames:F0} KB a frame");
             Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick, digging {(digMs.Count > 0 ? digMs.Average() : 0):F2} (worst {(digMs.Count > 0 ? digMs.Max() : 0):F2}); land {ground.X:F2} (worst {groundWorst.X:F2}), trenches {ground.Y:F2} ({groundWorst.Y:F2}), grass {ground.Z:F2} ({groundWorst.Z:F2}), timber {dressing.WorstMs:F2} at worst; {c.Renderer.Ground!.Tiles.Nodes.Count} squares, {c.Renderer.Ground.LastTufts} tufts, {c.Renderer.Ground.LastStones} stones, {c.Renderer.Ground.LastTriangles / 1e6:F1} M triangles; {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
+            Say($"  each tick: {string.Join(", ", tickMs.Select(p => $"{p.Key} {p.Value / Math.Max(1, ticks):F2}"))}; each frame: waiting for the rules {waitMs / o.Frames:F2}, drawing {renderMs / o.Frames:F2}, of which writing commands {(c.Gpu.RecordMs - record0) / o.Frames:F2} and waiting for the card {(c.Gpu.WaitMs - card0) / o.Frames:F2}; writing: {string.Join(", ", c.Renderer.Writing.Where(p => p.Value / o.Frames > 0.04).Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
         }
         else if (o.Seconds > 0)
         {
