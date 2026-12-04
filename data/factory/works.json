@@ -47,11 +47,14 @@
   {"name": "heavy_works", "does": "machine", "runs": "Heavy works", "w": 9, "h": 9, "height": 22, "cost": {"Works frame": 6, "Steel": 60, "Brick": 80}, "work": 900, "kw": 900},
   {"name": "steam_engine", "does": "engine", "w": 3, "h": 3, "height": 7, "cost": {"Machine frame": 1, "Pipe": 6, "Cog": 4, "Brick": 6}, "work": 80, "supply": 400},
 
-  {"name": "house", "does": "house", "w": 5, "h": 4, "height": 6, "beds": 6, "cost": {"Boards": 24, "Brick": 24, "Iron": 2}, "work": 160},
+  {"name": "house", "does": "house", "w": 5, "h": 4, "height": 6, "beds": 6, "cost": {"Boards": 24, "Brick": 24, "Iron": 2, "Bedding": 6}, "work": 160},
   {"name": "mess_hall", "does": "mess", "w": 8, "h": 5, "height": 7, "holds": 600, "cost": {"Boards": 40, "Brick": 24}, "work": 220},
   {"name": "study_house", "does": "study", "w": 7, "h": 5, "height": 8, "holds": 300, "cost": {"Boards": 30, "Brick": 40, "Iron": 6}, "work": 240},
   {"name": "armoury", "does": "armoury", "w": 6, "h": 5, "height": 6, "holds": 900, "cost": {"Boards": 16, "Brick": 50, "Iron": 10}, "work": 240},
   {"name": "aid_post", "does": "aid", "w": 5, "h": 4, "height": 5, "holds": 200, "cost": {"Boards": 24, "Brick": 16}, "work": 160},
+  {"name": "coffin_open", "does": "pod", "w": 1, "h": 1, "height": 2.8, "cost": {}, "work": 1},
+  {"name": "trench_bags", "does": "watch", "w": 1, "h": 2, "height": 0.9, "solid": false, "cost": {"Trench set": 2, "Boards": 2}, "work": 30},
+  {"name": "bastion_lamp", "does": "watch", "w": 1, "h": 1, "height": 5, "cost": {"Iron": 2, "Boards": 1}, "work": 12},
   {"name": "grave", "does": "grave", "w": 1, "h": 2, "height": 1, "solid": false, "cost": {"Plain coffin": 1}, "work": 90}
  ],
  "jobs": ["unassigned", "field hand", "miner", "minder", "builder", "researcher", "medic", "crew", "soldier", "gunner", "flame trooper", "signaller"],

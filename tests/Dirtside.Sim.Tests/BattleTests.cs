@@ -13,13 +13,13 @@ public class BattleTests
         Assert.Equal(a.Hash(), b.Hash()); Assert.NotEqual(a.Hash(), c.Hash()); Assert.True(a.Tally.BugsLost > 50, "nobody fought");
     }
 
-    [Fact]
-    public void StepsWithoutAllocating()
+    [Theory, InlineData(false), InlineData(true)]
+    public void StepsWithoutAllocating(bool country)
     {
         // A list may grow once in a battle, and the test runner writes a line now and then; a battle that allocates does it in every stretch.
-        using var s = Make(2, 4); for (var i = 0; i < 900; i++) s.Step(); var least = long.MaxValue;
+        using var s = country ? new BattleSim(new BattleSetup(2, 900, 120, BattleField.Country(new Earth(new Land(2)), 2, 120), 4) { Gathered = true }) : Make(2, 4); for (var i = 0; i < 900; i++) s.Step(); var least = long.MaxValue;
         for (var k = 0; k < 3; k++) { var before = GC.GetTotalAllocatedBytes(true); for (var i = 0; i < 300; i++) s.Step(); least = Math.Min(least, GC.GetTotalAllocatedBytes(true) - before); }
-        Assert.True(least < 300 * 16, $"{least} bytes in 300 ticks");
+        Assert.True(least < 300 * 16, $"{least} bytes in 300 ticks"); Assert.True(!country || s.Tally.Blasts > 10, "no shell fell");
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class BattleTests
         {
             s.Step(); if (i % 40 != 0) continue; foreach (ref readonly var b in s.Bodies) { Assert.Contains(b.Id, ids); Assert.True(double.IsFinite(b.X) && double.IsFinite(b.Z) && Math.Abs(b.X) <= s.HalfSize && Math.Abs(b.Z) <= s.HalfSize && float.IsFinite(b.Yaw) && float.IsFinite(b.Lift)); Assert.InRange(b.Health, 0, 1); }
         }
-        Assert.Equal(ids.Count, s.Bodies.Length + s.Tally.CarriedHome);
+        Assert.Equal(ids.Count, s.Bodies.Length + s.Tally.CarriedHome + s.Tally.Inside);
     }
 
     [Fact]

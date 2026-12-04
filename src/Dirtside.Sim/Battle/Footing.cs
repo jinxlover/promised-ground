@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
 /// as a net of points; and for up to 64 lookouts which 4 m squares each can see.
 /// </summary>
-internal sealed class Footing
+internal sealed partial class Footing
 {
     public const int Nowhere = 0xFFFF; public const float NodeStep = 1.5f; private const int Fine = 2;
     public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f;
@@ -30,6 +30,7 @@ internal sealed class Footing
                 if (MathF.Abs(u) <= b.HalfWide + 0.35f && MathF.Abs(v) <= b.HalfThick + 0.35f) { Solid[z * N + x] = true; _top[z * N + x] = MathF.Max(_top[z * N + x], _base[z * N + x] + b.Height); }
             }
         }
+        FindCorners();
         // The trench net.
         var p = new List<Vector2>(); var line = new List<byte>(); var link = new List<int[]>(); var t = 0;
         foreach (var path in f.Trenches)
@@ -69,6 +70,9 @@ internal sealed class Footing
         C = (int)MathF.Ceiling(2 * Half / Cell); SeenBy = new ulong[C * C]; Rough = new byte[C * C]; for (var i = 0; i < C * C; i++) Roughen(i);
         if (f.Land is { } land) { _rise0 = new float[N * N]; for (var z = 0; z < N; z++) for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }
     }
+
+    /// <summary>One number for the ground as it is now.</summary>
+    public ulong Hash() { var h = 1UL; foreach (var v in _walk) h = (h ^ BitConverter.SingleToUInt32Bits(v)) * 0x100000001B3; return h; }
 
     // With a shared Earth: how much it had risen where no shell has fallen yet (parapets), which riflemen look over rather than into.
     private float[]? _rise0;

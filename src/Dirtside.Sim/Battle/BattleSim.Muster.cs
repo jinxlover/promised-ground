@@ -11,15 +11,15 @@ public sealed partial class BattleSim
         var kinds = _d.Kinds.Select(k => new KindInfo(k.Name, k.Side == "bugs" ? Side.Bugs : Side.Humans, false, k.Radius, k.Height, k.Side == "bugs" ? shells : ["standard"], k.Side == "bugs" ? _d.BugParts : [])).ToList();
         kinds.Add(new KindInfo("gun_howitzer", Side.Humans, true, 2.2f, 2f, ["standard"], [])); kinds.Add(new KindInfo("gun_mortar", Side.Humans, true, 0.6f, 1.1f, ["standard"], [])); kinds.Add(new KindInfo("store_shells", Side.Humans, true, 2, 1.2f, ["standard"], []));
         foreach (var name in _field.Blocks.Select(b => b.Kind).Distinct().Where(n => n != "store_shells")) { var b = _field.Blocks.First(b => b.Kind == name); kinds.Add(new KindInfo(name, Side.Humans, true, b.HalfWide, b.Height, ["standard"], [])); }
-        return kinds.ToArray();
+        kinds.Add(new KindInfo("bug_burrow", Side.Bugs, true, 6, 2.5f, ["standard"], [])); return kinds.ToArray();
     }
 
     private PlaceView[] MakePlaces()
     {
         var p = new List<PlaceView>(); ushort Kind(string n) => (ushort)Array.FindIndex(_kinds, k => k.Name == n && k.IsPlace);
-        void Add(string kind, float x, float z, float yaw, Cargo holds = default) => p.Add(new PlaceView { Id = p.Count, Kind = Kind(kind), Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1, Full = 1, Holds = holds });
+        void Add(string kind, float x, float z, float yaw, Cargo holds = default) => p.Add(new PlaceView { Id = p.Count, Kind = Kind(kind), Side = kind == "bug_burrow" ? Side.Bugs : Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1, Full = 1, Holds = holds });
         foreach (var t in _tubes) Add(t.Mortar ? "gun_mortar" : "gun_howitzer", t.X, t.Z, t.Yaw);
-        Add("store_shells", _dumpX, _dumpZ, 0, new Cargo(1, (ushort)_dump)); foreach (var b in _field.Blocks) { Add(b.Kind, b.X, b.Z, b.Yaw, b.Item == 0 ? default : new Cargo(b.Item, (ushort)(b.Full * 100))); p[^1] = p[^1] with { Busy = b.Busy, Full = b.Full, Built = b.Built, Health = b.Health }; } return p.ToArray();
+        Add("store_shells", _dumpX, _dumpZ, 0, new Cargo(1, (ushort)_dump)); foreach (var b in _field.Blocks) { Add(b.Kind, b.X, b.Z, b.Yaw, b.Item == 0 ? default : new Cargo(b.Item, (ushort)(b.Full * 100))); p[^1] = p[^1] with { Busy = b.Busy, Full = b.Full, Built = b.Built, Health = b.Health }; } foreach (var b in _burrows) Add("bug_burrow", b.X, b.Z, b.Yaw); return p.ToArray();
     }
 
     private float FrontX(float z) { var best = 0f; var bd = 1e9f; for (var i = 0; i < _g.Nodes; i++) if (_g.Line[i] == 0 && MathF.Abs(_g.Node[i].Y - z) < bd) { bd = MathF.Abs(_g.Node[i].Y - z); best = _g.Node[i].X; } return best; }
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
                 b.Hp = b.Full; b.AimYaw = b.Yaw; bodies.Add(b);
             }
             // Biers take riders from the swarm: the last ones.
-            for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { var i = bodies.Count - 1 - r; var b = bodies[i]; b.Riding = true; b.Carrier = house.First + r / _d.Kinds[BierKind].Riders; bodies[i] = b; }
+            for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { var i = bodies.Count - 1 - r; var b = bodies[i]; b.Riding = true; b.Climb = 1; b.Carrier = house.First + r / _d.Kinds[BierKind].Riders; bodies[i] = b; }
         }
         return houses;
     }
@@ -151,15 +151,58 @@ public sealed partial class BattleSim
     /// <summary>Puts every household on ground no lookout sees: at home, or, when they have gathered already, in the nearest fold with room.</summary>
     private void Settle(bool gathered)
     {
+        _gathered = gathered; DigBurrows();
         foreach (var h in _houses)
         {
             float ox = h.HomeX, oz = h.HomeZ; var best = _g.CellAt(ox, oz); var bs = 1e9f; var c0 = _g.C; for (var cz = 3; cz < c0 - 3; cz++) for (var cx = 3; cx < c0 - 3; cx++)
             {
                 var c = cz * c0 + cx; var m = _g.CellMiddle(c); var front = FrontOf(m.Y) - m.X; if (front < (gathered ? 60 : 180) || _g.Rough[c] > 120) continue; float seen = 0; for (var z = -3; z <= 3; z++) for (var x = -2; x <= 2; x++) seen += MathF.Min(6, BitOperations.PopCount(_g.SeenBy[c + z * c0 + x]));
-                var score = seen * 1.3f + MathF.Abs(m.Y - oz) * (gathered ? 1 : 1.2f) + (gathered ? front * 0.6f : MathF.Abs(m.X - ox)); foreach (var o in _houses) { if (o.I >= h.I) break; float dx = MathF.Abs(o.GoX - m.X), dz = MathF.Abs(o.GoZ - m.Y); if (dx < 32 && dz < 34) score += (1 - dx / 34) * (36 - dz) * 12; } if (score < bs) { bs = score; best = c; }
+                var score = seen * 1.3f + MathF.Abs(m.Y - oz) * (gathered ? 1 : 1.2f) + (gathered ? front * 0.6f + MathF.Max(0, MathF.Abs(m.Y) - _field.SectorHalf - 25) * 2.5f : MathF.Abs(m.X - ox)); foreach (var o in _houses) { if (o.I >= h.I) break; float dx = MathF.Abs(o.GoX - m.X), dz = MathF.Abs(o.GoZ - m.Y); if (dx < 32 && dz < 34) score += (1 - dx / 34) * (36 - dz) * 12; } if (score < bs) { bs = score; best = c; }
             }
-            var p = _g.CellMiddle(best); h.GoX = h.MassX = h.X = p.X; h.GoZ = h.MassZ = h.Z = p.Y; if (!gathered) { h.HomeX = p.X; h.HomeZ = p.Y; } var edge = _g.Half - 4; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; b.X = Math.Clamp(p.X + b.Ahead, -edge, edge); b.Z = Math.Clamp(p.Y + b.Aside, -edge, edge); }
-            if (!gathered) continue; for (var k = 0; k < _g.Lookout.Length; k++) if (MathF.Abs(_g.Lookout[k].Z - h.Z) < 70) h.Gun[k] = 0.35f + 0.5f * _dice.Unit(); h.Plan = Plan.Mass; h.Accord = 0.3f + 0.45f * h.Boldness * h.Boldness; h.Probes = 1; h.Goal = best; h.Target = NearLookout(h.X, h.Z, 0); h.Say = new Say { Plan = Plan.Mass, Target = h.Target, Goal = best, Able = h.Count, Beadles = 1, Breach = -1, X = h.X, Z = h.Z, Signal = h.Signal, Accord = h.Accord };
+            var p = _g.CellMiddle(best); h.GoX = h.MassX = h.X = p.X; h.GoZ = h.MassZ = h.Z = p.Y; var edge = _g.Half - 4; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; b.X = Math.Clamp(p.X + b.Ahead, -edge, edge); b.Z = Math.Clamp(p.Y + b.Aside, -edge, edge); }
+            if (!gathered) continue; for (var k = 0; k < _g.Lookout.Length; k++) if (MathF.Abs(_g.Lookout[k].Z - h.Z) < 70) h.Gun[k] = 0.35f + 0.5f * _dice.Unit(); h.Plan = Plan.Mass; h.Accord = 0.3f + 0.45f * h.Boldness * h.Boldness; h.Probes = 1; h.Goal = best; h.Target = NearLookout(h.X, h.Z, 0); h.Say = new Say { Plan = Plan.Mass, Target = h.Target, Goal = best, Able = h.Count, Beadles = 1, Breach = -1, X = h.X, Z = h.Z, GoX = h.GoX, GoZ = h.GoZ, MassX = h.MassX, MassZ = h.MassZ, Signal = h.Signal, Accord = h.Accord };
+        }
+        if (_field.Land is { } land) Trails(land);
+    }
+
+    private bool _gathered; private Burrow[] _burrows = [];
+    /// <summary>Every household, or a few together when there are many, has a burrow: a heap of dug earth with a mouth, where no lookout sees it.</summary>
+    private void DigBurrows()
+    {
+        var dug = new List<Burrow>(); var most = Math.Max(1, _d.Household.Burrows); var c0 = _g.C; var edge = _g.Half - 12;
+        foreach (var h in _houses)
+        {
+            var at = -1; if (dug.Count < most)
+            {
+                float ox = h.HomeX, oz = h.HomeZ, bs = 1e9f; var best = -1; for (var cz = 4; cz < c0 - 4; cz++) for (var cx = 4; cx < c0 - 4; cx++)
+                {
+                    var c = cz * c0 + cx; var m = _g.CellMiddle(c); if (MathF.Abs(m.X) > edge || MathF.Abs(m.Y) > edge || FrontOf(m.Y) - m.X < 172 || _g.Rough[c] > 60) continue; float seen = 0; for (var z = -2; z <= 2; z++) for (var x = -2; x <= 2; x++) seen += MathF.Min(4, BitOperations.PopCount(_g.SeenBy[c + z * c0 + x]));
+                    var score = seen * 12 + MathF.Abs(m.X - ox) * 0.8f + MathF.Abs(m.Y - oz) + (Dice.Mix(Seed ^ (ulong)c * 77) & 63) * 0.7f; foreach (var o in dug) { float dx = o.X - m.X, dz = o.Z - m.Y, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 34) score += 400 + (34 - d) * 10; } if (score < bs) { bs = score; best = c; }
+                }
+                if (best >= 0) { var p = _g.CellMiddle(best); var yaw = MathF.PI / 2 + _dice.Range(-0.5f, 0.5f); at = dug.Count; dug.Add(new Burrow { X = p.X, Z = p.Y, Yaw = yaw, MouthX = p.X + MathF.Sin(yaw) * 5.2f, MouthZ = p.Y + MathF.Cos(yaw) * 5.2f }); }
+            }
+            if (at < 0) { var bd = 1e9f; for (var k = 0; k < dug.Count; k++) { var d = MathF.Abs(dug[k].X - h.HomeX) + MathF.Abs(dug[k].Z - h.HomeZ) + dug[k].Users * 40; if (d < bd) { bd = d; at = k; } } }
+            if (at < 0) { dug.Add(new Burrow { X = h.HomeX, Z = h.HomeZ, MouthX = h.HomeX, MouthZ = h.HomeZ }); at = 0; } // a map too small to hide on
+            var w = dug[at]; w.Users++; dug[at] = w; h.Burrow = at; h.HomeX = w.MouthX; h.HomeZ = w.MouthZ;
+        }
+        _burrows = dug.ToArray();
+        foreach (var b in _burrows)
+        {
+            float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw); _field.Land?.Wear(b.X + s * 3, b.Z + c * 3, 13, 0.95f);
+            foreach (var (ahead, aside, r, height) in (ReadOnlySpan<(float, float, float, float)>)[(-0.5f, 0, 6.2f, 2.3f), (1.8f, -4.2f, 3.4f, 1.5f), (1.8f, 4.2f, 3.4f, 1.6f), (-4, 2.5f, 3.6f, 0.9f), (-3.2f, -3.2f, 3.2f, 0.8f)]) _g.Mound(b.X + s * ahead + c * aside, b.Z + c * ahead - s * aside, r, height);
+            _g.Crater(b.MouthX, b.MouthZ, 3.2f); _g.Crater(b.MouthX - s * 1.2f, b.MouthZ - c * 1.2f, 2.2f);
+        }
+    }
+
+    /// <summary>The ways their feet have made: from every burrow to where its household lies, and from burrow to burrow.</summary>
+    private void Trails(Earth land)
+    {
+        foreach (var h in _houses) if (_gathered) Trail(h.HomeX, h.HomeZ, h.GoX, h.GoZ, 2.6f, 0.8f);
+        for (var i = 1; i < _burrows.Length; i++) { var near = 0; var bd = 1e9f; for (var k = 0; k < i; k++) { var d = Vector2.Distance(new Vector2(_burrows[i].MouthX, _burrows[i].MouthZ), new Vector2(_burrows[k].MouthX, _burrows[k].MouthZ)); if (d < bd) { bd = d; near = k; } } Trail(_burrows[i].MouthX, _burrows[i].MouthZ, _burrows[near].MouthX, _burrows[near].MouthZ, 2.2f, 0.7f); }
+        void Trail(float ax, float az, float bx, float bz, float wide, float worn)
+        {
+            float dx = bx - ax, dz = bz - az, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 4) return; dx /= len; dz /= len; float p = _dice.Range(0, 6.28f), q = _dice.Range(0, 6.28f), sway = MathF.Min(7, len * 0.06f);
+            for (var s = 0f; s < len; s += 1.8f) { var ease = MathF.Sin(s / len * MathF.PI); var o = ease * sway * (MathF.Sin(s / 23 + p) + 0.5f * MathF.Sin(s / 9 + q)); land.Wear(ax + dx * s - dz * o, az + dz * s + dx * o, wide * _dice.Range(0.85f, 1.2f), worn); }
         }
     }
 }

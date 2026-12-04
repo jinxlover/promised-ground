@@ -1,6 +1,6 @@
 {
- "about": "How the steward (the human computer player) likes to build: a belt road of two-lane belts, works in columns on both sides. Slots: recipe names; ! means into a chest; 'shed:X' keeps X; 'engine' makes power. Links: > this one hands to the next, < the next hands back, . nothing. The order of the list is the order along the road.",
- "kit": {"Belt": 900, "Arm": 60, "Machine frame": 24, "Cog": 140, "Pipe": 280, "Iron": 260, "Boards": 700, "Brick": 220, "Tools": 10, "Coal": 60, "Bread": 280, "Service rifle": 10, "Infantry kit": 10, "Service rounds": 2, "Dressing": 12},
+ "about": "How the steward (the human computer player) likes to build: a belt road of two-lane belts, works in columns on both sides. Slots: recipe names; ! means into a chest; 'shed:X' keeps X; 'engine' makes power. Links: > this one hands to the next, < the next hands back, . nothing. The order of the list is the order along the road. A step waits for the study it needs, and after its amounts have been made or dug, so no works stands before its scarcest input flows.",
+ "kit": {"Belt": 900, "Arm": 60, "Machine frame": 24, "Cog": 140, "Pipe": 280, "Iron": 260, "Boards": 700, "Brick": 220, "Tools": 10, "Coal": 60, "Bread": 280, "Service rifle": 10, "Infantry kit": 10, "Service rounds": 2, "Dressing": 12, "Bedding": 40, "Trench set": 12, "Plain coffin": 2},
  "landing_people": 30,
  "belts": [["Iron ore", "Coal"], ["Iron", "Cog"], ["Timber", "Flax"], ["Boards", "Rope"], ["Stone", "Grain"], ["Brick", "Linen"], ["Charcoal", "Powder"], ["Nitre", "Lime"], ["Copper ore", ""], ["Steel", "Copper"]],
  "columns": [
@@ -9,7 +9,7 @@
   {"name": "second smelter", "side": "N", "w1": "Iron ore", "slots": ["Iron~", "Iron~", "Iron~", "Iron~", "Iron~", "Iron~"], "why": "more iron, when the first can't keep up"},
   {"name": "bakery", "side": "S", "w1": "Grain", "w2": "Coal", "water": true, "slots": ["Flour", "Bread!", "Flour", "Bread!"], "links": ">.>", "why": "feeds the town"},
   {"name": "sawmill", "side": "N", "w1": "Timber", "slots": ["Boards", "Boards", "Boards", "Boards"], "why": "cuts boards for everything that is built"},
-  {"name": "looms", "side": "S", "w1": "Flax", "slots": ["Linen", "Rope", "Linen", "Linen"], "why": "cloth and rope for beds, kit and studies"},
+  {"name": "looms", "side": "S", "w1": "Flax", "slots": ["Linen", "Rope", "Rope", "Linen"], "why": "cloth and rope for beds, kit and studies"},
   {"name": "lime burners", "side": "S", "w1": "Stone", "slots": ["Limestone", "Lime"], "links": ">", "why": "lime for the nitre beds"},
   {"name": "charcoal burners", "side": "N", "w1": "Coal", "slots": ["Charcoal~", "Charcoal~", "Charcoal~", "Charcoal~"], "why": "charcoal for powder and steel"},
   {"name": "cogs", "side": "S", "w1": "Iron", "slots": ["Cog", "Cog", "Cog", "Cog", "Cog", "Pipe!"], "why": "presses cogs and pipes: every machine wants them"},
@@ -30,7 +30,7 @@
   {"name": "higher study works", "side": "S", "w1": "Steel", "w2": "Nitre", "slots": ["Works study!", "Works study!"], "why": "packs of the second kind"}
  ],
  "mines": {"Iron ore": 14, "Coal": 8, "Timber": 4, "Stone": 4, "Grain": 8, "Flax": 6, "Copper ore": 3},
- "chest_limits": {"Belt": 200, "Arm": 40, "Machine frame": 14, "Pipe": 80, "Tools": 10, "Bread": 160, "Field study": 60, "Works study": 60, "Service rifle": 12, "Infantry kit": 12, "Service rounds": 20, "Grenade": 40, "Bedding": 12, "Trench set": 80, "Plain coffin": 3, "Dressing": 30, "Machine gun": 6, "Mortar tube": 4},
+ "chest_limits": {"Belt": 200, "Arm": 40, "Machine frame": 14, "Pipe": 80, "Tools": 10, "Bread": 160, "Field study": 60, "Works study": 60, "Service rifle": 12, "Infantry kit": 12, "Service rounds": 20, "Grenade": 40, "Bedding": 12, "Trench set": 24, "Plain coffin": 3, "Dressing": 30, "Machine gun": 6, "Mortar tube": 4},
  "shed_limits": {"Boards": 400, "Brick": 400, "Iron": 300, "Cog": 200},
  "steps": [
   {"mine": "Coal", "n": 1}, {"water": true}, {"column": "power house", "n": 1}, {"mine": "Iron ore", "n": 4}, {"column": "smelter", "n": 4}, {"column": "cogs", "n": 2}, {"mine": "Timber", "n": 1}, {"column": "sawmill", "n": 1},
@@ -38,8 +38,8 @@
   {"column": "second smelter", "n": 2}, {"mine": "Flax", "n": 1}, {"column": "looms", "n": 2}, {"column": "study works", "n": 1}, {"town": "study_house", "n": 1}, {"column": "brickworks", "n": 3}, {"column": "cogs", "n": 6}, {"town": "mess_hall", "n": 1}, {"town": "house", "n": 2},
   {"column": "builders' works", "n": 7}, {"column": "second smelter", "n": 4}, {"column": "second cogs", "n": 2}, {"mine": "Iron ore", "n": 8}, {"column": "study works", "n": 2}, {"mine": "Flax", "n": 2}, {"town": "house", "n": 4}, {"column": "lime burners", "n": 2, "needs": "Garden powder"}, {"mine": "Grain", "n": 3}, {"column": "sawmill", "n": 3}, {"column": "charcoal burners", "n": 1, "needs": "Garden powder"}, {"column": "nitre beds", "n": 3, "needs": "Garden powder"}, {"column": "powder mill", "n": 1, "needs": "Garden powder"},
   {"column": "joinery", "n": 3}, {"column": "cartridge works", "n": 3, "needs": "Garden powder"}, {"town": "armoury", "n": 1}, {"column": "gunsmiths", "n": 2, "needs": "Arming the militia"}, {"town": "aid_post", "n": 1}, {"column": "aid works", "n": 2, "needs": "Field medicine"},
-  {"town": "house", "n": 6}, {"column": "cartridge works", "n": 5, "needs": "Arming the militia"}, {"column": "joinery", "n": 5}, {"column": "charcoal burners", "n": 3, "needs": "Steelmaking"}, {"column": "steelworks", "n": 2, "needs": "Steelmaking"}, {"column": "arsenal", "n": 1, "needs": "Machine guns"}, {"mine": "Copper ore", "n": 1, "needs": "Copperwork"},
-  {"column": "copper smelter", "n": 1, "needs": "Copperwork"}, {"column": "higher study works", "n": 1, "needs": "Copperwork"}, {"column": "nitre beds", "n": 5, "needs": "Garden powder"}, {"column": "arsenal", "n": 2, "needs": "Mortars"}, {"column": "steelworks", "n": 4, "needs": "Steelmaking"}
+  {"town": "house", "n": 6}, {"column": "cartridge works", "n": 5, "needs": "Arming the militia"}, {"column": "joinery", "n": 5}, {"column": "charcoal burners", "n": 3, "needs": "Steelmaking"}, {"column": "steelworks", "n": 1, "needs": "Steelmaking"}, {"column": "arsenal", "n": 1, "needs": "Machine guns", "after": {"Steel": 20}}, {"mine": "Copper ore", "n": 1, "needs": "Copperwork", "after": {"Steel": 60, "Nitre": 400}},
+  {"column": "copper smelter", "n": 1, "needs": "Copperwork", "after": {"Copper ore": 1}}, {"column": "higher study works", "n": 1, "needs": "Copperwork", "after": {"Copper": 10}}, {"column": "nitre beds", "n": 5, "needs": "Garden powder"}, {"column": "arsenal", "n": 2, "needs": "Mortars", "after": {"Machine gun": 6}}
  ],
  "studies": ["Garden powder", "Arming the militia", "Field medicine", "Steelmaking", "Machine guns", "Survey parties", "Copperwork", "Mortars", "Heavier machines", "Engines", "Barrow salts", "Plans", "Deep digging", "Wool", "Glassmaking", "Timber works"],
  "soldiers_wanted": [[3, 0.06], [5, 0.16], [7, 0.26], [9, 0.33]]

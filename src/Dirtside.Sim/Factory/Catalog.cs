@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Factory;
 [InlineArray(6)] public struct Six { private int _0; }
 [InlineArray(4)] public struct Four { private int _0; }
 
-public enum Does : byte { Belt, Splitter, BridgeIn, BridgeOut, Arm, Post, Pipe, Tank, Store, Extractor, Machine, Engine, House, Mess, Study, Armoury, Aid, Grave }
+public enum Does : byte { Belt, Splitter, BridgeIn, BridgeOut, Arm, Post, Pipe, Tank, Store, Extractor, Machine, Engine, House, Mess, Study, Armoury, Aid, Grave, Pod, Watch }
 
 /// <summary>A thing humans can build. Amounts of liquid are counted in hundredths everywhere.</summary>
 public sealed record Building(string Name, Does Does, int W, int H, float Height, bool Solid, (int Item, int Count)[] Cost, float Work, float Kw, float Burn, string Runs, int Reach, int Holds, int Beds, float Supply,

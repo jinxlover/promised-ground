@@ -26,7 +26,8 @@ public sealed partial class BattleSim
         if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { Fetch(i, ref b, q, fx); return; }
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
-        float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < 1.3f) : !b.InTrench && away < 1.4f; var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
+        float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
+        var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && away < 1.4f; var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
         // Going: a run in his turn doesn't stop for shooting; a walk forward does.
         var hold = there || t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45;
         if (!hold)
@@ -153,7 +154,12 @@ public sealed partial class BattleSim
 
     private void Fetch(int i, ref Body b, Squad q, FxList fx)
     {
-        b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace; if (b.Load == 0) { if (GoTo(i, ref b, _dumpX, _dumpZ, -1, run, 2.5f)) { Do(ref b, Act.Lift); fx.Add(FxKind.Box, i); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return; }
+        b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace; if (b.Load == 0)
+        {
+            // Under cover as far as the trench goes his way, then over to the store.
+            if (b.InTrench && b.Node != _dumpNode && _g.PathLength(b.Node, _dumpNode) < 1e5f) { if (GoTo(i, ref b, _g.Node[_dumpNode].X, _g.Node[_dumpNode].Y, _dumpNode, run, 0.8f)) Leave(ref b); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return; }
+            if (GoTo(i, ref b, _dumpX, _dumpZ, -1, run, 2.5f)) { Do(ref b, Act.Lift); fx.Add(FxKind.Box, i); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return;
+        }
         if (GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], q.PostNode[b.Slot], run * 0.75f, 1.6f)) { fx.Add(FxKind.Deal, i); fx.Decide(i, false, Choice.HandOut, Why.LowAmmunition, b.X, b.Z); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Carry);
     }
 

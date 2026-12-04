@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Factory;
 /// </summary>
 public sealed class Steward
 {
-    private sealed record Step(string What, string Name, int N, string Needs) { public bool Done; }
+    private sealed record Step(string What, string Name, int N, string Needs, (int Item, int Count)[] After) { public bool Done; }
     private readonly World _world; private readonly Works _w; private readonly Catalog _c; private readonly People _p; public readonly Blueprint Plans; private readonly JsonElement _plan; private readonly List<Step> _steps = []; private Dice _d;
     private readonly Dictionary<string, int> _town = []; private readonly HashSet<string> _known = []; private Study? _study; private readonly Dictionary<int, int> _paid = []; private int _stores, _ships, _houses; private long[] _wasWorked = new long[64], _wasTotal = new long[64], _wasDug = new long[64], _wasDigTime = new long[64];
     public readonly List<string> Log = []; public readonly List<string> Studied = [];
@@ -21,7 +21,7 @@ public sealed class Steward
         _world = world; _w = w; _c = w.Cat; _p = p; Plans = plans; p.Plans = plans; _plan = _c.Plan; _d = world.DiceFor("steward"); p.PackWanted = Want; p.PackUsed = Paid;
         foreach (var s in _plan.GetProperty("steps").EnumerateArray())
         {
-            var needs = s.TryGetProperty("needs", out var q) ? q.GetString()! : ""; var n = s.TryGetProperty("n", out var k) ? k.GetInt32() : 1; var what = s.EnumerateObject().First().Name; _steps.Add(new Step(what, s.GetProperty(what).ValueKind == JsonValueKind.String ? s.GetProperty(what).GetString()! : "", n, needs));
+            var needs = s.TryGetProperty("needs", out var q) ? q.GetString()! : ""; var n = s.TryGetProperty("n", out var k) ? k.GetInt32() : 1; var what = s.EnumerateObject().First().Name; _steps.Add(new Step(what, s.GetProperty(what).ValueKind == JsonValueKind.String ? s.GetProperty(what).GetString()! : "", n, needs, s.TryGetProperty("after", out var af) ? _c.Amounts(af) : []));
         }
     }
     private void Say(string s) => Log.Add($"day {_p.Day} {(int)_p.Hour / 100:00}h {s}");
@@ -31,13 +31,13 @@ public sealed class Steward
     {
         var l = Plans.Lander(); var s = _w.Stores[_w.Things[l].Slot]; foreach (var (item, n) in _c.Amounts(_plan.GetProperty("kit"))) { s.Put(item, n); _w.Ledger.Brought[item] += n; }
         _p.Square(Plans.TownX + 20, Plans.TownZ + 7); var t = _w.Things[l]; for (var i = 0; i < _plan.GetProperty("landing_people").GetInt32(); i++) _p.Arrive(_w.Map.Wx(t.X + i % 10), _w.Map.Wx(t.Z + t.H + 1 + i / 10), Job.Builder);
-        int px = Plans.X0 - 12, n2 = Plans.Z0 - 24; _p.Posts = [(px, n2), (px - 4, n2 + 16), (px - 6, n2 + 34), (px - 4, n2 + 52), (px, n2 + 70), (px + 8, n2 + 84)]; Jobs();
+        int px = Plans.X0 - 12, n2 = Plans.Z0 - 24; _watch = [(px - 6, n2 + 34), (px, n2), (px, n2 + 70), (px - 4, n2 + 16), (px - 4, n2 + 52), (px + 8, n2 + 84)]; Jobs();
     }
 
     public void Think()
     {
         if (_world.Tick % 100 != 50) return; Stock(); Backlog = 0; foreach (var t in _w.Things) if (!t.Live && !t.Gone) Backlog++;
-        Take(); if (_world.Tick % 1200 == 50) { Jobs(); _p.Count(); Ships(); Dead(); } if (_world.Tick % 3600 == 50) Widen();
+        Take(); if (_world.Tick % 1200 == 50) { Jobs(); _p.Count(); Ships(); Dead(); Watches(); Shut(); } if (_world.Tick % 3600 == 50) Widen();
     }
 
     // ---- what is kept where ----
@@ -71,7 +71,7 @@ public sealed class Steward
         if (Backlog > 130) return; var ahead = 0;
         foreach (var s in _steps)
         {
-            if (s.Done) continue; if (s.Needs != "" && !Known(s.Needs)) continue;
+            if (s.Done) continue; if (s.Needs != "" && !Known(s.Needs) || s.After.Any(a => _w.Ledger.Made[a.Item] + _w.Ledger.Dug[a.Item] < a.Count)) continue;
             switch (s.What)
             {
                 case "water": Plans.Water(); break; case "column": Plans.Extend(s.Name, s.N); break;
@@ -129,7 +129,7 @@ public sealed class Steward
     private void Jobs()
     {
         _machines.Clear(); _pits.Clear(); _fields.Clear(); var study = false; var aid = false;
-        for (var t = 0; t < _w.Count; t++) { if (!_w.Things[t].Live) continue; switch (_w.Of(t).Does) { case Does.Machine: if (_w.Allowed[_w.Machines[_w.Things[t].Slot].Recipe]) _machines.Add(t); break; case Does.Extractor: (_w.Of(t).Runs == "Field plot" ? _fields : _pits).Add(t); break; case Does.Study: study = true; break; case Does.Aid: aid = true; break; } }
+        for (var t = 0; t < _w.Count; t++) { if (!_w.Things[t].Live) continue; switch (_w.Of(t).Does) { case Does.Machine: if (_w.Allowed[_w.Machines[_w.Things[t].Slot].Recipe] && !_w.Machines[_w.Things[t].Slot].Shut) _machines.Add(t); break; case Does.Extractor: (_w.Of(t).Runs == "Field plot" ? _fields : _pits).Add(t); break; case Does.Study: study = true; break; case Does.Aid: aid = true; break; } }
         _machines.Sort((a, b) => _w.Things[a].Group != _w.Things[b].Group ? _w.Things[a].X.CompareTo(_w.Things[b].X) : a.CompareTo(b));
         Span<int> want = stackalloc int[12]; want.Clear(); var left = _p.Living; void Ask(Span<int> w, Job j, int n) { n = Math.Clamp(n, 0, left); w[(int)j] = n; left -= n; }
         int packs = 0; foreach (var s in _w.Stores) packs += s.Has[I("Field study")] + s.Has[I("Works study")]; var armed = 0; foreach (var q in _p.All) if (!q.Dead && q.Rifle) armed++; var rifles = 0; foreach (var s in _w.Stores) rifles += s.Has[I("Service rifle")];
@@ -143,13 +143,49 @@ public sealed class Steward
     }
     private static void Share(List<Person> who, List<int> what) { for (var i = 0; i < who.Count; i++) for (var k = 0; k < 3; k++) who[i].Tends[k] = i * 3 + k < what.Count ? what[i * 3 + k] : -1; }
 
+    // ---- posts, and machines nobody needs just now ----
+    private (int X, int Z)[] _watch = []; private int _watches;
+    /// <summary>A lamp and three short walls of bags in a bow, looking west, for every three who stand guard. Each guard then has a place of his own.</summary>
+    private void Watches()
+    {
+        var guards = 0; foreach (var q in _p.All) if (!q.Dead && q.Job == Job.Soldier && q.Rifle) guards++; if (_watches >= _watch.Length || _watches * 3 >= guards || _watches > 0 && _p.PostThings.Count < _watches * 3) return; var (x0, z0) = _watch[_watches];
+        for (var r = 0; r < 14; r++) for (var k = 0; k < Math.Max(1, r * 8); k++)
+        {
+            var a = k * MathF.Tau / Math.Max(1, r * 8); int x = x0 + (int)(MathF.Cos(a) * r), z = z0 + (int)(MathF.Sin(a) * r); if (!_w.Map.Clear(x - 1, z - 5, 5, 11, false)) continue; _watches++; var b = _c.Building("trench_bags"); var g = 900000 + _watches;
+            Plans.UrgentAt = _p.FirstOpen; foreach (var (i, j) in (ReadOnlySpan<(int, int)>)[(1, -4), (0, -1), (1, 2)]) Plans.Single(b, x + i, z + j, 2, "cover for one who watches the west", g); Plans.Single(_c.Building("bastion_lamp"), x + 3, z, 2, "light for the post", g); Plans.UrgentAt = -1; Say($"a guard post: {guards} bear arms"); return;
+        }
+        _watch = [.. _watch.Where((_, i) => i != _watches)];
+    }
+
+    private long[] _ran = new long[64]; private readonly Dictionary<int, long> _idleSince = [];
+    /// <summary>
+    /// A machine that has hardly run for two days is shut: no minder, no fire, no noise. It is opened again when its goods have room and its parts are there.
+    /// </summary>
+    private void Shut()
+    {
+        if (_ran.Length < _w.Machines.Length) Array.Resize(ref _ran, _w.Machines.Length * 2); const long days = 2L * People.DaySeconds * World.Second;
+        for (var i = 0; i < _w.Machines.Length; i++)
+        {
+            ref var m = ref _w.Machines[i]; if (m.Recipe < 0) continue; if (!_idleSince.TryGetValue(i, out var since)) { _idleSince[i] = _world.Tick; _ran[i] = m.Worked; continue; }
+            if (m.Shut) { if (_w.CouldRun(i)) { m.Shut = false; _idleSince[i] = _world.Tick; _ran[i] = m.Worked; Say($"{_c.Recipes[m.Recipe].Name} machine opened again"); } continue; }
+            if (m.Worked - _ran[i] > days / 50) { _idleSince[i] = _world.Tick; _ran[i] = m.Worked; continue; } if (_world.Tick - since < days || _w.CouldRun(i)) continue;
+            m.Shut = true; Say($"{_c.Recipes[m.Recipe].Name} machine shut: {(m.State == Doing.Full ? "nobody needs more" : "its parts don't come")} for two days");
+        }
+    }
+
     // ---- ships, houses, graves ----
     private void Ships()
     {
         var day = _p.Day; var houses = 0; for (var t = 0; t < _w.Count; t++) if (_w.Things[t].Live && _w.Of(t).Does == Does.House) houses++; if (houses != _houses) { _houses = houses; _p.MoveHouse(); }
         if (day < 4 + _ships * 3 || _p.Hour < 400) return; var bread = 0; foreach (var s in _w.Stores) bread += s.Has[I("Bread")]; var free = _w.Beds - _p.Living; if (free < 6 || bread < _p.Living * 2) return;
-        var n = Math.Min(free, 10 + _d.Below(5)); for (var i = 0; i < n; i++) _p.Arrive(_w.Map.Wx(Plans.TownX - 6 + i % 5), _w.Map.Wx(Plans.TownZ + 10 + i / 5), Job.Unassigned); _ships++; Say($"a ship lands {n} people"); _p.MoveHouse(); Jobs();
-        _world.Say(HappeningKind.Horn, _w.Map.Wx(Plans.TownX - 4), _w.Map.Wx(Plans.TownZ + 10));
+        var n = Math.Min(free, 10 + _d.Below(5)); var down = 0;
+        // Everybody comes down standing in a coffin of their own. The coffins stay where they came to earth.
+        for (var i = 0; i < 400 && down < n; i++)
+        {
+            int x = Plans.TownX - 10 - (i % 20) * 3 / 2 - _d.Below(2), z = Plans.TownZ + 12 + i / 20 * 3 + _d.Below(2); if (!_w.Map.Clear(x - 1, z - 1, 3, 3, false)) continue; var id = _w.Plan(_c.Building("coffin_open"), x, z, 0, -1, 0, $"somebody came down in it on day {day}"); _w.Finish(id);
+            var who = _p.Arrive(_w.Map.Wx(x + 1.5), _w.Map.Wx(z + 0.5), Job.Unassigned); who.Timer = 2 + down * 0.7f; ref var b = ref _world.Bodies.Of(who.Body); b.Yaw = b.AimYaw = MathF.PI / 2; b.Act = Act.Emerge; if (down++ == 0) _world.Say(HappeningKind.Horn, b.X, b.Z);
+        }
+        if (down == 0) return; n = down; _ships++; Say($"a ship lets down {n} people in their coffins"); _p.MoveHouse(); Jobs();
         if (free - n < 14) { Plans.AddTown("house"); Plans.AddTown("house"); }
     }
     private int _graves;
@@ -159,7 +195,7 @@ public sealed class Steward
         foreach (var q in _p.All)
         {
             if (!q.Dead || q.Buried) continue; if (!_graveOf.TryGetValue(q, out var g)) { g = Plans.Grave(_graves++); if (g >= 0) _graveOf[q] = g; continue; }
-            if (_w.Things[g].Live) { q.Buried = true; _world.Bodies.Remove(q.Body); Say($"{q.Name} is buried"); }
+            if (_w.Things[g].Live) q.Grave = g;
         }
     }
 

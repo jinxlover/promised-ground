@@ -19,7 +19,7 @@ public sealed partial class BattleSim : IChanging
         var was = _d; if (ReferenceEquals(was, to)) return; if (to.Kinds.Length != was.Kinds.Length || to.Shells.Length != was.Shells.Length) throw new ArgumentException("Changed numbers must be for the same kinds and shells."); _d = to;
         for (var i = 0; i < _b.Length; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue;
+            ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone && b.Under <= 0) continue; // Those in a burrow come out again.
             // Health: everybody keeps the share he has left. The fallen don't: what a man on the ground has left isn't a share of anything.
             var full = to.Kinds[b.Kind].Health * (b.Side == Side.Bugs ? to.Shells[b.Shell].Health : 1); var old = was.Kinds[b.Kind].Health * (b.Side == Side.Bugs ? was.Shells[b.Shell].Health : 1);
             if (full != old) { if (!b.Down) b.Hp *= full / b.Full; b.Full = full; }
