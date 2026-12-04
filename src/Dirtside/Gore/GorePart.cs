@@ -176,7 +176,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var still = _roll.Range(0.15f, 0.75f); String(middle + _roll.Ball() * 0.28f * s, o * still + push * 0.4f, o * (1 - still) + push * 0.6f, _roll.Range(0.010f, 0.030f) * r * (0.7f + still), v.Time, _roll.Range(0.5f, 1.15f), false);
         }
         Spray(middle, Vector3.UnitY * 0.9f + push * 0.12f, 1f, Count(120 * torn * v.Worth, 8), 1.8f * power, 10f * power, 0.006f * r, 0.040f * r, v.Time, false);
-        for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.62f, v.Time, _roll.Range(0.8f, 1.25f), false);
+        for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.85f, v.Time, _roll.Range(0.95f, 1.5f), false);
         Stain(StampKind.Burst, v.At + flat * 0.15f * strength / 20f, 1.45f * s * (0.6f + 0.5f * torn), flat * (1f + 0.03f * MathF.Min(strength, 20f)), 0.95f, v.Time + 0.06f, false);
         Stain(StampKind.Splat, v.At + Around(0.5f * s), 0.75f * s, flat * 1.2f, 0.9f, v.Time + 0.12f, false); Pool(v.At + Around(0.3f * s), 0.75f * s * torn, v.Time + 0.3f, 8f, false);
         if (Level < 2) return;
@@ -243,7 +243,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Throw(in Victim v, string name, Vector3 at, Vector3 speed, float size, float wet, float bleed, int n = 0)
     {
         if (Level < 2) return;
-        var shape = -1; if (_pieces.For(v.Info.Name, v.Info.Parts) is { Chunks.Length: > 0 } real) { shape = real.Chunks[(n + _roll.Below(2)) % real.Chunks.Length]; size = 1; }
+        // The files hold parts and small lumps; the open trunk and the guts are made here for every kind.
+        var shape = -1; if (name is not ("carcass" or "gut") && _pieces.For(v.Info.Name, v.Info.Parts) is { Chunks.Length: > 0 } real) { shape = real.Chunks[(n + _roll.Below(2)) % real.Chunks.Length]; size = 1; }
         if (shape < 0) shape = _pieces.Shapes.Find(name);
         var heavy = MathF.Pow(v.Size, 0.25f);
         var whole = name == "carcass"; _pieces.Throw(shape, at, whole ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, v.Yaw - MathF.PI / 2 + _roll.Bell()) : Quaternion.Normalize(new Quaternion(_roll.Ball(), _roll.Bell())), speed / heavy, _roll.Ball() * (whole ? 3f : _roll.Range(4f, 15f)) / heavy, size, v.Shell, wet, bleed, v.Human, v.Time);
@@ -309,7 +310,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Struck(Vector3 at, Vector3 speed, float size, bool meat, bool human)
     {
         var flat = new Vector3(speed.X, 0, speed.Z); var l = flat.Length();
-        Stain(l > 2.5f ? StampKind.Smear : StampKind.Splat, at, size * (meat ? 1.15f : 0.6f), (l > 0.1f ? flat / l : Vector3.UnitX) * Math.Clamp(1 + l * 0.35f, 1, 3), meat ? 0.75f : 0.5f, _now, human);
+        Stain(l > 2.5f ? StampKind.Smear : StampKind.Splat, at, meat ? size * 1.15f : MathF.Min(size * 0.30f, 0.22f), (l > 0.1f ? flat / l : Vector3.UnitX) * Math.Clamp(1 + l * 0.35f, 1, 3), meat ? 0.75f : 0.4f, _now, human);
         if (meat && Worth(at.X, at.Z) > 0.4f) Spray(at + Vector3.UnitY * 0.03f, Vector3.UnitY + flat * 0.15f, 0.9f, 5, 0.6f, 2.6f, 0.004f, 0.014f, _now, human);
     }
 

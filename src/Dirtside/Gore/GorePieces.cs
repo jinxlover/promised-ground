@@ -164,7 +164,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(m, planes);
         for (var k = 0; k < 4; k++) { var p = planes[k]; var l = new Vector3(p.X, p.Y, p.Z).Length(); p /= l; p.W -= p.X * _origin.X + p.Z * _origin.Y; planes[k] = p; }
-        var n = 0; var lanes = Vector<float>.Count; var least = new Vector<float>(texel * 0.8f); Array.Clear(_counts);
+        var n = 0; var lanes = Vector<float>.Count; var least = new Vector<float>(texel * 1.2f); Array.Clear(_counts);
         for (var i = 0; i < _used; i += lanes)
         {
             var x = new Vector<float>(_x, i); var y = new Vector<float>(_y, i); var z = new Vector<float>(_z, i); var r = new Vector<float>(_r, i); var ok = Vector.GreaterThan(r, least);
@@ -175,7 +175,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
                 if (ok[k] == 0) continue; var s = i + k; float pixels;
                 if (texel > 0) pixels = _r[s] / texel * 0.6f;
                 else { var d = new Vector3(_x[s] - _origin.X - _eye.X, _y[s] - _eye.Y, _z[s] - _origin.Y - _eye.Z).Length(); pixels = _r[s] / d * _g.Params.Data->View.X; if (pixels < 0.35f) continue; }
-                var level = pixels > 26f ? 0 : pixels > 8f ? 1 : 2; _seen[n] = s; _level[n++] = (byte)level; _counts[_shape[s] * 3 + level]++;
+                var level = pixels > 34f ? 0 : pixels > 11f ? 1 : 2; _seen[n] = s; _level[n++] = (byte)level; _counts[_shape[s] * 3 + level]++;
             }
         }
         if (_cursor + n > MaxIndex) { Array.Clear(_counts); Array.Clear(_ranges); return; }
