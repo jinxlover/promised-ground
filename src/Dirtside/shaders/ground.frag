@@ -30,6 +30,7 @@ void main()
     vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
     mid = mix(mid, vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
     float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.6 + texture(NOISE, whole / 37.0).g * 0.4; // wets and drys, without a pattern that repeats in the wide view
+    fine = mix(fine, vec4(0.5), smoothstep(0.04, 0.2, footprint));
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
     float blurred = clamp(footprint * 1.2, 0.0, 0.9); // what is under a pixel can only be mixed
@@ -80,8 +81,8 @@ void main()
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
-        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 2.07) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
-        float stand = max(max(hole, rut), bog) - e.height * 0.35; puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
+        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
+        float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04; puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
         e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.30, smoothstep(-0.25, 0.0, stand) * 0.8);
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;

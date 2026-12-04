@@ -96,16 +96,16 @@ public static class LiveRun
         {
             for (var i = 0; i < 30; i++) Draw(o.From + i / 60.0, o.From + Math.Max(0, i - 1) / 60.0, i, null);
             foreach (var k in partMs.Keys.ToList()) partMs[k] = 0;
-            simMs.Clear(); digMs.Clear(); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch();
+            simMs.Clear(); digMs.Clear(); var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
             for (var f = 0; f < o.Frames; f++)
             {
-                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds;
+                all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
                 foreach (var (n, ms) in c.Renderer.LastTimings) { gpu[f] += ms; passes[n] = passes.GetValueOrDefault(n) + ms / o.Frames; }
             }
             static double Worst(double[] v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Length / 100)).Average();
             Say($"{c.Sim.Bodies.Length} bodies, {o.W}x{o.H} {o.Quality}: frame {wall.Average():F2} ms = {1000 / wall.Average():F0} fps, worst 1% {Worst(wall):F2} ms; graphics card {gpu.Average():F2} ms, worst 1% {Worst(gpu):F2}");
             Say($"  card: {string.Join(", ", passes.Select(p => $"{p.Key} {p.Value:F2}"))}");
-            Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick, digging {(digMs.Count > 0 ? digMs.Average() : 0):F2} (worst {(digMs.Count > 0 ? digMs.Max() : 0):F2}); {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
+            Say($"  processor: simulation {(simMs.Count > 0 ? simMs.Average() : 0):F2} ms a tick, digging {(digMs.Count > 0 ? digMs.Average() : 0):F2} (worst {(digMs.Count > 0 ? digMs.Max() : 0):F2}); land {ground.X:F2} (worst {groundWorst.X:F2}), trenches {ground.Y:F2} ({groundWorst.Y:F2}), grass {ground.Z:F2} ({groundWorst.Z:F2}), timber {dressing.WorstMs:F2} at worst; {c.Renderer.Ground!.Tiles.Nodes.Count} squares, {c.Renderer.Ground.LastTufts} tufts, {c.Renderer.Ground.LastStones} stones, {c.Renderer.Ground.LastTriangles / 1e6:F1} M triangles; {string.Join(", ", partMs.Select(p => $"{p.Key} {p.Value / o.Frames:F2}"))}");
         }
         else if (o.Seconds > 0)
         {

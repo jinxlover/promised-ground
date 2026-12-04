@@ -7,6 +7,7 @@ layout(location = 2) in vec4 colour;
 layout(location = 0) out vec4 outColour;
 void main()
 {
+    shadowBlockers = 4; shadowTaps = 6;
     vec3 n = normalize(cross(dFdx(worldPosition), dFdy(worldPosition))); if (dot(n, frame.camera.xyz - worldPosition) < 0.0) n = -n;
     vec4 grain = texture(NOISE, bodyPosition.xz * 0.11 + bodyPosition.y * 0.07);
     Surface s; s.albedo = colour.rgb * (0.65 + 0.7 * grain.g); s.geometricNormal = n; s.normal = normalize(n + (vec3(grain.g, grain.b, grain.r) - 0.5) * 0.7);

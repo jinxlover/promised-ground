@@ -161,17 +161,21 @@ public sealed class GroundDressing
         _wallAt = _walls.Select(_ => new List<Matrix4x4>()).ToArray(); _treeAt = _trees.Select(_ => new List<Matrix4x4>()).ToArray();
     }
 
+    /// <summary>Longest time a frame spent laying timber and trees since the count was reset.</summary>
+    public double WorstMs { get; set; }
+    private int _since;
     public int Trees => _treeAt.Sum(t => t.Count);
 
     /// <summary>Before each frame: lays timber again if a trench changed, and moves the wood along with the camera.</summary>
     /// <param name="reach">How far round the focus trees are wanted, in metres.</param>
     public void Frame(Vector3 focus, float reach)
     {
-        var earth = _ground.Earth; var tiles = _ground.Tiles;
-        if (_timber != _ground.Trenches.TimberVersion)
+        var earth = _ground.Earth; var tiles = _ground.Tiles; var start = System.Diagnostics.Stopwatch.GetTimestamp(); _since++;
+        // Broken timber disappears within half a second, not shell by shell: laying it all again costs more than a frame should.
+        if (_timber != _ground.Trenches.TimberVersion && (_timber < 0 || _since > 24))
         {
-            _timber = _ground.Trenches.TimberVersion; _ground.Trenches.Timber(_wallAt, _boardAt); for (var i = 0; i < _walls.Length; i++) _meshes.Draw(_walls[i], CollectionsMarshal.AsSpan(_wallAt[i]));
-            _meshes.Draw(_board, CollectionsMarshal.AsSpan(_boardAt));
+            _since = 0; _timber = _ground.Trenches.TimberVersion; _ground.Trenches.Timber(_wallAt, _boardAt); for (var i = 0; i < _walls.Length; i++) _meshes.Draw(_walls[i], CollectionsMarshal.AsSpan(_wallAt[i]));
+            _meshes.Draw(_board, CollectionsMarshal.AsSpan(_boardAt)); WorstMs = Math.Max(WorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
         if (_trees.Length == 0) return;
         var ring = (int)MathF.Ceiling(Math.Clamp(reach, 200, 2600) / (float)ILand.TreeCell / 4) * 4; var at = ((int)Math.Floor((focus.X + tiles.OriginX) / ILand.TreeCell / 4) * 4, (int)Math.Floor((focus.Z + tiles.OriginZ) / ILand.TreeCell / 4) * 4, ring); if (at == _wood) return;

@@ -199,6 +199,9 @@ vec2 vogelDisk(int i, int count, float phi)
     return r * vec2(cos(theta), sin(theta));
 }
 
+// Samples of one shadow look-up; a shader with many thin surfaces (grass) lowers them.
+int shadowBlockers = 8, shadowTaps = 12;
+
 // Percentage-closer soft shadows in one cascade: blocker search, then a filter as wide as the penumbra.
 float cascadeShadow(int c, vec3 p, float noise)
 {
@@ -216,9 +219,9 @@ float cascadeShadow(int c, vec3 p, float noise)
     float searchTexels = clamp(15.0 * tanPenumbra / texel, 2.0, 28.0);
     float blockerSum = 0.0;
     float blockers = 0.0;
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < shadowBlockers; i++)
     {
-        vec2 o = vogelDisk(i, 12, phi) * searchTexels * invRes;
+        vec2 o = vogelDisk(i, shadowBlockers, phi) * searchTexels * invRes;
         float zb = textureLod(shadowMapRaw, vec3(uv + o, float(c)), 0.0).r;
         if (zb > zr + eps)
         {
@@ -228,16 +231,18 @@ float cascadeShadow(int c, vec3 p, float noise)
     }
     if (blockers < 0.5)
         return 1.0;
+    if (blockers > float(shadowBlockers) - 0.5 && frame.horizon.w > 0.0)
+        return 0.0; // nothing but shade all round
 
     float distance = (blockerSum / blockers - zr) * range; // metres from occluder to receiver along the light
     float radius = clamp(distance * tanPenumbra / texel + 1.0, 1.0, 32.0);
     float lit = 0.0;
-    for (int i = 0; i < 20; i++)
+    for (int i = 0; i < shadowTaps; i++)
     {
-        vec2 o = vogelDisk(i, 20, phi + 1.7) * radius * invRes;
+        vec2 o = vogelDisk(i, shadowTaps, phi + 1.7) * radius * invRes;
         lit += texture(shadowMapCompare, vec4(uv + o, float(c), zr + eps * 0.25));
     }
-    return lit / 20.0;
+    return lit / float(shadowTaps);
 }
 
 // Sun visibility at p from the shadow cascades only. The first cascade whose square holds p is used; near its edge

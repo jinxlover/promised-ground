@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Brutal;
@@ -34,6 +35,9 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
 
     private readonly record struct Batch(int First, int Cells, int Count);
     private readonly List<Batch> _grassBatches = [], _stoneBatches = []; private readonly List<(GroundPatch P, int Bucket)> _grassCells = [], _stoneCells = [];
+    private float _down = 1;
+    /// <summary>Processor milliseconds of the last frame: land, trenches, grass.</summary>
+    public Vector3 Spent { get; private set; }
     private float _pixel = 3e-4f; private Vector3 _eye;
 
     public Earth Earth { get; } public GroundTiles Tiles { get; } public TrenchWorks Trenches { get; }
@@ -115,7 +119,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
         var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
-        var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); Tiles.Prepare(_eye, _pixel, planes); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); Scatter(planes[..6]);
+        var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
+        Spent = new Vector3((float)Tiles.LastMs, (float)Stopwatch.GetElapsedTime(t, u).TotalMilliseconds, (float)Stopwatch.GetElapsedTime(u).TotalMilliseconds);
     }
 
     /// <summary>How near and how far the camera sees ground, by feeling along fifteen of its rays; in coarse steps, so shadow maps keep
@@ -149,7 +154,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 var d = Vector3.Distance(_eye, Vector3.Clamp(_eye, min, max)); if (d > GrassEnd || !GroundTiles.BoxVisible(camera, min, max)) continue;
                 var p = n.Patch; p.Place = new Vector4(n.Corner.X + ox, n.Corner.Y + oz, Cell, 0); p.Layers.Z = ox * p.Change.W; p.Layers.W = oz * p.Change.W; p.Change.X += ox * p.Change.Z; p.Change.Y += oz * p.Change.Z;
                 // Density falls as tufts shrink on screen; the last stretch thins to nothing.
-                var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity;
+                var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity * Math.Clamp(_down * 1.1f + 0.35f, 0, 1);
                 if (want >= 3) { p.Place.W = want; _grassCells.Add((p, Bucket(want))); }
                 // Stones: largest first, down to about one and a half pixels.
                 var smallest = d * _pixel * 1.1f; var most = smallest <= 0.014f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.014f) / 0.21f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 260);

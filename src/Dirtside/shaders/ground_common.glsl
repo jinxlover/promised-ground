@@ -49,7 +49,7 @@ vec3 kindUv(Patch p, vec2 m) { return vec3((m * p.change.w + p.layers.zw + float
 vec3 grassTone(vec2 whole, vec2 wrapped, float wet)
 {
     float wide = textureLod(NOISE, whole / 1370.0, 0.0).r, field = textureLod(NOISE, whole / 211.0 + 0.3, 0.0).g, near = textureLod(NOISE, wrapped / 32.0, 1.0).g;
-    float dry = clamp(0.5 + (wide - 0.5) * 0.9 + (field - 0.5) * 0.8 + (near - 0.5) * 0.7 - wet * 0.6, 0.0, 1.0);
+    float dry = clamp(0.5 + (wide - 0.5) * 1.3 + (field - 0.5) * 1.0 + (near - 0.5) * 0.7 - wet * 0.6, 0.0, 1.0);
     // Ash olive, between a darker damp green and last year's straw.
     return mix(mix(vec3(0.41, 0.44, 0.39), vec3(0.60, 0.59, 0.58), smoothstep(0.05, 0.55, dry)), vec3(0.92, 0.80, 0.74), smoothstep(0.55, 1.05, dry));
 }
