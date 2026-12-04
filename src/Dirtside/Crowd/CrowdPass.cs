@@ -31,7 +31,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Push { public Matrix4x4 ViewProj; public Vector4 Material, Tint; public int FirstRow, Joints, Between, Unused; public Vector4 Glow; }
+    private struct Push { public Matrix4x4 ViewProj; public Vector4 Material, Tint; public int FirstRow, Joints, Between, Mask; public Vector4 Glow; }
     [StructLayout(LayoutKind.Sequential)]
     private struct FrameData { public Matrix4x4 ViewProjNoJitter, PrevViewProj; public Vector4 Screen; }
 
@@ -57,7 +57,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
-    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
@@ -77,7 +77,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
         _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
-        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _levels = new Level[kinds.Length][];
+        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _levels = new Level[kinds.Length][];
         try
         {
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
@@ -99,8 +99,15 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             gpu.SubmitAndWait(c => c.PipelineBarrier(VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit, VkDependencyFlags.None, [new VkMemoryBarrier { SrcAccessMask = VkAccessFlags.TransferWriteBit, DstAccessMask = VkAccessFlags.ShaderReadBit }], [], []));
             say($"{kinds.Length} kinds in {((long)points.Count * (sizeof(CrowdPoint) + sizeof(CrowdSkin)) + indices.Count * 4L + rows.Count * 16L) / 1048576.0:F1} MB");
 
+            // Paint: four rows for each painted kind (bare, rim, number), then the schemes.
+            var painted = new List<CrowdCoat>(); for (var k = 0; k < kinds.Length; k++) if (kinds[k].Source.Coat is { } coat) { var at = painted.FindIndex(p => p.Masks == coat.Masks); if (at < 0) { at = painted.Count; painted.Add(coat); } _maskOf[k] = at; }
+            if (painted.Count > PaintSchemes.MostKinds) throw new InvalidOperationException($"more than {PaintSchemes.MostKinds} kinds wear paint"); var table = new Vector4[PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length]; PaintSchemes.Table.CopyTo(table, PaintSchemes.MostKinds * 4);
+            for (var k = 0; k < painted.Count; k++) { table[k * 4] = new Vector4(painted[k].Bare, 0); table[k * 4 + 1] = new Vector4(painted[k].Rim, 0); table[k * 4 + 2] = painted[k].Number; }
+            _masks = new PaintMasks(gpu, [.. painted.Select(p => p.Masks)]); _paint = GpuBuffer.CreateStatic<Vector4>(gpu, table, VkBufferUsageFlags.StorageBufferBit);
+
             const VkShaderStageFlags both = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
-            _set = new DescriptorSets(gpu, [new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.UniformBuffer, 1, both)]);
+            _set = new DescriptorSets(gpu, [new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.UniformBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.CombinedImageSampler, 1, both)]);
+            _set.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, _paint.Buffer, new ByteSize64((ulong)(table.Length * 16L))); _set.WriteSampled(0, 6, _masks.View, _masks.Sampler, Texture.Layout);
             _set.WriteBuffer(0, 2, VkDescriptorType.StorageBuffer, _rows.Buffer, new ByteSize64((ulong)(rows.Count * 16L))); _set.WriteBuffer(0, 3, VkDescriptorType.StorageBuffer, _looks.Buffer, new ByteSize64((ulong)(looks.Count * 16L)));
             _uniform.Ensure(sizeof(FrameData)); _set.WriteUniform(0, 4, _uniform.Buffer, new ByteSize64((ulong)sizeof(FrameData))); Room(4096);
             var push = new VkPushConstantRange { StageFlags = both, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }; var device = gpu.Device;
@@ -125,7 +132,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted; var tone = 0.2f;
         var name = kind.Source.Model.Materials[run.Material].Name; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
-        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0), tone, push.Material.Z, push.Material.W), push.Tint);
+        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0) + (kind.Source.Coat is null ? 0 : 16), tone, push.Material.Z, push.Material.W), push.Tint);
     }
 
     /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given.</summary>
@@ -209,7 +216,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
 
-    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, 0) };
+    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, 0), Mask = _maskOf[kind] };
 
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {
@@ -257,6 +264,6 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         foreach (var p in new[] { _shadow, _velocityTwoSided, _velocity, _colourTwoSided, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
         if (!_depthLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_depthLayout, null);
         if (!_colourLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_colourLayout, null);
-        _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks }) b?.Dispose();
+        _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
     }
 }

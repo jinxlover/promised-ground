@@ -1,0 +1,14 @@
+{
+  "_": "Colours of the human armies (docs/design/PAINT.md). sRGB hex. side: which of the soldier's own shoulders has the accent. worn 0..1: how much paint is gone. wears: the scheme an army wears unless told otherwise.",
+  "wears": "Registry Issue",
+  "schemes": [
+    { "name": "Registry Issue", "plates": "302E2B", "coat": "4A4845", "panel": "CEC7BC", "accent": "E87C2F", "band": "CEC7BC", "marks": "1B1917", "spare": "F2C230", "side": "left", "worn": 0.30 },
+    { "name": "Limekiln", "plates": "D3CCBE", "coat": "5A5752", "panel": "33312E", "accent": "BF3D27", "band": "33312E", "marks": "ECE6DA", "spare": "3F6FB0", "side": "left", "worn": 0.30 },
+    { "name": "Slate Row", "plates": "3C4A5A", "coat": "33373D", "panel": "D5D6D2", "accent": "F0C53A", "band": "D5D6D2", "marks": "1D2126", "spare": "E3E3DE", "side": "left", "worn": 0.30 },
+    { "name": "Brickfield", "plates": "2E2B2A", "coat": "574B46", "panel": "D9C9AF", "accent": "D9664A", "band": "D9C9AF", "marks": "201C1B", "spare": "7FB7C9", "side": "left", "worn": 0.30 },
+    { "name": "Saltpan", "plates": "C9B68C", "coat": "8A7B60", "panel": "2F3A40", "accent": "1F5F68", "band": "2F3A40", "marks": "EDE4CC", "spare": "A23A25", "side": "left", "worn": 0.30 },
+    { "name": "Hopfield", "plates": "36402F", "coat": "5B6B45", "panel": "DAD6BE", "accent": "B6CC4A", "band": "DAD6BE", "marks": "1F241B", "spare": "E9E4D2", "side": "left", "worn": 0.30 },
+    { "name": "Tin Street", "plates": "A9AFB3", "coat": "3A4152", "panel": "2A2E3A", "accent": "A8283A", "band": "2A2E3A", "marks": "F0EEE8", "spare": "27458F", "side": "left", "worn": 0.30 },
+    { "name": "Night Shift", "plates": "232838", "coat": "2B3040", "panel": "8FB4D6", "accent": "F2DC6B", "band": "F2DC6B", "marks": "141824", "spare": "F0EEE8", "side": "left", "worn": 0.30 }
+  ]
+}

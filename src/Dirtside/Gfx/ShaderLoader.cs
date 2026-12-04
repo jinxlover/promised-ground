@@ -106,14 +106,14 @@ public static unsafe partial class ShaderLoader
         }
     }
 
-    /// <summary>Expands includes and adds the stage define after the #version line. Public for tests.</summary>
+    /// <summary>Expands includes and adds the stage define and the planet's GRAVITY after the #version line. Public for tests.</summary>
     public static string Preprocess(string path, string stageDefine)
     {
         var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var body = Expand(path, included, 0);
         var lines = body.Split('\n').ToList();
         var versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("#version", StringComparison.Ordinal));
-        lines.Insert(versionLine + 1, $"#define {stageDefine} 1");
+        lines.Insert(versionLine + 1, $"#define {stageDefine} 1"); lines.Insert(versionLine + 2, FormattableString.Invariant($"#define GRAVITY {Dirtside.Sim.Planet.Gravity:0.0###}"));
         return string.Join('\n', lines);
     }
 

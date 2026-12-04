@@ -13,7 +13,7 @@ layout(std430, set = 1, binding = 2) readonly buffer Grounds { vec4 h[]; } groun
 layout(std430, set = 1, binding = 3) writeonly buffer LitOut { Lit p[]; } lit;
 layout(std430, set = 1, binding = 7) readonly buffer Small { uint i[]; } list;
 
-const float G = 9.81;
+const float G = GRAVITY;
 const float TAU = 6.2831853;
 
 uvec4 hash4(uvec4 v)

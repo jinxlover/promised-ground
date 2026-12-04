@@ -67,6 +67,7 @@ In `<kind>.body.json`. **A kind without `paint` is never repainted,** and needs 
 }
 ```
 - `zones` is `soldier`, `machine` or `bug`. `bare` and `rim` are what is under the paint. Iron for vehicles, `0.20, 0.20, 0.21`. Bugs need only `zones` and a `mark`.
+- **As built for the soldiers (4 December):** the chest number isn't a texture rectangle but a place on the resting body: `"number": [towards his left, up, wide, high]` in metres. It works at every level of detail and needs no flat piece of map. `marks` stays the plan for emblems. At most 16 painted kinds at once. Schemes: `data/paint/schemes.json`. The code: `Crowd/CrowdPaint.cs`, `crowd.frag`.
 - `marks` are rectangles in the texture (left, top, right, bottom, 0 to 1). The game stamps numbers and emblems there. Keep them flat, upright and free of rivets. Bodies face +X with +Y up, so **a soldier's left is -Z in the `.glb`, +Y in Blender.** There is an emblem place on both shoulders, because the accent can change sides.
 
 **Check before handing over:** the model in plain grey, in Registry Issue and in Limekiln (light and dark swapped), close and at 60 pixels. No zone missing, nothing leaking, both shoulders tried.
