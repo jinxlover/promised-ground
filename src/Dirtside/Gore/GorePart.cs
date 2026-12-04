@@ -168,8 +168,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
             return;
         }
         // Torn: it opens. Sheets and strings first, then plates, limbs and lumps, mist last.
-        var power = MathF.Min(1.6f, 0.75f + strength / 30f) * (0.5f + 0.6f * torn) * MathF.Pow(s, 0.3f); var push = dir * MathF.Min(strength, 24f) * 0.12f;
-        for (var n = Count(8.5f * torn * v.Worth, 2); n > 0; n--) Sheet(middle, _roll.Range(0, MathF.Tau), push, power, r, v.Time);
+        var power = MathF.Min(1.6f, 0.75f + strength / 30f) * (0.5f + 0.6f * torn) * MathF.Pow(s, 0.3f); var blown = MathF.Min(strength, 45f) / 45f; var push = dir * (MathF.Min(strength, 45f) * (0.12f + 0.09f * blown)); power *= 1f - 0.35f * blown; // a near blast carries all of it away from itself
+        for (var n = Count(7f * torn * v.Worth, 1); n > 0; n--) Sheet(middle, _roll.Range(0, MathF.Tau), push, power, r, v.Time);
         for (var n = Count(26 * torn * v.Worth, 3); n > 0; n--)
         {
             var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * 0.75f) * _roll.Range(2.4f, 8f) * power;
@@ -289,7 +289,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     {
         var rise = _roll.Range(0.30f, 1.15f); var o = new Vector3(MathF.Cos(around) * MathF.Cos(rise), MathF.Sin(rise), MathF.Sin(around) * MathF.Cos(rise));
         var side = Vector3.Normalize(Vector3.Cross(o, Vector3.UnitY) + _roll.Ball() * 0.35f); var fast = _roll.Range(3.2f, 6.2f) * power; var life = _roll.Range(0.55f, 1.0f);
-        _fluid.Sheets.Add(new Web { From = at + o * 0.16f * r + _roll.Ball() * 0.12f * r, Birth = time, Speed = o * fast * _roll.Range(0.2f, 0.5f) + push * 0.4f, Life = life, Reach = o * fast * 0.75f + push * 0.6f, Drag = 0.5f, Side = side * _roll.Range(0.30f, 0.62f) * fast, Width = 1, Chance = _roll.Unit(), Tear = _roll.Range(0.85f, 1.15f) }, time + life);
+        _fluid.Sheets.Add(new Web { From = at + o * 0.16f * r + _roll.Ball() * 0.12f * r, Birth = time, Speed = o * fast * _roll.Range(0.2f, 0.5f) + push * 0.6f, Life = life, Reach = o * fast * 0.75f + push * 0.4f, Drag = 0.5f, Side = side * _roll.Range(0.30f, 0.62f) * fast, Width = 1, Chance = _roll.Unit(), Tear = _roll.Range(0.85f, 1.15f) }, time + life);
         for (var k = 0; k < 4; k++)
         {
             var v = o * fast * (0.45f + 0.28f * k) + side * _roll.Bell() * 1.2f + push; var t = GoreFluid.Landing(_ground, at, v, 0.5f); if (t < 2.5f) for (var j = 0; j < 3; j++) Splash(at, v + _roll.Ball() * 0.7f, 0.5f, _roll.Range(0.010f, 0.034f) * r, time, t, false);

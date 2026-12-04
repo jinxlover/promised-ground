@@ -90,7 +90,7 @@ vec3 fluidSky(vec3 r)
     vec2 c = r.xz / (max(r.y, 0.0) + 0.35); float cloud = smoothstep(0.38, 0.62, gnoise(c * 2.6 + 50.0, 71u) * 0.65 + gnoise(c * 6.5 + 90.0, 73u) * 0.35);
     sky *= mix(0.22, 1.95, cloud);
     float toSun = max(dot(r, frame.sunDirection.xyz), 0.0);
-    sky += frame.sunColour.rgb * (0.10 * pow(toSun, 5.0) + 0.5 * pow(toSun, 40.0));
+    sky += frame.sunColour.rgb * (0.10 * pow(toSun, 5.0) + 0.3 * pow(toSun, 40.0));
     return mix(frame.groundColour.rgb * 0.25, sky, up);
 }
 

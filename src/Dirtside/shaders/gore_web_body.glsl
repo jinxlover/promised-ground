@@ -14,12 +14,12 @@ layout(location = 9) in float widthPx;
 float sheetThick(vec2 g, float t)
 {
     uint s = uint(shape.y * 65535.0);
-    float a = gfbm(vec2(g.x * 2.4 + 20.0, g.y * 2.2 + 9.0), s), b = gfbm(vec2(g.x * 7.0 + 60.0, g.y * 4.0 + 30.0), s + 3u);
-    float cords = abs(gnoise(vec2(g.x * 4.2 + 11.0, g.y * 2.4 + 5.0), s + 9u) - 0.5) * 2.0; // 0 along the cords
+    float a = gfbm(vec2(g.x * 2.2 + 20.0, g.y * 3.6 + 9.0), s), b = gfbm(vec2(g.x * 5.5 + 60.0, g.y * 8.5 + 30.0), s + 3u);
+    float cords = abs(gnoise(vec2(g.x * 3.4 + 2.2 * g.y + 11.0, g.y * 4.6 + 5.0), s + 9u) - 0.5) * 2.0; // 0 along the cords
     float body = a * 0.55 + b * 0.25 + (1.0 - cords) * 0.45;
     float rim = smoothstep(1.0, 0.55, abs(g.x) + 0.35 * (gnoise(vec2(g.y * 5.0, 3.0), s + 1u) - 0.5)) ;
     float tip = 1.0 - smoothstep(0.55, 1.0, g.y + 0.5 * (gnoise(vec2(g.x * 5.0 + 9.0, 8.0), s + 2u) - 0.5));
-    float torn = mix(0.22, 0.95, smoothstep(0.0, 0.85, t)) * shape.w;
+    float torn = mix(0.20, 1.06, smoothstep(0.0, 0.9, t)) * shape.w;
     return body * (0.45 + 0.55 * rim) * (0.5 + 0.5 * tip) - torn * (0.75 + 0.25 * g.y) - (1.0 - rim) * 0.16 - (1.0 - tip) * 0.16;
 }
 
