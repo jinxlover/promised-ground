@@ -10,8 +10,8 @@
 - **Reports** (`ProblemReport.cs`): `%APPDATA%\Dirtside\reports`. A crash makes one too, without a picture.
 
 ## Evidence
-- On the joined build, this panel's part of the window script, hidden: 67 checks, 0 wrong. A battle with 3 orders, 44 cheats and a changed number, saved and played back in the window: tick 854, hash `6898E2F907AE0124` both times, all 9 checks agree; `--check` without a window says the same. (The file: `E:\Dirtside-data\play-dev-smokealance
-eports`.) The whole window script ran before the join: 145 checks, 0 wrong. A recording with one number changed is noticed (`TapeTests`).
+- On the joined build (6abc715 with this), the whole window script, hidden: 166 checks, 0 wrong. In it, a battle with 3 orders, 44 cheats and a changed number is saved and played back in the window: tick 854, hash `84FF13F739E950BE` both times, all 9 checks agree. The report is in `E:/Dirtside-data/play-dev-full/balance/reports`; `--check` without a window agrees too.
+- A recording with one number changed is noticed (`TapeTests`).
 - A crash made on purpose: the log has the stack and what led up to it, and the zip is there.
 - `CheatTests`, `TapeTests`, `CommandTests`, `OrderTests`, `ChangeTests`, `BattleTests`, `SettingsTests` pass. The whole suite wasn't run: that belongs to the join.
 
