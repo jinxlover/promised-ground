@@ -4,7 +4,7 @@
     "A key is 'at' + '.' + the name in quotes = file.part.number. A star stands for anything; the first line that fits counts. {many}, {Many}, {one} come from 'who'.",
     "range: ends of the slider, or times: so many times the game's own value (neither: a quarter to four times). step: left out = chosen by size. Whole numbers stay whole.",
     "unit '%': shown as hundredths. acts: 'now' (left out), 'next' (when he next loads), 'new' (needs a new battle). more: true = only shown with 'More'.",
-    "internal: shown by its raw name, only with 'More'. unused: the rules don't read it yet, so it is never shown.",
+    "internal: shown by its raw name, only with 'More'. unused: never shown, because the rules don't read it, or not in the battles one can play now (those begin with the bugs gathered and the scouting done). Take it off this list when that changes.",
     "A test fails if a number in the files is in none of the lists, or if a key here fits nothing."
   ],
   "tabs": [ "Soldiers", "Weapons", "Artillery", "Bugs", "How they behave", "Battle size" ],
@@ -256,6 +256,7 @@
     "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top"
   ],
   "unused": [
+    "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
     "tactics.squads.frontShare", "tactics.squads.spacing", "tactics.squads.holdFire", "tactics.squads.quiet",
     "bodies.kinds.bug_porter.strike", "bodies.kinds.bug_porter.pause", "bodies.kinds.bug_porter.reach"

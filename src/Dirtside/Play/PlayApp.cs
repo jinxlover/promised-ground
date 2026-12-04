@@ -65,11 +65,11 @@ public sealed class PlayApp
         var log = smoke ? "" : StartLog(); if (!smoke) AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, log);
         try
         {
-            if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); }
+            if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); if (quality is not null) settings = settings with { Quality = quality };
             if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
             _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data), smoke ? new PlaySmoke(folder!) : null).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data ?? SettingsState.LastBattleFiles()), smoke ? new PlaySmoke(folder!) : null).Run(); } finally { Glfw.Terminate(); }
         }
         catch (Exception e) { if (smoke) { Console.Error.WriteLine(e); return 1; } Trouble(e, log); return 1; }
     }

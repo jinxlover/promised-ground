@@ -42,15 +42,15 @@ public sealed class BattleNumbers
     {
         var faults = new List<string>(); var found = new Dictionary<string, (float Own, bool Whole)>(); Faults = faults;
         foreach (var (name, file) in files) { _files[name] = JsonNode.Parse(file.GetRawText())!; Collect(name, file, typeof(BattleData), found, faults); }
-        found["battle.bugs"] = (bugs, true); found["battle.men"] = (men, true); Tabs = settings.GetProperty("tabs").EnumerateArray().Select(t => t.GetString()!).ToArray(); var who = settings.GetProperty("who"); var all = new List<BattleNumber>();
-        var unused = new HashSet<string>(); foreach (var p in settings.GetProperty("unused").EnumerateArray()) { var fits = Fit(p.GetString()!, found.Keys); if (fits.Length == 0) faults.Add($"settings.json calls {p} unused, but no file has such a number"); unused.UnionWith(fits); } foreach (var k in unused) found.Remove(k);
+        found["battle.bugs"] = (bugs, true); found["battle.men"] = (men, true); Tabs = settings.GetProperty("tabs").EnumerateArray().Select(t => t.GetString()!).ToArray(); var who = settings.GetProperty("who"); foreach (var w in who.EnumerateObject()) _called[w.Name] = Word(w.Value, "many"); var all = new List<BattleNumber>();
+        var unused = new HashSet<string>(); foreach (var p in settings.GetProperty("unused").EnumerateArray()) { var fits = Fit(p.GetString()!, found.Keys); if (fits.Length == 0) faults.Add($"settings.json calls {p} unused, but no file has such a number"); unused.UnionWith(fits); }
         foreach (var g in settings.GetProperty("groups").EnumerateArray())
         {
             var lines = g.GetProperty("numbers").EnumerateObject().Select(l => (Key: g.GetProperty("at").GetString() + "." + l.Name, l.Value)).ToArray(); if (!Tabs.Contains(g.GetProperty("tab").GetString()!)) faults.Add($"no tab is called {g.GetProperty("tab")}"); var here = new List<BattleNumber>();
             foreach (var (pattern, line) in lines)
             {
                 var fits = Fit(pattern, found.Keys); if (fits.Length == 0) { faults.Add($"settings.json describes {pattern}, but no file has such a number"); continue; }
-                foreach (var key in fits) if (!_byKey.ContainsKey(key)) { var n = Describe(key, found[key], g, line, who, faults); _byKey[key] = n; here.Add(n); }
+                foreach (var key in fits) if (!_byKey.ContainsKey(key) && !unused.Contains(key)) { var n = Describe(key, found[key], g, line, who, faults); _byKey[key] = n; here.Add(n); }
             }
             // A group made of several kinds is shown kind by kind.
             all.AddRange(here.GroupBy(n => n.Group).SelectMany(x => x));
@@ -58,15 +58,19 @@ public sealed class BattleNumbers
         foreach (var p in settings.GetProperty("internal").EnumerateArray())
         {
             var fits = Fit(p.GetString()!, found.Keys); if (fits.Length == 0) faults.Add($"settings.json calls {p} internal, but no file has such a number");
-            foreach (var key in fits) if (!_byKey.ContainsKey(key)) { var (own, whole) = found[key]; var least = whole ? MathF.Floor(own / 4) : own / 4; var most = own == 0 ? 10 : own * 4; var n = new BattleNumber(key, key, "An inner number. Changing it may look odd.", TabOf(key, who), "Inner numbers", own, least, most, StepFor(most, whole), whole, false, Acts.New, true); _byKey[key] = n; all.Add(n); }
+            foreach (var key in fits) if (!_byKey.ContainsKey(key) && !unused.Contains(key)) { var (own, whole) = found[key]; var least = whole ? MathF.Floor(own / 4) : own / 4; var most = own == 0 ? 10 : own * 4; var n = new BattleNumber(key, key, "An inner number. Changing it may look odd.", TabOf(key, who), "Inner numbers", own, least, most, StepFor(most, whole), whole, false, Acts.New, true); _byKey[key] = n; all.Add(n); }
         }
-        foreach (var key in found.Keys) if (!_byKey.ContainsKey(key)) faults.Add($"{key} is in the files, but settings.json neither describes it nor calls it internal or unused");
+        foreach (var key in found.Keys) if (!_byKey.ContainsKey(key) && !unused.Contains(key)) faults.Add($"{key} is in the files, but settings.json neither describes it nor calls it internal or unused");
         All = all; Handles = settings.GetProperty("handles").EnumerateArray().Select(h =>
         {
             var moves = new List<(BattleNumber, float)>(); foreach (var m in h.GetProperty("moves").EnumerateObject()) { var fits = Fit(m.Name, found.Keys); if (fits.Length == 0) faults.Add($"the handle {h.GetProperty("name")} moves {m.Name}, but no file has such a number"); foreach (var k in fits) if (_byKey.TryGetValue(k, out var n)) moves.Add((n, m.Value.GetSingle())); }
             var r = h.GetProperty("range"); return new BattleHandle(h.GetProperty("id").GetString()!, h.GetProperty("name").GetString()!, Word(h, "means"), r[0].GetSingle(), r[1].GetSingle(), moves.ToArray());
         }).ToArray();
     }
+
+    private readonly Dictionary<string, string> _called = [];
+    /// <summary>What people call a kind of body or shell, many of them ("Blade bugs"); "" when nobody said.</summary>
+    public string Called(string kind) => _called.GetValueOrDefault(kind, "");
 
     public BattleNumber? Find(string key) => _byKey.GetValueOrDefault(key);
 

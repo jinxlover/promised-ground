@@ -156,6 +156,28 @@ public sealed class Ui(UiPass pass) : IUi
         return value != old;
     }
 
+    /// <summary>The usual value stands in the middle whatever the ends are, and the slider moves finely near it: to the right with the square of the way.</summary>
+    public bool SliderOwn(string id, string text, ref float value, float own, float least, float most, string format = "0.##", string? tip = null)
+    {
+        id = Name(id); var room = Rest; var at = Place(room, Row); const float number = 62, back = 24; var label = MathF.Max(60, (room - number - back) * 0.6f); var track = MathF.Max(30, room - number - label - back - 14); var old = value; var mid = at.Y + Row / 2;
+        var usual = own <= least ? 0 : own >= most ? 1 : 0.5f; var tx = at.X + label; var (hover, held, _) = Touch(id, new Vector2(tx - 6, at.Y), new Vector2(track + 12, Row));
+        if (held)
+        {
+            var t = Math.Clamp((_mouse.X - tx) / track, 0, 1); if (MathF.Abs(t - usual) < 0.02f) value = own; else if (t < usual) value = Round(least + (own - least) * t / usual, format); else { var u = (t - usual) / (1 - usual); value = Round(own + (most - own) * u * u, format); } value = Math.Clamp(value, least, most);
+        }
+        var changed = value != own; var v = Math.Clamp(value, least, most); var part = v < own ? usual * (v - least) / MathF.Max(1e-9f, own - least) : usual + (1 - usual) * MathF.Sqrt((v - own) / MathF.Max(1e-9f, most - own));
+        Letters(at + new Vector2(0, (Row - 17) / 2), Fit(text, label - 6, 14), changed ? Glow : Bone, 14); if (tip is not null && Touch(id + "/label", at, new Vector2(label, Row)).Hover) _tip = tip;
+        Rect(new Vector2(tx, mid - 1.5f), new Vector2(track, 3), Faint(0.2f), 1.5f); if (changed) Rect(new Vector2(tx + track * MathF.Min(part, usual), mid - 1.5f), new Vector2(track * MathF.Abs(part - usual), 3), Orange, 1.5f);
+        Rect(new Vector2(tx + track * usual - 1, mid - 10), new Vector2(2, 20), Faint(0.55f), 0); Rect(new Vector2(tx + track * part - 5, mid - 7), new Vector2(10, 14), changed ? hover || held ? Glow : Orange : hover || held ? Bone : Faint(0.8f), 3);
+        var n = new Vector2(at.X + room - number - back, at.Y + 2); if (Edit(id + "/n", n, new Vector2(number, Row - 4), value.ToString(format, CultureInfo.InvariantCulture), out var typed, whole: true) && float.TryParse(typed.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var w) && float.IsFinite(w)) value = Math.Clamp(w, least, most);
+        if (changed)
+        {
+            var b = new Vector2(at.X + room - back + 3, at.Y + 2); var (over, _, clicked) = Touch(id + "/back", b, new Vector2(back - 3, Row - 4)); if (clicked) value = own; if (over) _tip = $"Back to the game's own {own.ToString(format, CultureInfo.InvariantCulture)}"; var ink = over ? Bone : Orange; var m = b + new Vector2(10, (Row - 4) / 2);
+            Stroke(m + new Vector2(6, 0), m + new Vector2(-5, 0), ink, 2); Stroke(m + new Vector2(-5, 0), m + new Vector2(0, -5), ink, 2); Stroke(m + new Vector2(-5, 0), m + new Vector2(0, 5), ink, 2);
+        }
+        return value != old;
+    }
+
     /// <summary>As fine as the number is shown, so what is dragged is what is read.</summary>
     private static float Round(float v, string format) { var dot = format.IndexOf('.'); if (format.Contains('%')) return v; var n = dot < 0 ? 0 : format[(dot + 1)..].TakeWhile(c => c is '0' or '#').Count(); return format.Any(c => c is '0' or '#') ? MathF.Round(v, Math.Min(n, 6)) : v; }
 
