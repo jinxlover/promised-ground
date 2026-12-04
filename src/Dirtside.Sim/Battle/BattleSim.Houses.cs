@@ -140,14 +140,14 @@ public sealed partial class BattleSim
 
     private void Attacking(Household h, FxList fx, float since)
     {
-        var t = _d.Bugs; var lost = 1 - h.Fighters / (float)Math.Max(1, h.AbleThen); if (h.Inside >= 5 || h.Front < 5) { h.Breach = h.Target; h.Reached = _tick; } else if (_tick - h.Reached > 160) h.Breach = -1; var holding = h.Reached > 0 && _tick - h.Reached < 100; var nerve = h.Nerve + (holding ? 0.25f : h.Front < 24 ? 0.12f : 0) + (h.Beadles == 0 ? -0.12f : 0);
+        var t = _d.Bugs; var lost = 1 - h.Fighters / (float)Math.Max(1, h.AbleThen); if (h.Inside >= 5 || h.Front < 5) { h.Breach = h.Target; h.Reached = _tick; } else if (_tick - h.Reached > 160) h.Breach = -1; var holding = h.Reached > 0 && _tick - h.Reached < 100; var nerve = h.Nerve + (holding ? 0.34f : h.Front < 24 ? 0.12f : 0) + (h.Beadles == 0 ? -0.12f : 0);
         if (lost > nerve || since > 100 && !holding && h.Front > 30) { h.Cost[h.Target] += holding ? 0.5f : 1.2f; h.Accord = t.AccordLost; Retreat(h, 0); Set(h, Plan.Back, fx, Choice.PullBack, lost > nerve ? Why.CostTooMuch : Why.Waited); return; }
         // Neighbours who broke in call others to the place; those still on their way turn to it.
         if (h.Breach < 0 && h.Front > 40) foreach (var o in _houses) if (o != h && o.Say.Breach >= 0 && o.Say.Breach != h.Target && Hears(h, o) && Bound(o.Say.Breach) < t.Partners) { var l = _g.Lookout[o.Say.Breach]; if ((l.X - h.X) * (l.X - h.X) + (l.Z - h.Z) * (l.Z - h.Z) < t.BreachCall * t.BreachCall) { h.Target = o.Say.Breach; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.Breach, l.X, l.Z, h.Target); break; } }
-        if (!holding || h.Front > 12) return; { var l = _g.Lookout[h.Target]; if (Closest(l.X, l.Z, 16, Side.Humans, true) >= 0) return; }
+        if (!holding || h.Front > 12 || _tick - h.Turned < 120) return; { var l = _g.Lookout[h.Target]; if (Closest(l.X, l.Z, 16, Side.Humans, true) >= 0) return; }
         // Nobody left here: on to the next place where they know of somebody.
         var best = -1; var bs = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++) { if (k == h.Target || h.Gun[k] < 0.2f && k < _frontLookouts && h.Cost[k] == 0 && Math.Abs(k - h.Target) > 3) continue; var l = _g.Lookout[k]; float dx = l.X - h.X, dz = l.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz) - h.Gun[k] * 35 + h.Cost[k] * 40 + Bound(k) * 14; if (d < bs) { bs = d; best = k; } }
-        if (best >= 0) { h.Cost[h.Target] += 0.02f; h.Gun[h.Target] = 0; h.Target = best; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.NobodyHere, _g.Lookout[best].X, _g.Lookout[best].Z, best); }
+        if (best >= 0) { h.Turned = _tick; h.Cost[h.Target] += 0.02f; h.Gun[h.Target] = 0; h.Target = best; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.NobodyHere, _g.Lookout[best].X, _g.Lookout[best].Z, best); }
     }
 
     private void Retreat(Household h, float further)

@@ -74,7 +74,7 @@ internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, 
 
 internal sealed class Household
 {
-    public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
+    public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Turned, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
     public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready, MovedUp; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];
