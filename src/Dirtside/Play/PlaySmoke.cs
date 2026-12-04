@@ -13,8 +13,8 @@ public sealed partial class PlaySmoke(string folder)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else Write(); }
-    /// <summary>"dev": only the developer panel's part.</summary>
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") Do(30, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); else Write(); }
+    /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
     public string? Only { get; init; }
 
     private PlayContext C => _app.Context!;
@@ -100,7 +100,7 @@ public sealed partial class PlaySmoke(string folder)
         // A small battle to its end, and again.
         Do(2, () => C.Begin(new PlaySetup(3, 60, 120))); Do(5, () => { Check(_app.Battles == 3, "a part couldn't begin a battle"); C.Speed = 4; }); Until(4000, () => _app.Ui.Find("Keep watching") is not null, "the end wasn't told"); Picture("end.png", 5); Click("Again"); Do(5, () => { }); Do(1, () => Check(_app.Battles == 4 && C.Setup.Bugs == 60, "Again didn't begin the same battle"));
         Do(10, () => _window.Maximize()); Do(1, () => Check(_app.Window.Width == _window.FramebufferSize.X && !_window.Visible, "the largest window went wrong"));
-        Press("Escape"); Click("Quit"); Do(5, () => { });
+        Developer(); Press("Escape"); Click("Quit"); Do(5, () => { });
     }
 
     /// <summary>Before each frame of a battle. False when the script is over.</summary>

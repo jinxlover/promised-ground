@@ -22,6 +22,8 @@ public sealed class BattleTape : IDoor
     /// <summary>How many of the recording's numbers agreed with this battle, and the tick of the first that didn't (-1: none).</summary>
     public int Agreed { get; private set; }
     public long FirstWrong { get; private set; } = -1;
+    /// <summary>The last check played back: its tick and the number this battle had there.</summary>
+    public (long Tick, ulong Number) LastCheck { get; private set; }
     public IReadOnlyList<Event> Events => _events;
     /// <summary>The battle in the window now, for a crash.</summary>
     public static BattleTape? Current { get; set; }

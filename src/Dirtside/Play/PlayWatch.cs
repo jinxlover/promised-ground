@@ -6,6 +6,8 @@ namespace Dirtside.Play;
 public sealed class PlayWatch
 {
     public const int Frames = 300;
+    /// <summary>Worked out on other threads: not part of the frame's length.</summary>
+    public const string Beside = "rules (beside the picture)";
     private readonly Dictionary<string, int> _at = []; private readonly List<string> _names = []; private double[] _now = new double[64], _usual = new double[64]; private long _lap; private double _paused; private int _n;
     private readonly (double Ms, int Part, double PartMs, double Usual)[] _frames = new (double, int, double, double)[Frames];
 
@@ -35,7 +37,7 @@ public sealed class PlayWatch
     /// <summary>The frame is over. It is named after the part that took the most more than it usually does. Returns that.</summary>
     public (string Part, double Ms) End(double ms)
     {
-        var p = GC.GetTotalPauseDuration().TotalMilliseconds; if (p > _paused) { if (_paused > 0) Add("tidying memory", p - _paused); _paused = p; } var worst = 0; for (var i = 0; i < _names.Count; i++) if (_now[i] - _usual[i] > _now[worst] - _usual[worst]) worst = i; if (_names.Count == 0) return ("", 0);
+        var p = GC.GetTotalPauseDuration().TotalMilliseconds; if (p > _paused) { if (_paused > 0) Add("tidying memory", p - _paused); _paused = p; } var known = 0.0; for (var i = 0; i < _names.Count; i++) if (_names[i] != Beside && _names[i] != "tidying memory") known += _now[i]; Add("outside the game (Windows, other programs)", Math.Max(0, ms - known)); var worst = 0; for (var i = 0; i < _names.Count; i++) if (_now[i] - _usual[i] > _now[worst] - _usual[worst]) worst = i; if (_names.Count == 0) return ("", 0);
         _frames[_n++ % Frames] = (ms, worst, _now[worst], _usual[worst]); var r = (_names[worst], _now[worst]); for (var i = 0; i < _names.Count; i++) _usual[i] += (_now[i] - _usual[i]) * 0.04; return r;
     }
 

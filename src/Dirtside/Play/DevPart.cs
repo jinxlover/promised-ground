@@ -73,9 +73,9 @@ public sealed partial class DevPart : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (_sim is null) return; if (Environment.TickCount64 / 1000.0 is var now && now - _looked > 3) { _looked = now; _feed!.Look(c.Watch); }
-        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "") ui.TextAt(new Vector2(ui.Size.X / 2, 52), "CHEATS: " + _on, Orange, 14, middle: true);
+        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "") ui.TextAt(new Vector2(ui.Size.X / 2, 100), "CHEATS: " + _on, Orange, 14, middle: true);
         if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
-        if (ui.Panel("developer", "Developer (F12)", new Vector2(8, 52), new Vector2(MathF.Min(520, ui.Size.X - 16), ui.Size.Y - 150)))
+        if (ui.Panel("developer", "Developer (F12)", new Vector2(8, 60), new Vector2(MathF.Min(540, ui.Size.X - 16), ui.Size.Y - 160)))
         {
             ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem"); ui.Space(4); if (_saidFor > 0) ui.Text(_said, Orange, 15);
             switch (_tab) { case 0: Cheats(c, ui); break; case 1: Inside(c, ui); break; case 2: Happened(c, ui); break; case 3: Speed(c, ui); break; default: Problem(c, ui); break; }
@@ -89,13 +89,13 @@ public sealed partial class DevPart : IPlayPart
         for (var i = 0; i < Switches.Length; i++) { var (k, name) = Switches[i]; var on = s.On(k); if (ui.Cheat(name, ref on)) Do(c, new Cheat(k, on ? 1 : 0)); if (k == CheatKind.FreezeOurs) { var all = s.On(CheatKind.FreezeBugs) && s.On(CheatKind.FreezeOurs); ui.SameLine(); if (ui.Cheat("Freeze everybody", ref all)) { Do(c, new Cheat(CheatKind.FreezeBugs, all ? 1 : 0)); Do(c, new Cheat(CheatKind.FreezeOurs, all ? 1 : 0)); } } else if (i is 0 or 2 or 5 or 8) ui.SameLine(); }
         if (ui.Cheat("Show only what our side sees", ref _onlyKnown)) { s.OnlyKnown = _onlyKnown; if (c.Speed == 0) c.Watch.Steps = 1; }
         ui.Space(); ui.Text("Tools: choose one, then click on the ground. Right click or Esc puts it away.", Bone, 15);
-        Pick(ui, "Put somebody here", Tool.Put); ui.SameLine(); Pick(ui, "Explosion here", Tool.Burst); ui.SameLine(); Pick(ui, "Move chosen groups here", Tool.Bring); Pick(ui, "Kill", Tool.Kill); ui.SameLine(); Pick(ui, "Hurt", Tool.Hurt); ui.SameLine(); Pick(ui, "Heal", Tool.Heal); ui.SameLine(); if (ui.Button("Clear the dead")) Do(c, new Cheat(CheatKind.ClearDead));
+        Pick(ui, "Put somebody here", Tool.Put); ui.SameLine(); Pick(ui, "Explosion here", Tool.Burst); ui.SameLine(); Pick(ui, "Move groups here", Tool.Bring); Pick(ui, "Kill", Tool.Kill); ui.SameLine(); Pick(ui, "Hurt", Tool.Hurt); ui.SameLine(); Pick(ui, "Heal", Tool.Heal); ui.SameLine(); if (ui.Button("Clear the dead")) Do(c, new Cheat(CheatKind.ClearDead));
         if (_tool == Tool.Put)
         {
             var wide = 0; for (var i = 0; i < s.Puttable.Count; i++) { if (wide++ % 4 != 0) ui.SameLine(); if (i == 7) wide = 1; var (name, _, side) = s.Puttable[i]; if (Lit(ui, name, _what == i)) _what = i; if (i == 6) wide = 0; }
             ui.Text("How many", Dim, 14); for (var i = 0; i < Counts.Length; i++) { ui.SameLine(); if (Lit(ui, Counts[i].ToString(), _count == i)) _count = i; } ui.SameLine(); ui.Text($"Room for {s.Room(Side.Bugs)} bugs, {s.Room(Side.Humans)} people", Dim, 14);
         }
-        else if (_tool == Tool.Burst) { ui.Text("How big", Dim, 14); for (var i = 0; i < Sizes.Length; i++) { ui.SameLine(); if (Lit(ui, $"{SizeNames[i]} ({Sizes[i]:0.#} kg)", _size == i)) _size = i; } }
+        else if (_tool == Tool.Burst) { ui.Text("How big", Dim, 14); for (var i = 0; i < Sizes.Length; i++) { ui.SameLine(); if (Lit(ui, SizeNames[i], _size == i)) _size = i; } ui.SameLine(); ui.Text(FormattableString.Invariant($"{Sizes[_size]:0.#} kg"), Dim, 14); }
         else if (_tool is Tool.Kill or Tool.Hurt or Tool.Heal) ui.Slider("tool radius", "Circle, metres", ref _radius, 1, 100, "0");
         ui.Space(); ui.Text("Time", Bone, 15); if (ui.Button("One tick")) { c.Speed = 0; c.Watch.Steps++; } foreach (var (name, v) in Speeds) { ui.SameLine(); if (Lit(ui, name, MathF.Abs(c.Speed - v) < 0.001f)) c.Speed = v; }
         ui.Space(); ui.Text("The battle", Bone, 15); if (ui.Button("End it: won")) Do(c, new Cheat(CheatKind.Win)); ui.SameLine(); if (ui.Button("End it: lost")) Do(c, new Cheat(CheatKind.Lose)); ui.SameLine(); if (ui.Button($"Start again (number {c.Setup.Seed})")) c.Begin(c.Setup);
@@ -145,7 +145,7 @@ public sealed partial class DevPart : IPlayPart
     /// <summary>One bar a frame. Lines at 60 and 30 a second.</summary>
     private static void Graph(PlayContext c, IUi ui)
     {
-        const float high = 110, full = 50; var w = c.Watch; var at = new Vector2(MathF.Min(540, ui.Size.X * 0.4f), 74); const float bar = 2; ui.Box(at - new Vector2(6, 4), new Vector2(PlayWatch.Frames * bar + 12, high + 8), new Vector4(0.0045f, 0.0045f, 0.005f, 0.85f), 4);
+        const float high = 110, full = 50; var w = c.Watch; var at = new Vector2(MathF.Min(566, ui.Size.X * 0.4f), 140); const float bar = 2; ui.Box(at - new Vector2(6, 4), new Vector2(PlayWatch.Frames * bar + 12, high + 8), new Vector4(0.0045f, 0.0045f, 0.005f, 0.85f), 4);
         for (var i = 0; i < w.Count; i++) { var ms = (float)w.Frame(i).Ms; var h = MathF.Min(high, ms / full * high); ui.Box(at + new Vector2((PlayWatch.Frames - 1 - i) * bar, high - h), new Vector2(bar, h), ms > 34 ? new Vector4(0.9f, 0.05f, 0.02f, 1) : ms > 17.5f ? Orange : new Vector4(0.25f, 0.42f, 0.22f, 1)); }
         foreach (var (ms, words) in (ReadOnlySpan<(float, string)>)[(16.7f, "60 a second"), (33.3f, "30")]) { var y = at.Y + high - ms / full * high; ui.Box(new Vector2(at.X, y), new Vector2(PlayWatch.Frames * bar, 1), Bone with { W = 0.4f }); ui.TextAt(new Vector2(at.X + 4, y - 16), words, Bone with { W = 0.7f }, 12); }
     }
