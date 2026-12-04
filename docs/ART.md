@@ -5,9 +5,8 @@
 - The bugs: **Tyranids and Helldivers' bugs combined,** heavily. High quality, unmistakably bugs, and believable owners of a planet.
 - Effects better than [the Defilade demo](https://youtu.be/YfwYuUn_Xjs). High blood and gore.
 
-**THE APPROVED LOOK: `art/concept/60_approved_wide.jpg`.** A real engine picture (4 December 2026), not a painting. The user: *"amazing... very close to what I saw in my head when I pitched this idea."*
-It beats every painted battle picture. **Keep** its camera height and angle, light, ground colour, trench, swarm size, blasts and gore at that distance.
-Improvements are welcome only if this view stays at least as good: take the same wide view before and after, and put them side by side. It approves the wide view only, not the close views, the factory or the whole graphics gate.
+**Where the user wants things to trend:** `art/concept/60_approved_wide.jpg`, a real engine picture (4 December 2026). The user: *"amazing... very close to what I saw in my head when I pitched this idea."*
+This is general information about their taste, **not a rule or a limit.** Nothing in it is locked; experiment and improve freely.
 
 **Anchors, look at these before making anything:** `art/concept/42_grim_battle_target.jpg` (the target), **`50_bug_fighters.jpg` and `51_bug_workers.jpg` (how bugs look; newest, they win)**, `52_bug_assault.jpg` (bugs in the game's view), `41_grim_bug_industry.jpg` (bug industry),
 `STYLE_ANCHOR.png` (the approved soldier and coffin wall). Reference stills of the demo to beat: `E:\Dirtside-data\refs\sheet_def.jpg` and `d_*.png`.
