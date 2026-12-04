@@ -2,7 +2,9 @@
 
 **The user's direction (4 December 2026)** ✔: *"as you play you research the enemies, they evolve to fight you, its a two sided battle and arms race, them using evolutionairy pressure from humans."* And: *"Story missions can be scripted out after proof of concept gameplay is working."*
 
-**This is the long game.** Everything else here is a proposal. **Balance is the user's** ✔: every number is a setting they can change while playing, and none is tuned by us beforehand.
+*"Theres no special arms race version thats just the feel we're going for overall."* ✔
+
+**So this is not a mode, a version or a separate system to build.** It is how the ordinary game should feel: we learn about them, they change because of us. The pages below are ideas for getting that feel out of things that already exist (research, lessons, the moulting hall). Everything else here is a proposal. **Balance is the user's** ✔: every number is a setting they can change while playing, and none is tuned by us beforehand.
 
 ## 1. Three things change over a game
 
@@ -59,13 +61,13 @@ Bring a body to a study house and it opens a **file** on that kind. No packs nee
 They face the same choice about us.
 
 ## 5. Settings the user owns
-In one file, `data/arms_race.json`, and on sliders in the game: speed of evolution · steps a change can reach · how many a kind can carry · how much each step helps and harms · what a body costs · how much comes from burned bodies · how fast it fades · how many bodies a file needs. **Evolution on or off.**
+In one file, `data/arms_race.json`, and on sliders in the game: speed of evolution · steps a change can reach · how many a kind can carry · how much each step helps and harms · what a body costs · how much comes from burned bodies · how fast it fades · how many bodies a file needs.
 
-## 6. Building it
+## 6. When it shows up in the ordinary game
 | When | What |
 |---|---|
-| **First playable** | Nothing yet |
-| **Proof of concept** ✔ | Pressure counted in battle. Two kinds with two visible changes each. A series of battles in which they come back different. Files steps 1 and 2 |
+| **First playable** | Nothing. Get the fighting right first |
+| **Proof of concept** ✔ | They come back a little different after fights that went badly for them, and looking at their dead tells you something |
 | **W4** | All of it, with research and households across the planet |
 | **After the proof of concept** ✔ | Scripted story missions |
 
