@@ -14,7 +14,8 @@
 | **Speed** | The measure | About half. The squad digs along with him |
 | **Runs out?** | Not beside a store or a Plough | Yes. A full kit is about one good position, then he fetches more |
 | **In a fight** | Short guns. They lose to almost anything | He fights as a rifleman |
-| **Lose them** | You can't build until more are trained | The squad can only scrape holes until a mate picks up his kit |
+| **Come from** | The headquarters, a team at a time ([PEOPLE.md](PEOPLE.md) 6). You land with two teams. Or give four colonists the job | Every squad has one |
+| **Lose them** | You can't build until the headquarters sends more out | The squad can only scrape holes until a mate picks up his kit |
 
 **Every soldier, without any engineer,** scrapes a hole, uses craters and throws earth up in front of himself. That is staying alive, not building, and they do it by themselves.
 
@@ -31,7 +32,7 @@
 | Small repairs: a nest, a trench wall, a thrown track | ✔ | ✔ |
 | Timbered trench, dugouts, bunkers, concrete, tank traps, ditches, watchtowers | | ✔ |
 | Mortar and field gun pits, pit rail | | ✔ |
-| **All base buildings:** halls, houses, stores, barracks, works | | ✔ |
+| **All base buildings:** halls, houses, stores, barracks, works, the headquarters' wings | | ✔ |
 | **The factory:** drills, belts, arms, pipes, machines, power | | ✔ |
 | Track, stations, roads, bridges, tunnels | | ✔ |
 | Full repair, taking down, clearing wrecks | | ✔ |
@@ -59,7 +60,7 @@ In the army's style (`art/concept/73_infantry.jpg`). Player paint applies.
 | | Shape from above | Reason | Price |
 |---|---|---|---|
 | **Engineers** | A broad tool frame on the back with long handles standing up, big gloves, an apron of pockets. In fours, round a handcart | Both hands stay free. Tools are found by feel. The cart carries what four can't | Slow. No heavy chest slab, because they bend all day |
-| **Squad engineer** | A rifleman with **a slatted trench board upright on his back** | The board bridges mud, wire and gaps, and roofs a hole | Heavy, and shows over the parapet |
+| **Squad engineer** | A rifleman with **a big coil of wire on his back and a bundle of stakes across it** | Wire and stakes are what he puts up most, and a coil is how wire is carried. You can see his job from the sky. *(It was a board. The user had already turned down a board on a back)* | Snags on everything. The coil is empty after one position |
 
 *Never a shovel as a badge or on show: the user rejected that look. Tools are a mixed bundle.*
 
@@ -74,7 +75,7 @@ In the army's style (`art/concept/73_infantry.jpg`). Player paint applies.
 - **The Beaters are out too** (the user). There are no elite troops. Regular squads, flame troopers and guns clear burrows.
 
 ## 8. The computer player
-Uses the same two. It sends Engineers with an escort, keeps one team at home, and its squads dig in by the list in section 2 whenever they are told to hold. A squad with no kit left asks for more.
+Uses the same two. It sends Engineers with an escort, keeps one team at the headquarters, and its squads dig in by the list in section 2 whenever they are told to hold. A squad with no kit left asks for more.
 
 ## 9. Building it
 | When | What |
@@ -83,7 +84,7 @@ Uses the same two. It sends Engineers with an escort, keeps one team at home, an
 | **W3** | Engineers, plans, automatic work, carrying, the Plough. Masons |
 | **W7** | The build bar and hand orders for players |
 
-**Tests, inside the testing rule:** a squad told to hold has wire, a trench and a nest within four minutes, and stops when the kit is empty · a squad engineer can never start a base building · one team and one store finish a small works with no further orders · with all Engineers dead, nothing big gets built.
+**Tests, inside the testing rule:** a squad told to hold has wire, a trench and a nest within four minutes, and stops when the kit is empty · a squad engineer can never start a base building · one team and one store finish a small works with no further orders · with all Engineers dead, nothing big gets built until a new team walks out of the headquarters.
 
 ## 10. Where it comes from
 Player guides and forum posts, not official rules, read as summaries on 4 December 2026. We take the split, not their lists or numbers.
