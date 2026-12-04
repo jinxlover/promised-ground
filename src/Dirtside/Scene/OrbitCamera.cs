@@ -14,7 +14,7 @@ public sealed class OrbitCamera
     public const float VerticalFovDeg = 18f;
     public const float MinViewWidth = 12f;
     public const float MaxViewWidth = 1600f;
-    public const float MinPitch = 4f;
+    public const float MinPitch = 12f;
     public const float MaxPitch = 75f;
     public const float NearPlane = 0.5f;
     /// <summary>Height the camera keeps above the ground directly below it when <see cref="Ground"/> is set.</summary>
@@ -23,6 +23,7 @@ public sealed class OrbitCamera
     private float _pitchDeg = 40f;
     private float _viewWidth = 40f;
     private readonly float _minWidth = MinViewWidth;
+    private readonly float _lowestPitch = MinPitch;
 
     /// <summary>Closest zoom for this camera: the player's limit (<see cref="MinViewWidth"/>) unless an inspection
     /// view (for judging detail in captures) allows closer. Set it before <see cref="ViewWidthMetres"/>.</summary>
@@ -37,12 +38,15 @@ public sealed class OrbitCamera
 
     public float YawDeg { get; set; }
 
-    /// <summary>Angle below the horizon, clamped to [4, 75] degrees (below about 9 the sky shows).</summary>
+    /// <summary>Angle below the horizon, clamped to [12, 75] degrees, or down to <see cref="LowestPitch"/>.</summary>
     public float PitchDeg
     {
         get => _pitchDeg;
-        set => _pitchDeg = Math.Clamp(value, MinPitch, MaxPitch);
+        set => _pitchDeg = Math.Clamp(value, _lowestPitch, MaxPitch);
     }
+
+    /// <summary>Film shots may look lower than a player (below 9 degrees the sky shows). Set it before <see cref="PitchDeg"/>.</summary>
+    public float LowestPitch { get => _lowestPitch; init => _lowestPitch = Math.Clamp(value, 3f, MinPitch); }
 
     /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, 1600] metres.</summary>
     public float ViewWidthMetres

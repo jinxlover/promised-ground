@@ -46,7 +46,7 @@ public static class LiveRun
             renderer.Opaque.Add(meshes); renderer.Casters.Add(meshes);
             // The picture's (0, 0, 0) is a round map point near what is looked at, so floats stay fine anywhere on the planet.
             double ox = Math.Round(o.X / 1024) * 1024, oz = Math.Round(o.Z / 1024) * 1024; renderer.Ground!.Tiles.SetOrigin(ox, oz);
-            var camera = new OrbitCamera { Focus = new Vector3((float)(o.X - ox), earth.Roofed(o.X, o.Z), (float)(o.Z - oz)), ViewWidthMetres = o.Width, YawDeg = o.Yaw, PitchDeg = o.Pitch, Ground = (x, z) => earth.Roofed(x + ox, z + oz) };
+            var camera = new OrbitCamera { LowestPitch = 3, Focus = new Vector3((float)(o.X - ox), earth.Roofed(o.X, o.Z), (float)(o.Z - oz)), ViewWidthMetres = o.Width, YawDeg = o.Yaw, PitchDeg = o.Pitch, Ground = (x, z) => earth.Roofed(x + ox, z + oz) };
             var c = new LiveContext { Gpu = gpu, Renderer = renderer, Meshes = meshes, Sim = sim, Camera = camera, Quality = quality, Width = o.W, Height = o.H, OriginX = ox, OriginZ = oz };
             var dressing = new GroundDressing(meshes, renderer.Ground);
             var parts = Make(c, o.Parts);

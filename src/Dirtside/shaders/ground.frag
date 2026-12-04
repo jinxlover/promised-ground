@@ -28,6 +28,7 @@ void main()
     }
     vec2 lie = slope + bend; float steep = length(lie);
     vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
+    mid = mix(mid, vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
     float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.6 + texture(NOISE, whole / 37.0).g * 0.4; // wets and drys, without a pattern that repeats in the wide view
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
@@ -51,7 +52,7 @@ void main()
         float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.80) * tone;
         // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
         vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
-        s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 2.2;
+        s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;
         s.albedo *= 0.62 + 0.72 * lump;
         s.albedo = mix(s.albedo, s.albedo * vec3(1.15, 1.03, 0.86), soil.g * 0.6); // pressed grass shows its pale stems
         s.height = s.height * 0.8 + 0.2 * mid.b;
@@ -69,17 +70,17 @@ void main()
             gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
-        e.albedo *= vec3(1.12, 1.03, 0.92); m.albedo *= vec3(1.02, 0.92, 0.80); m.bend *= 0.8;
+        e.albedo *= vec3(0.94, 0.93, 0.88); e.bend *= 0.5; m.albedo *= vec3(0.95, 0.88, 0.78); m.bend *= 0.8;
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
-        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(1.0, 0.98, 0.93); e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
+        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
         e.albedo *= 0.82 + 0.36 * wide.b * mid.g * 2.0;
         wetten(e, damp * 0.9);
 
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
-        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 1.95) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
+        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 2.07) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
         float stand = max(max(hole, rut), bog) - e.height * 0.35; puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
         e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.30, smoothstep(-0.25, 0.0, stand) * 0.8);
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
@@ -97,7 +98,7 @@ void main()
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
     lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
-    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.72, smoothstep(-0.2, -1.3, rise));
+    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.85, smoothstep(-0.2, -1.3, rise));
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
@@ -110,7 +111,7 @@ void main()
         // What stands round a shell hole is mirrored in its water: feel along the mirrored ray for the rim.
         vec3 r = reflect(normalize(worldPosition - frame.camera.xyz), vec3(0.0, 1.0, 0.0)); vec2 way = r.xz / max(length(r.xz), 1e-3); float climb = r.y / max(length(r.xz), 1e-3), rim = 0.0;
         for (int i = 0; i < 5; i++) { float d = 0.35 * exp2(float(i) * 0.8); rim = max(rim, smoothstep(-0.08, 0.10, textureLod(changeShape, changeAt + vec3(way * d * changeScale / CHANGE_TEXELS, 0.0), 0.0).r - rise - climb * d)); }
-        lit.occlusion *= 1.0 - 0.80 * rim * puddle;
+        lit.occlusion *= 1.0 - 0.72 * rim * puddle;
     }
     outColour = vec4(shade(lit, worldPosition), 1.0);
 }
