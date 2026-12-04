@@ -31,7 +31,8 @@ internal static class BattleTool
 
         if (o.ContainsKey("--hash"))
         {
-            ulong? first = null; var same = true; foreach (var t in (int[])[1, 3, 0]) { using var s = Make(seed, t); var w = Stopwatch.StartNew(); for (var i = 0; i < ticksAll; i++) s.Step(); var h = s.Hash(); first ??= h; same &= first == h; Console.WriteLine($"{s.Threads} threads: {h:X16} in {w.Elapsed.TotalSeconds:F1} s"); }
+            // Compared every five seconds, so the moment where two runs part is known.
+            var first = new List<ulong>(); var same = true; foreach (var t in (int[])[1, 3, 0]) { using var s = Make(seed, t); var w = Stopwatch.StartNew(); var k = 0; var parted = -1; for (var i = 1; i <= ticksAll; i++) { s.Step(); if (i % 100 != 0 && i != ticksAll) continue; var h = s.Hash(); if (t == 1) first.Add(h); else if (parted < 0 && first[k] != h) parted = i; k++; } same &= parted < 0; Console.WriteLine($"{s.Threads} threads: {s.Hash():X16} in {w.Elapsed.TotalSeconds:F1} s{(parted < 0 ? "" : $", PARTED by tick {parted}")}"); }
             Console.WriteLine(same ? "same battle" : "DIFFERENT"); return same ? 0 : 1;
         }
         if (o.TryGetValue("--curves", out var n))

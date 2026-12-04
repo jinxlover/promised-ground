@@ -34,7 +34,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
 
     public BattleSim(BattleSetup setup)
     {
-        Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Footing(setup.Field);
+        Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Footing(setup.Field); setup.Field.Land?.Reserve(setup.Field.HalfSize);
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
@@ -131,14 +131,16 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
     public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
 
-    /// <summary>One number for everything that matters, to compare two runs.</summary>
+    /// <summary>One number for everything that matters (bodies, plans, ground), to compare two runs.</summary>
     public ulong Hash()
     {
         ulong h = (ulong)_tick; foreach (ref var b in _b.AsSpan())
         {
             h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.X)); h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.Z) ^ (ulong)BitConverter.SingleToUInt32Bits(b.Hp) << 32); h = Dice.Mix(h ^ (ulong)b.Act ^ (ulong)b.PartsLost << 8 ^ (ulong)(uint)b.Rounds << 32);
         }
-        return h;
+        foreach (var o in _houses) { h = Dice.Mix(h ^ (ulong)o.Plan ^ (ulong)(uint)o.Target << 8 ^ (ulong)(uint)o.Goal << 32); h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(o.Accord) ^ (ulong)BitConverter.SingleToUInt32Bits(o.MassX) << 32); }
+        foreach (var q in _squads) h = Dice.Mix(h ^ (ulong)q.Order ^ (ulong)(uint)q.Anchor << 8 ^ (ulong)(uint)q.Leader << 32); foreach (var t in _tubes) h = Dice.Mix(h ^ (ulong)(uint)t.Rounds ^ (ulong)BitConverter.SingleToUInt32Bits(t.AimX) << 32);
+        return h ^ _g.Hash();
     }
 
     public void Dispose() => _crew.Dispose();

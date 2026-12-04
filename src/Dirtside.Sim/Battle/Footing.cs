@@ -70,6 +70,9 @@ internal sealed class Footing
         if (f.Land is { } land) { _rise0 = new float[N * N]; for (var z = 0; z < N; z++) for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }
     }
 
+    /// <summary>One number for the ground as it is now.</summary>
+    public ulong Hash() { var h = 1UL; foreach (var v in _walk) h = (h ^ BitConverter.SingleToUInt32Bits(v)) * 0x100000001B3; return h; }
+
     // With a shared Earth: how much it had risen where no shell has fallen yet (parapets), which riflemen look over rather than into.
     private float[]? _rise0;
 
