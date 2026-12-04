@@ -140,7 +140,7 @@ def head(B, P, rs, ru, eyes, jaw, feel, lods=((0, .05, .12, .19, .30, .42, .50, 
     if feel:
         q, nn, _, _ = on(hd, .5 - feel.get("u", .07), feel.get("v", .78)); Lf, r = feel["len"], feel["r"]; q = q - nn * r; d1, d2, d3 = [unit(A(*x)) for x in feel["dirs"]]; e1 = q + d1 * Lf * .45; e2 = e1 + d2 * Lf * .4; e3 = e2 + d3 * Lf * .35
         B.rig.add_lr("feel_l_a", "head", q); B.rig.add_lr("feel_l_b", "feel_l_a", e1); kn = np.linspace(0, 1, 13); k1 = np.array([1.1, .8, .95] * 4 + [1.0]); rr = curve(kn, k1 * np.linspace(1.2, .8, 13) * r)
-        B.add("feel_l_a", loft([q, (q + e1) / 2 + A(0, 0, Lf * .03), e1], rr, rr, caps=(.03, .02)), "horn", "feel_l_a", [((0, .06, .35, .7, .98), 5), ((.02, .98), 4), None], both=True, part="head", red=.35, ground=False)
+        B.add("feel_l_a", loft([q, (q + e1) / 2 + A(0, 0, Lf * .03), e1 + d1 * (r * 2.5 + Lf * .012)], rr, rr, caps=(.03, .02)), "horn", "feel_l_a", [((0, .06, .35, .7, .98), 5), ((.02, .98), 4), None], both=True, part="head", red=.35, ground=False)
         rr = curve(kn, k1 * np.linspace(.85, .15, 13) * r); B.add("feel_l_b", loft([e1 - d2 * r, e1 + d2 * Lf * .2, e2, e3], rr, rr, caps=(.02, .02)), "horn", "feel_l_b", [((0, .18, .36, .54, .75, .98), 4), ((.02, .5, .98), 4), None], both=True, part="head", red=.35, ground=False)
     return hd
 

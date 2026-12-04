@@ -31,6 +31,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         public bool Mirror;
         public Vector3 At;
         public double Start;
+        /// <summary>Share of its thickness that is drawn, and how much it is stretched upwards.</summary>
+        public float Thin, Tall;
         public float Life, Rate, Scale, Yaw, Seed, Kind, Glow, Light, Drift, Lean, Weight;
         public Vector3 Tint;
         /// <summary>A later blast has shoved it: where it had got to, and the shove since (it dies away).</summary>
@@ -100,12 +102,13 @@ public sealed class LiveVolumes : VolumePass.IFeed
     /// <summary>A charge went off. False: no slot was worth giving it (draw it as puffs).</summary>
     public bool Blast(Vector3 at, float kg, Vector3 from, float lift, double start, ref Sim.Dice d, Vector3 earth)
     {
-        var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1 };
+        var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1, Thin = 1, Tall = 1 };
         // The file's browns are for winter soil; each burst takes a little of the ground it tore up.
         s.Tint = (Vector3.One + (earth / new Vector3(0.21f, 0.145f, 0.092f) - Vector3.One) * 0.25f) * d.Range(0.5f, 1.08f);
         if (kg < 2.6f)
         {
-            var i = kg < 0.12f ? 0 : kg < 0.6f ? 1 : d.Chance(0.5f) ? 2 : 3;
+            // The spikes of earth are the particles'; the volume is only the dust at their foot. Any of the files will do, turned, mirrored and stretched.
+            var i = kg < 0.12f ? d.Below(2) : d.Below(4); s.Thin = d.Range(0.30f, 0.48f); s.Tall = d.Range(0.75f, 1.35f);
             s.Asset = (byte)_small[i]; s.Play = Play.Once; s.Scale = MathF.Cbrt(kg / SmallKg[i]) * d.Range(0.88f, 1.2f); s.Rate = d.Range(0.85f, 1.15f) / MathF.Sqrt(s.Scale); s.Kind = 0.25f; s.Drift = 0.5f;
         }
         else
@@ -115,7 +118,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             else if (flat && pick < 0.6f) { s.Asset = (byte)_flat; s.Play = Play.Once; s.Kind = 0.25f; s.Yaw = MathF.Atan2(-from.Z, from.X) + d.Range(-0.3f, 0.3f); }
             else if (pick > 0.93f) { s.Asset = (byte)_column; s.Play = Play.Once; s.Kind = 0.25f; }
             else { s.Asset = (byte)_bursts[d.Below(_bursts.Length)]; s.Play = _bursts[0] == _ground ? Play.Once : Play.Burst; s.Kind = 0.25f; }
-            s.Scale = BlastLook.ReferenceScale * MathF.Pow(k, 0.88f) * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f);
+            s.Scale = BlastLook.ReferenceScale * MathF.Pow(k, 0.88f) * d.Range(0.9f, 1.12f); s.Rate = d.Range(0.9f, 1.12f) * MathF.Pow(k, -0.35f); s.Drift = 0.6f; s.Glow = d.Range(0.9f, 1.15f); s.Tall = s.Play == Play.Burst ? d.Range(1.22f, 1.5f) : d.Range(1f, 1.2f);
         }
         s.Lean = d.Range(0.6f, 1.3f); s.At.Y -= 0.12f * s.Scale;
         var length = _pass.Assets[s.Asset].Life; s.Life = (s.Play == Play.Burst ? BurstSeconds : Tail(length)) / s.Rate;
@@ -153,7 +156,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         var s = new Slot
         {
             Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
-            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner,
+            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = 1,
         };
         return Take(s, false);
     }
@@ -223,13 +226,13 @@ public sealed class LiveVolumes : VolumePass.IFeed
             blend = Math.Clamp(at - a, 0f, 1f);
             // Wind: the cloud travels and its top runs ahead of its foot.
             var along = s.Moved + Shoved(s, Now) + Wind * (s.Drift * (t - 1.5f * (1 - MathF.Exp(-t / 1.5f)))); var lean = s.Play == Play.Loop ? s.Lean : MathF.Min(s.Lean * 0.028f * t, 0.5f);
-            var size = asset.BoxMetres * s.Scale;
+            fade *= s.Thin; var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
             var world = Matrix4x4.CreateTranslation(-(s.At + along)) * Shear(Wind.X * lean, Wind.Z * lean) * Matrix4x4.CreateRotationY(-s.Yaw)
                 * Matrix4x4.CreateScale((s.Mirror ? -1f : 1f) / size.X, 1f / size.Y, 1f / size.Z) * Matrix4x4.CreateTranslation(0.5f, 0f, 0.5f);
             var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s);
             var middle = Vector4.Transform(new Vector4(s.At + along + new Vector3(0, size.Y * 0.35f, 0), 1), frame.ViewProj); if (middle.W > 0 && MathF.Abs(middle.X) < 1.4f * middle.W && MathF.Abs(middle.Y) < 1.6f * middle.W) covered += radius * radius;
             // Old thin smoke is smooth: longer steps. Small on the screen: longer steps too.
-            var step = (s.Play == Play.Loop ? 1.5f : 1f + 1.9f * Smooth(0.1f, 0.5f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f);
+            var step = (s.Play == Play.Loop ? 1.5f : 1f + 1.9f * Smooth(0.1f, 0.5f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f) * Math.Clamp(260f / MathF.Max(radius, 1f), 0.34f, 1f); // large on the screen: short steps, or they show
             table[i] = new VolumePass.VolumeGpu
             {
                 WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(pass.SlotOf(_names[s.Asset]), asset.FrameCount, asset.DimZ, asset.DensityMax),

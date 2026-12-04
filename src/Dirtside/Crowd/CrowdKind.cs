@@ -10,7 +10,14 @@ namespace Dirtside.Crowd;
 public sealed record CrowdAct(int Clip, float Speed = 0, bool Hold = false);
 
 /// <summary>What the shell of a body looks like: linear colour, roughness, metal, and the colour it wears to at its edges.</summary>
-public sealed record CrowdLook(Vector3 Shell, float Rough, float Metal, Vector3 Wear);
+public sealed record CrowdLook(Vector3 Shell, float Rough, float Metal, Vector3 Wear)
+{
+    private static readonly Vector3 Umber = new(0.092f, 0.074f, 0.056f), Horn = new(0.33f, 0.275f, 0.205f);
+    /// <summary>One family: every shell is drawn most of the way to a dark umber grey. What a bug is made of stays a tint, not a coat of paint.</summary>
+    public static Vector3 Earthy(Vector3 shell) => Near(shell, Umber, 0.36f);
+    public static Vector3 EarthyWear(Vector3 wear) => Near(wear, Horn, 0.45f);
+    private static Vector3 Near(Vector3 c, Vector3 to, float keep) { float F(float v, float t) => t * MathF.Pow(MathF.Max(v, 0.004f) / t, keep); return new Vector3(F(c.X, to.X), F(c.Y, to.Y), F(c.Z, to.Z)); }
+}
 
 /// <summary>A kind as its maker gave it: files (docs/BODIES.md) or code (CrowdInsect).</summary>
 /// <param name="Painted">Made in code: crowd.frag paints it from its vertex colours instead of textures.</param>
@@ -98,7 +105,7 @@ public sealed class CrowdKind
             var sockets = new Dictionary<string, string>(); if (root.TryGetProperty("sockets"u8, out var so)) foreach (var s in so.EnumerateObject()) sockets[s.Name] = s.Value.GetString()!;
             var looks = new Dictionary<string, CrowdLook>();
             if (root.TryGetProperty("looks"u8, out var lo)) foreach (var l in lo.EnumerateObject().Where(l => l.Value.TryGetProperty("shell"u8, out _))) // a look without a shell colour leaves the textures as they are
-                looks[l.Name] = new CrowdLook(Colour(l.Value.GetProperty("shell"u8)), Number(l.Value, "rough", 0.7f), Number(l.Value, "metal", 0), l.Value.TryGetProperty("wear"u8, out var w) ? Colour(w) : new Vector3(0.45f, 0.38f, 0.28f));
+                looks[l.Name] = new CrowdLook(Coat(l.Value.GetProperty("shell"u8)), Number(l.Value, "rough", 0.7f), Number(l.Value, "metal", 0), l.Value.TryGetProperty("wear"u8, out var w) ? CrowdLook.EarthyWear(Colour(w)) : new Vector3(0.36f, 0.30f, 0.22f));
             var glow = root.TryGetProperty("glow"u8, out var g) ? Colour(g) : Vector3.Zero;
             // A point with a socket's name ("muzzle": [x, y, z]) says where on its joint the socket is.
             var points = sockets.Keys.Where(k => root.TryGetProperty(k, out var e) && e.ValueKind == JsonValueKind.Array).ToDictionary(k => k, k => Colour(root.GetProperty(k)));
@@ -108,6 +115,7 @@ public sealed class CrowdKind
         {
             throw new AssetException(json, e.Message, e);
         }
+        static Vector3 Coat(JsonElement e) => CrowdLook.Earthy(Colour(e));
         static Vector3 Colour(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
         static float Number(JsonElement e, string name, float other) => e.TryGetProperty(name, out var v) ? v.GetSingle() : other;
     }

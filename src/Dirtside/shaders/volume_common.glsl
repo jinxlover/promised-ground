@@ -174,7 +174,7 @@ float volumeExtinctionScale(int i, float glow)
     float kind = vols.v[i].look.x;
     // Live bursts: solid while they boil, then ever thinner, so what hangs is a veil and not a wall.
     if (volumeCarved(i))
-        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.05, smoothstep(0.75, 2.2, age))) * mix(1.0, 0.6, glow);
+        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.085, smoothstep(0.75, 2.2, age))) * mix(1.0, 0.6, glow);
     // White smoke is thinner throughout so light passes into it and its edges read as translucent wisps.
     float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : 0.38 * mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
     return old * mix(1.0, 0.6, glow);

@@ -156,21 +156,27 @@ Lit small(Event e, uint j)
             if (what == 0)
                 return none();
             float speed = 620.0, far = e.more.w;
-            float s1 = min(t * speed, far), s0 = clamp(t * speed - 13.0, 3.0, far);
+            float s1 = min(t * speed, far), s0 = clamp(t * speed - mix(4.5, 13.0, r.w), 2.0, far);
             if (s0 >= far || s1 <= s0)
                 return none();
             vec3 drop = vec3(0.0, 0.5 * G * t * t, 0.0);
-            return glow(at + d * s1 - drop, at + d * s0 - drop, 0.035 + 0.025 * size, vec3(1.0, 0.3, 0.07), 12.0, 1.0);
+            Lit o = glow(at + d * s1 - drop, at + d * s0 - drop, 0.050 + 0.030 * size, vec3(1.0, 0.30, 0.07), 15.0 + 8.0 * r2.x, 1.0);
+            o.tail.w = 0.006;
+            o.par.y = 1.0; // a tracer: white-hot head, long fading tail
+            return o;
         }
         // Gun smoke, torn off by the wind.
-        if (j == 7u || j == 6u && size < 0.8)
+        // One torn ribbon a shot: no two puffs the same size, and many shots leave hardly any.
+        float much = fract(seed * 7.77);
+        if (j == 7u || j == 6u && size < 0.8 || r2.y > 0.45 + 0.55 * much + (size > 0.8 ? 0.2 : 0.0))
             return none();
-        float smoke = e.more.z * (0.6 + 0.4 * r.x), s = t / smoke;
+        float big = mix(0.45, 1.9, r2.x * r2.x) * mix(0.7, 1.3, much);
+        float smoke = e.more.z * (0.5 + 1.5 * r.x * r.x), s = t / smoke;
         if (s >= 1.0)
             return none();
-        vec3 v = d * (2.5 + 5.0 * float(j - 4u)) + (r.xyz - 0.5) * vec3(1.0, 0.5, 1.0);
+        vec3 v = d * (1.0 + 5.5 * (float(j - 4u) + r2.z)) * (0.6 + 0.8 * much) + (r.xyz - 0.5) * vec3(2.2, 1.2, 2.2);
         vec3 p = at + v * ((1.0 - exp(-3.5 * t)) / 3.5) + pc.b.xyz * 0.6 * t + vec3(0.0, 0.25 * t, 0.0);
-        return puff(p, size * (0.16 + 0.75 * (1.0 - exp(-1.6 * t))), vec3(0.36, 0.35, 0.34), 0.34 * smoothstep(0.0, 0.04, t) * pow(1.0 - s, 1.6), r.w, s);
+        return puff(p, size * big * (0.16 + 0.85 * (1.0 - exp(-1.5 * t))), vec3(0.40, 0.39, 0.375), 0.34 / sqrt(big) * smoothstep(0.0, 0.04, t) * pow(1.0 - s, 1.5), r.w, s);
     }
     vec3 back = normalize(reflect(normalize(d + vec3(1e-4)), vec3(0.0, 1.0, 0.0)) * vec3(0.5, 1.0, 0.5) + vec3(0.0, 0.5, 0.0));
     if (what == 2)
@@ -243,42 +249,46 @@ Lit make(Event e, uint what, uint j, int ground)
         // and breaks up from the tip, as real ejecta does.
         uint jet = j / 8u, link = j % 8u;
         vec4 c = rnd(seed, jet, 91u), c2 = rnd(seed, jet, 92u);
-        float life = (0.8 + 1.0 * c.x) * q, s = t / life;
-        if (s >= 1.0)
+        // Two dozen thick ones make the outline, spread round with gaps left between them, each its own length; the rest are thin and quick.
+        bool thick = jet % 2u == 0u;
+        float life = (thick ? 1.1 + 1.1 * c.x : 0.6 + 0.8 * c.x) * q, s = t / life;
+        float az = TAU * (float(jet) * 0.61803399 + 0.06 * c.z);
+        float side_ = 0.5 + 0.5 * sin(az + seed * 9.0) * sin(az * 2.0 + seed * 5.0); // thrown more to some sides than to others
+        if (s >= 1.0 || thick && c2.z > 0.45 + 0.75 * side_)
             return none();
-        float el = radians(mix(18.0, 86.0, pow(c.y, 0.75)));
-        float az = TAU * c.z + 0.8 * sin(TAU * c.z * 3.0 + seed * 9.0); // bunched, not a star
+        float el = radians(thick ? mix(24.0, 84.0, pow(c.y, 0.8)) : mix(14.0, 80.0, c.y));
         vec3 d = normalize(aim(az, el) + e.dir.xyz * 0.35);
-        float v = mix(14.0, 30.0, c.w) * mix(0.75, 1.1, sin(el)) * q, drag = 1.3 / q;
+        float v = (thick ? mix(10.0, 33.0, c.w * c.w * 0.5 + c.w * 0.5) * mix(0.75, 1.0, side_) : mix(14.0, 36.0, c.w)) * mix(0.75, 1.1, sin(el)) * q, drag = 1.3 / q;
         float f0 = pow(float(link) / 8.0, 0.8), f1 = pow(float(link + 1u) / 8.0, 0.8);
         vec3 wob0 = (rnd(seed, jet * 9u + link, 93u).xyz - 0.5) * 0.016, wob1 = (rnd(seed, jet * 9u + link + 1u, 93u).xyz - 0.5) * 0.016;
         vec3 start = at + vec3(d.x, 0.0, d.z) * 0.5 * k;
-        float wide = k * (0.8 + 1.1 * c2.x * c2.x) * (0.45 + 1.5 * t / q);
+        float wide = k * (thick ? 0.42 + 0.50 * c2.x * c2.x : 0.14 + 0.16 * c2.x) * (0.55 + 1.15 * t / q);
         float w0 = wide * (0.35 + 1.1 * f0) * sqrt(1.02 - f0), w1 = wide * (0.35 + 1.1 * f1) * sqrt(1.02 - f1); // thin root, fat middle, sharp tip
         return ribbon(start + fly((d + wob1) * v * f1, drag, pc.b.xyz * 0.3, t), w1, f1,
                       start + fly((d + wob0) * v * f0, drag, pc.b.xyz * 0.3, t), w0, f0,
-                      earth * (0.9 + 0.8 * c2.y), 1.0 - smoothstep(0.15, 1.0, s),
-                      seed + float(jet) * 1.37, 9.0 * exp(-t / (0.12 * q)) * (1.0 - f0) * (1.0 - f0));
+                      earth * (0.75 + 0.75 * c2.y), 1.0 - smoothstep(0.35, 1.0, s),
+                      seed + float(jet) * 1.37, 11.0 * exp(-t / (0.16 * q)) * (1.0 - f0) * (1.0 - f0));
     }
     if (what == E_CLOD || what == E_TRAIL)
     {
-        uint lump = what == E_CLOD ? j : j / 8u;
+        uint lump = what == E_CLOD ? j : j / 16u;
         vec4 c = rnd(seed, lump, 101u), c2 = rnd(seed, lump, 102u);
         // The first few are the big ones that leave trails.
         float size = k * (lump < 8u ? 0.24 + 0.2 * c.x : 0.05 + 0.2 * c.x * c.x * c.x);
-        vec3 v = normalize(aim(TAU * c.y, radians(mix(32.0, 84.0, c.z))) + e.dir.xyz * 0.25) * (lump < 8u ? 10.0 + 10.0 * c.w : 5.0 + 15.0 * c.w) * q;
+        vec3 v = normalize(aim(TAU * c.y, radians(mix(32.0, 84.0, c.z))) + e.dir.xyz * 0.25) * (lump < 8u ? 11.0 + 13.0 * c.w : 5.0 + 15.0 * c.w) * q;
         vec3 from = at + vec3(0.0, 0.25 * k, 0.0), rest;
         float down = landing(ground, from, v, rest);
         if (what == E_TRAIL)
         {
-            uint link = j % 8u;
-            float gap = 0.085 * q, a1 = min(t, down) - gap * float(link), a0 = max(a1 - gap, 0.0);
+            uint link = j % 16u;
+            float gap = 0.065 * q, a1 = min(t, down) - gap * float(link), a0 = max(a1 - gap, 0.0);
             float old = t - a1;
-            if (a1 <= 0.0 || old > 1.1 * q)
+            float stays = (1.3 + 1.2 * c2.w) * q;
+            if (a1 <= 0.0 || old > stays)
                 return none();
-            return ribbon(from + v * a1 - vec3(0.0, 0.5 * G * a1 * a1, 0.0) + pc.b.xyz * 0.5 * old, size * (0.75 + 1.9 * old / q), 1.0 - float(link) / 8.0,
-                          from + v * a0 - vec3(0.0, 0.5 * G * a0 * a0, 0.0) + pc.b.xyz * 0.5 * (old + gap), size * (0.75 + 1.9 * (old + gap) / q), 1.0 - float(link + 1u) / 8.0,
-                          earth * 0.85, 0.75 * pow(max(1.0 - old / (1.1 * q), 0.0), 1.3), seed + float(lump) * 2.11, 0.0);
+            return ribbon(from + v * a1 - vec3(0.0, 0.5 * G * a1 * a1, 0.0) + pc.b.xyz * 0.5 * old, size * (0.6 + 1.7 * old / q), 1.0 - float(link) / 16.0,
+                          from + v * a0 - vec3(0.0, 0.5 * G * a0 * a0, 0.0) + pc.b.xyz * 0.5 * (old + gap), size * (0.6 + 1.7 * (old + gap) / q), 1.0 - float(link + 1u) / 16.0,
+                          mix(earth * 1.1, vec3(0.16, 0.15, 0.14), 0.55 * c2.y), 0.62 * pow(max(1.0 - old / stays, 0.0), 1.2), seed + float(lump) * 2.11, -1.0);
         }
         float stay = 6.0 + 7.0 * c2.x;
         if (t > down + stay)
@@ -306,6 +316,18 @@ Lit make(Event e, uint what, uint j, int ground)
     }
     if (what == E_SPARK)
     {
+        if (j < 3u)
+        {
+            // The hot heart, and its glare over the ground round it.
+            float fade = exp(-t / (0.085 * q)) * smoothstep(0.34 * q, 0.2 * q, t);
+            if (fade < 0.01)
+                return none();
+            vec3 p = at + vec3(0.0, k * (0.5 + 0.25 * float(j)), 0.0) + (r.xyz - 0.5) * 0.5 * k;
+            Lit o = glow(p, p - vec3(0.0, 0.01, 0.0), k * (j == 0u ? 1.5 : j == 1u ? 4.2 : 9.0) * (0.8 + t * 3.0 / q), j == 0u ? vec3(1.0, 0.82, 0.55) : vec3(1.0, 0.42, 0.12), (j == 0u ? 46.0 : j == 1u ? 7.0 : 1.5) * fade, 1.0);
+            o.par.y = 2.0; // round and soft
+            o.amb.w = k * 2.0;
+            return o;
+        }
         float life = (0.25 + 1.0 * r.x * r.x) * q, heat = 1.0 - t / life;
         if (heat <= 0.0)
             return none();
@@ -325,6 +347,18 @@ Lit make(Event e, uint what, uint j, int ground)
         p.y += (1.4 + 2.6 * r2.z) * q * u - 0.22 * u * u + 0.25 * sin(u * 3.1 + r.z * 30.0);
         float flick = 0.55 + 0.45 * sin(u * (9.0 + 12.0 * r.w) + r.x * 50.0);
         return glow(p, p - vec3(0.0, 0.02, 0.0), (0.03 + 0.045 * r2.z) * q, hotColour(0.75 * (1.0 - s)), 16.0 * (1.0 - s) * flick, 1.0);
+    }
+    if (what == E_HANG)
+    {
+        // Thin, sunlit, longer than it is high: it drifts off and is drawn out by the wind, the top ahead of the foot.
+        float life = e.more.z * (0.55 + 0.45 * r.x), s = t / life;
+        if (s >= 1.0)
+            return none();
+        float up = r.y, a = TAU * r.z;
+        vec3 p = at + vec3(cos(a) * (1.2 + 2.6 * r.w), 0.0, sin(a) * (1.2 + 2.6 * r.w)) * k * (1.0 - 0.45 * up) + vec3(0.0, k * (1.0 + 6.5 * up * r2.x) + 0.28 * t * up, 0.0);
+        p += pc.b.xyz * (0.30 + 0.75 * up) * (t - 1.5 * (1.0 - exp(-t / 1.5))) + vec3(sin(t * 0.31 + a), 0.0, cos(t * 0.27 + a * 2.0)) * 0.5 * k;
+        float size = k * (1.3 + 1.5 * r2.y + 1.5 * (1.0 - exp(-0.25 * t)));
+        return puff(p, size, mix(vec3(0.27, 0.235, 0.195), vec3(0.36, 0.345, 0.33), up), 0.26 * smoothstep(0.8 * q, 3.2 * q, t) * pow(1.0 - s, 1.1), r2.w, 0.45 + 0.55 * s);
     }
     if (what == E_PUFF)
     {

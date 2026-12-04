@@ -33,14 +33,14 @@ public sealed class ParticleChain : IParticleEffect
 /// </summary>
 public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 {
-    public const int MaxBlasts = 96, MaxSmall = 4096, MaxFires = 48, MaxBlocks = 768, MaxSmallDrawn = 1600;
+    public const int MaxBlasts = 144, MaxSmall = 4096, MaxFires = 48, MaxBlocks = 768, MaxSmallDrawn = 1600;
     private const int Patch = 10, GroundN = 6;
 
     [StructLayout(LayoutKind.Sequential)] public struct Event { public Vector4 At, Dir, More, Tint; }
     [StructLayout(LayoutKind.Sequential)] private struct Block { public uint Event, What, First, Count; }
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Vector4 A, B; }
 
-    private enum What : uint { Dust, Jet, Clod, Trail, Grain, Spark, Ember, Puff, Fire, Small }
+    private enum What : uint { Dust, Jet, Clod, Trail, Grain, Spark, Ember, Puff, Fire, Small, Hang }
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -116,7 +116,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         var half = 3f + 13f * k; var g = _ground.AsSpan(i * Patch, Patch);
         for (var n = 0; n < GroundN * GroundN; n++) g[n / 4][n % 4] = ground(at.X + (n % GroundN / (GroundN - 1f) * 2 - 1) * half, at.Z + (n / GroundN / (GroundN - 1f) * 2 - 1) * half);
         g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch));
-        Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(lean, k), More = new Vector4(i, d.Range(1, 900), 14f * MathF.Max(1, MathF.Sqrt(k)), 0), Tint = new Vector4(earth, 1) });
+        Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(lean, k), More = new Vector4(i, d.Range(1, 900), (asPuffs ? 14f : 18f) * Math.Clamp(MathF.Sqrt(k), 0.75f, 1.5f), 0), Tint = new Vector4(earth, 1) });
     }
 
     /// <summary><paramref name="what"/>: 0 shot, 1 shot with a tracer, 2 earth struck, 3 metal struck, 4 shell struck.</summary>
@@ -186,7 +186,8 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             if (t < 5.5f * q) Add(i, What.Dust, 64, MathF.Min(1, part * 1.5f));
             if (_asPuffs[i] && t < 5.3f * q) Add(i, What.Puff, 40, 1);
             if (t < 2.5f * q) Add(i, What.Jet, 384, part);
-            if (t < 4f * q) Add(i, What.Trail, 64, part);
+            if (t < 5f * q) Add(i, What.Trail, 128, part);
+            if (t > 0.8f * q) Add(i, What.Hang, 8, 1);
             Add(i, What.Clod, 128, part);
             if (t < 4f * q) Add(i, What.Grain, 256, part);
             if (t < 5.5f * q) Add(i, What.Ember, 64, part);

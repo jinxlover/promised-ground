@@ -93,7 +93,9 @@ void main()
             shell = base.a;
             float tone = brightness(base.rgb) / max(pc.material.y, 0.01);
             vec3 plate = lookShell.rgb * mix(vec3(tone), base.rgb / max(pc.material.y, 0.01), 0.3);
-            plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), smoothstep(1.35, 2.1, tone) * 0.9);
+            // The worn rims are broken by dirt and chips: never a clean stripe.
+            float stay = smoothstep(0.30, 0.62, noise3(at * 5.3 + 17.0) * 0.6 + noise3(at * 17.0 + 3.0) * 0.4);
+            plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), smoothstep(1.5, 2.3, tone) * mix(0.16, 0.92, stay));
             albedo = mix(albedo * vec3(0.66, 0.50, 0.56), plate, shell); // raw wine red, not pink
             roughness = mix(roughness, clamp(arm.g * lookShell.a / 0.75, 0.08, 1.0), shell);
             metallic = mix(metallic, lookWear.a, shell);
@@ -125,9 +127,25 @@ void main()
         metallic *= 1.0 - blood;
         wet = max(wet, blood);
     }
-    // The long dead are dull and dusty.
-    albedo = mix(albedo, mix(albedo, earth, 0.45), old * 0.6);
-    roughness = mix(roughness, max(roughness, 0.6), old * 0.7);
+    // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
+    float top = smoothstep(0.15, 0.85, n0.y);
+    bool human = (flags & 8) != 0;
+    if (lookAge.y > 0u)
+    {
+        float gone = smoothstep(0.1, 1.0, old), grey = brightness(albedo);
+        vec3 dust = mix(vec3(grey) * vec3(0.62, 0.54, 0.46), earth * 0.62, 0.30 + 0.35 * top * (0.4 + 0.9 * broad));
+        albedo = mix(albedo, dust, gone * mix(0.88, 0.45, wet));
+        roughness = mix(roughness, 0.92, gone * 0.9);
+        metallic *= 1.0 - gone;
+    }
+    else if (human)
+    {
+        // Helmets and shoulders are bleached and dusty: men show as light points in a dark trench.
+        float high = smoothstep(1.18, 1.45, pattern.y);
+        albedo = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), high * top * 0.80);
+    }
+    else
+        albedo *= 0.80 + 0.46 * top * shell; // the sun and the dust of the road on a living back
 
     Surface s;
     s.albedo = albedo;
@@ -138,6 +156,13 @@ void main()
     s.occlusion = occlusion;
     s.translucency = 0.35 * wet * (1.0 - old);
     vec3 lit = shade(s, worldPosition);
+    // A thin bright edge of sunlight round the living.
+    if (lookAge.y == 0u)
+    {
+        vec3 eye = normalize(frame.camera.xyz - worldPosition);
+        float edge = pow(1.0 - max(dot(n, eye), 0.0), 3.0);
+        lit += (frame.sunColour.rgb * lightingSunShadow * max(dot(n, frame.sunDirection.xyz) + 0.35, 0.0) * 0.050 + frame.skyColour.rgb * 0.035) * edge * (1.0 - 0.5 * mud);
+    }
     // Fire inside shows through the soft, sunken places.
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);

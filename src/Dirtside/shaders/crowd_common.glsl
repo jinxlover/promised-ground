@@ -12,7 +12,7 @@ struct CrowdBody
     vec4 oldTurn;
     vec4 pose;     // x baked frame of the clip, y of the clip it is leaving, z how much of that one is left, w mud 0..1
     vec4 oldPose;  // last frame's xyz, w blood 0..1
-    uvec4 bits;    // x parts lost, y look (index into crowdLooks), z glow 0..255, w days dead 0..255
+    uvec4 bits;    // x parts lost, y look (index into crowdLooks), z glow 0..255 + how far it has sunk together 0..255 << 8 + where the ground is above its place (mm, less 1 m) << 16, w eighths of a second dead 0..255
 };
 
 layout(std430, set = CROWD_SET, binding = 0) readonly buffer CrowdBodies { CrowdBody crowdBodies[]; };
@@ -82,9 +82,18 @@ bool crowdLost(CrowdBody b) { return inPart < 16u && (b.bits.x >> inPart & 1u) !
 // A lost part's triangles all collapse to one point behind the far side of the screen.
 const vec4 CROWD_GONE = vec4(2.0, 2.0, 2.0, 1.0);
 
+// The dead sink together: what stands up of them comes down towards the ground they lie on, so a heap is low and lies.
+vec3 crowdSunk(CrowdBody b, vec3 q)
+{
+    uint z = b.bits.z;
+    float k = float(z >> 8 & 255u) / 255.0, low = float(z >> 16) * 0.001 - 1.0;
+    if (k > 0.0 && q.y > low)
+        q.y = low + (q.y - low) * (1.0 - k);
+    return q;
+}
 // The one expression for where a vertex is now, shared by every pass that must agree to the bit.
-vec3 crowdWorld(CrowdBody b, mat3x4 m) { return crowdTurn(b.turn, (vec4(inPosition, 1.0) * m) * b.place.w) + b.place.xyz; }
-vec3 crowdOldWorld(CrowdBody b) { return crowdTurn(b.oldTurn, (vec4(inPosition, 1.0) * crowdPose(b.oldPose.xyz)) * b.place.w) + b.oldPlace.xyz; }
+vec3 crowdWorld(CrowdBody b, mat3x4 m) { return crowdSunk(b, crowdTurn(b.turn, (vec4(inPosition, 1.0) * m) * b.place.w)) + b.place.xyz; }
+vec3 crowdOldWorld(CrowdBody b) { return crowdSunk(b, crowdTurn(b.oldTurn, (vec4(inPosition, 1.0) * crowdPose(b.oldPose.xyz)) * b.place.w)) + b.oldPlace.xyz; }
 #endif
 
 #endif

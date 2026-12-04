@@ -13,6 +13,7 @@
 #define E_PUFF 7     // a whole small or far blast as lit puffs (no volume free, or too small to see one)
 #define E_FIRE 8     // a lasting fire without volumes (flames, embers, smoke); tint.w 0 = only the embers over one that has them
 #define E_SMALL 9    // eight small events (shots, hits), eight particles each
+#define E_HANG 10    // what is left of a blast's smoke: a thin veil that hangs and shears for a quarter of a minute
 
 // Shapes.
 #define K_GLOW 0     // additive streak, brightest at the head

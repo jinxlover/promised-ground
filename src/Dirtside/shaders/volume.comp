@@ -37,7 +37,11 @@ float hgPhase(float c, float g)
 float ign(vec2 p)
 {
     // Golden-ratio steps from frame to frame: any few frames in a row spread evenly over the step (no diagonal bands).
-    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))) + float(int(frame.jitter.z) % 64) * 0.61803399);
+    // Half of it from a hash without any direction: the diagonal pattern alone showed as hatching on large smooth smoke.
+    uvec2 q = uvec2(p);
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))) + float(h >> 8) / 16777216.0 * 0.6 + float(int(frame.jitter.z) % 64) * 0.61803399);
 }
 
 // Extinction of the material that is not glowing, summed by sampleVolume for the current step (see marchDepth.zw).
@@ -111,7 +115,9 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float glow = volumeGlow(kelvin);
     // Sprays are thinned to a haze: the particle pass (debris fingers) draws the sharp spray, and the volume's own
     // spray reads as a chain of soft beads (task 9).
-    float sigma = dn * VOL_EXTINCTION * volumeExtinctionScale(i, glow) * mix(1.0, 0.3, sprayness);
+    float sigma = dn * VOL_EXTINCTION * volumeExtinctionScale(i, glow) * mix(1.0, 0.3, sprayness) * smoothstep(1.5, 9.0, camDist); // nothing right before the lens
+    if (sigma <= 0.0)
+        return 0.0;
 
     // Colour: earthy dirt low down and in the sprays, brown-black soot above, greying as it ages; white smoke stays
     // white. Lumpy variation from the noise so it is never one flat brown.
@@ -127,7 +133,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         albedo = mix(soot, dirt, low * 0.85);
         albedo = mix(albedo, ash, smoothstep(1.3, 3.75, age) * (0.35 + 0.4 * smoothstep(3.0, 10.0, hm)));
         if (volumeCarved(i))
-            albedo = kind < 0.235 ? vec3(0.42, 0.415, 0.40) : mix(albedo, ash * 0.62, (volumeLasting(i) ? 0.25 : 0.8) * smoothstep(0.8, 2.4, age));
+            albedo = kind < 0.235 ? vec3(0.42, 0.415, 0.40) : mix(albedo, ash * (volumeLasting(i) ? 0.62 : 1.45), (volumeLasting(i) ? 0.25 : 0.85) * smoothstep(0.7, 2.2, age));
         albedo = mix(albedo, spray, sprayness);
         // Gas that was burning a moment ago is the blackest soot.
         albedo *= mix(1.0, 0.6, smoothstep(0.0, 0.25, raw.y / 4500.0) * (1.0 - glow));
@@ -153,12 +159,12 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 0.5;
     // The fill octaves read the blurred optical depth (lg.a), see volume_light.comp.
     float ms = t * phase + fill * (0.5 * exp(-0.3 * lg.a) * hgPhase(c, 0.25) + 0.25 * exp(-0.09 * lg.a));
-    vec3 sunL = frame.sunColour.rgb * ms * 0.85;
+    vec3 sunL = frame.sunColour.rgb * ms * mix(1.0, 1.45, smoothstep(0.5, 2.0, age));
     float up = clamp(hm / 8.0, 0.0, 1.0);
     vec3 amb = frame.skyColour.rgb * (volumeCarved(i) ? 0.4 + 0.9 * lg.g : 0.2 + 0.8 * lg.g) * mix(0.6, 1.0, fill)
              + frame.groundColour.rgb * mix(0.7, 0.2, up) * (0.3 + 0.7 * t) * mix(0.6, 1.0, fill);
     vec3 fire = blackbody(2100.0) * lg.b * 26.0 * V.look.z * V.tint.w;
-    vec3 scatter = albedo * (sunL + amb + fire);
+    vec3 scatter = max(albedo * (sunL + amb + fire), frame.skyColour.rgb * 0.016); // grey-brown inside, never black
 
     // Emission: white-yellow core, orange, dull red, bright enough to bloom.
     vec3 emit = vec3(0.0);
@@ -167,8 +173,9 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         vec3 bb = blackbody(800.0 + 1.45 * max(kelvin - 800.0, 0.0));
         bb = mix(bb, vec3(1.0, 0.9, 0.74), smoothstep(0.82, 1.0, glow)); // the hottest reads white-hot
         // Lumpy hot spots from the noise; a steep rise to a blinding core that blooms.
-        float lumps = 0.55 + 0.9 * detail;
-        emit = bb * (glow * 30.0 + pow(glow, 6.0) * 170.0) * lumps * V.look.z * V.tint.w;
+        // It glows out of the creases between the lumps, and only where there is fire all round: no lone hot balls.
+        float lumps = 1.45 - 1.15 * detail, among = smoothstep(0.02, 0.20, lg.b / max(V.tint.w, 0.1));
+        emit = bb * (glow * 30.0 + pow(glow, 3.5) * 85.0) * lumps * mix(0.12, 1.0, among) * V.look.z * V.tint.w;
     }
 
     src += sigma * scatter + sigma * emit / max(volumeExtinctionScale(i, glow), 0.2);

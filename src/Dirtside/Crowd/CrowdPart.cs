@@ -23,7 +23,8 @@ public sealed unsafe class CrowdPart : ILivePart
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
-        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
+        /// <summary>How far it has climbed on others, and how far the crush has moved it aside from where the rules have it.</summary>
+        public float Climb; public Vector2 Aside; public bool Laid; public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
         /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
         public Vector3 Sag0, Sag1;
         // As last drawn, for the velocity target.
@@ -38,7 +39,7 @@ public sealed unsafe class CrowdPart : ILivePart
     private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private readonly (double X, double Z, float R)[] _stirred = new (double, double, float)[256]; private int _stirredCount;
     /// <summary>The gore part is running: it throws the whole of a torn body about, so the crowd takes that body away at once. Without it a shredded trunk stays.</summary>
     private bool _gore;
-    private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
+    private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
 
@@ -86,7 +87,7 @@ public sealed unsafe class CrowdPart : ILivePart
     public void OnTick(LiveContext c)
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
-        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
+        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         for (var i = 0; i < _bodyCount; i++)
         {
             ref readonly var b = ref bodies[i]; var s = _slotOfBody[i]; // most bodies stay where they were in the list
@@ -100,6 +101,7 @@ public sealed unsafe class CrowdPart : ILivePart
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
         }
         Seat(bodies);
+        Crush(bodies);
         fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
     }
@@ -118,6 +120,51 @@ public sealed unsafe class CrowdPart : ILivePart
         for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) continue; var free = BitOperations.TrailingZeroCount(~_seats[s.Carrier]); s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
     }
 
+    /// <summary>Big bodies don't stand inside each other: those the rules let overlap are moved apart, in the picture only, by a share of it each tick and
+    /// never far. Their backs, and the dead that came to rest, are then something small ones climb over.</summary>
+    private void Crush(ReadOnlySpan<BodyView> bodies)
+    {
+        _big.Clear();
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            ref readonly var b = ref bodies[i]; var info = _infos[b.Kind]; if (info.Side != Side.Bugs || info.IsPlace) continue; var s = _slotOfBody[i]; ref var slot = ref _slots[s];
+            if (b.Act == Act.Dead)
+            {
+                if (slot.Laid || slot.DeadFor < 1.6f || slot.Torn) continue; slot.Laid = true;
+                _heaps.Put(b.X + slot.Aside.X, b.Z + slot.Aside.Y, b.Yaw, MathF.Max(info.Height * 0.85f, 0.9f), MathF.Max(info.Height * 0.5f, 0.7f), info.Height * (info.Radius < 1 ? 0.30f : 0.42f), true); continue;
+            }
+            if (info.Radius < 0.85f || b.Carrier >= 0 || b.Act is Act.Emerge or Act.Fly) { slot.Aside *= 0.9f; continue; }
+            _big.Add(((float)(b.X - _c.OriginX) + slot.Aside.X, i));
+        }
+        _big.Sort(static (a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Slot.CompareTo(b.Slot));
+        for (var n = 0; n < _big.Count; n++)
+        {
+            var i = _big[n].Slot; ref readonly var a = ref bodies[i]; ref var sa = ref _slots[_slotOfBody[i]]; var ia = _infos[a.Kind]; var half = ia.Height * 0.46f; var wide = ia.Height * 0.40f;
+            for (var m = n + 1; m < _big.Count; m++)
+            {
+                var j = _big[m].Slot; ref readonly var b = ref bodies[j]; var ib = _infos[b.Kind]; float half2 = ib.Height * 0.46f, wide2 = ib.Height * 0.40f; if (_big[m].X - _big[n].X > half + wide + 8) break; ref var sb = ref _slots[_slotOfBody[j]];
+                var dx = (float)(b.X - a.X) + sb.Aside.X - sa.Aside.X; var dz = (float)(b.Z - a.Z) + sb.Aside.Y - sa.Aside.Y; if (dx * dx + dz * dz > (half + wide + half2 + wide2) * (half + wide + half2 + wide2)) continue;
+                // Each is two discs, one behind the other.
+                Vector2 fa = new(MathF.Sin(sa.Yaw1), MathF.Cos(sa.Yaw1)), fb = new(MathF.Sin(sb.Yaw1), MathF.Cos(sb.Yaw1)), push = default; var room = wide + wide2;
+                for (var p = -1; p <= 1; p += 2) for (var q = -1; q <= 1; q += 2) { var d = new Vector2(dx, dz) + fb * (half2 * q) - fa * (half * p); var l = d.Length(); if (l < room) push += (l > 0.05f ? d / l : new Vector2(fa.Y, -fa.X)) * (room - l); }
+                if (push == default) continue; var ma = ia.Height * ia.Height * ia.Height; var mb = ib.Height * ib.Height * ib.Height; push *= 0.16f; if (push.Length() > 0.14f) push *= 0.14f / push.Length();
+                sa.Aside -= push * (mb / (ma + mb)); sb.Aside += push * (ma / (ma + mb));
+            }
+        }
+        foreach (var (_, i) in _big)
+        {
+            ref readonly var b = ref bodies[i]; ref var s = ref _slots[_slotOfBody[i]]; var info = _infos[b.Kind]; s.Aside *= 0.985f; var most = info.Height * 0.62f; if (s.Aside.Length() > most) s.Aside *= most / s.Aside.Length();
+            if (info.Radius >= 1.3f) _heaps.Put(b.X + s.Aside.X, b.Z + s.Aside.Y, s.Yaw1, info.Height * 0.72f, info.Height * 0.42f, info.Height * 0.80f, false);
+        }
+    }
+
+    /// <summary>Degrees a second a body may wheel: the larger, the slower; when far off its heading, somewhat faster.</summary>
+    private static float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
+
+    /// <summary>Whether part <paramref name="part"/> of this body comes off when it falls dead: a fifth of the legs do. The gore throws the same ones.</summary>
+    public static bool Sheds(int id, int part, KindInfo info) => info.Side == Side.Bugs && info.Parts[part].StartsWith("leg", StringComparison.Ordinal) && Hash(id, 40 + part) < 0.22f;
+    private static int Shed(int id, KindInfo info) { var lost = 0; for (var p = 0; p < info.Parts.Count; p++) if (Sheds(id, p, info)) lost |= 1 << p; return lost; }
+
     private void Update(int chunk)
     {
         var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) Step(ref _slots[_slotOfBody[i]], in _bodies[i]);
@@ -129,16 +176,18 @@ public sealed unsafe class CrowdPart : ILivePart
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
-            s.Own = Hash(b.Id, 1); s.Size = human ? 0.97f + 0.06f * Hash(b.Id, 2) : 0.92f + 0.16f * Hash(b.Id, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(b.Id, 3) : 0.35f + 0.65f * Hash(b.Id, 3); s.X1 = b.X; s.Z1 = b.Z; s.DeadFor = 0;
+            s.Own = Hash(b.Id, 1); s.Size = human ? 0.97f + 0.06f * Hash(b.Id, 2) : 0.92f + 0.16f * Hash(b.Id, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(b.Id, 3) : 0.35f + 0.65f * Hash(b.Id, 3); s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y; s.DeadFor = 0;
         }
         // Where it stands.
-        s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X; s.Z1 = b.Z; s.Yaw1 = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw;
+        s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y;
+        // The rules may turn a bug faster than its weight allows: the picture's body follows, the heavier the slower.
+        var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want; else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
         if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
-        s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : 0));
+        s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : dead && !human ? Shed(b.Id, info) : 0));
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
@@ -184,6 +233,13 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         slope *= soft; if (slope.Length() > 1.2f) slope *= 1.2f / slope.Length();
         var target = Vector3.Normalize(new Vector3(-slope.X, 1, -slope.Y)); up = fresh ? target : Vector3.Normalize(Vector3.Lerp(up, target, 1 - MathF.Exp(-Dt / (0.07f + 0.13f * info.Radius))));
+        if (!human && small && b.Carrier < 0)
+        {
+            // Over the dead and over big backs, not through them. The dead lie where they fell.
+            var over = dead ? s.Climb * 0.6f : _heaps.At(s.X1, s.Z1); if (fresh) s.Climb = over; else s.Climb += Math.Clamp((over - s.Climb) * 0.30f, -0.30f, 0.22f);
+            if (s.Climb > 0.02f && !dead && s.Shown) { const float a = 0.6f; float ex = _heaps.At(s.X1 + a, s.Z1) - _heaps.At(s.X1 - a, s.Z1), ez = _heaps.At(s.X1, s.Z1 + a) - _heaps.At(s.X1, s.Z1 - a); var lean = new Vector3(-Math.Clamp(ex / (2 * a), -0.7f, 0.7f), 1, -Math.Clamp(ez / (2 * a), -0.7f, 0.7f)); up = Vector3.Normalize(Vector3.Lerp(up, Vector3.Normalize(lean), 0.25f)); }
+            y += s.Climb;
+        }
         s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
         if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
     }
@@ -257,17 +313,31 @@ public sealed unsafe class CrowdPart : ILivePart
         var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255),
-            Age = (uint)Math.Min(255, s.DeadFor * 0.7f),
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255) | Sunk(in s, kind),
+            Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+    }
+
+    /// <summary>How far one of the dead has sunk together (each its own share, small ones most), and where the ground is above its place: crowdSunk in the shader.</summary>
+    private static uint Sunk(in Slot s, CrowdKind kind)
+    {
+        if (s.Act != Act.Dead || kind.Human) return 0; var t = Math.Clamp((s.DeadFor - 0.9f) / 5f, 0, 1); t = t * t * (3 - 2 * t); var tall = kind.Centre.Y * 2; var most = tall < 2.2f ? 0.30f + 0.38f * Hash(s.Id, 8) : tall < 4 ? 0.14f + 0.22f * Hash(s.Id, 8) : 0.12f;
+        return (uint)(t * most * 255) << 8 | (uint)Math.Clamp((s.Drop + 1.015f) * 1000, 0, 65535) << 16;
     }
 
     private (Vector3, Quaternion) Where(ref Slot s)
     {
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
         if (s.Drop != 0) { var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; }
-        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b); if (s.Sag1 == default && s.Sag0 == default) return (at, turn);
+        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
+        // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
+        if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0)
+        {
+            var t = Math.Clamp((s.DeadFor + (b - 1) * Dt - 0.25f) / 0.8f, 0, 1); t = t * t * (3 - 2 * t); var much = _kinds[s.Kind].Centre.Y < 1.1f ? 1f : 0.35f;
+            turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Id, 9) - 0.5f) * 1.3f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (Hash(s.Id, 10) - 0.5f) * 0.35f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Id, 11) - 0.5f) * 1.15f * t * much));
+        }
+        if (s.Sag1 == default && s.Sag0 == default) return (at, turn);
         var sag = Vector3.Lerp(s.Sag0, s.Sag1, b); at.Y -= sag.X; return (at, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -sag.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, sag.Z)));
     }
 
@@ -276,7 +346,12 @@ public sealed unsafe class CrowdPart : ILivePart
     /// <summary>The shortest turn that takes straight up to this normal.</summary>
     private static Quaternion Tilt(Vector3 up) => Quaternion.Normalize(new Quaternion(up.Z, 0, -up.X, 1 + up.Y));
 
-    private static Vector3 PoseOf(CrowdKind kind, in Slot s, float b) { var mix = s.Mix0 + (s.Mix1 - s.Mix0) * b; mix = mix * mix * (3 - 2 * mix); return new Vector3(FrameOf(kind.Clips[s.Clip], s.T0 + (s.T1 - s.T0) * b, s.Hold), mix > 0.002f ? FrameOf(kind.Clips[s.OldClip], s.Old0 + (s.Old1 - s.Old0) * b, false) : 0, mix > 0.002f ? mix : 0); }
+    private static Vector3 PoseOf(CrowdKind kind, in Slot s, float b)
+    {
+        var mix = s.Mix0 + (s.Mix1 - s.Mix0) * b; mix = mix * mix * (3 - 2 * mix); // Small dead stop somewhere in the last third of their clip: legs half drawn in, or hardly.
+        ref readonly var clip = ref kind.Clips[s.Clip]; var t = s.T0 + (s.T1 - s.T0) * b; if (s.Hold && s.Act == Act.Dead && !kind.Human && kind.Centre.Y < 1.1f) t = MathF.Min(t, clip.Length * (0.68f + 0.32f * Hash(s.Id, 12)));
+        return new Vector3(FrameOf(clip, t, s.Hold), mix > 0.002f ? FrameOf(kind.Clips[s.OldClip], s.Old0 + (s.Old1 - s.Old0) * b, false) : 0, mix > 0.002f ? mix : 0);
+    }
 
     private static float FrameOf(in CrowdKind.Baked c, float t, bool hold)
     {

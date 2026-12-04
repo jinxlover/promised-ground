@@ -58,7 +58,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             "heavy" => (new Vector3(0.100f, 0.105f, 0.110f), 0.34f),
             _ => (new Vector3(0.105f, 0.074f, 0.050f), 0.46f),
         };
-        static uint B(float v) => (uint)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);
+        c = Crowd.CrowdLook.Earthy(c); static uint B(float v) => (uint)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);
         return B(MathF.Sqrt(c.X)) | B(MathF.Sqrt(c.Y)) << 8 | B(MathF.Sqrt(c.Z)) << 16 | B(r) << 24;
     }
 
@@ -161,6 +161,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
         }
         if (torn < 0.35f)
         {
+            // A leg or two goes with the fall (the crowd leaves the same ones out).
+            if (v.Body >= 0 && Level == 2) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info) && v.Worth > 0.2f && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
             // Fell whole: the shot goes through it, it drops and empties slowly under itself.
             Spray(middle + dir * 0.3f * s, dir + Vector3.UnitY * 0.15f, 0.30f, (int)(26 * v.Worth) + 3, 3f, 8f, 0.007f * r, 0.030f * r, v.Time, false);
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)

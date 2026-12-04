@@ -16,7 +16,7 @@ layout(location = 3) out vec2 uv;
 layout(location = 4) out vec4 colour;
 layout(location = 5) out vec4 pattern;       // xyz place on the body, w height above its feet (m)
 layout(location = 6) flat out vec4 mood;     // variation, mud, blood, glow
-layout(location = 7) flat out uvec2 lookAge; // look, days dead
+layout(location = 7) flat out uvec2 lookAge; // look, eighths of a second dead
 layout(location = 8) flat out vec3 shift;    // moves the patterns, so no two bodies carry the same ones
 
 void main()
@@ -30,7 +30,7 @@ void main()
     uv = inUv;
     colour = inColour;
     pattern = vec4(inPosition, dot(worldPosition - b.place.xyz, vec3(0.0, 1.0, 0.0)));
-    mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z) / 255.0);
+    mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z & 255u) / 255.0);
     lookAge = uvec2(b.bits.y, b.bits.w);
     shift = vec3(37.0, 11.0, 53.0) * b.oldPlace.w;
 }

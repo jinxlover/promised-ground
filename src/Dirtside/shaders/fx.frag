@@ -36,8 +36,23 @@ void main()
     bool adds = false;
     if (shape == K_GLOW)
     {
-        cover = 1.0 - smoothstep(r * 0.25, r + 0.8, dist);
-        rgb = vColour.rgb * vColour.a * mix(0.15, 1.0, s * s);
+        if (seed > 1.5)
+        {
+            float q = dist / max(r, 1.0);
+            cover = exp(-4.5 * q * q) * smoothstep(1.2, 0.8, q);
+            rgb = vColour.rgb * vColour.a;
+        }
+        else if (seed > 0.5)
+        {
+            // Tracer: the light runs out behind the head.
+            cover = 1.0 - smoothstep(r * 0.2, r + 0.9, dist);
+            rgb = mix(vColour.rgb, vec3(1.0, 0.86, 0.62), smoothstep(0.82, 1.0, s)) * vColour.a * (0.03 + 0.97 * s * s * s);
+        }
+        else
+        {
+            cover = 1.0 - smoothstep(r * 0.25, r + 0.8, dist);
+            rgb = vColour.rgb * vColour.a * mix(0.15, 1.0, s * s);
+        }
         adds = true;
     }
     else if (shape == K_FLASH)
@@ -61,16 +76,22 @@ void main()
         vec3 nc = vec3(s * stretch * 0.034 + vPar.w * 5.3 + seed * 3.17, c / r * 0.075 + seed * 1.31, seed * 2.71);
         float lumps = textureLod(billows, nc, 0.0).a, crumbs = textureLod(billows, nc * 2.6 + 0.37, 0.0).a;
         float drift = textureLod(billows, vec3(along * 0.5 + seed, seed * 5.1, c / r * 0.03), 0.0).g;
-        float pack = (1.15 - 1.1 * e - 0.45 * smoothstep(0.55, 1.0, along)) * (0.55 + 0.75 * drift) * min(vRad.z, 1.0);
+        bool trail = vColour.a < -0.5; // smoke behind a lump: soft, eaten by noise, no clods in it
+        float pack = (1.28 - 1.1 * e - 0.40 * smoothstep(0.65, 1.0, along)) * (0.62 + 0.62 * drift) * min(vRad.z, 1.0);
         float fineness = smoothstep(3.0, 9.0, r); // a few pixels wide: no room for lumps, just thinner or thicker
         float body = mix(0.62, max(lumps, crumbs * 0.95), fineness);
         cover = smoothstep(0.98 - 0.9 * pack, 1.12 - 0.9 * pack, body + 0.12);
         cover = mix(0.85 * smoothstep(0.05, 0.75, pack), max(cover, 0.5 * smoothstep(0.1, 0.8, pack)), fineness); // fine dust between; all there is to see from far off
+        if (trail)
+        {
+            float soft = textureLod(billows, nc * 0.55 + seed, 0.0).g * 0.6 + lumps * 0.4;
+            cover = smoothstep(0.0, 0.8, (1.05 - e * e) - (1.0 - soft) * 1.15) * 0.8;
+        }
         vec2 sx = vec2(-ax.y, ax.x) * sign(c);
         vec3 nrm = normalize((vRight * sx.x - vUp * sx.y) * e * 0.9 + vBack * max(1.05 - 0.6 * e, 0.1) + vUp * 0.2);
         float nl = max(dot(nrm, l), 0.0);
-        rgb = vColour.rgb * (0.45 + 0.85 * body) * (vSun * (0.3 + 0.8 * nl) + vAmb * 0.8);
-        rgb += vec3(1.0, 0.36, 0.08) * vColour.a;
+        rgb = vColour.rgb * (0.45 + 0.85 * body) * (vSun * (trail ? 0.35 + 0.8 * nl : 0.07 + 1.35 * nl) + vAmb * (trail ? 0.9 : 0.62));
+        rgb += vec3(1.0, 0.36, 0.08) * max(vColour.a, 0.0);
     }
     else if (shape == K_LUMP)
     {
