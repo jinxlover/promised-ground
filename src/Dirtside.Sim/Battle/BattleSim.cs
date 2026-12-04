@@ -44,6 +44,10 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
         foreach (var h in _houses) { h.Heat = new float[HeatSide * HeatSide]; h.Field = new int[_g.C * _g.C]; }
         foreach (var c in setup.Field.OldCraters) _g.Crater(c.X, c.Y, c.Z, 0.5f + 0.5f * _dice.Unit());
+        if (_field.Land is { } land) foreach (var t in _tubes) // gun pits: trodden earth behind a low bank
+        {
+            land.Wear(t.X + 1, t.Z, t.Mortar ? 3.5f : 6.5f, 0.85f); var out_ = t.Mortar ? 1.9f : 3.4f; for (var i = -2; i <= 2; i++) { var a = i * 0.42f; _g.Mound(t.X - MathF.Cos(a) * out_, t.Z + MathF.Sin(a) * out_ * 1.15f, t.Mortar ? 0.8f : 1.35f, t.Mortar ? 0.5f : 0.85f); }
+        }
         _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); Settle(setup.Gathered); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
         Show();
     }
