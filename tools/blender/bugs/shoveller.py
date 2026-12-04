@@ -3,7 +3,7 @@ from anatomy import *
 import finish, heavy
 
 def build():
-    B = Bug("bug_shoveller", 2.0, ((1.35, 1.30), (1.45, 1.35), (1.15, 1.35))); g = B.rig; B.band = .55
+    B = Bug("bug_shoveller", 2.0, ((1.35, 1.30), (1.45, 1.35), (1.15, 1.35))); g = B.rig; B.band = 1.5
     line = CubicSpline([0, .22, .42, .60, .80, 1], [A(1.22, 0, 1.22), A(.72, 0, 1.40), A(.14, 0, 1.43), A(-.42, 0, 1.33), A(-1.04, 0, 1.10), A(-1.68, 0, .82)], axis=0); X = lambda s: line(np.asarray(s))
     g.add("body", None, (.10, 0, 1.15)); g.add("abd_a", "body", (-.42, 0, 1.15)); g.add("abd_b", "abd_a", (-1.02, 0, 1.02)); g.add("neck", "body", (.92, 0, 1.18)); g.add("head", "neck", (1.16, 0, 1.14))
     def w(P):

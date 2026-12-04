@@ -104,7 +104,7 @@ def plate(axis, s0, s1, W, H, low=0.75, phi=1.9, thick=0.016, keel=0.10, keel_w=
     v: 0 front edge .. 0.62 the back rim .. 1 back to the front along the underside. u across.
     W, H: half width and height curves over a = 0..1. low: how far below the line the sides drop. chev/lobe/corner: the points of the back rim."""
     W = W if callable(W) else even(W); H = H if callable(H) else even(H); r = np.random.default_rng(seed); ph = r.uniform(0, 100, 4)
-    LIP = 0.60
+    LIP = 0.60; Ls = float(np.linalg.norm(axis(s1) - axis(s0)))
     def rim(b):
         ab = np.abs(b); j = np.interp(b, np.linspace(-1, 1, 41), ndi.gaussian_filter1d(r_j, 0.7))
         return chev * np.exp(-ab / 0.16) + lobe * np.exp(-((ab - 0.52) / 0.13) ** 2) + corner * np.exp(-((ab - 0.93) / 0.10) ** 2) + jag * j
@@ -131,8 +131,8 @@ def plate(axis, s0, s1, W, H, low=0.75, phi=1.9, thick=0.016, keel=0.10, keel_w=
         th = thick * fr * (0.75 + 0.5 * ss(0.5, 1, a)) * side
         off = th * (0.5 - 0.5 * roll) + t * th * roll
         P = top(a, b, off)
-        w = W(0.6); dr = np.minimum((1 - a) * abs(s1 - s0) * 1.0, (1 - ab) * phi * w * 0.8)
-        return P, dict(t=a, u=U, rim=dr, fu=b * phi * w, fv=a * abs(s1 - s0), under=t, ab=ab, a=a)
+        w = W(0.6); dr = np.minimum((1 - a) * Ls, (1 - ab) * phi * w * 1.2)
+        return P, dict(t=a, u=U, rim=dr, fu=b * phi * w, fv=a * Ls, under=t, ab=ab, a=a)
     sf = Surf(f, closed=False); sf.lip = LIP; sf.top = top; return sf
 
 def ball(c, r, axes=None):

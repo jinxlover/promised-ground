@@ -36,7 +36,7 @@ def clips(an, only, c):
         T = .85 * ts
         def f(t, u):                                      # up on the hind legs, then the whole weight comes down behind the arms
             P = Pose(an); p = key(u, (0, 0), (.30, -.24), (.40, -.26), (.52, .13), (.66, .08), (1, 0)); move(P, key(u, (0, 0), (.30, -.10), (.40, -.11), (.52, .17), (.66, .13), (1, 0)), 0, key(u, (0, 0), (.30, .06), (.40, .07), (.52, -.11), (.66, -.07), (1, 0))); P.rot = A(0, p, 0)
-            up = key(u, (0, 0), (.28, 1), (.40, 1.06), (.51, -.55), (.66, -.42), (1, 0)); hit = ss(.44, .51, u) * ss(.95, .6, u)
+            up = key(u, (0, 0), (.28, 1), (.40, 1.06), (.51, -.55 + .20 * shield), (.66, -.42 + .15 * shield), (1, 0)); hit = ss(.44, .51, u) * ss(.95, .6, u)
             if shield: arms(P, (0, -.20 * up, .10 * max(up, 0)), (0, -.62 * up, .24 * max(up, 0) - .16 * hit), (0, -.50 * max(up, 0) + .22 * hit, -.10 * hit))
             else: arms(P, (0, -.22 * up, .25 * max(up, 0)), (0, -.70 * up, .35 * max(up, 0) - .10 * hit), (0, -.35 * max(up, 0) + .35 * hit, -.25 * hit))
             P.add("abd_a", (0, -p * .45, 0)); P.add("abd_b", (0, -p * .5, 0)); P.add("neck", (0, -p * .5, 0)); P.add("head", (0, -p * .35 - .12 * hit, 0)); jaws(P, key(u, (0, .08), (.35, .45), (.50, .5), (.58, -.18), (.7, .2), (1, .08))); shake = hit * S_(t * 60) * np.exp(-max(u - .51, 0) * 9); plates(P, lambda i: max(up, 0) * .8 + shake, .13); P.rot = P.rot + A(.02 * shake, 0, 0); feelers(P, t, T, .6); mouth(P, t, T); lf = ss(.06, .28, u) * ss(.53, .44, u)

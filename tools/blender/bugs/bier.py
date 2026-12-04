@@ -8,23 +8,23 @@ def vent(B, n, base, dirn, length, r, joint, part, share=None):
     kn = [0, .07, .16, .35, .60, .80, .91, .965, 1]; out = curve(kn, A(1.75, 1.60, 1.12, .94, .86, .90, 1.02, 1.12, 1.02) * r); rr = np.random.default_rng(len(n)); jg = ndi.gaussian_filter1d(rr.uniform(-1, 1, 24), .6, mode="wrap")
     C = lambda v: base + d * (v * L)[..., None] + A(-1, 0, 0) * (v ** 2 * L * .16)[..., None]
     def f(U, V):                                                  # v 0 .. .7 outside, .7 .. 1 back down the inside
-        o = V <= .70; v = np.where(o, V / .70, 1 - (V - .70) / .30 * .55); th = U * 2 * np.pi; e = out(v); rib = 1 + .10 * np.abs(np.sin(th * 3.5 + .4 * np.sin(v * 9))) ** 3 * ss(.04, .2, v) + .035 * np.sin(v * 46) * ss(.15, .3, v) * ss(1, .85, v); e = np.where(o, e * rib, e * (.80 - .18 * ss(1, .55, v))); top = .07 * np.interp(U, np.linspace(0, 1, 24, endpoint=False), jg, period=1) * ss(.7, 1, v); v2 = v + top - .02
+        o = V <= .70; v = np.where(o, V / .70, 1 - (V - .70) / .30 * .55); th = U * 2 * np.pi; e = out(v); rib = 1 + .10 * np.abs(np.sin(th * 3.5 + .4 * np.sin(v * 9))) ** 3 * ss(.04, .2, v) + .014 * np.sin(v * 38 + 2 * np.sin(th)) * ss(.15, .3, v) * ss(1, .85, v); e = np.where(o, e * rib, e * (.80 - .18 * ss(1, .55, v))); top = .07 * np.interp(U, np.linspace(0, 1, 24, endpoint=False), jg, period=1) * ss(.7, 1, v); v2 = v + top - .02
         P = C(v2) + side * (np.cos(th) * e)[..., None] + np.cross(d, side) * (np.sin(th) * e)[..., None]; inner = ss(.70, .78, V)
-        return P, dict(t=v, u=U, fu=th * r, fv=v * L, pale=np.clip(ss(.62, 1.0, v) * .95 * (1 - inner) + .10, 0, 1), suture=inner * .9, red=.10 + .5 * inner, ground=False)
+        return P, dict(t=v, u=U, fu=th * r, fv=v * L, pale=np.clip(ss(.80, 1.0, v) * .85 * (1 - inner) + .04, 0, 1), suture=inner * .9, red=.10 + .5 * inner, ground=False)
     B.add(n, Surf(f), "horn", joint, [((0, .04, .09, .16, .28, .42, .56, .64, .68, .70, .73, .82, 1), 14), ((0, .10, .35, .62, .70, .78, 1), 8), ((0, .35, .70), 5)], share=share, dens=.9, **k)
 
 def rider(B, n, p, up, yaw, s, joint, part, share):
     """A half-grown Hurrier clinging to the shell: drawn in to a few shapes."""
     p, up = A(*p), unit(A(*up)); a = unit(np.cross(up, A(np.sin(yaw), np.cos(yaw), 0))); b = np.cross(up, a); W = lambda x, y, z: p + (a * x + b * y + up * z) * s; k = dict(part=part, dens=.8); first = share is None; sh = (lambda q: None) if first else (lambda q: f"{share}_{q}")
-    B.add(f"{n}_body", loft([W(-.95, 0, .30), W(-.4, 0, .42), W(.15, 0, .45), W(.55, 0, .36)], curve([0, .3, .55, .68, 1], A(.06, .20, .17, .26, .14) * s), curve([0, .3, .55, .68, 1], A(.06, .17, .14, .22, .12) * s), up=up, caps=(.05, .06), keels=[(0, .2, .05)], shape=lambda U, V: 1 + .12 * ((V * 7) % 1)), "horn", joint, [((0, .06, .13, .15, .27, .29, .42, .44, .56, .58, .70, .72, .85, 1), 8), ((0, .2, .5, .7, 1), 5), None], share=sh("body"), red=.1, pale=.12, ground=False, **k)
-    B.add(f"{n}_head", loft([W(.48, 0, .36), W(.70, 0, .34), W(.92, 0, .16)], even(A(.11, .16, .13, .05) * s), even(A(.09, .12, .09, .04) * s), up=up, caps=(.06, .06)), "head", joint, [(5, 7), (4, 4), None], share=sh("head"), ground=False, **k); ls = None
-    for i, (x, rx, sg) in enumerate(((.25, .75, 1), (.25, .75, -1), (-.05, -.15, 1), (-.05, -.15, -1), (-.2, -.85, 1), (-.2, -.85, -1))):
-        nm = f"{n}_leg{i}"; q = None if first and ls is None else (ls if first else f"{share}_leg0"); B.add(nm, loft([W(x, sg * .14, .34), W((x + rx) / 2, sg * .52, .62), W(rx, sg * .80, -.04)], even(A(.065, .05, .05, .035, .008) * s), even(A(.075, .06, .055, .04, .008) * s), up=up + a * .1, caps=(.04, .02)), "horn", joint, [((0, .2, .42, .52, .7, .98), 5), ((.02, .48, .98), 4), None], share=q, red=.3, ground=False, **k); ls = ls or nm
+    B.add(f"{n}_body", loft([W(-.95, 0, .30), W(-.4, 0, .42), W(.15, 0, .45), W(.55, 0, .36)], curve([0, .3, .55, .68, 1], A(.08, .27, .22, .33, .20) * s), curve([0, .3, .55, .68, 1], A(.08, .22, .18, .28, .17) * s), up=up, caps=(.05, .06), keels=[(0, .2, .05)], shape=lambda U, V: 1 + .20 * ((V * 7) % 1)), "horn", joint, [((0, .06, .13, .15, .27, .29, .42, .44, .56, .58, .70, .72, .85, 1), 8), ((0, .2, .5, .7, 1), 5), None], share=sh("body"), red=.1, pale=.12, ground=False, **k)
+    B.add(f"{n}_head", loft([W(.48, 0, .36), W(.70, 0, .34), W(.92, 0, .16)], even(A(.13, .20, .17, .07) * s), even(A(.11, .15, .12, .06) * s), up=up, caps=(.06, .06)), "head", joint, [(5, 7), (4, 4), None], share=sh("head"), ground=False, **k); ls = None
+    for i, (x, rx, sg) in enumerate(((.22, .55, 1), (.22, .55, -1), (-.15, -.75, 1), (-.15, -.75, -1))):
+        nm = f"{n}_leg{i}"; q = None if first and ls is None else (ls if first else f"{share}_leg0"); B.add(nm, loft([W(x, sg * .14, .34), W((x + rx) / 2, sg * .52, .62), W(rx, sg * .80, -.04)], even(A(.08, .06, .06, .04, .008) * s), even(A(.10, .075, .065, .045, .008) * s), up=up + a * .1, caps=(.04, .02)), "horn", joint, [((0, .2, .42, .52, .7, .98), 5), ((.02, .48, .98), 4), None], share=q, red=.3, ground=False, **k); ls = ls or nm
     for i, sg in enumerate((1, -1)):
         nm = f"{n}_arm{i}"; B.add(nm, loft([W(.45, sg * .14, .30), W(.75, sg * .42, .58), W(1.20, sg * .42, .42), W(1.45, sg * .28, -.05)], curve([0, .4, .7, 1], A(.06, .05, .035, .006) * s), curve([0, .4, .7, 1], A(.07, .06, .07, .006) * s), up=up + a * .1, caps=(.04, .02)), "bone", joint, [((0, .2, .38, .48, .7, .98), 5), ((.02, .4, .98), 4), None], share=f"{n}_arm0" if i and first else sh("arm0"), **k)
 
 def build():
-    S = 4.6; B = Bug("bug_bier", S, ((1.85, 1.70), (1.70, 1.55), (1.8, 1.7))); g = B.rig; B.band = .36
+    S = 4.6; B = Bug("bug_bier", S, ((1.85, 1.70), (1.70, 1.55), (1.8, 1.7))); g = B.rig; B.band = 1.05
     line = CubicSpline([0, .20, .40, .58, .78, 1], [A(3.05, 0, 2.95), A(1.95, 0, 3.45), A(.45, 0, 3.62), A(-1.05, 0, 3.35), A(-2.75, 0, 2.65), A(-4.35, 0, 1.85)], axis=0); X = lambda s: line(np.asarray(s))
     g.add("body", None, (.15, 0, 2.75)); g.add("abd_a", "body", (-1.15, 0, 2.80)); g.add("abd_b", "abd_a", (-2.70, 0, 2.40)); g.add("neck", "body", (2.25, 0, 2.80)); g.add("head", "neck", (2.95, 0, 2.70))
     def w(P):
@@ -45,7 +45,7 @@ def build():
         p, nn, _, _ = on(B.by(pl).surf, 1 - u, v); p = p if p[1] > 0 else p * A(1, -1, 1); vent(B, f"vent_l{i + 1}", p - A(0, .05, .22), dr, L, r, pl, pl, None if not i else "vent_l1")
         B.c[-1].part = B.c[-2].part = pl; B.c[-1].w = B.c[-2].w = pl
     sh = None
-    for i, (pl, u, v, yaw, s) in enumerate((("plate_2", .60, .44, 2.3, .62), ("plate_3", .24, .40, .4, .58), ("plate_4", .66, .34, 1.2, .64), ("plate_4", .30, .36, 3.6, .56), ("plate_5", .56, .30, 5.2, .55), ("plate_1", .76, .42, 4.1, .58))):
+    for i, (pl, u, v, yaw, s) in enumerate((("plate_2", .60, .44, 2.3, .78), ("plate_3", .24, .40, .4, .74), ("plate_4", .66, .34, 1.2, .80), ("plate_4", .30, .36, 3.6, .70), ("plate_5", .56, .30, 5.2, .70), ("plate_1", .76, .42, 4.1, .74))):
         p, nn, _, _ = on(B.by(pl).surf, u, v); nn = nn if nn[2] > -.2 else -nn; rider(B, f"rider{i}", p - nn * .03, nn, yaw, s, pl, pl, sh); sh = sh or "rider0"
     leg(B, "leg_l1", [(1.25, 1.35, 2.10), (1.62, 2.20, 2.15), (2.15, 3.05, 2.75), (2.40, 3.48, .92), (2.72, 3.72, .20)], (.62, .58, .44, .275), pillar=1.0, thorns=.62, tn=(4, 6))
     leg(B, "leg_l2", [(-1.45, 1.35, 2.05), (-1.85, 2.18, 2.10), (-2.50, 3.02, 2.70), (-3.05, 3.45, .92), (-3.42, 3.68, .20)], (.62, .60, .45, .275), pillar=1.0, thorns=.62, tn=(4, 6))
@@ -54,7 +54,7 @@ def build():
             sf = B.by(nm + seg).surf; q0, n0, _, _ = on(sf, u, a); q1, n1, _, _ = on(sf, u, b); q2, n2, _, _ = on(sf, u, (a + b) / 2); R = .52 if seg == "_fem" else .42; ax = unit(q1 - q0)
             cd = lambda t, q0=q0, q1=q1, q2=q2, n2=n2: (q0 + (q1 - q0) * t[..., None] + n2 * (.10 * np.sin(np.pi * t))[..., None] - n2 * R * .70)
             B.add(nm + seg + "_guard", guard(cd, ax, n2, R * 1.02, R * wd * 1.0, 1.15, .075), "plate", nm + jn, [((0, .2, .42, .54, .6, .68, 1), 9), ((0, .3, .6, 1), 5), None], both=True, part=nm, dens=.8)
-    sickle(B, (2.15, 1.05, 2.05), (2.70, 1.72, 1.72), (3.75, 2.15, 2.62), [(-.22, 0, .14), (.32, .08, .28), (1.02, .06, -.06), (1.42, -.12, -.85), (1.30, -.42, -1.65), (.72, -.75, -2.25)], .42, .34, .24, .40, teeth=7, tooth=1.25, tv=(.26, .74), hook=.85)
+    sickle(B, (2.15, 1.05, 2.05), (2.70, 1.72, 1.72), (3.75, 2.15, 2.62), [(-.22, 0, .14), (.32, .08, .28), (1.02, .06, -.06), (1.46, -.10, -.85), (1.42, -.36, -1.65), (1.00, -.62, -2.35)], .42, .34, .24, .40, teeth=7, tooth=1.25, tv=(.26, .74), hook=.85)
     head(B, [(2.72, 0, 2.82), (3.55, 0, 2.72), (4.18, 0, 2.18), (4.48, 0, 1.50)], curve([0, .12, .3, .5, .7, .88, 1], A(.70, .90, .93, .87, .70, .48, .31)), curve([0, .12, .3, .5, .7, .88, 1], A(.54, .72, .70, .60, .48, .35, .24)),
          [(.130, .62, .105), (.185, .52, .085), (.197, .70, .074)], dict(len=1.30, r=.25, gap=.36), dict(len=2.2, r=.042, u=.075, v=.80, dirs=[(.65, .35, .65), (.80, .45, -.1), (.6, .25, -.75)]), crest=.16)
     fl = B.by("flesh").surf; rn = np.random.default_rng(3); h0 = hairs(B, fl, "abd_b", None, [(.5 + x, v, rn.uniform(.6, 1.2)) for x in (.24, -.24, .30, -.30, .36, -.36) for v in (.88, .91, .94, .97)], .60, .014, name="ha", lean=.6)

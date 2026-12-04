@@ -5,7 +5,7 @@ from scipy import ndimage as ndi
 
 class Bug:
     def __init__(s, name, S, fine=None):
-        s.fine = fine; s.band = 1.0; s.name, s.S, s.rig, s.c, s.toes, s.tear = name, S, Rig(), [], {}, {}
+        s.fine = fine; s.band = 1.64; s.name, s.S, s.rig, s.c, s.toes, s.tear = name, S, Rig(), [], {}, {}
     def by(s, n): return next(c for c in s.c if c.name == n)
     def add(s, name, surf, kind, w, lods, both=False, **k):
         if s.fine: lods = [None if l is None else (denser(l[0], s.fine[i][0]), max(4, round(((l[1] if np.isscalar(l[1]) else len(l[1])) - 1) * s.fine[i][1]) + 1)) for i, l in enumerate(lods)]
@@ -173,7 +173,7 @@ def sickle(B, s0, s1, s2, bl, rc, ru, rs, rd, teeth=8, tooth=2.0, tv=(.22, .80),
         p, _, dv, du = on(bld, .0, v); d = unit(np.cross(dv, A(0, 1, 0))); d = d if d[0] < 0 else -d; s = rd * tooth * (1 - 1.1 * abs(v - .42)) * (1 if i % 2 else .60); nm = f"{n}_tooth{i}"
         B.add(nm, thorn(p - d * rd * .23, unit(d * .8 + dv * .62), s, s * .26, bend=dv * .6, flat=.5, up=dv), "bone", n + "_c", [T0, T1 if i % 3 == 1 else None, None], share=t0, **k); t0 = t0 or nm
     spikes(B, upr, n + "_b", n, (.04, .93), 4, ru * .9, True, .30, .85, name=n + "_u", lean=.4, share=t0)
-    B.add(n + "_spur", thorn(s2 + A(-.4, 0, .8) * ru, (-.35, .1, .9), ru * 2.2, ru * .4, bend=(.5, 0, 0), up=(0, 1, 0)), "bone", n + "_c", [((0.02, .2, .5, .97), 5), T1, None], **k)
+    B.add(n + "_spur", thorn(on(bld, .5, .07)[0] - A(0, 0, .25) * ru, (-.35, .1, .9), ru * 2.2, ru * .4, bend=(.5, 0, 0), up=(0, 1, 0)), "bone", n + "_c", [((0.02, .2, .5, .97), 5), T1, None], **k)
     if hook:                                                      # a short thumb facing the blade
         p, _, dv, _ = on(bld, .0, .10); d = unit(np.cross(dv, A(0, 1, 0))); d = d if d[0] < 0 else -d
         B.add(n + "_thumb", loft([p, p + d * hook * .45 + dv * hook * .2, p + d * hook * .55 + dv * hook * .85], even(A(.30, .26, .16, .02) * hook), even(A(.34, .30, .18, .02) * hook), up=(0, 1, 0), caps=(.05, .02), power=1.6), "bone", n + "_c", [((0, .1, .3, .6, .98), 7), ((.02, .5, .98), 4), None], **k)
