@@ -22,7 +22,7 @@ public static class LiveRun
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
-        "  --drift   over the clip: metres east and south, zoom factor and degrees of turn";
+        "  --drift   over the clip (or the bench): metres east and south, zoom factor and degrees of turn";
 
     private sealed record Options(string Sim, string Out, double From, float X, float Z, float Width, float Yaw, float Pitch, float Seconds, int Fps, Vector4 Drift,
         int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1);
@@ -83,6 +83,10 @@ public static class LiveRun
             }
             c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
         }
+        void Move(float s)
+        {
+            c.Camera.Focus = At(o.X + o.Drift.X * s, o.Z + o.Drift.Y * s); c.Camera.ViewWidthMetres = o.Width * MathF.Pow(o.Drift.Z, s); c.Camera.YawDeg = o.Yaw + o.Drift.W * s;
+        }
         void Draw(double t, double previous, int index, float? blend)
         {
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
@@ -99,6 +103,7 @@ public static class LiveRun
             simMs.Clear(); digMs.Clear(); dressing.WorstMs = 0; var wall = new double[o.Frames]; var gpu = new double[o.Frames]; var passes = new Dictionary<string, double>(); var all = new Stopwatch(); var ground = Vector3.Zero; var groundWorst = Vector3.Zero;
             for (var f = 0; f < o.Frames; f++)
             {
+                if (o.Drift != new Vector4(0, 0, 1, 0)) Move(f / (float)o.Frames);
                 all.Restart(); Draw(o.From + (30 + f) / 60.0, o.From + (29 + f) / 60.0, 30 + f, null); wall[f] = all.Elapsed.TotalMilliseconds; ground += c.Renderer.Ground!.Spent / o.Frames; groundWorst = Vector3.Max(groundWorst, c.Renderer.Ground.Spent);
                 foreach (var (n, ms) in c.Renderer.LastTimings) { gpu[f] += ms; passes[n] = passes.GetValueOrDefault(n) + ms / o.Frames; }
             }
@@ -113,7 +118,7 @@ public static class LiveRun
             for (var i = 0; i < 16; i++) Draw(o.From, o.From, i, null);
             for (var f = 0; f < frames; f++)
             {
-                var s = f / (float)frames; c.Camera.Focus = At(o.X + o.Drift.X * s, o.Z + o.Drift.Y * s); c.Camera.ViewWidthMetres = o.Width * MathF.Pow(o.Drift.Z, s); c.Camera.YawDeg = o.Yaw + o.Drift.W * s;
+                Move(f / (float)frames);
                 Draw(o.From + f / (double)o.Fps, o.From + Math.Max(0, f - 1) / (double)o.Fps, 16 + f, null);
                 PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), o.W, o.H, c.Renderer.Output.ReadRgba8());
             }

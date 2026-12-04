@@ -50,7 +50,7 @@ void main()
     if (bare < 0.97)
     {
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
-        float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.80) * tone;
+        float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.70) * tone;
         // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
         vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
         s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;

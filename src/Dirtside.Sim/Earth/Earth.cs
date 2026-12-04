@@ -143,7 +143,7 @@ public sealed class Earth
             float slow = Slow(ix, iz, seed), fine = Fine(ix, iz), ray = Slow(ix, iz, seed + 7), s = far / (radius * (1 + 0.30f * slow + 0.07f * fine)), rise = 0;
             if (s < 1) { var s3 = s * s * s; rise = -deep * (1 - s3) + heap * s3 * s3 + fine * 0.06f * radius * (0.3f + s); }
             else if (s < 2.6f) { var e = MathF.Exp(-(s - 1) * 3.1f); rise = heap * e * (0.85f + 0.9f * slow + 0.5f * fine) + MathF.Max(0, fine - 0.25f) * 0.22f * radius * e; }
-            var earth = 1 - Ramp(1.35f + 0.55f * ray, 2.0f + 1.3f * ray + 0.5f * fine, s); if (s < 3 && fine > 0.30f + 0.06f * s) earth = Math.Max(earth, 0.9f);
+            var earth = 1 - Ramp(1.25f + 0.8f * ray, 2.0f + 2.0f * ray + 0.7f * fine, s); if (s < 3.1f && fine + 0.35f * ray > 0.17f + 0.07f * s) earth = Math.Max(earth, 0.95f);
             var burnt = (1 - Ramp(0.35f, 1.5f + 0.8f * slow, s)) * 0.8f; var flat = 1 - Ramp(1.6f, 3.2f, s);
             var chalk = deep > 0.7f ? Ramp(0.15f, 0.45f, slow + fine * 0.4f) * (1 - Ramp(0.8f, 2.1f, s)) * Math.Min(1, deep - 0.4f) : 0;
             if (rise != 0) shape = Raise(shape, rise);

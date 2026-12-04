@@ -84,5 +84,5 @@ void main()
     c *= grassTone(whole, wrapped, kind.b) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, vec3(0.028, 0.024, 0.020), burnt * 0.93);
     // Far tufts lose their own colour: single pale blades would sparkle.
     c = mix(c, vec3(0.215, 0.208, 0.105) * grassTone(whole, wrapped, kind.b), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
-    light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
+    c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.84); light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }
