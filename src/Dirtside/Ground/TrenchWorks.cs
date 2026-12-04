@@ -24,7 +24,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
     private sealed class Square { public VkBuffer Buffer; public VmaAllocation Allocation; public nint At; public int Capacity, Count; public Vector3 Min, Max; }
 
     private const float Step = 0.5f;
-    private const int RemakesAFrame = 6;
+    private const int RemakesAFrame = 2;
     private readonly Dictionary<(int, int), Square> _squares = []; private readonly Queue<(int, int)> _due = new(); private readonly HashSet<(int, int)> _isDue = []; private readonly List<Vertex> _v = [];
     private double _ox, _oz; private int _seen; private bool _first = true;
 

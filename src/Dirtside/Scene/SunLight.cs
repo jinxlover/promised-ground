@@ -30,7 +30,7 @@ public readonly record struct SunLight(Vector3 Direction, Vector3 Colour, Vector
         new Vector3(0.56f, 0.68f, 1.08f));
 
     /// <summary>Dirtside's day: a warm sun 24 degrees up, from the same side as ever, and cool clear sky.</summary>
-    public static SunLight Dirtside => new(FromElevation(24f, new Vector2(-0.55f, -0.83f)), new Vector3(13.6f, 10.8f, 7.2f), new Vector3(1.28f, 1.45f, 1.75f));
+    public static SunLight Dirtside => new(FromElevation(24f, new Vector2(-0.55f, -0.83f)), new Vector3(15.2f, 12.1f, 8.1f), new Vector3(1.40f, 1.58f, 1.90f));
 
     /// <summary>Unit vector toward a sun at this elevation, from the horizontal direction (x, z) toward it.</summary>
     public static Vector3 FromElevation(float elevationDeg, Vector2 towardSunXz)

@@ -220,7 +220,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             foreach (var n in Tiles.Nodes)
             {
                 if (n.Cut != (which == 1) || _cursor >= MaxPatches) continue;
-                var step = n.Size / GroundTiles.Quads; var want = texel <= 0 || step >= 2.5f * texel ? 0 : step * 2 >= 2.5f * texel ? 1 : 2; if (want != l || !GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
+                var step = n.Size / GroundTiles.Quads; var want = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2;   // untouched land is smooth: every fourth step is enough to throw its shadow if (want != l || !GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
                 _patch[_cursor++] = n.Patch;
             }
             if (_cursor == first) continue;

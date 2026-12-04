@@ -99,7 +99,7 @@ public sealed unsafe class GroundTiles : IDisposable
 
         if (_missing.Count > 0)
         {
-            LastMade = _missing.Count; Parallel.ForEach(_missing, m => Make(m.Level, m.X, m.Z, m.Tile));
+            LastMade = _missing.Count; MakeMissing();
             foreach (var (x, z, level, tile) in _missing) { _bounds[(level, x, z)] = (tile.Low, tile.High); PutBase(tile); }
         }
         foreach (var n in _nodes) Finish(n);
@@ -163,15 +163,18 @@ public sealed unsafe class GroundTiles : IDisposable
 
     // ------------------------------------------------------------------------------------------------ untouched land
 
-    private void Make(int level, int x, int z, BaseTile t)
+    /// <summary>Works out the missing squares row by row on all threads, so one new square while panning costs a fraction of a millisecond.</summary>
+    private void MakeMissing()
     {
-        var step = (double)SizeOf(level) / Quads; double x0 = (double)x * SizeOf(level), z0 = (double)z * SizeOf(level); var h = new float[BaseTexels * BaseTexels]; var k = new uint[h.Length]; float low = float.MaxValue, high = float.MinValue;
-        for (var j = 0; j < BaseTexels; j++) for (var i = 0; i < BaseTexels; i++)
+        foreach (var (_, _, _, t) in _missing) { t.Height = _spareHeights.Count > 0 ? _spareHeights.Pop() : new float[BaseTexels * BaseTexels]; t.Kind = _spareKinds.Count > 0 ? _spareKinds.Pop() : new uint[BaseTexels * BaseTexels]; }
+        Parallel.For(0, _missing.Count * (BaseTexels / 4), row =>
         {
-            var v = _earth.Land.Sample(x0 + (i - BaseBorder) * step, z0 + (j - BaseBorder) * step, out var kind); h[j * BaseTexels + i] = v; k[j * BaseTexels + i] = kind.Pack(); low = Math.Min(low, v); high = Math.Max(high, v);
-        }
-        t.Height = h; t.Kind = k; t.Low = low; t.High = high;
+            var (x, z, level, t) = _missing[row / (BaseTexels / 4)]; var first = row % (BaseTexels / 4) * 4; var step = (double)SizeOf(level) / Quads; double x0 = (double)x * SizeOf(level), z0 = (double)z * SizeOf(level);
+            for (var j = first; j < first + 4; j++) for (var i = 0; i < BaseTexels; i++) { t.Height[j * BaseTexels + i] = _earth.Land.Sample(x0 + (i - BaseBorder) * step, z0 + (j - BaseBorder) * step, out var kind); t.Kind[j * BaseTexels + i] = kind.Pack(); }
+        });
+        foreach (var (_, _, _, t) in _missing) { t.Low = float.MaxValue; t.High = float.MinValue; foreach (var h in t.Height) { t.Low = Math.Min(t.Low, h); t.High = Math.Max(t.High, h); } }
     }
+    private readonly Stack<float[]> _spareHeights = new(); private readonly Stack<uint[]> _spareKinds = new();
 
     private void DropBase()
     {
@@ -186,7 +189,7 @@ public sealed unsafe class GroundTiles : IDisposable
         fixed (float* h = t.Height) System.Buffer.MemoryCopy(h, _mapped + _cursor, bytes, bytes);
         _heightCopies.Add(Copy(_cursor, BaseTexels, t.Layer, 0, 0, BaseTexels, BaseTexels)); _cursor += bytes;
         fixed (uint* k = t.Kind) System.Buffer.MemoryCopy(k, _mapped + _cursor, bytes, bytes);
-        _kindCopies.Add(Copy(_cursor, BaseTexels, t.Layer, 0, 0, BaseTexels, BaseTexels)); _cursor += bytes; t.Height = null!; t.Kind = null!;
+        _kindCopies.Add(Copy(_cursor, BaseTexels, t.Layer, 0, 0, BaseTexels, BaseTexels)); _cursor += bytes; if (_spareHeights.Count < 64) { _spareHeights.Push(t.Height); _spareKinds.Push(t.Kind); } t.Height = null!; t.Kind = null!;
     }
 
     // ------------------------------------------------------------------------------------------------ what was done to it
