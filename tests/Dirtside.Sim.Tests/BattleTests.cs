@@ -16,9 +16,22 @@ public class BattleTests
     [Fact]
     public void StepsWithoutAllocating()
     {
-        using var s = Make(2, 4); for (var i = 0; i < 900; i++) s.Step(); var before = GC.GetTotalAllocatedBytes(true); for (var i = 0; i < 600; i++) s.Step(); var bytes = GC.GetTotalAllocatedBytes(true) - before;
-        // The test runner itself writes a line now and then; a battle that allocates does it every tick.
-        Assert.True(bytes < 600 * 64, $"{bytes} bytes in 600 ticks");
+        // A list may grow once in a battle, and the test runner writes a line now and then; a battle that allocates does it in every stretch.
+        using var s = Make(2, 4); for (var i = 0; i < 900; i++) s.Step(); var least = long.MaxValue;
+        for (var k = 0; k < 3; k++) { var before = GC.GetTotalAllocatedBytes(true); for (var i = 0; i < 300; i++) s.Step(); least = Math.Min(least, GC.GetTotalAllocatedBytes(true) - before); }
+        Assert.True(least < 300 * 16, $"{least} bytes in 300 ticks");
+    }
+
+    [Fact]
+    public void OnTheRealLandRulesAndPictureShareOneGroundWhateverTheThreads()
+    {
+        ulong Play(int threads)
+        {
+            var earth = new Earth(new Land(5)); using var s = new BattleSim(new BattleSetup(5, 900, 120, BattleField.Country(earth, 5, 120), threads) { Gathered = true }); Assert.Same(earth, s.Earth); var holes = 0;
+            for (var i = 0; i < 1000; i++) { s.Step(); if (s.Tick > 1) foreach (ref readonly var h in s.Happenings) if (h.Kind == HappeningKind.Ground) { holes++; Assert.Equal(earth.Height(h.X, h.Z), s.Ground(h.X, h.Z)); } }
+            Assert.True(holes > 5, $"only {holes} changes of the ground"); return s.Hash();
+        }
+        Assert.Equal(Play(1), Play(6));
     }
 
     [Fact]

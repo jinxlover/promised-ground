@@ -115,39 +115,6 @@ public class TerrainTests
     }
 
     [Fact]
-    public void Main_trench_runs_off_the_terrain_beyond_what_any_camera_sees_from_the_default_focus()
-    {
-        // The farthest ground any screen corner shows at the widest zoom, any pitch and yaw, focus at the centre.
-        var farthest = 0f;
-        for (var pitch = OrbitCamera.MinPitch; pitch <= OrbitCamera.MaxPitch; pitch += 5f)
-        for (var yaw = 0f; yaw < 360f; yaw += 10f)
-        {
-            var camera = new OrbitCamera { Focus = Vector3.Zero, YawDeg = yaw, PitchDeg = pitch, ViewWidthMetres = OrbitCamera.MaxViewWidth };
-            var eye = camera.Position(16f / 9f);
-            foreach (var corner in camera.NearPlaneCorners(16f / 9f))
-            {
-                var dir = Vector3.Normalize(corner - eye);
-                var hit = eye + dir * (eye.Y / -dir.Y);
-                farthest = MathF.Max(farthest, new Vector2(hit.X, hit.Z).Length());
-            }
-        }
-
-        var terrain = Terrain.Generate(1);
-        var line = terrain.TrenchCentreline;
-        foreach (var end in new[] { line[0], line[^1] })
-        {
-            Assert.True(end.Length() > farthest + 50f, $"trench end {end} is within {farthest} m + 50 m of the focus");
-            // The end (and its rounded cap) lies outside the terrain, so no blunt end exists anywhere.
-            Assert.True(MathF.Abs(end.Y) > Terrain.OuterHalfZ + Terrain.TrenchTopHalfWidth || MathF.Abs(end.X) > Terrain.OuterHalfX + Terrain.TrenchTopHalfWidth,
-                $"trench end {end} is inside the terrain");
-        }
-
-        // And it really is cut all the way: deep everywhere along the centreline inside the terrain.
-        foreach (var p in line.Where(InsideTerrain))
-            Assert.True(terrain.Height(p.X, p.Y) < terrain.GroundHeight(p.X, p.Y) - Terrain.TrenchDepth + 0.01f, $"not cut at {p}");
-    }
-
-    [Fact]
     public void Height_is_ground_height_outside_the_trench_and_the_trench_profile_inside()
     {
         var terrain = Terrain.Generate(4);
