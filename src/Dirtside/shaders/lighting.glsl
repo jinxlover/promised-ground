@@ -39,11 +39,11 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 screen;              // w, h, 1/w, 1/h
     vec4 jitter;              // xy jitter (px), z frame index, w point light count
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
-    vec4 volumeInfo;          // x 1 + highest volume slot in use, y floatBitsToUint = bit per slot in use
-    mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
     // Seen from the sun the world is cut into 32 x 32 squares of SUN_TILE metres, over and over; each lists the volumes that can
     // shade anything in it (a bit each), so a lit point only asks those (VolumePass.FinishPrepare).
     uvec4 sunTiles[256];
+    vec4 volumeInfo;          // x 1 + highest volume slot in use, y floatBitsToUint = bit per slot in use
+    mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

@@ -59,12 +59,12 @@ public struct FrameConstants
     public Vector4 Jitter;
     /// <summary>Per light: xyz position + w radius (m), then rgb colour * intensity + w unused.</summary>
     public PointLightArray PointLights;
+    /// <summary>Per square of the world as the sun sees it: a bit per volume that may shade it (lighting.glsl sunTiles).</summary>
+    public SunTileArray SunTiles;
     /// <summary>x 1 + the highest volume slot in use, y (its bits as a uint) one bit per slot in use, zw unused.</summary>
     public Vector4 VolumeInfo;
     /// <summary>Per volume slot: world to unit box coordinates (see VolumeInstance.WorldToUnit).</summary>
     public VolumeMatrixArray VolumeToUnit;
-    /// <summary>Per square of the world as the sun sees it: a bit per volume that may shade it (lighting.glsl sunTiles).</summary>
-    public SunTileArray SunTiles;
 }
 
 /// <summary>

@@ -21,7 +21,11 @@ public sealed class FxRange(ulong kind, Func<double, double, float> ground) : IS
     public ReadOnlySpan<Happening> Happenings => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_h);
     public float Ground(double x, double z) => ground(x, z);
 
-    private void Blast(double x, double z, float kg, float lift = 0) => _h.Add(new Happening(HappeningKind.Blast, _d.Unit(), -1, -1, 0, x, z, lift, new Vector3(0.3f, -0.9f, 0.1f), kg));
+    private void Blast(double x, double z, float kg, float lift = 0)
+    {
+        _h.Add(new Happening(HappeningKind.Blast, _d.Unit(), -1, -1, 0, x, z, lift, new Vector3(0.3f, -0.9f, 0.1f), kg));
+        _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, MathF.Cbrt(kg) * 0.91f));
+    }
 
     public void Step()
     {
