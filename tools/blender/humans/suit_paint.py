@@ -83,8 +83,8 @@ def material(key, look, riv, model):
             v = node("ShaderNodeVectorMath", operation="DISTANCE"); L.new(tc, v.inputs[0]); v.inputs[1].default_value = p; d = v.outputs["Value"] if d is None else M("MINIMUM", d, v.outputs["Value"])
         dome = M("SQRT", M("MAXIMUM", M("SUBTRACT", 1.0, M("POWER", M("DIVIDE", d, .0072), 2.0)), 0.0)); ring = M("MULTIPLY", ramp(d, .0125, .0078), ramp(d, .0066, .0078)); height = M("ADD", height, M("MULTIPLY", dome, .0046))
     if kind == "shell":  # pressed plate: growth rings, scratches, dents
-        wave = M("SINE", M("ADD", M("MULTIPLY", P3[2], 210.0), M("MULTIPLY", noise(3.2, 3), 46.0))); scr = M("MAXIMUM", ramp(noise(8, 3, .7, (34, 5, 3)), .70, .76), ramp(noise(8, 3, .7, (4, 30, 22)), .72, .77))
-        tone = M("ADD", M("ADD", .5, M("MULTIPLY", wave, .045)), M("MULTIPLY", M("SUBTRACT", mid, .5), .34)); tone = M("ADD", tone, M("MULTIPLY", M("SUBTRACT", big, .5), .30)); tone = M("ADD", M("SUBTRACT", tone, M("MULTIPLY", scr, .10)), M("MULTIPLY", edge, .10)); wear = M("ADD", M("ADD", mid, M("MULTIPLY", edge, .46)), M("MULTIPLY", scr, .22))
+        wave = M("SINE", M("ADD", M("MULTIPLY", P3[2], 34.0), M("MULTIPLY", noise(3.2, 3), 70.0))); scr = M("MAXIMUM", ramp(noise(8, 3, .7, (34, 5, 3)), .70, .76), ramp(noise(8, 3, .7, (4, 30, 22)), .72, .77))
+        tone = M("ADD", M("ADD", .5, M("MULTIPLY", wave, .022)), M("MULTIPLY", M("SUBTRACT", mid, .5), .34)); tone = M("ADD", tone, M("MULTIPLY", M("SUBTRACT", big, .5), .30)); tone = M("ADD", M("SUBTRACT", tone, M("MULTIPLY", scr, .10)), M("MULTIPLY", edge, .10)); wear = M("ADD", M("ADD", mid, M("MULTIPLY", edge, .46)), M("MULTIPLY", scr, .22))
         if dome:
             tone = M("SUBTRACT", tone, M("MULTIPLY", ring, .16)); wear = M("ADD", wear, M("MULTIPLY", ramp(dome, .3, .9), .16))
         col = grey(tone); order = M("SUBTRACT", 1.0, M("MULTIPLY", ramp(wear, .46, 1.0), .96)); height = M("SUBTRACT", M("ADD", height, M("MULTIPLY", noise(13, 2), .0030)), M("MULTIPLY", scr, .0006)); rough = M("ADD", .46, M("MULTIPLY", mid, .24))
