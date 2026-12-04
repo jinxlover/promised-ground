@@ -117,7 +117,7 @@ public sealed partial class BattleSim : ICheatable
             }
             return "There";
         }
-        var h = _houses[group - first]; if (h.Able == 0) return "Nobody of them is left"; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Able) { if (b.Carries >= 0) Put(i); Stand(ref b, x + b.Ahead, z + b.Aside, -1); } }
+        var h = _houses[group - first]; Muster(h); if (h.Able == 0) return "Nobody of them is left"; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Able) { if (b.Carries >= 0) Put(i); Stand(ref b, x + b.Ahead, z + b.Aside, -1); } }
         h.X = x; h.Z = z; h.FieldAt = -10000; if (h.Plan != Plan.Attack) { h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); } return "There";
     }
 
@@ -189,7 +189,7 @@ public sealed partial class BattleSim : ICheatable
 
     private void GiveHouse(Household h, in Told o)
     {
-        if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind == OrderKind.Hold) { x = h.X; z = h.Z; }
+        Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind == OrderKind.Hold) { x = h.X; z = h.Z; }
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Hold: h.Player = true; h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); Set(h, Plan.Mass, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Mass, Why.Ordered, x, z, -1); break;
