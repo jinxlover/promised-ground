@@ -31,7 +31,7 @@ picked by the reach of the longest pose, so far too fine; the ground's height wa
 
 ## For the other tracks
 - `CrowdPart.Current.TryPart(bodyId, part, ...)`: where a part is as last drawn, to start a flying piece. `TrySocket(bodyId, "muzzle", ...)` for flashes.
-- **Gore:** a death with `Size` above 0.8 also takes about three quarters of the body's parts, without events (`CrowdPart.Shreds`). Throw pieces for them, or take the line out.
+- **Gore:** a death with `Size` above 0.8 takes the body away when the gore part is running (it throws the whole animal). Without gore, or with it left out by `--parts`, a shredded trunk stays. With the gore slider fully off the body would simply vanish: for the integrator. Not tried together yet.
 - **Bugs:** the shell's mean brightness in `Diffuse.png` becomes the look's colour; texels from 1.35 times the mean turn to `wear`. Paint pale rims about twice the mean.
 - `body.json` may give an act `"others": [clips]`, and a point with a socket's name, as the humans track does. A look without `shell` leaves the textures alone. A one-off clip repeats unless it says `hold`.
 - `glow` shows through soft, sunken surface (shell mask 0, cavity dark), full while working or striking. No kind has used it yet.
@@ -44,4 +44,4 @@ picked by the reach of the longest pose, so far too fine; the ground's height wa
 
 ## Edits outside my files
 `Live/LiveRun.cs`: one line, the `"yard"` battle. New: `tests/Dirtside.Tests/CrowdTests.cs` (5 tests, pass).
-Pictures in `E:\Dirtside-data\out\crowd`: `r6`, `r5`, `r4_0011` real Hurrier among stand-ins; `e1`, `d2` all stand-ins; `y4` riders; `r3` shells.
+Pictures in `E:\Dirtside-data\out\crowd`: `r6`, `r5`, `r4_0011` real Hurrier among stand-ins; `e1`, `d2` all stand-ins; `y4` riders; `r3` shells; `r7` real Hurrier and Shoveller on parade.

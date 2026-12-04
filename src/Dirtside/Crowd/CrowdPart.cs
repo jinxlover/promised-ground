@@ -36,6 +36,8 @@ public sealed unsafe class CrowdPart : ILivePart
     private readonly LiveContext _c; private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly KindInfo[] _infos; private readonly int[] _kindOf; private readonly int _heap;
     private Slot[] _slots = new Slot[4096]; private int _used; private int[] _free = new int[4096]; private int _freeCount; private int[] _slotOfBody = new int[4096]; private ulong[] _seats = new ulong[4096];
     private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private readonly (double X, double Z, float R)[] _stirred = new (double, double, float)[256]; private int _stirredCount;
+    /// <summary>The gore part is running: it throws the whole of a torn body about, so the crowd takes that body away at once. Without it a shredded trunk stays.</summary>
+    private bool _gore;
     private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
@@ -83,6 +85,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     public void OnTick(LiveContext c)
     {
+        if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         for (var i = 0; i < _bodyCount; i++)
         {
@@ -233,7 +236,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     private void PlaceOne(int i, bool riders)
     {
-        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue) { _pass.Skip(i); return; }
+        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Torn && _gore && s.Act == Act.Dead) { _pass.Skip(i); return; }
         if (s.Carrier >= 0 && !riders) return; // after those they ride
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
