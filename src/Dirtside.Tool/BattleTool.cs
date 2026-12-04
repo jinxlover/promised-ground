@@ -6,6 +6,24 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Tool;
 
+/// <summary>What a watcher would call stupid or broken: people who walk or run for 20 s without getting anywhere, and bodies that jump.</summary>
+internal sealed class Watch(BattleSim sim)
+{
+    private sealed class One { public double X0, Z0, X1, Z1; public int Going, N; public double X, Z; public long At; public bool Lost, Seen; } private readonly Dictionary<int, One> _of = [];
+    public int Nowhere, NowhereBugs, Jumps; public double Longest; public readonly List<string> First = [];
+    public void Tick()
+    {
+        foreach (ref readonly var b in sim.Bodies)
+        {
+            if (!_of.TryGetValue(b.Id, out var o)) _of[b.Id] = o = new One { X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9 }; if (b.Act == Act.Dead) { o.Seen = false; continue; }
+            if (o.Seen && o.At == sim.Tick - 1) { var d = Math.Sqrt((b.X - o.X) * (b.X - o.X) + (b.Z - o.Z) * (b.Z - o.Z)); if (d > 1.5) { Jumps++; if (d > Longest) { Longest = d; if (First.Count < 12) First.Add($"jump {d:F1} m at {sim.Tick / 20.0:F1} s: {sim.Describe(b.Id)}"); } } } o.X = b.X; o.Z = b.Z; o.At = sim.Tick; o.Seen = true;
+            if (sim.Tick % 20 != 0) continue; o.N++; if (b.Act is Act.Walk or Act.Run or Act.Carry or Act.Crawl or Act.Emerge) o.Going++; o.X0 = Math.Min(o.X0, b.X); o.X1 = Math.Max(o.X1, b.X); o.Z0 = Math.Min(o.Z0, b.Z); o.Z1 = Math.Max(o.Z1, b.Z); if (o.N < 20) continue;
+            var lost = o.Going >= 18 && o.X1 - o.X0 + o.Z1 - o.Z0 < 14; if (lost && !o.Lost) { if (b.Side == Side.Bugs) NowhereBugs++; else { Nowhere++; if (First.Count < 12) First.Add($"nowhere at {sim.Tick / 20.0:F0} s: {sim.Describe(b.Id)}"); } } o.Lost = lost; o.N = o.Going = 0; o.X0 = o.Z0 = 1e9; o.X1 = o.Z1 = -1e9;
+        }
+    }
+    public override string ToString() => $"getting nowhere for 20 s: {Nowhere} men, {NowhereBugs} bugs; jumps over 1.5 m: {Jumps}, longest {Longest:F1} m";
+}
+
 /// <summary>Battles without a picture: maps, loss curves, timing, the same-battle check.</summary>
 internal static class BattleTool
 {
@@ -40,8 +58,8 @@ internal static class BattleTool
             var seeds = int.Parse(n); var marks = (int)(seconds / 60) + 1; var lines = new string[seeds]; Console.WriteLine("seed | men standing/down, bugs, at each minute | lost men, bugs; carried home; result");
             Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 5 }, k =>
             {
-                using var s = Make((ulong)k + 1, 2); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); }
-                var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome} (ours {t.PeopleCarried}); went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
+                using var s = Make((ulong)k + 1, 2); var eye = new Watch(s); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); eye.Tick(); }
+                var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome} (ours {t.PeopleCarried}); went down {t.WentDown}: bandaged {t.Bandaged}, finished off {t.DownKilled}, bled {t.Bled}; rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}; {eye}"); lines[k] = b.ToString();
             });
             foreach (var l in lines) Console.WriteLine(l); return 0;
         }
@@ -76,14 +94,15 @@ internal static class BattleTool
             var sorted = ms.Order().ToArray(); Console.WriteLine($"{sim.Tally.Men + sim.Tally.Down} men, {sim.Tally.Bugs} bugs left: {ms.Average():F2} ms a tick, half under {sorted[sorted.Length / 2]:F2}, 99 in 100 under {sorted[sorted.Length * 99 / 100]:F2}, worst {sorted[^1]:F2}; {bytes} bytes allocated in {ticksAll} ticks"); Console.WriteLine(sim.Timings()); return 0;
         }
         var folder = o.GetValueOrDefault("--battle-map"); if (folder is not null) Directory.CreateDirectory(folder); var focus = o.TryGetValue("--focus", out var fv) ? fv.Split(',').Select(float.Parse).ToArray() : [-70f, 0f, 400f];
-        using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null; var choices = new Decision[4096]; var map = new BattleMap(sim, focus[0], focus[1], focus[2]); var watch = Stopwatch.StartNew(); var fell = new int[8, 9]; var kindOf = new Dictionary<int, int>();
+        using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null; var choices = new Decision[4096]; var map = new BattleMap(sim, focus[0], focus[1], focus[2]); var watch = Stopwatch.StartNew(); var eye = new Watch(sim); var fell = new int[8, 9]; var kindOf = new Dictionary<int, int>();
         for (var i = 1; i <= ticksAll; i++)
         {
-            var held = sim.Tally.StuckBugs; sim.Step(); if (o.ContainsKey("--held") && sim.Tally.StuckBugs > held && sim.Tally.StuckBugs % 40 == 0) Console.WriteLine(sim.Describe(sim.Tally.LastStuck)); map.Tick(); if (i == 1) foreach (ref readonly var b in sim.Bodies) kindOf[b.Id] = b.Kind; foreach (var h in sim.Happenings) if (h.Kind == HappeningKind.Death) fell[kindOf[h.Body], Math.Clamp((int)((10 - h.X) / 20), 0, 8)]++; if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
+            var held = sim.Tally.StuckBugs; sim.Step(); eye.Tick(); if (o.ContainsKey("--held") && sim.Tally.StuckBugs > held && sim.Tally.StuckBugs % 40 == 0) Console.WriteLine(sim.Describe(sim.Tally.LastStuck)); map.Tick(); if (i == 1) foreach (ref readonly var b in sim.Bodies) kindOf[b.Id] = b.Kind; foreach (var h in sim.Happenings) if (h.Kind == HappeningKind.Death) fell[kindOf[h.Body], Math.Clamp((int)((10 - h.X) / 20), 0, 8)]++; if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
             if (i % (int)(every * 20) != 0) continue; var t = sim.Tally; Console.WriteLine($"{i / 20,4} s: men {t.Men}+{t.Down} down, dead {t.MenLost}; bugs {t.Bugs}, dead {t.BugsLost}, home {t.CarriedHome}; rounds {t.Shots}, hit {t.RoundsHit}, bounced {t.Bounced}; shells left {t.ShellsLeft}; by round/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}; {map.Plans()}");
             if (folder is not null) map.Save(Path.Combine(folder, $"s{seed}_{i / 20:D4}.png"));
         }
         if (o.TryGetValue("--who", out var who)) foreach (var w in who.Split(',')) Console.WriteLine(sim.Describe(int.Parse(w)));
+        Console.WriteLine(eye); foreach (var l in eye.First) Console.WriteLine("  " + l);
         for (var k = 0; k < 8; k++) Console.WriteLine($"{sim.Kinds[k].Name,-15} fell at the line, then every 20 m out: {string.Join(" ", Enumerable.Range(0, 9).Select(q => $"{fell[k, q],5}"))}");
         Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; held up over 5 s: {sim.Tally.StuckMen} men, {sim.Tally.StuckBugs} bugs ({string.Join(" ", sim.Tally.StuckBy)}); choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;
     }

@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
 /// as a net of points; and for up to 64 lookouts which 4 m squares each can see.
 /// </summary>
-internal sealed class Footing
+internal sealed partial class Footing
 {
     public const int Nowhere = 0xFFFF; public const float NodeStep = 1.5f; private const int Fine = 2;
     public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f;
@@ -30,6 +30,7 @@ internal sealed class Footing
                 if (MathF.Abs(u) <= b.HalfWide + 0.35f && MathF.Abs(v) <= b.HalfThick + 0.35f) { Solid[z * N + x] = true; _top[z * N + x] = MathF.Max(_top[z * N + x], _base[z * N + x] + b.Height); }
             }
         }
+        FindCorners();
         // The trench net.
         var p = new List<Vector2>(); var line = new List<byte>(); var link = new List<int[]>(); var t = 0;
         foreach (var path in f.Trenches)

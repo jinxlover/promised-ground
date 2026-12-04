@@ -153,7 +153,12 @@ public sealed partial class BattleSim
 
     private void Fetch(int i, ref Body b, Squad q, FxList fx)
     {
-        b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace; if (b.Load == 0) { if (GoTo(i, ref b, _dumpX, _dumpZ, -1, run, 2.5f)) { Do(ref b, Act.Lift); fx.Add(FxKind.Box, i); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return; }
+        b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace; if (b.Load == 0)
+        {
+            // Under cover as far as the trench goes his way, then over to the store.
+            if (b.InTrench && b.Node != _dumpNode && _g.PathLength(b.Node, _dumpNode) < 1e5f) { GoTo(i, ref b, _g.Node[_dumpNode].X, _g.Node[_dumpNode].Y, _dumpNode, run, 0.8f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return; }
+            if (GoTo(i, ref b, _dumpX, _dumpZ, -1, run, 2.5f)) { Do(ref b, Act.Lift); fx.Add(FxKind.Box, i); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return;
+        }
         if (GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], q.PostNode[b.Slot], run * 0.75f, 1.6f)) { fx.Add(FxKind.Deal, i); fx.Decide(i, false, Choice.HandOut, Why.LowAmmunition, b.X, b.Z); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Carry);
     }
 

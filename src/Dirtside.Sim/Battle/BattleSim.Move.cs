@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         b.Node = bestNode; best = MathF.Sqrt(best); const float room = 0.5f; if (best > room) { var q = bestAt + (p - bestAt) * (room / best); x = q.X; z = q.Y; }
     }
 
-    /// <summary>One step of a person's way to a place: along the trench where it helps, over the open where it doesn't. True when there.</summary>
+    /// <summary>One step of a person's way to a place: along the trench where it helps, over the open where it doesn't, round what stands. True when there.</summary>
     private bool GoTo(int i, ref Body b, float x, float z, int node, float speed, float near, bool openOk = true)
     {
         float tx = x, tz = z, dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < near && (node < 0 || b.InTrench)) { Move(i, ref b, 0, 0, false); return true; }
@@ -62,15 +62,21 @@ public sealed partial class BattleSim
             var goal = node >= 0 ? node : _g.NodeAt[_g.At(x, z)] is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
             else if (goal >= 0)
             {
-                var way = _g.PathLength(b.Node, goal); if (way > 1e5f || openOk && way > 14 + d * 2.2f) Leave(ref b);
+                // Over the top only when that is much shorter, counting the way round whatever stands between.
+                var way = _g.PathLength(b.Node, goal); if (way > 1e5f || openOk && way > 14 + d * 2.2f && way > 14 + Over(ref b, x, z) * 2.2f) Leave(ref b);
                 else if (way > 2) (tx, tz) = AlongTrench(ref b, goal);
             }
         }
-        else
-        {
-            if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Footing.Nowhere && _g.PathLength(here, node) < 14 + d * 1.6f && Enter(ref b, here)) { } }
-        }
-        dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
+        else if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
+        if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; }
+        dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
+    }
+
+    /// <summary>How far it is over the open, round what stands. Worked out again twice a second, when the goal moves, and on reaching a corner.</summary>
+    private float Over(ref Body b, float x, float z)
+    {
+        float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 0.5f) return b.WayLong;
+        b.WayLong = _g.Way(b.X, b.Z, x, z, out b.WayX, out b.WayZ); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong;
     }
 
     /// <summary>The next point of the way through the net. Reaching one counts as being at it, or joins of several lines would send him to and fro.</summary>

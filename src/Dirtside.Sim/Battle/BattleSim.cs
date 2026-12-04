@@ -26,7 +26,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
     private readonly BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
     private readonly Body[] _b; private readonly Snap[] _s; private readonly Task[] _task; private readonly BodyView[] _out; private int _outN; private readonly PlaceView[] _places; private readonly List<Happening> _h = new(8192);
     private readonly Squad[] _squads; private readonly Household[] _houses; private readonly Tube[] _tubes; private readonly FxList[] _bodyFx, _groupFx; private readonly Finder[] _finders; private readonly Action<int, int> _prepare, _groups, _bodies, _look;
-    private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[64]; private ulong _firedNow, _firedLast; private int _tick; private readonly float _dumpX, _dumpZ; private int _dump;
+    private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[64]; private ulong _firedNow, _firedLast; private int _tick; private readonly float _dumpX, _dumpZ; private int _dump; private readonly int _dumpNode;
     private readonly Decision[] _log = new Decision[1 << 16]; private long _logN; private long _logTick; private Dice _dice; private bool _first = true; private readonly KindInfo[] _kinds;
 
     /// <summary>Counts of what happened so far, for curves and checks.</summary>
@@ -38,7 +38,7 @@ public sealed partial class BattleSim : ISim, IEarthed, IDisposable
         _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = Muster(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
-        (_dumpX, _dumpZ) = DumpSpot(); _dump = _d.Squads.DumpLoads; _places = MakePlaces();
+        (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = MakePlaces();
         _hashStart = new int[HashSide * HashSide + 1]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n];
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
