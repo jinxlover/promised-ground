@@ -18,12 +18,12 @@ internal static class BattleTool
             Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
             Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
             Dirtside.Tool battle --smooth [--seconds S]                                                                    how calmly bodies move
-            All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--gathered] [--data <folder>]   --every also sets how often a line is printed
+            All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat|--country] [--gathered] [--data <folder>]   --every also sets how often a line is printed
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--smooth" or "--held" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--smooth" or "--held" or "--flat" or "--country") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
         if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seconds = Num("--seconds", 300); var every = Num("--every", 30); var ticksAll = (int)(seconds * ISimView.TicksPerSecond);
-        BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Gathered = o.ContainsKey("--gathered"), Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
+        BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : o.ContainsKey("--country") ? BattleField.Country(new Earth(new Land(seed)), seed, (int)Num("--men", 300)) : BattleField.Barrows(seed), threads) { Gathered = o.ContainsKey("--gathered"), Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
         // Something like the look-test ground: nearly level, one winding trench, no second line.
         static BattleField Flat() => new() { Surface = (x, z) => 0.3f * MathF.Sin(x / 19) * MathF.Cos(z / 23), Trenches = [Enumerable.Range(0, 60).Select(i => new System.Numerics.Vector2(8 + 10 * MathF.Sin(i / 4f) + i * 0.6f, -295 + i * 10)).ToArray()], SectorHalf = 90 };
         var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 0);

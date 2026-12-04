@@ -21,11 +21,12 @@ public static class LiveRun
         "usage: Dirtside --live battle|standin|factory|range|yard --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
+        "                [--also \"name=X,Z,WIDTH,YAW,PITCH;...\"]   more stills of the same moment, beside the first\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
         "  --drift   over the clip (or the bench): metres east and south, zoom factor and degrees of turn";
 
     private sealed record Options(string Sim, string Out, double From, float X, float Z, float Width, float Yaw, float Pitch, float Seconds, int Fps, Vector4 Drift,
-        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1);
+        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1, string[]? Also = null);
 
     public static int Run(string[] args)
     {
@@ -131,9 +132,20 @@ public static class LiveRun
         }
         else
         {
-            c.Renderer.ResetHistory(); const int n = FrameRenderer.TaaJitterPhases;
-            for (var i = 0; i < n; i++) Draw(o.From, o.From, i, MathF.Max(1f / (i + 1), 1f / n));
-            PngWriter.Save(o.Out, o.W, o.H, c.Renderer.Output.ReadRgba8()); Say($"Wrote {Path.GetFullPath(o.Out)}");
+            const int n = FrameRenderer.TaaJitterPhases;
+            void Still(string file)
+            {
+                // A few frames thrown away first: the ground, the stains and the light grids round a new place are filled over several frames.
+                for (var i = 0; i < 6; i++) Draw(o.From, o.From, i, null);
+                c.Renderer.ResetHistory(); for (var i = 0; i < n; i++) Draw(o.From, o.From, i, MathF.Max(1f / (i + 1), 1f / n));
+                PngWriter.Save(file, o.W, o.H, c.Renderer.Output.ReadRgba8()); Say($"Wrote {Path.GetFullPath(file)}");
+            }
+            Still(o.Out);
+            foreach (var also in o.Also ?? [])
+            {
+                var cut = also.Split('='); var p = cut.Length == 2 ? cut[1].Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray() : []; if (p.Length is < 3 or > 5) throw new ArgumentException($"--also: '{also}' isn't name=X,Z,WIDTH,YAW,PITCH.");
+                o = o with { X = p[0], Z = p[1], Width = p[2], Yaw = p.Length > 3 ? p[3] : 0, Pitch = p.Length > 4 ? p[4] : 40 }; c.Camera.PitchDeg = o.Pitch; Move(0); Still(Path.Combine(Path.GetDirectoryName(stem)!, cut[0] + ".png"));
+            }
         }
         foreach (var p in parts) if (p.Summary is { } s) Console.WriteLine($"{p.Name}: {s}");
         static void Say(FormattableString s) => Console.WriteLine(FormattableString.Invariant(s));
@@ -187,11 +199,13 @@ public static class LiveRun
                 case "--quality": o = o with { Quality = v }; break;
                 case "--width": o = o with { W = (int)Numbers(1, 1)[0] }; break;
                 case "--height": o = o with { H = (int)Numbers(1, 1)[0] }; break;
+                case "--also": o = o with { Also = v.Split(';', StringSplitOptions.RemoveEmptyEntries) }; break;
                 case "--torn": o = o with { Torn = (int)Numbers(1, 1)[0] }; break;
                 case "--frames": o = o with { Frames = (int)Numbers(1, 1)[0] }; break;
                 default: throw new ArgumentException($"Unknown option {flag}.\n{Usage}");
             }
         }
+        if (o.Sim == "battle" && !args.Contains("--men")) o = o with { Men = 300 };
         return o.Out == "" && !o.Bench ? throw new ArgumentException($"--live needs --out or --bench.\n{Usage}") : o.Out == "" ? o with { Out = Path.Combine(Path.GetTempPath(), "x.png") } : o;
     }
 }

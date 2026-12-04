@@ -44,9 +44,9 @@ public sealed class BattleField
     /// </summary>
     public static BattleField Country(Earth earth, ulong seed, int men, float half = 300)
     {
-        var d = new Dice(seed ^ 0xC0127); var sector = Math.Clamp(men * 0.4f, 40, 120); var lines = new List<IReadOnlyList<Vector2>>(); var end = Math.Min(half - 8, sector + 60);
-        lines.Add(Zigzag(new Vector2(3, -end), new Vector2(0, end), 8.5f, 1.9f, ref d)); lines.Add(Zigzag(new Vector2(62, -sector - 20), new Vector2(64, sector + 20), 9, 1.9f, ref d));
-        foreach (var z in (ReadOnlySpan<float>)[-sector * 0.95f, -50, 50, sector * 0.95f]) if (Math.Abs(z) <= 50 || Math.Abs(z) > 68) lines.Add(Zigzag(new Vector2(2, z), new Vector2(62, z + d.Range(-4, 4)), 7.5f, 1.6f, ref d));
+        var d = new Dice(seed ^ 0xC0127); var sector = Math.Clamp(men * 0.25f, 40, 120); var lines = new List<IReadOnlyList<Vector2>>(); var end = Math.Min(half - 8, sector + 60);
+        lines.Add(Zigzag(new Vector2(3, -end), new Vector2(0, end), 8.5f, 1.9f, ref d)); lines.Add(Zigzag(new Vector2(62, -sector - 12), new Vector2(64, sector + 12), 9, 1.9f, ref d));
+        foreach (var z in (ReadOnlySpan<float>)[-sector - 6, -50, 50, sector + 6]) if (Math.Abs(z) <= 50 || Math.Abs(z) > 68) lines.Add(Zigzag(new Vector2(2, z), new Vector2(62, z + d.Range(-4, 4)), 7.5f, 1.6f, ref d));
         foreach (var l in lines) for (var i = 0; i + 1 < l.Count; i++) earth.Dig(l[i].X, l[i].Y, l[i + 1].X, l[i + 1].Y);
         var old = new List<Vector3>(); while (old.Count < 90) { float x = d.Range(-190, -5), z = d.Range(-sector - 60, sector + 60), r = d.Range(1.2f, 3.2f); if (x + 2 * r < -5) old.Add(new Vector3(x, z, r)); }
         var (blocks, items) = Bastion();
