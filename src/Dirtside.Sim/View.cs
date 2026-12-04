@@ -82,7 +82,23 @@ public enum HappeningKind : byte
     Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
 }
 
-public enum GroundShape : byte { Crater, Trench, Fill, Mound, Scorch, Rut }
+/// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an
+/// <see cref="Earth"/> calls that itself and shows it through <see cref="IEarthed"/>, so rules and picture stand on the same ground.</summary>
+public enum GroundShape : byte
+{
+    /// <summary>Size = radius of the bowl.</summary>
+    Crater,
+    /// <summary>A straight piece from (X, Z) to (X + From.X, Z + From.Z). Pieces that touch become one trench.</summary>
+    Trench,
+    /// <summary>Size = radius levelled.</summary>
+    Fill,
+    /// <summary>Size = radius, From.Y = height (0: half the radius).</summary>
+    Mound,
+    /// <summary>Size = radius burnt.</summary>
+    Scorch,
+    /// <summary>One wheel or track from (X, Z) to (X + From.X, Z + From.Z). Size = half its width.</summary>
+    Rut,
+}
 
 /// <summary>Something that happened in one tick: what effects and sound are made from.</summary>
 public readonly record struct Happening(HappeningKind Kind, float At, int Body, int Other, ushort What, double X, double Z, float Lift,
