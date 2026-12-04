@@ -26,6 +26,8 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
 {
     /// <summary>Where a socket is in its joint's own frame, when that isn't the joint itself.</summary>
     public Dictionary<string, Vector3> Points { get; init; } = [];
+    /// <summary>The army may repaint it: its colours come from a scheme through its masks. Null: the textures stay as they are.</summary>
+    public CrowdCoat? Coat { get; init; }
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -109,7 +111,13 @@ public sealed class CrowdKind
             var glow = root.TryGetProperty("glow"u8, out var g) ? Colour(g) : Vector3.Zero;
             // A point with a socket's name ("muzzle": [x, y, z]) says where on its joint the socket is.
             var points = sockets.Keys.Where(k => root.TryGetProperty(k, out var e) && e.ValueKind == JsonValueKind.Array).ToDictionary(k => k, k => Colour(root.GetProperty(k)));
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points };
+            CrowdCoat? coat = null;
+            if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() == "soldier")
+            {
+                var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
+                coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default);
+            }
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -120,18 +128,8 @@ public sealed class CrowdKind
         static float Number(JsonElement e, string name, float other) => e.TryGetProperty(name, out var v) ? v.GetSingle() : other;
     }
 
-    /// <summary>STAND-IN until the humans track's soldiers arrive: WinterLine's rifleman with his clips.</summary>
-    private static CrowdSource Soldier(string assets)
-    {
-        var model = GlbLoader.Load(Path.Combine(assets, "models", "soldier_skinned.glb")); string[] names = ["idle_ready", "crouch_walk", "run", "prone_crawl", "kneel_aim", "kneel_fire", "throw_grenade", "prone_aim", "to_prone"];
-        var clips = names.Select(n => AnimClip.Load(Path.Combine(assets, "anim", n + ".wlanim"))).ToArray(); int Of(string n) => Array.IndexOf(names, n); CrowdAct Moving(string n) => new(Of(n), clips[Of(n)].GroundSpeed);
-        var acts = new Dictionary<string, CrowdAct>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Idle"] = new(Of("idle_ready")), ["Walk"] = Moving("crouch_walk"), ["Run"] = Moving("run"), ["Crawl"] = Moving("prone_crawl"), ["TakeCover"] = new(Of("kneel_aim")), ["Aim"] = new(Of("kneel_aim")), ["Fire"] = new(Of("kneel_fire")),
-            ["Throw"] = new(Of("throw_grenade")), ["Wounded"] = new(Of("prone_aim")), ["Dead"] = new(Of("to_prone"), 0, true),
-        };
-        return new CrowdSource(model, clips, acts, [], [], [], Vector3.Zero, false);
-    }
+    /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
+    private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
 
     /// <summary>STAND-IN for a vehicle without files: a riveted box of the right size.</summary>
     private static CrowdSource Crate(float height, float radius) => Still("crate", "metal", Boxes([(new Vector3(0, height * 0.45f, 0), new Vector3(radius * 0.9f, height * 0.35f, radius * 0.45f)), (new Vector3(-radius * 0.2f, height * 0.85f, 0), new Vector3(radius * 0.4f, height * 0.15f, radius * 0.35f))]));

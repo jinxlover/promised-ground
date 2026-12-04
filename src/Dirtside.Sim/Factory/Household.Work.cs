@@ -65,9 +65,14 @@ public sealed partial class Household
     }
     private bool Ready(Chamber c) => c.Kind.Name switch
     {
-        "hearth" => Melt(c) >= 0, "garden" => c.Light >= 1 && c.Has[_water] > 0 && c.Total < c.Kind.Holds * StoreBonus, "turning_place" => c.Dead.Count > 0 || c.Has[_earth] >= _earthIn && c.Total < c.Kind.Holds, "nursery" => c.Broods.Count > 0 || CanBrood(c), _ => true,
+        "hearth" => Melt(c) >= 0, "garden" => c.Light >= 1 && c.Has[_water] > 0 && c.Total < c.Kind.Holds * StoreBonus, "turning_place" => c.Dead.Count > 0 || Sieves(c), "nursery" => c.Broods.Count > 0 || CanBrood(c), _ => true,
     };
-    private int Melt(Chamber c) { var best = -1; var bn = 0f; for (var m = 0; m < _melts.Length; m++) { var ok = true; foreach (var (item, n) in _melts[m]) if (c.Has[item] < n) ok = false; if (!ok || c.Total >= c.Kind.Holds) continue; var need = Need(_meltOut[m][0].Item) + 0.01f; if (need > bn) { bn = need; best = m; } } return best; }
+    /// <summary>Goods made here that nobody has carried off yet. What was brought in to be worked up doesn't count, or a full yard of ore would stop the fire.</summary>
+    private int Finished(Chamber c) => c.Is("hearth") ? FinishedOf(c) : c.Has[_shell] + c.Has[_salt];
+    private int FinishedOf(Chamber c) { var n = c.Has[_slag]; foreach (var m in _meltOut) n += c.Has[m[0].Item]; return n; }
+    private bool Choked(Chamber c) => Finished(c) >= c.Kind.Holds;
+    private bool Sieves(Chamber c) => c.Has[_earth] >= _earthIn && !Choked(c) && Need(_shell) + Need(_salt) > 0.1f;
+    private int Melt(Chamber c) { var best = -1; var bn = 0f; for (var m = 0; m < _melts.Length; m++) { var ok = true; foreach (var (item, n) in _melts[m]) if (c.Has[item] < n) ok = false; if (!ok || Choked(c)) continue; var need = Need(_meltOut[m][0].Item); if (need > 0.04f && need > bn) { bn = need; best = m; } } return best; }
     private bool CanBrood(Chamber c) => c.Has[_shell] >= 1 && c.Has[_salt] >= 1 && c.Has[_sap] >= _broodSap && c.Broods.Count < c.Kind.Broods && c.Has[_young] < 8;
 
     /// <summary>One bout of work at a post. True when they stay for another.</summary>
@@ -78,7 +83,7 @@ public sealed partial class Household
         switch (b.Task)
         {
             case Task.Cut:
-                if (!first) { if (c.Total >= c.Kind.Holds) return false; if (!DigHere(c)) { c.Spent = true; Say($"the {Cat.Items[c.Ore]} seam is dug out"); return false; } c.Put(c.Ore, 1); Ledger.Dug[c.Ore]++; c.Made++; } Do(ref v, Act.Strike); b.Timer = t.Every; return true;
+                if (!first) { if (c.Total >= c.Kind.Holds) return false; if (!DigHere(c)) { c.Spent = true; Say($"the {Cat.Items[c.Ore]} seam is dug out"); return false; } c.Put(c.Ore, 1); Ledger.Dug[c.Ore]++; c.Made++; if (c.Made % 350 == 0) { var a = _d.Range(0, 6.28f); var far = c.R * _d.Range(0.2f, 0.75f); Dig(GroundShape.Crater, c.X + MathF.Cos(a) * far, c.Z + MathF.Sin(a) * far, _d.Range(2.2f, 3.6f)); } } Do(ref v, Act.Strike); b.Timer = t.Every; return true;
             case Task.Melt:
                 { var m = Melt(c); if (m < 0) return false; foreach (var (item, n) in _melts[m]) { c.Take(item, n); Ledger.Used[item] += n; } b.Melting = (byte)(m + 1); Do(ref v, Act.Work); b.Timer = t.Every; World.Say(HappeningKind.Smoke, c.X, c.Z, b.Body, c.Place, c.Kind.Kind, 0.5f); return true; }
             case Task.Tend:
@@ -89,7 +94,7 @@ public sealed partial class Household
                 if (!first) for (int k = 0, done = 0; k < c.Broods.Count && done < 4; k++, done++) { var q = c.Broods[k]; q.Left -= t.Every * 1.6f * RearBonus; if (q.Left > 0) { c.Broods[k] = q; World.Places.Of(q.Place).Full = 1 - q.Left / _broodSeconds; continue; } World.Places.Remove(q.Place); c.Broods.RemoveAt(k--); c.Put(_young, 1); Ledger.Made[_young]++; c.Made++; }
                 if (!first && c.Has[_young] - c.Promised[_young] > 0 && _d.Chance(0.5f)) return false; Do(ref v, Act.Feed); b.Timer = t.Every; return c.Broods.Count > 0;
             case Task.Open:
-                if (!first) { if (c.Dead.Count > 0) Turn(c); else if (c.Has[_earth] >= _earthIn && c.Total < c.Kind.Holds) { c.Take(_earth, _earthIn); Ledger.Used[_earth] += _earthIn; c.Put(_shell, _shellOut); c.Put(_salt, _saltOut); Ledger.Made[_shell] += _shellOut; Ledger.Made[_salt] += _saltOut; c.Made++; } else return false; }
+                if (!first) { if (c.Dead.Count > 0) Turn(c); else if (Sieves(c)) { c.Take(_earth, _earthIn); Ledger.Used[_earth] += _earthIn; c.Put(_shell, _shellOut); c.Put(_salt, _saltOut); Ledger.Made[_shell] += _shellOut; Ledger.Made[_salt] += _saltOut; c.Made++; } else return false; }
                 Do(ref v, Act.Work); b.Timer = t.Every; return Ready(c);
             case Task.Build:
                 if (c.Live) return false; if (!first) { var most = Laid(c) * c.Kind.Work; if (c.Work >= most - 0.01f && most < c.Kind.Work) return false; c.Work = Math.Min(most, c.Work + 6); World.Places.Of(c.Place).Built = Math.Min(0.99f, c.Work / c.Kind.Work); if (c.Work >= c.Kind.Work - 0.01f) { Wall(c); return false; } }
@@ -140,7 +145,7 @@ public sealed partial class Household
         Chamber? best = null; var bs = 0f; foreach (var c in Chambers) { if (c.Live || c.Standing >= c.Post.Length || Laid(c) * c.Kind.Work <= c.Work + 1) continue; var s = 1f / (1 + c.Standing * 0.2f) / (30 + Far(b.Chamber, c.Index)); if (s > bs) { bs = s; best = c; } }
         if (best is not null) return Take(ref b, best, Task.Build); if (t.Fights || t.Carry == 0) return false;
         // No walls to raise: the slag heap goes under their feet, on the busiest road from there.
-        foreach (var c in Chambers) if (c.Live && c.Is("hearth") && c.Has[_slag] - c.Promised[_slag] > 24) { var to = Pick("larder", b.Body); if (to < 0 || to == c.Index) break; Load(ref b, c, Chambers[to], _slag, 6); b.Slot = 77; return true; }
+        foreach (var c in Chambers) if (c.Live && c.Is("hearth") && c.Has[_slag] - c.Promised[_slag] > 12) { var to = Pick("larder", b.Body); if (to < 0 || to == c.Index) break; Load(ref b, c, Chambers[to], _slag, 6); b.Slot = 77; return true; }
         return false;
     }
     private bool Call(ref Bug b, ref BodyView v)
@@ -166,14 +171,15 @@ public sealed partial class Household
             if (!to.Live && to.Kind.Cost.Length == 0) continue;
             foreach (var item in _wanted)
             {
-                if (to.Want[item] == 0 || item == _young || item == _water != pour && !(pour && item == _sap)) continue; var have = to.Has[item] + to.Coming[item] + (!to.Live && item == _stone ? to.Has[_slag] + to.Coming[_slag] : 0); var lack = to.Want[item] - have; if (lack <= 0) continue;
-                var store = to.Live && (to.Is("larder") || to.Is("cistern")); if (lack < (store ? 4 : 1)) continue; var rank = !to.Live ? 2.2f : store ? 0.7f : 2.5f; var urgent = rank * (0.25f + lack / (float)to.Want[item]);
+                if (to.Want[item] == 0 || item == _young || item == _water != pour && !(pour && item == _sap)) continue; var have = to.Has[item] + to.Coming[item] + (!to.Live && item == _stone ? to.Has[_slag] + to.Coming[_slag] : 0); var lack = to.Want[item] - have; var store = to.Live && (to.Is("larder") || to.Is("cistern"));
+                // A larder also takes what is in the way where it was made, as long as it has room.
+                var spare = false; if (lack <= 0 && store && to.Is("larder") && item != _sap && to.Total < to.Kind.Holds * StoreBonus) { lack = 60; spare = true; } if (lack <= 0) continue; if (lack < (store ? 4 : 1)) continue; var rank = !to.Live ? 2.2f : store ? 0.7f : 2.5f; var urgent = rank * (0.25f + lack / (float)to.Want[item]);
                 for (var pass = 0; pass < (item == _stone && !to.Live ? 2 : 1); pass++)
                 {
                     var what = pass == 0 ? item : _slag;
                     foreach (var from in Chambers)
                     {
-                        if (from == to || !from.Live) continue; var free = from.Has[what] - from.Promised[what]; if (from.Want[what] > 0) { if (store || !(from.Is("larder") || from.Is("cistern"))) continue; } if (free <= 0) continue; var n = Math.Min(Math.Min(t.Carry, free), lack); if (n < Math.Min(t.Carry, lack) * 0.5f && free < t.Carry && _d.Chance(0.7f)) continue;
+                        if (from == to || !from.Live || spare && !((from.Is("hearth") || from.Is("turning_place")) && Finished(from) > from.Kind.Holds * 0.5f)) continue; var free = from.Has[what] - from.Promised[what]; if (from.Want[what] > 0) { if (store || !(from.Is("larder") || from.Is("cistern"))) continue; } if (free <= 0) continue; var n = Math.Min(Math.Min(t.Carry, free), lack); if (n < Math.Min(t.Carry, lack) * 0.5f && free < t.Carry && _d.Chance(0.7f)) continue;
                         var full = from.Kind.Holds > 0 && from.Total > from.Kind.Holds * 0.7f ? 1.6f : 1; var s = urgent * full * (0.4f + n / (float)t.Carry) / (40 + Far(b.Chamber, from.Index) + Far(from.Index, to.Index)) * Worth(from.Index, to.Index); if (s > bs) { bs = s; bf = from; bt = to; bi = what; bn = n; }
                     }
                 }
@@ -221,7 +227,9 @@ public sealed partial class Household
         foreach (var c in Chambers)
         {
             ref var p = ref World.Places.Of(c.Place); p.Busy = c.Busy; c.Busy = Math.Max(0, c.Busy - 0.04f); p.Full = c.Kind.Holds > 0 ? Math.Min(1, c.Total / (float)c.Kind.Holds) : 0; if (c.Is("seam") && c.Patch is { } patch) p.Full = (float)patch.Left / patch.Start;
-            if (!c.Live) continue; if (c.Is("garden")) c.Light = Math.Min(12, c.Light + c.Kind.SapATend * GardenBonus * 64f / People.DaySeconds);
+            if (!c.Live) continue; var use = c.Kind.Name switch { "hearth" or "turning_place" => c.Standing == 0 ? 0 : Math.Min(1, c.Standing / 3f) * (c.Busy > 0.3f ? 1 : 0), "moulting_hall" => c.Cocoons.Count / (float)c.Kind.Posts, "nursery" => c.Broods.Count / (float)c.Kind.Broods, _ => 0 };
+            var alive = World.Second / (float)Math.Max(World.Second * 40, Math.Min(World.Tick - c.Since, (long)(People.DaySeconds * World.Second))); c.Use += (use - c.Use) * alive; c.Choked += (((c.Is("hearth") || c.Is("turning_place")) && Choked(c) ? 1 : 0) - c.Choked) * alive;
+            if (c.Is("garden")) c.Light = Math.Min(12, c.Light + c.Kind.SapATend * GardenBonus * 64f / People.DaySeconds);
             if (c.Is("spring") && c.Has[_water] < 400) { c.Put(_water, 400); Ledger.Dug[_water] += 400; } if (c.Is("moulting_hall")) Hall(c);
             if ((World.Tick / 20 + c.Index) % 3 == 0) Heaps(c);
         }

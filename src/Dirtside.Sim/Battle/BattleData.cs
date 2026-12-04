@@ -22,10 +22,10 @@ public sealed class BattleData
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
         float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders);
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst);
-    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, float SeamShare, string[] Seams);
+    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams);
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
-        float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock);
+        float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
         float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake);
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,

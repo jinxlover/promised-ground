@@ -33,19 +33,21 @@ public static class FactoryTool
             foreach (var d in at) if (t == Math.Min(end, (long)(d * day)) ) Pictures(sim, stem + FormattableString.Invariant($"_day{d:0.##}"), only);
             if (t % day == 0) { Report(sim, (int)(t / day), (watch.Elapsed - lastDay).TotalMilliseconds / day); lastDay = watch.Elapsed; }
         }
-        Console.WriteLine($"seed {seed}: {days} days in {watch.Elapsed.TotalSeconds:F0} s = {watch.Elapsed.TotalMilliseconds / end:F3} ms a tick, worst {worst:F1} ms (over 1/3/10 ms: {slow[0]}/{slow[1]}/{slow[2]} ticks), {gc / (double)end:F0} bytes a tick, books wrong {wrong} times, hash {hash:x}"); string[] part = ["steward", "works", "people", "elders", "household"]; Console.WriteLine("  average and worst ms: " + string.Join(", ", part.Select((n, i) => $"{n} {_sum[i] / end:F4}/{Worst[i]:F1}")));
+        Console.WriteLine($"seed {seed}: {days} days in {watch.Elapsed.TotalSeconds:F0} s = {watch.Elapsed.TotalMilliseconds / end:F3} ms a tick, worst {worst:F1} ms (over 1/3/10 ms: {slow[0]}/{slow[1]}/{slow[2]} ticks), {gc / (double)end:F0} bytes a tick, books wrong {wrong} times, hash {hash:x}"); string[] part = ["steward", "works", "people", "elders", "household"]; Console.WriteLine("  average and worst ms, ticks over 5 ms: " + string.Join(", ", part.Select((n, i) => $"{n} {_sum[i] / end:F4}/{Worst[i]:F1}/{_slow[i]}")));
         if (sim.Rules.Steward is { } s) { File.WriteAllLines(stem + "_steward.txt", s.Log.Concat(sim.Rules.People!.Chronicle).Concat(s.Plans.Log)); Books(sim, stem); }
+        if (sim.Rules.Household is { } jam) foreach (var g in jam.Bugs.ToArray().Where(b => !b.Dead).GroupBy(b => (b.Task, b.Leg)).OrderByDescending(g => g.Count()).Take(12)) { var b = g.First(); var v = sim.World.Bodies.Of(b.Body); var c = jam.Chambers[b.Chamber]; var q = jam.Chambers[b.Goal]; Console.WriteLine($"  {g.Count(),4} bugs {g.Key.Task} {g.Key.Leg}: one at {v.X:F1},{v.Z:F1} by the {c.Kind.Name} {c.X:F0},{c.Z:F0} r{c.R} going to {b.Tx:F1},{b.Tz:F1} at the {q.Kind.Name} {q.X:F0},{q.Z:F0}, hunger {b.Hunger:F1}"); }
         if (why && sim.Rules.Works is { } w) File.WriteAllLines(stem + "_why.txt", Enumerable.Range(0, w.Count).Where(i => !w.Things[i].Gone && w.Of(i).Does is not (Does.Belt or Does.Pipe)).Select(w.Explain));
-        if (sim.Rules.Household is { } hh) File.WriteAllLines(stem + "_household.txt", hh.Log.Concat(hh.Chambers.Select(c => $"{c.Kind.Name} at {c.X:F0},{c.Z:F0}: {c.Kind.Why}; {c.Why}; made {c.Made}, holds {c.Total}, standing {c.Standing}/{c.Post.Length}")));
+        if (sim.Rules.Household is { } hh) File.WriteAllLines(stem + "_household.txt", hh.Log.Concat(hh.Chambers.Select(c => $"{c.Kind.Name} at {c.X:F0},{c.Z:F0}: {c.Kind.Why}; {c.Why}; made {c.Made}, holds {c.Total}/{c.Kind.Holds}, standing {c.Standing}/{c.Post.Length}, used {100 * c.Use:F0}% and choked {100 * c.Choked:F0}% of the last day, {Trails(sim, c)} pieces of trail within 10 m of its wall")));
+        static int Trails(FactorySim sim, Chamber c) { var kind = sim.Catalog.Kind("bug_trail"); var n = 0; foreach (ref readonly var p in sim.Places) if (p.Kind == kind && Math.Sqrt((p.X - c.X) * (p.X - c.X) + (p.Z - c.Z) * (p.Z - c.Z)) < c.R + 10) n++; return n; }
         return wrong == 0 ? 0 : 1;
     }
 
-    private static Machine[] _before = []; public static readonly double[] Worst = new double[6]; private static readonly double[] _sum = new double[6];
+    private static Machine[] _before = []; public static readonly double[] Worst = new double[6]; private static readonly double[] _sum = new double[6]; private static readonly int[] _slow = new int[6];
     /// <summary>The same step as the simulation's own, with a clock between the parts.</summary>
     private static void Step(FactorySim sim)
     {
         var r = sim.Rules; sim.World.Begin(); var t = Stopwatch.GetTimestamp(); r.Steward?.Think(); Lap(0); r.Works?.Step(); Lap(1); r.People?.Step(); Lap(2); r.Elders?.Think(); Lap(3); r.Household?.Step(); Lap(4);
-        void Lap(int k) { var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _sum[k] += ms; Worst[k] = Math.Max(Worst[k], ms); t = Stopwatch.GetTimestamp(); }
+        void Lap(int k) { var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _sum[k] += ms; Worst[k] = Math.Max(Worst[k], ms); if (ms > 5) _slow[k]++; t = Stopwatch.GetTimestamp(); }
     }
     private static void Pictures(FactorySim sim, string stem, string? only)
     {

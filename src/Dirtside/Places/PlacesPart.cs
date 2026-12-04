@@ -6,7 +6,7 @@ using Dirtside.Sim;
 
 namespace Dirtside.Places;
 
-/// <summary>Draws the simulation's places (<see cref="PlaceView"/>): buildings, machines, belts, piles, coffins, trenches. A kind is found by its
+/// <summary>Draws the simulation's places (<see cref="PlaceView"/>): buildings, machines, belts, piles, trenches. A kind is found by its
 /// name: assets/places/&lt;name&gt;.place. A battle without places gets <see cref="TestBastion"/>.</summary>
 public sealed class PlacesPart : ILivePart, IFrameLights
 {
@@ -45,7 +45,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     {
         if (_byName.TryGetValue(name, out var k)) return k;
         // The rules may call a machine "drill"; its model is "machine_drill".
-        var file = new[] { Stand(name).Model ?? name, name, "machine_" + name, "bastion_" + name, "store_" + name, "trench_" + name, "coffin_" + name }.FirstOrDefault(PlaceModel.Exists);
+        var file = new[] { Stand(name).Model ?? name, name, "machine_" + name, "bastion_" + name, "store_" + name, "trench_" + name }.FirstOrDefault(PlaceModel.Exists);
         if (file is null) { _missing.Add(name); return _byName[name] = null; }
         if (file != name && _byName.TryGetValue(file, out k)) return _byName[name] = k;
         var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _byName[name] = _byName[file] = k;

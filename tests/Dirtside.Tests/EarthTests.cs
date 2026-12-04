@@ -52,6 +52,14 @@ public class EarthTests
     }
 
     [Fact]
+    public void Feet_and_shells_for_ever_take_no_more_room_and_a_late_reader_misses_no_square()
+    {
+        var earth = New(); earth.Dig(0, 0, 10, 0); for (var i = 0; i < 200000; i++) earth.Trample(i % 97, i % 89, 0.5f, 0.4f); Assert.InRange(earth.Changes.Count, 2, 100);
+        var seen = earth.Changes.Count; earth.Trample(200, 200, 0.5f, 0.4f); Assert.Equal(seen + 1, earth.Changes.Count); Assert.True(earth.Changes[seen].X0 < 200 && earth.Changes[seen].X1 > 200 && !earth.Changes[seen].Height);
+        for (var i = 0; i < EarthChanges.Kept + 500; i++) earth.Scorch(300 + i % 50, 300, 1); Assert.Contains(earth.Changes, c => c.Trench && c.Height && c.X0 <= 5 && c.X1 >= 5 && c.Z0 <= 0 && c.Z1 >= 0);
+    }
+
+    [Fact]
     public void The_first_battle_stands_on_gentle_dry_land_and_the_river_is_near()
     {
         for (ulong seed = 1; seed <= 12; seed++)

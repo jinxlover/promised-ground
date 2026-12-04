@@ -9,7 +9,7 @@ public sealed partial class BattleSim
     {
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
-        if (b.Riding) { Rides(ref b); return; } b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
+        if (b.Riding) { Rides(ref b, k); return; } b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;
         if (b.Act == Act.Work && b.Work > 0) { b.Work -= Dt; Move(i, ref b, 0, 0, false); if (b.Work <= 0) { float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = _d.Bugs.MoundRadius; ref var f = ref fx.Add(FxKind.Bank, i); f.X = b.X + s * (k.Radius + r * 0.6f); f.Z = b.Z + c * (k.Radius + r * 0.6f); f.P = r; f.Q = _d.Bugs.Mound * b.Dice.Range(0.85f, 1.2f); } return; }
         if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return;
@@ -22,10 +22,26 @@ public sealed partial class BattleSim
         }
     }
 
-    private void Rides(ref Body b)
+    /// <summary>On a Bier's back; and, when it opens or falls, one after another down its side to the ground beside it.</summary>
+    private void Rides(ref Body b, BattleData.KindData k)
     {
-        ref var c = ref _s[b.Carrier]; if (!c.Alive) return; var seat = b.Slot % 6; float f = (seat / 2 - 1) * 1.7f, r = (seat & 1) == 0 ? -0.9f : 0.9f, s = MathF.Sin(c.Yaw), o = MathF.Cos(c.Yaw); b.X = c.X + s * f + o * r; b.Z = c.Z + o * f - s * r; b.Yaw = b.AimYaw = c.Yaw; b.VX = c.VX; b.VZ = c.VZ; Do(ref b, Act.Ride);
-        if (c.State != 3) return; var a = c.Yaw + (r < 0 ? -1 : 1) * (0.6f + seat * 0.3f); b.Riding = false; b.Carrier = -1; b.X = c.X + MathF.Sin(a) * 5; b.Z = c.Z + MathF.Cos(a) * 5; b.Yaw = a; b.Rushed = true; Do(ref b, Act.Run);
+        ref var c = ref _s[b.Carrier]; var seat = b.Slot % 6; var off = c.State == 3 || !c.Alive; if (off) b.Work += Dt; var t = (b.Work - 0.1f - seat * 0.24f) / 0.6f; float s = MathF.Sin(c.Yaw), o = MathF.Cos(c.Yaw);
+        if (t <= 0) { float f = (seat / 2 - 1) * 1.7f, r = (seat & 1) == 0 ? -0.9f : 0.9f; b.X = c.X + s * f + o * r; b.Z = c.Z + o * f - s * r; b.Yaw = b.AimYaw = c.Yaw; b.VX = c.VX; b.VZ = c.VZ; Do(ref b, Act.Ride); return; }
+        if (!b.Rushed)
+        {
+            b.Rushed = true; b.LastX = b.X; b.LastZ = b.Z; b.GoX = c.X; b.GoZ = c.Z; var reach = _d.Kinds[BierKind].Radius + k.Radius + 0.4f; var side = (seat & 1) == 0 ? -1 : 1; var edge = _g.Half - 3;
+            for (var n = 0; n < 8; n++) { var a = c.Yaw + side * (0.7f + seat / 2 * 0.75f) + n * 0.8f; float x = c.X + MathF.Sin(a) * reach, z = c.Z + MathF.Cos(a) * reach; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Solid[_g.At(x, z)]) continue; b.GoX = x; b.GoZ = z; break; }
+            b.Yaw = MathF.Atan2(b.GoX - b.LastX, b.GoZ - b.LastZ); Do(ref b, Act.Run);
+        }
+        t = MathF.Min(1, t); b.X = b.LastX + (b.GoX - b.LastX) * t; b.Z = b.LastZ + (b.GoZ - b.LastZ) * t; b.Climb = 1 - t * t; b.VX = (b.GoX - b.LastX) / 0.6f; b.VZ = (b.GoZ - b.LastZ) / 0.6f; if (t < 1) return;
+        b.Riding = false; b.Carrier = -1; b.Work = b.Climb = 0; b.LastX = b.X; b.LastZ = b.Z;
+    }
+
+    /// <summary>Out of the burrow again, if there is still something to do.</summary>
+    private void ComesOut(ref Body b)
+    {
+        var h = _houses[b.Group]; if (h.Plan == Plan.Leave && !b.Dice.Chance(h.Fetch / 8f)) { b.Under = 200 + b.Dice.Below(100); return; }
+        b.Gone = false; b.X = h.HomeX + b.Dice.Range(-1, 1); b.Z = h.HomeZ + b.Dice.Range(-1, 1); b.VX = b.VZ = 0; b.Yaw = b.AimYaw = _burrows[h.Burrow].Yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = 0.7f; Do(ref b, Act.Emerge);
     }
 
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>
@@ -139,12 +155,17 @@ public sealed partial class BattleSim
     /// <summary>Carries the dead home, or goes home.</summary>
     private void Bearer(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, FxList fx)
     {
-        if (b.InTrench && b.Climb <= 0) Leave(ref b); if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } if (t.Duty == Duty.Carry && b.Carries < 0)
+        if (b.InTrench && b.Climb <= 0) Leave(ref b); if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } if (t.Duty == Duty.Carry && b.Carries < 0 && t.Other >= 0)
         {
             ref var v = ref _s[t.Other]; float ox = v.X - b.X, oz = v.Z - b.Z, o = MathF.Sqrt(ox * ox + oz * oz); if (o < k.Radius + 0.9f) { fx.Add(FxKind.Pick, i, t.Other); Do(ref b, Act.Lift); Move(i, ref b, 0, 0, false); if (_tick - b.LastDeed > 100) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CarryDead, v.Side == Side.Bugs ? Why.OwnDead : Why.TheirDead, v.X, v.Z, t.Other); } return; }
             float ux = ox / o, uz = oz / o, s = k.Run * pace * 0.75f; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); Do(ref b, Act.Run); return;
         }
-        float dx = h.HomeX - b.X, dz = h.HomeZ - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 9) { if (b.Carries >= 0) { fx.Add(FxKind.Home, i); fx.Decide(i, false, Choice.BringHome, Why.OwnDead, b.X, b.Z); } Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
+        float dx = h.HomeX - b.X, dz = h.HomeZ - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 2.4f + k.Radius * 0.6f || d < 9 && b.Held > 3)
+        {
+            // In at the mouth. Bearers come out again for the next one; the others have gone home.
+            var again = b.Carries >= 0 || b.Role == Role.Porter || h.Plan != Plan.Leave || b.Role == Role.Swarm && b.Slot % 2 == 0; if (b.Carries >= 0) fx.Decide(i, false, Choice.BringHome, _s[b.Carries].Side == Side.Bugs ? Why.OwnDead : Why.TheirDead, b.X, b.Z);
+            ref var f = ref fx.Add(FxKind.Home, i); f.W = 1; f.P = again ? 120 + b.Dice.Below(160) : -1; Move(i, ref b, 0, 0, false); Do(ref b, Act.Walk); return;
+        }
         { float ux = dx / d, uz = dz / d, s = (b.Carries >= 0 ? k.Walk * 1.25f : k.Run * 0.6f) * pace; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); Do(ref b, b.Carries >= 0 ? Act.Carry : s > k.Walk * 1.3f ? Act.Run : Act.Walk); }
     }
 }

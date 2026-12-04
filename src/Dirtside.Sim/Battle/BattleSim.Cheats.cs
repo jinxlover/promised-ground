@@ -117,7 +117,7 @@ public sealed partial class BattleSim : ICheatable
             }
             return "There";
         }
-        var h = _houses[group - first]; Muster(h); if (h.Able == 0) return "Nobody of them is left"; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Able) { if (b.Carries >= 0) Put(i); Stand(ref b, x + b.Ahead, z + b.Aside, -1); } }
+        var h = _houses[group - first]; Muster(h); if (h.Able == 0) return "Nobody of them is left"; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Able && !b.Riding) { if (b.Carries >= 0) Put(i); Stand(ref b, x + b.Ahead, z + b.Aside, -1); } }
         h.X = x; h.Z = z; h.FieldAt = -10000; if (h.Plan != Plan.Attack) { h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); } return "There";
     }
 
@@ -169,7 +169,7 @@ public sealed partial class BattleSim : ICheatable
     {
         var fresh = used == 0; if (fresh)
         {
-            _houseUsed = Math.Max(_houseUsed, h.I + 1); h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; h.HomeX = -_g.Half + 18; h.HomeZ = Math.Clamp(z, -_g.Half + 20, _g.Half - 20);
+            _houseUsed = Math.Max(_houseUsed, h.I + 1); h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; for (var k = 0; k < _burrows.Length; k++) if (MathF.Abs(_burrows[k].Z - z) < MathF.Abs(_burrows[h.Burrow].Z - z)) h.Burrow = k; h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
             h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.FieldAt = -10000; h.Target = NearLookout(x, z, 0);
         }
         for (var s = used; s < used + many; s++)

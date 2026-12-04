@@ -18,7 +18,7 @@ namespace Dirtside.Live;
 public static class LiveRun
 {
     public const string Usage =
-        "usage: Dirtside --live battle|gate|standin|factory|range|yard --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
+        "usage: Dirtside --live battle|gate|standin|factory|range|yard|lineup --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "                [--also \"name=X,Z,WIDTH,YAW,PITCH;...\"]   more stills of the same moment, beside the first\n" +
@@ -36,6 +36,7 @@ public static class LiveRun
             "standin" => new StandIn(o.Seed, o.Bugs, o.Men, earth.Height),
             "battle" => new Dirtside.Sim.Battle.BattleSim(new Dirtside.Sim.Battle.BattleSetup(o.Seed, o.Bugs, o.Men, Dirtside.Sim.Battle.BattleField.Country(earth, o.Seed, o.Men)) { Gathered = true }),
             "factory" => new Dirtside.Sim.Factory.FactorySim(o.Seed, earth.Height),
+            "lineup" => new Crowd.CrowdLineup(earth.Height), // our soldiers, close
             "yard" => new Crowd.CrowdYard(earth.Height), // every kind of body on parade
             "gate" => new GateScene(o.Seed, o.Bugs, o.Men, earth.Height), // the graphics gate, the same every time
             "range" => new Effects.FxRange(o.Seed, earth.Height),

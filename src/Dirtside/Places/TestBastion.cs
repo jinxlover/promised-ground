@@ -17,9 +17,9 @@ public static class TestBastion
             places.Add(new PlaceView { Id = places.Count, Kind = (ushort)k, Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = built, Health = health, Busy = busy, Full = full, Holds = new Cargo(item, (ushort)(full * 100)) });
         }
 
-        // The line: breastworks, a wall of coffins, sandbags, a gap for the road.
+        // The line: breastworks, sandbags, crates and shells, a gap for the road.
         for (var z = -43.75; z <= 44; z += 2.5) if (Math.Abs(z) > 4 && !(z > 8 && z < 24)) Put("trench_timber", 8 + 0.5 * Math.Sin(z * 0.21), z, W + 0.1f * (float)Math.Cos(z * 0.21));
-        for (var i = 0; i < 10; i++) Put("coffin_wall", 8.8 + 0.25 * Math.Sin(i * 1.7), 9.6 + i * 1.46, W + 0.05f * (float)Math.Sin(i * 2.3)); Put("coffin_closed", 12.4, 30.2, W + 0.5f); Put("coffin_open", 13.6, -33, W - 0.3f);
+        for (var i = 0; i < 3; i++) Put("trench_bags", 8.8, 10.3 + i * 5.4, W + 0.05f * (float)Math.Sin(i * 2.3)); Put("store_crates", 9.1, 12.9, W, 0, 1, 5); Put("store_shells", 9.1, 18.4, W, 0, 0.9f, 3); Put("store_crates", 9.2, 23.6, W, 0, 0.7f, 5); Put("store_drums", 12.4, 30.2, W + 0.5f, 0, 0.8f, 4); Put("store_crates", 13.6, -33, W - 0.3f, 0, 0.6f, 5);
         Put("trench_bags", 10.2, -5.2, S); Put("trench_bags", 10.2, 5.2, S); Put("bastion_lamp", 13.2, -4.4, W); Put("bastion_lamp", 13.2, 4.4, W); Put("bastion_lamp", 13.5, -24, W); Put("bastion_lamp", 13.5, 24, W);
         for (var z = -41; z <= 41; z += 5) if (Math.Abs(z) > 6) Put("trench_boards", 9.6, z, W);
 

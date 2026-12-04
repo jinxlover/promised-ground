@@ -42,7 +42,7 @@ public readonly record struct Particle(
 /// </summary>
 public static class Emitters
 {
-    public const float Gravity = 9.81f;
+    public const float Gravity = Dirtside.Sim.Planet.Gravity;
     /// <summary>Longest a lander is followed; one that has not come down by then stops where it is.</summary>
     public const float MaxFlight = 8f;
 

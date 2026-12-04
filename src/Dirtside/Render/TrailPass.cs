@@ -215,7 +215,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
                 {
                     var dir = Vector3.Normalize(new Vector3(Hash(k, 100 + i) - 0.5f, 0.4f + Hash(k, 110 + i), Hash(k, 120 + i) - 0.5f));
                     var v = 14f + 10f * Hash(k, 130 + i);
-                    var head = at + dir * v * t + new Vector3(0f, -4.9f * t * t, 0f);
+                    var head = at + dir * v * t + new Vector3(0f, -0.5f * Dirtside.Sim.Planet.Gravity * t * t, 0f);
                     var tail = at + dir * v * MathF.Max(t - 0.04f, 0f);
                     into.Add(Streak(head, tail, 0.05f, 0.02f, new Vector3(1f, 0.6f, 0.25f), 20f * (1f - t / 0.35f)));
                 }

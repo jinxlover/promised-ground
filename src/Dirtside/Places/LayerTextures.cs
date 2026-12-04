@@ -37,13 +37,14 @@ public sealed unsafe class LayerTextures : IDisposable
                     var path = Path.Combine(folder, $"{i:D2}_{layers[i].Name}.{map}.png"); var d = TextureLoad.Decode(path);
                     if (d.Width != size || d.Height != size) throw new AssetException(path, $"it must be {size} x {size}"); pixels[i] = d.Rgba;
                 });
-                _images.Add(Upload(pixels, size, map == "c" ? VkFormat.R8G8B8A8SRGB : VkFormat.R8G8B8A8UNorm));
+                _images.Add(Upload(_gpu, pixels, size, map == "c" ? VkFormat.R8G8B8A8SRGB : VkFormat.R8G8B8A8UNorm));
             }
         }
         catch { Dispose(); throw; }
     }
 
-    private (VkImage, VmaAllocation, VkImageView) Upload(byte[][] pixels, int size, VkFormat format)
+    /// <summary>A texture array with mip chains, one layer a picture.</summary>
+    internal static (VkImage, VmaAllocation, VkImageView) Upload(GpuContext _gpu, byte[][] pixels, int size, VkFormat format)
     {
         var levels = TextureLoad.MipLevelCount(size, size); var bytes = (long)size * size * 4; var count = pixels.Length;
         if (_gpu.Allocator.CreateImage(new VkImageCreateInfo

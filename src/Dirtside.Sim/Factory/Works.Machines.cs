@@ -25,6 +25,8 @@ public sealed class Store(int thing, int only, int cap, int items)
 public struct Machine
 {
     public int Thing, Recipe, Progress, Fuel, FuelItem, FuelKj, Grid; public Six In; public Four Out; public long MindedUntil, Worked, Starved, Full, Dark; public Doing State; public float Speed, Skill;
+    /// <summary>The steward has shut it: it doesn't run and takes nothing in.</summary>
+    public bool Shut;
     /// <summary>Pipe nets at its five mouths: two ducts that run through it north to south, three on the east face. -1 none.</summary>
     public int N0, N1, N2, N3, N4;
 }
@@ -121,7 +123,7 @@ public sealed partial class Works
         var all = Machines;
         for (var i = (int)(World.Tick % Slice); i < all.Length; i += Slice)
         {
-            ref var m = ref all[i]; if (m.Recipe < 0) continue; var r = Cat.Recipes[m.Recipe]; var b = Of(m.Thing); if (r.In.Length > 0) Pipes(ref m, r);
+            ref var m = ref all[i]; if (m.Recipe < 0) continue; if (m.Shut && m.Progress == 0) { m.State = Doing.Nothing; continue; } var r = Cat.Recipes[m.Recipe]; var b = Of(m.Thing); if (r.In.Length > 0) Pipes(ref m, r);
             if (m.Progress == 0)
             {
                 var room = true; for (var k = 0; k < r.Out.Length; k++) if (m.Out[k] >= r.Out[k].Count * 2 + (Cat.Liquid[r.Out[k].Item] ? 800 : 2)) room = false;
@@ -141,6 +143,13 @@ public sealed partial class Works
             m.State = Doing.Working; m.Speed = speed; m.Worked += Slice; m.Progress += (int)(speed * Slice * 256); if (m.Progress < r.Ticks * 256) continue;
             m.Progress = 0; for (var k = 0; k < r.Out.Length; k++) { m.Out[k] += r.Out[k].Count; Ledger.Made[r.Out[k].Item] += r.Out[k].Count; }
         }
+    }
+
+    /// <summary>Whether a machine would start now: room for what it makes, and everything it needs at hand.</summary>
+    public bool CouldRun(int machine)
+    {
+        ref var m = ref Machines[machine]; if (m.Recipe < 0 || !Allowed[m.Recipe]) return false; var r = Cat.Recipes[m.Recipe]; for (var k = 0; k < r.Out.Length; k++) if (m.Out[k] >= r.Out[k].Count * 2 + (Cat.Liquid[r.Out[k].Item] ? 800 : 2)) return false;
+        for (var k = 0; k < r.In.Length; k++) if (m.In[k] < r.In[k].Count) return false; return true;
     }
 
     // ---- digging ----

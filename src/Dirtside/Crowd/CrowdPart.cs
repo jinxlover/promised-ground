@@ -327,7 +327,7 @@ public sealed unsafe class CrowdPart : ILivePart
         var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255) | Sunk(in s, kind),
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;

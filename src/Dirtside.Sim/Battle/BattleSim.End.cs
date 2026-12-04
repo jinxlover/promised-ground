@@ -10,7 +10,7 @@ public sealed partial class BattleSim
     {
         get
         {
-            if (_called != BattleEnd.None) return _called; if (Tally.Men == 0) return BattleEnd.NoPeople; if (Tally.Bugs == 0) return BattleEnd.NoBugs;
+            if (_called != BattleEnd.None) return _called; if (Tally.Men == 0) return BattleEnd.NoPeople; if (Tally.Bugs + Tally.Inside == 0) return BattleEnd.NoBugs;
             foreach (var h in _houses) if (h.Able > 0 && h.Plan != Plan.Leave) return BattleEnd.None; return _tick > 100 ? BattleEnd.BugsGoHome : BattleEnd.None;
         }
     }

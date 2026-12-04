@@ -20,6 +20,7 @@ layout(location = 5) in vec4 pattern;
 layout(location = 6) flat in vec4 mood;
 layout(location = 7) flat in uvec2 lookAge;
 layout(location = 8) flat in vec3 shift;
+layout(location = 9) flat in int scheme;
 
 layout(location = 0) out vec4 outColour;
 
@@ -33,10 +34,28 @@ float noise3(vec3 p)
 }
 float brightness(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
+// A stencilled digit in a box 0..1 wide and high (y up): seven bars with gaps, as a stencil must have.
+float bar(vec2 p, vec2 at, vec2 reach, float soft) { vec2 d = abs(p - at) - reach; return 1.0 - smoothstep(-soft, soft, max(d.x, d.y)); }
+float digit(vec2 p, int n, float soft)
+{
+    const int on[10] = int[10](0x77, 0x24, 0x5D, 0x6D, 0x2E, 0x6B, 0x7B, 0x25, 0x7F, 0x6F); // bits: top, left up, right up, middle, left down, right down, bottom
+    int b = on[n];
+    float v = 0.0;
+    vec2 flat_ = vec2(0.27, 0.085), tall = vec2(0.115, 0.185);
+    if ((b & 1) != 0) v = max(v, bar(p, vec2(0.5, 0.915), flat_, soft));
+    if ((b & 2) != 0) v = max(v, bar(p, vec2(0.115, 0.70), tall, soft));
+    if ((b & 4) != 0) v = max(v, bar(p, vec2(0.885, 0.70), tall, soft));
+    if ((b & 8) != 0) v = max(v, bar(p, vec2(0.5, 0.50), flat_, soft));
+    if ((b & 16) != 0) v = max(v, bar(p, vec2(0.115, 0.30), tall, soft));
+    if ((b & 32) != 0) v = max(v, bar(p, vec2(0.885, 0.30), tall, soft));
+    if ((b & 64) != 0) v = max(v, bar(p, vec2(0.5, 0.085), flat_, soft));
+    return v;
+}
+
 void main()
 {
     int flags = int(pc.material.x + 0.5);
-    bool looks = (flags & 1) != 0, painted = (flags & 2) != 0;
+    bool looks = (flags & 1) != 0, painted = (flags & 2) != 0, army = (flags & 16) != 0;
     vec3 n0 = normalize(worldNormal);
     if ((flags & 4) != 0 && !gl_FrontFacing)
         n0 = -n0;
@@ -79,7 +98,8 @@ void main()
     else
     {
         vec4 base = texture(albedoMap, uv);
-        vec3 arm = texture(armMap, uv).rgb, nt = texture(normalMap, uv).xyz * 2.0 - 1.0;
+        vec4 armChip = texture(armMap, uv);
+        vec3 arm = armChip.rgb, nt = texture(normalMap, uv).xyz * 2.0 - 1.0;
         vec3 t0 = normalize(worldTangent.xyz - n0 * dot(n0, worldTangent.xyz) + vec3(1e-5, 0.0, 0.0));
         vec3 b0 = cross(n0, t0) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
         n = normalize(t0 * nt.x + b0 * nt.y + n0 * max(nt.z, 0.05));
@@ -101,15 +121,38 @@ void main()
             metallic = mix(metallic, lookWear.a, shell);
             wet = 1.0 - shell;
         }
+        if (army)
+        {
+            // The army's colours through the masks (docs/BODIES.md): the texture is neutral grey, 1.0 at sRGB 128.
+            int s0 = CROWD_SCHEMES + scheme * 8, k0 = pc.kind.w * 4;
+            vec4 m = texture(paintMasks, vec3(uv, float(pc.kind.w))), number = crowdPaint[k0 + 2];
+            float left = step(pattern.z, 0.0); // a soldier's own left is -Z
+            m.b *= crowdPaint[s0 + 3].w > 0.5 ? 1.0 - left : left;
+            vec3 coatOf = crowdPaint[s0].rgb * max(0.0, 1.0 - m.r - m.g - m.b - m.a) + crowdPaint[s0 + 1].rgb * m.r + crowdPaint[s0 + 2].rgb * m.g + crowdPaint[s0 + 3].rgb * m.b + crowdPaint[s0 + 4].rgb * m.a;
+            // His number, on the chest.
+            vec2 q = vec2(0.5 - (number.x + pattern.z) / max(number.z, 1e-3), 0.5 + (pattern.y - number.y) / max(number.w, 1e-3));
+            if (m.g > 0.5 && pattern.x > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0)
+            {
+                int n = int(own * 98.99) + 1, d = q.x < 0.5 ? n / 10 : n % 10;
+                coatOf = mix(coatOf, crowdPaint[s0 + 5].rgb, 0.92 * digit(vec2(fract(q.x * 2.0) * 1.18 - 0.09, q.y), d, clamp(size / number.w, 0.02, 0.5)) * smoothstep(0.02, 0.006, size));
+            }
+            float tone = base.g / 0.2159, w = clamp(crowdPaint[s0].w * (0.45 + 1.1 * own), 0.0, 0.95);
+            vec3 coated = coatOf * tone;
+            // Chips: the paint goes first where its order is lowest; under it dark horn, pale where most worn. A dark edge gives it thickness.
+            float chip = 1.0 - smoothstep(w - 0.04, w + 0.04, armChip.a);
+            coated *= 1.0 - 0.35 * (1.0 - smoothstep(w + 0.04, w + 0.16, armChip.a));
+            coated = mix(coated, mix(crowdPaint[k0].rgb, crowdPaint[k0 + 1].rgb, 1.0 - smoothstep(w * 0.25, w * 0.6, armChip.a)) * (0.6 + 0.4 * tone), chip);
+            albedo = mix(albedo, coated, base.a);
+        }
         float worn = (1.0 - colour.a) * smoothstep(0.25, 0.65, fine);
         albedo = mix(albedo, looks ? lookWear.rgb : vec3(0.25, 0.245, 0.215), worn * 0.7);
     }
-    albedo *= painted ? 0.58 + 0.36 * own : 0.74 + 0.40 * own;
+    albedo *= painted ? 0.58 + 0.36 * own : army ? 0.92 + 0.16 * own : 0.74 + 0.40 * own;
 
     // Mud: thick on the feet, splashed up the sides, rubbed in broad patches; more on the ones that came out of the ground.
     vec3 earth = texture(earthAlbedoMap, at.xz / 1.7).rgb * vec3(0.55, 0.46, 0.38);
     float splash = smoothstep(0.75, 0.0, pattern.w + (broad - 0.5) * 0.7);
-    float mud = clamp(mood.y * (0.9 * splash + 0.55 * smoothstep(0.52, 0.78, noise3(at * 1.9 + 5.0)) * (0.5 + fine)) + (painted ? 0.0 : colour.g * 0.5), 0.0, 1.0);
+    float mud = clamp(mood.y * (0.9 * splash + (army ? 0.30 : 0.55) * smoothstep(0.52, 0.78, noise3(at * 1.9 + 5.0)) * (0.5 + fine)) + (painted ? 0.0 : colour.g * 0.5), 0.0, 1.0);
     albedo = mix(albedo, earth, mud * 0.85);
     roughness = mix(roughness, 0.82, mud * 0.8);
     metallic *= 1.0 - mud;
@@ -129,13 +172,13 @@ void main()
     }
     // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
     float top = smoothstep(0.15, 0.85, n0.y);
-    float man = (flags & 8) != 0 ? 1.0 : 0.0, dead = lookAge.y > 0u ? 1.0 : 0.0; // mixed, not branched: from branches the compiler made a choice between vectors that spirv-val refuses
+    float bleach = (flags & 24) == 8 ? 1.0 : 0.0, man = (flags & 8) != 0 ? 1.0 : 0.0, dead = lookAge.y > 0u ? 1.0 : 0.0; // mixed, not branched: from branches the compiler made a choice between vectors that spirv-val refuses
     float gone = dead * smoothstep(0.1, 1.0, old), grey = brightness(albedo);
     vec3 dust = mix(vec3(grey) * vec3(0.62, 0.54, 0.46), earth * 0.62, 0.30 + 0.35 * top * (0.4 + 0.9 * broad));
     // Helmets and shoulders are bleached and dusty: men show as light points in a dark trench. On a living bug's back lie sun and the dust of the road.
-    vec3 bleached = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), smoothstep(1.18, 1.45, pattern.y) * top * 0.80 * man);
+    vec3 bleached = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), smoothstep(1.18, 1.45, pattern.y) * top * 0.80 * bleach); // a painted army is never bleached: its white and its orange stay what they are
     vec3 alive = bleached * mix(0.72 + 0.44 * top * shell, 1.0, man);
-    albedo = mix(alive, mix(albedo, dust, gone * mix(0.88, 0.45, wet)), dead);
+    albedo = mix(alive, mix(albedo, dust, gone * mix(army ? 0.60 : 0.88, 0.45, wet)), dead);
     roughness = mix(roughness, 0.92, gone * 0.9);
     metallic *= 1.0 - gone;
 

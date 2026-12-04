@@ -98,6 +98,8 @@ public enum GroundShape : byte
     Scorch,
     /// <summary>One wheel or track from (X, Z) to (X + From.X, Z + From.Z). Size = half its width.</summary>
     Rut,
+    /// <summary>Size = radius trodden bare by long use, From.Y = how much (0..1). No height.</summary>
+    Wear,
 }
 
 /// <summary>Something that happened in one tick: what effects and sound are made from.</summary>

@@ -247,6 +247,7 @@
       "readyShare":      { "name": "Share that must have gathered", "means": "Before a nest counts as ready.", "unit": "%", "range": [0.1, 1] },
       "readyPatience":   { "name": "Seconds they wait for the others", "means": "Then they go anyway. Bold nests wait longer.", "range": [2, 240] },
       "rush":            { "name": "They sprint for the last (m)", "means": "Out of their cover and at the trench.", "range": [5, 200] },
+      "noReturn":        { "name": "They hardly turn back within (m)", "means": "Nearer to the trench than this they bear more losses.", "range": [0, 150] },
       "breachCall":      { "name": "A break-in draws nests within (m)", "means": "Those still on their way turn to it.", "range": [0, 500] },
       "flankOffset":     { "name": "How far round the side they go (m)", "means": "When several nests want one place.", "range": [0, 200] },
       "signal":          { "name": "Nests hear each other within (m)", "means": "From Psybug to Psybug.", "range": [0, 600] },
@@ -256,7 +257,7 @@
     { "tab": "How they behave", "group": "Bugs: caution", "at": "tactics.bugs", "numbers": {
       "exposedCost": { "name": "How much they avoid open ground", "means": "More: they go further round to stay hidden from guns.", "range": [0, 5] },
       "heatCost":    { "name": "How much they avoid where others died", "means": "More: they leave the old way sooner.", "range": [0, 10] },
-      "shelledMove": { "name": "Shells before a gathering moves away", "means": "More: they sit longer under your guns.", "range": [1, 20] },
+      "shelledMove": { "name": "Shells before a gathering stops waiting", "means": "Then it runs forward, or attacks at once. More: they sit longer under your guns.", "range": [1, 20] },
       "massLeast":   { "name": "They gather no nearer than (m)", "means": "To the place they mean to attack.", "range": [10, 200] },
       "massMost":    { "name": "They gather no further than (m)", "means": "If there is hidden ground that near.", "range": [30, 400] } } },
     { "tab": "How they behave", "group": "Bugs: digging, scouting, their dead", "at": "tactics", "numbers": {
@@ -282,6 +283,7 @@
       "beadles":    { "name": "Psybugs", "means": "At least one in every nest.", "unit": "%", "range": [0, 0.2], "acts": "new" },
       "censers":    { "name": "Glue bugs", "means": "", "unit": "%", "range": [0, 0.3], "acts": "new" },
       "porters":    { "name": "Basket bugs", "means": "They carry the dead home and don't fight.", "unit": "%", "range": [0, 0.2], "acts": "new" },
+      "burrows":    { "name": "Burrows at most", "means": "Holes they carry the dead to and go home to. One for each nest up to this many.", "range": [1, 40], "acts": "new" },
       "seamShare":  { "name": "Blade bugs with a special shell", "means": "Iron, stone, coal, oil and so on. The others are plain.", "unit": "%", "range": [0, 1], "acts": "new" } } },
     { "tab": "Battle size", "group": "How the soldiers stand", "at": "tactics.squads", "numbers": {
       "size":         { "name": "Soldiers in a squad", "means": "More: fewer, bigger squads, so fewer machine guns, medics and launchers.", "range": [5, 20], "acts": "new" },
