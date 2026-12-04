@@ -232,7 +232,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s);
             var middle = Vector4.Transform(new Vector4(s.At + along + new Vector3(0, size.Y * 0.35f, 0), 1), frame.ViewProj); if (middle.W > 0 && MathF.Abs(middle.X) < 1.4f * middle.W && MathF.Abs(middle.Y) < 1.6f * middle.W) covered += radius * radius;
             // Old thin smoke is smooth: longer steps. Small on the screen: longer steps too.
-            var step = (s.Play == Play.Loop ? 1.5f : 1f + 1.9f * Smooth(0.1f, 0.5f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f) * Math.Clamp(260f / MathF.Max(radius, 1f), 0.34f, 1f); // large on the screen: short steps, or they show
+            var step = (s.Play == Play.Loop ? 1.5f : 1f + 3.2f * Smooth(0.15f, 0.55f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f) * Math.Clamp(420f / MathF.Max(radius, 1f), 0.62f, 1f); // large on the screen: short steps, or they show
             table[i] = new VolumePass.VolumeGpu
             {
                 WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(pass.SlotOf(_names[s.Asset]), asset.FrameCount, asset.DimZ, asset.DensityMax),
