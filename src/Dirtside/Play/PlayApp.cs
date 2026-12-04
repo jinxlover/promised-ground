@@ -64,7 +64,7 @@ public sealed class PlayApp
             }
         }
         catch (Exception e) when (e is ArgumentException or FormatException or OverflowException) { Console.Error.WriteLine($"{e.Message}\n{Usage}"); return 2; }
-        var log = smoke ? "" : StartLog(); if (!smoke) AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, log);
+        var log = smoke && minutes == 0 ? "" : StartLog(smoke ? [folder!] : [AppContext.BaseDirectory, Path.GetDirectoryName(PlaySettings.Usual)!]); if (!smoke) AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, log);
         try
         {
             if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
@@ -79,9 +79,9 @@ public sealed class PlayApp
     }
 
     /// <summary>Everything the game has to say goes to a file beside it, and the black console window a double-click opens goes away.</summary>
-    private static string StartLog()
+    private static string StartLog(string[] folders)
     {
-        foreach (var folder in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(PlaySettings.Usual)! })
+        foreach (var folder in folders)
             try
             {
                 Directory.CreateDirectory(folder); var path = Path.Combine(folder, "dirtside-log.txt"); if (File.Exists(path)) File.Move(path, Path.Combine(folder, "dirtside-log-before.txt"), true); var w = TextWriter.Synchronized(new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true });
@@ -107,7 +107,7 @@ public sealed class PlayApp
         Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this);
-        Console.WriteLine($"Letters: {_pass.Font.Name}"); if (script is not null) return; _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
+        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
     private int Run()
@@ -180,6 +180,7 @@ public sealed class PlayApp
         view.Set(_ui.Size, _picture.Aspect); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
         _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++;
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
 
