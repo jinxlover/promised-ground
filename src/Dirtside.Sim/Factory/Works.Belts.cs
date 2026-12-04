@@ -11,7 +11,7 @@ public sealed partial class Works
 {
     public const int TileLong = 240, ItemLong = 60, MostTiles = 32, Lane = 256;
     private enum End : byte { None, Run, Side, Splitter, Store }
-    private struct BeltTile { public int Thing, Tile, Run, EndAt, Long; public byte Dir; public Does Does; }
+    private struct BeltTile { public int Thing, Tile, Run, EndAt, Long, Speed; public byte Dir; public Does Does; }
     private struct Run { public int First, Tiles, Long, Speed, To, ToAt; public End End; public byte ToLane; public bool Free; }
     private struct LaneState { public int Head, Count, Open, Tail; }
     /// <summary>Half 0 is the tile further north or west. Filter: that item always goes to half 1, everything else to half 0.</summary>
@@ -33,7 +33,7 @@ public sealed partial class Works
         {
             t.Slot = _splitters.Count; _splitters.Add(new Splitter { Thing = thing, Filter = t.Param, Out0 = -1, Out1 = -1 }); LoosenAround(tile); LoosenAround(Map.At(t.X + t.W - 1, t.Z + t.H - 1)); return;
         }
-        t.Slot = _tiles.Count; _tiles.Add(new BeltTile { Thing = thing, Tile = tile, Run = -1, Dir = t.Dir, Does = does, Long = TileLong }); _belt[tile] = _tiles.Count; _loose.Add(t.Slot); LoosenAround(tile);
+        t.Slot = _tiles.Count; _tiles.Add(new BeltTile { Thing = thing, Tile = tile, Run = -1, Dir = t.Dir, Does = does, Long = TileLong, Speed = Of(thing).Speed }); _belt[tile] = _tiles.Count; _loose.Add(t.Slot); LoosenAround(tile);
         if (t.Partner >= 0 && _things[t.Partner].Live) Loosen(_things[t.Partner].Slot);
     }
     private void LoosenAround(int tile) { for (var d = 0; d < 4; d++) Loosen(_belt[Ahead(tile, d)] - 1); }
@@ -97,7 +97,7 @@ public sealed partial class Works
                         var next = NextTile(tiles[n]); var l = TileLong;
                         if (tiles[n].Does == Does.BridgeIn && next >= 0) l = TileLong * (Math.Abs(next % Map.N - tiles[n].Tile % Map.N) + Math.Abs(next / Map.N - tiles[n].Tile / Map.N));
                         if (len + l > MostTiles * TileLong) break;
-                        tiles[n].Long = l; len += l; chain.Add(n); var q = next >= 0 ? _belt[next] - 1 : -1; n = q >= 0 && Main(q) == n ? q : -1;
+                        tiles[n].Long = l; len += l; chain.Add(n); var q = next >= 0 ? _belt[next] - 1 : -1; n = q >= 0 && Main(q) == n ? q : -1; if (n >= 0 && tiles[n].Speed != tiles[chain[0]].Speed) break;
                     }
                     MakeRun(chain, len); c = n;
                 }
@@ -114,7 +114,7 @@ public sealed partial class Works
             r = _runCount++;
             if (r == _runs.Length) { Array.Resize(ref _runs, r * 2); Array.Resize(ref _lanes, r * 4); Array.Resize(ref _gap, r * 4 * Lane); Array.Resize(ref _item, r * 4 * Lane); Array.Resize(ref _runTile, r * 2 * MostTiles); }
         }
-        _runs[r] = new Run { First = chain[0], Tiles = chain.Count, Long = len, Speed = _beltSpeed }; var tiles = CollectionsMarshal.AsSpan(_tiles); var end = 0;
+        _runs[r] = new Run { First = chain[0], Tiles = chain.Count, Long = len, Speed = _tiles[chain[0]].Speed }; var tiles = CollectionsMarshal.AsSpan(_tiles); var end = 0;
         for (var i = chain.Count - 1; i >= 0; i--) { ref var t = ref tiles[chain[i]]; t.Run = r; t.EndAt = end; end += t.Long; _runTile[r * MostTiles + i] = chain[i]; }
         Span<int> at = stackalloc int[Lane]; Span<ushort> what = stackalloc ushort[Lane];
         for (var lane = 0; lane < 2; lane++)
@@ -308,7 +308,7 @@ public sealed partial class Works
                     ref var t = ref tiles[_runTile[r * MostTiles + k]]; var f = (t.EndAt + t.Long - mid) / (float)TileLong; int dx = t.Dir == 0 ? 1 : t.Dir == 2 ? -1 : 0, dz = t.Dir == 1 ? 1 : t.Dir == 3 ? -1 : 0;
                     var o = lane == 0 ? -0.24f : 0.24f; var x = Map.Wx(t.Tile % Map.N + 0.5 + dx * (f - 0.5) - dz * o); var z = Map.Wx(t.Tile / Map.N + 0.5 + dz * (f - 0.5) + dx * o); pos += ItemLong;
                     if (x < x0 || x > x1 || z < z0 || z > z1) continue; if (n == into.Length) return n;
-                    var over = t.Does == Does.BridgeIn ? Math.Clamp(Math.Min(f, t.Long / (float)TileLong - f + 0.5f), 0, 1) : 0; into[n++] = new Riding(_item[b + i], (float)x, (float)z, 0.8f + 3.6f * over, t.Dir);
+                    var over = t.Does == Does.BridgeIn ? Math.Clamp(Math.Min(f, t.Long / (float)TileLong - f + 0.5f), 0, 1) : 0; into[n++] = new Riding(_item[b + i], (float)x, (float)z, 0.8f + (Of(t.Thing).Height > 2 ? 3.6f : -1.8f) * over, t.Dir);
                 }
             }
         }

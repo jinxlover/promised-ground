@@ -11,7 +11,11 @@ public enum Does : byte { Belt, Splitter, BridgeIn, BridgeOut, Arm, Post, Pipe, 
 /// <summary>A thing humans can build. Amounts of liquid are counted in hundredths everywhere.</summary>
 public sealed record Building(string Name, Does Does, int W, int H, float Height, bool Solid, (int Item, int Count)[] Cost, float Work, float Kw, float Burn, string Runs, int Reach, int Holds, int Beds, float Supply,
     int Cover)
-{ public int Kind { get; init; } }
+{
+    public int Kind { get; init; }
+    /// <summary>Belts only: how far an item moves in a tick, 240 to the tile.</summary>
+    public int Speed { get; init; }
+}
 
 public sealed record Recipe(int Index, string Name, string Machine, int Ticks, (int Item, int Count)[] In, (int Item, int Count)[] Out, bool Poor, int Stage);
 public sealed record Raw(int Item, string Extractor, float PerMinute, bool Living);
@@ -74,7 +78,7 @@ public sealed class Catalog
             string S(string k) => x.TryGetProperty(k, out var v) ? v.GetString()! : ""; float F(string k, float d = 0) => x.TryGetProperty(k, out var v) ? v.GetSingle() : d; int I(string k, int d = 0) => (int)F(k, d);
             var does = Enum.Parse<Does>(S("does").Replace("_", ""), true); var name = S("name"); var solid = !x.TryGetProperty("solid", out var sv) || sv.GetBoolean(); if (does is Does.Belt or Does.BridgeIn or Does.BridgeOut or Does.Splitter) solid = false;
             var b = new Building(name, does, I("w"), I("h"), F("height"), solid, Amounts(x.GetProperty("cost")), F("work"), F("kw"), F("burn"), S("runs") + S("digs"), I("reach", does == Does.Arm ? 1 : 0), I("holds"), I("beds"), F("supply"), I("cover"))
-            { Kind = AddKind(name, Side.Humans, true, MathF.Max(I("w"), I("h")) * Map.Tile * 0.5f, F("height"), ["plain"]) };
+            { Kind = AddKind(name, Side.Humans, true, MathF.Max(I("w"), I("h")) * Map.Tile * 0.5f, F("height"), ["plain"]), Speed = I("speed", Works.GetProperty("belt_speed").GetInt32()) };
             if (b.Cost.Length > 4) throw new InvalidDataException(name + ": costs more than four kinds."); Buildings.Add(b); _building.Add(name, b);
         }
         var jobs = Works.GetProperty("jobs").EnumerateArray().Select(j => j.GetString()!).ToArray();

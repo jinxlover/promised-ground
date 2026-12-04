@@ -179,6 +179,11 @@ public sealed partial class Works
         return sum;
     }
 
+    private string Riding(int slot)
+    {
+        var r = _tiles[slot].Run; if (r < 0) return "nothing"; string a = _lanes[r * 2].Count > 0 ? Cat.Items[_item[r * 2 * Lane + _lanes[r * 2].Head]] : "", b = _lanes[r * 2 + 1].Count > 0 ? Cat.Items[_item[(r * 2 + 1) * Lane + _lanes[r * 2 + 1].Head]] : ""; return a == b ? a == "" ? "nothing just now" : a : a == "" ? b : b == "" ? a : a + " and " + b;
+    }
+
     // ---- why is that there ----
     /// <summary>In words: why it was wanted, what it is fed by, what it feeds, how it is doing.</summary>
     public string Explain(int thing)
@@ -194,6 +199,6 @@ public sealed partial class Works
         if (spot.Kind == Holder.Machine) { var m = Machines[spot.Slot]; s.Append($"; {m.State}, worked {100.0 * m.Worked / Math.Max(1, m.Worked + m.Starved + m.Full + m.Dark):F0}%"); }
         if (spot.Kind == Holder.Extractor) { var e = Extractors[spot.Slot]; s.Append($"; {e.State}"); }
         return s.ToString();
-        string Name(Spot p) { var id = ThingOf(p); return id < 0 ? "nothing yet" : Of(id).Does == Does.Machine ? Cat.Recipes[_things[id].Param].Name + " " + Of(id).Name : Of(id).Name; }
+        string Name(Spot p) { var id = ThingOf(p); return id < 0 ? "nothing yet" : p.Kind == Holder.Belt ? "a belt of " + Riding(p.Slot) : Of(id).Does == Does.Store ? "the " + Cat.Items[Math.Max(0, Things[id].Param)] + " " + Of(id).Name : Of(id).Does == Does.Machine ? Cat.Recipes[_things[id].Param].Name + " " + Of(id).Name : Of(id).Name; }
     }
 }

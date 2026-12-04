@@ -16,7 +16,7 @@ public static class FactoryTool
         if (a.Length == 0) { Console.Error.WriteLine(Usage); return 2; }
         if (a[0] == "speed") return Speed(int.Parse(V("--machines") ?? "10000"));
         if (a[0] != "run") { Console.Error.WriteLine(Usage); return 2; }
-        return Days(ulong.Parse(V("--seed") ?? "1"), double.Parse(V("--days") ?? "10"), V("--out") ?? "E:/Dirtside-data/out/factory", (V("--at") ?? "1,3,10").Split(',').Select(double.Parse).ToArray(), V("--only"), a.Contains("--why"));
+        return Days(ulong.Parse(V("--seed") ?? "1"), double.Parse(V("--days") ?? "10"), V("--out") ?? "E:/Dirtside-data/out/factory", (V("--at") ?? "0.7,2.7,9.7").Split(',').Select(double.Parse).ToArray(), V("--only"), a.Contains("--why"));
     }
 
     private static int Days(ulong seed, double days, string folder, double[] at, string? only, bool why)

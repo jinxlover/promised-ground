@@ -24,7 +24,7 @@ public sealed partial class Works
 {
     public readonly World World; public readonly Catalog Cat; public readonly Map Map; public readonly Ledger Ledger;
     private readonly List<Thing> _things = []; private readonly List<string> _why = []; private bool _dirty, _postsDirty, _pipesDirty; private readonly bool[] _spoil; private int _shown;
-    private readonly int _armTicks, _postReach, _postCover, _beltSpeed; public readonly int BridgeReach;
+    private readonly int _armTicks, _postReach, _postCover; public readonly int BridgeReach;
     public Span<Thing> Things => CollectionsMarshal.AsSpan(_things);
     public int Count => _things.Count;
     public Building Of(int thing) => Cat.Buildings[_things[thing].Building];
@@ -39,7 +39,7 @@ public sealed partial class Works
     public Works(World world, Catalog cat, Map map)
     {
         World = world; Cat = cat; Map = map; Ledger = new Ledger(cat.Items.Count); Allowed = new bool[cat.Recipes.Count]; var w = cat.Works;
-        _armTicks = w.GetProperty("arm_ticks").GetInt32(); _postReach = w.GetProperty("post_reach").GetInt32(); _postCover = w.GetProperty("post_cover").GetInt32(); _beltSpeed = w.GetProperty("belt_speed").GetInt32();
+        _armTicks = w.GetProperty("arm_ticks").GetInt32(); _postReach = w.GetProperty("post_reach").GetInt32(); _postCover = w.GetProperty("post_cover").GetInt32();
         BridgeReach = w.GetProperty("bridge_reach").GetInt32(); _spoil = new bool[cat.Items.Count]; foreach (var s in w.GetProperty("spoil").EnumerateArray()) _spoil[cat.Item(s.GetString()!)] = true;
         _belt = new int[map.N * map.N]; _cover = new ushort[map.N * map.N]; Array.Fill(_wheel, -1); _water = cat.Item("Water");
         foreach (var r in cat.Recipes) Allowed[r.Index] = cat.StartRecipes.Contains(r.Name);

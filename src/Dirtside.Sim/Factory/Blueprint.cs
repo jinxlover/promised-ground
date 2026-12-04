@@ -32,8 +32,8 @@ public sealed class Blueprint
         _beltFrom = new int[_lanes.Length]; _beltTo = new int[_lanes.Length]; _beltNeed = new int[_lanes.Length]; _join = new int[_c.Items.Count]; _zN = z0 - 2; _zS = Row(_lanes.Length - 1) + 2; _g = new int[_m.N * _m.N * 4]; _from = new int[_g.Length]; _seen = new int[_g.Length];
         _kept = new bool[_m.N * _m.N]; Arrange(); foreach (var c in _columns) for (var r = 1; r < 3 + 4 * c.Slots.Length; r++) for (var x = c.X; x < c.X + 10; x++) _kept[_m.At(x, RowZ(c, r))] = true; for (var z = Z0 - 1; z < _zS; z++) for (var x = X0 - 7; x < RoadEnd + 12; x++) _kept[_m.At(x, z)] = true;
         foreach (var p in _m.Patches) if (!p.Bugs) for (var x = p.X - p.Radius - 1; x <= p.X + p.Radius + 1; x++) _kept[_m.At(x, p.Z)] = true;
-        TownX = x0 + 18; TownZ = _zS + 33;
-        for (var z = _zN - 30; z <= _zS + 30; z++) for (var x = X0; x <= RoadEnd + 12; x++) if (_m.In(x, z)) _m.Keep[_m.At(x, z)] = true;
+        TownX = x0 + 18; TownZ = _zS + 37;
+        for (var z = _zN - 30; z <= _zS + 34; z++) for (var x = X0; x <= RoadEnd + 12; x++) if (_m.In(x, z)) _m.Keep[_m.At(x, z)] = true;
     }
     private int Id(string n) => n == "" ? 0 : _c.Item(n);
     private int Row(int belt) => Z0 + belt * 2;
@@ -202,8 +202,8 @@ public sealed class Blueprint
                 else { for (var q = 2; q <= mid; q++) if (Open("belt", x + 8, RowZ(c, q))) Put("belt", x + 8, RowZ(c, q), inward, -1, $"takes {_c.Items[item]} to the road", g, c.Things); Arm("arm_long", x + 6, r0, 0, item, $"puts out {_c.Items[item]}"); }
             }
             if (c.HasE1 && !slot.EndsWith('!') && r.Out.Any(q => q.Item == c.E1Item) && !Handed(c, k, c.E1Item)) c.EastTo = mid;
-            if (k < c.Links.Length && c.Links[k] == '>') Arm("arm", x + 4, r2 + 1, o, -1, $"hands {Clean(slot)} to the next machine");
-            if (k < c.Links.Length && c.Links[k] == '<') Arm("arm", x + 4, r2 + 1, inward, -1, $"hands {Clean(c.Slots[k + 1])} back");
+            if (k > 0 && k - 1 < c.Links.Length && c.Links[k - 1] == '>') Arm("arm", x + 4, r0 - 1, o, -1, $"hands {Clean(c.Slots[k - 1])} to the next machine");
+            if (k > 0 && k - 1 < c.Links.Length && c.Links[k - 1] == '<') Arm("arm", x + 4, r0 - 1, inward, -1, $"hands {Clean(slot)} back");
         }
         c.Built = n;
         void Arm(string kind, int x, int r, int dir, int filter, string why) => Put(kind, x, RowZ(c, r), dir, filter, why, g, c.Things);

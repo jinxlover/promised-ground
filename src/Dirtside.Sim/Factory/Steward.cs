@@ -103,7 +103,7 @@ public sealed class Steward
         for (var i = 0; i < _w.Extractors.Length; i++) { ref var e = ref _w.Extractors[i]; if (!e.Spent || !_replaced.Add(i)) continue; var item = e.Item; if (Urgent(() => Plans.AddMine(item))) { Say($"a new one for {_c.Items[item]}: the old spot is dug out"); return; } }
         var cold = 0; foreach (ref var m in _w.Machines) if (m.State == Doing.NoFuel) cold++; var coal = dig.GetValueOrDefault(I("Coal"));
         if ((cold > 0 || Started("power house") && _w.Engines.Length > 0 && Cold()) && coal.N > 0 && coal.N >= Plans.MineCount(I("Coal")) && coal.Busy / coal.N > 0.8 && Urgent(() => Plans.AddMine(I("Coal")))) { Say("another for Coal: fires are going out"); return; }
-        if (Backlog > 170) return; var hands = _p.Living * 1.4; if (_w.Machines.Length + _w.Extractors.Length > hands) return;
+        if (Backlog > 170) return; var hands = _p.Living * 1.9; if (_w.Machines.Length + _w.Extractors.Length > hands) return;
         foreach (var (item, (b, n)) in dig.OrderByDescending(x => x.Value.Busy / x.Value.N))
         {
             if (b / n < 0.93 || !_plan.GetProperty("mines").TryGetProperty(_c.Items[item], out var most) || Plans.MineCount(item) >= most.GetInt32() || n < Plans.MineCount(item)) continue; if (!Hungry(item, busy)) continue;
