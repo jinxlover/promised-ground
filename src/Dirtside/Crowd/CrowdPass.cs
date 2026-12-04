@@ -90,7 +90,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
                     var lod = kind.Lods[d]; var runs = lod.Runs.Select(r => Material(kind, r, indices.Count)).ToArray(); var one = runs.Where(r => !r.DoubleSided).Sum(r => r.Count);
                     _levels[k][d] = new Level(points.Count, indices.Count, one, lod.Indices.Length, lod.Triangles, runs); points.AddRange(lod.Points); skins.AddRange(lod.Skins); indices.AddRange(lod.Indices);
                     // Level d is enough for circles up to this many pixels across; the best one has no upper limit.
-                    _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / (Detail * (kind.Source.Parts.Count == 0 ? 2 : 1))); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.12f);
+                    _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / (Detail * (kind.Source.Parts.Count == 0 ? 2 : 1))); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.07f);
                 }
             }
             for (var i = 0; i < 1024; i++) rows.Add(default); // the frame after the last one is read with weight 0
@@ -144,8 +144,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
     }
 
-    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it. Safe from many threads for different i.</summary>
-    public void Place(int i, int kind, in Body body, bool airborne = false)
+    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it (the answer). Safe from many threads for different i.</summary>
+    public bool Place(int i, int kind, in Body body, bool airborne = false)
     {
         var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
         for (var v = 0; v < Views; v++)
@@ -162,6 +162,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             _seen[seen + v] = (ushort)(kind * MaxLods + lod); any = true;
         }
         if (any) ((Body*)_bodies.Data)[i] = body;
+        return any;
     }
 
     /// <summary>Whether cascade <paramref name="c"/> alone serves everything a body standing on the ground can shade: well inside its square (clear of

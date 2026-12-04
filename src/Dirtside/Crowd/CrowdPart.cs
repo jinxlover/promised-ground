@@ -17,13 +17,13 @@ public sealed unsafe class CrowdPart : ILivePart
 
     private struct Slot
     {
-        public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
+        public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High, Shown; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
-        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor;
+        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
         /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
         public Vector3 Sag0, Sag1;
         // As last drawn, for the velocity target.
@@ -35,7 +35,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     private readonly LiveContext _c; private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly KindInfo[] _infos; private readonly int[] _kindOf; private readonly int _heap;
     private Slot[] _slots = new Slot[4096]; private int _used; private int[] _free = new int[4096]; private int _freeCount; private int[] _slotOfBody = new int[4096]; private ulong[] _seats = new ulong[4096];
-    private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private bool _stirred;
+    private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private readonly (double X, double Z, float R)[] _stirred = new (double, double, float)[256]; private int _stirredCount;
     private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
@@ -83,7 +83,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     public void OnTick(LiveContext c)
     {
-        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _stirred = false; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
+        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         for (var i = 0; i < _bodyCount; i++)
         {
             ref readonly var b = ref bodies[i]; var s = _slotOfBody[i]; // most bodies stay where they were in the list
@@ -93,7 +93,7 @@ public sealed unsafe class CrowdPart : ILivePart
         for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
         foreach (ref readonly var h in c.Sim.Happenings)
         {
-            if (h.Kind == HappeningKind.Ground) _stirred = true;
+            if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
         }
         Seat(bodies);
@@ -131,7 +131,7 @@ public sealed unsafe class CrowdPart : ILivePart
         // Where it stands.
         s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X; s.Z1 = b.Z; s.Yaw1 = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw;
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
-        if (!dead || gone > 0.001f || fresh || _stirred || s.DeadFor < 1) Stand(ref s, b, info, dead, human, fresh);
+        if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
@@ -160,18 +160,27 @@ public sealed unsafe class CrowdPart : ILivePart
         s.Act = b.Act; s.ActTime = b.ActTime;
     }
 
+    /// <summary>Whether the ground under a still body changed this tick.</summary>
+    private bool Stirred(double x, double z, float radius) { for (var i = 0; i < _stirredCount; i++) { ref var g = ref _stirred[i]; double dx = x - g.X, dz = z - g.Z, r = g.R + radius; if (dx * dx + dz * dz < r * r) return true; } return false; }
+
+    /// <summary>Asking for the ground's height is the dearest thing in a tick. A small body asks three times every other tick (every fourth when
+    /// nothing shows it) and walks on along that slope in between; a large one asks five times a tick.</summary>
     private void Stand(ref Slot s, in BodyView b, KindInfo info, bool dead, bool human, bool fresh)
     {
-        var sim = _c.Sim; var small = info.Radius <= 1; var reach = small ? 0.45f : info.Radius * 0.7f; var y = sim.Ground(b.X, b.Z); var up = s.Up1;
-        // Small ones look at the slope every other tick; nobody can see the difference and the ground is the dearest thing here.
-        if (fresh || dead || !small || ((_c.Sim.Tick + b.Id) & 1) == 0)
+        var sim = _c.Sim; var small = info.Radius <= 1; var soft = human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
+        if (small)
         {
-            float e = sim.Ground(b.X + reach, b.Z), w = sim.Ground(b.X - reach, b.Z), n = sim.Ground(b.X, b.Z - reach), o = sim.Ground(b.X, b.Z + reach); var slope = new Vector2(e - w, o - n) / (2 * reach);
-            slope *= human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; if (slope.Length() > 1.2f) slope *= 1.2f / slope.Length();
-            var target = Vector3.Normalize(new Vector3(-slope.X, 1, -slope.Y)); up = fresh ? target : Vector3.Normalize(Vector3.Lerp(s.Up1, target, 1 - MathF.Exp(-Dt / (0.07f + 0.13f * info.Radius))));
-            if (!small) { y = MathF.Min(y + 0.15f * reach, (e + w + n + o) * 0.2f + y * 0.2f); if (!fresh) y = s.Y1 - b.Lift + (y - s.Y1 + b.Lift) * (1 - MathF.Exp(-Dt / (0.06f * info.Radius))); }
+            if (!fresh && !dead && ((sim.Tick + b.Id) & (s.Shown ? 1 : 3)) != 0) y = s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
+            else { const float reach = 0.5f; y = s.Ground = sim.Ground(b.X, b.Z); s.AskedX = b.X; s.AskedZ = b.Z; s.Slope = new Vector2(sim.Ground(b.X + reach, b.Z) - y, sim.Ground(b.X, b.Z + reach) - y) / reach; }
+            slope = s.Slope;
         }
-        else if (!small) y = s.Y1;
+        else
+        {
+            var reach = info.Radius * 0.7f; y = sim.Ground(b.X, b.Z); float e = sim.Ground(b.X + reach, b.Z), w = sim.Ground(b.X - reach, b.Z), n = sim.Ground(b.X, b.Z - reach), o = sim.Ground(b.X, b.Z + reach);
+            slope = new Vector2(e - w, o - n) / (2 * reach); y = MathF.Min(y + 0.15f * reach, (e + w + n + o) * 0.2f + y * 0.2f); if (!fresh) y = s.Ground + (y - s.Ground) * (1 - MathF.Exp(-Dt / (0.06f * info.Radius))); s.Ground = y;
+        }
+        slope *= soft; if (slope.Length() > 1.2f) slope *= 1.2f / slope.Length();
+        var target = Vector3.Normalize(new Vector3(-slope.X, 1, -slope.Y)); up = fresh ? target : Vector3.Normalize(Vector3.Lerp(up, target, 1 - MathF.Exp(-Dt / (0.07f + 0.13f * info.Radius))));
         s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
         if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
     }
@@ -241,7 +250,7 @@ public sealed unsafe class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255),
             Age = (uint)Math.Min(255, s.DeadFor * 0.7f),
         };
-        _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
 
     private (Vector3, Quaternion) Where(ref Slot s)
