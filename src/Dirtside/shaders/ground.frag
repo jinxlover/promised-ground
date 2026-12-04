@@ -21,7 +21,9 @@ void main()
     {
         vec2 shape = textureLod(changeShape, changeAt, 0.0).rg; rise = shape.r; trench = shape.g;
         if (trench < TRENCH_TOP - 0.01) discard;
-        soil = textureLod(changeSoil, changeAt, 0.0);
+        // What was trodden or thrown has no straight edge: where it is looked up wanders by up to a metre.
+        vec2 stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
+        soil = textureLod(changeSoil, changeAt + vec3(stray * 2.6 * smoothstep(1.0, 3.2, trench) * changeScale / CHANGE_TEXELS, 0.0), 0.0);
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
                     textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
@@ -132,7 +134,7 @@ void main()
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
-        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.07, puddle * puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.07, puddle * puddle); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {

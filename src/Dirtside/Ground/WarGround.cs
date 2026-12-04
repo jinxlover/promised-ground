@@ -18,7 +18,7 @@ public sealed class WarGround : ILivePart
 
     private readonly LiveContext _c; private readonly Earth? _earth; private readonly Model[] _models = []; private readonly List<Thing> _things = []; private readonly List<Matrix4x4>[] _at = [];
     private readonly float[] _tread = new float[N * N]; private readonly byte[] _stage = new byte[N * N]; private readonly Queue<(double X, double Z, float R, float Amount)> _wear = new(); private bool _moved = true; private int _since = 1000, _first = -1; private double _ox, _oz; private Dice _d;
-    private static readonly string[] Names = ["bush_a", "bush_b", "bush_c", "dead_tree_c", "debris_log", "debris_planks", "debris_crate", "debris_scrap", "sandbag_a", "sandbag_b", "wire_coil", "tank_trap", "debris_clods", "duckboard"];
+    private static readonly string[] Names = ["dead_tree_a", "dead_tree_b", "dead_tree_d", "dead_tree_c", "debris_log", "debris_planks", "debris_crate", "debris_scrap", "sandbag_a", "sandbag_b", "wire_coil", "tank_trap", "debris_clods", "duckboard"];
     private const int Bush = 0, Stump = 3, Log = 4, Planks = 5, Crate = 6, Scrap = 7, Bag = 8, Wire = 10, Trap = 11, Clods = 12, Board = 13;
 
     public string Name => "ground";
@@ -39,7 +39,7 @@ public sealed class WarGround : ILivePart
         return true;
     }
 
-    /// <summary>The front as it was found: belts of churned ground before the trench, footpaths, dragged and driven ways.</summary>
+    /// <summary>The front as it was found:  belts of churned ground before the trench, footpaths, dragged and driven ways.</summary>
     private void Old()
     {
         var e = _earth!;
@@ -80,7 +80,7 @@ public sealed class WarGround : ILivePart
         for (var i = 0; i < 9; i++)
         {
             double x = _d.Range(-150, -18), z = _d.Range(-170, 170); var way = (i & 1) == 0 ? _d.Range(1.2f, 1.9f) : _d.Range(-0.3f, 0.3f); var long_ = _d.Range(22, 60);
-            for (var s = 0f; s < long_; s += _d.Range(1.2f, 3.2f)) { if (_d.Chance(0.3f)) { s += _d.Range(3, 9); continue; } double px = x + Math.Cos(way) * s + _d.Range(-0.6f, 0.6f), pz = z + Math.Sin(way) * s + _d.Range(-0.6f, 0.6f); if (_d.Chance(0.16f)) Put(Stump, px, pz, 0.5f, _d.Range(0.45f, 1.0f), 0.12f); else Put(Bush + _d.Below(3), px, pz, 0.6f, _d.Range(0.45f, 0.85f)); _earth!.Wear(px, pz, 1.4f, 0.5f); }
+            for (var s = 0f; s < long_; s += _d.Range(1.2f, 3.2f)) { if (_d.Chance(0.3f)) { s += _d.Range(3, 9); continue; } double px = x + Math.Cos(way) * s + _d.Range(-0.6f, 0.6f), pz = z + Math.Sin(way) * s + _d.Range(-0.6f, 0.6f); if (_d.Chance(0.16f)) Put(Stump, px, pz, 0.5f, _d.Range(0.45f, 1.0f), 0.12f); else Put(Bush + _d.Below(3), px, pz, 0.6f, _d.Range(0.14f, 0.34f), 0.1f); /* bare shrubs */ _earth!.Wear(px, pz, 1.4f, 0.5f); }
         }
         // A shot-up copse, stumps and fallen trunks.
         for (var i = 0; i < 5; i++) { double x = _d.Range(-130, -20), z = _d.Range(-160, 160); for (var k = 0; k < 12; k++) { double px = x + Bell() * 9, pz = z + Bell() * 9; Put(_d.Chance(0.55f) ? Stump : Log, px, pz, 0.7f, _d.Range(0.35f, 1.0f), 0.2f); } }

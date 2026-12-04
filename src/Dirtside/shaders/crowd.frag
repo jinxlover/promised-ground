@@ -145,7 +145,7 @@ void main()
         albedo = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), high * top * 0.80);
     }
     else
-        albedo *= 0.80 + 0.46 * top * shell; // the sun and the dust of the road on a living back
+        albedo *= 0.72 + 0.44 * top * shell; // the sun and the dust of the road on a living back
 
     Surface s;
     s.albedo = albedo;

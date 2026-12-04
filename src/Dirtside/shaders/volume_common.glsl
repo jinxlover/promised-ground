@@ -132,7 +132,7 @@ float volumeShapeDensity(int i, float d, float edge, float detail, float up)
         // Live bursts: billows are carved out of a softened density, so the lumps the voxels hold (half a metre at best) get
         // crisp cauliflower skins and creases at every size. With age the skin softens and the creases open into wisps.
         float old = smoothstep(0.7, 2.8, age);
-        float cut = mix(1.25, 1.35, old) * (1.0 - detail) + 0.5 * (1.0 - edge);
+        float cut = mix(1.25, 1.75, old) * (1.0 - detail) + 0.5 * (1.0 - edge);
         d *= edge;
         if (volumeLasting(i))
             cut = cut * mix(0.15, 1.0, smoothstep(0.04, 0.25, up)) + 0.7 * smoothstep(0.3, 1.0, up); // whole flames at its foot, torn to wisps as it climbs
@@ -174,7 +174,7 @@ float volumeExtinctionScale(int i, float glow)
     float kind = vols.v[i].look.x;
     // Live bursts: solid while they boil, then ever thinner, so what hangs is a veil and not a wall.
     if (volumeCarved(i))
-        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.085, smoothstep(0.75, 2.2, age))) * mix(1.0, 0.6, glow);
+        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.085, smoothstep(0.75, 2.2, age)) * mix(1.0, 0.16, smoothstep(1.35, 2.2, age))) * mix(1.0, 0.6, glow);
     // White smoke is thinner throughout so light passes into it and its edges read as translucent wisps.
     float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : 0.38 * mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
     return old * mix(1.0, 0.6, glow);

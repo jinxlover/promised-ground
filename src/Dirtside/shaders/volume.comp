@@ -133,7 +133,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         albedo = mix(soot, dirt, low * 0.85);
         albedo = mix(albedo, ash, smoothstep(1.3, 3.75, age) * (0.35 + 0.4 * smoothstep(3.0, 10.0, hm)));
         if (volumeCarved(i))
-            albedo = kind < 0.235 ? vec3(0.42, 0.415, 0.40) : mix(albedo, ash * (volumeLasting(i) ? 0.62 : 1.45), (volumeLasting(i) ? 0.25 : 0.85) * smoothstep(0.7, 2.2, age));
+            albedo = kind < 0.235 ? vec3(0.42, 0.415, 0.40) : mix(albedo, ash * (volumeLasting(i) ? 0.62 : 1.45), (volumeLasting(i) ? 0.25 : 0.85) * smoothstep(0.7, 2.2, age)) * (volumeLasting(i) || kind < 0.235 ? 1.0 : mix(1.0, 0.44, smoothstep(1.3, 2.1, age)));
         albedo = mix(albedo, spray, sprayness);
         // Gas that was burning a moment ago is the blackest soot.
         albedo *= mix(1.0, 0.6, smoothstep(0.0, 0.25, raw.y / 4500.0) * (1.0 - glow));
@@ -159,11 +159,11 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float fill = kind < 0.5 ? mix(0.45, 0.8, smoothstep(1.2, 3.2, age)) : 0.5;
     // The fill octaves read the blurred optical depth (lg.a), see volume_light.comp.
     float ms = t * phase + fill * (0.5 * exp(-0.3 * lg.a) * hgPhase(c, 0.25) + 0.25 * exp(-0.09 * lg.a));
-    vec3 sunL = frame.sunColour.rgb * ms * mix(1.0, 1.45, smoothstep(0.5, 2.0, age));
+    vec3 sunL = frame.sunColour.rgb * ms * mix(1.0, 1.35, smoothstep(0.5, 2.0, age)) * (c > 0.0 ? 1.0 - 0.35 * c : 1.0);
     float up = clamp(hm / 8.0, 0.0, 1.0);
     vec3 amb = frame.skyColour.rgb * (volumeCarved(i) ? 0.4 + 0.9 * lg.g : 0.2 + 0.8 * lg.g) * mix(0.6, 1.0, fill)
              + frame.groundColour.rgb * mix(0.7, 0.2, up) * (0.3 + 0.7 * t) * mix(0.6, 1.0, fill);
-    vec3 fire = blackbody(2100.0) * lg.b * 26.0 * V.look.z * V.tint.w;
+    vec3 fire = blackbody(2100.0) * lg.b * 48.0 * V.look.z * V.tint.w;
     vec3 scatter = max(albedo * (sunL + amb + fire), frame.skyColour.rgb * 0.016); // grey-brown inside, never black
 
     // Emission: white-yellow core, orange, dull red, bright enough to bloom.
@@ -175,7 +175,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         // Lumpy hot spots from the noise; a steep rise to a blinding core that blooms.
         // It glows out of the creases between the lumps, and only where there is fire all round: no lone hot balls.
         float lumps = 1.45 - 1.15 * detail, among = smoothstep(0.02, 0.20, lg.b / max(V.tint.w, 0.1));
-        emit = bb * (glow * 30.0 + pow(glow, 3.5) * 85.0) * lumps * mix(0.12, 1.0, among) * V.look.z * V.tint.w;
+        emit = bb * (glow * 44.0 + pow(glow, 3.0) * 42.0) * lumps * mix(0.12, 1.0, among) * V.look.z * V.tint.w;
     }
 
     src += sigma * scatter + sigma * emit / max(volumeExtinctionScale(i, glow), 0.2);
