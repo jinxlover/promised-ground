@@ -36,6 +36,11 @@ WinterLine's renderer. **Never touch `Games\WinterLine` or anything in `E:\Winte
 - Numbers about the game live in `data/`, not in code.
 - The simulation must not allocate each tick; the renderer must not allocate per body.
 
+## Every design has a practical reason (the user, 4 December 2026)
+- Nothing gets modelled until its reason is in the register in `docs/design/GAME_BIBLE.md`: the problem, the shape that solves it, the price it pays.
+- Gravity is 0.9 of Earth's: **8.83 m/s2**, for rules and picture alike. Weight falls by a tenth; mass does not.
+- No Gravediggers, drop coffins, shovel emblems, brimmed miner helmets or brown plate. The user rejected them.
+
 ## Originality
 Warhammer, Tyranids, Helldivers and Defilade are **inspiration for feeling, shape language and quality.** Every design, name, symbol,
 sound and model is ours. No eagles, skull-and-wing badges, huge round shoulder armour, or recognisable creatures from those games.
