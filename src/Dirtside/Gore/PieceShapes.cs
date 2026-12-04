@@ -59,7 +59,8 @@ public sealed class PieceShapes
     {
         changed = false; if (_kinds.TryGetValue(kind, out var had)) return had;
         var path = Path.Combine(AssetFolder.Find(), "models", kind + ".gore.glb"); if (!File.Exists(path)) return _kinds[kind] = null;
-        var model = GlbLoader.Load(path); var found = new Dictionary<string, int>(); var chunks = new List<int>();
+        var model = GlbLoader.Load(path); // Pieces wear the textures of the whole animal: own.body is textures/models/<kind>/body.
+        var skin = new Model { Path = Path.Combine(Path.GetDirectoryName(path)!, kind + ".glb"), Materials = model.Materials, Lods = model.Lods }; var found = new Dictionary<string, int>(); var chunks = new List<int>();
         foreach (var node in model.Nodes)
         {
             if (node.Parts.Count == 0) continue;
@@ -69,7 +70,7 @@ public sealed class PieceShapes
             if (Matrix4x4.Decompose(local, out scale, out var turn, out var place)) for (var i = 0; i < v.Length; i++) { v[i].Position = Vector3.Transform(v[i].Position * scale, turn); v[i].Normal = Vector3.Normalize(Vector3.Transform(v[i].Normal / scale, turn)); var t = Vector3.Transform(new Vector3(v[i].Tangent.X, v[i].Tangent.Y, v[i].Tangent.Z), turn); v[i].Tangent = new Vector4(t, v[i].Tangent.W); }
             var b = new Builder(); b.V.AddRange(v); b.I.AddRange(ix); b.Middle(out shape.Middle); Measure(shape, b.V, shape.Middle); shape.Triangles = ix.Count / 3;
             if (place.LengthSquared() > 1e-6f) shape.Home = place + shape.Middle;
-            var set = meshes.Resolve(model, biggest.Material).Set; var all = ix.ToArray();
+            var set = meshes.Resolve(skin, biggest.Material).Set; var all = ix.ToArray();
             shape.Levels = [Keep(v, all, set, shape.Middle), Keep2(v, all, set, shape, 9f), Keep2(v, all, set, shape, 4f)];
             found[node.Name] = All.Count; if (shape.Meat) chunks.Add(All.Count); All.Add(shape);
         }
