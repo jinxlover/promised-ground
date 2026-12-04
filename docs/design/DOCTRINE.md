@@ -89,23 +89,26 @@ A human *player* may fight more carefully than this. The computer commander lean
 - **It can reach us.** Let their Carriers work, and attacks slacken (the Quiet). Return the dead, and the country heals. It is the one move humans find hardest to make.
 
 ## 3b. The hive, and going wild
-**The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* *"The link works through a psionic connection."* ✔ The rest of the workings are a proposal.
+**The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* *"The link works through a psionic connection."* *"They also get a building that produces a circle that provides connection so they have stable structures as well as the mobile ones. Being cut off from the hive should be rare and difficult and a result of poor planning."* ✔ The rest of the workings are a proposal.
 
 **The hive is the partnership of all of them.** Each bug is somebody, with a trade and a memory. Near a **link**, they also share the hive: what others see, what is needed, who is hurt, where home is. Everything in this file that is wise about bugs (the sums, carrying home, sparing the land, partnerships) **is the hive thinking through them. A lone bug can't do it.** There is still no queen and no brain to kill: it is held by all of them, and by the dead they have taken in.
 
 **How it reaches them: psionically.** Mind to mind, at once, through earth, smoke and walls. No sound or smell carries it. One bug alone is too faint to be heard by the next, so some have grown to pass it on. **Copper-fed feelers and combs are what carry it,** which is why copper households think faster together and why they fight for copper. **Not by scent, touch or drumming** ✔ (the user), in war or at home: trails, alarms, meetings and work orders all run through the hive. A road is strong because the hive remembers it being used.
 **The dead are in it too.** What a body knew is taken into the hive at the turning place, **and some of those bodies were ours.**
-| Link | What it is | First guess |
+
+**One rule: inside any circle, a bug is linked to the whole hive.** No chains, no wires between circles.
+
+| Circle | What it is | Radius, first guess |
 |---|---|---|
-| **Beadle** | The walking link. Comb and long copper feelers. The copper is why it carries so far | 35 m to each bug, 130 m to the next Beadle |
-| **Great kinds** (Bier, Verger) | Weak links for those on and round them | 12 m, 40 m |
-| **Standing combs** | Grown posts along trails, fed by Porters. The hive's reach on the ground, and as important to them as wires are to us | 50 m, each within 100 m of the next |
-| **The great comb,** at home | Where the chain must lead back to. A cut-off group still has its own small hive, without the rest's knowledge | |
+| **The Comb** (psy tower) ✔ a building | **The stable link.** A tall grown tower ribbed with copper. Built by Masons, fed by Porters, hard to break. The player places it, and its circle shows on the ground. Every home starts with a great one | 250 m. The great one at home 600 m |
+| **The Beadle** (Psybug) ✔ walks | **The moving link,** for going beyond the towers | 80 m |
+| **Great kinds** (Bier, Verger) | A small circle for those on and round them | 20 m |
 
-Links overlap. Killing one thins the hive. Killing several, or cutting the chain, breaks it.
+**Staying linked is the normal state.** Combs cover home, works and roads. A household goes out with at least two Psybugs, kept apart and behind shields, and a Comb is grown as soon as ground is held. Circles overlap, so losing one link usually changes nothing except the spare. **In a well-planned war, hardly any bug ever goes wild.**
 
+**You have to blunder to be cut off:** march past the last tower with one Psybug, put every Psybug in one place, leave a far nest with a single Comb and no guard, or stay when the links are falling. The bug player sees the circles, sees which groups have no spare, and is warned early. The computer plans the same way and keeps a spare.
 **Going wild**
-1. **Waver** (about 4 seconds): feelers search, steps fall out of time, attacks stop half made. A link that comes back now mends it.
+1. **Waver** (about 15 seconds): feelers search, steps fall out of time, attacks stop half made. **They turn back by themselves towards the last circle they knew,** and any link mends it at once. Most cut-offs end here.
 2. **Wild:** what is left is an animal with a trade's body, and **nobody looking after anything.**
 
 | Kind | Wild |
@@ -123,24 +126,25 @@ Links overlap. Killing one thins the hive. Killing several, or cutting the chain
 **Why this is the heart of the theme.** Cut off from the hive, bugs **waste, trample and kill without reason. They become like us.** Humans never had a link to lose. The game shows it and never says it.
 
 **Why it is good to play**
-- **For humans:** a real choice. Break the hive, and the clever attack falls apart, but what is left is faster, fearless and everywhere, and it doesn't go home at dawn. Worth it with the wire up and the guns loaded. A disaster over your own town.
-- **For a bug player:** links are the supply line. Where to put Beadles and combs, when to risk one forward, and sometimes when to **let go on purpose.**
-- **Human tools:** marksmen and guns to kill links; breaking the comb line; later a **jammer,** a heavy crewed machine that drowns the link in a small area and gives its crew nosebleeds and bad dreams. Smoke and walls don't stop it. Bugs answer with more links, decoys and hiding them.
-- **What people feel.** Close to a brain bug: pressure behind the eyes, a taste of copper, hands a little slow. Some hear a voice they know, from somebody buried. Command calls it fatigue. Signallers hear it in the static first, so a good one can tell roughly where a link is.
-- **Between battles:** wild bands left behind are a danger to both sides, until somebody brings them back or kills them.
+- **For a bug player:** towers are how the hive claims land. Where the next one goes, how far to reach beyond it, and how many Psybugs to risk: that is planning, and good planning is rewarded by never seeing a wild bug.
+- **For humans:** not a button that switches bugs off. It takes scouting, patience and weight to strip a force of every link, and the chance comes when the other side overreached. Then the clever attack falls apart, and what is left is faster, fearless and everywhere. Splendid in front of loaded guns, a disaster in your own town.
+- **Human tools:** marksmen and guns on Psybugs; a proper attack to bring down a tower, which is a battle of its own; later a **jammer,** a heavy crewed machine that shrinks circles near it but can't cut anybody off alone, and gives its crew nosebleeds and bad dreams. Smoke and walls don't stop the link. Bugs answer with spares, decoys and new towers.
+- **Losing a tower** costs reach and sight, and the land round it, long before it costs anybody's mind.
+- **What people feel.** Close to a Psybug or under a tower: pressure behind the eyes, a taste of copper, hands a little slow. Some hear a voice they know, from somebody buried. Command calls it fatigue. Signallers hear it in the static first, so a good one can tell roughly where a link is.
+- **Between battles:** a wild band is rare and talked about: a danger to both sides, until somebody brings it back or kills it.
 
 **You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction, fighting among themselves. The ear knows it too: one low tone under everything, felt more than heard, and then it stops.
 
 **Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is a partnership and not a master; it runs on grown copper; it includes the dead, ours among them; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
 
 ## 3c. What the invaders call them
-**The user's direction (4 December 2026)** ✔: *"The bugs should get unoriginal names from the perspective of the human invaders, so beadles 'brain bugs'."* Only **brain bug** is the user's. The rest are proposals.
+**The user's direction (4 December 2026)** ✔: *"The bugs should get unoriginal names from the perspective of the human invaders."* The Beadle is the **Psybug** (the user; it replaces their first idea, *brain bug*). The rest are proposals.
 
 **The rule.** A soldier's name is the first dull word for what it looks like or does to him, usually with *bug* after it. Nobody asked what it is for. **The human player sees and hears only these names.** The older names (Beadle, Porter, Keeper...) are the bugs' own: used in files and code, and on screen only when somebody plays as the bugs. Every new bug, bug gun or bug building gets both before it is modelled.
 
 | Their own name | What we call it | | Their own name | What we call it |
 |---|---|---|---|---|
-| **Beadle** | **Brain bug** ✔ | | **Biter** | Chewer bug |
+| **Beadle** | **Psybug** ✔ | | **Biter** | Chewer bug |
 | **Hurrier** | Blade bug | | **Porter** | Basket bug |
 | **Shoveller** | Shield bug | | **Crucible** | Oven bug |
 | **Bier** | Truck bug | | **Cask** | Fuel bug |
@@ -162,7 +166,7 @@ Links overlap. Killing one thins the hive. Killing several, or cutting the chain
 | **Hearth** | Smoke hole | |
 | **Seam** | Bug pit | |
 | **Cistern** | Fuel hole | |
-| **Standing comb** | Bug pole | |
+| **Comb** | Psy tower | That it is how they hear each other, and their dead |
 
 **The names are part of the theme.** They are easy to kill things by. Seen from the other side, the same creature has a name, a job and neighbours.
 
@@ -183,7 +187,7 @@ Links overlap. Killing one thins the hive. Killing several, or cutting the chain
 | The last stand | Call fire on themselves | Hide the memory: the oldest are carried out first |
 
 ## 5. How to beat each, and how each tempts the other
-- **Against bugs:** break their links and let them go wild, if you can live with what comes; burn the dead, cut the carriers' way home, break partnerships, hold what they need to carry. Bait them with a rich, loosely guarded store. They do sums, and sums can be fooled.
+- **Against bugs:** burn the dead, cut the carriers' way home, break partnerships, hold what they need to carry. Bait them with a rich, loosely guarded store. They do sums, and sums can be fooled. If they overreach, take their last links, and be ready for what comes.
 - **Against humans:** let them shell empty ground, let them overreach, take what feeds the guns, outlast the timetable. Bait them with a nest that looks important.
 - **The trap in each nature:** humans win battles and lose the country. Bugs keep the country and can let a beaten enemy get away.
 
@@ -205,6 +209,6 @@ Headless, from many AI battles, within the testing rule:
 3. Swap the two sums by a switch and the battles look wrong at once. If nobody can tell, the sides aren't different enough.
 4. Burning the dead clearly weakens the bugs' next week, and clearly raises the district's Hunger.
 5. After ten days, ground held by each side can be told apart from a picture.
-6. Kill every link over a household and all of it is wild within 10 seconds; bring one back and most of it is calm within 10 more. Wild bugs hurt their own side measurably.
-7. Breaking links helps humans in some battles and costs them others. If it is always right or never right, change the numbers.
+6. **Going wild is rare:** in battles between two sensible computer players, under 2 bugs in 100 ever do. Force it in a test by removing every link: the group wavers, turns back, and is wild if nothing reaches it; a link brings most of it back within 10 seconds.
+7. Killing one Psybug or one tower of a well-planned force sends nobody wild. A household sent out on purpose with one Psybug and no tower is clearly at risk.
 8. **The viewer's test, for the film:** shown one minute with no words, a stranger can say what each side came for.
