@@ -28,6 +28,23 @@ public sealed partial class PlaySmoke(string folder)
     private void Click(string words) { Mouse(() => Where(words), 3); Button(0); }
     private Vector2 Where(string words) { var at = _app.Ui.Find(words); Check(at is not null, $"\"{words}\" is on no panel"); return at ?? new Vector2(5); }
 
+    /// <summary>Waits for something, at most so many frames.</summary>
+    private void Until(int most, Func<bool> so, string what) { Do(0, () => { _until = so; _left = most; _what = what; }); Do(1, () => { }); }
+    private Func<bool>? _until; private int _left; private string _what = "";
+
+    // A panel and lines on the ground, as the other parts make them: what IUi promises.
+    private bool _panel; private int _tab; private bool _on = true; private string _words = "hello"; private readonly float[] _numbers = [.. Enumerable.Range(0, 24).Select(i => i * 4f)]; private Vector2 _ring;
+    public void Draw(Ui ui)
+    {
+        if (!_panel) return; ui.Ring(_ring, 14, Ui.Glow, 3); ui.Ring(_ring, 11, Ui.Bone, 3, 0.4f); ui.Line(_ring + new Vector2(-25, -30), _ring + new Vector2(-25, 30), Ui.Glow, 3); ui.Word(_ring, 3, "a word over the ground", Ui.Bone); ui.Line2(new Vector2(300, 700), new Vector2(420, 760), Ui.Bone, 1.5f);
+        if (ui.Panel("test", "Numbers", new Vector2(1180, 120), new Vector2(430, 420)))
+        {
+            ui.Tabs("t", ref _tab, "Weapons", "Bodies", "Bugs", "Squads"); ui.Text("Longer words are broken into lines by themselves where the panel ends, so nobody has to count letters."); ui.Toggle("A switch", ref _on); ui.SameLine(); ui.Button("Put back"); ui.TextBox("w", ref _words);
+            for (var i = 0; i < _numbers.Length; i++) ui.Slider("n" + i, "Number " + i, ref _numbers[i], 0, 100, "0.0", "What number " + i + " does, in plain words.");
+        }
+        ui.EndPanel();
+    }
+
     private void Write()
     {
         double t = 0; Vector2 f = default, g = default; float n = 0; Vector2 Part(float x, float y) => _app.Ui.Size * new Vector2(x, y);
@@ -64,6 +81,11 @@ public sealed partial class PlaySmoke(string folder)
         Press("Minus"); Press("Minus"); Press("Minus"); Do(1, () => Check(C.Speed == 0.25f, $"three steps slower than 2x is {C.Speed}")); Click("4x"); Do(300, () => Check(C.Speed == 4, "the button 4x did nothing")); Click("1x"); Press("Home"); Picture("playing.png", 90);
         Do(1, () => { var s = _app.Sound!; Check(s.Heard > 50, $"only {s.Heard} sounds were made"); Check(s.Audio.Failure is null, $"sound failed: {s.Audio.Failure}"); }); Mouse(() => Part(0.5f, 0.5f)); Do(90, () => _app.Hands.Wheel(9)); Picture("near.png");
 
+        // The panel: tip, typing, scrolling, dragging, folding; what happens in it doesn't reach the ground.
+        Do(1, () => { _ring = Map; _panel = true; }); Mouse(() => Where("Number 3"), 60); Picture("panel.png", 1); Do(1, () => { n = C.Camera.ViewWidthMetres; Check(C.Ground(Where("Number 3")) is null, "the ground answers through a panel"); g = Where("Number 5"); }); Do(20, () => _app.Hands.Wheel(-2)); Do(1, () => Check(Where("Number 5").Y < g.Y - 60 && C.Camera.ViewWidthMetres == n, "the wheel didn't scroll the panel, or went through it"));
+        Mouse(() => Where("Number 5") + new Vector2(375, 0)); Button(0); Do(2, () => _app.Hands.Type("77.5x")); Press("Backspace"); Press("W"); Press("Enter"); Do(1, () => Check(_numbers[5] == 77.5f, $"77.5 was typed, the number is {_numbers[5]}"));
+        Do(1, () => g = Where("Numbers")); Mouse(() => g); Do(2, () => _app.Hands.Button(0, true)); Mouse(() => g + new Vector2(-300, 80), 3); Do(3, () => _app.Hands.Button(0, false)); Do(1, () => Check(Vector2.Distance(Where("Numbers"), g + new Vector2(-300, 80)) < 3, $"the panel was dragged from {g} to {Where("Numbers")}")); Button(0); Do(1, () => { _app.Ui.Seen!.Remove("Number 5"); }); Do(1, () => { }); Do(1, () => { Check(_app.Ui.Find("Number 5") is null, "a click on the title didn't fold the panel"); _panel = false; });
+
         Balance();
 
         // Esc waits. Other graphics in the middle of a battle.
@@ -72,13 +94,17 @@ public sealed partial class PlaySmoke(string folder)
 
         // Another shape of window, then none at all, then back.
         Do(20, () => _window.Size = new int2(1280, 800)); Do(1, () => Check(_app.Window.Width == 1280 && _app.Window.Height == 800, "the window's size wasn't followed")); Picture("small.png"); Do(20, () => Size = new int2(0, 0)); Do(20, () => Size = null); Do(20, () => _window.Size = new int2(1600, 900)); Do(1, () => Check(_app.Window.Width == 1600 && _skipped >= 15, "minimising and coming back went wrong"));
+
+        // A small battle to its end, and again.
+        Do(2, () => C.Begin(new PlaySetup(3, 60, 120))); Do(5, () => { Check(_app.Battles == 3, "a part couldn't begin a battle"); C.Speed = 4; }); Until(4000, () => _app.Ui.Find("Keep watching") is not null, "the end wasn't told"); Picture("end.png", 5); Click("Again"); Do(5, () => { }); Do(1, () => Check(_app.Battles == 4 && C.Setup.Bugs == 60, "Again didn't begin the same battle"));
+        Do(10, () => _window.Maximize()); Do(1, () => Check(_app.Window.Width == _window.FramebufferSize.X && !_window.Visible, "the largest window went wrong"));
         Press("Escape"); Click("Quit"); Do(5, () => { });
     }
 
     /// <summary>Before each frame of a battle. False when the script is over.</summary>
     public bool Before()
     {
-        if (++_frames > 6000) { Check(false, "the script took too long"); return false; } if (_wait-- > 0) return true; if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
+        if (++_frames > 9000) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
     }
     public void Skipped() => _skipped++;
     public void After()

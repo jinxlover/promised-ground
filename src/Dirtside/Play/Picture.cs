@@ -17,12 +17,12 @@ public sealed class Picture : IDisposable
     public int Width => Live.Width; public int Height => Live.Height;
     public float Aspect => Live.Aspect;
 
-    public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height)
+    public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null)
     {
         _renderer = new FrameRenderer(gpu, width, height, earth, quality);
-        _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
+        step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
         Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height };
-        _dressing = new GroundDressing(_meshes, _renderer.Ground); _parts = LiveRun.Make(Live, null);
+        step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); _parts = LiveRun.Make(Live, null, step);
     }
 
     public void Tick() { foreach (var p in _parts) p.OnTick(Live); }
