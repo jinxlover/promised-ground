@@ -12,6 +12,7 @@ public sealed class SettingsState
 {
     private static readonly Lazy<BattleNumbers> Shared = new(() => { var s = new PlaySetup(); return BattleNumbers.Own(s.Bugs, s.Men); });
     private static readonly JsonSerializerOptions Plain = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    public static BattleNumbers Known => Shared.Value;
     public BattleNumbers Numbers { get; } = Shared.Value;
 
     /// <summary>Where presets, what was used last, and the battle files made from it are kept. Tests and the window's script point it elsewhere.</summary>

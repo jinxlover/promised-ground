@@ -27,16 +27,18 @@ public sealed partial class Commands : IPlayPart
     /// <summary>The numbers of the groups in hand.</summary>
     public IReadOnlyCollection<int> Chosen => _chosen;
 
-    public Commands(PlayContext c) => _n = c.Battle.CopyGroups(_g);
+    public Commands(PlayContext c) { _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; }
 
-    private static bool Mine(in GroupInfo g) => g.Side == Side.Humans;
+    /// <summary>The developer panel can give the player the bugs too.</summary>
+    private static bool _bugs;
+    private static bool Mine(in GroupInfo g) => g.Side == Side.Humans || _bugs;
     private static bool Guns(in GroupInfo g) => g.Kind is GroupKind.Howitzers or GroupKind.Mortars;
     private int Find(int number) { for (var i = 0; i < _n; i++) if (_g[i].Number == number) return i; return -1; }
     private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k);
+        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i]))) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k);
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c);
         var strip = _hand is Hand.Free or Hand.Move && Strip(c, input); Press(c, input); if (strip) return;
         switch (_hand)
@@ -90,7 +92,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (Vector2.Distance(_press, input.Mouse) < ClickPixels) { if (!input.OverPanel) Click(c, Under(c, input.Mouse, out _), input.Shift, false); return; }
         if (!input.Shift) _chosen.Clear(); Span<Vector2> q = stackalloc Vector2[4]; if (!Corners(c, _press, input.Mouse, q)) return;
-        foreach (ref readonly var b in c.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && Within(q, new Vector2((float)b.X, (float)b.Z)) && c.Battle.GroupOf(b.Id) is >= 0 and var g) _chosen.Add(g);
+        foreach (ref readonly var b in c.Battle.Bodies) if ((b.Side == Side.Humans || _bugs) && b.Act is not (Act.Dead or Act.Wounded) && Within(q, new Vector2((float)b.X, (float)b.Z)) && c.Battle.GroupOf(b.Id) is >= 0 and var g) _chosen.Add(g);
     }
 
     private void Click(PlayContext c, int group, bool add, bool see)

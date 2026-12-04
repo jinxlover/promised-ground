@@ -25,7 +25,7 @@ public sealed partial class Commands
     {
         if (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0) foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; ui.Ring(Where(c, b), 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White with { W = 0.6f } : Quiet with { W = 0.28f }, 1.5f);
+            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; ui.Ring(Where(c, b), 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White with { W = 0.6f } : Quiet with { W = 0.28f }, 1.5f);
         }
         for (var i = 0; i < _n; i++)
         {
@@ -38,9 +38,9 @@ public sealed partial class Commands
     private string Label(int i)
     {
         ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player) return l.Text;
-        l.Was = g; l.Text = $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}. {g.Doing}{(g.Player ? "" : " (computer)")}"; return l.Text;
+        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}. {g.Doing}{(g.Player ? "" : " (computer)")}"; return l.Text;
     }
-    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Household", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
     private static readonly string[] SquadNames = Enumerable.Range(1, 64).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
@@ -79,7 +79,7 @@ public sealed partial class Commands
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (Mine(_g[i])) _cellOf[_cells++] = i; _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans) _cellOf[_cells++] = i; _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
     }
 
     /// <summary>The mouse on the strip. True when it was used up there.</summary>

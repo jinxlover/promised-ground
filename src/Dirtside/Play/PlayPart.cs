@@ -43,10 +43,18 @@ public sealed class PlayContext
     public required Action<PlaySetup> Begin { get; init; }
     public required PlaySetup Setup { get; init; }
     public required Action Quit { get; init; }
+    /// <summary>The groups the player has in hand, kept by the part that selects them.</summary>
+    public IReadOnlyCollection<int> Chosen { get; set; } = [];
+    /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
+    public PlayWatch Watch { get; init; } = new();
 }
 
 /// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>
-public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, string? Data = null);
+public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, string? Data = null)
+{
+    /// <summary>A problem report (or recording) to play instead of a battle of one's own.</summary>
+    public string? Replay { get; init; }
+}
 
 /// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>
 public sealed class PlayInput
@@ -69,6 +77,8 @@ public interface IUi
     void Text(string text, Vector4? colour = null, float size = 15);
     bool Button(string text, float width = 0);
     bool Toggle(string text, ref bool on);
+    /// <summary>A toggle whose words are orange while it is on: for things that change the game.</summary>
+    bool Cheat(string text, ref bool on) => Toggle(text, ref on);
     /// <summary>Drag, or click the number and type it. True when changed.</summary>
     bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null);
     /// <summary>A slider for a number that has a usual value: a mark shows it, a changed one is orange with a small arrow back. True when changed.</summary>

@@ -21,7 +21,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class PlayApp
 {
-    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high]\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER)";
+    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
 
     private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
@@ -40,6 +40,7 @@ public sealed class PlayApp
     private BattleSim? _sim; private Picture? _picture; private PlayContext? _c; private PlayCamera? _camera; private PlayView? _view; private List<IPlayPart> _parts = []; private PlaySound? _sound;
     private Task? _ahead; private long _told; private double _time, _drawn; private float _effective, _was = 1; private int _index; private readonly float[] _heat = new float[Side * Side]; private bool _endSeen, _keepMenu, _remake; private PlaySetup? _want; private Task<BattleSim>? _making;
     private const int Side = 40; private const float Cell = 16; // where shots, blasts and deaths were lately
+    private readonly PlayWatch _watch = new(); private BattleTape? _tape; private readonly Action _step; private double _stepMs, _sinceSlow = 9; private bool _wantReport, _photo; private int _spareMen = 220, _spareBugs = 3000;
     private double _pace; private int _paceFrames; private readonly Action _whileWaiting; private float _dt = 1 / 60f;
 
     /// <summary>The window has another shape or size than the picture was made for (it is stretched and cut to fit meanwhile).</summary>
@@ -49,51 +50,66 @@ public sealed class PlayApp
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; string? folder = null, data = null, quality = null; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; string? folder = null, data = null, quality = null, replay = null, only = null; var check = false; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
             {
-                if (args[i] == "--play") continue; if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} needs a value."); var (flag, v) = (args[i], args[++i]); int N() => int.Parse(v, CultureInfo.InvariantCulture);
+                if (args[i] == "--play") continue; if (args[i] == "--check") { check = true; continue; } if (args[i] == "--log") { GameLog.More = ~0; continue; } if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} needs a value."); var (flag, v) = (args[i], args[++i]); int N() => int.Parse(v, CultureInfo.InvariantCulture);
                 switch (flag)
                 {
                     case "--play-smoke": folder = Path.GetFullPath(v); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
-                    case "--data": data = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
+                    case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
         }
         catch (Exception e) when (e is ArgumentException or FormatException or OverflowException) { Console.Error.WriteLine($"{e.Message}\n{Usage}"); return 2; }
-        var log = smoke ? "" : StartLog(); if (!smoke) AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, log);
+        if (check) { if (replay is null) { Console.Error.WriteLine($"--check needs --replay.\n{Usage}"); return 2; } return CheckReplay(replay); }
+        if (!smoke) StartLog(args); AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, smoke); TaskScheduler.UnobservedTaskException += (_, e) => GameLog.Say(Area.Game, "WRONG: work on the side failed: " + e.Exception);
         try
         {
             if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
-            if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); }
+            if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); }
+            if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); if (quality is not null) settings = settings with { Quality = quality };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
             _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data ?? last.Data), smoke ? new PlaySmoke(folder!) : null).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay }, smoke ? new PlaySmoke(folder!) { Only = only } : null).Run(); } finally { Glfw.Terminate(); }
         }
-        catch (Exception e) { if (smoke) { Console.Error.WriteLine(e); return 1; } Trouble(e, log); return 1; }
+        catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }
 
-    /// <summary>Everything the game has to say goes to a file beside it, and the black console window a double-click opens goes away.</summary>
-    private static string StartLog()
+    /// <summary>Everything the game has to say goes into its log, and the black console window a double-click opens goes away.</summary>
+    private static void StartLog(string[] args)
     {
-        foreach (var folder in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(PlaySettings.Usual)! })
-            try
-            {
-                Directory.CreateDirectory(folder); var path = Path.Combine(folder, "dirtside-log.txt"); var w = TextWriter.Synchronized(new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true });
-                w.WriteLine(FormattableString.Invariant($"Dirtside, {DateTime.Now:yyyy-MM-dd HH:mm:ss}")); if (GetConsoleProcessList(new uint[2], 2) <= 1) FreeConsole(); Console.SetOut(w); Console.SetError(w); return path;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return "";
+        var head = Machine(args); foreach (var folder in new[] { Path.Combine(SettingsState.Usual, "logs"), Path.Combine(AppContext.BaseDirectory, "logs") })
+            try { GameLog.Start(folder, head); break; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        if (GetConsoleProcessList(new uint[2], 2) <= 1) FreeConsole(); if (GameLog.Path == "") return; Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true));
     }
 
-    private static void Trouble(Exception? e, string log)
+    /// <summary>The head of the log: the game, the PC, how it was started.</summary>
+    private static string Machine(string[] args)
     {
-        try { Console.Error.WriteLine(e); } catch (IOException) { }
-        var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 900) words = words[..900] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(log == "" ? "" : $"\n\nThe whole story is in\n{log}")}", "Dirtside", 0x10);
+        var chip = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"); try { if (OperatingSystem.IsWindows()) chip = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", chip) as string ?? chip; } catch (Exception e) when (e is IOException or System.Security.SecurityException) { }
+        return string.Create(CultureInfo.InvariantCulture, $"Dirtside {BattleTape.GameVersion}\n{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{RuntimeInformation.OSDescription}, {chip?.Trim()}, {Environment.ProcessorCount} threads, {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20} MB memory, {RuntimeInformation.FrameworkDescription}\nStarted with: {string.Join(' ', args)}");
+    }
+
+    private static void Trouble(Exception? e, bool smoke)
+    {
+        if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (smoke) { Console.Error.WriteLine(e); ProblemReport.SaveCrash(e); return; }
+        var report = ProblemReport.SaveCrash(e); var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
+    }
+
+    /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
+    private static int CheckReplay(string file)
+    {
+        try
+        {
+            var r = ProblemReport.Open(file); using var sim = Make(r.Setup, r.SpareMen, r.SpareBugs); var tape = new BattleTape(sim, r.Setup, r.SpareMen, r.SpareBugs, new SettingsState().Numbers, r); while (true) { tape.Feed(); if (!tape.Playing) break; sim.Step(); tape.Stepped(); }
+            Console.WriteLine($"{file}\nrecorded by {r.Version}, played by {BattleTape.GameVersion}\n{r.Events.Count(e => e.What == "order")} orders, {r.Events.Count(e => e.What == "cheat")} cheats, {r.Events.Count(e => e.What == "numbers")} changes of numbers, {r.Events.Count(e => e.What == "check")} checks; tick {sim.Tick}, the battle's number {sim.Hash():X16}\n{(tape.FirstWrong < 0 ? $"The same battle: all {tape.Agreed} checks agree." : $"NOT the same battle: {tape.Agreed} checks agree, the first that doesn't is at tick {tape.FirstWrong}.")}"); return tape.FirstWrong < 0 ? 0 : 1;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or FormatException) { Console.Error.WriteLine(e.Message); return 2; }
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int MessageBoxW(nint window, string text, string title, uint kind);
     [DllImport("kernel32.dll")] private static extern uint GetConsoleProcessList(uint[] list, uint many);
@@ -103,9 +119,9 @@ public sealed class PlayApp
 
     private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script)
     {
-        Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
+        Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this);
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close();
         Console.WriteLine($"Letters: {_pass.Font.Name}"); if (script is not null) return; _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
@@ -134,7 +150,10 @@ public sealed class PlayApp
     public void Quit() => _window.ShouldClose = true;
     public void Remember(PlaySettings s) { Settings = s; s.Save(_settingsFile); }
     public void Continue() { if (_menu.Front) GoHome(); _menu.Close(); }
-    public void Begin(PlaySetup setup) => _want = setup;
+    /// <summary>The same setup again plays the same recording again; any other is a battle of the player's own.</summary>
+    public void Begin(PlaySetup setup) => _want = setup == Setup ? setup : setup with { Replay = null };
+    /// <summary>Plays a problem report back.</summary>
+    public void Replay(string file) { _want = ProblemReport.Open(file).Setup with { Replay = file }; _menu.Close(); }
     public void SetVolume(float v) => Settings = Settings with { Volume = v };
     public void SetGraphics(string quality, float scale) { Remember(Settings with { Quality = quality, RenderScale = scale }); _remake = true; }
     public void SetFullScreen(bool full) { Remember(Settings with { FullScreen = full }); if (_script is null) GoFull(full); }
@@ -155,9 +174,9 @@ public sealed class PlayApp
 
     private (int W, int H) RenderSize() => (Math.Max(320, (int)(_swapchain.Width * Settings.RenderScale) & ~1), Math.Max(180, (int)(_swapchain.Height * Settings.RenderScale) & ~1));
 
-    private static BattleSim Make(PlaySetup s)
+    private static BattleSim Make(PlaySetup s, int spareMen, int spareBugs)
     {
-        var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, Data = s.Data is { } d ? BattleData.Load(d) : null });
+        var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, SpareMen = spareMen, SpareBugs = spareBugs, Data = s.Data is { } d ? BattleData.Load(d) : null });
     }
 
     private void TearDown()
@@ -167,12 +186,12 @@ public sealed class PlayApp
 
     private void Show(BattleSim sim)
     {
-        var watch = Stopwatch.StartNew(); _sim = sim; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = false; _index = 0; var earth = sim.Earth;
+        var watch = Stopwatch.StartNew(); _sim = sim; _tape = new BattleTape(sim, Setup, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
         var camera = new OrbitCamera { Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x, z) }; var view = _view = new PlayView(camera, sim.Ground);
         _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
         var c = new PlayContext
         {
-            Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit,
+            Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch,
             Ground = at => _ui.Busy || _menu.Open || at.X < 0 || at.Y < 0 || at.X > _ui.Size.X || at.Y > _ui.Size.Y ? null : view.Under(at), Pick = Pick,
         };
         view.Set(_ui.Size, _picture.Aspect); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
@@ -194,23 +213,47 @@ public sealed class PlayApp
     private void Wait(bool quiet = false) { try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
     private static long Need(double t) => (long)Math.Floor(t / Tick + 1e-9) + 1;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it.</summary>
-    private void StepAhead() { if (_ahead is null && _effective > 0 && _sim!.Tick == _told && Need(_time + _dt * _effective) > _told) _ahead = Task.Run(_sim.Step); }
+    private void StepAhead() { if (_ahead is null && _effective > 0 && _sim!.Tick == _told && Need(_time + _dt * _effective) > _told) _ahead = Task.Run(_step); }
+    /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
+    private void StepOnce() { var t = Stopwatch.GetTimestamp(); _tape!.Feed(); _sim!.Step(); _tape.Stepped(); _stepMs += Stopwatch.GetElapsedTime(t).TotalMilliseconds; }
+    private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
 
     private void Work()
     {
-        Wait(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
-        if (_want is { } want && _making is null) { TearDown(); Setup = want; _want = null; _making = Task.Run(() => Make(want)); }
-        if (_c is not { } c) { Loading(input, window, typed); return; }
+        _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
+        if (_want is { } want && _making is null) { TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); } var (men, bugs) = (_spareMen, _spareBugs); _making = Task.Run(() => Make(want, men, bugs)); }
+        if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; _view!.Set(ui.Size, _picture!.Aspect);
-        if (!_menu.Open) foreach (var p in _parts) p.Update(c, input); Keys(c, input);
+        _watch.Lap("window"); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
-        _effective = !_menu.Open ? c.Speed : _menu.Front ? 1 : 0; Advance(c); c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
-        _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect); _picture.Ready(_time, _drawn, _index);
-        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) p.Draw(c, ui); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } ui.End();
+        _effective = !_menu.Open ? c.Speed : _menu.Front ? 1 : 0; var playing = _tape!.Playing; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add("rules (beside the picture)", _stepMs); _stepMs = 0; } if (playing && !_tape.Playing) { c.Speed = 0; } c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
+        _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
+        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } _script?.Draw(ui); TopLine(c, ui); Ending(ui); } ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
-        _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; }
-        _drawn = _time; if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height);
+        _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; }
+        _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
+    }
+
+    private BattleTape.Recording? _recording; private BattleEnd _endWas;
+
+    /// <summary>The picture for a problem report is here.</summary>
+    private void Photographed(PlayContext c)
+    {
+        _photo = false; Wait(); (int, int, byte[])? picture = null; try { picture = _swapchain.TakeCapture(); } catch (InvalidOperationException e) { GameLog.Say(Area.Graphics, "WRONG: no picture for the report: " + e.Message); } _watch.Report = ProblemReport.Save(_watch.Report is { WordsIn: false } r ? r.Words : "", _tape, Settings, ProblemReport.State(_sim!, c), picture);
+    }
+
+    private double _lastFrame;
+    /// <summary>The frame is done: where its time went, and a line in the log if it was a slow one.</summary>
+    private void Measured()
+    {
+        var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (ms <= 0 || ms > 5000) return; var (part, worst) = _watch.End(ms); _sinceSlow += ms / 1000;
+        if (ms > 50 && _sinceSlow > 2 && _index > 60 && _script is null) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame: {ms:0} ms, {part} {worst:0} ms")); }
+    }
+
+    private static void Typed(PlayInput i)
+    {
+        foreach (var k in i.Pressed) GameLog.Say(Area.Input, $"Key {(i.Ctrl ? "Ctrl+" : "")}{(i.Shift ? "Shift+" : "")}{k}"); if (i.LeftPressed || i.RightPressed) GameLog.Say(Area.Input, FormattableString.Invariant($"{(i.LeftPressed ? "Left" : "Right")} button at {i.Mouse.X:0}, {i.Mouse.Y:0}")); if (i.LeftReleased) GameLog.Say(Area.Input, FormattableString.Invariant($"Left button up at {i.Mouse.X:0}, {i.Mouse.Y:0}")); if (i.Wheel != 0) GameLog.Say(Area.Input, FormattableString.Invariant($"Wheel {i.Wheel:0.#}"));
     }
 
     private void Over(Brutal.VulkanApi.CommandBuffer commands, VkImageView view) => _pass.Record(commands, view, _swapchain.Width, _swapchain.Height);
@@ -218,19 +261,19 @@ public sealed class PlayApp
     /// <summary>On by this frame's time at the chosen speed. If the rules take too long for that, less: the battle slows down, it never jumps.</summary>
     private void Advance(PlayContext c)
     {
-        var to = _time + _dt * _effective; var began = Stopwatch.GetTimestamp(); var stepped = false;
+        var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         while (_told < Need(to))
         {
-            if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > 25) break; _sim.Step(); stepped = true; }
-            _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(); _sound!.Tick(c.Live); Warm();
-            foreach (var p in _parts) p.OnTick(c);
+            if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > 25) break; StepOnce(); stepped = true; }
+            _told++; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); _watch.Lap("sound");
+            foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
 
     private void Keys(PlayContext c, PlayInput input)
     {
-        if (input.Take("F11")) SetFullScreen(!Settings.FullScreen);
+        if (input.Ctrl && input.Take("F12")) _wantReport = true; if (input.Take("F11")) SetFullScreen(!Settings.FullScreen);
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
         if (_menu.Open) return; if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (input.Take("Home")) GoHome();
     }
@@ -269,15 +312,15 @@ public sealed class PlayApp
             for (var i = 0; i < Speeds.Length; i++) { ui.SameLine(); if (ui.Button(i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{Speeds[i]:0}x"), 42, c.Speed == Speeds[i])) c.Speed = Speeds[i]; }
             var t = _sim!.Tally; ui.SameLine(); ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
         }
-        ui.EndPanel(); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED", Ui.Bone, 20, middle: true);
+        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 100), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED", Ui.Bone, 20, middle: true);
     }
 
     private void Ending(Ui ui)
     {
-        if (_endSeen) return; var end = _sim!.End; if (end == BattleEnd.None) return; const float wide = 460; var t = _sim.Tally;
+        var end = _sim!.End; if (end == BattleEnd.None || _endSeen && end == _endWas) return; if (end != _endWas) { GameLog.Say(Area.Rules, $"The battle has ended: {end}"); _endSeen = false; _endWas = end; } const float wide = 460; var t = _sim.Tally;
         if (ui.Panel("end", "", new Vector2((ui.Size.X - wide) / 2, ui.Size.Y * 0.16f), new Vector2(wide, 0), movable: false))
         {
-            ui.Text(end switch { BattleEnd.NoPeople => "The trench has fallen", BattleEnd.NoBugs => "Every bug is dead", _ => "The bugs are going home" }, null, 24);
+            ui.Text(end switch { BattleEnd.NoPeople => "The trench has fallen", BattleEnd.NoBugs => "Every bug is dead", BattleEnd.Won => "You have won (you said so)", BattleEnd.Lost => "You have lost (you said so)", _ => "The bugs are going home" }, null, 24);
             ui.Text($"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every household has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died.");
             ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine(); if (ui.Button("Again", 136)) Begin(Setup); ui.SameLine(); if (ui.Button("New battle", 136)) { _endSeen = true; _menu.Show(PlayMenu.Page.NewBattle); }
         }

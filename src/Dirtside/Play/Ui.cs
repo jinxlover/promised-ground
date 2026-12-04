@@ -140,10 +140,12 @@ public sealed class Ui(UiPass pass) : IUi
         Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), text, held && hover ? Black with { W = 1 } : Bone, 15); return clicked;
     }
 
-    public bool Toggle(string text, ref bool on)
+    public bool Cheat(string text, ref bool on) => Toggle(text, ref on, on ? Glow : Bone);
+    public bool Toggle(string text, ref bool on) => Toggle(text, ref on, Bone);
+    private bool Toggle(string text, ref bool on, Vector4 ink)
     {
         var id = Name(text); var w = Measure(text, 15) + 28; var at = Place(w, Row); var (hover, _, clicked) = Touch(id, at, new Vector2(w, Row)); if (clicked) on = !on; var b = at + new Vector2(1, (Row - 16) / 2); Rect(b, new Vector2(16, 16), Faint(hover ? 0.30f : 0.16f), 3); if (on) Rect(b + new Vector2(3, 3), new Vector2(10, 10), Orange, 2);
-        Letters(at + new Vector2(25, (Row - 18) / 2), text, Bone, 15); return clicked;
+        Letters(at + new Vector2(25, (Row - 18) / 2), text, ink, 15); return clicked;
     }
 
     public bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null)

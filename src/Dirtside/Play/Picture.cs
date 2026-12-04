@@ -25,12 +25,13 @@ public sealed class Picture : IDisposable
         step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); _parts = LiveRun.Make(Live, null, step);
     }
 
-    public void Tick() { foreach (var p in _parts) p.OnTick(Live); }
+    public void Tick(PlayWatch? w = null) { foreach (var p in _parts) { p.OnTick(Live); w?.Lap(p.Name + ", tick"); } }
+    public IEnumerable<(string Name, string Line)> Summaries() { foreach (var p in _parts) if (p.Summary is { } s) yield return (p.Name, s); }
 
     /// <summary>Before drawing, while the rules stand still: everything that reads the battle.</summary>
-    public void Ready(double time, double previous, int index)
+    public void Ready(double time, double previous, int index, PlayWatch? w = null)
     {
-        var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); foreach (var p in _parts) p.Frame(c); _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
+        var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); foreach (var p in _parts) { p.Frame(c); w?.Lap(p.Name); } _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
         _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180));
     }
 

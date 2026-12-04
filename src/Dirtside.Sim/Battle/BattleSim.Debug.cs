@@ -29,6 +29,7 @@ public sealed partial class BattleSim
     /// <summary>The number of the group a decision was made by or in, as in <see cref="GroupInfo.Number"/>; -1 when it was everybody's commander.</summary>
     public int GroupOf(in Decision d) => !d.Group ? GroupOf(d.Who) : d.Side == Side.Bugs ? Infantry + _batteries.Length + d.Who : d.Who < Infantry ? d.Who : -1;
     public int FirstHousehold => Infantry + _batteries.Length;
+    public int Squads => Infantry;
     public string DoingOf(int group) => group < 0 ? "" : group < Infantry ? Doing(_squads[group], Standing(_squads[group])) : group < FirstHousehold ? Doing(_batteries[group - Infantry], 2, 1) : group - FirstHousehold < _houses.Length ? Doing(_houses[group - FirstHousehold]) : "";
 
     /// <summary>Where a group wants to be. False: it stays.</summary>

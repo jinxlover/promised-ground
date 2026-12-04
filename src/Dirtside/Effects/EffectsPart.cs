@@ -40,6 +40,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
 
     public static EffectsPart? Current { get; private set; }
     public int VolumesNow => _volumes.Used;
+    /// <summary>For the log: clouds that gave way to newer ones, frames whose particles were full, particles now.</summary>
+    public (int Volumes, int Frames, int Particles) Given => (_volumes.Dropped, _particles.Skipped, _particles.LastBlocks * 64);
     public string Name => "effects";
     public int Order => 200;
 

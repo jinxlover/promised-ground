@@ -13,7 +13,9 @@ public sealed partial class PlaySmoke(string folder)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else Write(); }
+    /// <summary>"dev": only the developer panel's part.</summary>
+    public string? Only { get; init; }
 
     private PlayContext C => _app.Context!;
     private Vector2 Map => new(C.Camera.Focus.X, C.Camera.Focus.Z);
@@ -104,7 +106,7 @@ public sealed partial class PlaySmoke(string folder)
     /// <summary>Before each frame of a battle. False when the script is over.</summary>
     public bool Before()
     {
-        if (++_frames > 9000) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
+        if (++_frames > 16000) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
     }
     public void Skipped() => _skipped++;
     public void After()
