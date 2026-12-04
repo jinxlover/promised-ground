@@ -107,7 +107,7 @@ float volumeEdgeFade(int i, vec3 u, bool fine)
     return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
 }
 
-// Kind 0.25 (live bursts, fires, black smoke).
+// Kind 0.25 live bursts, 0.28 fires and black smoke, 0.22 white smoke that goes on.
 bool volumeCarved(int i) { return abs(vols.v[i].look.x - 0.25) < 0.05; }
 // Kind 0.28: fires and columns that go on.
 bool volumeLasting(int i) { return abs(vols.v[i].look.x - 0.28) < 0.01; }

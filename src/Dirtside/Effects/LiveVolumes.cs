@@ -135,13 +135,13 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public bool Fire(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d)
     {
         var scale = Math.Clamp(size / 2.6f, 0.35f, 3f);
-        return Lasting(_blaze, at - new Vector3(0, 0.15f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(0.75f), 1, 0.28f, 0.25f, 0.17f, ref d);
+        return Lasting(_blaze, at - new Vector3(0, 0.15f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(0.6f), 1, 0.28f, 0.25f, 0.17f, ref d);
     }
 
     /// <summary>Smoke that lasts: white screen smoke, or black from something that smoulders.</summary>
     public bool Smoke(Vector3 at, float size, float seconds, bool black, double start, int owner, ref Sim.Dice d) =>
         Lasting(black ? _blaze : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
-            black ? new Vector3(0.9f) : new Vector3(0.8f, 0.79f, 0.77f), black ? 0 : 1, black ? 0.28f : 1f, 0, black ? 0.17f : 0.25f, ref d);
+            black ? new Vector3(0.9f) : Vector3.One, black ? 0 : 1, black ? 0.28f : 0.22f, 0, black ? 0.17f : 0.25f, ref d);
 
     private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d)
     {

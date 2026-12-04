@@ -124,7 +124,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
         albedo = mix(soot, dirt, low * 0.85);
         albedo = mix(albedo, ash, smoothstep(1.3, 3.75, age) * (0.35 + 0.4 * smoothstep(3.0, 10.0, hm)));
         if (volumeCarved(i))
-            albedo = mix(albedo * 1.25, ash, 0.75 * smoothstep(0.8, 2.6, age));
+            albedo = kind < 0.235 ? vec3(0.42, 0.415, 0.40) : mix(albedo, ash * 0.62, (volumeLasting(i) ? 0.25 : 0.8) * smoothstep(0.8, 2.4, age));
         albedo = mix(albedo, spray, sprayness);
         // Gas that was burning a moment ago is the blackest soot.
         albedo *= mix(1.0, 0.6, smoothstep(0.0, 0.25, raw.y / 4500.0) * (1.0 - glow));
