@@ -277,11 +277,11 @@ They follow the squad's casualty setting. After one failed try nobody goes again
 - Cut-off, broken or wounded humans in the open may give up.
 - Prisoners are walked back. They talk a little on the way and more at a **holding post**: where a base was, how many vehicles they saw, a tunnel mouth, a minefield. They only know what that man had seen, so it can be old or partial.
 - Holdouts take prisoners **underground**. Getting yours back means going down there.
-- Freed men return with their experience. Prisoners can be exchanged or evacuated for a reward. Killing them hurts morale and Claim and is never rewarded.
+- Freed men return with their experience. Prisoners can be exchanged or evacuated for a reward. Killing them costs no morale and no Claim (below).
 - **The Lien** impounds people in cages, to be won back. **The Standing** leave them asleep in rings, to be woken.
 - Other sources: scouts, drones, radar, terminals, papers, listening posts.
 
-> **PROPOSAL, for the user.** Our own soldiers sleep well, and the game never scolds. The line above about killing prisoners, and those about civilians in 12.6 and 16, do scold. *Change to:* **our men's morale never falls for killing prisoners or civilians, and Claim is untouched. The bill comes by itself:** a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, villages stop trading and talking, and some join the Holdouts. Nobody says why. *Until you say yes, the old rule stands.*
+> **Killing prisoners and civilians carries no penalty** ✔ (the user, 4 December 2026). Our soldiers sleep well, and the game never scolds: **morale, Claim and Stipend are untouched,** and it earns nothing either. What follows comes by itself: a dead man tells you nothing and can't be exchanged, enemies who have heard stop surrendering, villages stop trading and talking, and some join the Holdouts. Nobody says why.
 
 ---
 
@@ -547,7 +547,7 @@ Plants and ground too: bursting pods, deep snow, thin ice, quicksand, clinging b
 
 **Battle modifiers:** slower calls; longer cooldowns; one call fewer; **smudged strokes** (strokes are mirrored); heavy anti-air; poor map; more patrols; two enemy factions fighting each other and you; one faction's special version; a roaming titan; low supply; no Dirts; **friendly Dirts fighting across the map**; civilians present; a named enemy commander.
 
-**Civilians** run, hide, follow soldiers who lead them, and can be carried. Those you kill cost Stipend, Claim and morale. *(A change is proposed in section 9.)*
+**Civilians** run, hide, follow soldiers who lead them, and can be carried. Killing them carries no penalty ✔, only what follows from it (section 9).
 
 **Friendly Dirts** arrive by Dray in named squads. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
 
@@ -1022,7 +1022,6 @@ It is fine as a working name. **Choose a new public name, or get proper legal ad
 | 6 | Money | One price, no cash shop, bigger paid expansions later | Decide before P3 |
 | 7 | Co-op before versus | Yes | Versus needs balance and servers sooner |
 | 8 | Draft lines in bible section 15 | Yours to write or clear | |
-| 9 | Killing prisoners and civilians: no telling off, only consequences (section 9) | Yes | Morale and Claim still fall |
 
 ---
 
