@@ -30,7 +30,7 @@ public enum Task : byte { Idle, Eat, Rest, Cut, Fetch, Bring, Melt, Tend, Rear, 
 
 public struct Bug
 {
-    public int Body, Trade, Chamber, Goal, Slot, Item, Amount, From, To, Corpse; public Task Task; public Leg Leg; public float Timer, Hunger, Tired, Along, Side, Tx, Tz, Idle; public long Born; public bool Dead, Back, Lying, OnDuty; public byte Melting; public Route? Road; public int Cell;
+    public int Body, Trade, Chamber, Goal, Slot, Item, Amount, From, To, Corpse; public Task Task; public Leg Leg; public float Timer, Hunger, Tired, Along, Side, Tx, Tz, Idle, OnLeg; public long Born; public bool Dead, Back, Lying, OnDuty; public byte Melting; public Route? Road; public int Cell;
 }
 /// <summary>The way between two chambers as their feet have made it.</summary>
 public sealed class Route { public float[] X = [], Z = [], D = []; public int A, B, Map; public long Made; public float Strength; public float Length => D.Length > 0 ? D[^1] : 0; }
@@ -166,7 +166,7 @@ public sealed partial class Household
     }
     private void GoTo(ref Bug b, int chamber, bool post, int slot = -1)
     {
-        var v = World.Bodies.Of(b.Body); b.Goal = chamber; var c = Chambers[chamber]; var here = b.Chamber; var from = MathF.Atan2((float)(v.Z - c.Z), (float)(v.X - c.X));
+        var v = World.Bodies.Of(b.Body); b.Goal = chamber; b.OnLeg = 0; var c = Chambers[chamber]; var here = b.Chamber; var from = MathF.Atan2((float)(v.Z - c.Z), (float)(v.X - c.X));
         if (here == chamber) { (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0); b.Leg = Leg.In; b.Road = null; return; }
         var r = Way(here, chamber); b.Road = r; b.Back = r.A != here; b.Along = 0; var end = b.Back ? 0 : r.X.Length - 1; from = MathF.Atan2(r.Z[end] - (float)c.Z, r.X[end] - (float)c.X); (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0);
         b.Side = (0.8f + b.Body % 4 * 0.45f) * (0.7f + r.Strength) + Cat.Kinds[Trades[b.Trade].Kind].Radius * 0.4f; b.Leg = Leg.Out;
@@ -188,10 +188,10 @@ public sealed partial class Household
             var ease = Math.Min(1, Math.Min(b.Along, r.Length - b.Along) / 4); tx = r.X[lo] + (r.X[hi] - r.X[lo]) * f - dz * b.Side * ease; tz = r.Z[lo] + (r.Z[hi] - r.Z[lo]) * f + dx * b.Side * ease;   // traffic keeps right
             Turn(ref v, (tx - (float)v.X) / World.Dt, (tz - (float)v.Z) / World.Dt, speed); v.X = tx; v.Z = tz; Tread(ref b, v, 1 + (v.Load.Any ? 0.6f : 0) + Cat.Kinds[t.Kind].Radius * 0.3f); return false;
         }
-        if (b.Leg == Leg.Out) { var r = b.Road!; var i = b.Back ? r.X.Length - 1 : 0; tx = r.X[i]; tz = r.Z[i]; } else { tx = b.Tx; tz = b.Tz; }
-        var c = Chambers[b.Chamber]; float gx = tx - (float)v.X, gz = tz - (float)v.Z, d = MathF.Sqrt(gx * gx + gz * gz); if (d <= step * 1.5f) { v.X = tx; v.Z = tz; if (b.Leg == Leg.Out) { b.Leg = Leg.Road; b.Along = 0; return false; } b.Leg = Leg.None; return true; }
+        b.OnLeg += World.Dt; if (b.Leg == Leg.Out) { var r = b.Road!; var i = b.Back ? r.X.Length - 1 : 0; tx = r.X[i]; tz = r.Z[i]; } else { tx = b.Tx; tz = b.Tz; }
+        var c = Chambers[b.Chamber]; float gx = tx - (float)v.X, gz = tz - (float)v.Z, d = MathF.Sqrt(gx * gx + gz * gz); if (d <= step * 1.5f) { v.X = tx; v.Z = tz; b.OnLeg = 0; if (b.Leg == Leg.Out) { b.Leg = Leg.Road; b.Along = 0; return false; } b.Leg = Leg.None; return true; }
         gx /= d; gz /= d;
-        if (!c.Kind.Open && c.Live) { float ox = (float)(v.X - c.X), oz = (float)(v.Z - c.Z), o = MathF.Sqrt(ox * ox + oz * oz); if (o < c.R + 1.2f && o > 0.1f && gx * ox + gz * oz < -0.2f * o) { ox /= o; oz /= o; var turn = gx * -oz + gz * ox >= 0 ? 1 : -1; gx = -oz * turn + ox * 0.15f; gz = ox * turn + oz * 0.15f; } }   // round the wall, not through it
+        if (!c.Kind.Open && c.Live && b.OnLeg < 30) { float ox = (float)(v.X - c.X), oz = (float)(v.Z - c.Z), o = MathF.Sqrt(ox * ox + oz * oz); if (o < c.R + 1.2f && o > 0.1f && gx * ox + gz * oz < -0.2f * o) { ox /= o; oz /= o; var turn = gx * -oz + gz * ox >= 0 ? 1 : -1; gx = -oz * turn + ox * 0.15f; gz = ox * turn + oz * 0.15f; } }   // round the wall, not through it; but nobody goes round for ever
         v.X += gx * step; v.Z += gz * step; Turn(ref v, gx * speed, gz * speed, speed); return false;
     }
     private static void Turn(ref BodyView v, float vx, float vz, float speed)
@@ -212,7 +212,8 @@ public sealed partial class Household
 
     public void Step()
     {
-        if (World.Tick > World.Second) { foreach (var h in _dug) World.Say(h); _dug.Clear(); }   // what stood at the start is told after the first second if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
+        // What stood at the start is told after the first second.
+        if (World.Tick > World.Second) { foreach (var h in _dug) World.Say(h); _dug.Clear(); } if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
         var bugs = Bugs;
         for (var i = 0; i < bugs.Length; i++)
         {
