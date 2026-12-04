@@ -1,0 +1,67 @@
+#version 450
+// What one splash leaves: how much fluid (alpha, adds up), and in rgb (newest on top) its birth, whether human, and cover.
+#include "gore_common.glsl"
+layout(location = 0) in vec2 q;
+layout(location = 1) flat in vec4 a;
+layout(location = 2) flat in uint code;
+layout(location = 0) out vec4 o;
+
+// Loose drops round a splash: one per cell at most, fewer and smaller further out, longer along the throw.
+float satellites(vec2 p, float cell, uint s, float reach, float chance, vec2 dir)
+{
+    float best = 0.0; vec2 g = p / cell, i = floor(g);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+    {
+        vec2 c = i + vec2(x, y); uvec3 k = uvec3(uvec2(ivec2(c)), s); vec2 j = ghash2(k); float w = ghash1(k + uvec3(0, 0, 91));
+        vec2 at = (c + 0.2 + 0.6 * j) * cell; float far = length(at) / reach;
+        if (w > chance * (1.0 - far) * (1.15 - far) || far > 1.0) continue;
+        float r = cell * mix(0.12, 0.42, ghash1(k + uvec3(0, 0, 37))) * (1.0 - 0.55 * far);
+        vec2 u = normalize(at + dir * 0.001 + 1e-5), d = p - at; float al = dot(d, u), ac = dot(d, vec2(-u.y, u.x));
+        al *= al > 0.0 ? 1.0 / (1.0 + 2.2 * far) : 1.0;
+        best = max(best, 1.0 - smoothstep(r * 0.55, r, length(vec2(al, ac))));
+    }
+    return best;
+}
+
+void main()
+{
+    uint kind = code & 7u, seed = code >> 8; float amount = 0.0, r = length(q);
+    if (kind == 0u)
+    {
+        float w = 0.78 + 0.22 * sin(atan(q.y, q.x) * float(3u + seed % 5u) + float(seed % 63u)); vec2 e = vec2(q.x / a.y, q.y);
+        amount = 1.0 - smoothstep(0.45 * w, 0.95 * w, length(e));
+    }
+    else if (kind == 1u || kind == 4u)
+    {
+        // A splash: a ragged body, tongues thrown outwards, drops beyond. Kind 4 (a body burst) is mostly tongues.
+        float burst = kind == 4u ? 1.0 : 0.0; vec2 e = vec2(q.x / a.y, q.y); float rr = length(e), t = atan(e.y, e.x);
+        vec2 ring = vec2(cos(t), sin(t));
+        float lobes = gnoise(ring * 1.7 + 40.0, seed), tongues = gnoise(ring * mix(4.5, 7.5, burst) + 80.0, seed + 3u), fine = gnoise(ring * 15.0 + 160.0, seed + 5u);
+        float edge = mix(0.30, 0.20, burst) + 0.24 * lobes + mix(0.34, 0.75, burst) * pow(tongues, 2.6) + 0.10 * fine * tongues;
+        float along = rr / max(edge, 0.05);
+        amount = (1.0 - smoothstep(0.82, 1.0, along + 0.10 * (gnoise(q * 7.0 + 60.0, seed) - 0.5))) * mix(0.55, 1.0, 1.0 - smoothstep(0.1, 0.9, along));
+        amount = max(amount, satellites(e, 0.13, seed + 11u, 0.98, 0.62, vec2(1, 0)) * 0.8);
+        amount = max(amount, satellites(e, 0.052, seed + 17u, 0.98, 0.5, vec2(1, 0)) * 0.6);
+    }
+    else if (kind == 2u)
+    {
+        // A smear: wide where it struck, running out into streaks and drops.
+        float x = q.x / a.y * 0.5 + 0.5; float w = 0.5 * smoothstep(0.0, 0.16, x) * (1.0 - 0.72 * smoothstep(0.15, 1.0, x));
+        float streak = gnoise(vec2(q.y * 5.5 + 30.0, x * 1.6 + 9.0), seed), run = gnoise(vec2(q.y * 12.0 + 30.0, x * 2.3), seed + 1u);
+        float side = abs(q.y + (gnoise(vec2(x * 4.0, 3.0), seed + 2u) - 0.5) * 0.25);
+        amount = (1.0 - smoothstep(w * 0.65, w + 0.04, side)) * smoothstep(x * 1.05 - 0.18, x * 1.05 + 0.06, 0.35 + 0.8 * streak * (0.5 + run));
+        amount *= 1.0 - 0.6 * x;
+        amount = max(amount, satellites(q, 0.14, seed + 11u, a.y, 0.45, vec2(1, 0)) * step(0.35, x) * (1.0 - smoothstep(0.35, 0.85, side / (0.25 + 0.75 * x))) * 0.8);
+    }
+    else
+    {
+        // A pool: lobed, with a clean edge.
+        vec2 e = vec2(q.x / a.y, q.y); r = length(e); float t = atan(e.y, e.x); vec2 ring = vec2(cos(t), sin(t));
+        float edge = 0.62 + 0.30 * gnoise(ring * 1.6 + 20.0, seed) + 0.10 * gnoise(ring * 5.0 + 50.0, seed + 1u);
+        amount = 1.0 - smoothstep(edge - 0.22, edge, r);
+    }
+    amount *= a.z;
+    if (amount < 0.002) discard;
+    amount = min(amount, 1.0); float human = float((code >> 3) & 1u);
+    o = vec4(vec3(a.w, human, 1.0) * amount, amount);
+}

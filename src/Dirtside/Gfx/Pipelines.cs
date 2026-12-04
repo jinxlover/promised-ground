@@ -13,6 +13,8 @@ public enum BlendMode
     /// additive (sparks, glow), so one pipeline draws both lit debris and emissive streaks. Alpha is not written.
     /// </summary>
     Premultiplied,
+    /// <summary>Gore stains (a layer, not the screen): rgb as <see cref="Premultiplied"/>, alpha adds up (fluid gathers).</summary>
+    Gather,
 }
 
 /// <summary>How a graphics pipeline tests and writes depth, how it rasterises and how it blends.</summary>
@@ -128,10 +130,12 @@ public static unsafe class Pipelines
             AlphaBlendOp = VkBlendOp.Add,
             ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit,
         };
+        if (options.Blend == BlendMode.Gather)
+            premultiplied = premultiplied with { SrcAlphaBlendFactor = VkBlendFactor.One, ColorWriteMask = premultiplied.ColorWriteMask | VkColorComponentFlags.ABit };
         var premultipliedState = new VkPipelineColorBlendStateCreateInfo { AttachmentCount = 1, Attachments = &premultiplied };
         if (!hasColor)
             info.ColorBlendState = &noBlend;
-        else if (options.Blend == BlendMode.Premultiplied)
+        else if (options.Blend != BlendMode.None)
             info.ColorBlendState = &premultipliedState;
         else
             info.ColorBlendState = Presets.BlendState.BlendNone;

@@ -129,6 +129,8 @@ public sealed class FrameRenderer : IDisposable
     public IParticleEffect? Particles { get; set; }
     /// <summary>Flash lights added before the volumes' (see <see cref="IFrameLights"/>).</summary>
     public List<IFrameLights> Lights { get; } = [];
+    /// <summary>Recorded first in every frame, outside any rendering scope: passes that draw into their own images (gore stains).</summary>
+    public List<Action<CommandBuffer, FrameInfo>> Before { get; } = [];
     public FrameLighting Lighting => _frame;
     /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
     public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
@@ -266,6 +268,10 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
+            foreach (var before in Before)
+                before(commands, info);
+            if (Before.Count > 0)
+                _timer.Mark(commands, "before");
             Terrain.RecordMarks(commands);
             _shadow.Record(commands, cascades, Casters);
             _timer.Mark(commands, "shadows");
