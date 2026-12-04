@@ -71,7 +71,7 @@ void main()
             gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
-        e.albedo *= vec3(1.36, 1.36, 1.32); e.bend *= 0.5; m.albedo *= vec3(1.28, 1.20, 1.08); m.bend *= 0.8;
+        e.albedo *= vec3(1.20, 1.30, 1.36); e.bend *= 0.5; m.albedo *= vec3(1.14, 1.15, 1.12); m.bend *= 0.8;
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
         if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
@@ -79,7 +79,7 @@ void main()
         e.albedo *= 1.0 - 0.28 * track; wetten(e, damp * 0.9);
 
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
-        float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
+        float level = mix(0.42, 1.60, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
         float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); puddle = smoothstep(-blurred * 0.35, 0.10 + blurred * 0.8, max(stand, shore * 1.2));
@@ -106,7 +106,7 @@ void main()
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
-        lit.albedo = mix(lit.albedo, vec3(0.170, 0.148, 0.118), puddle); lit.metallic = puddle * 0.66; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, vec3(0.170, 0.148, 0.118), puddle); lit.metallic = puddle * 0.46; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {

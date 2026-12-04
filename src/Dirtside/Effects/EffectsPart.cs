@@ -94,7 +94,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             ref readonly var b = ref bodies[target]; var to = c.Place(b.X, b.Z, b.Lift + c.Sim.Kinds[b.Kind].Height * 0.5f) - muzzle; far = to.Length();
             if (far > 1) way = Vector3.Normalize(to / far + new Vector3(_d.Range(-1, 1), _d.Range(-0.6f, 0.6f), _d.Range(-1, 1)) * (struck ? 0.002f : 0.012f));
         }
-        var tracer = h.Size >= 10 ? _d.Chance(0.3f) : _d.Chance(0.08f);
+        var tracer = h.Size >= 10 ? _d.Chance(0.4f) : _d.Chance(0.16f);
         if (!struck)
         {
             // It flies on until the ground is in the way.

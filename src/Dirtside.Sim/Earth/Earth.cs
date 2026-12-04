@@ -207,6 +207,13 @@ public sealed class Earth
         });
     }
 
+    /// <summary>Ground worn by long use (a yard, the edge of a trench, a much-shelled field): bare earth with ragged islands of grass left in it. No height.</summary>
+    public void Wear(double x, double z, float radius, float amount) => Each(x, z, radius * 1.35f, radius * 1.35f, false, false, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
+    {
+        var s = MathF.Sqrt(dx * dx + dz * dz) / radius + 0.7f * Slow(ix >> 2, iz >> 2, 13) + 0.45f * Slow(ix, iz, 17); var t = amount * (1 - Ramp(0.45f, 1.15f, s)); if (t <= 0.01f) return;
+        var bare = Math.Clamp(t * 1.25f + 0.9f * Slow(ix, iz, 21) + 0.45f * Fine(ix, iz) - 0.12f, 0, 1) * Math.Min(1, t * 3); soil = Most(soil, bare, Math.Min(1, t * 1.3f), 0, 0);
+    });
+
     /// <summary>Feet: grass is pressed flat and slowly worn away. No height, so it is cheap enough for thousands of bodies.</summary>
     public void Trample(double x, double z, float radius, float amount) => Each(x, z, radius, radius, false, false, (ref uint shape, ref uint soil, float dx, float dz, int ix, int iz) =>
     {

@@ -48,7 +48,12 @@ public sealed class BattleField
         lines.Add(Zigzag(new Vector2(3, -end), new Vector2(0, end), 8.5f, 1.9f, ref d)); lines.Add(Zigzag(new Vector2(62, -sector - 12), new Vector2(64, sector + 12), 9, 1.9f, ref d));
         foreach (var z in (ReadOnlySpan<float>)[-sector - 6, -50, 50, sector + 6]) if (Math.Abs(z) <= 50 || Math.Abs(z) > 68) lines.Add(Zigzag(new Vector2(2, z), new Vector2(62, z + d.Range(-4, 4)), 7.5f, 1.6f, ref d));
         foreach (var l in lines) for (var i = 0; i + 1 < l.Count; i++) earth.Dig(l[i].X, l[i].Y, l[i + 1].X, l[i + 1].Y);
-        var old = new List<Vector3>(); while (old.Count < 90) { float x = d.Range(-190, -5), z = d.Range(-sector - 60, sector + 60), r = d.Range(1.2f, 3.2f); if (x + 2 * r < -5) old.Add(new Vector3(x, z, r)); }
+        var old = new List<Vector3>(); // A front that has been held for weeks: shelled most 10 to 70 m before the trench, trodden to mud along it, round the bastion and on the ways between.
+        while (old.Count < 260) { float u = d.Unit(), x = -7 - 170 * u * u * d.Range(0.6f, 1), z = d.Range(-sector - 70, sector + 70), q = d.Unit(), r = q < 0.7f ? d.Range(0.7f, 1.4f) : q < 0.95f ? d.Range(1.5f, 2.4f) : d.Range(2.6f, 3.4f); if (x + 2 * r < -5) old.Add(new Vector3(x, z, r)); }
+        foreach (var l in lines) for (var i = 0; i + 1 < l.Count; i++) { var m = (l[i] + l[i + 1]) / 2; earth.Wear(m.X + d.Range(-2, 2), m.Y, d.Range(5, 9), d.Range(0.55f, 0.9f)); }
+        for (var i = 0; i < 70; i++) { float x = d.Range(8, 42), z = d.Range(-50, 50); earth.Wear(x, z, d.Range(5, 9), d.Range(0.5f, 0.85f)); }
+        for (var i = 0; i < 150; i++) { var u = d.Unit(); earth.Wear(-6 - 130 * u * u, d.Range(-sector - 60, sector + 60), d.Range(5, 14), d.Range(0.35f, 0.75f) * (1 - 0.5f * u)); }
+        foreach (var z in (ReadOnlySpan<float>)[-1.1f, 1.1f]) for (var x = 5f; x < 75; x += 4) earth.Rut(x, z + MathF.Sin(x / 9) * 0.6f, x + 4, z + MathF.Sin((x + 4) / 9) * 0.6f, 0.3f);
         var (blocks, items) = Bastion();
         return new BattleField { Blocks = blocks, Items = items, HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth };
     }

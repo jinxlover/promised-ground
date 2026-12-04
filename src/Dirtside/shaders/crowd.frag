@@ -94,7 +94,7 @@ void main()
             float tone = brightness(base.rgb) / max(pc.material.y, 0.01);
             vec3 plate = lookShell.rgb * mix(vec3(tone), base.rgb / max(pc.material.y, 0.01), 0.3);
             plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), smoothstep(1.35, 2.1, tone) * 0.9);
-            albedo = mix(albedo, plate, shell);
+            albedo = mix(albedo * vec3(0.66, 0.50, 0.56), plate, shell); // raw wine red, not pink
             roughness = mix(roughness, clamp(arm.g * lookShell.a / 0.75, 0.08, 1.0), shell);
             metallic = mix(metallic, lookWear.a, shell);
             wet = 1.0 - shell;
