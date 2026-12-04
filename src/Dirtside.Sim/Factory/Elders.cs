@@ -70,7 +70,7 @@ public sealed class Elders
         if (More("moulting_hall", 4, 0.72f, living > 60, "ranks of cocoons full", $"{_h.All("moulting_hall").Sum(c => c.Orders.Count)} trades asked for and waiting")) return; if (More("nursery", 4, 0.8f, young >= 4, "brood places full", $"the halls wait for {young} young")) return;
         if (N("larder") < 1 + living / 170 && Do("larder", "the walk for food has grown long")) return; float shell = _h.Need(_c.Item("Shell")), salt = _h.Need(_salt), iron = _h.Need(_c.Item("Iron slab")), copper = _h.Need(_c.Item("Copper slab"));
         if (More("turning_place", 4, 0.75f, Math.Max(shell, salt) > 0.45f, "at work", shell > salt ? $"shell is {100 * shell:F0}% short" : $"salt is {100 * salt:F0}% short")) return; if (More("hearth", 4, 0.75f, Math.Max(iron, copper) > 0.45f, "at work", iron > copper ? $"iron slabs are {100 * iron:F0}% short" : $"copper slabs are {100 * copper:F0}% short")) return;
-        if (N("muster") < 1 + _h.Fighters / 60 && Do("muster", "the first field is full of fighters")) return; if (N("gate") < 2 && day >= 6 && Do("gate", "a second way in, watched")) return; if (N("cistern") < gardens / 7 && Do("cistern", "water for the outer gardens")) return;
+        if (_h.Fighters > 6 && N("muster") < 1 + _h.Fighters / 60 && Do("muster", $"{_h.Fighters} fighters and room for {60 * N("muster")} to lie")) return; if (N("gate") < 2 && day >= 6 && Do("gate", "a second way in, watched")) return; if (N("cistern") < gardens / 7 && Do("cistern", "water for the outer gardens")) return;
     }
     private bool More(string kind, int most, float used, bool wanted, string how, string shortOf)
     {

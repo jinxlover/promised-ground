@@ -1,7 +1,7 @@
 namespace Dirtside.Sim.Factory;
 
 public enum Job : byte { Unassigned, FieldHand, Miner, Minder, Builder, Researcher, Medic, Crew, Soldier, Gunner, FlameTrooper, Signaller }
-public enum Doings : byte { Nothing, Walking, Eating, Sleeping, Resting, Tending, Fetching, Bringing, Building, Studying, Guarding, Drilling, Healing, Waiting }
+public enum Doings : byte { Nothing, Walking, Eating, Sleeping, Resting, Tending, Fetching, Bringing, Building, Studying, Guarding, Drilling, Healing, Waiting, ToDressing, ToHurt, ToDead, ToGrave, Burying }
 
 /// <summary>One colonist. Jobs, needs and friends decide what they do; nobody is given orders one by one.</summary>
 public sealed class Person
@@ -13,6 +13,8 @@ public sealed class Person
     public readonly int[] Path = new int[64]; public int PathCount, PathAt; public int LastMeal = -1;
     /// <summary>What they are fetching or bringing, from where, to where (store numbers, or a building site when ToSite).</summary>
     public int Item, Amount, From = -1, To = -1, Site = -1; public bool ToSite;
+    /// <summary>The grave dug for this one, who is seeing to this one (dead or hurt), whom this one is seeing to, and the post piece this one guards (-1 none).</summary>
+    public int Grave = -1, Helper = -1, Helps = -1, Post = -1; public long PostSince; public float Look;
     /// <summary>Their days worth keeping, newest last.</summary>
     public readonly List<(int Day, string What)> Memory = [];
     public float Mood => 0.6f * (Food + Safety + Rest + Company + Peace) / 5 + 0.4f * Math.Min(Math.Min(Math.Min(Food, Safety), Math.Min(Rest, Company)), Peace);
@@ -34,7 +36,7 @@ public sealed class People
 
     public People(World world, Works w)
     {
-        _world = world; _w = w; _c = w.Cat; _m = w.Map; _find = new PathFinder(_m.N, _m.Cost, Map.Street); _d = world.DiceFor("people"); _bread = _c.Item("Bread"); _rifle = _c.Item("Service rifle"); _kit = _c.Item("Infantry kit"); _rounds = _c.Item("Service rounds");
+        _world = world; _w = w; _c = w.Cat; _m = w.Map; _find = new PathFinder(_m.N, _m.Cost, Map.Street); _d = world.DiceFor("people"); _bread = _c.Item("Bread"); _dressing = _c.Item("Dressing"); _rifle = _c.Item("Service rifle"); _kit = _c.Item("Infantry kit"); _rounds = _c.Item("Service rounds");
         _kindWorker = _c.Kind("colonist"); _kindSoldier = _c.Kind("soldier_rifle"); var p = _c.Works.GetProperty("people"); _carry = p.GetProperty("carry").GetInt32(); _walk = p.GetProperty("walk").GetSingle(); _accident = p.GetProperty("accident_a_day").GetDouble();
         var d = _c.Works.GetProperty("day"); float F(string k) => d.GetProperty(k).GetSingle(); _dawn = F("dawn"); _noon = F("noon"); _noonEnd = F("noon_end"); _dusk = F("dusk"); _night = F("night"); _comingToSites = new int[_c.Items.Count];
     }
@@ -79,7 +81,7 @@ public sealed class People
         var t = p.Path[p.PathAt]; double tx = _m.Wx(t % _m.N + 0.5), tz = _m.Wx(t / _m.N + 0.5); if (p.PathAt == p.PathCount - 1) { tx += (p.Body * 37 % 11 - 5) * 0.06; tz += (p.Body * 53 % 11 - 5) * 0.06; }
         double dx = tx - b.X, dz = tz - b.Z, d = Math.Sqrt(dx * dx + dz * dz); var step = p.Speed * (p.Hurt ? 0.5f : 1) * World.Dt;
         if (d <= step) { b.X = tx; b.Z = tz; p.PathAt++; if (p.PathAt >= p.PathCount) { b.Velocity = default; Do(ref b, Act.Idle); p.Timer = 0; } return; }
-        b.X += dx / d * step; b.Z += dz / d * step; b.Velocity = new((float)(dx / d) * p.Speed, (float)(dz / d) * p.Speed); Do(ref b, b.Load.Any ? Act.Carry : Act.Walk);
+        b.X += dx / d * step; b.Z += dz / d * step; b.Velocity = new((float)(dx / d) * p.Speed, (float)(dz / d) * p.Speed); Do(ref b, b.Load.Any || p.Doing == Doings.ToGrave ? Act.Carry : Act.Walk); if (p.Doing == Doings.ToGrave) { ref var c = ref _world.Bodies.Of(All[p.Helps].Body); c.X = b.X; c.Z = b.Z; c.Yaw = b.Yaw; }
         var want = MathF.Atan2((float)dx, (float)dz); var turn = MathF.IEEERemainder(want - b.Yaw, MathF.Tau); b.Yaw += Math.Clamp(turn, -6 * World.Dt, 6 * World.Dt) + (Math.Abs(turn) > 1.5f ? turn * 0.2f : 0); b.AimYaw = b.Yaw;
     }
     private static void Do(ref BodyView b, Act a) { if (b.Act != a) { b.Act = a; b.ActTime = 0; } }
@@ -94,6 +96,8 @@ public sealed class People
     }
     private bool GoTile(Person p, in BodyView b, int x, int z)
     {
+        // Into something solid leads no way, and looking for one costs a whole map: the nearest free spot beside it will do.
+        x = Math.Clamp(x, 1, _m.N - 2); z = Math.Clamp(z, 1, _m.N - 2); if (_m.Cost[_m.At(x, z)] == 0) { var found = false; for (var r = 1; r < 6 && !found; r++) for (var j = -r; j <= r && !found; j++) for (var i = -r; i <= r && !found; i++) if (Math.Max(Math.Abs(i), Math.Abs(j)) == r && _m.In(x + i, z + j) && _m.Cost[_m.At(x + i, z + j)] != 0) { x += i; z += j; found = true; } if (!found) { p.PathCount = 0; return false; } }
         p.PathAt = 0; p.PathCount = _find.Find(_m.Tx(b.X), _m.Tx(b.Z), Math.Clamp(x, 1, _m.N - 2), Math.Clamp(z, 1, _m.N - 2), p.Path); return p.PathCount > 0;
     }
     private void Face(ref BodyView b, int thing) { var t = _w.Things[thing]; b.Yaw = b.AimYaw = MathF.Atan2((float)(_m.Wx(t.X + t.W * 0.5) - b.X), (float)(_m.Wx(t.Z + t.H * 0.5) - b.Z)); }
@@ -103,6 +107,8 @@ public sealed class People
     {
         if (Finish(p, ref b)) return; p.Doing = Doings.Nothing; var h = Hour; var meal = (Day - 1) * 2 + (h >= _dusk ? 1 : 0);
         if (b.Load.Any && p.To < 0 && p.Site < 0) { PutAway(p, ref b); return; }
+        if (p.Hurt && p.Helper >= 0) { Do(ref b, Act.Idle); p.Timer = 4; p.Doing = Doings.Waiting; return; } if (p.Post >= 0 && p.Job != Job.Soldier) p.Post = -1;
+        if (_unburied > 0 && p.Job is Job.Unassigned or Job.Builder && !p.Hurt && h < _night - 200 && Fetches(p, ref b)) return;
         var soldier = p.Job == Job.Soldier;
         if (soldier && !p.Rifle && Arm(p, ref b)) return;
         if ((h < _noon || h >= _dusk && h < _night) && p.LastMeal < meal) { p.LastMeal = meal; if (Eat(p, ref b)) return; }
@@ -113,7 +119,7 @@ public sealed class People
             case Job.Minder or Job.Miner or Job.FieldHand: if (Tend(p, ref b)) return; break;
             case Job.Builder: if (Build(p, ref b)) return; break;
             case Job.Researcher: if (Study(p, ref b)) return; break;
-            case Job.Medic: if (Place(p, ref b, Does.Aid, Doings.Healing, Act.Work, 60)) { Mend(p); return; } break;
+            case Job.Medic: if (Mend(p, ref b)) return; if (Place(p, ref b, Does.Aid, Doings.Waiting, Act.Idle, 15)) return; break;
             case Job.Soldier: Guard(p, ref b); return;
         }
         if (Haul(p, ref b) || Build(p, ref b)) return; Relax(p, ref b);
@@ -137,6 +143,16 @@ public sealed class People
             case Doings.Bringing:
                 if (!p.ToSite) { var s = _w.Stores[p.To]; s.Coming[p.Item] -= p.Amount; s.Put(p.Item, p.Amount); p.To = -1; b.Load = default; Do(ref b, Act.Lift); p.Timer = 1; p.Doing = Doings.Nothing; return true; }
                 Unload(p, ref b); if (p.Amount > 0 && NextSite(p, ref b)) return true; Drop(p); return false;
+            case Doings.ToDressing: { var s = _w.Stores[p.From]; s.Promised[p.Item]--; p.From = -1; if (s.Take(p.Item, 1) == 0) { LetGo(p); return false; } b.Load = new Cargo((ushort)p.Item, 1); Do(ref b, Act.Lift); p.Doing = Doings.ToHurt; return true; }
+            case Doings.ToHurt:
+            {
+                var q = All[p.Helps]; if (q.Dead || !q.Hurt) { LetGo(p); return false; } ref var qb = ref _world.Bodies.Of(q.Body); if (Math.Abs(qb.X - b.X) + Math.Abs(qb.Z - b.Z) > 3.2 && GoTile(p, b, _m.Tx(qb.X), _m.Tx(qb.Z))) return true;
+                b.Yaw = b.AimYaw = MathF.Atan2((float)(qb.X - b.X), (float)(qb.Z - b.Z)); Do(ref b, Act.Work); p.Timer = 14; p.Doing = Doings.Healing; return true;
+            }
+            case Doings.Healing: { var q = All[p.Helps]; if (b.Load.Any) { _w.Ledger.Eaten[b.Load.Item] += b.Load.Amount; b.Load = default; } q.Hurt = false; if (!q.Dead) { _world.Bodies.Of(q.Body).Health = 1; q.Remember(Day, $"mended by {p.Name}"); } LetGo(p); return false; }
+            case Doings.ToDead: { var q = All[p.Helps]; if (!_world.Bodies.Here(q.Body)) { LetGo(p); return false; } _world.Bodies.Of(q.Body).Carrier = p.Body; Do(ref b, Act.Lift); p.Doing = Doings.ToGrave; if (Go(p, b, q.Grave)) return true; LetGo(p); return false; }
+            case Doings.ToGrave: { var q = All[p.Helps]; q.Buried = true; _world.Bodies.Remove(q.Body); Face(ref b, q.Grave); Do(ref b, Act.Work); p.Timer = 25; p.Doing = Doings.Burying; Chronicle.Add($"day {Day}: {q.Name} is buried by {p.Name}"); p.Remember(Day, $"buried {q.Name}"); return true; }
+            case Doings.Burying: p.Helps = -1; return false;
             case Doings.Building: return Labour(p, ref b);
             case Doings.Studying: return StudyOn(p, ref b);
             default: return false;
@@ -199,9 +215,27 @@ public sealed class People
         for (var t = 0; t < _w.Count; t++) { if (!_w.Things[t].Live || _w.Of(t).Does != does) continue; if (Far(b, t) > 14) { p.Doing = Doings.Walking; return Go(p, b, t); } p.Doing = doing; Face(ref b, t); Do(ref b, act); p.Timer = time; return true; }
         return false;
     }
-    private void Mend(Person medic)
+    /// <summary>The medic fetches a dressing and takes it to whoever is hurt, where they are.</summary>
+    private bool Mend(Person p, ref BodyView b)
     {
-        var dressing = _c.Item("Dressing"); foreach (var q in All) { if (!q.Hurt || q.Dead) continue; var s = Nearest(_world.Bodies.Of(medic.Body), dressing, 1, true); if (s < 0) return; _w.Stores[s].Take(dressing, 1); _w.Ledger.Eaten[dressing]++; q.Hurt = false; _world.Bodies.Of(q.Body).Health = 1; q.Remember(Day, $"mended by {medic.Name}"); return; }
+        for (var i = 0; i < All.Count; i++)
+        {
+            var q = All[i]; if (!q.Hurt || q.Dead || q.Helper >= 0 || q == p) continue; var s = Nearest(b, _dressing, 1, true); if (s < 0) return false; p.Item = _dressing; p.From = s; p.Helps = i; q.Helper = p.Body; _w.Stores[s].Promised[_dressing]++; p.Doing = Doings.ToDressing;
+            if (Go(p, b, _w.Stores[s].Thing)) return true; _w.Stores[s].Promised[_dressing]--; p.From = -1; LetGo(p); return false;
+        }
+        return false;
+    }
+    private readonly int _dressing;
+    /// <summary>Goes for one of ours who lies dead and has a grave ready, carries them there and lays them in it.</summary>
+    private bool Fetches(Person p, ref BodyView b)
+    {
+        for (var i = 0; i < All.Count; i++) { var q = All[i]; if (!q.Dead || q.Buried || q.Grave < 0 || q.Helper >= 0 || !_world.Bodies.Here(q.Body)) continue; p.Helps = i; q.Helper = p.Body; p.Doing = Doings.ToDead; ref var d = ref _world.Bodies.Of(q.Body); if (GoTile(p, b, _m.Tx(d.X), _m.Tx(d.Z))) return true; LetGo(p); return false; }
+        return false;
+    }
+    /// <summary>Stops seeing to somebody; another may.</summary>
+    private void LetGo(Person p)
+    {
+        if (p.Helps >= 0) { var q = All[p.Helps]; if (q.Helper == p.Body) q.Helper = -1; if (q.Dead && !q.Buried && _world.Bodies.Here(q.Body)) _world.Bodies.Of(q.Body).Carrier = -1; } p.Helps = -1; p.Doing = Doings.Nothing;
     }
     private bool Study(Person p, ref BodyView b)
     {
@@ -220,14 +254,25 @@ public sealed class People
         _w.Stores[s].Take(_rifle, 1); _w.Ledger.Eaten[_rifle]++; p.Rifle = true; b.Kind = (ushort)_kindSoldier; b.Look = 0; var k = Nearest(b, _kit, 1, true); if (k >= 0) { _w.Stores[k].Take(_kit, 1); _w.Ledger.Eaten[_kit]++; p.Kit = true; }
         p.Remember(Day, "took a rifle"); p.Timer = 3; return true;
     }
-    public (int X, int Z)[] Posts = [];
+    /// <summary>The short walls of bags that stand: one guard to each.</summary>
+    public readonly List<int> PostThings = []; private int _postsSeen;
     private void Guard(Person p, ref BodyView b)
     {
-        if (Posts.Length == 0) { Relax(p, ref b); return; } var post = Posts[(p.Body + Day * (p.Body % 3 + 1)) % Posts.Length]; int x = post.X + p.Body % 3, z = post.Z + p.Body % 5 - 2;
-        if (Hour is > 300 and < 520 && !p.NightWatch) { x = _square.X - 24 + p.Body % 6 * 2; z = _square.Z + 2 + p.Body / 6 % 4 * 2; }
-        if (Math.Abs(_m.Wx(x) - b.X) + Math.Abs(_m.Wx(z) - b.Z) > 5 && GoTile(p, b, x, z)) { p.Doing = Doings.Walking; return; }
-        p.Doing = Doings.Guarding; b.Yaw = b.AimYaw = -MathF.PI / 2 + _d.Range(-0.6f, 0.6f); Do(ref b, Act.Aim); p.Timer = _d.Range(20, 60); p.Rest = Math.Max(0, p.Rest - 0.5f);
+        for (; _postsSeen < _w.Count; _postsSeen++) if (_w.Of(_postsSeen) is { Does: Does.Watch, Name: "trench_bags" }) _postPlans.Add(_postsSeen); for (var i = _postPlans.Count - 1; i >= 0; i--) if (_w.Things[_postPlans[i]].Live) { PostThings.Add(_postPlans[i]); _postPlans.RemoveAt(i); }
+        if (Hour is > 300 and < 520 && !p.NightWatch)   // drill, in ranks on the square
+        {
+            p.Post = -1; int x = _square.X - 24 + p.Body % 6 * 2, z = _square.Z + 2 + p.Body / 6 % 4 * 2; if (Math.Abs(_m.Wx(x) - b.X) + Math.Abs(_m.Wx(z) - b.Z) > 3 && GoTile(p, b, x, z)) { p.Doing = Doings.Walking; return; }
+            p.Doing = Doings.Drilling; b.Yaw = b.AimYaw = -MathF.PI / 2; Do(ref b, (int)(Hour / 12) % 3 == 0 ? Act.Aim : Act.Idle); p.Timer = 4; return;
+        }
+        if (p.Post < 0 && PostThings.Count > 0 || p.Post >= 0 && _world.Tick - p.PostSince > 600 * World.Second) // a place nobody has; after a while somebody else's turn
+        {
+            p.Post = -1; p.PostSince = _world.Tick; var from = _d.Below(Math.Max(1, PostThings.Count)); for (var k = 0; k < PostThings.Count && p.Post < 0; k++) { var t = PostThings[(from + k) % PostThings.Count]; var free = true; foreach (var q in All) if (q.Post == t && !q.Dead && q != p) { free = false; break; } if (free) p.Post = t; }
+        }
+        if (p.Post < 0) { if (PostThings.Count > 0 && _d.Chance(0.6f)) { var t = _w.Things[PostThings[_d.Below(PostThings.Count)]]; int tx = t.X + 4 + _d.Below(4), tz = t.Z - 4 + _d.Below(9); if (_m.In(tx, tz) && _m.Cost[_m.At(tx, tz)] != 0 && GoTile(p, b, tx, tz)) { p.Doing = Doings.Walking; return; } } Relax(p, ref b); return; }   // walks the round behind the posts
+        var wall = _w.Things[p.Post]; double px = _m.Wx(wall.X + 1.15), pz = _m.Wx(wall.Z + 1); if (Math.Abs(px - b.X) + Math.Abs(pz - b.Z) > 2.2 && GoTile(p, b, wall.X + 1, wall.Z)) { p.Doing = Doings.Walking; return; }
+        b.X += (px - b.X) * 0.5; b.Z += (pz - b.Z) * 0.5; p.Doing = Doings.Guarding; p.Look += Math.Clamp(_d.Range(-0.9f, 0.9f) - p.Look, -0.35f, 0.35f); b.Yaw = b.AimYaw = -MathF.PI / 2 + p.Look; Do(ref b, Act.Idle); p.Timer = _d.Range(2, 6); p.Rest = Math.Max(0, p.Rest - 0.06f);   // looks slowly from side to side
     }
+    private readonly List<int> _postPlans = [];
 
     // ---- carrying ----
     private bool Haul(Person p, ref BodyView b)
@@ -314,7 +359,7 @@ public sealed class People
     {
         if (p.Dead) return; p.Dead = true; Living--; Deaths++; Chronicle.Add($"day {Day}: {p.Name}, {p.Job}, {how}"); ref var b = ref _world.Bodies.Of(p.Body); _world.Claim(p.Body);
         if (p.Doing == Doings.Eating && p.To >= 0) _w.Stores[p.To].Promised[_bread]--; if (p.Doing == Doings.Fetching) { _w.Stores[p.From].Promised[p.Item] -= p.Amount; if (p.ToSite) _comingToSites[p.Item] -= p.Amount; else _w.Stores[p.To].Coming[p.Item] -= p.Amount; } else if (p.Doing == Doings.Bringing) Drop(p);
-        if (p.Doing == Doings.Building && p.Site >= 0) _w.Things[p.Site].Coming[0] = 0; if (b.Load.Any) { _w.Ledger.Lost[b.Load.Item] += b.Load.Amount; b.Load = default; } p.Doing = Doings.Nothing;
+        if (p.Doing == Doings.ToDressing && p.From >= 0) _w.Stores[p.From].Promised[_dressing]--; if (p.Helps >= 0) LetGo(p); p.Helper = -1; p.Post = -1; if (p.Doing == Doings.Building && p.Site >= 0) _w.Things[p.Site].Coming[0] = 0; if (b.Load.Any) { _w.Ledger.Lost[b.Load.Item] += b.Load.Amount; b.Load = default; } p.Doing = Doings.Nothing;
         foreach (var q in All) if (!q.Dead) { var near = q.Friend >= 0 && All[q.Friend] == p; q.Peace = Math.Max(0, q.Peace - (near ? 30 : 3)); if (near) q.Remember(Day, $"lost {p.Name}"); }
     }
     public void Tally(long[] held) { foreach (var p in All) if (!p.Dead) { var l = _world.Bodies.Of(p.Body).Load; if (l.Any) held[l.Item] += l.Amount; } }

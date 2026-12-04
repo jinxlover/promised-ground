@@ -104,7 +104,8 @@ public sealed partial class Household
     {
         float yaw = World.Places.Of(c.Place).Yaw, r = c.R; void Heap(float ahead, float aside, float size, float high) { float s = MathF.Sin(yaw), o = MathF.Cos(yaw); Dig(GroundShape.Mound, c.X + s * ahead + o * aside, c.Z + o * ahead - s * aside, size, high); } void Ring(int n, float at, float size, float high, float gap = 0) { for (var i = 0; i < n; i++) { var a = gap / 2 + i * (MathF.Tau - gap) / n; Heap(MathF.Cos(a) * at, MathF.Sin(a) * at, size * (0.85f + 0.3f * _d.Unit()), high * (0.8f + 0.4f * _d.Unit())); } }
         void Hole(float ahead, float aside, float size) { float s = MathF.Sin(yaw), o = MathF.Cos(yaw); Dig(GroundShape.Crater, c.X + s * ahead + o * aside, c.Z + o * ahead - s * aside, size); } void Mouth() { Hole(r * 0.86f, 0, Math.Clamp(r * 0.24f, 1.6f, 2.8f)); Heap(r * 0.8f, r * 0.34f, r * 0.2f, 1.1f); Heap(r * 0.8f, -r * 0.34f, r * 0.2f, 1.1f); }
-        World.Clears?.Invoke(c.X, c.Z, r + 4); Dig(GroundShape.Wear, c.X, c.Z, r * 1.35f, c.Is("garden") ? 0.55f : 0.9f);
+        // The site is levelled first, so nothing that lay there shows through.
+        World.Clears?.Invoke(c.X, c.Z, r + 4); if (!c.Is("seam") && !c.Is("spring")) Dig(GroundShape.Fill, c.X, c.Z, r); Dig(GroundShape.Wear, c.X, c.Z, r * 1.35f, c.Is("garden") ? 0.55f : 0.9f);
         switch (c.Kind.Name)
         {
             case "larder": Heap(-1, 0, r * 0.95f, 3.4f); Heap(-r * 0.2f, r * 0.62f, r * 0.4f, 1.6f); Heap(-r * 0.2f, -r * 0.62f, r * 0.4f, 1.6f); Mouth(); break;                                                                  // one great low dome
@@ -211,7 +212,7 @@ public sealed partial class Household
 
     public void Step()
     {
-        foreach (var h in _dug) World.Say(h); _dug.Clear(); if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
+        if (World.Tick > World.Second) { foreach (var h in _dug) World.Say(h); _dug.Clear(); }   // what stood at the start is told after the first second if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
         var bugs = Bugs;
         for (var i = 0; i < bugs.Length; i++)
         {

@@ -96,7 +96,7 @@ public sealed partial class Works
         ref var p = ref World.Places.Of(t.Place); p.Built = 1; p.Version++; World.Say(HappeningKind.Built, p.X, p.Z, -1, t.Place, b.Kind, Math.Max(t.W, t.H) * Map.Tile);
         if (b.Does != Does.Pipe)
         {
-            var cost = b.Solid ? (byte)0 : b.Does is Does.Grave or Does.Post ? Map.Free : Map.Step;
+            var cost = b.Solid ? (byte)0 : b.Does is Does.Grave or Does.Post or Does.Watch ? Map.Free : Map.Step;
             for (var j = t.Z; j < t.Z + t.H; j++) for (var i = t.X; i < t.X + t.W; i++) Map.Cost[Map.At(i, j)] = cost;
         }
         if (b.Does == Does.Splitter) for (var j = t.Z; j < t.Z + t.H; j++) for (var i = t.X; i < t.X + t.W; i++) { var was = Map.Top[Map.At(i, j)] - 1; if (was != thing && was >= 0) Replace(was); Map.Top[Map.At(i, j)] = thing + 1; }

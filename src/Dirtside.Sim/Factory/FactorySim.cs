@@ -7,7 +7,8 @@ public sealed class FactorySim : ISim
     public FactorySim(ulong seed, Func<double, double, float>? ground = null, bool humans = true, bool bugs = true, string? data = null, Land? land = null)
     {
         // The land gets the site's brook and woods and loses its trees where somebody builds, so the rules and the picture have the same ones.
-        land ??= new Land(seed); Catalog = new Catalog(data); World = new World(seed, Site.Tiles * Map.Tile / 2.0, ground ?? land.Height) { Clears = land.Clear }; Map = Site.Make(World, Catalog, land); Rules = new FactoryRules(World, Catalog, Map, humans, bugs);
+        // Heights from a shared Earth come with the land under it.
+        land ??= (ground?.Target as Earth)?.Land as Land ?? new Land(seed); Catalog = new Catalog(data); World = new World(seed, Site.Tiles * Map.Tile / 2.0, ground ?? land.Height) { Clears = land.Clear }; Map = Site.Make(World, Catalog, land); Rules = new FactoryRules(World, Catalog, Map, humans, bugs);
     }
     public void Step() { World.Begin(); Rules.Step(); }
     public long Tick => World.Tick;
