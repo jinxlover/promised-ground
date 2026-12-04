@@ -71,7 +71,7 @@ void main()
             gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
-        e.albedo *= vec3(0.94, 0.93, 0.88); e.bend *= 0.5; m.albedo *= vec3(0.95, 0.88, 0.78); m.bend *= 0.8;
+        e.albedo *= vec3(1.36, 1.36, 1.32); e.bend *= 0.5; m.albedo *= vec3(1.28, 1.20, 1.08); m.bend *= 0.8;
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
         if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
@@ -99,7 +99,7 @@ void main()
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
     lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
-    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.85, smoothstep(-0.2, -1.3, rise));
+    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, rise));
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).

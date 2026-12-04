@@ -35,7 +35,7 @@ void main()
     if (gl_VertexIndex < 12) v = BALL[gl_VertexIndex] * (0.62 + 0.60 * hash(me * 31u + uint(gl_VertexIndex)));
     else { ivec2 e = EDGE[gl_VertexIndex - 12]; v = (BALL[e.x] * (0.62 + 0.60 * hash(me * 31u + uint(e.x))) + BALL[e.y] * (0.62 + 0.60 * hash(me * 31u + uint(e.y)))) * (0.50 + 0.20 * hash(me * 17u + uint(gl_VertexIndex))); }
     v.y *= mix(0.5, 0.85, hash(me + 2u)); v.x *= mix(0.65, 1.35, hash(me + 3u)); float a = hash(me + 4u) * 6.2831853; v.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * v.xz; bodyPosition = v * 3.0 + hash(me + 5u) * 40.0;
-    vec3 q = vec3(p.place.x + m.x, y + size * mix(-0.15, 0.25, hash(me + 6u)), p.place.y + m.y) + v * size;
+    vec3 q = vec3(p.place.x + m.x, y + size * mix(-0.40, 0.15, hash(me + 6u)), p.place.y + m.y) + v * size;
     float chalk = step(hash(me + 7u), clod ? soil.a * 0.45 + 0.02 : 0.10);
     vec3 c = clod ? mix(vec3(0.085, 0.055, 0.032), vec3(0.135, 0.092, 0.056), hash(me + 8u)) : mix(vec3(0.15, 0.14, 0.125), vec3(0.24, 0.225, 0.20), hash(me + 8u));
     c = mix(c, vec3(0.40, 0.36, 0.28), chalk * 0.85); c *= 1.0 - 0.75 * soil.b * step(0.35, soil.b);
