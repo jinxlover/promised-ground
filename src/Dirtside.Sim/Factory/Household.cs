@@ -12,7 +12,9 @@ public sealed class Chamber(int index, ChamberKind kind, double x, double z, str
     public readonly int Index = index; public readonly ChamberKind Kind = kind; public readonly double X = x, Z = z; public readonly string Why = why; public int Place = -1; public bool Live; public float Work;
     public readonly int[] Has = new int[items], Promised = new int[items], Coming = new int[items], Want = new int[items], Laid = new int[items]; public int Total; public readonly int[] Post = new int[kind.Posts]; public int Standing;
     /// <summary>What a seam yields, and how much fell behind.</summary>
-    public int Ore; public Patch? Patch; public int Cursor; public bool Spent;
+    public int Ore; public Patch? Patch; public int Cursor; public bool Spent; public long Since;
+    /// <summary>How fully it has been used over about the last day, 0..1, and whether it stood still because its goods weren't cleared.</summary>
+    public float Use, Choked;
     public float Light, Busy; public long Made; public int Marks;
     public readonly List<Cocoon> Cocoons = []; public readonly List<int> Orders = []; public readonly List<Brood> Broods = []; public readonly List<int> Dead = []; public readonly int[] Piles = [-1, -1, -1, -1];
     public float R => Kind.Radius;
@@ -28,7 +30,7 @@ public enum Task : byte { Idle, Eat, Rest, Cut, Fetch, Bring, Melt, Tend, Rear, 
 
 public struct Bug
 {
-    public int Body, Trade, Chamber, Goal, Slot, Item, Amount, From, To, Corpse; public Task Task; public Leg Leg; public float Timer, Hunger, Tired, Along, Side, Tx, Tz, Idle; public long Born; public bool Dead, Back, Lying, OnDuty; public byte Melting; public Route? Road; public int Cell;
+    public int Body, Trade, Chamber, Goal, Slot, Item, Amount, From, To, Corpse; public Task Task; public Leg Leg; public float Timer, Hunger, Tired, Along, Side, Tx, Tz, Idle, OnLeg; public long Born; public bool Dead, Back, Lying, OnDuty; public byte Melting; public Route? Road; public int Cell;
 }
 /// <summary>The way between two chambers as their feet have made it.</summary>
 public sealed class Route { public float[] X = [], Z = [], D = []; public int A, B, Map; public long Made; public float Strength; public float Length => D.Length > 0 ? D[^1] : 0; }
@@ -40,10 +42,10 @@ public sealed class Route { public float[] X = [], Z = [], D = []; public int A,
 public sealed partial class Household
 {
     public readonly World World; public readonly Catalog Cat; public readonly Map Map; public readonly Ledger Ledger; public readonly Trade[] Trades; public readonly ChamberKind[] Kinds; public readonly List<Chamber> Chambers = [];
-    private readonly List<Bug> _bugs = []; private Dice _d; public const float Cell = 3; private readonly int _n; private readonly float[] _wear, _pave, _dirX, _dirZ; private readonly byte[] _cost; private readonly int[] _trail; private readonly List<int> _worn = []; private readonly PathFinder _find; private readonly Dictionary<int, Route> _routes = [];
+    private readonly List<Bug> _bugs = []; private Dice _d; public const float Cell = 3; private readonly int _n; private readonly float[] _wear, _pave, _dirX, _dirZ; private readonly byte[] _cost; private readonly bool[] _wall; private readonly int[] _trail; private readonly List<int> _worn = []; private readonly PathFinder _find; private readonly Dictionary<int, Route> _routes = [];
     private readonly int _shell, _salt, _sap, _young, _stone, _slag, _earth, _water, _coal; private readonly int _kindTrail, _kindPile, _kindCocoon, _kindBrood, _kindMark; private readonly (int Item, int Count)[][] _melts, _meltOut; private readonly int _earthIn, _shellOut, _saltOut; private readonly float _ageDays, _moultSpeed, _broodSeconds; private readonly int _broodSap;
     /// <summary>What is bound in living, growing and dead bodies, and in walls and roads.</summary>
-    public readonly long[] InBodies, InWalls; public int Living { get; private set; } public int Fighters { get; private set; } public int DiedOfAge, DiedOfHunger, Killed; public readonly int[] Count, Raised; public readonly List<string> Log = []; private long _lived;
+    public readonly long[] InBodies, InWalls; public int Living { get; private set; } public int Fighters { get; private set; } public int DiedOfAge, DiedOfHunger, Killed; public readonly int[] Count, Raised; public readonly List<string> Log = [];
     public Span<Bug> Bugs => CollectionsMarshal.AsSpan(_bugs);
     /// <summary>Lessons learned from their own old: stores hold more, young come faster, gardens give more.</summary>
     public float StoreBonus = 1, RearBonus = 1, GardenBonus = 1; public int Elders;
@@ -63,7 +65,7 @@ public sealed partial class Household
         var w = j.GetProperty("works"); _melts = w.GetProperty("melt").EnumerateArray().Select(m => cat.Amounts(m.GetProperty("in"))).ToArray(); _meltOut = w.GetProperty("melt").EnumerateArray().Select(m => cat.Amounts(m.GetProperty("out"))).ToArray();
         var sieve = w.GetProperty("sieve"); _earthIn = sieve.GetProperty("in").GetProperty("Barrow earth").GetInt32(); _shellOut = sieve.GetProperty("out").GetProperty("Shell").GetInt32(); _saltOut = sieve.GetProperty("out").GetProperty("Barrow salt").GetInt32();
         _ageDays = j.GetProperty("age_days").GetSingle(); _moultSpeed = j.GetProperty("moult_speed").GetSingle(); _broodSeconds = j.GetProperty("young").GetProperty("seconds").GetSingle(); _broodSap = j.GetProperty("young").GetProperty("sap").GetInt32();
-        _n = map.N / 2; var a = _n * _n; _wear = new float[a]; _pave = new float[a]; _dirX = new float[a]; _dirZ = new float[a]; _cost = new byte[a]; _trail = new int[a]; Array.Fill(_trail, -1); Array.Fill(_cost, Ground); _find = new PathFinder(_n, _cost, Worn);
+        _n = map.N / 2; var a = _n * _n; _wear = new float[a]; _pave = new float[a]; _dirX = new float[a]; _dirZ = new float[a]; _cost = new byte[a]; _wall = new bool[a]; _trail = new int[a]; Array.Fill(_trail, -1); Array.Fill(_cost, Ground); _find = new PathFinder(_n, _cost, Worn);
         for (var z = 0; z < _n; z++) for (var x = 0; x < _n; x++) if (map.Water[map.At(x * 2, z * 2)] || map.Water[map.At(x * 2 + 1, z * 2 + 1)]) _cost[z * _n + x] = 0;
     }
     public Trade TradeOf(string name) => Trades.First(t => t.Name == name);
@@ -82,14 +84,42 @@ public sealed partial class Household
     /// <summary>Roads go round other chambers, so inside one it is dear to walk.</summary>
     private void Shade(Chamber c)
     {
-        var r = c.R + 1.5f; for (var z = C(c.Z - r); z <= C(c.Z + r); z++) for (var x = C(c.X - r); x <= C(c.X + r); x++) { double dx = (x + .5) * Cell - Map.HalfSize - c.X, dz = (z + .5) * Cell - Map.HalfSize - c.Z; var i = z * _n + x; if (dx * dx + dz * dz < r * r && _cost[i] != 0) _cost[i] = Inside; }
+        var r = c.R + 1.5f; for (var z = C(c.Z - r); z <= C(c.Z + r); z++) for (var x = C(c.X - r); x <= C(c.X + r); x++) { double dx = (x + .5) * Cell - Map.HalfSize - c.X, dz = (z + .5) * Cell - Map.HalfSize - c.Z; var i = z * _n + x; if (dx * dx + dz * dz < r * r && _cost[i] != 0) { _cost[i] = Inside; if (dx * dx + dz * dz < (c.R - 0.5f) * (c.R - 0.5f)) _wall[i] = true; } }
     }
     private void Finish(Chamber c)
     {
-        c.Live = true; c.Total = 0; foreach (var (item, _) in c.Kind.Cost) c.Want[item] = 0; foreach (var (item, n) in c.Kind.Keeps) c.Want[item] = n; ref var p = ref World.Places.Of(c.Place); p.Built = 1; p.Version++; World.Say(HappeningKind.Built, c.X, c.Z, -1, c.Place, c.Kind.Kind, c.R); if (c.Kind.Name != "spring") Say($"{c.Kind.Name} finished: {c.Why}");
+        c.Live = true; c.Since = World.Tick; c.Total = 0; foreach (var (item, _) in c.Kind.Cost) c.Want[item] = 0; foreach (var (item, n) in c.Kind.Keeps) c.Want[item] = n; ref var p = ref World.Places.Of(c.Place); p.Built = 1; p.Version++; World.Say(HappeningKind.Built, c.X, c.Z, -1, c.Place, c.Kind.Kind, c.R); if (c.Kind.Name != "spring") Say($"{c.Kind.Name} finished: {c.Why}");
         switch (c.Kind.Name) { case "hearth": foreach (var m in _melts) foreach (var (item, _) in m) c.Want[item] = 36; break; case "turning_place": c.Want[_earth] = 60; break; case "garden": c.Want[_water] = 24; break; case "nursery": c.Want[_shell] = 14; c.Want[_salt] = 14; c.Want[_sap] = 26; break; }
-        if (Chambers.Find(l => l.Live && l.Is("larder") && l != c) is { } home) { var r = Way(home.Index, c.Index); for (var i = 0; i < r.X.Length; i++) { var k = C(r.Z[i]) * _n + C(r.X[i]); if (_wear[k] == 0) _worn.Add(k); _pave[k] = Math.Max(_pave[k], 13); _wear[k] = Math.Max(_wear[k], 16); } }   // those who raised it have trodden a path
-        if (c.Is("seam") && c.Patch is { } q) World.Say(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, q.X, q.Z, 0, default, c.R));
+        // Those who raised it have trodden a path from the larder and from the nearest neighbour, and these never grow over.
+        Chamber? home = null, near = null; var nd = float.MaxValue; foreach (var l in Chambers) { if (!l.Live || l == c) continue; if (l.Is("larder") && home is null) home = l; var d = Far(l.Index, c.Index); if (d < nd) { nd = d; near = l; } }
+        foreach (var o in (Chamber?[])[home, near == home ? null : near]) if (o is not null) { var r = Way(o.Index, c.Index); for (var i = 0; i < r.X.Length; i++) { var k = C(r.Z[i]) * _n + C(r.X[i]); if (_wear[k] == 0) _worn.Add(k); _pave[k] = Math.Max(_pave[k], 13); _wear[k] = Math.Max(_wear[k], 16); } }
+        if (c.Is("seam")) c.Cursor = _d.Below(4000); Shapes(c);
+    }
+    /// <summary>What they do to the ground, told with the next tick. The picture digs it; so anybody who reads the game gets the same mounds, mouths and trails.</summary>
+    private void Dig(GroundShape shape, double x, double z, float size, float much = 0) => _dug.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)shape, x, z, 0, new System.Numerics.Vector3(0, much, 0), size));
+    private readonly List<Happening> _dug = new(64);
+
+    /// <summary>The body of a chamber in earth: each kind can be told from the others, and each has its mouth where the trail comes in.</summary>
+    private void Shapes(Chamber c)
+    {
+        float yaw = World.Places.Of(c.Place).Yaw, r = c.R; void Heap(float ahead, float aside, float size, float high) { float s = MathF.Sin(yaw), o = MathF.Cos(yaw); Dig(GroundShape.Mound, c.X + s * ahead + o * aside, c.Z + o * ahead - s * aside, size, high); } void Ring(int n, float at, float size, float high, float gap = 0) { for (var i = 0; i < n; i++) { var a = gap / 2 + i * (MathF.Tau - gap) / n; Heap(MathF.Cos(a) * at, MathF.Sin(a) * at, size * (0.85f + 0.3f * _d.Unit()), high * (0.8f + 0.4f * _d.Unit())); } }
+        void Hole(float ahead, float aside, float size) { float s = MathF.Sin(yaw), o = MathF.Cos(yaw); Dig(GroundShape.Crater, c.X + s * ahead + o * aside, c.Z + o * ahead - s * aside, size); } void Mouth() { Hole(r * 0.86f, 0, Math.Clamp(r * 0.24f, 1.6f, 2.8f)); Heap(r * 0.8f, r * 0.34f, r * 0.2f, 1.1f); Heap(r * 0.8f, -r * 0.34f, r * 0.2f, 1.1f); }
+        // The site is levelled first, so nothing that lay there shows through.
+        World.Clears?.Invoke(c.X, c.Z, r + 4); if (!c.Is("seam") && !c.Is("spring")) Dig(GroundShape.Fill, c.X, c.Z, r); Dig(GroundShape.Wear, c.X, c.Z, r * 1.35f, c.Is("garden") ? 0.55f : 0.9f);
+        switch (c.Kind.Name)
+        {
+            case "larder": Heap(-1, 0, r * 0.95f, 3.4f); Heap(-r * 0.2f, r * 0.62f, r * 0.4f, 1.6f); Heap(-r * 0.2f, -r * 0.62f, r * 0.4f, 1.6f); Mouth(); break;                                                                  // one great low dome
+            case "hearth": Heap(-1, 0, r * 0.9f, 3.6f); Heap(-1, 0, r * 0.6f, 3.6f); Heap(-1, 0, r * 0.42f, 2.2f); Hole(-1, 0, 2.3f); Hole(-1, 0, 1.9f); Hole(-1.2f, 0.3f, 1.6f); Dig(GroundShape.Scorch, c.X, c.Z, r * 1.1f); Ring(5, r * 1.25f, 1.7f, 0.9f, 1.6f); Mouth(); break;          // a steep burnt cone with a chimney, slag round it
+            case "nursery": Ring(6, r * 0.6f, r * 0.36f, 1.9f, 0.9f); Heap(-r * 0.1f, 0, r * 0.42f, 2.5f); Mouth(); break;                                                                                                          // a cluster of small domes
+            case "moulting_hall": for (var k = -2; k <= 2; k++) { var off = _d.Range(-1, 1); for (var m = -3; m <= 3; m++) Heap(off + m * r * 0.17f, k * r * 0.37f + _d.Range(-0.25f, 0.25f), r * _d.Range(0.17f, 0.21f), 1.5f - 0.16f * Math.Abs(m) + _d.Range(-0.2f, 0.2f)); } break;   // long ribs side by side
+            case "garden": Ring(26, r * 0.92f, 2.1f, 0.55f, 0.7f); Ring(16, r * 0.58f, 1.9f, 0.5f, 0.9f); Hole(0, 0, 1.5f); break;   // two low terraces round a pool
+            case "turning_place": Ring(12, r * 0.85f, 1.9f, 1.2f, 1.1f); Dig(GroundShape.Wear, c.X, c.Z, r * 0.8f, 1); break;                                                                                                        // a quiet floor inside a bank
+            case "cistern": Ring(14, r * 0.8f, 2.3f, 1.9f); Hole(0, 0, r * 0.42f); Hole(0, 0, r * 0.34f); break;                                                                                                                    // a deep bowl with a high rim
+            case "drum": Heap(0, 0, r, 2.2f); Heap(0, 0, r * 0.55f, 1.6f); break;
+            case "gate": Heap(0, r * 0.75f, r * 0.55f, 4); Heap(0, -r * 0.75f, r * 0.55f, 4); Heap(-r * 0.6f, r * 0.7f, r * 0.4f, 2); Heap(-r * 0.6f, -r * 0.7f, r * 0.4f, 2); Dig(GroundShape.Wear, c.X, c.Z, 4, 1); break;                               // two horns and the way between
+            case "name_wall": for (var k = -3; k <= 3; k++) Heap(0, k * 1.2f, 1.3f, 1.5f); break;
+            case "seam": Hole(0, 0, r * 0.8f); break; case "spring": Hole(0, 0, 3); break;
+        }
     }
     private int C(double w) => Math.Clamp((int)((w + Map.HalfSize) / Cell), 0, _n - 1);
 
@@ -97,7 +127,7 @@ public sealed partial class Household
     private const byte Ground = 26, Worn = 7, Inside = 90;
     private void Tread(ref Bug b, in BodyView v, float weight)
     {
-        var i = C(v.Z) * _n + C(v.X); if (i == b.Cell) return; b.Cell = i; if (_cost[i] == Inside || _cost[i] == 0) return; if (_wear[i] == 0) _worn.Add(i); _wear[i] += weight; _dirX[i] = _dirX[i] * 0.98f + Math.Abs(v.Velocity.X); _dirZ[i] = _dirZ[i] * 0.98f + Math.Abs(v.Velocity.Y);
+        var i = C(v.Z) * _n + C(v.X); if (i == b.Cell) return; b.Cell = i; if (_wall[i] || _cost[i] == 0) return; if (_wear[i] == 0) _worn.Add(i); _wear[i] += weight; _dirX[i] = _dirX[i] * 0.98f + Math.Abs(v.Velocity.X); _dirZ[i] = _dirZ[i] * 0.98f + Math.Abs(v.Velocity.Y);
     }
     /// <summary>How worn a way is: 0 grass .. 1 a great road.</summary>
     private static float Level(float wear) => 1 - 1 / (1 + wear * 0.01f);
@@ -108,9 +138,9 @@ public sealed partial class Household
             var i = _worn[k]; _wear[i] = Math.Max(_pave[i], _wear[i] * 0.985f); var l = Level(_wear[i]); if (_cost[i] != Inside && _cost[i] != 0) _cost[i] = (byte)(Ground - (Ground - Worn) * l);
             if (_wear[i] < 6 && _trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; }
             if (_wear[i] < 0.2f) { _wear[i] = 0; _worn.RemoveAt(k); if (_trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; } continue; }
-            if (_wear[i] < 12 && _trail[i] < 0 || _cost[i] == Inside) { if (_trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; } continue; }
-            if (_trail[i] < 0) { _trail[i] = World.Places.Add((ushort)_kindTrail, Side.Bugs, (i % _n + .5) * Cell - Map.HalfSize, (i / _n + .5) * Cell - Map.HalfSize, 0); }
-            ref var p = ref World.Places.Of(_trail[i]); if ((int)(p.Full * 8) != (int)(l * 8)) { p.Version++; p.Yaw = MathF.Atan2(_dirX[i], _dirZ[i]); } p.Full = l; p.Busy = Math.Min(1, (_dirX[i] + _dirZ[i]) * 0.02f);
+            if (_wear[i] < 12 && _trail[i] < 0 || _wall[i]) { if (_trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; } continue; }
+            if (_trail[i] < 0) { World.Clears?.Invoke((i % _n + .5) * Cell - Map.HalfSize, (i / _n + .5) * Cell - Map.HalfSize, 2); _trail[i] = World.Places.Add((ushort)_kindTrail, Side.Bugs, (i % _n + .5) * Cell - Map.HalfSize, (i / _n + .5) * Cell - Map.HalfSize, 0); }
+            ref var p = ref World.Places.Of(_trail[i]); if ((int)(p.Full * 8) != (int)(l * 8)) { if (l > p.Full) Dig(GroundShape.Wear, p.X + _d.Range(-0.6f, 0.6f), p.Z + _d.Range(-0.6f, 0.6f), 1.25f + 1.5f * l, 0.4f + 0.5f * l); p.Version++; p.Yaw = MathF.Atan2(_dirX[i], _dirZ[i]); } p.Full = l; p.Busy = Math.Min(1, (_dirX[i] + _dirZ[i]) * 0.02f);
         }
     }
     private Route Way(int a, int b)
@@ -136,7 +166,7 @@ public sealed partial class Household
     }
     private void GoTo(ref Bug b, int chamber, bool post, int slot = -1)
     {
-        var v = World.Bodies.Of(b.Body); b.Goal = chamber; var c = Chambers[chamber]; var here = b.Chamber; var from = MathF.Atan2((float)(v.Z - c.Z), (float)(v.X - c.X));
+        var v = World.Bodies.Of(b.Body); b.Goal = chamber; b.OnLeg = 0; var c = Chambers[chamber]; var here = b.Chamber; var from = MathF.Atan2((float)(v.Z - c.Z), (float)(v.X - c.X));
         if (here == chamber) { (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0); b.Leg = Leg.In; b.Road = null; return; }
         var r = Way(here, chamber); b.Road = r; b.Back = r.A != here; b.Along = 0; var end = b.Back ? 0 : r.X.Length - 1; from = MathF.Atan2(r.Z[end] - (float)c.Z, r.X[end] - (float)c.X); (b.Tx, b.Tz) = Stand(c, slot >= 0 ? slot : b.Body % 1000, slot >= 0 ? c.Kind.Posts : 1, from, post && slot >= 0);
         b.Side = (0.8f + b.Body % 4 * 0.45f) * (0.7f + r.Strength) + Cat.Kinds[Trades[b.Trade].Kind].Radius * 0.4f; b.Leg = Leg.Out;
@@ -158,10 +188,10 @@ public sealed partial class Household
             var ease = Math.Min(1, Math.Min(b.Along, r.Length - b.Along) / 4); tx = r.X[lo] + (r.X[hi] - r.X[lo]) * f - dz * b.Side * ease; tz = r.Z[lo] + (r.Z[hi] - r.Z[lo]) * f + dx * b.Side * ease;   // traffic keeps right
             Turn(ref v, (tx - (float)v.X) / World.Dt, (tz - (float)v.Z) / World.Dt, speed); v.X = tx; v.Z = tz; Tread(ref b, v, 1 + (v.Load.Any ? 0.6f : 0) + Cat.Kinds[t.Kind].Radius * 0.3f); return false;
         }
-        if (b.Leg == Leg.Out) { var r = b.Road!; var i = b.Back ? r.X.Length - 1 : 0; tx = r.X[i]; tz = r.Z[i]; } else { tx = b.Tx; tz = b.Tz; }
-        var c = Chambers[b.Chamber]; float gx = tx - (float)v.X, gz = tz - (float)v.Z, d = MathF.Sqrt(gx * gx + gz * gz); if (d <= step * 1.5f) { v.X = tx; v.Z = tz; if (b.Leg == Leg.Out) { b.Leg = Leg.Road; b.Along = 0; return false; } b.Leg = Leg.None; return true; }
+        b.OnLeg += World.Dt; if (b.Leg == Leg.Out) { var r = b.Road!; var i = b.Back ? r.X.Length - 1 : 0; tx = r.X[i]; tz = r.Z[i]; } else { tx = b.Tx; tz = b.Tz; }
+        var c = Chambers[b.Chamber]; float gx = tx - (float)v.X, gz = tz - (float)v.Z, d = MathF.Sqrt(gx * gx + gz * gz); if (d <= step * 1.5f) { v.X = tx; v.Z = tz; b.OnLeg = 0; if (b.Leg == Leg.Out) { b.Leg = Leg.Road; b.Along = 0; return false; } b.Leg = Leg.None; return true; }
         gx /= d; gz /= d;
-        if (!c.Kind.Open && c.Live) { float ox = (float)(v.X - c.X), oz = (float)(v.Z - c.Z), o = MathF.Sqrt(ox * ox + oz * oz); if (o < c.R + 1.2f && o > 0.1f && gx * ox + gz * oz < -0.2f * o) { ox /= o; oz /= o; var turn = gx * -oz + gz * ox >= 0 ? 1 : -1; gx = -oz * turn + ox * 0.15f; gz = ox * turn + oz * 0.15f; } }   // round the wall, not through it
+        if (!c.Kind.Open && c.Live && b.OnLeg < 30) { float ox = (float)(v.X - c.X), oz = (float)(v.Z - c.Z), o = MathF.Sqrt(ox * ox + oz * oz); if (o < c.R + 1.2f && o > 0.1f && gx * ox + gz * oz < -0.2f * o) { ox /= o; oz /= o; var turn = gx * -oz + gz * ox >= 0 ? 1 : -1; gx = -oz * turn + ox * 0.15f; gz = ox * turn + oz * 0.15f; } }   // round the wall, not through it; but nobody goes round for ever
         v.X += gx * step; v.Z += gz * step; Turn(ref v, gx * speed, gz * speed, speed); return false;
     }
     private static void Turn(ref BodyView v, float vx, float vz, float speed)
@@ -182,7 +212,8 @@ public sealed partial class Household
 
     public void Step()
     {
-        if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
+        // What stood at the start is told after the first second.
+        if (World.Tick > World.Second) { foreach (var h in _dug) World.Say(h); _dug.Clear(); } if (World.Tick % 200 == 7) Fade(); if (World.Tick % 20 == 3) Chambering(); if (World.Tick % 1200 == 11) Ages();
         var bugs = Bugs;
         for (var i = 0; i < bugs.Length; i++)
         {

@@ -60,6 +60,19 @@ public class FactoryTests
         for (var t = 0; t < 24000; t++) sim.Step(); Assert.Null(sim.Rules.Audit()); Assert.True(man.Dead); var left = 0; foreach (ref readonly var b in sim.Bodies) if (b.Side == Side.Bugs && b.Act == Act.Dead) left++; Assert.True(left <= 2, $"{left} of the fallen still lie there");
     }
 
+    /// <summary>The hurt are mended where they are, by somebody who walks there; the dead are carried to their grave by somebody.</summary>
+    [Fact]
+    public void AMedicWalksToTheHurtAndTheDeadAreCarried()
+    {
+        var sim = new FactorySim(7, null, bugs: false); var p = sim.Rules.People!; for (var t = 0; t < 4000; t++) sim.Step(); var hurt = p.All[5]; hurt.Hurt = true; p.SetJob(p.All[9], Job.Medic); sim.World.Kill(p.All[12].Body); var lay = sim.World.Bodies.Of(p.All[12].Body); var mendedAt = 99.0; var carried = 0.0;
+        for (var t = 0; t < 60000 && (hurt.Hurt || !p.All[12].Buried); t++)
+        {
+            var was = hurt.Hurt; if (was && p.All[9].Job != Job.Medic && p.All[9].Helps < 0) p.SetJob(p.All[9], Job.Medic); sim.Step(); if (was && !hurt.Hurt) { var a = sim.World.Bodies.Of(hurt.Body); var b = sim.World.Bodies.Of(p.All[9].Body); mendedAt = Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z); }
+            if (!p.All[12].Buried) { var c = sim.World.Bodies.Of(p.All[12].Body); carried = Math.Max(carried, Math.Abs(c.X - lay.X) + Math.Abs(c.Z - lay.Z)); }
+        }
+        Assert.InRange(mendedAt, 0, 5); Assert.True(p.All[12].Buried, "nobody buried him"); Assert.True(carried > 10, $"he was carried {carried:F1} m"); Assert.Null(sim.Rules.Audit());
+    }
+
     /// <summary>The target of COLONIES.md 10.3 is in the tool (factory speed). Here only: a settled factory gives the collector nothing to do.</summary>
     [Fact]
     public void BeltsArmsAndMachinesAllocateNothing()

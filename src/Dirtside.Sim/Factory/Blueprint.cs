@@ -320,5 +320,6 @@ public sealed class Blueprint
         return false;
     }
     public int Lander() { var id = _w.Plan(_c.Building("lander"), TownX, TownZ - 2, 0, -1, 0, "how we came; beds, stores and a little power until the town has its own"); _w.Finish(id); _postAt.Add(_m.At(TownX + 4, TownZ + 1)); return id; }
+    public int Single(Building b, int x, int z, int dir, string why, int group) => _w.Fits(b, x, z, dir) ? Put(b.Name, x, z, dir, -1, why, group) : -1;
     public int Grave(int n) { int x = TownX + 78 + n % 12 * 2, z = TownZ + 10 + n / 12 * 4; if (!_m.Clear(x, z, 1, 2)) return -1; var id = Put("grave", x, z, 0, -1, "one of ours", _group++); return id; }
 }
