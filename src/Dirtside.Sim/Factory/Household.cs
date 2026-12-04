@@ -109,10 +109,10 @@ public sealed partial class Household
         switch (c.Kind.Name)
         {
             case "larder": Heap(-1, 0, r * 0.95f, 3.4f); Heap(-r * 0.2f, r * 0.62f, r * 0.4f, 1.6f); Heap(-r * 0.2f, -r * 0.62f, r * 0.4f, 1.6f); Mouth(); break;                                                                  // one great low dome
-            case "hearth": Heap(-1, 0, r * 0.9f, 3.6f); Heap(-1, 0, r * 0.6f, 3.6f); Heap(-1, 0, r * 0.36f, 3f); Hole(-1, 0, 1.7f); Dig(GroundShape.Scorch, c.X, c.Z, r * 1.1f); Ring(5, r * 1.25f, 1.7f, 0.9f, 1.6f); Mouth(); break;          // a steep burnt cone with a chimney, slag round it
+            case "hearth": Heap(-1, 0, r * 0.9f, 3.6f); Heap(-1, 0, r * 0.6f, 3.6f); Heap(-1, 0, r * 0.42f, 2.2f); Hole(-1, 0, 2.3f); Hole(-1, 0, 1.9f); Hole(-1.2f, 0.3f, 1.6f); Dig(GroundShape.Scorch, c.X, c.Z, r * 1.1f); Ring(5, r * 1.25f, 1.7f, 0.9f, 1.6f); Mouth(); break;          // a steep burnt cone with a chimney, slag round it
             case "nursery": Ring(6, r * 0.6f, r * 0.36f, 1.9f, 0.9f); Heap(-r * 0.1f, 0, r * 0.42f, 2.5f); Mouth(); break;                                                                                                          // a cluster of small domes
-            case "moulting_hall": for (var k = -2; k <= 2; k++) { Heap(-r * 0.35f, k * r * 0.36f, r * 0.26f, 1.9f); Heap(r * 0.05f, k * r * 0.36f, r * 0.26f, 2.1f); Heap(r * 0.4f, k * r * 0.36f, r * 0.22f, 1.5f); } break;                        // long ribs side by side
-            case "garden": Ring(18, r * 0.92f, 1.5f, 0.55f); Ring(11, r * 0.55f, 1.3f, 0.5f); Hole(0, 0, 1.3f); break;                                                                                                             // two low terraces round a pool
+            case "moulting_hall": for (var k = -2; k <= 2; k++) { var off = _d.Range(-1, 1); for (var m = -3; m <= 3; m++) Heap(off + m * r * 0.17f, k * r * 0.37f + _d.Range(-0.25f, 0.25f), r * _d.Range(0.17f, 0.21f), 1.5f - 0.16f * Math.Abs(m) + _d.Range(-0.2f, 0.2f)); } break;   // long ribs side by side
+            case "garden": Ring(26, r * 0.92f, 2.1f, 0.55f, 0.7f); Ring(16, r * 0.58f, 1.9f, 0.5f, 0.9f); Hole(0, 0, 1.5f); break;   // two low terraces round a pool
             case "turning_place": Ring(12, r * 0.85f, 1.9f, 1.2f, 1.1f); Dig(GroundShape.Wear, c.X, c.Z, r * 0.8f, 1); break;                                                                                                        // a quiet floor inside a bank
             case "cistern": Ring(14, r * 0.8f, 2.3f, 1.9f); Hole(0, 0, r * 0.42f); Hole(0, 0, r * 0.34f); break;                                                                                                                    // a deep bowl with a high rim
             case "drum": Heap(0, 0, r, 2.2f); Heap(0, 0, r * 0.55f, 1.6f); break;
@@ -140,7 +140,7 @@ public sealed partial class Household
             if (_wear[i] < 0.2f) { _wear[i] = 0; _worn.RemoveAt(k); if (_trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; } continue; }
             if (_wear[i] < 12 && _trail[i] < 0 || _wall[i]) { if (_trail[i] >= 0) { World.Places.Remove(_trail[i]); _trail[i] = -1; } continue; }
             if (_trail[i] < 0) { World.Clears?.Invoke((i % _n + .5) * Cell - Map.HalfSize, (i / _n + .5) * Cell - Map.HalfSize, 2); _trail[i] = World.Places.Add((ushort)_kindTrail, Side.Bugs, (i % _n + .5) * Cell - Map.HalfSize, (i / _n + .5) * Cell - Map.HalfSize, 0); }
-            ref var p = ref World.Places.Of(_trail[i]); if ((int)(p.Full * 8) != (int)(l * 8)) { if (l > p.Full) Dig(GroundShape.Wear, p.X + _d.Range(-0.6f, 0.6f), p.Z + _d.Range(-0.6f, 0.6f), 1.8f + 1.9f * l, 0.5f + 0.5f * l); p.Version++; p.Yaw = MathF.Atan2(_dirX[i], _dirZ[i]); } p.Full = l; p.Busy = Math.Min(1, (_dirX[i] + _dirZ[i]) * 0.02f);
+            ref var p = ref World.Places.Of(_trail[i]); if ((int)(p.Full * 8) != (int)(l * 8)) { if (l > p.Full) Dig(GroundShape.Wear, p.X + _d.Range(-0.6f, 0.6f), p.Z + _d.Range(-0.6f, 0.6f), 1.25f + 1.5f * l, 0.4f + 0.5f * l); p.Version++; p.Yaw = MathF.Atan2(_dirX[i], _dirZ[i]); } p.Full = l; p.Busy = Math.Min(1, (_dirX[i] + _dirZ[i]) * 0.02f);
         }
     }
     private Route Way(int a, int b)
