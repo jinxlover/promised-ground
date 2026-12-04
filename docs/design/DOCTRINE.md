@@ -93,14 +93,14 @@ A human *player* may fight more carefully than this. The computer commander lean
 
 **The hive is the partnership of all of them.** Each bug is somebody, with a trade and a memory. Near a **link**, they also share the hive: what others see, what is needed, who is hurt, where home is. Everything in this file that is wise about bugs (the sums, carrying home, sparing the land, partnerships) **is the hive thinking through them. A lone bug can't do it.** There is still no queen and no brain to kill: it is held by all of them, and by the dead they have taken in.
 
-**How it reaches them: psionically.** Mind to mind, at once, through earth, smoke and walls. No sound or smell carries it. One bug alone is too faint to be heard by the next, so some have grown to pass it on. **Copper-fed feelers and combs are what carry it,** which is why copper households think faster together and why they fight for copper. Drums and scent trails still exist for work at home, but they aren't the hive.
+**How it reaches them: psionically.** Mind to mind, at once, through earth, smoke and walls. No sound or smell carries it. One bug alone is too faint to be heard by the next, so some have grown to pass it on. **Copper-fed feelers and combs are what carry it,** which is why copper households think faster together and why they fight for copper. **Not by scent, touch or drumming** ✔ (the user), in war or at home: trails, alarms, meetings and work orders all run through the hive. A road is strong because the hive remembers it being used.
 **The dead are in it too.** What a body knew is taken into the hive at the turning place, **and some of those bodies were ours.**
 | Link | What it is | First guess |
 |---|---|---|
 | **Beadle** | The walking link. Comb and long copper feelers. The copper is why it carries so far | 35 m to each bug, 130 m to the next Beadle |
 | **Great kinds** (Bier, Verger) | Weak links for those on and round them | 12 m, 40 m |
 | **Standing combs** | Grown posts along trails, fed by Porters. The hive's reach on the ground, and as important to them as wires are to us | 50 m, each within 100 m of the next |
-| **The Drum,** at home | Where the chain must lead back to. A cut-off group still has its own small hive, without the rest's knowledge | |
+| **The great comb,** at home | Where the chain must lead back to. A cut-off group still has its own small hive, without the rest's knowledge | |
 
 Links overlap. Killing one thins the hive. Killing several, or cutting the chain, breaks it.
 
