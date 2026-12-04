@@ -15,7 +15,11 @@ public sealed record CrowdLook(Vector3 Shell, float Rough, float Metal, Vector3 
 /// <summary>A kind as its maker gave it: files (docs/BODIES.md) or code (CrowdInsect).</summary>
 /// <param name="Painted">Made in code: crowd.frag paints it from its vertex colours instead of textures.</param>
 public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<string, CrowdAct> Acts, List<(string Name, string[] Joints)> Parts, Dictionary<string, string> Sockets,
-    Dictionary<string, CrowdLook> Looks, Vector3 Glow, bool Painted);
+    Dictionary<string, CrowdLook> Looks, Vector3 Glow, bool Painted)
+{
+    /// <summary>Where a socket is in its joint's own frame, when that isn't the joint itself.</summary>
+    public Dictionary<string, Vector3> Points { get; init; } = [];
+}
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
 public sealed class CrowdKind
@@ -41,6 +45,8 @@ public sealed class CrowdKind
     /// <summary>Joint and bind point of the "load" socket (-1: none, carried things go on top).</summary>
     public int LoadJoint { get; private set; } = -1;
     public Vector3[] JointAt { get; private set; } = [];
+    /// <summary>Each joint's bind pose: joint frame to body frame.</summary>
+    public Matrix4x4[] Bind { get; private set; } = [];
     public string[] PartNames { get; private set; } = [];
     /// <summary>First joint of each breakable part, by bit.</summary>
     public int[] PartJoint { get; private set; } = [];
@@ -73,22 +79,28 @@ public sealed class CrowdKind
             foreach (var a in root.GetProperty("acts"u8).EnumerateObject())
             {
                 if (!Enum.TryParse<Act>(a.Name.TrimEnd('1', '2', '3', '4', '5', '6', '7', '8', '9'), true, out _)) throw new AssetException(json, $"there is no act called '{a.Name}'");
-                var clip = a.Value.GetProperty("clip"u8).GetString()!;
-                if (!byName.TryGetValue(clip, out var n))
+                // "others": more clips for the same act (several ways to die); a body picks one by its Id.
+                string[] wanted = [a.Value.GetProperty("clip"u8).GetString()!, .. a.Value.TryGetProperty("others"u8, out var others) ? others.EnumerateArray().Select(o => o.GetString()!) : []];
+                foreach (var (clip, i) in wanted.Select((w, i) => (w, i)))
                 {
-                    var path = Path.Combine(assets, "anim", $"{info.Name}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
-                    (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
+                    if (!byName.TryGetValue(clip, out var n))
+                    {
+                        var path = Path.Combine(assets, "anim", $"{info.Name}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
+                        (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
+                    }
+                    acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
                 }
-                acts[a.Name] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
             }
             var parts = new List<(string, string[])>();
             if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray()) parts.Add((p.GetProperty("name"u8).GetString()!, [.. p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!)]));
             var sockets = new Dictionary<string, string>(); if (root.TryGetProperty("sockets"u8, out var so)) foreach (var s in so.EnumerateObject()) sockets[s.Name] = s.Value.GetString()!;
             var looks = new Dictionary<string, CrowdLook>();
-            if (root.TryGetProperty("looks"u8, out var lo)) foreach (var l in lo.EnumerateObject())
+            if (root.TryGetProperty("looks"u8, out var lo)) foreach (var l in lo.EnumerateObject().Where(l => l.Value.TryGetProperty("shell"u8, out _))) // a look without a shell colour leaves the textures as they are
                 looks[l.Name] = new CrowdLook(Colour(l.Value.GetProperty("shell"u8)), Number(l.Value, "rough", 0.7f), Number(l.Value, "metal", 0), l.Value.TryGetProperty("wear"u8, out var w) ? Colour(w) : new Vector3(0.45f, 0.38f, 0.28f));
             var glow = root.TryGetProperty("glow"u8, out var g) ? Colour(g) : Vector3.Zero;
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false);
+            // A point with a socket's name ("muzzle": [x, y, z]) says where on its joint the socket is.
+            var points = sockets.Keys.Where(k => root.TryGetProperty(k, out var e) && e.ValueKind == JsonValueKind.Array).ToDictionary(k => k, k => Colour(root.GetProperty(k)));
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -205,7 +217,7 @@ public sealed class CrowdKind
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
         var kind = new CrowdKind { Name = info.Name, Source = source, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
-        kind.JointAt = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b.Translation : default)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
+        kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
         say($"{info.Name}: {(model.Path.StartsWith("generated") ? "stand-in" : Path.GetFileName(model.Path))}, {string.Join(" / ", lods.Select(l => l.Triangles))} triangles, {n} joints, {source.Clips.Length} clips, {rows.Length * 16 / 1024} KB of poses, reaches {kind.Radius:F1} m");
         return kind;

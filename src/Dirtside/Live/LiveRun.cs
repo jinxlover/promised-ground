@@ -31,6 +31,7 @@ public static class LiveRun
         ISim sim = o.Sim switch
         {
             "standin" => new StandIn(o.Seed, o.Bugs, o.Men, (x, z) => terrain.Height((float)x, (float)z)),
+            "yard" => new Crowd.CrowdYard((x, z) => terrain.Height((float)x, (float)z)), // every kind of body on parade
             _ => throw new ArgumentException($"Unknown battle '{o.Sim}'."),
         };
         var gpu = GpuContext.CreateHeadless();

@@ -248,12 +248,15 @@ public sealed unsafe class CrowdPart : ILivePart
     private Vector3 SeatAt(int k, int seat, out int joint)
     {
         var kind = _kinds[k]; joint = Math.Max(0, kind.LoadJoint); if (_seatAt[k] is { } known) return known[seat];
-        var seats = new Vector3[65]; var centre = kind.LoadJoint >= 0 ? kind.JointAt[joint] : new Vector3(0, kind.Centre.Y, 0); var gap = Math.Max(1.2f, kind.Radius * 0.22f);
+        // The back: plates and trunk, without limbs and head. Seats stand in pairs along the middle of it, from the load socket backwards and then forwards.
+        var seats = new Vector3[65]; var back = kind.Lods[^1].Points.Where(v => v.Part == 255 || kind.PartNames[v.Part].StartsWith("plate")).Select(v => v.Position).ToArray(); if (back.Length == 0) back = [.. kind.Lods[^1].Points.Select(v => v.Position)];
+        var centre = kind.LoadJoint >= 0 ? kind.JointAt[joint] : new Vector3(0, kind.Centre.Y, 0); float rear = back.Min(v => v.X), front = back.Max(v => v.X), wide = back.Max(v => v.Z), length = front - rear; rear += length * 0.2f; front -= length * 0.2f;
+        var gap = Math.Clamp(wide * 0.8f, 0.5f, 1.7f); var rows = Math.Max(1, (int)((front - rear) / (gap * 1.2f)) + 1);
         for (var i = 0; i < 65; i++)
         {
-            var row = i / 2; var p = i == 64 ? centre : new Vector3(centre.X + (row == 0 ? 0 : (row & 1) == 1 ? -(row + 1) / 2 : row / 2) * gap * 1.5f, 0, centre.Z + ((i & 1) == 0 ? -1 : 1) * gap * 0.5f); var y = centre.Y; var near = i == 64 ? kind.Radius * 0.2f : gap * 0.8f;
-            foreach (ref readonly var v in kind.Lods[^1].Points.AsSpan()) if (Math.Abs(v.Position.X - p.X) < near && Math.Abs(v.Position.Z - p.Z) < near && v.Position.Y > y && (v.Part == 255 || kind.PartNames[v.Part].StartsWith("plate"))) y = v.Position.Y;
-            seats[i] = i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.04f };
+            var row = i / 2 % rows; var again = i / 2 / rows; var p = i == 64 ? centre : new Vector3(rows == 1 ? (rear + front) / 2 : rear + (front - rear) * (row * 2 % rows + (rows % 2 == 0 && row * 2 >= rows ? 1 : 0)) / (rows - 1) + again * gap * 0.4f, 0, ((i & 1) == 0 ? -1 : 1) * gap * 0.55f); var y = centre.Y; var near = i == 64 ? wide * 0.4f : gap * 0.6f;
+            foreach (var v in back) if (Math.Abs(v.X - p.X) < near && Math.Abs(v.Z - p.Z) < near && v.Y > y) y = v.Y;
+            seats[i] = i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.05f };
         }
         _seatAt[k] = seats; return seats[seat];
     }
@@ -284,7 +287,9 @@ public sealed unsafe class CrowdPart : ILivePart
     public bool TrySocket(int body, string socket, out Vector3 at, out Quaternion turn)
     {
         at = default; turn = Quaternion.Identity; var i = Find(body); if (i < 0) return false; ref var s = ref _slots[i]; if (!s.Drawn || s.Kind == ushort.MaxValue) return false;
-        var kind = _kinds[s.Kind]; return kind.Source.Sockets.TryGetValue(socket, out var name) && Joint(in s, kind, Array.IndexOf(kind.Source.Model.Skeleton?.Names ?? [], name), out at, out turn, out _);
+        var kind = _kinds[s.Kind]; if (!kind.Source.Sockets.TryGetValue(socket, out var name)) return false; var joint = Array.IndexOf(kind.Source.Model.Skeleton?.Names ?? [], name); if (!Joint(in s, kind, joint, out at, out turn, out _)) return false;
+        if (kind.Source.Points.TryGetValue(socket, out var p)) at = s.WasAt + Vector3.Transform(kind.At(s.WasPose.X, joint, Vector3.Transform(p, kind.Bind[joint])) * s.Size, s.WasTurn);
+        return true;
     }
 
     private static bool Joint(in Slot s, CrowdKind kind, int joint, out Vector3 at, out Quaternion turn, out float size)
