@@ -172,6 +172,27 @@ A human *player* may fight more carefully than this. The computer commander lean
 
 **Stay clear of** *warrior bug, tanker bug, hopper bug, plasma bug* and other names from known bug-war films and games.
 
+## 3d. Their weapons are their bodies
+**The user's direction (4 December 2026)** ✔: *"Bug weapons are part of their bodies, their natural weapons, tooth, claw, acid, fire, liquids that can fill trenches, gasses that can incapacitate troops."* The table is a proposal.
+
+**They hold nothing and build no guns.** Each weapon is grown, and is the same part that does the bug's work at home. It is made inside from what the bug is fed, so **a battery is a bug with partners who feed it**, and an unfed one runs dry.
+
+| Weapon | Who grows it | At home it | In a fight | What ordinary soldiers can do |
+|---|---|---|---|---|
+| **Tooth:** toothed cutting jaws | Biter, Shoveller | Cuts ore, timber | Opens wire, doors, plate | Keep it outside arm's reach |
+| **Claw:** scythes, hooks, digging hands | Hurrier, Lych, Verger | Harvests, digs | Reaches over a parapet and down into a trench | Thick shoulders and shins, deep bays |
+| **Acid** | Etching glands, fed on salt and copper | Cuts stone, cleans metal from ore | Eats armour, gun barrels, concrete, slowly and for a long time | Scrape it off, throw away the plate, move the gun |
+| **Fire** | Crucible, Cask, fed on coal and crude | Melts ore, warms the nursery | Lobbed burning gouts, or a pour down a slope | Earth cover, breaks in the trench, distance |
+| **Flood:** heavy liquids | Great bellies, fed on resin, water, clay | Seals walls, fills cisterns, casts floors | **Runs downhill and fills the trench.** Thin ones drown and drive men out. Resin sets hard with their legs in it | Drains, dams, steps, high ground. Get out in time |
+| **Gas** | Vent rows on the back | Puts the hurt and the unborn to sleep | **Men slow, stumble and drop, alive.** It is heavier than air, lies in hollows and drifts with the wind | The sealed helmet, while the filter lasts. Wind, fans, fire |
+
+- **Gas takes people without wasting them.** It is the most bug-like weapon there is: the body comes home whole, with everything it knew. What happens to the sleeping is in the hive's hands, and our soldiers never find out which rumour is true.
+- **Liquids and gas belong to the ground.** They follow the real shape of trenches, craters and slopes. Digging well is the defence, and digging badly is a trap. They soak in, dry, set or blow away.
+- **They fill a trench to take it, not to spoil it.** Set resin becomes a floor. Acid is kept off ground they want.
+- **The human answer explains the human look:** sealed helmets against gas, thick shoulders against claws from above, a coat and plates that can be dropped when acid is on them.
+- **The same things in human hands** would be used to burn and poison ground for good. That is the difference.
+- *Colours are ours:* acid is clear to straw-yellow and smokes; resin amber to black; gas a low pale haze. **No neon, no glowing green.**
+
 ## 4. The same moment, twice
 
 | It happens | Humans | Bugs |

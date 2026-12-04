@@ -306,7 +306,7 @@ Bugs fought by human soldiers is a shared idea in science fiction. These are the
 **Never**
 - A single queen or a brain creature. *(Changed by the user, 4 December 2026: bugs **do** have a connection to the hive and go wild without it. [DOCTRINE.md](DOCTRINE.md) 3b)*
 - Bugs farmed by humans, or wanted as fuel
-- A charging armoured bug with a battering head, a green acid spitter, a screaming diver, buried tentacles, or a tall spiked walker that vomits
+- A charging armoured bug with a battering head, a *green* acid spitter (acid itself is allowed, DOCTRINE.md 3d), a screaming diver, buried tentacles, or a tall spiked walker that vomits
 - Living carpet that spreads from nests, suicide bursters, or spines from below as the main trick
 - Laying eggs in people
 - Cheerful propaganda, citizens' duty speeches or parodies of freedom

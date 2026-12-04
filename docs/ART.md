@@ -44,7 +44,7 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 **Real insect first, nightmare second.** Start from a real animal (mole cricket, burying beetle, mantis, weevil, soldier termite, whip scorpion), then push.
 - **From Helldivers' side:** dirty, natural, swarming. Earth on the shell. Legs that skitter. Plates that crack off one by one under fire.
 - **From the Tyranid side:** armour-plate ridges in overlapping rows, scythe limbs, vents and tubes, bodies grown for one purpose, a family likeness across every size.
-- **Family marks, on every kind:** (1) four walking legs and two working limbs, (2) five overlapping back plates with a pale worn rim, (3) a low wedge head with **six small dark eyes** and mouthparts, no teeth and no tongue, (4) breathing slits that pulse along the flank, (5) the tool of its trade is its largest shape.
+- **Family marks, on every kind:** (1) four walking legs and two working limbs, (2) five overlapping back plates with a pale worn rim, (3) a low wedge head with **six small dark eyes** and insect mouthparts, with **toothed cutting jaws** where its trade needs them; never a dinosaur or human mouth, no tongue, (4) breathing slits that pulse along the flank, (5) the tool of its trade is its largest shape.
 - **Never:** upright human posture, a human face, dinosaur jaws, glowing eyes, six-limbed centaur warriors, horned round-headed chargers.
 - **The silhouette test:** filled in black, at 60 pixels tall, you can say what its job is.
 - Movement: alternating legs that plant and don't slide. Small ones in bursts with stops. Big ones slow, weight dropping on each step. Feelers never still.
