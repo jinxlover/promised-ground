@@ -173,7 +173,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 **Stay clear of** *warrior bug, tanker bug, hopper bug, plasma bug* and other names from known bug-war films and games.
 
 ## 3d. Their weapons are their bodies
-**The user's direction (4 December 2026)** ✔: *"Bug weapons are part of their bodies, their natural weapons, tooth, claw, acid, fire, liquids that can fill trenches, gasses that can incapacitate troops."* The table is a proposal.
+**The user's direction (4 December 2026)** ✔: *"Bug weapons are part of their bodies, their natural weapons, tooth, claw, acid, fire, liquids that can fill trenches, gasses that can incapacitate troops."* *"Look to tyrannids for these designs."* ✔ So the weapon is **fused into the body:** you can't tell where the animal ends and the weapon begins. Flesh swells between the plates round it, sacs and tubes show when it is loaded, and the whole body is shaped for that one purpose. Their principles, our own creatures. The table is a proposal.
 
 **They hold nothing and build no guns.** Each weapon is grown, and is the same part that does the bug's work at home. It is made inside from what the bug is fed, so **a battery is a bug with partners who feed it**, and an unfed one runs dry.
 
