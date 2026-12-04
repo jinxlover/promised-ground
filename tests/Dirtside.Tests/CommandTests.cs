@@ -64,4 +64,12 @@ public class CommandTests
         for (var i = 0; i < 24; i++) d.Frame(b, true); Assert.True(d.Sim.Firing(n).Busy); d.Frame(b); d.Frame(a, keys: "G"); d.Frame(a, right: true); d.Frame(a); Assert.Contains(d.Paper.Words, w => w.StartsWith("G: draw"));
         d.Frame(a, shift: true, keys: "G"); d.Frame(Desk.Pixel(-30, 0), true, shift: true); d.Frame(Desk.Pixel(-30, 40), true); d.Frame(Desk.Pixel(-30, 40)); Assert.True(d.Sim.Firing(n).Smoke);
     }
+
+    [Fact]
+    public void With_the_cheat_the_bugs_are_selected_and_sent_like_squads()
+    {
+        using var d = new Desk(); for (var i = 0; i < 15; i++) d.Frame(Desk.Pixel(0, 0)); var bug = d.Sim.Bodies.ToArray().First(b => b.Side == Side.Bugs && b.Carrier < 0); var at = Desk.Pixel((float)bug.X, (float)bug.Z); d.Click(at); Assert.Empty(d.Hands.Chosen);
+        d.Sim.Do(new Cheat(CheatKind.CommandBugs, 1)); d.Click(at); var house = Assert.Single(d.Hands.Chosen); Assert.True(house >= d.Sim.FirstHousehold); d.Right(Desk.Pixel(-30, 10)); var g = new GroupInfo[200]; var n = d.Sim.CopyGroups(g.AsSpan()); var h = g[..n].First(v => v.Number == house); Assert.True(h.Player); Assert.Equal("Attacking", h.Doing); Assert.InRange(Vector2.Distance(new(h.ToX, h.ToZ), new(-30, 10)), 0, 2);
+        d.Sim.Do(new Cheat(CheatKind.AllOff)); d.Frame(at); Assert.Empty(d.Hands.Chosen);
+    }
 }

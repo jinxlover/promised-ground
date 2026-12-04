@@ -129,7 +129,7 @@ public sealed class PlayApp
     {
         try
         {
-            _want = Setup; var watch = Stopwatch.StartNew(); var last = 0.0; _script?.Attach(this, _window);
+            GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; var watch = Stopwatch.StartNew(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
                 Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
