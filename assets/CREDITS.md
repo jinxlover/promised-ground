@@ -187,3 +187,5 @@ library; its licence files ship in the package's LICENSES folder) through the BR
 | crawl_snow__1.wav | made | synthesised | made for this project | 42 KB |
 | crawl_snow__2.wav | made | synthesised | made for this project | 42 KB |
 
+
+- `assets/textures/places`: made by `tools/blender/humans/make_materials.py`; its timber, burlap and earth layers are resized from the sets credited above.
