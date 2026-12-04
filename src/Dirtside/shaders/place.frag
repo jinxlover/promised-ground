@@ -28,14 +28,14 @@ void main()
     vec3 t0 = normalize(worldTangent.xyz - n0 * dot(n0, worldTangent.xyz) + vec3(1e-5, 0, 0)), b0 = cross(n0, t0) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
     vec2 nxy = d.xy * 2.0 - 1.0; vec3 n = normalize(t0 * nxy.x + b0 * nxy.y + n0 * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
     vec3 g = normalize(cross(dFdx(worldPosition), dFdy(worldPosition))); if (dot(g, n0) < 0.0) g = -g;
-    vec3 albedo = c.rgb; float rough = c.a, metal = d.a, occlusion = d.b * mix(0.25, 1.0, colour.b), up = local.y, wear = 1.0 - colour.a;
+    vec3 albedo = c.rgb; float rough = c.a, metal = d.a, occlusion = d.b * mix(0.40, 1.0, colour.b), up = local.y, wear = 1.0 - colour.a;
     bool stone = layer == 0 || layer == 6, iron = layer == 1 || layer == 2 || layer == 4 || layer == 7, wood = layer == 8 || layer == 9, loose = layer == 10 || layer == 17, glass = layer == 15, fire = layer == 16;
     float big = placeNoise(worldPosition * 0.21 + 7.0), mid = placeNoise(worldPosition * 1.7), steep = 1.0 - abs(n0.y);
     if (layer == 10) albedo *= tint.rgb * 2.0;
 
     if (!glass && !fire)
     {
-        albedo *= 0.80 + 0.40 * big;
+        albedo *= 1.02 + 0.42 * big;
         // Worn edges: bright iron, pale broken concrete.
         if (wear > 0.02)
         {
@@ -47,8 +47,8 @@ void main()
         vec2 along = vec2(dot(worldPosition, normalize(vec3(n0.z, 0, -n0.x) + vec3(1e-4, 0, 0))), worldPosition.y); float drip = placeNoise(vec3(along.x * 3.1, along.y * 0.16, light.z * 5.0)) * 0.65 + placeNoise(vec3(along.x * 9.0, along.y * 0.35, 3.0)) * 0.35;
         float streak = steep * smoothstep(0.50, 0.74, drip) * (0.35 + 0.65 * (1.0 - colour.b)); albedo = mix(albedo, stone ? vec3(0.055, 0.047, 0.040) : vec3(0.085, 0.045, 0.024), streak * (stone ? 0.55 : 0.40)); rough = mix(rough, 0.75, streak * 0.4);
         // Soot: what the model says (chimneys), and everything high up near the smoke.
-        float soot = clamp(colour.g * 1.1 + smoothstep(0.45, 1.0, up / max(tint.w, 4.0)) * 0.30 * smoothstep(3.0, 9.0, tint.w) + (1.0 - colour.b) * 0.35, 0.0, 1.0) * smoothstep(0.18, 0.62, big * 0.5 + mid * 0.5 + 0.12);
-        albedo = mix(albedo, vec3(0.020, 0.018, 0.017), soot * 0.72); metal *= 1.0 - soot * 0.7; rough = mix(rough, 0.92, soot * 0.6);
+        float soot = clamp(colour.g * 1.1 + smoothstep(0.45, 1.0, up / max(tint.w, 4.0)) * 0.30 * smoothstep(3.0, 9.0, tint.w) + (1.0 - colour.b) * 0.22, 0.0, 1.0) * smoothstep(0.26, 0.70, big * 0.5 + mid * 0.5 + 0.12);
+        albedo = mix(albedo, vec3(0.026, 0.023, 0.021), soot * 0.68); metal *= 1.0 - soot * 0.7; rough = mix(rough, 0.92, soot * 0.6);
         // Mud thrown up from the ground, and damp above it.
         float mud = smoothstep(0.95, 0.0, up + (mid - 0.5) * 0.9) * (loose ? 0.0 : 1.0); albedo = mix(albedo * (1.0 - 0.25 * smoothstep(2.4, 0.3, up + big)), vec3(0.105, 0.075, 0.048) * (0.7 + 0.6 * mid), mud * 0.75); metal *= 1.0 - mud; rough = mix(rough, 0.8, mud * 0.7);
         // Damage: scorch from half health down, ragged bright edges where it broke.
@@ -64,7 +64,7 @@ void main()
     if (fire) { s.albedo = vec3(0.03) * c.a; s.metallic = 0.0; s.roughness = 0.9; }
     vec3 result = shade(s, worldPosition);
     // Light it gives, and its own light on its own walls (baked into colour.r by the builder).
-    if (glass) result += c.rgb * c.rgb * LAMP * 2.0 * c.a * lampOn * mix(0.55, 1.0, big) * 5.5 * flicker;
+    if (glass) result += mix(c.rgb, vec3(0.7, 0.5, 0.3), 0.35) * vec3(1.0, 0.58, 0.22) * c.a * lampOn * mix(0.45, 1.0, placeNoise(local * 0.9 + light.z * 9.0)) * 4.6 * flicker;
     if (fire)
     {
         float burn = placeNoise(vec3(local.xz * 2.2 + local.y * vec2(1.3, -1.7), pc.misc.x * 1.7)) * 0.6 + placeNoise(vec3(local.xz * 6.0 - local.y, pc.misc.x * 3.1)) * 0.4;

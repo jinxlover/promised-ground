@@ -25,7 +25,7 @@ def extrude(k, outline, x0, x1, layer, wear=None, ends=True, uvturn=False):
     n = len(outline)
     for i in range(n):
         (z1, y1), (z2, y2) = outline[i], outline[(i + 1) % n]
-        k.face([(x1, y1, z1), (x1, y2, z2), (x0, y2, z2), (x0, y1, z1)][::-1], layer if isinstance(layer, str) else layer[i], (wear or {}).get(i, 0), turn=uvturn)
+        k.face([(x1, y1, z1), (x1, y2, z2), (x0, y2, z2), (x0, y1, z1)], layer if isinstance(layer, str) else layer[i], (wear or {}).get(i, 0), turn=uvturn)
     if ends:
         la = layer if isinstance(layer, str) else layer[0]; c = [(x1, y, z) for z, y in outline]; k.face(c[::-1], la); k.face([(x0, y, z) for _, y, z in c], la)
 

@@ -46,6 +46,10 @@ class Kit:
                 for j in range(k):
                     for i in range(n): self.face([g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]], layer, wear, turn=turn, split=False)
                 return
+        if split and len(pts) == 3 and normals is None and uv is None and self.cell < 50 and max((pts[i] - pts[i - 1]).length for i in range(3)) > 1.9 * self.cell:
+            a, b, c = pts; ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+            for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)): self.face(q, layer, wear, turn=turn)
+            return
         self.faces.append(([self.m @ p for p in pts], L[layer] if isinstance(layer, str) else layer, wear, uv, None if normals is None else [(self.m.to_3x3() @ V(n)).normalized() for n in normals], self.part, self.step, self.soot, turn))
 
     def box(self, c, size, layer, bevel=0.0, m=None, wear=0.85, turn=False, sides="xXyYzZ"):
@@ -222,15 +226,18 @@ def arrays(k, blockers=None):
             e1, e2 = pts[i] - pts[0], pts[i + 1] - pts[0]; du1, dv1 = uv[i][0] - uv[0][0], uv[i][1] - uv[0][1]; du2, dv2 = uv[i + 1][0] - uv[0][0], uv[i + 1][1] - uv[0][1]; det = du1 * dv2 - du2 * dv1
             if abs(det) > 1e-9: T = (e1 * dv2 - e2 * dv1) / det; B = (e2 * du1 - e1 * du2) / det; break
         if T is None: T, B = n.orthogonal(), V((0, 0, 0))
-        ids = []
+        ids, blind = [], []
         for p, m, t in zip(pts, ns, uv):
             tg = (T - m * T.dot(m)); tg = tg.normalized() if tg.length > 1e-6 else m.orthogonal().normalized(); hand = 1 if m.cross(tg).dot(-B) >= 0 else -1; key = (tuple(round(c, 3) for c in p), tuple(round(c, 1) for c in m), part > 0)
             if tree is not None and key not in cache:
-                o = p + m * .02 + n * .01; u = m.orthogonal().normalized(); w = m.cross(u); op = 0
-                for q in D:
-                    d = u * q[0] + w * q[1] + m * q[2]; hit = tree.ray_cast(o, d, 2.6)
-                    if hit[0] is None: op += 1 if not (d.y < 0 and o.y / -d.y < 2.6) else .35
-                    else: op += min(1, hit[3] / 2.6) ** 1.5
+                mid = sum(pts, V((0, 0, 0))) / len(pts); u = m.orthogonal().normalized(); w = m.cross(u)
+                for pull in (0, .2, .45, .75):  # a corner buried in a neighbour says nothing about the face: look from further in
+                    o = p.lerp(mid, pull) + m * .02 + n * .01; op = 0
+                    for q in D:
+                        d = u * q[0] + w * q[1] + m * q[2]; hit = tree.ray_cast(o, d, 2.6)
+                        if hit[0] is None: op += 1 if not (d.y < 0 and o.y / -d.y < 2.6) else .35
+                        else: op += min(1, hit[3] / 2.6) ** 1.5
+                    if op > .10 * len(D): break
                 lit = 0
                 for x, y, z, s, r, _ in k.lights:
                     v = V((x, y, z)) - o; dd = v.length
@@ -239,12 +246,17 @@ def arrays(k, blockers=None):
                         if dd > .45 and tree.ray_cast(o, v, dd - .42)[0] is not None: c *= .06
                         lit += s * c / (1 + (dd / (r * .28)) ** 2) * max(0, 1 - (dd / (r * 1.6)) ** 2)
                 cache[key] = (op / len(D), min(1, lit))
-            op, lit = cache.get(key, (1.0, 0.0)); s8 = lambda c: int(round(max(-1, min(1, c)) * 127)); u8 = lambda c: int(round(max(0, min(1, c)) * 255))
+                if pull: private = cache.pop(key)
+            if tree is not None and key not in cache: op, lit = private
+            else: op, lit = cache.get(key, (1.0, 0.0))
+            blind.append(op)
+            s8 = lambda c: int(round(max(-1, min(1, c)) * 127)); u8 = lambda c: int(round(max(0, min(1, c)) * 255))
             row = struct.pack("<3f2e4b4b4B4B", *p, t[0], t[1], s8(m.x), s8(m.y), s8(m.z), 0, s8(tg.x), s8(tg.y), s8(tg.z), hand * 127, u8(lit), u8(soot), u8(op), u8(1 - wear), layer, part, int(step * 255), 0)
             if row not in seen: seen[row] = len(rows); rows.append(row)
             ids.append(seen[row])
         for i in range(1, len(ids) - 1): idx += [ids[0], ids[i], ids[i + 1]]
         if part == 0: still = len(idx)
+        if sum(blind) / len(blind) < .04: k.blind = getattr(k, "blind", 0) + sum((pts[i] - pts[0]).cross(pts[i + 1] - pts[0]).length / 2 for i in range(1, len(pts) - 1))  # hidden, or inside out
     return b"".join(rows), len(rows), np.array(idx, np.uint32), still
 
 
@@ -257,4 +269,4 @@ def write(name, build, info=None):
     data = dict(name=name, min=[round(float(x), 3) for x in lo], max=[round(float(x), 3) for x in hi], levels=levels, parts=[{a: ([round(float(c), 4) for c in b] if isinstance(b, list) else b) for a, b in p.items()} for p in k.parts], smokes=[[round(float(c), 3) for c in s] for s in k.smokes], lights=[[round(float(c), 3) for c in s] for s in k.lights], **(info or {}))
     if any(len(x.parts) != len(k.parts) for x in kits): raise RuntimeError(f"{name}: the levels have different parts")
     js = json.dumps(data).encode(); js += b" " * (-len(js) % 4); os.makedirs(PLACES, exist_ok=True); open(os.path.join(PLACES, name + ".place"), "wb").write(b"DPL1" + struct.pack("<I", len(js)) + js + blob)
-    print(f"{name}: {[x['indices'] // 3 for x in levels]} triangles, {hi[0] - lo[0]:.1f} x {hi[1] - lo[1]:.1f} x {hi[2] - lo[2]:.1f} m, {len(k.parts)} parts", flush=True); return kits
+    print(f"{name}: blind {getattr(k, 'blind', 0):.0f} m2, {[x['indices'] // 3 for x in levels]} triangles, {hi[0] - lo[0]:.1f} x {hi[1] - lo[1]:.1f} x {hi[2] - lo[2]:.1f} m, {len(k.parts)} parts", flush=True); return kits
