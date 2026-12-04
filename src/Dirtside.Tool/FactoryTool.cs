@@ -25,7 +25,7 @@ public static class FactoryTool
         var stem = Path.Combine(folder, $"seed{seed}"); var gc = 0L; var lastDay = watch.Elapsed;
         for (long t = 1; t <= end; t++)
         {
-            var before = GC.GetAllocatedBytesForCurrentThread(); one.Restart(); sim.Step(); var ms = one.Elapsed.TotalMilliseconds; worst = Math.Max(worst, ms); if (ms > 1) slow[0]++; if (ms > 3) slow[1]++; if (ms > 10) slow[2]++; gc += GC.GetAllocatedBytesForCurrentThread() - before;
+            var before = GC.GetAllocatedBytesForCurrentThread(); one.Restart(); Step(sim); var ms = one.Elapsed.TotalMilliseconds; worst = Math.Max(worst, ms); if (ms > 1) slow[0]++; if (ms > 3) slow[1]++; if (ms > 10) slow[2]++; gc += GC.GetAllocatedBytesForCurrentThread() - before;
             if (t % 2000 == 0 && sim.Rules.Audit() is { } bad) { if (wrong++ < 5) Console.WriteLine($"  WRONG at tick {t}: {bad}"); }
             if (t % (day / 2) == 0) foreach (ref readonly var b in sim.Bodies) hash = hash * 31 + BitConverter.DoubleToInt64Bits(b.X) + b.Id + (int)b.Act;
             if (t % day == day / 4 && sim.Rules.People is { } pp) Console.WriteLine($"    hands at {pp.Hour:F0} s: " + string.Join(", ", pp.All.Where(q => !q.Dead).GroupBy(q => q.Job).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()} ({string.Join(" ", g.GroupBy(q => q.Doing).Select(e => $"{e.Key} {e.Count()}"))})")));
@@ -33,14 +33,20 @@ public static class FactoryTool
             foreach (var d in at) if (t == Math.Min(end, (long)(d * day)) ) Pictures(sim, stem + FormattableString.Invariant($"_day{d:0.##}"), only);
             if (t % day == 0) { Report(sim, (int)(t / day), (watch.Elapsed - lastDay).TotalMilliseconds / day); lastDay = watch.Elapsed; }
         }
-        Console.WriteLine($"seed {seed}: {days} days in {watch.Elapsed.TotalSeconds:F0} s = {watch.Elapsed.TotalMilliseconds / end:F3} ms a tick, worst {worst:F1} ms (over 1/3/10 ms: {slow[0]}/{slow[1]}/{slow[2]} ticks), {gc / (double)end:F0} bytes a tick, books wrong {wrong} times, hash {hash:x}");
+        Console.WriteLine($"seed {seed}: {days} days in {watch.Elapsed.TotalSeconds:F0} s = {watch.Elapsed.TotalMilliseconds / end:F3} ms a tick, worst {worst:F1} ms (over 1/3/10 ms: {slow[0]}/{slow[1]}/{slow[2]} ticks), {gc / (double)end:F0} bytes a tick, books wrong {wrong} times, hash {hash:x}"); string[] part = ["steward", "works", "people", "elders", "household"]; Console.WriteLine("  average and worst ms: " + string.Join(", ", part.Select((n, i) => $"{n} {_sum[i] / end:F4}/{Worst[i]:F1}")));
         if (sim.Rules.Steward is { } s) { File.WriteAllLines(stem + "_steward.txt", s.Log.Concat(sim.Rules.People!.Chronicle).Concat(s.Plans.Log)); Books(sim, stem); }
         if (why && sim.Rules.Works is { } w) File.WriteAllLines(stem + "_why.txt", Enumerable.Range(0, w.Count).Where(i => !w.Things[i].Gone && w.Of(i).Does is not (Does.Belt or Does.Pipe)).Select(w.Explain));
-        if (sim.Rules.Report(stem) is { } text) Console.WriteLine(text);
+        if (sim.Rules.Household is { } hh) File.WriteAllLines(stem + "_household.txt", hh.Log.Concat(hh.Chambers.Select(c => $"{c.Kind.Name} at {c.X:F0},{c.Z:F0}: {c.Kind.Why}; {c.Why}; made {c.Made}, holds {c.Total}, standing {c.Standing}/{c.Post.Length}")));
         return wrong == 0 ? 0 : 1;
     }
 
-    private static Machine[] _before = [];
+    private static Machine[] _before = []; public static readonly double[] Worst = new double[6]; private static readonly double[] _sum = new double[6];
+    /// <summary>The same step as the simulation's own, with a clock between the parts.</summary>
+    private static void Step(FactorySim sim)
+    {
+        var r = sim.Rules; sim.World.Begin(); var t = Stopwatch.GetTimestamp(); r.Steward?.Think(); Lap(0); r.Works?.Step(); Lap(1); r.People?.Step(); Lap(2); r.Elders?.Think(); Lap(3); r.Household?.Step(); Lap(4);
+        void Lap(int k) { var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _sum[k] += ms; Worst[k] = Math.Max(Worst[k], ms); t = Stopwatch.GetTimestamp(); }
+    }
     private static void Pictures(FactorySim sim, string stem, string? only)
     {
         if (only != "bugs") { TownPicture.Save(sim, stem + "_town.png", (Site.RoadX + 60) * 1.5 - 384, (Site.RoadZ + 14) * 1.5 - 384, 440, 2400, 1500); }

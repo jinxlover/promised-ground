@@ -23,23 +23,23 @@ public sealed class FactorySim : ISim
 /// <summary>All factory rules on a shared <see cref="World"/>. Whoever owns the world calls <see cref="World.Begin"/>, then this and the battle rules, once a tick.</summary>
 public sealed class FactoryRules
 {
-    public readonly Works? Works; public readonly People? People; public readonly Steward? Steward;
+    public readonly Works? Works; public readonly People? People; public readonly Steward? Steward; public readonly Household? Household; public readonly Elders? Elders;
     private readonly World _world;
 
     public FactoryRules(World world, Catalog cat, Map map, bool humans, bool bugs)
     {
         _world = world; if (humans) { Works = new Works(world, cat, map); People = new People(world, Works); Steward = new Steward(world, Works, People, new Blueprint(Works, Site.RoadX, Site.RoadZ)); Steward.Land(); }
+        if (bugs) { Household = new Household(world, cat, map); Elders = new Elders(world, Household); Elders.Settle(); }
     }
-    public void Step() { Steward?.Think(); Works?.Step(); People?.Step(); }
+    public void Step() { Steward?.Think(); Works?.Step(); People?.Step(); Elders?.Think(); Household?.Step(); }
 
     /// <summary>The household in one line.</summary>
-    public string? Line() => null;
-    public string? Report(string stem) => null;
+    public string? Line() => Elders?.Line();
 
     /// <summary>Counts everything there is against the books. Null when it all adds up, else what doesn't.</summary>
     public string? Audit()
     {
-        if (Works is null) return null; Array.Clear(Works.Ledger.Held); Works.Tally(Works.Ledger.Held); People!.Tally(Works.Ledger.Held); var i = Works.Ledger.Check();
+        if (Household?.Audit() is { } bad) return bad; if (Works is null) return null; Array.Clear(Works.Ledger.Held); Works.Tally(Works.Ledger.Held); People!.Tally(Works.Ledger.Held); var i = Works.Ledger.Check();
         return i < 0 ? null : $"humans: {Works.Cat.Items[i]}: {Works.Ledger.Held[i]} there, {Works.Ledger.Should(i)} in the books";
     }
 }

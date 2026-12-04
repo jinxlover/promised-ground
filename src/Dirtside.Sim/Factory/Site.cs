@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Factory;
 /// <summary>One flat piece of country from a seed: the humans' starting pool in the east, the household's in the west, a stream, and one copper patch each must reach for.</summary>
 public static class Site
 {
-    public const int Tiles = 512, RoadX = 262, RoadZ = 246, HeartX = 112, HeartZ = 256;
+    public const int Tiles = 512, RoadX = 292, RoadZ = 246, HeartX = 98, HeartZ = 256;
 
     public static Map Make(World world, Catalog c)
     {

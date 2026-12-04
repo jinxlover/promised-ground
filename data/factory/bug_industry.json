@@ -27,7 +27,7 @@
  ],
  "chambers": [
   {"name": "name_wall", "why": "a mark for each who came home", "radius": 4, "height": 3, "cost": {"Stone": 20}, "work": 120, "posts": 2, "holds": 0},
-  {"name": "larder", "why": "keeps the household's food, shell and salt", "radius": 9, "height": 6, "cost": {"Stone": 50, "Shell": 10}, "work": 500, "posts": 10, "holds": 1200, "keeps": {"Sap": 900, "Shell": 900, "Barrow salt": 700, "Stone": 260, "Iron slab": 500, "Copper slab": 300, "Coal": 60}},
+  {"name": "larder", "why": "keeps the household's food, shell and salt", "radius": 9, "height": 6, "cost": {"Stone": 50, "Shell": 10}, "work": 500, "posts": 10, "holds": 4000, "keeps": {"Sap": 900, "Shell": 900, "Barrow salt": 700, "Stone": 260, "Iron slab": 500, "Copper slab": 300, "Coal": 60}},
   {"name": "seam", "why": "where the ground is cut", "radius": 13, "height": 1, "cost": {}, "work": 260, "posts": 16, "holds": 220, "open": true},
   {"name": "spring", "why": "water", "radius": 7, "height": 0.5, "cost": {}, "work": 1, "posts": 6, "holds": 1000000, "open": true},
   {"name": "cistern", "why": "holds water near those who need it", "radius": 8, "height": 5, "cost": {"Stone": 60, "Shell": 10}, "work": 500, "posts": 6, "holds": 800, "keeps": {"Water": 500}},
