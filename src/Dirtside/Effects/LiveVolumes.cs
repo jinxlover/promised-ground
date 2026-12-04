@@ -226,7 +226,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var size = asset.BoxMetres * s.Scale;
             var world = Matrix4x4.CreateTranslation(-(s.At + along)) * Shear(Wind.X * lean, Wind.Z * lean) * Matrix4x4.CreateRotationY(-s.Yaw)
                 * Matrix4x4.CreateScale((s.Mirror ? -1f : 1f) / size.X, 1f / size.Y, 1f / size.Z) * Matrix4x4.CreateTranslation(0.5f, 0f, 0.5f);
-            var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s); covered += radius * radius;
+            var flicker = VolumePass.Flicker((float)(Now % 1000), (int)s.Seed); var radius = Apparent(s);
+            var middle = Vector4.Transform(new Vector4(s.At + along + new Vector3(0, size.Y * 0.35f, 0), 1), frame.ViewProj); if (middle.W > 0 && MathF.Abs(middle.X) < 1.4f * middle.W && MathF.Abs(middle.Y) < 1.6f * middle.W) covered += radius * radius;
             // Old thin smoke is smooth: longer steps. Small on the screen: longer steps too.
             var step = (s.Play == Play.Loop ? 1.5f : 1f + 1.9f * Smooth(0.1f, 0.5f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f);
             table[i] = new VolumePass.VolumeGpu
@@ -256,7 +257,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             constants.PointLights[slot * 2] = new Vector4(g.At, g.Radius); constants.PointLights[slot * 2 + 1] = new Vector4(g.Colour, 0); constants.Jitter.W = slot + 1;
         }
         // Half resolution once smoke fills a good part of the picture; back when it clears (two thresholds, so it doesn't flap).
-        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); if (part > (_half ? 0.40f : 0.55f) != _half) _half = !_half;
+        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); _half = part > (_half ? 0.40f : 0.55f);
         pass.Divisor = Force ?? (_half ? 2 : 1);
     }
 
