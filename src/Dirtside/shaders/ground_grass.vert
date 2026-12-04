@@ -8,10 +8,36 @@
 #define BLADES 7
 invariant gl_Position;
 layout(location = 0) out vec3 worldPosition;
-layout(location = 1) out vec3 normal;
-layout(location = 2) out vec4 colour;   // w height along the blade
+layout(location = 1) out vec3 sunlit;    // light that the sky's shade (SSAO) does not touch
+layout(location = 2) out vec4 skylit;    // w haze: share of the blade's own light that arrives
+layout(location = 3) out vec3 air;       // light the air adds
 
 float hash(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return float(n >> 8) / 16777216.0; }
+
+// Grass covers most of the screen with slivers: it is lit at its corners, the pixels only mix. One soft look into the nearest shadow map.
+float sunAt(vec3 p)
+{
+    for (int c = 0; c < CASCADE_COUNT; c++)
+    {
+        float texel = frame.cascadeInfo[c].x; vec4 sc = frame.cascade[c] * vec4(p + vec3(0.0, texel * 1.5, 0.0) + frame.sunDirection.xyz * texel, 1.0);
+        if (max(abs(sc.x), abs(sc.y)) < CASCADE_USABLE_EDGE && sc.z >= 0.0 && sc.z <= 1.0)
+            return texture(shadowMapCompare, vec4(sc.xy * 0.5 + 0.5, float(c), sc.z));
+    }
+    return 1.0;
+}
+
+void light(vec3 p, vec3 n, vec3 albedo, float open)
+{
+    vec3 l = frame.sunDirection.xyz; float sun = sunAt(p) * volumeSunTransmittance(p) * cloudShade(p);
+    float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
+    sunlit = albedo * through * sun * frame.sunColour.rgb; skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
+    for (int i = 0; i < int(frame.jitter.w) && i < MAX_POINT_LIGHTS; i++)
+    {
+        vec4 lp = frame.pointLights[i * 2]; vec3 to = lp.xyz - p; float d2 = dot(to, to); float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
+        sunlit += albedo * (0.4 + 0.6 * max(dot(n, to * inversesqrt(max(d2, 1e-4))), 0.0)) * frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
+    }
+    air = hazed(vec3(0.0), p); skylit.w = clamp(dot(hazed(vec3(1.0), p) - air, vec3(1.0 / 3.0)), 0.0, 1.0);
+}
 
 void main()
 {
@@ -19,7 +45,7 @@ void main()
     Patch p = patches[cell]; float want = p.place.w;
     uvec2 at = uvec2(ivec2(floor((p.place.xy + pc.origin.xy) / 8.0 + 0.5)) + 4096); uint seed = at.x * 73856093u ^ at.y * 19349663u;
     vec2 r = fract(vec2(0.7548776662, 0.5698402910) * float(i + 1) + vec2(hash(seed), hash(seed + 1u))); r = fract(r + 0.11 * (vec2(hash(seed + uint(i) * 97u), hash(seed + uint(i) * 89u + 7u)) - 0.5)); uint me = seed + uint(i) * 2654435761u;
-    vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = vec3(0.0); normal = vec3(0.0, 1.0, 0.0); colour = vec4(0.0);
+    vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = sunlit = air = vec3(0.0); skylit = vec4(0.0);
 
     vec4 kind = textureLod(baseKinds, kindUv(p, m), 0.0), soil = vec4(0.0); float y = baseBetween(p, m);
     vec2 wrapped = p.place.xy + m + pc.origin.xy, whole = p.place.xy + m + pc.origin.zw; vec4 mid = textureLod(NOISE, wrapped.yx / 16.0, 0.0);
@@ -52,9 +78,11 @@ void main()
     q += across * side * width;
 
     vec3 face = normalize(cross(across, along)); if (dot(face, view) < 0.0) face = -face;
-    normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.75));
+    vec3 normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.75));
     float straw = smoothstep(0.62, 0.95, hash(b + 8u) * 0.75 + mid.g * 0.45 - kind.b * 0.2);
     vec3 c = mix(mix(vec3(0.185, 0.195, 0.085), vec3(0.275, 0.268, 0.125), hash(b + 9u)), vec3(0.50, 0.42, 0.24), straw);
     c *= grassTone(whole, wrapped, kind.b) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, vec3(0.028, 0.024, 0.020), burnt * 0.93);
-    colour = vec4(c, t); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
+    // Far tufts lose their own colour: single pale blades would sparkle.
+    c = mix(c, vec3(0.215, 0.208, 0.105) * grassTone(whole, wrapped, kind.b), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
+    light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

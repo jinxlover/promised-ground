@@ -33,6 +33,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private readonly GpuBuffer _grid, _grassIndex, _stoneIndex; private readonly (int First, int Count)[] _strides = new (int, int)[3];
     private readonly VkBuffer _patches; private readonly VmaAllocation _patchesAllocation; private readonly GroundPatch* _patch; private int _cursor;
 
+    /// <param name="Near">Close enough for all seven blades, or for worn lumps instead of rough ones.</param>
     private readonly record struct Batch(int First, int Cells, int Count, bool Near);
     private readonly List<Batch> _grassBatches = [], _stoneBatches = []; private readonly List<(GroundPatch P, int Bucket)> _grassCells = [], _stoneCells = [];
     private float _down = 1;
@@ -155,7 +156,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 var p = n.Patch; p.Place = new Vector4(n.Corner.X + ox, n.Corner.Y + oz, Cell, 0); p.Layers.Z = ox * p.Change.W; p.Layers.W = oz * p.Change.W; p.Change.X += ox * p.Change.Z; p.Change.Y += oz * p.Change.Z;
                 // Density falls as tufts shrink on screen; the last stretch thins to nothing.
                 var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity * Math.Clamp(_down * 1.1f + 0.35f, 0, 1);
-                if (want >= 3) { p.Place.W = want; _grassCells.Add((p, Bucket(want))); }
+                if (want >= 3) { p.Place.W = want; _grassCells.Add((p, Bucket(want) + (d < 150 ? 100 : 0))); }
                 // Stones: largest first, down to about one and a half pixels.
                 var smallest = d * _pixel * 1.1f; var most = smallest <= 0.014f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.014f) / 0.21f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 70);
                 var near = d < 48;
@@ -164,7 +165,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         }
         LastTufts = Fill(_grassCells, _grassBatches); LastStones = Fill(_stoneCells, _stoneBatches);
     }
-    private const float GrassEnd = 520f;
+    private const float GrassEnd = 420f;
 
     private int Fill(List<(GroundPatch P, int Bucket)> cells, List<Batch> batches)
     {
@@ -228,7 +229,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private void Things(CommandBuffer commands, VkPipeline pipeline, GpuBuffer index, int indices, List<Batch> batches, Push push)
     {
         if (batches.Count == 0) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindIndexBuffer(index.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        foreach (var b in batches) { push.Misc.X = b.Count; push.Misc.Y = b.First; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? indices : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count; }
+        foreach (var b in batches) { push.Misc.X = b.Count; push.Misc.Y = b.First; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? b.Near ? indices : indices * 4 / 7 / 9 * 9 : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count; }
     }
 
     public void Dispose()

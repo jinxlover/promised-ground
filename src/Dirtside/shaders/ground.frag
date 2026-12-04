@@ -29,7 +29,7 @@ void main()
     vec2 lie = slope + bend; float steep = length(lie);
     vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
     mid = mix(mid, vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
-    float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.6 + texture(NOISE, whole / 37.0).g * 0.4; // wets and drys, without a pattern that repeats in the wide view
+    float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.75 + texture(NOISE, whole / 37.0).g * 0.25; // wets and drys, without a pattern that repeats in the wide view
     fine = mix(fine, vec4(0.5), smoothstep(0.04, 0.2, footprint));
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
@@ -39,9 +39,9 @@ void main()
     float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
     float track = 1.0 - smoothstep(1.5, 2.7, road + ragged * 1.2); float wheel = smoothstep(0.55, 0.15, abs(road - 0.95 + ragged * 0.2));
     bare = max(bare, track * mix(0.62, 1.0, wheel));
-    bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.6) * 0.75);
+    bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.6) * 0.66);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
-    bare = max(bare, smoothstep(0.72, 1.15, wet + (mid.r - 0.5) * 0.4 + (patches_ - 0.5) * 1.5) * 0.85);
+    bare = max(bare, smoothstep(0.70, 1.25, wet + (patches_ - 0.5) * 1.5) * 0.72);
     bare = max(bare, smoothstep(-2.6, -0.6, shore));
     bare = clamp(bare, 0.0, 1.0);
 
@@ -104,7 +104,8 @@ void main()
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
         vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
-        vec2 ripple = (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
+        vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
+        vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.05 + 0.05 * step(0.0, shore)) * calm;
         lit.albedo = mix(lit.albedo, vec3(0.170, 0.148, 0.118), puddle); lit.metallic = puddle * 0.66; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = mix(lit.roughness, 0.045, puddle); lit.occlusion = mix(lit.occlusion, 1.0, puddle); lit.translucency *= 1.0 - puddle;
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
