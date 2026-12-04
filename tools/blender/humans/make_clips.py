@@ -103,6 +103,16 @@ def stand_aim(idle, kneel, off):
     c["loops"] = 1; return c
 
 
+def lower(idle, off, deg):
+    """Standing easy: both arms and the gun in them come down together about the line through the shoulders, so no hand leaves its grip and the white chest shows."""
+    c = {k: (v.copy() if hasattr(v, "copy") else v) for k, v in idle.items()}
+    for t in range(len(c["q"])):
+        for j, d in (("Spine", 5), ("Spine1", 4), ("Head", 9)): local_turn(c, t, j, turn([0, 0, 1], d), off)
+        _, P = world(c, t, off); axis = P["RightArm"] - P["LeftArm"]
+        for j in ("LeftArm", "RightArm"): local_turn(c, t, j, turn(axis, -deg), off)
+    return c
+
+
 def recoil(aim, off, kicks, frames, power, loops):
     c = dict(aim); c["q"] = np.repeat(aim["q"][:1], frames, 0).copy(); c["root"] = np.repeat(aim["root"][:1], frames, 0).copy(); c["loops"] = loops
     for t in range(frames):
@@ -141,7 +151,7 @@ def main():
     lib = {n: read(n) for n in ("idle_ready", "kneel_aim", "kneel_fire", "run", "crouch_walk", "prone_crawl", "prone_aim", "throw_grenade", "to_prone", "from_prone")}
     off = rest_offsets(lib["run"]["names"], lib["run"]["parents"]); made, speed = {}, {}
     for n in ("run", "crouch_walk", "prone_crawl"): made[n], speed[n] = place(lib[n])
-    made["idle"] = lib["idle_ready"]; made["cover"] = lib["kneel_aim"]; made["prone"] = lib["prone_aim"]; made["throw"] = lib["throw_grenade"]; made["emerge"], _ = place(lib["from_prone"])
+    made["idle"] = lower(lib["idle_ready"], off, 34); made["cover"] = lib["kneel_aim"]; made["prone"] = lib["prone_aim"]; made["throw"] = lib["throw_grenade"]; made["emerge"], _ = place(lib["from_prone"])
     aim = stand_aim(lib["idle_ready"], lib["kneel_aim"], off); made["aim"] = aim
     made["fire"] = recoil(aim, off, [0], 12, 1.6, 0); made["burst"] = recoil(aim, off, [0, 3, 6, 9], 12, 0.9, 1)
     Z, X, Y = [0, 0, 1], [1, 0, 0], [0, 1, 0]
