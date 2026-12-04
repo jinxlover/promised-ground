@@ -1,0 +1,51 @@
+{
+ "about": "The bugs' industry: who does what, what a body is made of, what a chamber needs. Shell, salt and everything dug is never made or lost, only moved; sap is the one thing that grows. Seconds are game seconds, a day is 2400.",
+ "items": ["Iron slab", "Copper slab", "Heavy slab", "Sap", "Pale young"],
+ "first_household": {"Biter": 12, "Porter": 18, "Crucible": 2, "Cask": 4, "Mason": 6, "Weaver": 5, "Nurse": 4, "Keeper": 3, "Beadle": 1, "Hurrier": 5},
+ "brought": {"Shell": 160, "Barrow salt": 120, "Sap": 260, "Stone": 160, "Iron slab": 40, "Coal": 30},
+ "young": {"Shell": 1, "Barrow salt": 1, "sap": 2, "seconds": 500},
+ "age_days": 45, "moult_speed": 2.0,
+ "trades": [
+  {"name": "Biter", "body": "bug_biter", "look": "iron", "made_of": {"Shell": 2, "Iron slab": 4}, "sap": 2, "days": 1, "speed": 1.6, "carry": 2, "food": 0.5, "radius": 0.8, "height": 1.2, "works_at": "seam", "every": 10, "share": 0.17},
+  {"name": "Porter", "body": "bug_porter", "look": "plain", "made_of": {"Shell": 3}, "sap": 2, "days": 1, "speed": 2.2, "carry": 8, "food": 0.5, "radius": 0.8, "height": 1.3, "works_at": "haul", "share": 0.27},
+  {"name": "Crucible", "body": "bug_crucible", "look": "coal", "made_of": {"Shell": 12, "Coal": 16, "Stone": 6}, "sap": 8, "days": 3, "speed": 0.8, "carry": 0, "food": 2, "radius": 2.6, "height": 3.6, "works_at": "hearth", "every": 36, "share": 0.02},
+  {"name": "Cask", "body": "bug_cask", "look": "crude", "made_of": {"Shell": 6}, "sap": 6, "days": 2, "speed": 1.5, "carry": 24, "food": 1, "radius": 1.3, "height": 1.8, "works_at": "pour", "share": 0.05},
+  {"name": "Mason", "body": "bug_mason", "look": "stone", "made_of": {"Shell": 2, "Stone": 6}, "sap": 3, "days": 1, "speed": 1.6, "carry": 6, "food": 0.6, "radius": 0.9, "height": 1.4, "works_at": "build", "share": 0.07},
+  {"name": "Weaver", "body": "bug_weaver", "look": "plain", "made_of": {"Shell": 2}, "sap": 3, "days": 1, "speed": 1.8, "carry": 4, "food": 0.5, "radius": 0.8, "height": 1.3, "works_at": "garden", "every": 30, "share": 0.10},
+  {"name": "Nurse", "body": "bug_nurse", "look": "plain", "made_of": {"Shell": 1}, "sap": 3, "days": 1, "speed": 1.6, "carry": 2, "food": 0.5, "radius": 0.7, "height": 1.1, "works_at": "nursery", "every": 20, "share": 0.06},
+  {"name": "Keeper", "body": "bug_keeper", "look": "plain", "made_of": {"Shell": 2}, "sap": 2, "days": 1, "speed": 1.2, "carry": 2, "food": 0.4, "radius": 0.8, "height": 1.4, "works_at": "turning_place", "every": 12, "share": 0.04},
+  {"name": "Beadle", "body": "bug_beadle", "look": "copper", "made_of": {"Shell": 8, "Copper slab": 6}, "sap": 8, "days": 6, "speed": 2.0, "carry": 0, "food": 1, "radius": 0.9, "height": 2.4, "works_at": "drum", "share": 0.015},
+
+  {"name": "Hurrier", "body": "bug_hurrier", "look": "plain", "made_of": {"Shell": 4}, "sap": 4, "days": 2, "speed": 3.0, "carry": 4, "food": 0.6, "radius": 0.6, "height": 1.3, "fights": true, "works_at": "haul", "share": 0.50},
+  {"name": "Shoveller", "body": "bug_shoveller", "look": "iron", "made_of": {"Shell": 6, "Iron slab": 18}, "sap": 5, "days": 3, "speed": 1.4, "carry": 10, "food": 1, "radius": 1.6, "height": 2.4, "fights": true, "works_at": "build", "share": 0.22},
+  {"name": "Censer", "body": "bug_censer", "look": "copper", "made_of": {"Shell": 6, "Copper slab": 10}, "sap": 8, "days": 3, "speed": 1.4, "carry": 0, "food": 1, "radius": 1.4, "height": 2.2, "fights": true, "works_at": "build", "share": 0.10},
+  {"name": "Lych", "body": "bug_lych", "look": "plain", "made_of": {"Shell": 9}, "sap": 4, "days": 3, "speed": 2.2, "carry": 0, "food": 0.4, "radius": 1.2, "height": 1.2, "fights": true, "works_at": "guard", "share": 0.08},
+  {"name": "Underminer", "body": "bug_underminer", "look": "stone", "made_of": {"Shell": 6, "Stone": 16}, "sap": 6, "days": 3, "speed": 1.2, "carry": 0, "food": 1, "radius": 1.5, "height": 2.0, "fights": true, "works_at": "seam", "every": 6, "share": 0.05},
+  {"name": "Mourner", "body": "bug_mourner", "look": "plain", "made_of": {"Shell": 8}, "sap": 8, "days": 3, "speed": 5.0, "carry": 2, "food": 1, "radius": 1.3, "height": 1.4, "fights": true, "works_at": "guard", "share": 0.02},
+  {"name": "Bier", "body": "bug_bier", "look": "iron", "made_of": {"Shell": 28, "Iron slab": 60}, "sap": 14, "days": 6, "speed": 1.2, "carry": 60, "food": 4, "radius": 4.5, "height": 6, "fights": true, "works_at": "haul", "share": 0.03},
+  {"name": "Verger", "body": "bug_verger", "look": "heavy", "made_of": {"Shell": 400, "Heavy slab": 300}, "sap": 120, "days": 20, "speed": 0.8, "carry": 0, "food": 20, "radius": 11, "height": 14, "fights": true, "works_at": "guard", "share": 0}
+ ],
+ "chambers": [
+  {"name": "name_wall", "why": "a mark for each who came home", "radius": 4, "height": 3, "cost": {"Stone": 20}, "work": 120, "posts": 2, "holds": 0},
+  {"name": "larder", "why": "keeps the household's food, shell and salt", "radius": 9, "height": 6, "cost": {"Stone": 50, "Shell": 10}, "work": 500, "posts": 10, "holds": 1200, "keeps": {"Sap": 900, "Shell": 900, "Barrow salt": 700, "Stone": 260, "Iron slab": 500, "Copper slab": 300, "Coal": 60}},
+  {"name": "seam", "why": "where the ground is cut", "radius": 13, "height": 1, "cost": {}, "work": 260, "posts": 16, "holds": 220, "open": true},
+  {"name": "spring", "why": "water", "radius": 7, "height": 0.5, "cost": {}, "work": 1, "posts": 6, "holds": 1000000, "open": true},
+  {"name": "cistern", "why": "holds water near those who need it", "radius": 8, "height": 5, "cost": {"Stone": 60, "Shell": 10}, "work": 500, "posts": 6, "holds": 800, "keeps": {"Water": 500}},
+  {"name": "hearth", "why": "melts ore into slabs", "radius": 10, "height": 13, "cost": {"Stone": 90, "Shell": 10}, "work": 800, "posts": 4, "holds": 240},
+  {"name": "moulting_hall", "why": "where the young take on a trade and a shell", "radius": 11, "height": 8, "cost": {"Stone": 70, "Shell": 30}, "work": 700, "posts": 24, "holds": 260},
+  {"name": "nursery", "why": "raises the young, beside the warmth of the Hearth", "radius": 8, "height": 6, "cost": {"Stone": 50, "Shell": 16}, "work": 500, "posts": 6, "holds": 120, "broods": 12},
+  {"name": "garden", "why": "turns light, water and salt into sap", "radius": 10, "height": 1.5, "cost": {"Barrow salt": 16, "Stone": 14}, "work": 260, "posts": 3, "holds": 90, "open": true, "sap_a_tend": 1.0},
+  {"name": "turning_place", "why": "opens the dead, and barrow earth, with care", "radius": 8, "height": 4, "cost": {"Stone": 40}, "work": 400, "posts": 8, "holds": 220},
+  {"name": "drum", "why": "where the household agrees", "radius": 5, "height": 4, "cost": {"Stone": 30, "Shell": 10}, "work": 300, "posts": 6, "holds": 0},
+  {"name": "gate", "why": "the way in from the humans' side, with a plug ready", "radius": 6, "height": 7, "cost": {"Stone": 60, "Iron slab": 10}, "work": 500, "posts": 12, "holds": 0},
+  {"name": "muster", "why": "where fighters lie between duties", "radius": 14, "height": 1, "cost": {"Stone": 16}, "work": 200, "posts": 60, "holds": 0, "open": true}
+ ],
+ "works": {
+  "melt": [{"in": {"Iron ore": 4, "Coal": 1}, "out": {"Iron slab": 3, "Slag": 2}}, {"in": {"Copper ore": 4, "Coal": 1}, "out": {"Copper slab": 3, "Slag": 2}}, {"in": {"Heavy ore": 4, "Coal": 1}, "out": {"Heavy slab": 3, "Slag": 2}}],
+  "sieve": {"in": {"Barrow earth": 4}, "out": {"Shell": 2, "Barrow salt": 2}},
+  "tend": {"water": 1}
+ },
+ "small_places": [
+  {"name": "bug_trail", "radius": 1.5, "height": 0.1}, {"name": "bug_pile", "radius": 1.5, "height": 1.5}, {"name": "bug_cocoon", "radius": 0.8, "height": 1.6}, {"name": "bug_brood", "radius": 0.5, "height": 0.6}, {"name": "bug_mark", "radius": 0.3, "height": 0.6}
+ ]
+}
