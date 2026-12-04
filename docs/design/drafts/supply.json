@@ -1,0 +1,19 @@
+{
+  "_": "DRAFT for data/battle/supply.json. Every number is a first guess. Goes with docs/design/SUPPLY.md, 4 December 2026. Numbers that already exist (lowAmmo 0.3, boxRounds 3, dumpLoads 90, magazines, gun rounds) stay where they are. space = how many of a thing fill one space",
+  "box":     { "rounds": 900, "a_crate": 2, "kg": 22, "loaded_speed": 0.75, "most_magazines": 6, "most_belts": 3 },
+  "use":     { "careful": 0.5, "low": 0.3, "last": 0.12, "last_range": 40, "burst_careful": 4, "least_worth": 1.0, "least_worth_low": 4.0 },
+  "plenty":  { "dial": "attack", "from": 0.75, "until": 0.5, "gun_burst": 16, "grenades": 4, "guns_spend_kept_third": true },
+  "share":   { "near": 4, "give_over": 2, "from_dead": 3.0, "neighbour": 30 },
+  "pit":     { "spaces": 40, "half_spaces": 20, "half_sorts": ["fuel", "stores"], "apart": 20, "warning": [10, 20], "unbanked_chain": 0.33, "save_within": 15 },
+  "dump":    { "sorts": ["rounds", "shells", "stores", "fuel"], "one_click": "one pit of each sort, fuel from W3", "most_pits": 12, "loads_a_night": 3, "tank_loads_a_night": 1, "tank_loads_an_attack": 2, "nights": [1, 3], "move_up_after": 300, "quiet": 600 },
+  "gun_pit": { "behind_each_gun": 40, "pits_for_an_attack": 2 },
+  "charge":  { "lay": 15, "wire": 150, "hold_key": 1.0, "bugs_learn_after": 2 },
+  "shelf":   { "boxes": 4, "build": 25, "from_squad": 20 },
+  "pannier": { "spaces": 30, "serves": 60, "leaves_at": 0.5 },
+  "mule":    { "spaces": 40, "load_with_party": 60, "party": 8, "load_alone": 240 },
+  "road":    { "fear_fades": 600, "losses_stop": 2, "known_after_days": 3, "guards": 0.1, "guards_after_loss": 0.2 },
+  "space":   { "Service rounds": 1, "Field shell": 1, "Tank shell": 2, "Burst shell": 2, "Scatter shell": 2, "Sower rocket": 2, "Mortar bomb": 8, "Launcher rocket": 12, "Grenade": 40, "Smoke tin": 40, "Smoke head": 20, "Fire head": 20, "Cannon belt": 1, "Great shell": 0.2, "Flame fill": 4, "Mine": 10, "Dressing": 50, "Field ration": 30, "Field works kit": 1, "Resin fuel": 5 },
+  "taken":   { "share_useful": 0.75, "brass_gleaned": 0.3, "copper_a_crate": 3.33, "salt_a_crate": 3.75, "iron_a_crate": 1.67 },
+  "bugs":    { "belly_days": 2, "larder_every_days": 2, "censer_sprays": 12, "turn_home_belly": 1.2, "_turn_home_belly": "times what the walk home needs",
+               "fill": { "paling": { "Shell": 6 }, "vigil": { "Water": 24, "Barrow salt": 4 }, "engraver": { "Barrow salt": 4, "Copper slab": 1 }, "crucible": { "Iron ore": 24, "Coal": 6 }, "censer": { "Sap": 4 } } }
+}
