@@ -12,7 +12,7 @@
     "carryQuiet": 12, "shock": 4.0
   },
   "squads": {
-    "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 5, "mortars": 5, "crew": 4,
+    "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 6, "mortars": 4, "crew": 4,
     "spacing": 3.0, "outpostAhead": 68, "outpostLeave": 62, "outpostCrowd": 9,
     "fireFrom": 85, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
     "grenadeCrowd": 4, "grenadeSafe": 9, "arc": 0.75,

@@ -56,7 +56,7 @@ public sealed partial class BattleSim
         var face = dir.Y < -0.5f ? k.Top : turned < 0.9f ? k.Front : turned < 2.2f ? k.BySide : k.Rear; var sh = _d.Shells[b.Shell];
         // A plate met at a slant is thicker; limbs and head are thinner than the body; a lost plate leaves flesh.
         var slant = turned < 0.9f ? 1 + 0.45f * turned : 1 + 0.35f * MathF.Abs(MathF.Cos(turned)); var thin = part < 4 ? 0.55f : part < 6 ? (b.Role == Role.Shield ? 1.0f : 0.6f) : part == 11 ? 0.8f : 1; if (b.Role == Role.Shield && (b.PartsLost & 0x30) == 0x30 && turned < 0.9f) thin *= 0.6f;
-        var armour = face * sh.Armour * slant * thin * Plates(b, part); var through = Math.Clamp(0.5f + (f.P - armour) * 0.8f, 0, 1); var damage = f.Q * through * (part < 4 ? 0.65f : part == 11 ? 1.6f : 1); b.Hurt = 1; Tally.RoundsHit++; if (through <= 0) Tally.Bounced++;
+        var armour = face * sh.Armour * slant * thin * Plates(b, part); var through = Math.Clamp(0.5f + (f.P - armour) * 0.8f, 0, 1); var damage = f.Q * through * (part < 4 ? 0.65f : part == 11 ? 1.6f : 1); b.Hurt = 1; if (_squads[_b[f.A].Group].Away) _houses[b.Group].StungAt = _tick; Tally.RoundsHit++; if (through <= 0) Tally.Bounced++;
         _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, _b[f.A].Id, (ushort)part, b.X, b.Z, f.Y, dir * (2 + f.Q * 0.1f), MathF.Min(1, damage / b.Full)));
         b.Chip += f.Q * (through <= 0 ? 0.35f : 0.8f) * (part is >= 6 and <= 10 || part is 4 or 5 ? 1 : 0.5f);
         if (b.Chip > 40 + b.Full * 0.16f && (b.PartsLost & 1 << part) == 0 && part != 11) { b.Chip = 0; Off(ref b, part, dir * 5, f.At); }
@@ -115,7 +115,7 @@ public sealed partial class BattleSim
     {
         var now = _tick * Dt; var keep = 0; var n = _flyN; for (var i = 0; i < n; i++) { var f = _fly[i]; if (f.Due > now) { _fly[keep++] = f; continue; } _land[_landN++] = f; }
         _flyN = keep; var m = _landN; _landN = 0;
-        for (var i = 0; i < m; i++) { var f = _land[i]; var at = Math.Clamp((f.Due - (now - Dt)) / Dt, 0, 0.99f); if (f.What == Resin) Splash(f, at); else Blast(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At); }
+        for (var i = 0; i < m; i++) { var f = _land[i]; var at = Math.Clamp((f.Due - (now - Dt)) / Dt, 0, 0.99f); if (f.What == SmokeShell) Puff(f, at); else if (f.What == Resin) Splash(f, at); else Blast(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At); }
     }
     private readonly Flying[] _land = new Flying[2048]; private int _landN;
 

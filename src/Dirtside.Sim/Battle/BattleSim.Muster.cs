@@ -44,7 +44,7 @@ public sealed partial class BattleSim
     private (Squad[], Tube[], Household[], Body[]) Muster(BattleSetup setup)
     {
         var q = _d.Squads; var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var half = _field.SectorHalf;
-        var guns = setup.Men >= 120 ? q.Howitzers : setup.Men >= 60 ? 1 : 0; var tubeCount = setup.Men >= 120 ? q.Howitzers + q.Mortars : guns * 2; var inSquads = setup.Men - tubeCount * q.Crew; var many = Math.Max(1, (int)MathF.Round(inSquads / (float)q.Size)); var outposts = many >= 8 ? q.Outposts : 0;
+        var big = setup.Men >= 120 ? q.Howitzers : setup.Men >= 60 ? 1 : 0; var tubeCount = big + (setup.Men >= 120 ? q.Mortars : big); var inSquads = setup.Men - tubeCount * q.Crew; var many = Math.Max(1, (int)MathF.Round(inSquads / (float)q.Size)); var outposts = many >= 8 ? q.Outposts : 0;
         var reserve = many >= 5 ? Math.Max(1, (int)MathF.Round(many * q.ReserveShare)) : 0; var front = many - outposts - reserve; var second = HasSecondLine; var back = FrontX(0) + (second ? 105 : 85);
         for (var s = 0; s < many; s++)
         {
@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         }
         for (var t = 0; t < tubeCount; t++)
         {
-            var mortar = t >= guns; var k = mortar ? t - guns : t; var per = mortar ? tubeCount - guns : guns; var z = mortar ? (k - (per - 1) / 2f) * 9 + 30 : (k - (per - 1) / 2f) * 15 - 25;
+            var mortar = t >= big; var k = mortar ? t - big : t; var per = mortar ? tubeCount - big : big; var z = mortar ? (k - (per - 1) / 2f) * 9 + 30 : (k - (per - 1) / 2f) * 15 - 25;
             var tube = new Tube { Mortar = mortar, X = FrontX(0) + (mortar ? 118 : 165), Z = z, Yaw = -MathF.PI / 2, Rounds = mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds, First = bodies.Count, Count = q.Crew }; tubes.Add(tube);
             var sq = new Squad(q.Crew) { I = squads.Count, First = bodies.Count, Count = q.Crew, Leader = bodies.Count, OldLeader = bodies.Count, Order = Order.Guns, Nerve = 1 }; squads.Add(sq);
             for (var m = 0; m < q.Crew; m++) { bodies.Add(Person(id++, sq.I, m, Role.Crew, 1)); var a = m * 1.7f; sq.PostX[m] = tube.X + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); sq.PostZ[m] = z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); sq.PostNode[m] = -1; }
