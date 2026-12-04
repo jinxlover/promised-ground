@@ -66,7 +66,7 @@ def concrete(s):
     line = step(dy * 4, .010, .003); pour = step(np.abs(((Y * 4) % 2) - 1 + (noise(6, 2.4, 2, 24) - .5) * .06), .035, .01); hole = stamp([(x, y) for x in (.125, .375, .625, .875) for y in (.156, .406, .656, .906)], .008, lambda d: 1 - d ** 6)
     pits = stamp(r.random((420, 2)), .0022, lambda d: 1 - d * d); spall = step(noise(7, 2.6, 4), .76, .79)
     h = (ids - .5) * .006 - line * .005 + grain * .0035 + n2 * .0030 - pits * .004 - hole * .025 - spall * .010 * (0.6 + .8 * n2) - pour * .003
-    base = mix(rgb(104, 98, 89), rgb(138, 130, 118), step(n1, .28, .72)); base = base * (.90 + .20 * ids[..., None]) * (.92 + .16 * grain[..., None]); base = mix(base, rgb(160, 150, 134), spall * .40); base = mix(base, rgb(70, 60, 50), np.clip(step(n3, .56, .78) * .55 + line * .35 + pits * .5 + hole * .9 + pour * .4, 0, 1)); base = mix(base, rgb(110, 66, 38), stamp([(x, y + .012 + .012 * k) for x in (.125, .625) for y in (.156, .656) for k in range(7)], .011, lambda d: 1 - d) * .5)
+    base = mix(rgb(106, 100, 91), rgb(134, 127, 115), step(n1, .22, .78)); base = base * (.90 + .20 * ids[..., None]) * (.92 + .16 * grain[..., None]); base = mix(base, rgb(160, 150, 134), spall * .40); base = mix(base, rgb(70, 60, 50), np.clip(step(n3, .50, .95) * .62 + line * .35 + pits * .5 + hole * .9 + pour * .4, 0, 1)); base = mix(base, rgb(110, 66, 38), stamp([(x, y + .012 + .012 * k) for x in (.125, .625) for y in (.156, .656) for k in range(7)], .011, lambda d: 1 - d) * .5)
     return base, .86 - .12 * step(n3, .56, .78), n1 * 0, h
 
 
@@ -183,6 +183,16 @@ def glow(s):
     d, ids, dx, dy = cells(4, 5, .5); dm = d; lead = step(dm, .016, .009); n1 = noise(121, 2.0, 3); pal = np.array([rgb(255, 196, 96), rgb(255, 156, 58), rgb(250, 214, 140), rgb(232, 112, 40), rgb(206, 190, 150)]); base = pal[(ids * 4.99).astype(int)] * (.72 + .5 * n1[..., None]); base = mix(base, rgb(22, 19, 17), lead); return base, 1 - lead, lead * .5, lead * .008 + n1 * .001
 
 
+@layer("fire", 2.0)
+def fire(s):
+    """Coals and running iron: white-hot cracks between dark crust. The game makes it burn."""
+    n1, n2, n3 = noise(131, 2.2, 3), noise(132, 2.0, 5), noise(133, 1.6, 12); v = np.abs(n1 - .5) * 2.2 + np.abs(n2 - .5) * 1.2; hot = step(v + (n3 - .5) * .3, .85, .05); base = mix(rgb(120, 26, 6), rgb(255, 122, 22), step(hot, .0, .55)); base = mix(base, rgb(255, 226, 150), step(hot, .55, 1)); return base, .15 + .85 * hot, n1 * 0, (1 - hot) * .02
+
+
+@layer("earth", 2.0)
+def earth(s): return photo("brown_mud_03", 2.0, 2.0, (.95, .90, .84))
+
+
 def main():
     args = sys.argv[1:]; sheet_path = args[args.index("--sheet") + 1] if "--sheet" in args else None; only = [a for a in args if not a.startswith("--") and a != sheet_path]
     for i, (name, tile, f) in enumerate(LAYERS):
@@ -195,7 +205,7 @@ def main():
         print(i, name, flush=True)
     json.dump({"size": N, "layers": [{"name": n, "tile": t} for n, t, _ in LAYERS]}, open(os.path.join(OUT, "layers.json"), "w"), indent=1)
     if sheet_path:
-        S = 480; im = Image.new("RGB", (S * 4, S * 4))
+        S = 480; im = Image.new("RGB", (S * 4, S * 5))
         for i, (name, _, _) in enumerate(LAYERS):
             c = np.asarray(Image.open(os.path.join(OUT, f"{i:02d}_{name}.c.png")))[::2, ::2][:S, :S].astype(float) / 255; d = np.asarray(Image.open(os.path.join(OUT, f"{i:02d}_{name}.d.png")))[::2, ::2][:S, :S].astype(float) / 255
             nx, ny = d[..., 0] * 2 - 1, d[..., 1] * 2 - 1; nz = np.sqrt(np.maximum(0, 1 - nx * nx - ny * ny)); L = np.array([-.6, .5, .62]); L /= np.linalg.norm(L); lit = np.clip(nx * L[0] + ny * L[1] + nz * L[2], 0, 1) * 1.3 * d[..., 2] + .25; im.paste(Image.fromarray((np.clip(c[..., :3] * lit[..., None], 0, 1) * 255).astype(np.uint8)), ((i % 4) * S, (i // 4) * S))

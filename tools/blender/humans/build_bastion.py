@@ -148,8 +148,8 @@ def tower(k):
             w = 1.05; tilt = math.degrees(math.atan2(.55 * .924, H - 2.7))
             with k.under(at(0, 1.3, 3.5 * .924) @ rot("X", -tilt)):
                 if i % 2 == 0:
-                    k.arch_wall(at(0, 0, .02), -w * .95, w * .95, .5, 7.6, [(0, 1.15, 1.2, 4.9, 6.5)], "concrete", .35, back="plate", rim="iron", rim_w=.14)
-                    if k.d < 2: slot(k, 0, 4.0, -.32, 1.9, .3)
+                    k.box((0, 4.05, .16), (w * 1.9, 7.1, .42), "concrete", 0, sides="xXY"); k.arch_wall(at(0, 0, .37), -w * .95, w * .95, .5, 7.6, [(0, 1.25, 1.2, 4.9, 6.6)], "concrete", .33, back="plate", rim="iron", rim_w=.14)
+                    if k.d < 2: slot(k, 0, 4.0, .06, 2.1, .34)
                 else: k.box((0, 3.4, .25), (1.05, 6.8, .9), "concrete", .06, sides="xXYZ"); k.face([(-.55, 6.8, .75), (.55, 6.8, .75), (.55, 7.6, -.1), (-.55, 7.6, -.1)], "iron"); k.box((0, 3.1, .28), (1.12, .3, .96), "iron", .02, sides="xXyYZ"); k.rivets(k.line((-.5, 3.1, .77), (.5, 3.1, .77), .26), (0, 0, 1), .045)
             for s in (-.33, .33): k.box((s * 3.4, H - .35, 3.35), (.22, .7, .5), "concrete", .03, sides="xXyZ")
             k.rivets(k.line((-1.5, H + .2, 3.98 * .924), (1.5, H + .2, 3.98 * .924), .3), (0, 0, 1), .05)
@@ -201,7 +201,7 @@ def hall(k):
         for x in (-.28, .4, 1.08): k.bar((x, 3.7, -.46), (x, 7.2, -.46), .12, .14, "iron")
         for y in (4.5, 5.4, 6.3): k.box((.4, y, -.46), (2.7, .12, .12), "iron")
     # furnace mouth
-    k.box((.4, 2.1, .25), (2.6, 2.2, .7), "brick", .05); k.box((.4, 3.25, .30), (2.9, .22, .95), "iron", .03); k.arch_rim([p + V((0, 0, .61)) for p in k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d])], .20, .08, "iron"); o = k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d]); k.face([p + V((0, 0, .615)) for p in o], "glow", split=False); k.light((.4, 1.9, 1.3), 1.4, 5.0, 0.0); k.box((.4, 1.12, .95), (1.7, .18, .9), "iron", .03); k.light((.4, 6, .6), .5, 4, .2)
+    k.box((.4, 2.1, .25), (2.6, 2.2, .7), "brick", .05); k.box((.4, 3.25, .30), (2.9, .22, .95), "iron", .03); k.arch_rim([p + V((0, 0, .61)) for p in k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d])], .20, .08, "iron"); o = k.lancet(.4, 1.5, 1.25, 1.95, 2.75, (5, 3, 1)[k.d]); k.face([p + V((0, 0, .615)) for p in o], "fire", split=False); k.light((.4, 1.9, 1.3), 1.4, 5.0, 0.0); k.box((.4, 1.12, .95), (1.7, .18, .9), "iron", .03); k.light((.4, 6, .6), .5, 4, .2)
     cornice(k, x0, x1, e + .05, zf, .5, .26)
     with k.under(at(0, 0, zb) @ rot("Y", 180)): k.arch_wall(I, x0, x1, 1.2, e, [(0, 2.4, 2.6, 5.6, 7.6)], "concrete", .4, back="plate", rim="iron"); cornice(k, x0, x1, e + .05, 0, .5, .26); buttress(k, 2.5, 8.2, .95, (1.6, 1.1, .7)); k.box((0, 2.0, .35), (1.6, 1.4, .8), "iron", .04); k.box((0, 2.75, .55), (1.8, .12, 1.3), "plate", .02, m=rot("X", 14))
     # riveted roof, five facets, with a raised ridge vent
@@ -397,7 +397,7 @@ def pile(k, rx, rz, h, seed):
     """A lumpy heap of loose stuff, foot at y 0.02."""
     import random
     r = random.Random(seed); R = (9, 5, 2)[k.d]; n = (22, 12, 7)[k.d]; jig = [[r.uniform(-1, 1) for _ in range(n)] for _ in range(R + 1)]
-    def p(i, j): j %= n; t = i / R; a = 2 * math.pi * j / n; q = 1 - t; y = h * (q ** 1.15) * (1 if i == 0 else .9) + (jig[i][j] * .10 * h * (0 < i < R)); e = 1 + jig[i][j] * .06; return V((rx * t * e * math.cos(a), max(.02, y) if i < R else .0, rz * t * e * math.sin(a)))
+    def p(i, j): j %= n; t = i / R; a = 2 * math.pi * j / n; q = 1 - t; y = h * (1 - t ** 1.45) + jig[i][j] * .07 * h * (0 < i < R); e = 1 + jig[i][j] * .06; return V((rx * t * e * math.cos(a), max(.02, y) if i < R else .0, rz * t * e * math.sin(a)))
     P = [[p(i, j) for j in range(n)] for i in range(R + 1)]
     def nn(i, j):
         if i == 0: return V((0, 1, 0))
@@ -408,7 +408,65 @@ def pile(k, rx, rz, h, seed):
             q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; q = q[1:] if i == 0 else q
             pts = [P[a][b % n] for a, b in q]; k.face(pts, "lumps", uv=[uv(v) for v in pts], normals=[nn(a, b) for a, b in q])
     if k.d == 0:
-        for _ in range(46): a = r.uniform(0, 6.28); t = r.uniform(.25, 1.12); y = h * max(0, 1 - t) ** 1.15; s = r.uniform(.10, .26); k.box((0, 0, 0), (s, s * .8, s * 1.1), "lumps", .03, at(rx * t * math.cos(a), y + s * .2, rz * t * math.sin(a)) @ rot("Y", r.uniform(0, 360)) @ rot("X", r.uniform(0, 80)))
+        for _ in range(46): a = r.uniform(0, 6.28); t = r.uniform(.25, 1.12); y = h * max(0, 1 - t ** 1.45); s = r.uniform(.10, .26); k.box((0, 0, 0), (s, s * .8, s * 1.1), "lumps", .03, at(rx * t * math.cos(a), y + s * .2, rz * t * math.sin(a)) @ rot("Y", r.uniform(0, 360)) @ rot("X", r.uniform(0, 80)))
+
+
+# ------------------------------------------------------------------------------------------------ the trench, from the library's timber and sandbags
+
+LIB = {}
+
+
+def library(name, tris):
+    """A model of assets/models as plain triangles (positions, normals, uv), thinned to `tris`."""
+    if (name, tris) not in LIB:
+        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(kit.ROOT, "assets", "models", name + ".glb")); new = [o for o in bpy.data.objects if o not in before]; o = next(x for x in new if x.type == "MESH" and x.name.startswith("LOD0")); bpy.context.view_layer.objects.active = o
+        m = o.modifiers.new("w", "WELD"); m.merge_threshold = .0005; n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+        if tris < n: d = o.modifiers.new("d", "DECIMATE"); d.ratio = tris / n
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); me.calc_loop_triangles(); uv = me.uv_layers.active.data; LIB[(name, tris)] = [([V((me.vertices[i].co.x, me.vertices[i].co.z, -me.vertices[i].co.y)) for i in t.vertices], [V((me.vertices[i].normal.x, me.vertices[i].normal.z, -me.vertices[i].normal.y)) for i in t.vertices], [(uv[l].uv.x, -uv[l].uv.y) for l in t.loops], me.materials[t.material_index].name) for t in me.loop_triangles]
+        e.to_mesh_clear()
+        for x in new: bpy.data.objects.remove(x)
+    return LIB[(name, tris)]
+
+
+def reuse(k, name, m, tris=100000, layers=None, smooth=True):
+    with k.under(m):
+        for pts, ns, uv, mat in library(name, tris): k.face(pts, (layers or {"planks": "timber", "burlap": "burlap", "metal": "rust"})[mat.split(".")[0]], uv=uv, normals=ns if smooth else None, split=False)
+
+
+def bags(k, x0, x1, y, z, rows, seed=1):
+    import random
+    r = random.Random(seed); names = ("sandbag_a", "sandbag_b", "sandbag_c")
+    for j in range(rows):
+        n = round((x1 - x0) / .56)
+        for i in range(n):
+            x = x0 + (i + .5 + (.5 if j % 2 else 0) * .8) * (x1 - x0) / n; x = min(x, x1 - .2)
+            if k.d < 2: reuse(k, names[r.randrange(3)], at(x - .03, y + j * .115, z + r.uniform(-.03, .03)) @ rot("Y", r.uniform(-9, 9) + (180 if r.random() < .5 else 0)) @ Matrix.Scale(1.04, 4), 150 if k.d == 0 else 40)
+    if k.d == 2: k.box(((x0 + x1) / 2, y + rows * .058, z), (x1 - x0, rows * .115, .3), "burlap")
+
+
+@kind("trench_timber")
+def trench_timber(k):
+    """2.5 m of breastwork: leaning planks on posts, earth heaped against the front, sandbags along the top. Men stand behind it (-Z)."""
+    if k.d < 2:
+        for i in range(2): reuse(k, "revet_a", at(-1.25 + i * 1.25, -.75, -.02) @ rot("X", -9) @ Matrix.Diagonal((1.24, 1, 1, 1)), 260 if k.d == 0 else 60)
+    for x in (-1.05, 0, 1.05): k.bar((x, -.4, -.06), (x, 1.32, -.30), .13, .13, "timber", .02, turn=True); k.bar((x, 0, -1.0), (x, .95, -.25), .10, .10, "timber", .01, turn=True)
+    pts = [(1.55, 0), (1.15, .22), (.55, .78), (.16, 1.06), (-.16, 1.10), (-.16, 0)]; n = (6, 3, 1)[k.d]; import random; r = random.Random(3)
+    J = [[(0 if i in (0, n) else r.uniform(-.06, .06)) * (0 < j < 5) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
+    for i in range(n):
+        for j in range(4): q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q, "earth", uv=[(v.x, v.z * 1.2 + v.y) for v in q], split=False)
+    bags(k, -1.25, 1.25, 1.08, -.02, 2, 7)
+
+
+@kind("trench_bags")
+def trench_bags(k): bags(k, -1.25, 1.25, 0, 0, 8, 11); bags(k, -1.25, 1.25, 0, -.30, 4, 5)
+@kind("trench_boards")
+def trench_boards(k):
+    if k.d < 2: [reuse(k, "duckboard", at(-1.25 + i * 1.25, 0, 0) @ Matrix.Diagonal((1.24, 1, 1.5, 1))) for i in range(2)]
+    else: k.box((0, .05, 0), (2.5, .06, .9), "timber", sides="Y")
+@kind("wire_coil")
+def wire(k): reuse(k, "wire_coil", at(-1.5, .25, 0), (2572, 700, 160)[k.d])
+@kind("tank_trap")
+def trap(k): reuse(k, "tank_trap", I, (1444, 300, 80)[k.d], smooth=False)
 
 
 # ------------------------------------------------------------------------------------------------ machines
@@ -446,7 +504,7 @@ def drill(k):
     k.bar((-.5, .3, 3.0), (-.5, .75, 3.0), .12, .12, "iron"); k.bar((.5, .3, 3.0), (.5, .75, 3.0), .12, .12, "iron"); k.box((0, 1.35, .4), (1.7, 1.5, 1.9), "iron", .06); k.box((0, 1.25, 1.38), (1.3, .5, .05), "orange", .01)
     k.moving(SPIN, (0, 0, 0), (0, 1, 0), 5.0); k.lathe([(0, 0), (.30, .2), (.34, .55), (.22, .7), (.16, .8), (.16, 5.4)], (0, 1.9, 0), (0, 1, 0), "steel", 10)
     for i in range((24, 12, 5)[k.d]): a, b = i * .8, (i + 1) * .8; y = 2.1 + i * (5.0 / (24, 12, 5)[k.d]); r = .30; dy = 5.0 / (24, 12, 5)[k.d]; q = [(0.12 * math.cos(a), y, .12 * math.sin(a)), (r * math.cos(a), y, r * math.sin(a)), (r * math.cos(b), y + dy, r * math.sin(b)), (.12 * math.cos(b), y + dy, .12 * math.sin(b))]; k.face(q, "steel", .6, split=False); k.face(q[::-1], "steel", .6, split=False)
-    k.moving(SLIDE, (0, 0, 0), (0, 1, 0), .35, .45); k.box((0, 5.2, 0), (1.1, .5, .9), "iron", .05); k.box((0, 5.2, 0), (.7, .56, 1.0), "orange", .02); k.still()
+    k.moving(SLIDE, (0, 0, 0), (0, 1, 0), .35, -.45); k.box((0, 5.2, 0), (1.1, .5, .9), "iron", .05); k.box((0, 5.2, 0), (.7, .56, 1.0), "orange", .02); k.still()
 
 
 @kind("machine_smelter")
@@ -456,18 +514,18 @@ def smelter(k):
     for y, r in ((1.0, 1.80), (2.0, 1.72), (3.0, 1.62), (4.0, 1.42), (4.9, 1.17)): k.cyl((0, y, 0), (0, y + .20, 0), r, "iron", 20, bevel=.02)
     for a in range(8):
         t = a * math.pi / 4 + .39; k.bar((1.86 * math.cos(t), .6, 1.86 * math.sin(t)), (1.28 * math.cos(t), 4.9, 1.28 * math.sin(t)), .18, .12, "iron", .02, up=(math.cos(t), 0, math.sin(t)))
-    with k.under(at(0, .6, 1.5)): k.box((0, .95, .12), (1.9, 1.9, .7), "brick", .05); k.box((0, 1.98, .15), (2.1, .18, .9), "iron", .03); n = (5, 3, 1)[k.d]; o = k.lancet(0, 1.05, .12, .75, 1.45, n); k.arch_rim([p + V((0, 0, .48)) for p in o], .17, .07, "iron"); k.face([p + V((0, 0, .485)) for p in o], "glow", split=False); k.light((0, .7, 1.1), 1.5, 4.5, 0.0)
-    with k.under(at(0, .62, 2.3)): k.box((0, .06, .35), (.5, .12, 1.5), "iron", .02); k.box((0, .125, .35), (.26, .01, 1.45), "glow", sides="Y")
+    with k.under(at(0, .6, 1.5)): k.box((0, .95, .12), (1.9, 1.9, .7), "brick", .05); k.box((0, 1.98, .15), (2.1, .18, .9), "iron", .03); n = (5, 3, 1)[k.d]; o = k.lancet(0, 1.05, .12, .75, 1.45, n); k.arch_rim([p + V((0, 0, .48)) for p in o], .17, .07, "iron"); k.face([p + V((0, 0, .485)) for p in o], "fire", split=False); k.light((0, .7, 1.1), 1.5, 4.5, 0.0)
+    with k.under(at(0, .62, 2.3)): k.box((0, .06, .35), (.5, .12, 1.5), "iron", .02); k.box((0, .125, .35), (.26, .01, 1.45), "fire", sides="Y")
     for i in range(4):
         x = (i - 1.5) * .95; k.box((x, .18, 3.0), (.8, .36, 1.0), "iron", .03)
-        k.box((x, .365, 3.0), (.52, .02, .78), "glow", sides="Y")
+        k.box((x, .365, 3.0), (.52, .02, .78), "fire", sides="Y")
     k.light((0, .6, 3.0), .5, 2.6, 0.0)
     # hopper and ramp behind
     k.lathe([(.55, 0), (.60, .5), (1.25, 1.5), (1.32, 1.5), (1.32, 1.65), (1.2, 1.65), (.5, .6)], (0, 5.0, -1.2), (0, 1, 0), "plate", 8); k.lathe([(0, .45), (1.05, 0)], (0, 6.35, -1.2), (0, 1, 0), "lumps", 10); k.bar((0, .5, -2.6), (0, 5.4, -1.5), .16, .16, "iron")
     with k.under(at(0, 3.5, -2.2) @ rot("X", -68)): k.box((0, 0, 0), (.9, .12, 0.1), "iron")
     k.bar((-.5, .5, -2.4), (-.5, 6.3, -2.4), .14, .14, "iron", .02); k.bar((.5, .5, -2.4), (.5, 6.3, -2.4), .14, .14, "iron", .02); [k.bar((-.5, y, -2.4), (.5, y, -2.4), .08, .08, "iron") for y in (1.5, 2.6, 3.7, 4.8, 5.9)]
     k.soot = .8; k.lathe([(.50, 0), (.46, 3.6), (.60, 3.8), (.60, 4.2), (.42, 4.2), (.4, 3.4)], (.75, 5.2, .5), (0, 1, 0), "rust", 12); k.soot = 0; k.smoke((.75, 9.6, .5), .5, .9); k.pipe([(-2.2, .9, .6), (-2.2, 3.0, .6), (-1.3, 3.0, .4)], .20, "rust", 12); k.lathe([(.5, 0), (.5, 1.1), (.4, 1.25), (0, 1.3)], (-2.1, .6, -.8), (0, 1, 0), "brass", 14)
-    k.moving(SLIDE, (0, 0, 0), (0, 1, 0), .12, 1.9); k.box((0, 3.2, -2.4), (.8, .55, .7), "plate", .03); k.box((0, 3.5, -2.4), (.66, .18, .56), "lumps"); k.still()
+    k.moving(SLIDE, (0, 0, 0), (0, 1, 0), .12, -1.9); k.box((0, 3.2, -2.4), (.8, .55, .7), "plate", .03); k.box((0, 3.5, -2.4), (.66, .18, .56), "lumps"); k.still()
 
 
 @kind("machine_works")
@@ -479,7 +537,7 @@ def works(k):
     # bars in
     k.box((-2.3, .95, 0), (1.5, .12, 1.4), "iron", .02); [k.bar((-2.95, .5, z), (-2.95, .95, z), .12, .12, "iron") for z in (-.6, .6)]
     for i in range(7): k.bar((-3.1, 1.10 + .12 * (i // 4), -.45 + .28 * (i % 4) + .14 * (i // 4)), (-1.2, 1.10 + .12 * (i // 4), -.45 + .28 * (i % 4) + .14 * (i // 4)), .11, .11, "rust", .015)
-    k.box((-.2, 1.80, 0), (.9, .14, .14), "glow"); k.light((0, 2.0, .7), .8, 2.6, 0.0); k.lamp((1.6, 3.9, .5), .9); k.bar((1.3, 3.85, .2), (1.65, 3.85, .55), .08, .08, "iron")
+    k.box((-.2, 1.80, 0), (.9, .14, .14), "fire"); k.light((0, 2.0, .7), .8, 2.6, 0.0); k.lamp((1.6, 3.9, .5), .9); k.bar((1.3, 3.85, .2), (1.65, 3.85, .55), .08, .08, "iron")
     k.box((2.35, .72, 0), (1.5, .10, 1.9), "timber", .02)
     k.moving(SLIDE, (0, 0, 0), (0, 1, 0), 1.1, .95); k.box((0, 2.95, 0), (1.0, .95, .95), "steel", .06); k.cyl((0, 3.4, 0), (0, 4.7, 0), .16, "steel", 10)
     k.moving(SPIN, (0, 1.75, -1.65), (0, 0, 1), 4.0); k.lathe([(1.05, 0), (1.18, 0), (1.18, .22), (1.05, .22), (1.05, 0)], (0, 1.75, -1.76), (0, 0, 1), "iron", 24, wear=[.4, 0, .4, 0]); [k.bar((0, 1.75, -1.65), (1.08 * math.cos(a), 1.75 + 1.08 * math.sin(a), -1.65), .12, .10, "iron", up=(0, 0, 1)) for a in [i * math.pi / 3 for i in range(6)]]; k.cyl((0, 1.75, -1.95), (0, 1.75, -1.3), .15, "steel", 10)
@@ -504,6 +562,16 @@ def mast(k):
     k.box((.0, 1.9, .95), (.6, .9, .3), "orange", .03); k.lamp((0, H + .1, 0), .7)
 
 
+@kind("machine_wires")
+def wires(k):
+    """The wires of one 25 m span, from a mast at the origin to the next along +Z."""
+    n = (14, 6, 3)[k.d]
+    for y, w, sag in ((9.86, 2.1, 1.5), (11.66, 1.6, 1.3), (13.26, 1.1, 1.1)):
+        for s in (-1, 1):
+            p = [V((s * w, y - 4 * sag * t * (1 - t), 25 * t)) for t in [i / n for i in range(n + 1)]]
+            for a, b in zip(p, p[1:]): k.bar(a, b, .035, .035, "iron")
+
+
 # ------------------------------------------------------------------------------------------------ pictures (Cycles on the processor, for judging shapes)
 
 def materials():
@@ -513,7 +581,7 @@ def materials():
         for c, cs in (("c", "sRGB"), ("d", "Non-Color")): n = N.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(kit.ROOT, "assets", "textures", "places", f"{i:02d}_{l['name']}.{c}.png")); n.image.colorspace_settings.name = cs; n.image.alpha_mode = "CHANNEL_PACKED"; Lk.new(mp.outputs[0], n.inputs[0]); t.append(n)
         vc = N.new("ShaderNodeVertexColor"); vc.layer_name = "Col"; sp = N.new("ShaderNodeSeparateColor"); Lk.new(vc.outputs[0], sp.inputs[0]); mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.inputs[7].default_value = (.36, .34, .31, 1); Lk.new(sp.outputs[2], mx.inputs[0]); Lk.new(t[0].outputs[0], mx.inputs[6]); Lk.new(mx.outputs[2], bs.inputs["Base Color"]); Lk.new(t[0].outputs[1], bs.inputs["Roughness"]); Lk.new(t[1].outputs[1], bs.inputs["Metallic"])
         sd = N.new("ShaderNodeSeparateColor"); Lk.new(t[1].outputs[0], sd.inputs[0]); cc = N.new("ShaderNodeCombineColor"); cc.inputs[2].default_value = 1.0; Lk.new(sd.outputs[0], cc.inputs[0]); Lk.new(sd.outputs[1], cc.inputs[1]); nm = N.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1; Lk.new(cc.outputs[0], nm.inputs["Color"]); Lk.new(nm.outputs[0], bs.inputs["Normal"])
-        if l["name"] == "glow": bs.inputs["Emission Strength"].default_value = 2.2; Lk.new(t[0].outputs[0], bs.inputs["Emission Color"])
+        if l["name"] in ("glow", "fire"): bs.inputs["Emission Strength"].default_value = 2.2; Lk.new(t[0].outputs[0], bs.inputs["Emission Color"])
         out.append(m)
     return out
 
@@ -528,7 +596,7 @@ def to_mesh(k, name, mats, at_=(0, 0, 0), yaw=0.0):
             ax = max(range(3), key=lambda i: abs(n[i])); uv = [(p.x, p.z) if ax == 1 else ((-p.z if n.x > 0 else p.z), -p.y) if ax == 0 else ((p.x if n.z > 0 else -p.x), -p.y) for p in pts]
             if turn: uv = [(-v, u) for u, v in uv]
         b = len(vs); vs += [(p.x * c + p.z * s + at_[0], -(-p.x * s + p.z * c + at_[2]), p.y + at_[1]) for p in pts]; fs.append(range(b, len(vs))); uvs += uv; cols += [(0, soot, wear)] * len(pts); ms.append((layer, normals))
-    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); ul = me.uv_layers.new(name="UVMap"); cl = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.uv_layers.new(name="UVMap"); me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); ul, cl = me.uv_layers["UVMap"], me.color_attributes["Col"]
     for m in mats: me.materials.append(m)
     for p, (la, nn) in zip(me.polygons, ms): p.material_index = la
     for i, l in enumerate(me.loops): ul.data[i].uv = uvs[l.vertex_index]; cl.data[i].color = (*cols[l.vertex_index], 1)

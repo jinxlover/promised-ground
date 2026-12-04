@@ -64,6 +64,14 @@
   {
    "name": "glow",
    "tile": 1.0
+  },
+  {
+   "name": "fire",
+   "tile": 2.0
+  },
+  {
+   "name": "earth",
+   "tile": 2.0
   }
  ]
 }
