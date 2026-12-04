@@ -52,9 +52,9 @@ public sealed class LiveAudio : IDisposable
 
     /// <summary>Starts the sound thread. A machine without a sound device gets a message and a silent game.</summary>
     public static LiveAudio Start(SoundBank bank, IReadOnlyList<Cue> cues, Listener listener, float sceneTime, bool silent,
-        float volume, bool muted)
+        float volume, bool muted, bool live = false)
     {
-        var audio = new LiveAudio(new Mixer(bank, cues) { Volume = volume, Muted = muted }, silent);
+        var audio = new LiveAudio(new Mixer(bank, cues) { Volume = volume, Muted = muted, Live = live }, silent);
         audio._posted = (sceneTime, 0f, 0, listener, Stopwatch.GetTimestamp());
         audio._thread.Start();
         return audio;
@@ -65,6 +65,14 @@ public sealed class LiveAudio : IDisposable
     {
         lock (_gate)
             _posted = (sceneTime, rate, epoch, listener, Stopwatch.GetTimestamp());
+    }
+
+    /// <summary>Things that have just happened in a live battle.</summary>
+    public void Add(ReadOnlySpan<Cue> cues)
+    {
+        lock (_gate)
+            foreach (var c in cues)
+                _mixer.Add(c);
     }
 
     /// <summary>What plays now (cue index, label), for checks: nothing stuck or doubled after a cut.</summary>

@@ -1,0 +1,227 @@
+using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// Words, buttons, sliders and lines, asked for anew each frame (<see cref="IUi"/>). Between <see cref="Begin"/>, which looks at the hands and takes what belongs to
+/// a panel, and <see cref="End"/>, which hands the pieces to the pass. Order on the window: ground lines and loose pieces, panels (the last touched on top), the tip.
+/// </summary>
+public sealed class Ui(UiPass pass) : IUi
+{
+    // Linear colours. Near-black panels, bone-white words, one orange.
+    public static readonly Vector4 Bone = new(0.78f, 0.735f, 0.64f, 1), Dim = new(0.36f, 0.34f, 0.30f, 1), Orange = new(0.80f, 0.17f, 0.012f, 1), Black = new(0.0045f, 0.0045f, 0.005f, 0.90f), Bar = new(0.012f, 0.0118f, 0.0115f, 0.95f);
+    private const float Pad = 12, Row = 27, Gap = 5, TitleBar = 30; private static Vector4 Faint(float a) => Bone with { W = a };
+
+    private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
+    private readonly Dictionary<string, Pane> _panes = []; private readonly List<Pane> _order = []; private readonly List<UiPiece> _base = new(8192), _top = []; private readonly Dictionary<string, int> _names = []; private readonly Dictionary<string, (string, float, float, string[])> _wrapped = [];
+    private Pane? _p, _hot; private string _pid = ""; private string? _active, _edit, _tip, _tipWait; private string _typed = "", _text = ""; private bool _fresh, _entered, _pressed, _released, _down, _world = true; private double _tipSince, _clock; private float _wheel; private int _z, _frame; private Vector2 _mouse, _moved, _grab;
+    private float _left, _wide, _y, _rowTop, _right, _next; private bool _same; private Vector4 _clip; private static readonly Vector4 NoClip = new(-1e6f, -1e6f, 1e6f, 1e6f);
+
+    /// <summary>Window pixels to a point.</summary>
+    public float Scale { get; private set; } = 1;
+    public Vector2 Size { get; private set; }
+    /// <summary>The player is typing: no key means anything else.</summary>
+    public bool Typing => _edit is not null;
+    /// <summary>The mouse is over a panel, or holds something in one.</summary>
+    public bool Busy => _hot is not null || _active is not null;
+    /// <summary>Where a map point (and metres above it) is on the window, in points. False: behind the eye.</summary>
+    public delegate bool Projection(Vector2 map, float lift, out Vector2 at);
+    public Projection? Project { get; set; }
+    /// <summary>Metres the picture is wide, to choose how finely lines follow the ground.</summary>
+    public float ViewWidth { get; set; } = 100;
+
+    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / 1700, height / 950), 0.8f, 4);
+
+    /// <param name="typed">Letters typed since the last frame.</param>
+    public void Begin(PlayInput input, Vector2 window, string typed)
+    {
+        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _typed = typed; _entered = false;
+        _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
+        if (_edit is not null)
+        {
+            foreach (var k in input.Pressed) { if (k == "Backspace") { if (_fresh) _text = ""; else if (_text.Length > 0) _text = _text[..^1]; _fresh = false; } else if (k == "Enter" || k == "Tab") _entered = true; else if (k == "Escape") _edit = null; }
+            foreach (var ch in typed) if (!char.IsControl(ch)) { if (_fresh) _text = ""; _fresh = false; _text += ch; } input.Pressed.Clear(); input.Held.Clear();
+        }
+        // What happens in a panel happens nowhere else.
+        var held = _active is not null; if (_hot is not null || held) { input.OverPanel = true; input.LeftPressed = input.RightPressed = input.LeftDown = input.RightDown = input.MiddleDown = false; if (held) input.LeftReleased = false; } if (_hot is not null) { _wheel = input.Wheel; input.Wheel = 0; } else _wheel = 0;
+    }
+
+    public void End()
+    {
+        if (_released || !_down) _active = null; if (_pressed && _edit is not null && _editSeen != _frame) _edit = null;
+        if (_tip is not null && _tip == _tipWait) { if (_clock - _tipSince > 0.35) Tip(_tip); } else { _tipWait = _tip; _tipSince = _clock; }
+        pass.Add(CollectionsMarshal.AsSpan(_base)); _order.Clear(); foreach (var p in _panes.Values) if (p.Seen == _frame) _order.Add(p); _order.Sort((a, b) => a.Z - b.Z); foreach (var p in _order) pass.Add(CollectionsMarshal.AsSpan(p.Pieces)); pass.Add(CollectionsMarshal.AsSpan(_top));
+    }
+    private int _editSeen;
+
+    private static bool Inside(Vector2 m, Vector2 at, Vector2 size) => m.X >= at.X && m.Y >= at.Y && m.X < at.X + size.X && m.Y < at.Y + size.Y;
+
+    // ---- Panels
+
+    public bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true)
+    {
+        if (_p is not null) throw new InvalidOperationException($"Panel {id} was begun inside panel {_pid}."); var bar = title == "" ? 0 : TitleBar;
+        if (!_panes.TryGetValue(id, out var p)) _panes[id] = p = new Pane { At = at, Z = ++_z }; if (!movable) p.At = at; _p = p; _pid = id; p.Pieces.Clear(); p.Seen = _frame; p.Solid = true; p.W = size.X;
+        var most = MathF.Min(size.Y > 0 ? size.Y : 1e6f, Size.Y - 8); p.H = p.Folded && bar > 0 ? bar : p.Content < 0 ? most == 1e6f ? 100 : most : MathF.Min(most, bar + p.Content + 2 * Pad);
+        if (movable) p.At = new Vector2(Math.Clamp(p.At.X, 0, MathF.Max(0, Size.X - p.W)), Math.Clamp(p.At.Y, 0, MathF.Max(0, Size.Y - MathF.Min(p.H, 60)))); if (_pressed && _hot == p) p.Z = ++_z;
+        _clip = NoClip; Rect(p.At, new Vector2(p.W, p.H), Black, 5);
+        if (bar > 0)
+        {
+            var (hover, held, clicked) = Touch(id + "/title", p.At, new Vector2(p.W, bar)); if (held && _pressed) _grab = _mouse; if (held && movable) p.At += _moved; if (clicked && Vector2.Distance(_mouse, _grab) < 4) p.Folded = !p.Folded;
+            Rect(p.At, new Vector2(p.W, bar), hover ? Bar with { X = 0.02f, Y = 0.0195f, Z = 0.019f } : Bar, 5); var m = p.At + new Vector2(15, bar / 2); var v = p.Folded ? new Vector2(-2.5f, 4) : new Vector2(4, 2.5f); var q = p.Folded ? new Vector2(-2.5f, -4) : new Vector2(-4, 2.5f); var tip = p.Folded ? new Vector2(3, 0) : new Vector2(0, -2.5f); if (!p.Folded) { v.Y = q.Y = -2.5f; tip.Y = 2.5f; }
+            Stroke(m + q, m + tip, Orange, 2); Stroke(m + tip, m + v, Orange, 2); Letters(p.At + new Vector2(29, (bar - 15 * 1.2f) / 2), title, Bone, 15);
+        }
+        if (p.Folded && bar > 0) { EndPanel(); return false; }
+        var view = p.H - bar; var over = MathF.Max(0, p.Content + 2 * Pad - view); if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60;
+        if (over > 0)
+        {
+            var track = view - 8; var bit = MathF.Max(24, track * view / (p.Content + 2 * Pad)); var x = p.At.X + p.W - 9; var (hover, held, _) = Touch(id + "/scroll", new Vector2(x - 3, p.At.Y + bar), new Vector2(12, view)); if (held) p.Scroll = (_mouse.Y - p.At.Y - bar - 4 - bit / 2) / (track - bit) * over;
+            p.Scroll = Math.Clamp(p.Scroll, 0, over); Rect(new Vector2(x, p.At.Y + bar + 4 + (track - bit) * p.Scroll / over), new Vector2(5, bit), held ? Orange : Faint(hover ? 0.5f : 0.25f), 2.5f);
+        }
+        else p.Scroll = 0;
+        _clip = new Vector4(p.At.X, p.At.Y + bar + 1, p.At.X + p.W, p.At.Y + p.H - 1) * Scale; _left = p.At.X + Pad; _wide = p.W - 2 * Pad - (over > 0 ? 8 : 0); _y = p.At.Y + bar + Pad - p.Scroll; _next = _y; _same = false; return true;
+    }
+
+    public void EndPanel()
+    {
+        if (_p is null) return; if (!_p.Folded) _p.Content = MathF.Max(0, _next - Gap - _y); _p = null; _pid = ""; _clip = NoClip;
+    }
+
+    /// <summary>Where the next thing goes.</summary>
+    private Vector2 Place(float w, float h)
+    {
+        if (_p is null) throw new InvalidOperationException("Words, buttons and sliders need a panel: call Panel first, or TextAt for loose words.");
+        var at = _same ? new Vector2(_right + 7, _rowTop) : new Vector2(_left, _next); _same = false; _rowTop = at.Y; _right = at.X + w; _next = MathF.Max(_next, at.Y + h + Gap); return at;
+    }
+    private float Rest => _same ? MathF.Max(40, _left + _wide - _right - 7) : _wide;
+    public void SameLine() => _same = true;
+    public void Space(float points = 8) { _next += points; _same = false; }
+
+    private string Name(string text) { var key = _pid + "/" + text; var n = _names[key] = _names.GetValueOrDefault(key) + 1; return n == 1 ? key : key + "#" + n; }
+
+    private (bool Hover, bool Held, bool Clicked) Touch(string id, Vector2 at, Vector2 size)
+    {
+        var m = _mouse * Scale; var on = _hot == _p && _p is not null && Inside(_mouse, at, size) && m.X >= _clip.X && m.Y >= _clip.Y && m.X < _clip.Z && m.Y < _clip.W; if (on && _pressed && _active is null) _active = id; var held = _active == id;
+        return (on && (_active is null || held), held, held && _released && on);
+    }
+
+    // ---- Things in panels
+
+    public void Text(string text, Vector4? colour = null, float size = 15)
+    {
+        var line = size * 1.35f; var room = Rest; var same = _same; foreach (var l in same ? [text] : Wrap(text, room, size)) { var at = Place(same ? Measure(l, size) : room, same ? Row : line); Letters(at + new Vector2(0, same ? (Row - size * 1.2f) / 2 : 0), l, colour ?? Bone, size); if (!same) _next -= Gap; } if (!same) _next += Gap;
+        if (!same && text.Length < 60) _right = _left + Measure(text, size);
+    }
+
+    private string[] Wrap(string text, float width, float size)
+    {
+        if (text.Length < 12 || Measure(text, size) <= width && !text.Contains('\n')) return [text]; var key = _pid + size + text; if (_wrapped.TryGetValue(key, out var w) && w.Item2 == width && w.Item3 == Scale) return w.Item4; if (_wrapped.Count > 500) _wrapped.Clear(); var lines = new List<string>();
+        foreach (var part in text.Split('\n')) { var now = ""; foreach (var word in part.Split(' ')) { var longer = now == "" ? word : now + " " + word; if (now != "" && Measure(longer, size) > width) { lines.Add(now); now = word; } else now = longer; } lines.Add(now); } var a = lines.ToArray(); _wrapped[key] = (text, width, Scale, a); return a;
+    }
+
+    public bool Button(string text, float width = 0)
+    {
+        var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? 0.20f : 0.085f), 3);
+        Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), text, held && hover ? Black with { W = 1 } : Bone, 15); return clicked;
+    }
+
+    public bool Toggle(string text, ref bool on)
+    {
+        var id = Name(text); var w = Measure(text, 15) + 28; var at = Place(w, Row); var (hover, _, clicked) = Touch(id, at, new Vector2(w, Row)); if (clicked) on = !on; var b = at + new Vector2(1, (Row - 16) / 2); Rect(b, new Vector2(16, 16), Faint(hover ? 0.30f : 0.16f), 3); if (on) Rect(b + new Vector2(3, 3), new Vector2(10, 10), Orange, 2);
+        Letters(at + new Vector2(25, (Row - 18) / 2), text, Bone, 15); return clicked;
+    }
+
+    public bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null)
+    {
+        id = Name(id); var room = Rest; var at = Place(room, Row); const float number = 68; var label = MathF.Max(60, (room - number) * 0.52f); var track = MathF.Max(30, room - number - label - 14); var old = value; var mid = at.Y + Row / 2;
+        Letters(at + new Vector2(0, (Row - 17) / 2), Fit(text, label - 6, 14), Bone, 14); if (tip is not null && Touch(id + "/label", at, new Vector2(label, Row)).Hover) _tip = tip;
+        var tx = at.X + label; var (hover, held, _) = Touch(id, new Vector2(tx - 6, at.Y), new Vector2(track + 12, Row)); if (held) { value = least + (most - least) * Math.Clamp((_mouse.X - tx) / track, 0, 1); value = Round(value, format); }
+        var part = most > least ? Math.Clamp((value - least) / (most - least), 0, 1) : 0; Rect(new Vector2(tx, mid - 1.5f), new Vector2(track, 3), Faint(0.2f), 1.5f); Rect(new Vector2(tx, mid - 1.5f), new Vector2(track * part, 3), Orange, 1.5f); Rect(new Vector2(tx + track * part - 5, mid - 7), new Vector2(10, 14), hover || held ? Bone : Faint(0.8f), 3);
+        var n = new Vector2(at.X + room - number, at.Y + 2); if (Edit(id + "/n", n, new Vector2(number, Row - 4), value.ToString(format, CultureInfo.InvariantCulture), out var typed, whole: true) && float.TryParse(typed.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && float.IsFinite(v)) value = Math.Clamp(v, least, most);
+        return value != old;
+    }
+
+    /// <summary>As fine as the number is shown, so what is dragged is what is read.</summary>
+    private static float Round(float v, string format) { var dot = format.IndexOf('.'); if (format.Contains('%')) return v; var n = dot < 0 ? 0 : format[(dot + 1)..].TakeWhile(c => c is '0' or '#').Count(); return format.Any(c => c is '0' or '#') ? MathF.Round(v, Math.Min(n, 6)) : v; }
+
+    public bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names)
+    {
+        var was = chosen; id = Name(id); for (var i = 0; i < names.Length; i++)
+        {
+            var w = Measure(names[i], 15) + 18; if (i > 0 && _right + 7 + w <= _left + _wide) _same = true; var at = Place(w, Row); var (hover, _, clicked) = Touch(id + i, at, new Vector2(w, Row)); if (clicked) chosen = i;
+            Letters(at + new Vector2(9, (Row - 20) / 2), names[i], chosen == i ? Bone : hover ? Faint(0.8f) : Dim, 15); Rect(at + new Vector2(0, Row - 3), new Vector2(w, 2), chosen == i ? Orange : Faint(0.10f), 0);
+        }
+        return chosen != was;
+    }
+
+    public bool TextBox(string id, ref string text, float width = 0)
+    {
+        id = Name(id); var w = width > 0 ? width : Rest; var at = Place(w, Row); if (!Edit(id, at, new Vector2(w, Row), text, out var now, whole: false) || now == text) return false; text = now; return true;
+    }
+
+    /// <summary>A box one can type in. Whole: the answer comes when done (Enter, or a click elsewhere), otherwise with every letter.</summary>
+    private bool Edit(string id, Vector2 at, Vector2 size, string shown, out string now, bool whole)
+    {
+        var (hover, _, clicked) = Touch(id, at, size); var mine = _edit == id; now = shown; var done = false;
+        if (mine) { _editSeen = _frame; now = _text; done = !whole; if (_entered || _pressed && !hover) { _edit = null; done = true; mine = false; } } else if (clicked) { _edit = id; _text = shown; _fresh = whole; mine = true; _editSeen = _frame; }
+        Rect(at, size, mine ? Faint(0.16f) : Faint(hover ? 0.12f : 0.06f), 3); var s = mine ? _text : shown; var w = Measure(s, 14); if (mine && _fresh && s != "") Rect(at + new Vector2(6, 4), new Vector2(w + 2, size.Y - 8), Orange with { W = 0.45f }, 1);
+        var clip = _clip; _clip = new Vector4(MathF.Max(clip.X, at.X * Scale), MathF.Max(clip.Y, at.Y * Scale), MathF.Min(clip.Z, (at.X + size.X) * Scale), MathF.Min(clip.W, (at.Y + size.Y) * Scale)); var from = at.X + 7 - MathF.Max(0, w + 14 - size.X); Letters(new Vector2(from, at.Y + (size.Y - 17) / 2), s, Bone, 14); _clip = clip;
+        if (mine && !_fresh && _clock % 1 < 0.6) Rect(new Vector2(from + w + 1, at.Y + 5), new Vector2(1.5f, size.Y - 10), Orange, 0); return done;
+    }
+
+    private void Tip(string text)
+    {
+        _clip = NoClip; _topNow = true; var lines = Wrap(text, 340, 14); var w = lines.Max(l => Measure(l, 14)) + 18; var h = lines.Length * 19f + 12; var at = _mouse + new Vector2(14, 20); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, Size.X - w - 4)), at.Y + h > Size.Y ? _mouse.Y - h - 8 : at.Y);
+        Rect(at, new Vector2(w, h), Black with { W = 0.97f }, 4); Rect(at, new Vector2(2, h), Orange, 0); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(10, 6 + i * 19), lines[i], Bone, 14); _topNow = false;
+    }
+    private bool _topNow;
+
+    // ---- Loose on the window
+
+    public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false)
+    {
+        if (middle) at -= new Vector2(Measure(text, size) / 2, size * 0.6f); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Letters(at + new Vector2(o, o), text, dark, size); Letters(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Letters(at, text, colour, size);
+    }
+    public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) => Rect(at, size, colour, round);
+    public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) => Stroke(a, b, colour, width);
+
+    // ---- On the ground
+
+    public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2)
+    {
+        if (Project is null) return; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(0.4f, ViewWidth / 160)), 1, 300); Ribbon(i => Vector2.Lerp(a, b, i / (float)n), n, colour, width);
+    }
+    public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1)
+    {
+        if (Project is null || part <= 0 || radius <= 0) return; var n = Math.Clamp((int)(MathF.Tau * radius / MathF.Max(0.3f, ViewWidth / 200)), 20, 220); part = MathF.Min(part, 1); Ribbon(i => { var a = i / (float)n * MathF.Tau * part; return middle + radius * new Vector2(MathF.Sin(a), -MathF.Cos(a)); }, n, colour, width);
+    }
+    private void Ribbon(Func<int, Vector2> at, int n, Vector4 colour, float width)
+    {
+        var had = Project!(at(0), 0.12f, out var p); var dark = new Vector4(0, 0, 0, 0.35f * colour.W); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) { Stroke(p, q, dark, width + 2); } (p, had) = (q, has); }
+        had = Project(at(0), 0.12f, out p); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
+        bool Near(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
+    }
+    public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { if (Project is not null && Project(map, lift, out var at)) TextAt(at, text, colour, size, middle: true); }
+
+    // ---- Pieces
+
+    private List<UiPiece> Into => _topNow ? _top : _p?.Pieces ?? _base;
+    private void Rect(Vector2 at, Vector2 size, Vector4 colour, float round)
+    {
+        if (size.X <= 0 || size.Y <= 0) return; var a = at * Scale; var b = (at + size) * Scale; a = new Vector2(MathF.Round(a.X), MathF.Round(a.Y)); b = new Vector2(MathF.Max(a.X + 1, MathF.Round(b.X)), MathF.Max(a.Y + 1, MathF.Round(b.Y))); Into.Add(new UiPiece { At = new Vector4(a, b.X, b.Y), Colour = colour, Clip = _clip, Kind = new Vector4(0, round * Scale, 0, 0) });
+    }
+    private void Stroke(Vector2 a, Vector2 b, Vector4 colour, float width) => Into.Add(new UiPiece { At = new Vector4(a * Scale, b.X * Scale, b.Y * Scale), Colour = colour, Clip = _clip, Kind = new Vector4(2, MathF.Max(0.5f, width * Scale / 2), 0, 0) });
+
+    private int Pixels(float size) => Math.Max(7, (int)MathF.Round(size * Scale * 1.04f));
+    public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px).Wide; return w / Scale; }
+    private string Fit(string text, float width, float size) { if (Measure(text, size) <= width) return text; while (text.Length > 1 && Measure(text + "…", size) > width) text = text[..^1]; return text + "…"; }
+
+    /// <summary>At: the top left of the line.</summary>
+    private void Letters(Vector2 at, string text, Vector4 colour, float size)
+    {
+        var px = Pixels(size); var f = pass.Font; var x = MathF.Round(at.X * Scale); var y = MathF.Round(at.Y * Scale + (size * Scale * 1.2f - (f.Rise + f.Hang) * px / (float)f.Em) / 2 + f.Rise * px / (float)f.Em); var into = Into;
+        foreach (var c in text) { var l = pass.Get(c, px); if (l.W > 0) { var gx = MathF.Round(x) + l.X; var gy = y + l.Y; into.Add(new UiPiece { At = new Vector4(gx, gy, gx + l.W, gy + l.H), Uv = new Vector4(l.U, l.V, l.U + l.W, l.V + l.H), Colour = colour, Clip = _clip, Kind = new Vector4(1, 0, 0, 0) }); } x += l.Wide; }
+    }
+}

@@ -1,0 +1,71 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Dirtside.Gfx;
+using Dirtside.Gore;
+
+namespace Dirtside.Play;
+
+/// <summary>One box, letter or thick line, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line; y corner radius or half width.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct UiPiece { public Vector4 At, Uv, Colour, Clip, Kind; }
+
+/// <summary>Draws the interface straight into the window's image, at the window's own pixels, over the finished picture. Keeps one sheet of letters, made as they are needed.</summary>
+public sealed unsafe class UiPass : IDisposable
+{
+    private const int Sheet = 2048, Most = 60000; private readonly GpuContext _gpu; private readonly DescriptorSets _sets; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _sampler;
+    private readonly LiveBuffer<UiPiece> _pieces; private readonly LiveBuffer<byte> _staging; private readonly GpuImage _sheet; private readonly byte[] _letters = new byte[Sheet * Sheet]; private readonly Dictionary<(int, int), Letter> _made = []; private int _x = 1, _y = 1, _row, _dirtyFrom = int.MaxValue, _dirtyTo; private bool _full; private int _count;
+    public Font Font { get; }
+
+    public readonly record struct Letter(int U, int V, int W, int H, int X, int Y, float Wide);
+
+    public UiPass(GpuContext gpu, VkFormat window)
+    {
+        _gpu = gpu; Font = Font.Find(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
+        _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
+        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
+        _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _pieces.Buffer, _pieces.Bytes); _sets.WriteSampled(0, 1, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
+        _layout = gpu.Device.CreatePipelineLayout([_sets.Layout], [new VkPushConstantRange { StageFlags = stages, Offset = ByteSize.Zero, Size = ByteSize.Of<Vector4>() }], null);
+        _pipeline = Pipelines.CreateGraphics(gpu, _layout, "ui.vert", "ui.frag", null, window, VkFormat.Undefined, VkCullModeFlags.None, GraphicsOptions.Particles);
+        gpu.SubmitAndWait(c => _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit));
+    }
+
+    /// <summary>A letter at this many pixels, from the sheet or made now.</summary>
+    public Letter Get(int character, int pixels)
+    {
+        if (_made.TryGetValue((character, pixels), out var l)) return l; var g = Font.Glyph(character); var wide = Font.Width(g) * pixels / (float)Font.Em; var p = Font.Draw(g, pixels);
+        if (p is null || p.W > Sheet / 2) return _made[(character, pixels)] = new Letter(0, 0, 0, 0, 0, 0, wide);
+        if (_x + p.W + 1 > Sheet) { _x = 1; _y += _row + 1; _row = 0; } if (_y + p.H + 1 > Sheet) { _full = true; return new Letter(0, 0, 0, 0, 0, 0, wide); }
+        for (var y = 0; y < p.H; y++) p.Cover.AsSpan(y * p.W, p.W).CopyTo(_letters.AsSpan((_y + y) * Sheet + _x)); _dirtyFrom = Math.Min(_dirtyFrom, _y); _dirtyTo = Math.Max(_dirtyTo, _y + p.H);
+        l = new Letter(_x, _y, p.W, p.H, p.X, p.Y, wide); _x += p.W + 1; _row = Math.Max(_row, p.H); return _made[(character, pixels)] = l;
+    }
+
+    /// <summary>Between frames: a sheet that is full is begun again.</summary>
+    public void Begin() { _count = 0; if (!_full) return; _full = false; _made.Clear(); Array.Clear(_letters); _x = _y = 1; _row = 0; _dirtyFrom = 0; _dirtyTo = Sheet; }
+
+    public void Add(ReadOnlySpan<UiPiece> pieces) { var n = Math.Min(pieces.Length, Most - _count); pieces[..n].CopyTo(_pieces.Span[_count..]); _count += n; }
+
+    /// <summary>Into the window's image, which is a colour attachment now, over what is there.</summary>
+    public void Record(CommandBuffer c, VkImageView window, int width, int height)
+    {
+        if (_dirtyTo > _dirtyFrom)
+        {
+            _letters.AsSpan(_dirtyFrom * Sheet, (_dirtyTo - _dirtyFrom) * Sheet).CopyTo(_staging.Span[(_dirtyFrom * Sheet)..]); _staging.Flush();
+            _sheet.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+            c.CopyBufferToImage(_staging.Buffer, _sheet.Image, VkImageLayout.TransferDstOptimal, [new VkBufferImageCopy { BufferOffset = new ByteSize64((ulong)(_dirtyFrom * Sheet)), ImageSubresource = _sheet.FullRange.ToLayers(), ImageOffset = new VkOffset3D { Y = _dirtyFrom }, ImageExtent = new VkExtent3D { Width = Sheet, Height = _dirtyTo - _dirtyFrom, Depth = 1 } }]);
+            _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit); _dirtyFrom = int.MaxValue; _dirtyTo = 0;
+        }
+        if (_count == 0) return; _pieces.Flush(); var extent = new VkExtent2D(width, height);
+        var attachment = new VkRenderingAttachmentInfo { ImageView = window, ImageLayout = VkImageLayout.ColorAttachmentOptimal, LoadOp = VkAttachmentLoadOp.Load, StoreOp = VkAttachmentStoreOp.Store };
+        c.BeginRendering(new VkRenderingInfo { RenderArea = new VkRect2D(extent), LayerCount = 1, ColorAttachmentCount = 1, ColorAttachments = &attachment });
+        c.BindPipeline(VkPipelineBindPoint.Graphics, _pipeline); c.SetViewport(0, [new VkViewport { Width = width, Height = height, MaxDepth = 1 }]); c.SetScissor(0, [new VkRect2D(extent)]);
+        c.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_sets[0]], []); c.PushConstants(_layout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, ByteSize.Zero, new Vector4(width, height, 1f / width, 1f / height)); c.Draw(6 * _count, 1, 0, 0); c.EndRendering();
+    }
+
+    public void Dispose()
+    {
+        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); d.DestroySampler(_sampler, null); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
+    }
+}
