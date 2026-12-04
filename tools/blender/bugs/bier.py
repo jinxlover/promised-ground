@@ -8,7 +8,7 @@ def vent(B, n, base, dirn, length, r, joint, part, share=None):
     kn = [0, .07, .16, .35, .60, .80, .91, .965, 1]; out = curve(kn, A(1.75, 1.60, 1.12, .94, .86, .90, 1.02, 1.12, 1.02) * r); rr = np.random.default_rng(len(n)); jg = ndi.gaussian_filter1d(rr.uniform(-1, 1, 24), .6, mode="wrap")
     C = lambda v: base + d * (v * L)[..., None] + A(-1, 0, 0) * (v ** 2 * L * .16)[..., None]
     def f(U, V):                                                  # v 0 .. .7 outside, .7 .. 1 back down the inside
-        o = V <= .70; v = np.where(o, V / .70, 1 - (V - .70) / .30 * .55); th = U * 2 * np.pi; e = out(v); rib = 1 + .10 * np.abs(np.sin(th * 3.5 + .4 * np.sin(v * 9))) ** 3 * ss(.04, .2, v) + .014 * np.sin(v * 38 + 2 * np.sin(th)) * ss(.15, .3, v) * ss(1, .85, v); e = np.where(o, e * rib, e * (.80 - .18 * ss(1, .55, v))); top = .07 * np.interp(U, np.linspace(0, 1, 24, endpoint=False), jg, period=1) * ss(.7, 1, v); v2 = v + top - .02
+        o = V <= .70; v = np.where(o, V / .70, 1 - (V - .70) / .30 * .55); th = U * 2 * np.pi; e = out(v); rib = 1 + .20 * np.abs(np.sin(th * 3.5 + .5 * np.sin(v * 7))) ** 2 * ss(1.1, .2, v) + .014 * np.sin(v * 38 + 2 * np.sin(th)) * ss(.15, .3, v) * ss(1, .85, v); e = np.where(o, e * rib, e * (.80 - .18 * ss(1, .55, v))); top = .07 * np.interp(U, np.linspace(0, 1, 24, endpoint=False), jg, period=1) * ss(.7, 1, v); v2 = v + top - .02
         P = C(v2) + side * (np.cos(th) * e)[..., None] + np.cross(d, side) * (np.sin(th) * e)[..., None]; inner = ss(.70, .78, V)
         return P, dict(t=v, u=U, fu=th * r, fv=v * L, pale=np.clip(ss(.80, 1.0, v) * .85 * (1 - inner) + .04, 0, 1), suture=inner * .9, red=.10 + .5 * inner, ground=False)
     B.add(n, Surf(f), "horn", joint, [((0, .04, .09, .16, .28, .42, .56, .64, .68, .70, .73, .82, 1), 14), ((0, .10, .35, .62, .70, .78, 1), 8), ((0, .35, .70), 5)], share=share, dens=.9, **k)
@@ -24,14 +24,14 @@ def rider(B, n, p, up, yaw, s, joint, part, share):
         nm = f"{n}_arm{i}"; B.add(nm, loft([W(.45, sg * .14, .30), W(.75, sg * .42, .58), W(1.20, sg * .42, .42), W(1.45, sg * .28, -.05)], curve([0, .4, .7, 1], A(.06, .05, .035, .006) * s), curve([0, .4, .7, 1], A(.07, .06, .07, .006) * s), up=up + a * .1, caps=(.04, .02)), "bone", joint, [((0, .2, .38, .48, .7, .98), 5), ((.02, .4, .98), 4), None], share=f"{n}_arm0" if i and first else sh("arm0"), **k)
 
 def build():
-    S = 4.6; B = Bug("bug_bier", S, ((1.85, 1.70), (1.70, 1.55), (1.8, 1.7))); g = B.rig; B.band = 1.05
+    S = 4.6; B = Bug("bug_bier", S, ((1.85, 1.70), (1.70, 1.55), (1.65, 1.7))); g = B.rig; B.band = 1.05
     line = CubicSpline([0, .20, .40, .58, .78, 1], [A(3.05, 0, 2.95), A(1.95, 0, 3.45), A(.45, 0, 3.62), A(-1.05, 0, 3.35), A(-2.75, 0, 2.65), A(-4.35, 0, 1.85)], axis=0); X = lambda s: line(np.asarray(s))
     g.add("body", None, (.15, 0, 2.75)); g.add("abd_a", "body", (-1.15, 0, 2.80)); g.add("abd_b", "abd_a", (-2.70, 0, 2.40)); g.add("neck", "body", (2.25, 0, 2.80)); g.add("head", "neck", (2.95, 0, 2.70))
     def w(P):
         x = P[:, 0]; a = ss(-.35, -1.8, x); b = ss(-2.0, -3.3, x); n = ss(2.0, 2.75, x); return {"body": (1 - a) * (1 - n), "abd_a": a * (1 - b), "abd_b": a * b, "neck": n}
-    body(B, [X(s) for s in (0, .2, .4, .6, .8, .97)], [0, .10, .25, .42, .58, .74, .88, 1], [.5, .9, 1.65, 2.0, 1.98, 1.72, 1.15, .2], [.4, .75, 1.25, 1.45, 1.45, 1.25, .85, .2], [.6, 1.05, 1.75, 2.0, 1.95, 1.65, 1.1, .22], w,
+    body(B, [X(s) for s in (0, .2, .4, .6, .8, .97)], [0, .10, .25, .42, .58, .74, .88, 1], [.5, .95, 1.78, 2.08, 1.95, 1.58, 1.08, .2], [.4, .85, 1.52, 1.82, 1.68, 1.28, .88, .2], [.6, 1.05, 1.75, 2.0, 1.95, 1.65, 1.1, .22], w,
          slits=[(.46, .25, .20), (.53, .25, .23), (.60, .25, .24), (.67, .25, .23), (.74, .25, .20), (.81, .25, .16)], lods=((21, 17), (11, 10), (4, 5)), segs=11)
-    k = dict(thick=.15, keel_w=.11, side_wave=.02)
+    k = dict(jag=.105, thick=.15, keel_w=.11, side_wave=.02)
     hood(B, "plate_1", "plate_1", "plate_1", X, .00, .255, [1.15, 1.70, 2.05, 2.18], [1.0, 1.45, 1.78, 1.92], keel=.13, flare=.26, dip=.16, chev=.46, lobe=.16, corner=.50, low=.62, phi=1.74, seed=23, ridges=.045, **k)
     hood(B, "plate_2", "plate_2", "plate_2", X, .215, .430, [1.90, 2.25, 2.46, 2.54], [1.66, 1.98, 2.18, 2.28], keel=.12, flare=.28, dip=.15, chev=.46, lobe=.18, corner=.46, low=.52, phi=1.66, seed=24, ridges=.05, **k)
     hood(B, "plate_3", "plate_3", "plate_3", X, .390, .605, [2.22, 2.42, 2.54, 2.58], [1.98, 2.15, 2.28, 2.34], keel=.11, flare=.28, dip=.14, chev=.46, lobe=.18, corner=.44, low=.48, phi=1.62, seed=25, ridges=.05, **k)

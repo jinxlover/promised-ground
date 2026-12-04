@@ -46,7 +46,7 @@ def main():
     atlas = pack(comps, size); work = os.path.join(WORK, B.name); os.makedirs(work, exist_ok=True); fine = {}
     for c in comps:
         if c.share: continue
-        U, V = island_grid(atlas[c.name]); P, at = c.surf(U, V); out = outward(c); N = normals(P, out, c.surf.closed); at.update(c.attr); h, m = paint.relief(c.kind, P, at, B.S); Q = P + N * np.asarray(h)[..., None]
+        U, V = island_grid(atlas[c.name]); P, at = c.surf(U, V); out = outward(c); N = normals(P, out, c.surf.closed); at.update(c.attr); DS = B.S ** .72; at["band"] = at.get("band", 1.64) * B.S / DS; h, m = paint.relief(c.kind, P, at, DS); Q = P + N * np.asarray(h)[..., None]
         if c.surf.closed: Q[:, -1] = Q[:, 0]
         fine[c.name] = (Q, normals(Q, out, c.surf.closed), at, m)
     print(f"fine surfaces {sum(f[0].shape[0] * f[0].shape[1] for f in fine.values()) / 1e6:.1f} M points, {time.time() - t0:.0f} s")
@@ -59,7 +59,7 @@ def main():
         if lm is None: continue
         if n in ao:
             g = ao[n]; o = ndi.map_coordinates(g, np.meshgrid(np.linspace(0, g.shape[0] - 1, nv), np.linspace(0, g.shape[1] - 1, nu), indexing="ij"), order=1, mode="nearest")
-        cv = convexity(Q, NQ, B.S); alb, rough, mask = paint.colour(c.kind, Q, at, m, B.S, cv, o)
+        cv = convexity(Q, NQ, B.S); alb, rough, mask = paint.colour(c.kind, Q, at, m, B.S ** .72, cv, o)
         place(Dif, np.concatenate([alb, np.asarray(mask)[..., None]], -1), r); place(Nor, tangent_map(c, lm, NQ, r) * .5 + .5, r)
         place(Arm, np.stack([np.clip(.18 + .82 * o * (1 - .35 * np.clip(-cv, 0, 1)), 0, 1), np.clip(rough, .05, 1), np.zeros_like(o)], -1), r)
     d = os.path.join(ROOT, "assets", "textures", "models", B.name, "body"); os.makedirs(d, exist_ok=True); Dif[..., :3] = srgb(Dif[..., :3])

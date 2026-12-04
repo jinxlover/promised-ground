@@ -9,7 +9,7 @@ from kit import noise, fbm, ridged, cells, ss, mix, bump, F
 
 def C(*v): return np.array(v, F)
 SLATE, UMBER, SOOT, BONE, BONE2, EARTH, DUST = C(.058, .053, .055), C(.082, .054, .037), C(.017, .015, .015), C(.43, .34, .235), C(.20, .140, .090), C(.078, .050, .030), C(.165, .115, .072)
-WINE, DEEP, PINK, FAT, VIOLET = C(.215, .018, .026), C(.040, .004, .009), C(.46, .105, .095), C(.50, .27, .17), C(.10, .016, .07)
+WINE, DEEP, PINK, FAT, VIOLET = C(.160, .012, .022), C(.030, .003, .008), C(.36, .070, .070), C(.50, .27, .17), C(.10, .016, .07)
 HORN, HORN2 = C(.088, .058, .044), C(.034, .023, .020)
 def lerp(a, b, t): return a + (b - a) * t[..., None]
 def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] * z], -1).astype(F) / F(s)
@@ -30,7 +30,8 @@ def relief(kind, P, at, S):
         ck = ridged(np.stack([at["fu"] * 13 / S + n * .9, at["fv"] * 4.5 / S + n2 * .25, np.zeros_like(d)], -1), 1, 21); crack = ss(.978, .998, ck) * ss(.10, .02, d + n * .05) * ss(-.1, .25, noise(q * 8, 23)); m["crack"] = crack
         mud = ss(.02, .42, fbm(q * 5.5, 4, 31) + ss(.45, .0, at["a"]) * .50 + ss(.55, 1., at["ab"]) * .38 - ss(.5, 1, at["a"]) * .22); m["mud"] = mud * (1 - edge * .6) * (1 - at["under"])
         crust = fbm(q * 48, 3, 33); m["crust"] = crust
-        h = .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
+        go = ridged(np.stack([at['fu'] * 3.1 / S + n * .5, at['fv'] * 1.3 / S + n2 * .1, np.full_like(d, 4.)], -1), 1, 71); gouge = ss(.972, .998, go) * ss(.10, .30, noise(q * 3.5, 72)); m['gouge'] = gouge
+        h = -.0055 * gouge + .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
         rough_in = at["under"] * (.0035 * ridged(flow(at, 5, 26, 5, S), 2, 41)); h = h * (1 - .5 * at["under"]) + rough_in
         return h * S, m
     if kind in ("horn", "head"):
@@ -80,7 +81,7 @@ def colour(kind, P, at, m, S, cv, ao):
         bone = lerp(BONE2 * one[..., None], BONE * one[..., None], ss(-.3, .35, n2 + fine * .6)) * (1 + .25 * fine)[..., None]
         e = np.clip(ss(.10, .62, m["edge"]) * .97, 0, 1); c = lerp(c, HORN2 * one[..., None], ss(.0, .25, m["edge"]) * .55); c = lerp(c, bone, e)
         c = lerp(c, BONE2 * one[..., None], np.clip(m["scr"] * .65 + ss(.35, .9, wear) * .55, 0, 1) * (1 - e)); c = lerp(c, BONE * 1.1 * one[..., None], m["chip"] * .7)
-        c = lerp(c, SOOT * .6 * one[..., None], np.clip(m["crack"] * .95 + m["pit"] * .75 + pit_ * .5, 0, 1))
+        c = lerp(c, SOOT * .6 * one[..., None], np.clip(m["gouge"] * .8 + m["crack"] * .95 + m["pit"] * .75 + pit_ * .5, 0, 1))
         stain = ss(.1, .5, fbm(q * 13, 3, 57)) * e; c = lerp(c, HORN * one[..., None], stain * .55)
         mud = np.clip(m["mud"] * ss(-.45, .25, m["crust"] + m["mud"] * .6) + occ * .55 * (1 - at["under"]), 0, 1); dirt = lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"] + n2 * .5) * .65)
         c = lerp(c, dirt, mud * .86); u = at["under"]
@@ -103,7 +104,7 @@ def colour(kind, P, at, m, S, cv, ao):
         return c, mix(.33 + .10 * m["fib"], .22, blood), .25 * (1 - t)
     if kind in ("flesh", "gore"):
         n = fbm(q * 8, 4, 51); s = m["strand"]; ridge = m.get("band", ss(-.3, .5, m.get("w", n)))
-        c = lerp(DEEP * one[..., None], WINE * one[..., None], ss(.15, .75, ridge * .65 + s * .45)); c = lerp(c, PINK * one[..., None], ss(.72, 1.0, s) * ss(.35, .9, ridge) * .50 + wear * .30); c = lerp(c, FAT * one[..., None], ss(.28, .6, n + m["blob"] * .3) * .34)
+        c = lerp(DEEP * one[..., None], WINE * one[..., None], ss(.15, .75, ridge * .65 + s * .45)); c = lerp(c, PINK * one[..., None], ss(.72, 1.0, s) * ss(.35, .9, ridge) * .50 + wear * .30); c = lerp(c, FAT * one[..., None], ss(.30, .65, n + m["blob"] * .2) * .22)
         c = lerp(c, VIOLET * one[..., None], ss(.05, .5, fbm(q * 6, 3, 59)) * .45); c = lerp(c, DEEP * one[..., None], np.clip(pit_ * .9 + occ * .75, 0, 1))
         if "vein" in m: c = lerp(c, VIOLET * .6 * one[..., None], m["vein"] * .6); c = lerp(c, DEEP * .5 * one[..., None], m["fold"] * .75)
         r = .27 + .12 * n + .20 * (1 - s); mask = np.zeros_like(one)
