@@ -1,6 +1,6 @@
 # Playable build: the DEVELOPER panel (F12)
 
-**State: done.** Branch `play/dev`, copy `E:\Dirtside-data\wt\play-dev`. It holds the joined build `play/base` as of b036d08 (window, orders, balance, soldiers, repaired rules). Keys: [play-dev-howto.md](play-dev-howto.md). Pictures: `play-dev/`.
+**State: done.** Branch `play/dev`, copy `E:\Dirtside-data\wt\play-dev`. It holds the joined build `play/base` as of 56f31cd (window, orders, balance, soldiers, repaired rules). Keys: [play-dev-howto.md](play-dev-howto.md). Pictures: `play-dev/`.
 
 ## What works
 - **Cheats** go through one door, `ICheatable.Do` (`Dirtside.Sim/Cheats.cs`, `BattleSim.Cheats.cs`), as `Cheat` records between steps. Same seed, orders, cheats and numbers at the same ticks: same battle, with 1 or 10 threads. All in the brief are there. New bodies go into places kept free from the start (3000 bugs, 220 people); after that it says "Full".
@@ -20,7 +20,7 @@
 - `BattleSetup.SpareMen`, `SpareBugs` (0: the battle is what it was). `BattleEnd.Won`, `Lost`. `BattleData.Changed`.
 
 ## Not done, or to know
-- Never run in a visible window: the real session's log, the crash message box and "Show the file" are untested there.
+- Never run in a visible window: the crash message box and "Show the file" are untested. (The log was checked as a real session writes it, hidden.)
 - A replay needs the same build and the same battle files; the report names the build it came from. A replay in the window goes a tick or two past the end before it stops.
 - The bugs' orders are move, attack, hold, fall back and back to the computer. They have no guns to command.
 - "Nobody panics" also keeps households from giving up because of losses.
@@ -28,5 +28,5 @@
 - The howitzers and mortars are 6 and 4 again in `tactics.json`, as the orders part says; the first balance commit had made them 5 and 5.
 
 ## To join it
-Another agent had begun joining `play/base`, so it was left alone. `play/dev` already holds all of it (up to b036d08) with the meeting places sorted out: `git -C E:/Dirtside-data/wt/play merge play/dev` only moves it forward, as long as nothing newer was added there.
+Another agent had begun joining `play/base`, so it was left alone. `play/dev` already holds all of it (up to 56f31cd) with the meeting places sorted out: `git -C E:/Dirtside-data/wt/play merge play/dev` only moves it forward, as long as nothing newer was added there.
 The session logs replace `dirtside-log.txt` beside the program.
