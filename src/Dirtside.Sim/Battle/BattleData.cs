@@ -20,7 +20,7 @@ public sealed class BattleData
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst);
     public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, float SeamShare, string[] Seams);
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
-        float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
+        float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
         float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake);

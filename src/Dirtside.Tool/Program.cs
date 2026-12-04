@@ -7,13 +7,13 @@ using Dirtside.Tool;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 const string usage = """
-    Dirtside.Tool battle --battle-map <folder> [--seconds S] [--every S] [--focus X,Z,WIDTH] [--log <file.jsonl>]   pictures from above, and a line every so often
+    Dirtside.Tool battle --battle-map <folder> [--seconds S] [--every S] [--focus X,Z,WIDTH] [--log <file.jsonl>] [--who ID,ID]   pictures from above, and a line every so often
     Dirtside.Tool battle --curves N [--seconds S]                                                                  losses over time for seeds 1..N
     Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
     Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
     All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--gathered] [--data <folder>]   --every also sets how often a line is printed
     """;
-var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--held" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
 if (args.Length < 1 || args[0] != "battle") { Console.Error.WriteLine(usage); return 1; }
 double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seconds = Num("--seconds", 300); var every = Num("--every", 30); var ticksAll = (int)(seconds * ISimView.TicksPerSecond);
 BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Gathered = o.ContainsKey("--gathered"), Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
@@ -32,7 +32,7 @@ if (o.TryGetValue("--curves", out var n))
     Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 5 }, k =>
     {
         using var s = Make((ulong)k + 1, 2); var b = new StringBuilder($"{k + 1,4} |"); for (var i = 0; i < ticksAll; i++) { if (i % 1200 == 0 && i > 0) b.Append($" {s.Tally.Men}/{s.Tally.Down},{s.Tally.Bugs}"); s.Step(); }
-        var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; bandaged {t.Bandaged}, rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}"); lines[k] = b.ToString();
+        var t = s.Tally; b.Append($" | -{t.MenLost} -{t.BugsLost}; home {t.CarriedHome}; bandaged {t.Bandaged}, rounds {t.Shots}, shells {t.ShellsLeft} left, by rounds/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}, own fire {t.FriendlyHits}, attacks {t.Choices[(int)Choice.Attack] + t.Choices[(int)Choice.Flank]}, pulled back {t.Choices[(int)Choice.PullBack]}, held up {t.StuckMen}/{t.StuckBugs}"); lines[k] = b.ToString();
     });
     foreach (var l in lines) Console.WriteLine(l); return 0;
 }
@@ -43,11 +43,13 @@ if (o.ContainsKey("--bench"))
     var sorted = ms.Order().ToArray(); Console.WriteLine($"{sim.Tally.Men + sim.Tally.Down} men, {sim.Tally.Bugs} bugs left: {ms.Average():F2} ms a tick, half under {sorted[sorted.Length / 2]:F2}, 99 in 100 under {sorted[sorted.Length * 99 / 100]:F2}, worst {sorted[^1]:F2}; {bytes} bytes allocated in {ticksAll} ticks"); Console.WriteLine(sim.Timings()); return 0;
 }
 var folder = o.GetValueOrDefault("--battle-map"); if (folder is not null) Directory.CreateDirectory(folder); var focus = o.TryGetValue("--focus", out var fv) ? fv.Split(',').Select(float.Parse).ToArray() : [-70f, 0f, 400f];
-using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null; var choices = new Decision[4096]; var map = new BattleMap(sim, focus[0], focus[1], focus[2]); var watch = Stopwatch.StartNew(); var lost = new Dictionary<int, double>();
+using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null; var choices = new Decision[4096]; var map = new BattleMap(sim, focus[0], focus[1], focus[2]); var watch = Stopwatch.StartNew(); var fell = new int[8, 9]; var kindOf = new Dictionary<int, int>();
 for (var i = 1; i <= ticksAll; i++)
 {
-    sim.Step(); map.Tick(); if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
+    var held = sim.Tally.StuckBugs; sim.Step(); if (o.ContainsKey("--held") && sim.Tally.StuckBugs > held && sim.Tally.StuckBugs % 40 == 0) Console.WriteLine(sim.Describe(sim.Tally.LastStuck)); map.Tick(); if (i == 1) foreach (ref readonly var b in sim.Bodies) kindOf[b.Id] = b.Kind; foreach (var h in sim.Happenings) if (h.Kind == HappeningKind.Death) fell[kindOf[h.Body], Math.Clamp((int)((10 - h.X) / 20), 0, 8)]++; if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
     if (i % (int)(every * 20) != 0) continue; var t = sim.Tally; Console.WriteLine($"{i / 20,4} s: men {t.Men}+{t.Down} down, dead {t.MenLost}; bugs {t.Bugs}, dead {t.BugsLost}, home {t.CarriedHome}; rounds {t.Shots}, hit {t.RoundsHit}, bounced {t.Bounced}; shells left {t.ShellsLeft}; by round/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}; {map.Plans()}");
     if (folder is not null) map.Save(Path.Combine(folder, $"s{seed}_{i / 20:D4}.png"));
 }
-Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; stuck moments {sim.Tally.Stuck}; choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;
+if (o.TryGetValue("--who", out var who)) foreach (var w in who.Split(',')) Console.WriteLine(sim.Describe(int.Parse(w)));
+for (var k = 0; k < 8; k++) Console.WriteLine($"{sim.Kinds[k].Name,-15} fell at the line, then every 20 m out: {string.Join(" ", Enumerable.Range(0, 9).Select(q => $"{fell[k, q],5}"))}");
+Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; held up over 5 s: {sim.Tally.StuckMen} men, {sim.Tally.StuckBugs} bugs ({string.Join(" ", sim.Tally.StuckBy)}); choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;

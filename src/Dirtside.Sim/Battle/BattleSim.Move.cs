@@ -24,22 +24,22 @@ public sealed partial class BattleSim
             // Uphill is slow; a bank or a hole's rim is climbed, not flown over.
             var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
         }
-        var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = 2.2f; if (push > most) { px *= most / push; pz *= most / push; } }
+        var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Solid[_g.At(nx, nz)] && !_g.Solid[_g.At(b.X, b.Z)]) { if (!_g.Solid[_g.At(nx, b.Z)]) nz = b.Z; else if (!_g.Solid[_g.At(b.X, nz)]) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for two seconds, and he tries another way round for a moment.
-        if (want > 0.6f) { b.SinceMoved += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = 0; b.LastX = b.X; b.LastZ = b.Z; }
+        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
     }
 
     private static void Beside(ref Body b, BattleData.KindData k, float x, float z, float vx, float vz, float r, float mass, bool down, bool inTrench, bool first, float ux, float uz, float want, ref float px, ref float pz, ref float side, ref float slow)
     {
         if (inTrench != b.InTrench && k.Radius < 1 && r < 1 || down && k.Radius < 1) return; float dx = b.X - x, dz = b.Z - z, d2 = dx * dx + dz * dz, reach = k.Radius + r; if (b.InTrench) reach *= 0.55f; if (d2 > (reach + 1.6f) * (reach + 1.6f)) return;
-        var d = MathF.Sqrt(d2); if (d < 0.02f) { px += first ? 1 : -1; pz += 0.3f; return; } var share = mass / (mass + k.Mass); if (d < reach) { var p = (reach - d) / reach * 7 * share; px += dx / d * p; pz += dz / d * p; }
-        if (want < 0.3f) return; var ahead = -(dx * ux + dz * uz); if (ahead <= 0.1f) return; var across = -dx * -uz + -dz * ux; var gap = MathF.Abs(across) - reach * 0.85f; if (gap > 0) return; var theirs = vx * ux + vz * uz; if (theirs > want * 0.85f) return;
+        var d = MathF.Sqrt(d2); if (d < 0.02f) { px += first ? 1 : -1; pz += 0.3f; return; } var share = mass / (mass + k.Mass); if (d < reach) { var p = (reach - d) / reach * 7 * share; if (b.InTrench) p *= want > 0.3f ? 0.25f : 0.5f; px += dx / d * p; pz += dz / d * p; }
+        if (want < 0.3f || b.InTrench) return; var ahead = -(dx * ux + dz * uz); if (ahead <= 0.1f) return; var across = -dx * -uz + -dz * ux; var gap = MathF.Abs(across) - reach * 0.85f; if (gap > 0) return; var theirs = vx * ux + vz * uz; if (theirs > want * 0.85f) return;
         // Somebody slower is ahead: lean to the side he is not on, and ease off when close.
-        var near = 1 - Math.Clamp((d - reach) / 1.6f, 0, 1); side += (across > 0.05f ? -1 : across < -0.05f ? 1 : first ? 1 : -1) * near * 0.9f * share * 1.6f; slow = MathF.Min(slow, 1 - 0.6f * near * share);
+        var near = 1 - Math.Clamp((d - reach) / 1.6f, 0, 1); side += (across > 0.05f ? -1 : across < -0.05f ? 1 : first ? 1 : -1) * near * 0.9f * share * 1.6f; slow = MathF.Min(slow, 1 - MathF.Min(0.92f, (theirs < want * 0.4f ? 1.7f : 0.8f) * share) * near);
     }
 
     private void KeepInTrench(ref Body b, ref float x, ref float z)
@@ -63,7 +63,7 @@ public sealed partial class BattleSim
             else if (goal >= 0)
             {
                 var way = _g.PathLength(b.Node, goal); if (way > 1e5f || openOk && way > 14 + d * 2.2f) Leave(ref b);
-                else if (way > 2) { var n = _g.StepTo(b.Node, goal); var n2 = _g.StepTo(n, goal); float mx = _g.Node[n].X - b.X, mz = _g.Node[n].Y - b.Z; if (mx * mx + mz * mz < 0.7f) n = n2; tx = _g.Node[n].X; tz = _g.Node[n].Y; }
+                else if (way > 2) (tx, tz) = AlongTrench(ref b, goal);
             }
         }
         else
@@ -71,6 +71,12 @@ public sealed partial class BattleSim
             if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Earth.Nowhere && _g.PathLength(here, node) < 14 + d * 1.6f && Enter(ref b, here)) { } }
         }
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
+    }
+
+    /// <summary>The next point of the way through the net. Reaching one counts as being at it, or joins of several lines would send him to and fro.</summary>
+    private (float, float) AlongTrench(ref Body b, int goal)
+    {
+        var n = _g.StepTo(b.Node, goal); var p = new Vector2(b.X, b.Z); for (var k = 0; k < 2 && n != goal && Vector2.DistanceSquared(_g.Node[n], p) < 0.45f; k++) { b.Node = n; n = _g.StepTo(n, goal); } return (_g.Node[n].X, _g.Node[n].Y);
     }
 
     private bool Enter(ref Body b, int node) { if (_g.TrenchDistance(b.X, b.Z, out _) > 1.0f) return false; b.InTrench = true; b.Node = node; b.Climb = _d.People.Drop; b.Up = false; return true; }

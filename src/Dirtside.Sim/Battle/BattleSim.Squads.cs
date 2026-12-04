@@ -81,12 +81,13 @@ public sealed partial class BattleSim
         }
         if (q.Fetcher >= 0 && (!_b[q.Fetcher].Able || _b[q.Fetcher].Broken)) q.Fetcher = -1;
         if (q.Fetcher < 0 && !moving && _dump > 0 && q.Ammo < s.LowAmmo && q.Able > 2 && q.Inside == 0) { var best = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0) continue; if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
-        if (moving || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
-        for (var v = q.First; v < q.First + q.Count && helpers < most; v++)
+        if (moving && q.Near > 0 || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
+        for (var v = 0; v < FirstBug && helpers < most; v++)
         {
-            ref var w = ref _b[v]; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, 10, Side.Bugs) > 0 || !w.InTrench && q.Near > q.Able) continue; var best = -1; var bd = reach; var taken = false;
+            // Their own first of all, and others near by whose squad has nobody left to go.
+            ref var w = ref _b[v]; if (w.Group != q.I && (_squads[w.Group].Able > 1 || (w.X - q.X) * (w.X - q.X) + (w.Z - q.Z) * (w.Z - q.Z) > 30 * 30)) continue; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, 10, Side.Bugs) > 0 || !w.InTrench && q.Near > q.Able) continue; var best = -1; var bd = reach; var taken = false;
             for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (_task[i].Duty == Duty.Help && _task[i].Other == v) { taken = true; break; } if (!b.Able || b.Broken || b.Press > 0.5f || _task[i].Duty is Duty.Help or Duty.Fetch) continue; float dx = b.X - w.X, dz = b.Z - w.Z, d = MathF.Sqrt(dx * dx + dz * dz) + (b.Role == Role.Medic ? -15 : b.Role is Role.Gunner or Role.Leader ? 14 : 0); if (d < bd) { bd = d; best = i; } }
-            if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding; if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else { var near = v - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; } fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
+            if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding; if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else { var near = best - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; } fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
         }
     }
 
@@ -106,7 +107,7 @@ public sealed partial class BattleSim
         if (_tick - _movedAt < 60) return; Squad? worst = null; var ws = s.Pressed;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Order is not (Order.Hold or Order.FallBack) || q.Anchor < 0) continue; var weak = (q.Inside * 2.2f + q.Near * 0.22f + 2) / (q.Able + 1.5f) + (q.Able == 0 ? 3 : 0); float nx = _g.Node[q.Anchor].X, nz = _g.Node[q.Anchor].Y; for (var o = 0; o < Infantry; o++) { var r = _squads[o]; if (r == q || r.Able == 0 || r.Anchor < 0) continue; if (r.Order is Order.Counter or Order.Reinforce && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 32) weak -= 4; else if (r.Order == Order.Hold && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 9) weak -= r.Able * 0.2f; }
+            var q = _squads[k]; if (q.Order != Order.Hold || q.Anchor < 0) continue; var weak = (q.Inside * 2.2f + q.Near * 0.22f + 2) / (q.Able + 1.5f) + (q.Able == 0 ? 3 : 0); float nx = _g.Node[q.Anchor].X, nz = _g.Node[q.Anchor].Y; for (var o = 0; o < Infantry; o++) { var r = _squads[o]; if (r == q || r.Able == 0 || r.Anchor < 0) continue; if (r.Order is Order.Counter or Order.Reinforce && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 32) weak -= 4; else if (r.Order == Order.Hold && Vector2.Distance(_g.Node[r.Anchor], new Vector2(nx, nz)) < 9) weak -= r.Able * 0.2f; }
             if (weak > ws) { ws = weak; worst = q; }
         }
         if (worst is null) return; var node = worst.Anchor; float x = _g.Node[node].X, z = _g.Node[node].Y; Squad? help = null; var hd = 1e9f;

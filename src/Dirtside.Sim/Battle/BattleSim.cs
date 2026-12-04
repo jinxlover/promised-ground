@@ -98,7 +98,7 @@ public sealed partial class BattleSim : ISim, IDisposable
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier < 0 ? -1 : _b[b.Carrier].Id; v.Load = b.Load == 0 ? default : new Cargo(b.Load, 1);
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding ? _d.Kinds[BierKind].Height * 0.72f : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? 0.35f : 0) : _g.NodeAt[_g.At(b.X, b.Z)] == Earth.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
-            if (b.Act == Act.Dead) continue; if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) bugs++; else if (b.Down) down++; else men++;
         }
         _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down;
     }
@@ -117,6 +117,9 @@ public sealed partial class BattleSim : ISim, IDisposable
 
     /// <summary>How many lookouts of the line see a place (0: dead ground).</summary>
     public int SeenFrom(float x, float z) => System.Numerics.BitOperations.PopCount(_g.SeenBy[_g.CellAt(x, z)]);
+
+    /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
+    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
 
     /// <summary>One number for everything that matters, to compare two runs.</summary>
     public ulong Hash()
@@ -138,7 +141,7 @@ public sealed partial class BattleSim : ISim, IDisposable
 /// <summary>Running totals of a battle.</summary>
 public sealed class BattleTally
 {
-    public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, Saved, Bandaged, CarriedHome, ByRounds, ByBlast, ByBlade, FriendlyHits, Stuck, InTrench, MostInTrench, ShellsLeft, AmmunitionLeft; public readonly long[] Choices = new long[128];
+    public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, Saved, Bandaged, CarriedHome, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
 }
 
 /// <summary>A squad or household at a glance. A and B: ammunition and nerve for people, accord and distance to its aim for bugs.</summary>

@@ -47,7 +47,7 @@ public sealed partial class BattleSim
         var run = k.Run * pace; float tx = s.X, tz = s.Z;
         if (b.InTrench)
         {
-            if (!s.InTrench) { if (d < 9) { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.TargetNear, b.X, b.Z); } return true; } var way = _g.PathLength(b.Node, s.Node); if (way > 40) { if (d < 8) { Leave(ref b); return true; } b.Threat = -1; return false; } if (way > 2) { var n = _g.StepTo(b.Node, s.Node); tx = _g.Node[n].X; tz = _g.Node[n].Y; if ((tx - b.X) * (tx - b.X) + (tz - b.Z) * (tz - b.Z) < 0.6f) { n = _g.StepTo(n, s.Node); tx = _g.Node[n].X; tz = _g.Node[n].Y; } }
+            if (!s.InTrench) { if (d < 9) { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.TargetNear, b.X, b.Z); } return true; } var way = _g.PathLength(b.Node, s.Node); if (way > 40) { if (d < 8) { Leave(ref b); return true; } b.Threat = -1; return false; } if (way > 2) (tx, tz) = AlongTrench(ref b, s.Node);
         }
         else if (k.Leap && s.InTrench && d < 5 && _g.NodeAt[_g.At(b.X, b.Z)] != Earth.Nowhere && DropIn(i, ref b, fx)) return true;
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * run, uz * run, true); Do(ref b, Act.Run); return true;
@@ -69,7 +69,9 @@ public sealed partial class BattleSim
     private void Gathers(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, bool think)
     {
         if (b.InTrench) { if (b.Climb <= 0) Leave(ref b); } if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } b.State = b.State == 4 ? (byte)0 : b.State; float dx = t.X - b.X, dz = t.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz);
-        if (d < 1.6f || d < 4 && b.Act == Act.Idle) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } if (think) Way(ref b, h, t.X, t.Z, d < 22 || t.Duty == Duty.Rest && h.Plan is Plan.Rest or Plan.Scout);
+        // In a crowd nearly there is there.
+        if (b.Held > 1.2f && d < 18) { b.State = 5; b.GoX = t.X; b.GoZ = t.Z; } if (b.State == 5 && (MathF.Abs(b.GoX - t.X) > 6 || MathF.Abs(b.GoZ - t.Z) > 6)) b.State = 0;
+        if (d < 1.6f || d < 4 && b.Act == Act.Idle || b.State == 5) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } if (think) Way(ref b, h, t.X, t.Z, d < 22 || t.Duty == Duty.Rest && h.Plan is Plan.Rest or Plan.Scout);
         var hurry = t.Duty == Duty.Back || b.Hurt > 0 || d > 25 && t.Duty == Duty.Mass || _g.SeenBy[_g.CellAt(b.X, b.Z)] != 0 && t.Duty == Duty.Mass && d > 12; var v = (hurry ? t.Duty == Duty.Back || b.Hurt > 0 ? k.Run : MathF.Min(k.Run, MathF.Max(k.Walk, k.Run * 0.68f)) : k.Walk) * pace; v = MathF.Min(v, d * 2); float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, v > k.Walk * 1.3f ? Act.Run : Act.Walk);
     }
 
@@ -78,6 +80,7 @@ public sealed partial class BattleSim
         var g = _d.Bugs; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } if (b.InTrench) { b.Wait = MathF.Min(b.Wait, 1.2f); if (b.Wait <= 0) { var far = Closest(b.X, b.Z, 24, Side.Humans, true); if (far >= 0 && _s[far].InTrench && _g.PathLength(b.Node, _s[far].Node) < 34) b.Threat = far; else { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.NobodyHere, b.X, b.Z); } b.Wait = 1; } Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
         float dx = t.X - b.X, dz = t.Z - b.Z, d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); var cell = _g.CellAt(b.X, b.Z); var exposed = Exposed(h, cell) > 0.35f || b.Hurt > 0;
         if (b.Role == Role.Censer) { Censes(i, ref b, h, ref t, k, pace, think, d, fx); return; }
+        if (b.State == 5) b.State = 0;
         if (b.Role == Role.Swarm)
         {
             if (b.State == 4) { float ox = b.GoX - b.X, oz = b.GoZ - b.Z, o = MathF.Sqrt(ox * ox + oz * oz); if (b.Wait <= 0 || d < g.Rush * 0.6f) b.State = 0; else if (o > 1) { Move(i, ref b, ox / o * k.Run * pace, oz / o * k.Run * pace, true); Do(ref b, Act.Run); return; } else { Move(i, ref b, 0, 0, false); Do(ref b, Act.TakeCover); return; } }
