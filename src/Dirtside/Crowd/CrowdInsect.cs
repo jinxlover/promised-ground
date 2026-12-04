@@ -122,18 +122,18 @@ public static class CrowdInsect
         // Back plates, front to rear, each lapping over the next; the rear edge stands off, is pointed in the middle and worn pale.
         for (var i = 0; i < 5; i++)
         {
-            int nu = lod == 0 ? 16 : lod == 1 ? 8 : 4, nv = lod == 0 ? 7 : lod == 1 ? 3 : 1, v0 = m.V.Count, i0 = m.I.Count; float xf = PlateFront(s, i), xr = PlateRear(s, i), arc = i == 0 ? 1.95f : 1.75f;
+            int nu = lod == 0 ? 22 : lod == 1 ? 8 : 4, nv = lod == 0 ? 8 : lod == 1 ? 3 : 1, v0 = m.V.Count, i0 = m.I.Count; float xf = PlateFront(s, i), xr = PlateRear(s, i), arc = i == 0 ? 1.62f : 1.48f;
             var rows = lod == 2 ? nv + 1 : nv + 3;
             for (var row = 0; row < rows; row++)
             {
                 var v = row <= nv ? row / (float)nv : row == nv + 1 ? 0.985f : 0.55f; var inner = row > nv ? 0.035f : 0f; var x = xf + (xr - xf) * v; var g = Girth(s, Math.Clamp(x, s.Rear + 0.1f, s.Front - 0.12f));
-                var lift = 0.018f + 0.055f * v * v + (i == 0 ? 0.03f * MathF.Sin(v * 3) : 0);
+                var lift = (0.018f + 0.115f * v * v * v + (i == 0 ? 0.04f * MathF.Sin(v * 3) : 0)) * (s.Arm == 0 ? 1 : 1.25f);
                 for (var k = 0; k <= nu; k++)
                 {
-                    var t = k / (float)nu * 2 - 1; var a = t * arc; var mid = 1 - Math.Abs(t); var back = v * v * (0.11f * mid * mid - 0.05f * t * t) * (i == 4 ? 1.8f : 1);
-                    var keel = 0.035f * MathF.Pow(mid, 5) + (lod == 0 ? 0.008f * MathF.Cos(t * 14) * mid : 0); float ry = g.Y * s.Dome + lift + keel - inner, rz = g.X * 1.1f + lift - inner;
+                    var t = k / (float)nu * 2 - 1; var a = t * arc; var mid = 1 - Math.Abs(t); var back = v * v * (0.17f * MathF.Pow(mid, 1.6f) + 0.15f * MathF.Pow(Math.Abs(t), 7) - 0.03f) * (i == 4 ? 1.5f : 1);
+                    var keel = 0.045f * MathF.Pow(mid, 6) + (lod < 2 ? 0.014f * MathF.Cos(t * 9.4f) * mid * v : 0); float ry = g.Y * s.Dome + lift + keel - inner, rz = g.X * 1.1f + lift - inner;
                     var q = new Vector3(x - back, s.Y + 0.02f + ry * MathF.Cos(a) - (Math.Abs(a) > 1.57f ? 0.02f : 0), rz * MathF.Sin(a));
-                    var rim = Math.Max(Smooth(0.78f, 1, v), 0.8f * Smooth(0.9f, 1, Math.Abs(t))); m.Add(q * u, Shell(row > nv + 1 ? 0.6f : 1, row > nv + 1 ? 0 : rim, row > nv ? 0.35f : i == 0 ? 1 : 0.55f + 0.45f * Smooth(0.1f, 0.5f, v)), Plate + i);
+                    var rim = Math.Max(Smooth(0.66f, 1, v), 0.7f * Smooth(0.86f, 1, Math.Abs(t))); m.Add(q * u, Shell(row > nv + 1 ? 0.6f : 1, row > nv + 1 ? 0 : rim, row > nv ? 0.35f : i == 0 ? 1 : 0.25f + 0.75f * Smooth(0.05f, 0.6f, v)), Plate + i);
                 }
             }
             for (var row = 0; row + 1 < rows; row++) for (var k = 0; k < nu; k++) { var a = v0 + row * (nu + 1) + k; m.Quad(a, a + 1, a + nu + 2, a + nu + 1); }
@@ -155,8 +155,8 @@ public static class CrowdInsect
                 m.Tube([hip, knee], [new(w * 1.5f), new(w * 1.1f)], across, limb, (k, _) => Shell(0.7f, 0.2f * k, 0.8f), _ => (a, 0, 0)); m.Tube([knee, ankle + new Vector3(0, -0.07f * u, 0)], [new(w * 1.15f), new(w * 0.35f)], across, limb, (k, _) => Shell(0.7f, 0.3f, 1), _ => (b, 0, 0)); continue;
             }
             m.Tube([Vector3.Lerp(hip, knee, -0.12f), Vector3.Lerp(hip, knee, 0.12f), Vector3.Lerp(hip, knee, 0.4f), Vector3.Lerp(hip, knee, 0.85f), knee + (knee - hip) * 0.05f], [new(w * 1.5f), new(w * 1.35f), new(w * 1.8f, w * 1.5f), new(w * 0.95f), new(w * 1.1f)], across, limb,
-                (k, _) => k < 2 ? Flesh(0.8f) : Shell(0.75f, k == 4 ? 0.7f : 0.05f, 1), _ => (a, 0, 0));
-            m.Tube([knee, Vector3.Lerp(knee, ankle, 0.1f), Vector3.Lerp(knee, ankle, 0.35f), Vector3.Lerp(knee, ankle, 0.9f), ankle], [new(w * 0.75f), new(w * 1.0f), new(w * 1.3f, w * 1.0f), new(w * 0.65f), new(w * 0.7f)], across, limb, (k, _) => k == 0 ? Flesh(0.7f) : Shell(0.75f, k > 2 ? 0.35f : 0.1f, 1), _ => (b, 0, 0));
+                (k, _) => k < 2 ? Flesh(0.8f) : Shell(0.75f, k == 4 ? 0.35f : 0.05f, 1), _ => (a, 0, 0));
+            m.Tube([knee, Vector3.Lerp(knee, ankle, 0.1f), Vector3.Lerp(knee, ankle, 0.35f), Vector3.Lerp(knee, ankle, 0.9f), ankle], [new(w * 0.75f), new(w * 1.0f), new(w * 1.3f, w * 1.0f), new(w * 0.65f), new(w * 0.7f)], across, limb, (k, _) => k == 0 ? Flesh(0.7f) : Shell(0.75f, k > 2 ? 0.25f : 0.05f, 1), _ => (b, 0, 0));
             var toe = new Vector3(Math.Sign(ankle.X) * 0.05f, -0.07f, z * 0.07f) * u; m.Tube([ankle, ankle + toe * 0.6f + new Vector3(0, 0.015f, 0) * u, ankle + toe], [new(w * 0.7f), new(w * 0.65f), new(w * 0.12f)], Vector3.UnitX, limb, (k, _) => Shell(0.7f, 0.5f, 1), _ => (f, 0, 0));
         }
         // Working limbs: scythe, shovel or hook.

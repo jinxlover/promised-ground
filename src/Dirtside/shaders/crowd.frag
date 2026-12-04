@@ -55,22 +55,26 @@ void main()
     {
         // Stand-ins: shell, flesh and worn rims from the vertex colours, grain from noise along the body.
         shell = colour.r;
-        float grain = noise3(at * vec3(9.0, 40.0, 40.0)), keep = 1.0 - smoothstep(0.01, 0.04, size);
-        float rust = smoothstep(0.45, 0.75, broad * 0.7 + fine * 0.35);
-        vec3 plate = lookShell.rgb * (0.62 + 0.55 * broad + 0.35 * (grain - 0.5) * keep);
-        plate = mix(plate, lookShell.rgb * vec3(1.7, 1.15, 0.75) + vec3(0.02, 0.006, 0.0), rust * 0.35);
-        float rim = clamp(colour.g * (0.75 + 0.6 * fine) - 0.08, 0.0, 1.0);
-        plate = mix(plate, lookWear.rgb * (0.7 + 0.5 * fine), smoothstep(0.3, 0.75, rim));
+        float keep = 1.0 - smoothstep(0.012, 0.045, size);
+        float streak = noise3(at * vec3(2.5, 26.0, 26.0)), pits = mix(0.5, noise3(at * 17.0 + 3.0), keep), scratch = smoothstep(0.80, 0.90, noise3(at * vec3(7.0, 60.0, 60.0) + 13.0)) * keep;
+        float rust = smoothstep(0.42, 0.72, broad * 0.75 + fine * 0.3);
+        // Dark in the middle of each plate and in under the one before it, horn-brown where it grew last, worn pale and ragged at the rim.
+        float grown = smoothstep(0.0, 0.55, colour.g);
+        vec3 plate = lookShell.rgb * mix(0.38, 1.15, grown * 0.6 + streak * 0.5) * (0.75 + 0.5 * pits);
+        plate = mix(plate, lookShell.rgb * vec3(1.55, 0.95, 0.55) + vec3(0.012, 0.003, 0.0), rust * 0.55);
+        float rim = smoothstep(0.62, 0.86, colour.g + (fine - 0.5) * 0.45 + (broad - 0.5) * 0.35);
+        plate = mix(plate, lookWear.rgb * (0.35 + 0.6 * fine), max(rim * 0.9, scratch * 0.5 * (0.4 + grown)));
         float fibre = 0.55 + 0.45 * sin((at.x * 46.0 + broad * 9.0)) * keep;
         vec3 flesh = mix(vec3(0.075, 0.009, 0.012), vec3(0.24, 0.035, 0.036), fibre * 0.6 + broad * 0.4);
         albedo = mix(flesh, plate, shell);
-        roughness = mix(0.34, lookShell.a + 0.18 * (fine - 0.5), shell);
+        roughness = mix(0.34, clamp(lookShell.a + 0.35 * (pits - 0.5) + 0.15 * rust - 0.10 * rim, 0.15, 1.0), shell);
         metallic = lookWear.a * shell * (1.0 - 0.6 * rust);
         occlusion = mix(0.25, 1.0, colour.b);
         albedo *= mix(0.45, 1.0, colour.b);
         wet = 1.0 - shell;
-        vec3 bump = vec3(noise3(at * 31.0 + 7.0), noise3(at * 31.0 + 19.0), noise3(at * 31.0 + 41.0)) - 0.5;
-        n = normalize(n0 + bump * 0.35 * keep);
+        vec3 dents = vec3(noise3(at * 8.0 + 7.0), noise3(at * 8.0 + 19.0), noise3(at * 8.0 + 41.0)) - 0.5;
+        vec3 bump = vec3(noise3(at * 34.0 + 7.0), noise3(at * 34.0 + 19.0), noise3(at * 34.0 + 41.0)) - 0.5;
+        n = normalize(n0 + dents * 0.40 + bump * 0.45 * keep);
     }
     else
     {
@@ -114,8 +118,9 @@ void main()
     if (mood.z > 0.0)
     {
         float run = noise3(at * vec3(4.0, 1.6, 4.0) + 71.0) * 0.75 + fine * 0.25;
-        float blood = smoothstep(1.0 - mood.z * 0.75, 1.0 - mood.z * 0.75 + 0.10, run);
-        albedo = mix(albedo, mix(vec3(0.085, 0.006, 0.040), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
+        float line = 0.86 - mood.z * 0.36;
+        float blood = smoothstep(line, line + 0.07, run);
+        albedo = mix(albedo, mix(vec3(0.046, 0.0025, 0.016), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
         roughness = mix(roughness, mix(0.12, 0.4, old), blood);
         metallic *= 1.0 - blood;
         wet = max(wet, blood);

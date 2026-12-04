@@ -68,14 +68,14 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     public bool HasContent { get; private set; }
     /// <summary>Called first thing in <see cref="Prepare"/>: the crowd places its bodies here, knowing where the camera is.</summary>
     public Action<FrameInfo>? Fill { get; set; }
-    /// <summary>Triangles per square pixel of a body's circle that its level of detail must still offer.</summary>
+    /// <summary>Triangles a level of detail must still have per square pixel the body covers (Across); twice this for soldiers, who are few and looked at.</summary>
     public float Detail { get; }
     /// <summary>Last frame, per view (0 camera, 1.. cascades): bodies and triangles.</summary>
     public readonly (int Bodies, long Triangles)[] Drawn = new (int, long)[Views];
 
     public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
     {
-        _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.10f, "low" => 0.30f, _ => 0.17f };
+        _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.25f, _ => 0.4f };
         _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _levels = new Level[kinds.Length][];
         try
@@ -90,7 +90,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
                     var lod = kind.Lods[d]; var runs = lod.Runs.Select(r => Material(kind, r, indices.Count)).ToArray(); var one = runs.Where(r => !r.DoubleSided).Sum(r => r.Count);
                     _levels[k][d] = new Level(points.Count, indices.Count, one, lod.Indices.Length, lod.Triangles, runs); points.AddRange(lod.Points); skins.AddRange(lod.Skins); indices.AddRange(lod.Indices);
                     // Level d is enough for circles up to this many pixels across; the best one has no upper limit.
-                    _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / Detail); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.035f);
+                    _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / (Detail * (kind.Source.Parts.Count == 0 ? 2 : 1))); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.12f);
                 }
             }
             for (var i = 0; i < 1024; i++) rows.Add(default); // the frame after the last one is read with weight 0
@@ -145,7 +145,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     }
 
     /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it. Safe from many threads for different i.</summary>
-    public void Place(int i, int kind, in Body body)
+    public void Place(int i, int kind, in Body body, bool airborne = false)
     {
         var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
         for (var v = 0; v < Views; v++)
@@ -153,14 +153,26 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             _seen[seen + v] = ushort.MaxValue; var inside = true; ref var plane = ref _planes[v * 6];
             for (var p = 0; p < 6 && inside; p++) inside = Vector4.Dot(System.Runtime.CompilerServices.Unsafe.Add(ref plane, p), c) >= -radius;
             if (!inside) continue;
+            // What a smaller cascade holds whole, with its shadow, no pixel looks up in this one (lighting.glsl takes the first that fits).
+            if (v > 1 && !airborne && Covered(v - 2, centre, radius)) continue;
             float across; float[] most;
-            if (v == 0) { across = 2 * radius / MathF.Max(Vector3.Distance(_eye, centre), 0.1f) * _pixelsPerRadian; most = _cameraMost; }
-            else { across = 2 * radius / _texel[v - 1]; most = _shadowMost; if (across < 3) continue; }
+            if (v == 0) { across = k.Across * body.Place.W / MathF.Max(Vector3.Distance(_eye, centre), 0.1f) * _pixelsPerRadian; most = _cameraMost; }
+            else { across = k.Across * body.Place.W / _texel[v - 1]; most = _shadowMost; if (across < 2) continue; }
             var lod = last; while (lod > 0 && across > most[kind * MaxLods + lod]) lod--;
             _seen[seen + v] = (ushort)(kind * MaxLods + lod); any = true;
         }
         if (any) ((Body*)_bodies.Data)[i] = body;
     }
+
+    /// <summary>Whether cascade <paramref name="c"/> alone serves everything a body standing on the ground can shade: well inside its square (clear of
+    /// the band where lighting.glsl hands over, and of its blocker search), and with room behind for the ground the shadow falls on.</summary>
+    private bool Covered(int c, Vector3 centre, float radius)
+    {
+        var p = Vector3.Transform(centre, _cascades!.ViewProj[c]); var r = radius / _cascades.Radius[c]; const float edge = ShadowCascades.UsableEdge - 0.14f - 0.03f;
+        return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1 && CoveredOn;
+    }
+    /// <summary>Off only to prove it changes no pixel.</summary>
+    public static bool CoveredOn { get; set; } = Environment.GetEnvironmentVariable("DIRTSIDE_CROWD_ALL_CASCADES") is null;
 
     public void Skip(int i) => _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue);
 

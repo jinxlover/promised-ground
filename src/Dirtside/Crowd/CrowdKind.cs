@@ -35,6 +35,8 @@ public sealed class CrowdKind
     public required Play[][] Acts { get; init; }
     public required Vector3 Centre { get; init; }
     public required float Radius { get; init; }
+    /// <summary>How wide it looks standing (m, the side of a square as big as what one sees of it): what its level of detail is picked by.</summary>
+    public required float Across { get; init; }
     public required CrowdLook[] Looks { get; init; }
     /// <summary>Joint and bind point of the "load" socket (-1: none, carried things go on top).</summary>
     public int LoadJoint { get; private set; } = -1;
@@ -196,12 +198,13 @@ public sealed class CrowdKind
         // A sphere round everything the body does in any clip, from its simplest level.
         var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue); var coarse = lods[^1].Points;
         for (var f = 0; f < frames; f += Math.Max(1, frames / 200)) foreach (ref readonly var p in coarse.AsSpan()) { var q = Posed(rows, n, f, (int)(p.Joints & 255), p.Position); min = Vector3.Min(min, q); max = Vector3.Max(max, q); }
+        var rest = lods[0].Points.Aggregate((new Vector3(9e9f), new Vector3(-9e9f)), (a, p) => (Vector3.Min(a.Item1, p.Position), Vector3.Max(a.Item2, p.Position))); var box = rest.Item2 - rest.Item1;
         var looks = new CrowdLook[Math.Max(1, info.Looks.Count)]; var usual = source.Looks.GetValueOrDefault("plain") ?? source.Looks.Values.FirstOrDefault() ?? CrowdInsect.Looks["plain"];
         for (var i = 0; i < looks.Length; i++)
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.JointAt = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b.Translation : default)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
         say($"{info.Name}: {(model.Path.StartsWith("generated") ? "stand-in" : Path.GetFileName(model.Path))}, {string.Join(" / ", lods.Select(l => l.Triangles))} triangles, {n} joints, {source.Clips.Length} clips, {rows.Length * 16 / 1024} KB of poses, reaches {kind.Radius:F1} m");

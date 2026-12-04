@@ -17,7 +17,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     private struct Slot
     {
-        public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
+        public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
@@ -121,7 +121,7 @@ public sealed unsafe class CrowdPart : ILivePart
     private void Step(ref Slot s, in BodyView b)
     {
         var info = _infos[b.Kind]; var k = _kindOf[b.Kind]; if (k < 0) { s.Kind = ushort.MaxValue; return; }
-        var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
+        var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
             s.Own = Hash(b.Id, 1); s.Size = human ? 0.97f + 0.06f * Hash(b.Id, 2) : 0.92f + 0.16f * Hash(b.Id, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(b.Id, 3) : 0.35f + 0.65f * Hash(b.Id, 3); s.X1 = b.X; s.Z1 = b.Z; s.DeadFor = 0;
@@ -190,7 +190,7 @@ public sealed unsafe class CrowdPart : ILivePart
         _watch.Restart(); _loadCount = 0; if (_loads.Length < _used) _loads = new CrowdPass.Body[_slots.Length]; _pass.Room(_used * 2 + 16);
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
-        for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _heap, in _loads[l]);
+        for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _heap, in _loads[l], true);
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
@@ -215,7 +215,7 @@ public sealed unsafe class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255),
             Age = (uint)Math.Min(255, s.DeadFor * 0.7f),
         };
-        _pass.Place(i, s.Kind, in body); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+        _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
 
     private (Vector3, Quaternion) Where(ref Slot s)
