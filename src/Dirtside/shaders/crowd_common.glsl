@@ -30,7 +30,7 @@ layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
 layout(push_constant) uniform CrowdPush
 {
     mat4 viewProj;
-    vec4 material; // x flags (1 looks colour the shell, 2 painted in code, 4 double sided), y mean brightness of the shell texture, z roughness factor, w metal factor
+    vec4 material; // x flags (1 looks colour the shell, 2 painted in code, 4 double sided, 8 human: red blood), y mean brightness of the shell texture, z roughness factor, w metal factor
     vec4 tint;     // rgb colour factor
     ivec4 kind;    // x first row of the kind, y joints, z 1 = between frames, 0 = nearest frame
     vec4 glow;

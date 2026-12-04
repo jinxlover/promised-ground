@@ -125,7 +125,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted; var tone = 0.2f;
         var name = kind.Source.Model.Materials[run.Material].Name; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
-        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0), tone, push.Material.Z, push.Material.W), push.Tint);
+        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0), tone, push.Material.Z, push.Material.W), push.Tint);
     }
 
     /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given.</summary>

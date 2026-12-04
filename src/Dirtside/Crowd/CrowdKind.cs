@@ -30,6 +30,8 @@ public sealed class CrowdKind
 
     public required string Name { get; init; }
     public required CrowdSource Source { get; init; }
+    /// <summary>Red blood, not violet.</summary>
+    public required bool Human { get; init; }
     public required CrowdLod[] Lods { get; init; }
     public required int Joints { get; init; }
     /// <summary>Three rows for each joint of each frame of each clip: point (x, y, z, 1) dotted with row 0, 1, 2 is the posed point.</summary>
@@ -216,7 +218,7 @@ public sealed class CrowdKind
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
         say($"{info.Name}: {(model.Path.StartsWith("generated") ? "stand-in" : Path.GetFileName(model.Path))}, {string.Join(" / ", lods.Select(l => l.Triangles))} triangles, {n} joints, {source.Clips.Length} clips, {rows.Length * 16 / 1024} KB of poses, reaches {kind.Radius:F1} m");

@@ -23,7 +23,9 @@ public sealed unsafe class CrowdPart : ILivePart
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
-        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor;
+        public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor;
+        /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
+        public Vector3 Sag0, Sag1;
         // As last drawn, for the velocity target.
         public Vector3 WasAt, WasPose; public Quaternion WasTurn;
     }
@@ -135,6 +137,9 @@ public sealed unsafe class CrowdPart : ILivePart
         if (dead) s.DeadFor += Dt;
         s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : 0));
 
+        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Rest(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost) * s.Size; }
+
+        s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * 0.25f; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         var plays = kind.Acts[(int)b.Act]; CrowdKind.Play play;
@@ -169,6 +174,27 @@ public sealed unsafe class CrowdPart : ILivePart
         else if (!small) y = s.Y1;
         s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
         if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
+    }
+
+    /// <summary>x how far down, y and z the lean forward and to the right: one leg gone it limps over that corner, with three gone it drags its belly.</summary>
+    private static Vector3 Sag(CrowdKind kind, ushort lost)
+    {
+        var gone = 0; var lean = Vector2.Zero; var limbs = lost; var legs = 0;
+        for (var p = 0; p < kind.PartNames.Length; p++)
+        {
+            var leg = kind.PartNames[p].StartsWith("leg", StringComparison.Ordinal); if (leg || kind.PartNames[p].StartsWith("arm", StringComparison.Ordinal) || kind.PartNames[p] == "head") limbs |= (ushort)(1 << p); if (!leg) continue;
+            legs++; if ((lost >> p & 1) == 0) continue; gone++; if (kind.PartJoint[p] >= 0) { var at = kind.JointAt[kind.PartJoint[p]]; lean += new Vector2(at.X > kind.JointAt[0].X ? 1 : -1, at.Z > 0 ? 1 : -1); }
+        }
+        if (gone == 0) return default; ReadOnlySpan<float> down = [0, 0.10f, 0.38f, 0.85f, 1]; ReadOnlySpan<float> tip = [0, 0.11f, 0.12f, 0.10f, 0]; var n = Math.Min(4, gone * 4 / Math.Max(1, legs));
+        return new Vector3(down[n] * Rest(kind, kind.Acts[(int)Act.Idle][0].Clip, limbs), lean.X * tip[n], lean.Y * tip[n]);
+    }
+
+    /// <summary>The lowest point of what is left of a body at the end of its death clip: it comes down onto that, so one without its plates doesn't hang in the air.</summary>
+    private static float Rest(CrowdKind kind, int clip, ushort lost)
+    {
+        if (clip < 0) return 0; var frame = kind.Clips[clip].First + kind.Clips[clip].Frames - 1; var low = float.MaxValue;
+        foreach (ref readonly var p in kind.Lods[^1].Points.AsSpan()) if (p.Part > 15 || (lost >> (int)p.Part & 1) == 0) low = MathF.Min(low, kind.At(frame, (int)(p.Joints & 255), p.Position).Y);
+        return low == float.MaxValue ? 0 : Math.Clamp(low + 0.03f, -0.15f, 6);
     }
 
     /// <summary>A body torn to pieces keeps its trunk and a limb or two; the gore part throws the rest about.</summary>
@@ -209,7 +235,7 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
-        var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.7f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
+        var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look), Glow = (uint)(work * 255),
@@ -221,7 +247,9 @@ public sealed unsafe class CrowdPart : ILivePart
     private (Vector3, Quaternion) Where(ref Slot s)
     {
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
-        return (at, Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b));
+        if (s.Drop != 0) { var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; }
+        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b); if (s.Sag1 == default && s.Sag0 == default) return (at, turn);
+        var sag = Vector3.Lerp(s.Sag0, s.Sag1, b); at.Y -= sag.X; return (at, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -sag.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, sag.Z)));
     }
 
     /// <summary>Models face +X; yaw 0 is +Z and grows towards +X.</summary>

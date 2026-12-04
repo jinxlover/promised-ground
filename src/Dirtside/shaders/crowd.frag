@@ -118,9 +118,9 @@ void main()
     if (mood.z > 0.0)
     {
         float run = noise3(at * vec3(4.0, 1.6, 4.0) + 71.0) * 0.75 + fine * 0.25;
-        float line = 0.86 - mood.z * 0.36;
+        float line = 0.90 - mood.z * 0.36;
         float blood = smoothstep(line, line + 0.07, run);
-        albedo = mix(albedo, mix(vec3(0.046, 0.0025, 0.016), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
+        albedo = mix(albedo, mix((flags & 8) != 0 ? vec3(0.085, 0.004, 0.003) : vec3(0.046, 0.0025, 0.016), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
         roughness = mix(roughness, mix(0.12, 0.4, old), blood);
         metallic *= 1.0 - blood;
         wet = max(wet, blood);
