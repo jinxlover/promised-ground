@@ -77,9 +77,9 @@ void main()
     float crack = 0.0;
     if (dry > 0.3 && pixel < 0.02) { float c = abs(gnoise(map * 8.0, 21u) - 0.5); crack = (1.0 - smoothstep(0.0, 0.035, c)) * smoothstep(0.35, 0.9, dry) * thick; }
     vec3 albedo, through; fluidColour(thick, dry, human, albedo, through); albedo *= mix(0.62, 0.8, thick);
-    float rough = mix(mix(0.17, 0.25, skin), 0.55, dry); rough = mix(max(rough, 0.42), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
+    float rough = mix(mix(0.15, 0.22, skin), 0.55, dry); rough = mix(max(rough, 0.42), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
     float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r * (1.0 - 0.6 * crack);
-    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.15, rough, mix(0.18, 1.0, smoothstep(0.12, 0.75, height)) * mix(1.0, 0.6, dry), ao, lightingNoise(gl_FragCoord.xy));
+    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.15, rough, mix(0.08, 1.0, smoothstep(0.35, 0.85, height)) * mix(1.0, 0.6, dry), ao, lightingNoise(gl_FragCoord.xy));
     float alpha = low * max(cover * mix(0.80, 0.985, thick), soak);
     o = vec4(goreAir(c, p) * alpha, alpha);
 }
