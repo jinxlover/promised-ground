@@ -89,11 +89,12 @@ A human *player* may fight more carefully than this. The computer commander lean
 - **It can reach us.** Let their Carriers work, and attacks slacken (the Quiet). Return the dead, and the country heals. It is the one move humans find hardest to make.
 
 ## 3b. The hive, and going wild
-**The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* The workings below are a proposal.
+**The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* *"The link works through a psionic connection."* ✔ The rest of the workings are a proposal.
 
 **The hive is the partnership of all of them.** Each bug is somebody, with a trade and a memory. Near a **link**, they also share the hive: what others see, what is needed, who is hurt, where home is. Everything in this file that is wise about bugs (the sums, carrying home, sparing the land, partnerships) **is the hive thinking through them. A lone bug can't do it.** There is still no queen and no brain to kill: it is held by all of them, and by the dead they have taken in.
 
-**How it reaches them** (our own mechanism: scent, drumming and touch, not magic)
+**How it reaches them: psionically.** Mind to mind, at once, through earth, smoke and walls. No sound or smell carries it. One bug alone is too faint to be heard by the next, so some have grown to pass it on. **Copper-fed feelers and combs are what carry it,** which is why copper households think faster together and why they fight for copper. Drums and scent trails still exist for work at home, but they aren't the hive.
+**The dead are in it too.** What a body knew is taken into the hive at the turning place, **and some of those bodies were ours.**
 | Link | What it is | First guess |
 |---|---|---|
 | **Beadle** | The walking link. Comb and long copper feelers. The copper is why it carries so far | 35 m to each bug, 130 m to the next Beadle |
@@ -124,12 +125,13 @@ Links overlap. Killing one thins the hive. Killing several, or cutting the chain
 **Why it is good to play**
 - **For humans:** a real choice. Break the hive, and the clever attack falls apart, but what is left is faster, fearless and everywhere, and it doesn't go home at dawn. Worth it with the wire up and the guns loaded. A disaster over your own town.
 - **For a bug player:** links are the supply line. Where to put Beadles and combs, when to risk one forward, and sometimes when to **let go on purpose.**
-- **Human tools:** marksmen, guns on a comb line, smoke and burning that drown scent, noise that drowns drumming. Bugs answer with more links, decoys and hiding them.
+- **Human tools:** marksmen and guns to kill links; breaking the comb line; later a **jammer,** a heavy crewed machine that drowns the link in a small area and gives its crew nosebleeds and bad dreams. Smoke and walls don't stop it. Bugs answer with more links, decoys and hiding them.
+- **What people feel.** Close to a brain bug: pressure behind the eyes, a taste of copper, hands a little slow. Some hear a voice they know, from somebody buried. Command calls it fatigue. Signallers hear it in the static first, so a good one can tell roughly where a link is.
 - **Between battles:** wild bands left behind are a danger to both sides, until somebody brings them back or kills them.
 
-**You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction, fighting among themselves. The ear knows it too: one slow drum under everything, and then it stops.
+**You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction, fighting among themselves. The ear knows it too: one low tone under everything, felt more than heard, and then it stops.
 
-**Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is scent, drum and touch; it is a partnership and not a master; it includes the dead; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
+**Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is a partnership and not a master; it runs on grown copper; it includes the dead, ours among them; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
 
 ## 3c. What the invaders call them
 **The user's direction (4 December 2026)** ✔: *"The bugs should get unoriginal names from the perspective of the human invaders, so beadles 'brain bugs'."* Only **brain bug** is the user's. The rest are proposals.
