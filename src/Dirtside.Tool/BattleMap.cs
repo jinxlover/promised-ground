@@ -22,7 +22,7 @@ internal sealed class BattleMap(BattleSim sim, float fx, float fz, float width)
     {
         for (var y = 0; y < H; y++) for (var x = 0; x < W; x++)
         {
-            float wx = (x - W / 2) / _scale + fx, wz = (y - H / 2) / _scale + fz; if (Math.Abs(wx) > sim.HalfSize - 1 || Math.Abs(wz) > sim.HalfSize - 1) { Dot(x, y, 20, 20, 20); continue; } var h = sim.Ground(wx, wz); var e = sim.Ground(wx + 0.7f, wz + 0.7f); var light = Math.Clamp(0.62f + (h - e) * 0.5f, 0.2f, 1.15f); var tall = Math.Clamp(h * 9 + 112, 60, 160) * light; Dot(x, y, tall * 0.95f, tall, tall * 0.72f);
+            float wx = (x - W / 2) / _scale + fx, wz = (y - H / 2) / _scale + fz; if (Math.Abs(wx) > sim.HalfSize - 1 || Math.Abs(wz) > sim.HalfSize - 1) { Dot(x, y, 20, 20, 20); continue; } var h = sim.Ground(wx, wz); var e = sim.Ground(wx + 0.7f, wz + 0.7f); var light = Math.Clamp(0.62f + (h - e) * 0.5f, 0.2f, 1.15f); var tall = Math.Clamp(h * 9 + 112, 60, 160) * light; var seen = sim.SeenFrom(wx, wz); Dot(x, y, tall * (seen == 0 ? 0.75f : 1), tall, tall * (seen == 0 ? 1.25f : seen < 4 ? 0.95f : 0.72f));
         }
         foreach (var m in _marks) if (m.Size == 0) Line(m.X, m.Z, m.X2, m.Z2, 255, 225, 120, 0.35f); else if (m.Size < 0) Disc(m.X, m.Z, 2.6f, 120, 220, 60, 0.35f); else Disc(m.X, m.Z, MathF.Cbrt(m.Size) * 2.3f, 255, 150, 40, 0.55f);
         foreach (var dead in (bool[])[true, false]) foreach (ref readonly var b in sim.Bodies)

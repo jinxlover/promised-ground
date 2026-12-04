@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 // Squads, the one who commands them, and the guns. Squads know what their lookout can see and what is near enough to hear; the commander knows what they tell.
 public sealed partial class BattleSim
 {
-    private int FirstBug => _houses.Length == 0 ? _b.Length : _houses[0].First; private bool _secondLine; private int _calmSince, _movedAt; private float _front0 = -1;
+    private int FirstBug => _houses.Length == 0 ? _b.Length : _houses[0].First; private bool _secondLine; private int _calmSince, _movedAt; private bool _fought; private float _front0 = -1;
 
     private void SetPost(int i) { ref var b = ref _b[i]; var q = _squads[b.Group]; _task[i] = new Task { Duty = Duty.Hold, X = q.PostX[b.Slot], Z = q.PostZ[b.Slot], Node = q.PostNode[b.Slot], Other = -1 }; }
 
@@ -96,13 +96,13 @@ public sealed partial class BattleSim
     private void Command()
     {
         var s = _d.Squads; var able = 0; var inside = 0; var near = 0; var second = HasSecondLine; var held = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; able += q.Able; inside += q.Inside; near += q.Near; if (q.Order == Order.Hold && q.X < FrontAt(q.Z) + 12) held += q.Able; }
-        if (_front0 < 0) _front0 = Math.Max(1, held); if (near + inside > 0) _calmSince = _tick; var calm = (_tick - _calmSince) / (float)ISimView.TicksPerSecond;
+        if (_front0 < 0) _front0 = Math.Max(1, held); if (near + inside > 0) { _calmSince = _tick; _fought = true; } var calm = (_tick - _calmSince) / (float)ISimView.TicksPerSecond;
         if (!_secondLine && second && held < _front0 * 0.42f && inside >= 12)
         {
             _secondLine = true; Log(0, true, Side.Humans, Choice.Withdraw, Why.LineBroken, 0, 0, held); var n = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able > 0 && q.X < FrontAt(q.Z) + 25) { Give(q, Order.FallBack, NodeNear(1, 60, q.Z)); n++; } }
             return;
         }
-        if (calm > s.Retake && able > 0) { Spread(able); return; }
+        if (calm > s.Retake && able > 0 && _fought) { _fought = false; Spread(able); return; }
         if (_tick - _movedAt < 60) return; Squad? worst = null; var ws = s.Pressed;
         for (var k = 0; k < Infantry; k++)
         {
@@ -119,10 +119,10 @@ public sealed partial class BattleSim
 
     private float FrontAt(float z) { var n = NodeNear(0, 0, z); return n < 0 ? 0 : _g.Node[n].X; }
 
-    /// <summary>In a lull everyone left is spread along the front line again, with one squad in seven kept back.</summary>
+    /// <summary>In a lull everyone left is spread along the front line again, with one squad in five kept back.</summary>
     private void Spread(int able)
     {
-        if (_tick - _movedAt < 1200) return; _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 7) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); var done = 0UL;
+        _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 5) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); var done = 0UL;
         for (; n < live; n++)
         {
             Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & 1UL << k) == 0 && _squads[k].Able >= 2 && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= 1UL << q.I;

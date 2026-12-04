@@ -11,12 +11,12 @@ const string usage = """
     Dirtside.Tool battle --curves N [--seconds S]                                                                  losses over time for seeds 1..N
     Dirtside.Tool battle --bench [--seconds S]                                                                     milliseconds a tick and bytes a tick
     Dirtside.Tool battle --hash [--seconds S]                                                                      the battle's number at 1, 3 and all threads
-    All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--data <folder>]   --every also sets how often a line is printed
+    All: [--seed N] [--bugs N] [--men N] [--threads N] [--flat] [--gathered] [--data <folder>]   --every also sets how often a line is printed
     """;
-var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--bench" or "--hash" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+var o = new Dictionary<string, string>(); for (var i = 1; i < args.Length; i++) { if (args[i] is "--gathered" or "--bench" or "--hash" or "--flat") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
 if (args.Length < 1 || args[0] != "battle") { Console.Error.WriteLine(usage); return 1; }
 double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seconds = Num("--seconds", 300); var every = Num("--every", 30); var ticksAll = (int)(seconds * ISimView.TicksPerSecond);
-BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
+BattleSim Make(ulong seed, int threads) => new(new BattleSetup(seed, (int)Num("--bugs", 3000), (int)Num("--men", 300), o.ContainsKey("--flat") ? Flat() : BattleField.Barrows(seed), threads) { Gathered = o.ContainsKey("--gathered"), Data = o.TryGetValue("--data", out var d) ? BattleData.Load(d) : null });
 // Something like the look-test ground: nearly level, one winding trench, no second line.
 static BattleField Flat() => new() { Surface = (x, z) => 0.3f * MathF.Sin(x / 19) * MathF.Cos(z / 23), Trenches = [Enumerable.Range(0, 60).Select(i => new System.Numerics.Vector2(8 + 10 * MathF.Sin(i / 4f) + i * 0.6f, -295 + i * 10)).ToArray()], SectorHalf = 90 };
 var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 0);
@@ -47,7 +47,7 @@ using var log = o.TryGetValue("--log", out var lp) ? new StreamWriter(lp) : null
 for (var i = 1; i <= ticksAll; i++)
 {
     sim.Step(); map.Tick(); if (log is not null) { var c = sim.CopyDecisions(choices); for (var k = 0; k < c; k++) { var d = choices[k]; log.WriteLine($"{{\"t\":{d.Tick / 20.0:F2},\"who\":\"{(d.Group ? d.Side == Side.Bugs ? "household " : "squad " : "")}{d.Who}\",\"side\":\"{d.Side}\",\"what\":\"{d.What}\",\"why\":\"{d.Why}\",\"x\":{d.X:F1},\"z\":{d.Z:F1},\"other\":{d.Other}}}"); } }
-    if (i % (int)(every * 20) != 0) continue; var t = sim.Tally; Console.WriteLine($"{i / 20,4} s: men {t.Men}+{t.Down} down, dead {t.MenLost}; bugs {t.Bugs}, dead {t.BugsLost}, home {t.CarriedHome}; rounds {t.Shots}, hit {t.RoundsHit}, bounced {t.Bounced}; shells left {t.ShellsLeft}; parts {t.PartsOff}; {map.Plans()}");
+    if (i % (int)(every * 20) != 0) continue; var t = sim.Tally; Console.WriteLine($"{i / 20,4} s: men {t.Men}+{t.Down} down, dead {t.MenLost}; bugs {t.Bugs}, dead {t.BugsLost}, home {t.CarriedHome}; rounds {t.Shots}, hit {t.RoundsHit}, bounced {t.Bounced}; shells left {t.ShellsLeft}; by round/blast/blade {t.ByRounds}/{t.ByBlast}/{t.ByBlade}; {map.Plans()}");
     if (folder is not null) map.Save(Path.Combine(folder, $"s{seed}_{i / 20:D4}.png"));
 }
 Console.WriteLine($"{seconds} s of battle in {watch.Elapsed.TotalSeconds:F1} s; stuck moments {sim.Tally.Stuck}; choices: {string.Join(", ", Enum.GetValues<Choice>().Where(c => sim.Tally.Choices[(int)c] > 0).Select(c => $"{c} {sim.Tally.Choices[(int)c]}"))}"); return 0;

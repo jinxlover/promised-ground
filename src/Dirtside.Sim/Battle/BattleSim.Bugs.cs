@@ -61,7 +61,7 @@ public sealed partial class BattleSim
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); if (!direct && d > 14 && h.FieldGoal >= 0)
         {
             var c = _g.CellAt(b.X, b.Z); var c0 = _g.C; for (var step = 0; step < 4; step++) { var best = c; int cx = c % c0, cz = c / c0; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { if ((uint)(cx + ox) >= c0 || (uint)(cz + oz) >= c0) continue; var o = c + oz * c0 + ox; if (h.Field[o] < h.Field[best]) best = o; } if (best == c) break; c = best; }
-            var m = _g.CellMiddle(c); float lane = ((b.Id * 2654435761u >> 24) / 255f - 0.5f) * 9, fx = m.X - b.X, fz = m.Y - b.Z, fl = MathF.Max(0.1f, MathF.Sqrt(fx * fx + fz * fz)); if (fl > 2) { dx = fx - fz / fl * lane; dz = fz + fx / fl * lane; d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); }
+            var m = _g.CellMiddle(c); float lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 9, fx = m.X - b.X, fz = m.Y - b.Z, fl = MathF.Max(0.1f, MathF.Sqrt(fx * fx + fz * fz)); if (fl > 2) { dx = fx - fz / fl * lane; dz = fz + fx / fl * lane; d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); }
         }
         b.WX = dx / d; b.WZ = dz / d;
     }

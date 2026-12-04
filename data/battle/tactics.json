@@ -6,15 +6,15 @@
     "accordRise": 0.035, "accordForAttack": 1.0, "accordLost": 0.3, "partners": 4,
     "massLeast": 34, "massMost": 150, "readyShare": 0.72, "readyPatience": 45,
     "probeShare": 0.14, "probeFrom": 0.45,
-    "rush": 42, "nerveLeast": 0.3, "nerveMost": 0.58, "regroup": 32, "spent": 0.22, "shelledMove": 5,
-    "exposedCost": 1.5, "heatCost": 1.2, "flankOffset": 62, "breachCall": 130,
+    "rush": 42, "nerveLeast": 0.3, "nerveMost": 0.58, "regroup": 32, "spent": 0.22, "shelledMove": 3,
+    "exposedCost": 0.6, "heatCost": 1.2, "flankOffset": 62, "breachCall": 130,
     "mound": 0.85, "moundRadius": 2.6, "moundPause": 9, "moundsEach": 3, "gunFade": 0.004, "costFade": 0.0025,
     "carryQuiet": 12, "shock": 4.0
   },
   "squads": {
     "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 4, "mortars": 4, "crew": 4,
     "spacing": 3.0, "outpostAhead": 68, "outpostLeave": 62, "outpostCrowd": 9,
-    "fireFrom": 125, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
+    "fireFrom": 100, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
     "grenadeCrowd": 4, "grenadeSafe": 9, "arc": 0.75,
     "lowAmmo": 0.3, "boxRounds": 3, "dumpLoads": 90,
     "breach": 3, "pressed": 1.6, "fallShare": 0.34, "quiet": 25, "retake": 30

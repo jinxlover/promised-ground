@@ -32,7 +32,7 @@ internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
-    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Reload, AimAt; public byte Load, State; public int Threat;
+    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Reload, AimAt, Ahead, Aside; public byte Load, State; public int Threat;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -74,7 +74,7 @@ internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, 
 
 internal sealed class Household
 {
-    public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
+    public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Probes, ScoutsOut, Attacks; public Plan Plan; public byte Seam;
     public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];

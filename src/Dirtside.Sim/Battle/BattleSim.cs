@@ -7,6 +7,8 @@ namespace Dirtside.Sim.Battle;
 public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Field, int Threads = 0)
 {
     public BattleData? Data { get; init; }
+    /// <summary>True: the households lie gathered in the nearest dead ground and have scouted on days before, so the first attack comes within half a minute. False: they begin at home and know nothing.</summary>
+    public bool Gathered { get; init; }
     /// <summary>Asked for each body kind: whether the picture has a model of it. Kinds without one are shown as their stand-in until it exists.</summary>
     public Func<string, bool>? HasModel { get; init; }
 }
@@ -44,7 +46,7 @@ public sealed partial class BattleSim : ISim, IDisposable
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_g.C * _g.C);
         foreach (var h in _houses) { h.Heat = new float[HeatSide * HeatSide]; h.Field = new int[_g.C * _g.C]; }
         foreach (var c in setup.Field.OldCraters) _g.Crater(c.X, c.Y, c.Z);
-        _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
+        _g.Lookout = MakeLookouts(); Array.Fill(_fired, -100000); _crew.Run(_look, _g.Lookout.Length); _dead = DeadGround(); Settle(setup.Gathered); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i);
         Show();
     }
 
@@ -112,6 +114,9 @@ public sealed partial class BattleSim : ISim, IDisposable
         var n = 0; foreach (var q in _squads) if (n < into.Length) into[n++] = new GroupView(Side.Humans, q.I, q.Order.ToString(), q.X, q.Z, q.Anchor >= 0 ? _g.Node[q.Anchor].X : q.X, q.Anchor >= 0 ? _g.Node[q.Anchor].Y : q.Z, q.Able, q.Ammo, q.Nerve);
         foreach (var h in _houses) if (n < into.Length) { var l = h.Target >= 0 ? _g.Lookout[h.Target] : new Vector3(h.X, 0, h.Z); into[n++] = new GroupView(Side.Bugs, h.I, h.Plan.ToString(), h.X, h.Z, l.X, l.Z, h.Able, h.Accord, h.Front); } return n;
     }
+
+    /// <summary>How many lookouts of the line see a place (0: dead ground).</summary>
+    public int SeenFrom(float x, float z) => System.Numerics.BitOperations.PopCount(_g.SeenBy[_g.CellAt(x, z)]);
 
     /// <summary>One number for everything that matters, to compare two runs.</summary>
     public ulong Hash()
