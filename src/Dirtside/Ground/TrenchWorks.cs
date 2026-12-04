@@ -70,7 +70,8 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         s.Count = _v.Count; s.Min = new Vector3(float.MaxValue); s.Max = new Vector3(float.MinValue); foreach (var v in _v) { s.Min = Vector3.Min(s.Min, v.Position); s.Max = Vector3.Max(s.Max, v.Position); }
     }
 
-    private const float Lip = Earth.TopHalf + 0.015f;
+    /// <summary>The mesh reaches this far, the last of it tucked under the ground, so no light shows between them on a torn lip.</summary>
+    private const float Lip = Earth.TopHalf + 0.22f;
 
     /// <summary>One triangle of the grid (x, z, distance to the trench line), cut at the lip and at the foot of the wall.</summary>
     private void Triangle((int X, int Z) k, Vector3 a, Vector3 b, Vector3 c)
@@ -78,7 +79,9 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         if (a.Z >= Lip && b.Z >= Lip && c.Z >= Lip) return;
         Span<Vector3> tri = [a, b, c]; Span<Vector3> inside = stackalloc Vector3[8], part = stackalloc Vector3[10]; var n = Clip(tri, Lip, true, inside);
         var m = Clip(inside[..n], Earth.FloorHalf, true, part); if (m >= 3) Put(k, part[..m], false);
-        m = Clip(inside[..n], Earth.FloorHalf, false, part); if (m >= 3) Put(k, part[..m], true);
+        m = Clip(inside[..n], Earth.FloorHalf, false, part); if (m < 3) return;
+        Span<Vector3> wall = stackalloc Vector3[12]; n = Clip(part[..m], Earth.TopHalf, true, wall); if (n >= 3) Put(k, wall[..n], true);
+        n = Clip(part[..m], Earth.TopHalf, false, wall); if (n >= 3) Put(k, wall[..n], true);
     }
 
     private static int Clip(ReadOnlySpan<Vector3> p, float at, bool below, Span<Vector3> o)
@@ -101,7 +104,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         var along = new Vector2(-down.Y, down.X); Span<Vertex> v = stackalloc Vertex[p.Length];
         for (var i = 0; i < p.Length; i++)
         {
-            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = Earth.TrenchHeight(low, top, p[i].Z) - (p[i].Z >= Earth.TopHalf ? 0.01f : 0); var depth = Math.Max(0, top - Math.Min(top, low - Earth.TrenchDepth));
+            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = Earth.TrenchHeight(low, top, p[i].Z) - Math.Clamp((p[i].Z - Earth.TopHalf) * 0.5f, 0, 0.1f); var depth = Math.Max(0, top - Math.Min(top, low - Earth.TrenchDepth));
             v[i] = new Vertex { Position = new Vector3((float)(x - _ox), y, (float)(z - _oz)), Normal = Vector3.UnitY, Along = new Vector4(wall ? (float)(x * along.X % 512 + z * along.Y % 512) : 0, top - y, depth, wall ? 1 : 0) };
         }
         if (wall) { var lean = Vector3.Normalize(new Vector3(down.X, (Earth.TopHalf - Earth.FloorHalf) / Earth.TrenchDepth, down.Y)); for (var i = 0; i < v.Length; i++) v[i].Normal = lean; }
