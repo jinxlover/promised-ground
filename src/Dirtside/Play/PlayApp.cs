@@ -38,7 +38,8 @@ public sealed class PlayApp
 
     // The battle now, and what shows it.
     private BattleSim? _sim; private Picture? _picture; private PlayContext? _c; private PlayCamera? _camera; private PlayView? _view; private List<IPlayPart> _parts = []; private PlaySound? _sound;
-    private Task? _ahead; private long _told; private double _time, _drawn; private float _effective, _was = 1; private int _index; private Vector3 _heat; private bool _endSeen, _keepMenu, _remake; private PlaySetup? _want; private Task<BattleSim>? _making;
+    private Task? _ahead; private long _told; private double _time, _drawn; private float _effective, _was = 1; private int _index; private readonly float[] _heat = new float[Side * Side]; private bool _endSeen, _keepMenu, _remake; private PlaySetup? _want; private Task<BattleSim>? _making;
+    private const int Side = 40; private const float Cell = 16; // where shots, blasts and deaths were lately
     private double _pace; private int _paceFrames; private readonly Action _whileWaiting; private float _dt = 1 / 60f;
 
     /// <summary>The window has another shape or size than the picture was made for (it is stretched and cut to fit meanwhile).</summary>
@@ -46,7 +47,7 @@ public sealed class PlayApp
 
     // ---- Starting and stopping
 
-    public static int Main(string[] args)
+    public static int Start(string[] args)
     {
         var smoke = args[0] == "--play-smoke"; string? folder = null, data = null, quality = null; ulong seed = 7; int? bugs = null, men = null;
         try
@@ -67,7 +68,7 @@ public sealed class PlayApp
         {
             if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); if (quality is not null) settings = settings with { Quality = quality };
-            if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
+            DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
             _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
             try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, data), smoke ? new PlaySmoke(folder!) : null).Run(); } finally { Glfw.Terminate(); }
         }
@@ -90,11 +91,13 @@ public sealed class PlayApp
     private static void Trouble(Exception? e, string log)
     {
         try { Console.Error.WriteLine(e); } catch (IOException) { }
-        var words = e?.Message ?? "Something went wrong."; if (words.Length > 900) words = words[..900] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(log == "" ? "" : $"\n\nThe whole story is in\n{log}")}", "Dirtside", 0x10);
+        var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 900) words = words[..900] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(log == "" ? "" : $"\n\nThe whole story is in\n{log}")}", "Dirtside", 0x10);
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int MessageBoxW(nint window, string text, string title, uint kind);
     [DllImport("kernel32.dll")] private static extern uint GetConsoleProcessList(uint[] list, uint many);
     [DllImport("kernel32.dll")] private static extern bool FreeConsole();
+    /// <summary>Windows otherwise paints "Not responding" over a window that loads for five seconds.</summary>
+    [DllImport("user32.dll")] private static extern void DisableProcessWindowsGhosting();
 
     private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script)
     {
@@ -162,9 +165,9 @@ public sealed class PlayApp
 
     private void Show(BattleSim sim)
     {
-        var watch = Stopwatch.StartNew(); _sim = sim; _told = 0; _time = _drawn = 0; _heat = default; _endSeen = false; _index = 0; var earth = sim.Earth;
+        var watch = Stopwatch.StartNew(); _sim = sim; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = false; _index = 0; var earth = sim.Earth;
         var camera = new OrbitCamera { Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x, z) }; var view = _view = new PlayView(camera, sim.Ground);
-        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = view.Under }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h);
+        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
         var c = new PlayContext
         {
             Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit,
@@ -179,7 +182,7 @@ public sealed class PlayApp
     /// <summary>The same battle, drawn another way.</summary>
     private void Remake(PlayContext c)
     {
-        var watch = Stopwatch.StartNew(); _picture!.Dispose(); _picture = null; var (w, h) = RenderSize(); _picture = new Picture(_gpu, _sim!, _sim!.Earth, c.Camera, Quality.Parse(Settings.Quality), w, h); c.Live = _picture.Live;
+        var watch = Stopwatch.StartNew(); _picture!.Dispose(); _picture = null; var (w, h) = RenderSize(); _picture = new Picture(_gpu, _sim!, _sim!.Earth, c.Camera, Quality.Parse(Settings.Quality), w, h, Step("Making the picture again")); c.Live = _picture.Live;
         _told = _sim.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick();
         Console.WriteLine(FormattableString.Invariant($"Picture made again: {w}x{h} {Settings.Quality} in {watch.Elapsed.TotalSeconds:F1} s"));
     }
@@ -196,13 +199,13 @@ public sealed class PlayApp
         Wait(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
         if (_want is { } want && _making is null) { TearDown(); Setup = want; _want = null; _making = Task.Run(() => Make(want)); }
         if (_c is not { } c) { Loading(input, window, typed); return; }
-        if (_remake) { _remake = false; Blank(input, window, typed, "Making the picture again..."); Remake(c); }
+        if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; _view!.Set(ui.Size, _picture!.Aspect);
         if (!_menu.Open) foreach (var p in _parts) p.Update(c, input); Keys(c, input);
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? 1 : 0; Advance(c); c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
         _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect); _picture.Ready(_time, _drawn, _index);
-        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) p.Draw(c, ui); TopLine(c, ui); Ending(ui); } ui.End();
+        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) p.Draw(c, ui); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } ui.End();
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; }
         _drawn = _time; if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height);
@@ -217,7 +220,7 @@ public sealed class PlayApp
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > 25) break; _sim.Step(); stepped = true; }
-            _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(); _sound!.Tick(c.Live); _heat *= 0.988f; foreach (ref readonly var h in _sim.Happenings) if (h.Kind is HappeningKind.Shot or HappeningKind.Blast or HappeningKind.Death) _heat += new Vector3((float)h.X, (float)h.Z, 1);
+            _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(); _sound!.Tick(c.Live); Warm();
             foreach (var p in _parts) p.OnTick(c);
         }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
@@ -231,7 +234,18 @@ public sealed class PlayApp
     }
     private void Pause(PlayContext c) { if (c.Speed > 0) { _was = c.Speed; c.Speed = 0; } else c.Speed = _was; }
     private void Faster(PlayContext c, int by) { var s = c.Speed > 0 ? c.Speed : _was; var k = 0; for (var i = 0; i < Speeds.Length; i++) if (MathF.Abs(Speeds[i] - s) < MathF.Abs(Speeds[k] - s)) k = i; c.Speed = Speeds[Math.Clamp(k + by, 0, Speeds.Length - 1)]; }
-    private void GoHome() => _camera?.GoTo(_heat.Z > 3 ? new Vector2(_heat.X, _heat.Y) / _heat.Z : new Vector2(-10, 0), 95, 90);
+    /// <summary>The line, or where most has happened in the last seconds.</summary>
+    private void GoHome()
+    {
+        var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(new Vector2(-10, 0), 95, 90); return; } var sum = Vector3.Zero;
+        for (var z = -1; z <= 1; z++) for (var x = -1; x <= 1; x++) if (k % Side + x is >= 0 and < Side and var i && k / Side + z is >= 0 and < Side and var j) { var w = _heat[j * Side + i]; sum += new Vector3((i + 0.5f - Side / 2) * Cell, (j + 0.5f - Side / 2) * Cell, 1) * w; }
+        _camera?.GoTo(new Vector2(sum.X, sum.Y) / sum.Z, 95, 90);
+    }
+    private void Warm()
+    {
+        if (_told % 10 == 0) for (var i = 0; i < _heat.Length; i++) _heat[i] *= 0.9f; // half gone in three seconds
+        foreach (ref readonly var h in _sim!.Happenings) if (h.Kind is HappeningKind.Death or HappeningKind.Hit || h.Kind == HappeningKind.Shot && h.Size < 60) { int x = (int)(h.X / Cell + Side / 2), z = (int)(h.Z / Cell + Side / 2); if (x is >= 0 and < Side && z is >= 0 and < Side) _heat[z * Side + x]++; }
+    }
 
     private int Pick(Vector2 at, float reach)
     {
@@ -247,11 +261,11 @@ public sealed class PlayApp
 
     private void TopLine(PlayContext c, Ui ui)
     {
-        const float wide = 850; if (ui.Panel("top", "", new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), 4), new Vector2(wide, 0), movable: false))
+        const float wide = 830; if (ui.Panel("top", "", new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), 4), new Vector2(wide, 0), movable: false))
         {
             ui.Cell(FormattableString.Invariant($"{(int)_time / 60:00}:{(int)_time % 60:00}"), 52); ui.SameLine(); if (ui.Button(c.Speed > 0 ? "Pause" : "Go on", 66)) Pause(c);
             for (var i = 0; i < Speeds.Length; i++) { ui.SameLine(); if (ui.Button(i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{Speeds[i]:0}x"), 42, c.Speed == Speeds[i])) c.Speed = Speeds[i]; }
-            var t = _sim!.Tally; ui.SameLine(); ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); ui.SameLine(); ui.Cell($"{Fps:0} frames a second", 130, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
+            var t = _sim!.Tally; ui.SameLine(); ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
         }
         ui.EndPanel(); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED", Ui.Bone, 20, middle: true);
     }
@@ -275,8 +289,15 @@ public sealed class PlayApp
         catch (Exception e) when (Setup.Data is not null)
         {
             // Changed numbers the battle can't use: say it, and play with the game's own.
-            Console.Error.WriteLine(e); TearDown(); _menu.Show(); _menu.Trouble = $"The changed numbers could not be used, so this battle has the game's own. ({e.Message})"; _keepMenu = true; _want = Setup with { Data = null };
+            Console.Error.WriteLine(e); TearDown(); _menu.Show(); _menu.Trouble = $"The changed numbers could not be used, so this battle has the game's own. ({e.GetBaseException().Message})"; _keepMenu = true; _want = Setup with { Data = null };
         }
+    }
+
+    /// <summary>Between the pieces of something long: the window listens to Windows and shows that it goes on.</summary>
+    private Action Step(string words)
+    {
+        var n = 0; var first = !ShaderLoader.AnyKept; void Now() { Glfw.PollEvents(); var size = _window.FramebufferSize; if (size.X <= 0 || size.Y <= 0 || !_swapchain.IsUsable) return; Blank(_hands.Take(0, 1, out _), new Vector2(_swapchain.Width, _swapchain.Height), "", words + new string('.', ++n) + (first ? "  (the first time takes about half a minute)" : "")); }
+        Now(); return Now;
     }
 
     /// <summary>A dark window with a line of words.</summary>
