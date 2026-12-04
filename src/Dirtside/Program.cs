@@ -6,6 +6,7 @@ using Dirtside.Render;
 using Dirtside.Scene;
 
 const string Usage =
+    "play:  Dirtside --play                                    (the battle in a window; Dirtside --play-smoke FOLDER tries it hidden and silent)\n" +
     "usage: Dirtside                                           (opens the window: see README.md for the controls)\n" +
     "       Dirtside [--quality normal|high|low]                (window at that quality)\n" +
     "       Dirtside --bench [--frames N] [--quality NAME] [--soldiers N]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
