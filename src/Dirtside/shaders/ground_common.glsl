@@ -51,6 +51,6 @@ vec3 grassTone(vec2 whole, vec2 wrapped, float wet)
     float wide = textureLod(NOISE, whole / 1370.0, 0.0).r, field = textureLod(NOISE, whole / 211.0 + 0.3, 0.0).g, near = textureLod(NOISE, wrapped / 32.0, 1.0).g;
     float dry = clamp(0.5 + (wide - 0.5) * 0.9 + (field - 0.5) * 0.8 + (near - 0.5) * 0.7 - wet * 0.6, 0.0, 1.0);
     // Ash olive, between a darker damp green and last year's straw.
-    return mix(mix(vec3(0.50, 0.62, 0.50), vec3(0.80, 0.80, 0.74), smoothstep(0.0, 0.55, dry)), vec3(1.16, 1.02, 0.92), smoothstep(0.5, 1.0, dry));
+    return mix(mix(vec3(0.36, 0.46, 0.36), vec3(0.58, 0.60, 0.56), smoothstep(0.05, 0.55, dry)), vec3(0.92, 0.80, 0.74), smoothstep(0.55, 1.05, dry));
 }
 #endif

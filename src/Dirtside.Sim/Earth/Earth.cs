@@ -203,7 +203,7 @@ public sealed class Earth
             var p = new Vector2(dx, dz); var d = Vector2.Distance(p, h * Math.Clamp(Vector2.Dot(p, h) / len2, -1, 1)); if (d > reach) return;
             var fresh = 1 - (soil >> 8 & 255) / 255f; var inside = 1 - Ramp(half * 0.8f, half + 0.12f, d); var edge = Ramp(half, half + 0.2f, d) * (1 - Ramp(half + 0.2f, reach, d));
             shape = Raise(shape, (-0.16f * inside + 0.05f * edge) * (0.15f + 0.85f * fresh) * (Rise(shape) < -0.5f ? 0.2f : 1));
-            soil = Most(soil, inside * (0.75f + 0.25f * Fine(ix, iz)), Math.Max(inside, 0.4f * (1 - Ramp(half, reach, d))), 0, 0);
+            soil = Most(soil, inside * (0.95f + 0.3f * Fine(ix, iz)), Math.Max(inside, 0.4f * (1 - Ramp(half, reach, d))), 0, 0);
         });
     }
 

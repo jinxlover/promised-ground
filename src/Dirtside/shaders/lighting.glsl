@@ -327,7 +327,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     float nh = max(dot(n, h), 0.0);
     vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
     vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
-    vec3 colour = (diffuseColour * (1.0 - f) * diffuse + specular * nl) * frame.sunColour.rgb * shadow;
+    // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
+    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.94 * smoothstep(0.40, 0.75, roughness) : 1.0;
+    vec3 colour = (diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen) * frame.sunColour.rgb * shadow;
 
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
     float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
@@ -338,7 +340,7 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
         environment = mix(environment, mix(frame.groundColour.rgb, skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z))), smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
     float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
-    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion;
+    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen;
 
     // Point lights (no shadows): inverse square with a smooth cut at the radius.
     int lights = int(frame.jitter.w);

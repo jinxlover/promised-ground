@@ -13,7 +13,7 @@ layout(location = 0) out vec4 outColour;
 void main()
 {
     vec2 wrapped = worldPosition.xz + pc.origin.xy, whole = worldPosition.xz + pc.origin.zw;
-    gradX = dFdx(worldPosition.xz); gradY = dFdy(worldPosition.xz);
+    vec3 dfdx = dFdx(worldPosition), dfdy = dFdy(worldPosition); gradX = dfdx.xz; gradY = dfdy.xz;
     float footprint = max(length(gradX), length(gradY));
     vec4 kind = texture(baseKinds, kindAt);
     vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0; vec2 bend = vec2(0.0);
@@ -31,16 +31,14 @@ void main()
     float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.6 + texture(NOISE, whole / 37.0).g * 0.4; // wets and drys, without a pattern that repeats in the wide view
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
-    // On steep faces (crater walls, river banks) textures are laid along the slope instead of being stretched down it.
-    vec2 laidOut = wrapped; wrapped += steep > 0.45 ? lie / max(steep, 1e-3) * worldPosition.y * smoothstep(0.45, 0.8, steep) : vec2(0.0);
     // ---- how bare
     float ragged = (mid.b - 0.5) * 0.9 + (fine.g - 0.5) * 0.5;
     float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
     float track = 1.0 - smoothstep(1.5, 2.7, road + ragged * 1.2); float wheel = smoothstep(0.55, 0.15, abs(road - 0.95 + ragged * 0.2));
     bare = max(bare, track * mix(0.62, 1.0, wheel));
-    bare = max(bare, smoothstep(0.35, 0.95, kind.a + (mid.g - 0.5) * 0.9) * 0.72);
+    bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.1) * 0.75);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
-    bare = max(bare, smoothstep(0.62, 1.05, wet + (mid.r - 0.5) * 0.5 + (wide.b - 0.5) * 0.35 + (patches_ - 0.5) * 0.9) * 0.8);
+    bare = max(bare, smoothstep(0.72, 1.15, wet + (mid.r - 0.5) * 0.4 + (patches_ - 0.5) * 1.5) * 0.85);
     bare = max(bare, smoothstep(-2.6, -0.6, shore));
     bare = clamp(bare, 0.0, 1.0);
 
@@ -51,7 +49,9 @@ void main()
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
         float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.80) * tone;
         // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
-        s.albedo *= 0.80 + 0.42 * mid.b; s.bend += (vec2(mid.b, fine.g) - 0.5) * 0.35;
+        vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
+        s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 2.2;
+        s.albedo *= 0.62 + 0.72 * lump;
         s.albedo = mix(s.albedo, s.albedo * vec3(1.15, 1.03, 0.86), soil.g * 0.6); // pressed grass shows its pale stems
         s.height = s.height * 0.8 + 0.2 * mid.b;
     }
@@ -61,7 +61,14 @@ void main()
         float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
         float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
         Stuff e = fetch(CLODS, wrapped, TURN_B, TILE), m = fetch(MUD, wrapped, STRAIGHT, TILE);
-        e.albedo *= vec3(1.12, 1.0, 0.92); m.albedo *= vec3(0.98, 0.90, 0.80); m.bend *= 0.8;
+        if (steep > 0.6)
+        {
+            // Steep faces (crater walls, river banks) take the texture from the side, or it would be drawn down them in streaks.
+            bool facesX = abs(lie.x) > abs(lie.y); vec2 side = facesX ? worldPosition.zy : worldPosition.xy, kx = gradX, ky = gradY;
+            gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
+            w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
+        }
+        e.albedo *= vec3(1.18, 0.98, 0.80); m.albedo *= vec3(1.05, 0.90, 0.74); m.bend *= 0.8;
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
         if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(1.0, 0.98, 0.93); e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
@@ -71,7 +78,7 @@ void main()
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.30, 1.15, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
-        float hole = (-rise - level) * 4.0 * flatGround; float rut = (wheel * track * (wet * 1.3 + wide.g - 0.95)) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 1.95) * 2.2 * (1.0 - smoothstep(0.1, 0.2, steep)) * step(rise, 0.1);
+        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 1.0 + patches_ * 1.6 - 1.25) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.5 - 1.95) * 2.2 * (1.0 - smoothstep(0.1, 0.2, steep)) * step(rise, 0.1);
         float stand = max(max(hole, rut), bog) - e.height * 0.35; puddle = smoothstep(0.0, 0.10, max(stand, shore * 1.2));
         e.albedo *= 1.0 - 0.45 * smoothstep(-0.5, 0.0, stand); e.rough = mix(e.rough, 0.30, smoothstep(-0.25, 0.0, stand) * 0.8);
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
@@ -80,8 +87,9 @@ void main()
     // ---- soot
     if (soil.b > 0.01)
     {
-        float b = clamp(soil.b + ragged * 0.6 * step(0.02, soil.b), 0.0, 1.0), char_ = smoothstep(0.15, 0.75, b);
-        vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.62, 0.85, fine.b) * 0.6);
+        float b = clamp(soil.b + (ragged * 0.9 + (mid.g - 0.5) * 0.6) * smoothstep(0.0, 0.25, soil.b), 0.0, 1.0), char_ = smoothstep(0.12, 0.6, b);
+        s.albedo = mix(s.albedo, s.albedo * vec3(0.75, 0.50, 0.32), smoothstep(0.02, 0.2, b));
+        vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.66, 0.9, fine.b) * 0.35);
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
     }
 
