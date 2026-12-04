@@ -64,5 +64,8 @@ void main()
     if (any(isnan(v)) || any(isinf(v)))
         return;
     vec4 c = imageLoad(sceneColour, px);
+    // A pixel some other shader left broken (not a number) would stay a black hole in the smoke however dense it is.
+    if (any(isnan(c.rgb)) || any(isinf(c.rgb)))
+        c.rgb = vec3(0.0);
     imageStore(sceneColour, px, vec4(c.rgb * clamp(v.a, 0.0, 1.0) + max(v.rgb, vec3(0.0)), c.a));
 }

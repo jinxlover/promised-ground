@@ -175,7 +175,8 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             var p = new Vector3(e.At.X, e.At.Y, e.At.Z); if (!Seen(p + new Vector3(0, 5f * e.Dir.W, 0), (i < MaxBlasts ? 17f : 12f) * e.Dir.W + 4f)) continue;
             _order[n++] = (-Vector3.DistanceSquared(p, eye), i);
         }
-        Array.Sort(_order, 0, n, Far);
+        // Far first. (By hand: the library sort makes garbage, and the order hardly changes from frame to frame.)
+        for (var i = 1; i < n; i++) { var x = _order[i]; var j = i - 1; while (j >= 0 && (_order[j].Key > x.Key || _order[j].Key == x.Key && _order[j].Event > x.Event)) { _order[j + 1] = _order[j]; j--; } _order[j + 1] = x; }
         // Near ones matter most: if they can't all be drawn, the far ones at the front of the list lose their place.
         for (var o = 0; o < n; o++)
         {
@@ -210,8 +211,6 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, 0) };
     }
 
-    private static readonly Comparison<(float Key, int Event)> ByKey = static (a, b) => a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Event.CompareTo(b.Event);
-    private static readonly IComparer<(float Key, int Event)> Far = Comparer<(float Key, int Event)>.Create(ByKey);
     private static readonly ByteSize VkWhole = new(unchecked((nuint)ulong.MaxValue)); // VK_WHOLE_SIZE
 
     public void RecordCompute(CommandBuffer commands, in FrameInfo frame)

@@ -236,7 +236,7 @@ void main()
         float baseStep = 0.11 * pc.params.z;
         float jitter = ign(vec2(px));
         float t = tStart + max(baseStep, tStart * 0.0011 * pc.params.z) * jitter;
-        for (int step = 0; step < MAX_STEPS && t < tEnd && trans > 0.004; step++)
+        for (int step = 0; step < MAX_STEPS && t < tEnd && trans > 0.012; step++)
         {
             vec3 p = eye + dir * t;
 

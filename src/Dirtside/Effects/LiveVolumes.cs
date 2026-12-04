@@ -13,13 +13,13 @@ namespace Dirtside.Effects;
 /// </summary>
 public sealed class LiveVolumes : VolumePass.IFeed
 {
-    /// <summary>The big bursts made for the live battle (tools/blender/live_volumes.py): fourteen seconds, unevenly spaced frames.</summary>
+    /// <summary>The big bursts made for the live battle (tools/blender/live_volumes.py): up to fourteen seconds, unevenly spaced frames.</summary>
     private static readonly string[] Bursts = ["burst_1", "burst_2", "burst_3"];
     private const string Ground = "blast_ground", Flat = "blast_directional", Column = "blast_column", Air = "airburst", White = "smoke_grenade", Blaze = "blaze";
     private static readonly string[] Small = ["dyn_autocannon#10", "dyn_grenade#10", "dyn_mortar#10", "dyn_mortar#4"];
     private static readonly float[] SmallKg = [0.05f, 0.24f, 1f, 1f];
 
-    public const float BurstSeconds = 14.1f;
+    public const float BurstSeconds = 11.8f;
 
     private enum Play : byte { Burst, Once, Loop }
 
@@ -174,7 +174,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         }
         // Too small on the screen to tell a marched cloud from puffs: leave the slot.
         if (blast && Apparent(s) < 7f) return false;
-        _slots[free] = s; Used = _slots.Count(static x => x.Used); Most = Math.Max(Most, Used);
+        _slots[free] = s; Used = 0; foreach (ref readonly var x in _slots.AsSpan()) if (x.Used) Used++; Most = Math.Max(Most, Used);
         return true;
     }
 
@@ -207,7 +207,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var asset = pass.Assets[s.Asset]; float at, fade, look; int a, b; float blend; var share = t / s.Life;
             if (s.Play == Play.Burst)
             {
-                var own = t * s.Rate; at = FrameAt(own); look = own < 1.2f ? own * 0.65f : 0.78f + (own - 1.2f) * 0.22f; fade = 1 - Smooth(0.4f, 1f, share);
+                var own = t * s.Rate; at = FrameAt(own); look = own < 1.2f ? own * 0.65f : 0.78f + (own - 1.2f) * 0.22f; fade = 1 - Smooth(0.3f, 1f, share);
                 a = Math.Min((int)at, asset.FrameCount - 1); b = Math.Min(a + 1, asset.FrameCount - 1);
             }
             else if (s.Play == Play.Once)
