@@ -31,13 +31,14 @@ void main()
     vec3 albedo = c.rgb; float rough = c.a, metal = d.a, occlusion = d.b * mix(0.40, 1.0, colour.b), up = local.y, wear = 1.0 - colour.a;
     bool stone = layer == 0 || layer == 6, iron = layer == 1 || layer == 2 || layer == 4 || layer == 7, wood = layer == 8 || layer == 9, loose = layer == 10 || layer == 17, glass = layer == 15, fire = layer == 16;
     float big = placeNoise(worldPosition * 0.21 + 7.0), mid = placeNoise(worldPosition * 1.7), steep = 1.0 - abs(n0.y);
-    if (layer == 10) albedo *= tint.rgb * 2.0;
+    if (layer == 10) albedo *= tint.rgb * 1.7;
+    if (layer == 11) albedo *= vec3(0.80, 0.74, 0.72);
 
     if (!glass && !fire)
     {
         albedo *= 1.02 + 0.42 * big;
         // Worn edges: bright iron, pale broken concrete.
-        if (wear > 0.02)
+        if (wear > 0.02 && !loose)
         {
             float w = wear * smoothstep(0.30, 0.62, placeNoise(worldPosition * 9.0) * 0.6 + mid * 0.25 + wear * 0.15);
             albedo = mix(albedo, stone ? vec3(0.34, 0.32, 0.28) : wood ? vec3(0.30, 0.22, 0.14) : vec3(0.36, 0.34, 0.31), w * (stone ? 0.55 : 0.8));
@@ -68,7 +69,7 @@ void main()
     if (fire)
     {
         float burn = placeNoise(vec3(local.xz * 2.2 + local.y * vec2(1.3, -1.7), pc.misc.x * 1.7)) * 0.6 + placeNoise(vec3(local.xz * 6.0 - local.y, pc.misc.x * 3.1)) * 0.4;
-        result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.2, 0.9, c.a)) * c.a * (0.5 + burn) * (0.08 + 5.5 * fireOn);
+        result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.35, 1.0, c.a)) * c.a * (0.5 + burn) * (0.08 + 3.6 * fireOn);
     }
     result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
     outColour = vec4(result, 1.0);

@@ -36,6 +36,8 @@ internal static class TestBastion
         Put("machine_smelter", 27, -18.5, S, 0.95f, 1, 1); Put("store_heap", 33.2, -19, W, 0, 0.7f, 1); Put("machine_works", 27.5, -10, W, 0.8f, 0.7f, 3); Put("store_shells", 26.6, -5.2, W, 0, 0.9f, 3); Put("store_shells", 23.4, -5.2, W, 0, 0.6f, 3);
         Put("store_crates", 23.4, -8.6, S, 0, 1f, 5); Put("store_crates", 15.2, 8.2, 0.2f, 0, 0.75f, 5); Put("store_crates", 15.0, -8.6, -0.1f, 0, 0.5f, 5); Put("store_drums", 15.2, -12.8, 0.1f, 0, 0.9f, 4); Put("store_shells", 14.8, 15.4, W + 0.1f, 0, 1f, 3); Put("store_drums", 14.6, 34, 1.4f, 0, 0.6f, 4);
         foreach (var z in new[] { -38, -13, 12 }) { Put("machine_mast", 37, z, S); if (z < 12) Put("machine_wires", 37, z, S); }
+        // For timing: the whole thing again and again behind itself.
+        if (int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_BASTIONS"), out var more)) { var one = places.Count; for (var n = 1; n < more; n++) for (var i = 0; i < one; i++) places.Add(places[i] with { Id = places.Count, X = places[i].X + 34 * (n % 8), Z = places[i].Z + 92 * (n / 8) - 92 * (more / 16) }); }
         return (kinds.ToArray(), items, places.ToArray());
     }
 }

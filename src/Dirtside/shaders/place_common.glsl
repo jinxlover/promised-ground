@@ -96,10 +96,10 @@ float placeThere(vec3 local, vec4 state, float height, float seed)
     }
     if (state.y < 0.5)
     {
-        float edge = height * mix(0.16, 1.25, state.y * 2.0), rough = (placeNoise(vec3(local.xz * 0.55, seed * 9.0)) - 0.5) * height * 0.45 + (placeNoise(local * 2.1 + seed) - 0.5) * 1.3;
-        under = min(under, edge + rough - local.y);
-        // shell holes
-        float hole = placeNoise(local * 0.75 + seed * 31.0); under = min(under, (0.80 - (0.5 - state.y) * 0.34 - hole) * 4.0);
+        // Broken in lumps, not cut out of paper: the edge and the shell holes follow crooked blocks, with crumbs on top.
+        vec3 bent = local + (vec3(placeNoise(local * 1.9 + seed), placeNoise(local * 1.9 + 11.0), placeNoise(local * 1.9 + 23.0)) - 0.5) * 0.5; vec3 block = floor(bent / vec3(0.55, 0.42, 0.55)); float crumb = (placeNoise(local * 5.5) - 0.5) * 0.35;
+        float edge = height * mix(0.14, 1.22, state.y * 2.0) + (placeNoise(vec3(block.xz * 0.42, seed * 9.0)) - 0.5) * height * 0.42 + (placeHash(block + seed) - 0.5) * 0.9; under = min(under, edge + crumb - local.y);
+        float hole = placeNoise(block * vec3(0.46, 0.36, 0.46) + seed * 31.0) * 0.85 + placeHash(block.yzx + seed) * 0.15; under = min(under, (0.84 - (0.5 - state.y) * 0.40 - hole) * 3.0 + crumb);
     }
     return under;
 }

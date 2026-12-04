@@ -454,11 +454,15 @@ def trench_timber(k):
     if k.d < 2:
         for i in range(2): reuse(k, "revet_a", at(-1.25 + i * 1.25, -.75, -.02) @ rot("X", -9) @ Matrix.Diagonal((1.24, 1, 1, 1)), 260 if k.d == 0 else 60)
     for x in (-1.05, 0, 1.05): k.bar((x, -.4, -.06), (x, 1.32, -.30), .13, .13, "timber", .02, turn=True); k.bar((x, 0, -1.0), (x, .95, -.25), .10, .10, "timber", .01, turn=True)
-    pts = [(1.95, -.10), (1.30, .20), (.72, .66), (.30, .98), (.02, 1.10), (-.16, 1.06)]; n = (6, 3, 1)[k.d]; import random; r = random.Random(3)
-    J = [[(0 if i in (0, n) else r.uniform(-.09, .09)) * (0 < j < 5) + (.28 * math.sin(i * 2 * math.pi / n) + .16 * math.sin(i * 4 * math.pi / n + 1) - .13 if j == 0 else 0) for j in range(6)] for i in range(n + 1)]; P = lambda i, j: V((-1.25 + 2.5 * i / n, pts[j][1] + J[i][j], pts[j][0] + J[i][j]))
+    import random
+    r = random.Random(3); pts = [(2.15, -.22), (1.55, .12), (1.05, .42), (.62, .74), (.28, 1.0), (.0, 1.10), (-.16, 1.06)]; n = (10, 4, 1)[k.d]; rows = len(pts); wave = lambda i, j: (.13 * math.sin(i / n * 6.283 + j * 2.1) + .10 * math.sin(i / n * 12.566 + j * 4.3) + .07 * math.sin(i / n * 18.85 + j * 1.7)) * (1 if j < 5 else .2)  # the same at both ends, so pieces join
+    P = [[V((-1.29 + 2.58 * i / n, pts[j][1] + wave(i, j) * (.8 if j else .3), pts[j][0] + wave(i, j + 3) * (1.5 if j < 2 else .5))) for j in range(rows)] for i in range(n + 1)]
+    def nn(i, j): a, b = P[(i - 1) % n if i in (0, n) else i - 1][j], P[(i + 1) % n if i in (0, n) else i + 1][j]; dx = V((2.58 * 2 / n, b.y - a.y, b.z - a.z)); dz = P[i][min(j + 1, rows - 1)] - P[i][max(j - 1, 0)]; v = dz.cross(dx); return (v if v.y > 0 else -v).normalized()
     for i in range(n):
-        for j in range(5): q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q, "earth", uv=[(v.x, v.z - v.y * .9) for v in q], split=False)
-    for x in (-1.25, 1.25): e = [V((x, y, z)) for z, y in pts] + [V((x, -.3, -.16))]; k.face(e if x < 0 else e[::-1], "earth")
+        for j in range(rows - 1): q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; v = [P[a][b] for a, b in q]; k.face(v, "earth", uv=[(p.x, p.z - p.y * .9) for p in v], normals=[nn(a, b) for a, b in q] if n > 2 else None, split=False)
+    if k.d == 0:
+        for i in range(22): z = r.uniform(.3, 2.1); y = max(0, 1.0 - (z - .28) * .62); w = r.uniform(.10, .28); k.box((0, 0, 0), (w, w * .7, w * 1.1), "earth", .03, at(r.uniform(-1.2, 1.2), y, z) @ rot("Y", r.uniform(0, 360)) @ rot("X", r.uniform(-40, 40)), wear=0)
+        k.bar((-.9, .30, 1.35), (.5, .55, 1.05), .22, .05, "timber", .01)
     bags(k, -1.25, 1.25, 1.08, -.02, 2, 7)
 
 
