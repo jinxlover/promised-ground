@@ -41,6 +41,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         c.Renderer.Opaque.Add(this); c.Renderer.Before.Add(_stains.Record);
         Array.Fill(_bucket, -1); for (var i = 0; i < Laters; i++) _later[i].Next = i + 1 < Laters ? i + 1 : -1;
         _pieces.Drip = Dripped; _pieces.Struck = Struck; _shells = c.Sim.Kinds.Select(k => k.Looks.Select(Shell).ToArray()).ToArray();
+        foreach (var k in c.Sim.Kinds) if (!k.IsPlace && k.Side == Side.Bugs) _pieces.For(k.Name, k.Parts); // files are read now, not at the first blood
         if (Environment.GetEnvironmentVariable("DIRTSIDE_GORE_DEMO") is { Length: > 0 } demo) _demo = new GoreDemo(demo);
     }
 
@@ -76,7 +77,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
         foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
-        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; if (_ticks > 20) _worstTick = Math.Max(_worstTick, ms);
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
     }
 
     private void Look(LiveContext c)
@@ -398,6 +399,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         // Stains and mist lie over every solid thing, so this pass comes last whoever was made after it.
         if (c.Renderer.Opaque[^1] != this) { c.Renderer.Opaque.Remove(this); c.Renderer.Opaque.Add(this); }
         if (Level == 0) return;
+        if (first) { _tickMs = _worstTick = 0; _ticks = 0; } // time what is watched, not the run-up
         _ground.Fill(first ? 4000 : 0.15); _stains.Centre(_focus.X, _focus.Y);
         _g.Params.Span[0] = new GoreParams
         {

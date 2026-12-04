@@ -38,7 +38,7 @@ void main()
     if (low <= 0.0) discard;
     vec3 geo = g.xyz;
     bool object = lift > 0.10;
-    if (object) { vec3 q = normalize(cross(dFdx(p), dFdy(p))); geo = dot(q, frame.camera.xyz - p) < 0.0 ? -q : q; }
+    if (object) { vec3 q = normalize(cross(dFdx(p), dFdy(p))); geo = normalize(g.xyz * 1.1 + (dot(q, frame.camera.xyz - p) < 0.0 ? -q : q)); } // grass is too thin for its own slope alone
 
     // Finer than the layer: ragged edges and grain of the earth under thin films.
     float grain = gfbm(map * 13.0, 3u), coarse = gnoise(map * 2.3, 5u);
@@ -79,7 +79,7 @@ void main()
     vec3 albedo, through; fluidColour(thick, dry, human, albedo, through); albedo *= mix(0.62, 0.8, thick);
     float rough = mix(mix(0.15, 0.22, skin), 0.55, dry); rough = mix(max(rough, 0.42), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
     float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r * (1.0 - 0.6 * crack);
-    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.15, rough, mix(0.08, 1.0, smoothstep(0.35, 0.85, height)) * mix(1.0, 0.16, dry), ao, lightingNoise(gl_FragCoord.xy));
+    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.03, rough, mix(0.08, 1.0, smoothstep(0.35, 0.85, height)) * mix(1.0, 0.16, dry), ao, lightingNoise(gl_FragCoord.xy));
     float alpha = low * max(cover * mix(0.80, 0.985, thick), soak);
     o = vec4(goreAir(c, p) * alpha, alpha);
 }
