@@ -71,7 +71,7 @@ public sealed class PieceShapes
             var b = new Builder(); b.V.AddRange(v); b.I.AddRange(ix); b.Middle(out shape.Middle); Measure(shape, b.V, shape.Middle); shape.Triangles = ix.Count / 3;
             if (place.LengthSquared() > 1e-6f) shape.Home = place + shape.Middle;
             var set = meshes.Resolve(skin, biggest.Material).Set; var all = ix.ToArray();
-            shape.Levels = [Keep(v, all, set, shape.Middle), Keep2(v, all, set, shape, 9f), Keep2(v, all, set, shape, 4f)];
+            shape.Levels = [Keep(v, all, set, shape.Middle), Keep2(v, all, set, shape, 7f), Keep2(v, all, set, shape, 3.2f)];
             found[node.Name] = All.Count; if (shape.Meat) chunks.Add(All.Count); All.Add(shape);
         }
         changed = Real = true; return _kinds[kind] = (parts.Select(p => found.GetValueOrDefault(p, -1)).ToArray(), chunks.ToArray());

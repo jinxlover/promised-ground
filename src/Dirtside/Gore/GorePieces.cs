@@ -24,7 +24,7 @@ public struct Flying
 /// </summary>
 public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
 {
-    public const int Max = 32768, MaxFlying = 4096; private const int MaxIndex = Max * 6; private const float Dt = 1f / 20f; private const int Steps = 3;
+    public const int Max = 65536, MaxFlying = 4096; private const int MaxIndex = Max * 5; private const float Dt = 1f / 20f; private const int Steps = 3;
     private readonly GoreGpu _g; private readonly GoreHeights _ground; private readonly MeshPass _meshes; public readonly PieceShapes Shapes = new();
     private readonly LiveBuffer<PieceGpu> _gpu; private readonly LiveBuffer<uint> _visible; private GpuBuffer _vertices, _indices; private readonly VkPipeline _colour, _colourOwn, _velocity, _shadow;
     private readonly Flying[] _fly = new Flying[MaxFlying]; private int _flying;

@@ -180,9 +180,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
         Stain(StampKind.Burst, v.At + flat * 0.15f * strength / 20f, 1.45f * s * (0.6f + 0.5f * torn), flat * (1f + 0.03f * MathF.Min(strength, 20f)), 0.95f, v.Time + 0.06f, false);
         Stain(StampKind.Splat, v.At + Around(0.5f * s), 0.75f * s, flat * 1.2f, 0.9f, v.Time + 0.12f, false); Pool(v.At + Around(0.3f * s), 0.75f * s * torn, v.Time + 0.3f, 8f, false);
         if (Level < 2) return;
-        // The whole animal, part by part, until the count is spent.
-        var most = Count(Math.Clamp(5 + 10 * torn * MathF.Sqrt(s), 4, 16) * v.Worth, 1); var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
-        var chunks = Math.Max(1, (int)(most * 0.36f)); var limbs = most - chunks;
+        // Above 0.8 the crowd takes the body away, and the whole animal flies, part by part, until the count is spent. Below it the body
+        // lies there opened: lumps, guts and broken shell, and only a limb or two.
+        var gone = torn > 0.8f; var most = Count((gone ? Math.Clamp(5 + 10 * torn * MathF.Sqrt(s), 6, 16) : 5 + 4 * torn) * v.Worth, 1); var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
+        var chunks = Math.Max(1, (int)(most * (gone ? 0.36f : 0.75f))); var limbs = most - chunks;
         if (parts > 0)
             for (int n = 0, k = _roll.Below(parts); n < parts && limbs > 0; n++, k = (k + 5) % parts)
             {
@@ -191,7 +192,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             }
         for (var n = 0; n < chunks; n++)
         {
-            var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * 0.8f) * _roll.Range(2f, 6.5f) * power; var name = n == 0 && torn > 0.5f ? "carcass" : n % 4 == 2 ? "gut" : n % 2 == 1 ? "meat_0" : "meat_1";
+            var o = Vector3.Normalize(_roll.Ball() + Vector3.UnitY * 0.8f) * _roll.Range(2f, 6.5f) * power; var name = n == 0 && gone ? "carcass" : !gone && n % 3 == 0 ? "shard_0" : n % 4 == 2 ? "gut" : n % 2 == 1 ? "meat_0" : "meat_1";
             if (name == "carcass") o = new Vector3(o.X * 0.35f, 1.6f + 1.2f * _roll.Unit(), o.Z * 0.35f);
             Throw(v, name, middle + _roll.Ball() * 0.25f * s, o + push * 0.8f, s * _roll.Range(0.8f, 1.25f), 1f, 1f, n);
         }
@@ -317,7 +318,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private uint Code(StampKind kind, bool human) => (uint)kind | (human ? 8u : 0u) | _roll.Next() << 8;
 
     private void Stain(StampKind kind, Vector3 at, float radius, Vector3 along, float amount, float time, bool human) =>
-        Put(new Stamp { X = at.X, Z = at.Z, Radius = MathF.Min(radius, GoreStains.MaxRadius), Birth = time, Along = new Vector2(along.X, along.Z), Amount = amount, Code = Code(kind, human) }, true);
+        Put(new Stamp { X = at.X, Z = at.Z, Radius = MathF.Min(radius, StainList.MaxRadius), Birth = time, Along = new Vector2(along.X, along.Z), Amount = amount, Code = Code(kind, human) }, true);
 
     /// <summary>Wells up over some seconds in widening sheets, and what the place can't hold runs off.</summary>
     private void Pool(Vector3 at, float radius, float time, float seconds, bool human)
