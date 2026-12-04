@@ -45,6 +45,9 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - Gravity is 0.9 of Earth's: **8.83 m/s2**, for rules and picture alike. Weight falls by a tenth; mass does not.
 - No Gravediggers, drop coffins, shovel emblems, brimmed miner helmets or brown plate. The user rejected them.
 
+## Build on what exists (the user, 4 December 2026)
+- Look first for what is already designed, coded or being worked on, and **add to it.** Don't overwrite it wholesale unless absolutely necessary. If you must, say what was replaced and why.
+
 ## Originality
 Warhammer, Tyranids, Helldivers and Defilade are **inspiration for feeling, shape language and quality.** Every design, name, symbol,
 sound and model is ours. No eagles, skull-and-wing badges, huge round shoulder armour, or recognisable creatures from those games.
