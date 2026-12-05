@@ -1,61 +1,52 @@
-# THE LOOP (build 2)
+# THE LOOP: the war on the whole planet (the next demo)
 
-**What the user asked for** ✔: *"get a demo of the real game loop in to my hands next"*. HQ against HQ, resources, supply, Engineers, a hive that does the same. This page says how. ✔ is the user's; everything else is a first choice, and every number is on F1. Where it disagrees with longer designs, this page wins for build 2.
+**What the user asked for** ✔: *"get a demo of the real game loop in to my hands next"* · *"the next demo needs to feature the full map and map generation, resources and resource generation on top of the other requirements pre established"* · *"2 hours would be considered short, think about how long it takes to beat vanilla factorio"*. This page says how it plays. ✔ is the user's; everything else is a first choice, and every number is on F1. Where longer designs say otherwise, this page wins for this demo.
 
 ## The loop
-**Dig, make, carry, fight, run short, push, win or lose.**
-1. Your ship has landed. A few squads, Engineers, workers, trucks, four mortars and a pile of crates came with it.
-2. Engineers build a mine on ore and an ammunition works. Trucks carry by themselves.
-3. You push out to the richer ore between you and the Hive, with squads and a depot.
-4. Somebody of yours shoots at a line of bugs walking past. The nest that was hit answers at once; within a minute the whole hive is awake, for good ✔.
-5. Squads shoot ammunition away. The depot empties, trucks die on the road, rifles fall silent. You guard the road, build another depot, make more.
-6. You research artillery, build the gun works, and haul howitzers forward ✔.
-7. You bring down the Hive, or they bring down your ship ✔. Nothing else ends a war.
+**Dig, make, carry, reach out, fight, run short, build the road, push, win or lose.** You destroy their headquarters or they destroy yours ✔. Nothing else ends a war.
 
-## Map and time
-- One map from a number, 2.4 x 2.4 km, headquarters **1.6 km apart** (menu: 0.6 to 3 km). About 6 minutes on foot, 3 by truck. *DEMO.md's 15 to 22 km stays the later goal; this is what can be played and finished in one sitting now.*
-- Ore: a little iron and nitre near each side, copper further out, six rich fields in the middle. No river, no roads, no houses: nobody has been here before ✔.
-- One clock: battle seconds. No days. Guess: a war takes one to three hours. It can't be saved yet.
-- **Measured** (10,000 bugs and 570 soldiers, every one marching or fighting, 4 threads, while the PC was in use): **7.0 ms a tick, 99 in 100 under 26, worst 51; the budget is 50.** The same on a 3.6 km map: 7.2 ms. A sleeping hive of 4,000: 2.5 ms.
-
-## The two headquarters
-| | Our ship | The Hive |
+| | What you do | What pulls you on |
 |---|---|---|
-| Makes | Squads, refills, Engineers, workers, trucks, **research**, for food and iron, one thing at a time | Nests of 125 bugs, for iron, nitre and sap |
-| Health | 400,000, armour 7. Engineers mend it for iron | 400,000, armour 6. They mend it |
-| What hurts it | Bug blades, a hundred for several minutes | Howitzers best, then mortars and rockets. Rifles hardly |
-| Also | Serves squads near it like a depot | Link circle of 700 m. Outside it a nest needs a living Psybug or it loses heart |
+| **First hour** | You land with ten squads, two teams of Engineers, three trucks, four mortars and crates. Mines on the iron and nitre beside the ship, an ammunition works, a farm, a depot. Order people. Send squads to look round; the map is dark until somebody has been there | Iron trickles in and everything costs iron. Copper, for artillery, lies a walk away |
+| **First evening** (about 4 hours) | Research artillery, gun works, howitzers. A second camp on a field 3 to 6 km out, a depot on the way, a road that the trucks wear by themselves. Somebody of yours shoots at a line of bugs walking past ✔, and the Hive wakes for good | Fields near home let only a few mines stand on them. Far ones are larger, richer and dig faster. The Hive is taking them |
+| **Tenth hour** | Three to six camps, a front of some kilometres, guns carried forward pit by pit. Bugs have a dozen nests over the planet, each with tower, diggers and fighters. You cut one out of the link, take its field, hold it | Each nest you leave alone feeds the attack you get later. Each one you take shortens the way to the Hive |
+| **The end** (20 hours and more) | A chain of depots to within 2 km of the Hive, thousands of shells saved up, the largest battle of the war | 400,000 health and armour: rifles hardly scratch it |
 
-Both health bars are always on the screen. The ship calls from the first bite.
+**Quiet time runs fast.** 16 and 64 times, and it stops by itself the moment a fight begins or something of yours is hurt. A march over the planet is then a minute, not half an hour.
 
-## Making and carrying
-- **Dug or grown:** iron, copper, nitre, food. **Made:** rounds (one crate fills everything a squad carries, rockets and grenades too) and shells. Soldiers arrive armed; their guns are never made ✔.
-- **Buildings:** mine, farm, ammunition works, depot, gun works, howitzer pit, mortar pit, earth bank. A pit needs a finished gun, and the gun has to be there.
-- **Trucks need no orders:** emptiest first, or what you marked **First**. They are real: kill one and its load and driver are gone. Workers carry by hand between buildings close together.
-- **Squads and guns draw by themselves** from a depot within 250 m. Beyond that they have what they carry. One sign over whoever is short, and one plain sentence why.
-- A full battle of 600 men fires about 11 crates a minute; one works makes 6. Great battles must be saved up for.
+## The planet
+Made from a name or number: 32 km as standard, headquarters 15 to 22 km apart ✔, small and vast in the menu. Rivers nobody crosses except at fords, ranges with passes, woods, lakes. **So fords and passes are where wars happen,** and the map shows them once somebody has been there. Ore as in Factorio: a starting pool beside each side, the rest by chance, richer further out, hidden until found ✔. Iron, nitre and copper only; coal, stone, crude and heavy ore wait in the data for later works.
 
-## Building
-Engineers build everything; you draw outlines and choose what is first ✔. Every squad has one engineer of its own who heaps banks where the squad stands, and can't build anything else ✔. With all Engineers dead nothing is built until the ship makes new ones.
+**Why reach out, in rules:** a mine needs 25 m to the next one, so a field has room for as many as it is wide: three or four at home, ten on a great one. A mine digs faster where more lies in the ground. Howitzers, shells and research need more each minute than home can dig.
+
+## Making and carrying: no chore ✔
+- **Soldiers arrive armed** ✔. Made: rounds (one crate fills everything a squad carries), shells, howitzers, mortars. **Artillery needs research, then its building, then iron and copper** ✔.
+- **You decide three things:** where depots stand, what comes **first**, how many trucks there are. Everything else goes by itself: trucks, refilling, loading, mending.
+- **A chain makes itself.** Every depot is filled from the nearest store that lies nearer to home and has more than it keeps. Put one every 2 to 4 km and crates walk forward from one to the next; a truck drives its stretch, not the planet. Ore comes back down the same chain.
+- **Roads** are what wheels have worn. On them trucks are up to 80% faster. The shortest way over a ford becomes the road, and the place to guard.
+- **Trucks are real:** kill one, and its load and driver are gone, and the line shows red where it happened. No trucks go into a cut line for two minutes, then they try again. A squad beside the road keeps it open.
+- **Squads ride** in an empty truck when told to move far. Squads and guns draw from a depot within 250 m by themselves. Whoever is short has one sign and one plain sentence why.
+- One line of supply answers one question: **how many minutes of fighting lie at the front?** The panel says that number.
+
+## Building, people, research
+Engineers build everything; you draw outlines and choose what is first ✔. They ride, build and mend by themselves and can be sent by hand. Every squad has one engineer of its own who heaps banks where it stands and builds nothing else ✔. The ship makes squads, new men for thin ones, Engineers, workers, trucks, officers and research, one thing at a time, for a price ✔. A gun pit taken down gives its gun back whole: that is how artillery moves.
+
+## Soldiers
+Green ones open fire early, far and badly. Veterans, and squads with an officer in them or near, let them come closer and hit more ✔. Experience comes from living through fights. They take cover, help each other, fetch ammunition and shoot by themselves ✔. Classic orders, ghosts that tell the truth, formations ✔: `CONTROLS.md`.
 
 ## The Hive
-It digs the same ore, carries it home in baskets, grows sap, and makes its nests from that. Its carriers fetch the dead of both sides, and part of their price comes back: whoever holds the field matters. Awake, it keeps a share at home and sends the rest where it pays: roads, depots, mines, lone squads, the ship. It calls attacks back and tries elsewhere. It knows only what its bodies have seen. No free waves.
+- **Passive until your side attacks** ✔. It digs, carries, grows and walks past. Its carriers cross your ground; that is how wars begin.
+- **It spreads over the planet.** Each nest place is a whole: tower, pit on a field, gardens, burrows, its own fighters. When one is full and food is left, its workers walk out, mostly towards the richest field that the link can reach, and raise the next. First numbers: 4,000 bugs at landing, a new place about every 40 minutes, a place feeds 1,500 bugs, **so the 20,000 that fit are alive after some ten hours if you leave it alone.**
+- **The link** ✔: 2 km round the Hive, 500 m round a tower, a Psybug carries a little of it. Outside every circle bugs lose heart and run wild. So it reaches you by towers, and a fallen tower is a hole in its reach.
+- **Awake, it makes war like somebody,** not in waves: it keeps a share at home, knows only what its bodies have seen, and sends force where it pays: roads, lone depots, mines, then camps, the ship when it is strong. It gathers out of sight, comes by more than one way when there is one, calls attacks back, carries its dead home and lives from them. Between great attacks it needs time, and you get it. Every body was grown from what it dug: **no free waves.**
+- **It wants what you want.** A field you don't hold is one it will.
+- *Room left for later:* bodies that change because of what kills them.
 
 ## By hand, and by itself
-| You | By itself |
-|---|---|
-| Where to build, what is first, what the ship makes, what a works makes | Digging, making, hauling, refilling, mending, digging in |
-| Squads, with the classic orders, ghosts and formations ✔ (`docs/CONTROLS.md`). Artillery as before | Cover, rescue, running for ammunition, opening fire on any bug in range ✔ |
-| **Hold fire**, if you want to choose the moment | Green squads fire early and badly, veterans and squads with an officer wait ✔ |
+If you do nothing, the base runs, squads defend themselves and quiet stays quiet. The computer never builds for you and never starts the war for you.
 
-If you do nothing, the base keeps running and squads defend themselves. The computer never builds for you.
+## What already stands
+The planet, ways over it, saving at any moment, the window from a soldier to the whole planet, what our side knows: `reports/loop.md`. 10,000 bugs and 600 soldiers fight anywhere on it while two other fights go on: 4.4 ms a tick of the 50 there are.
 
-## How it is made, and why this way
-**The battle grew a war; the factory was not joined to it.** One list of bodies, one ground, one clock, the same soldiers, bugs, guns, orders, F1, F12 and recordings the user already plays. The other way (both worlds joined body by body) would have risked days before anything could be fought over, and its machines need hours to make the first crate. The factory rules stay whole for the deeper works. The old battle stays in the menu and gives exactly its old numbers.
-
-## Stages
-1. **The loop, thin but whole.** Everything above except the last line of this page. Plain labelled boxes. In the user's hands before stage 2 begins.
-2. **The long war.** What the user says first. Then: psy towers and a hive that spreads, trenches and wire dug in play, machine-gun nests, guns that move.
-3. **Deeper works by hand** (belts, on the factory rules), saving, tanks.
-
-**Left out of stage 1:** belts, power, smelters, long recipes, sleep and moods, tanks, saving, trenches dug in play (banks and shell holes give cover), water, playing the bugs, new models, effects, sounds, balance rounds.
+## Not in this demo
+Belts, power, long recipes, tanks, trains, trenches dug in play, bugs that change, playing the bugs, other players, new models, effects and sounds, balance rounds.

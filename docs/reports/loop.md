@@ -1,0 +1,35 @@
+# LOOP: the joined base (loop/base)
+
+**State: joined and running.** The four foundations are one: a war on a generated planet of 32 km begins from the menu, runs, is saved and loaded with the same number, and can be seen from a soldier out to the whole planet. Supply, building, the Hive as an enemy and officers are still the stand-ins of `loop-base.md`. Plan: `../LOOP.md`. Where parts meet: `../CONTRACTS.md`. Every wish and its state: `../DEMO_TABLE.md`.
+
+**Try it:** menu, *New war*, *Begin*. `Dirtside --play --war`. Without a window: `Dirtside.Tool planet --fight --also | --march --where | --hour | --hash`, `Dirtside.Tool save --bench --fights --half 16000 --apart 18000 --squads 0 --bugs 5000`. The hidden check: `tools/planet.smoke.txt`.
+
+## What I changed while joining
+- **Long ways use the planet's own overview:** no way crosses a river but at a ford. Deep water is shut close by too, a goal in a river's square goes to the right bank, and whoever is pushed into the edge finds out again (827 bugs stuck on one march, then 51).
+- **One way of saving, not two.** What squads see is kept apart from the ground's pages (`Footing._seen`), ways are `SlowPage`s, SCALE's own `WriteFar` and `ReadFar` are gone.
+- **What our side knows belongs to the rules** (`BattleSim.War.Sight.cs`): land seen, nests as last seen, buildings found. Saved with the war. **Bugs and their buildings are drawn only where somebody of ours watches;** F12 has *Show all of the planet*. Distances on F1, *What we see*.
+- **128 squads** instead of 64, so a fight of 600 leaves 70 squads for everywhere else.
+- **One place for labels** (`Labels.cs`): none overlap, also with everything on F12 ticked, 50 squads and 10,000 bugs. F12 opens quiet.
+- A war begins with only the ship; the small base is a tick box. The Hive's link is 2 km. VIEW's planet of fake camps is deleted.
+- Contracts for the next tracks: see `CONTRACTS.md`.
+
+## Measured (i5-10600K, 4 threads, other programs running; budget 50 ms a tick)
+| | |
+|---|---|
+| 9,950 bugs and 594 soldiers, two more fights of 1,000 ten km away, 5,000 asleep, 300 s | **4.4 to 4.6 ms** on average, 99 in 100 under 11, worst 307 in the cold first tick of the first run, 57 to 60 in the next two. Quickest of three for each tick: 4.0, 5.6, worst 37 |
+| Memory | 258 MB kept, 300 to 550 in all |
+| Same number on 1, 4 and 10 threads after 150 s of that | 92C6FFC2975F6C93 |
+| Saving in the middle of it | stands still 8 to 13 ms, written in 0.6 s beside the game, 20 MB, loaded in 0.8 s, same war 400 ticks later |
+| Window, whole planet in view (153 people) | card 5.5 ms, worst 1% of frames 17 ms; zooming out 18 ms, worst 1% 62 |
+| 18 km by truck 33 min, quiet time 41 to 75 times as fast | on planets 7 and 3; nests need 90 to 120 min and more |
+- The first tick after cheats put 10,000 bodies down is dear because their ground is made at once. A war that begins or is loaded makes it before.
+- The old battle is the same: 152ACD31E475A493 (country), checked after every join.
+- Tests: 44 of the rules (all but Factory), 148 of the window's touched parts. Broken on purpose: what squads see not saved, and the save test failed.
+
+## Known and open
+- Nests that march two hours arrive strung out and one or two bugs may be left at a ford.
+- The first wall of an attack by foot over 16 km is an encounter at the ford: both sides take the same one.
+- Earth heaped at burrows is seen where nobody has been.
+- Ore has other colours on the war's map than on the preview.
+- The strip of squads is unreadable at 50. `PlayApp` doesn't use `Run` yet: 4x is the fastest.
+- Never run with the Vulkan checks on, which aren't installed here. A great fight was not measured in the window on the planet.
