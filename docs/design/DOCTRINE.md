@@ -88,19 +88,21 @@ A human *player* may fight more carefully than this. The computer commander lean
 - Households are partners too. They lend each other fighters, and expect it remembered.
 - **It can reach us.** Let their Carriers work, and attacks slacken (the Quiet). Return the dead, and the country heals. It is the one move humans find hardest to make.
 
+**In the first days** all of this is already theirs, and nothing of ours is. They meet us curious, orderly and unafraid, and learn war from our dead as they carry them home ([BUG_WORLD.md](BUG_WORLD.md) 3).
+
 ## 3b. The hive, and going wild
 **The user's direction (4 December 2026)** ✔: *"Symbiosis should work like tryanids do, so they have a connection to the hive and go wild without it."* *"The link works through a psionic connection."* *"They also get a building that produces a circle that provides connection so they have stable structures as well as the mobile ones. Being cut off from the hive should be rare and difficult and a result of poor planning."* ✔ The rest of the workings are a proposal.
 
 **The hive is the partnership of all of them.** Each bug is somebody, with a trade and a memory. Near a **link**, they also share the hive: what others see, what is needed, who is hurt, where home is. Everything in this file that is wise about bugs (the sums, carrying home, sparing the land, partnerships) **is the hive thinking through them. A lone bug can't do it.** There is still no queen and no brain to kill: it is held by all of them, and by the dead they have taken in.
 
 **How it reaches them: psionically.** Mind to mind, at once, through earth, smoke and walls. No sound or smell carries it. One bug alone is too faint to be heard by the next, so some have grown to pass it on. **Copper-fed feelers and combs are what carry it,** which is why copper households think faster together and why they fight for copper. **Not by scent, touch or drumming** ✔ (the user), in war or at home: trails, alarms, meetings and work orders all run through the hive. A road is strong because the hive remembers it being used.
-**The dead are in it too.** What a body knew is taken into the hive at the turning place, **and some of those bodies were ours.**
+**The dead are in it too.** What a body knew is taken into the hive at the turning place, **and some of those bodies will be ours.**
 
 **One rule: inside any circle, a bug is linked to the whole hive.** No chains, no wires between circles.
 
 | Circle | What it is | Radius, first guess |
 |---|---|---|
-| **The Comb** (psy tower) ✔ a building | **The stable link.** A tall grown tower ribbed with copper. Built by Masons, fed by Porters, hard to break. The player places it, and its circle shows on the ground. Every home starts with a great one | 250 m. The great one at home 600 m |
+| **The Comb** (psy tower) ✔ a building | **The stable link.** A tall grown tower ribbed with copper. Built by Masons, fed by Porters, hard to break. The player places it, and its circle shows on the ground. Every nest has one | 250 m. **The Great Comb is their headquarters** ✔ (our people say *the Hive*): 2 km, very high health, and losing it is defeat ([DEMO.md](../DEMO.md)) |
 | **The Beadle** (Psybug) ✔ walks | **The moving link,** for going beyond the towers | 80 m |
 | **Great kinds** (Bier, Verger) | A small circle for those on and round them | 20 m |
 

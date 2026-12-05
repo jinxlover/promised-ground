@@ -12,11 +12,11 @@ Everything else here is a proposal. This file **replaces** the Heave, the Lien a
 
 - Humans believe that **every dead person deserves a grave.** It is the kindest thing they believe, and it stops at the edge of their own kind.
 - On Tilth, **nothing is ever buried for good.** The dead are carried, shared out and returned. That is how the planet eats, and how it remembers.
-- Humans see bugs digging up graves and carrying off bodies, and call it an atrocity. They came to stop it.
-- Bugs see bodies sealed in boxes and kept from the world for ever, and can imagine nothing crueller. They came to let them out.
+- Humans will see bugs digging up graves and carrying off bodies, and call it an atrocity. They will fight to stop it.
+- Bugs will see bodies sealed in boxes and kept from the world for ever, and can imagine nothing crueller. They will come to let them out.
 - **Both sides carry their dead home.** One shares them out so that everything lives. The other locks them away, and burns everybody else's in a heap.
 - **Under the cause is the nature.** Humans break, burn and use up whatever they touch, their own people too, and feel righteous while they do it. Bugs recycle, re-use and depend on each other.
-- The player starts certain, and is never told to stop. The evidence is simply there.
+- **Nobody has been here before us** ✔. It all happens to the player, from the first landing. They start certain, and are never told to stop. The evidence is simply there.
 
 ---
 
@@ -27,7 +27,8 @@ This has to work on the player first. If the cause feels silly, the story has no
 ### The Burial Law
 A world belongs to whoever has their dead in its ground. It began as a promise after a terrible age of ships, when the dead were put out of airlocks and forgotten. **No one left out. No one left behind. Everyone gets a place and a name.** Claiming land came later. The promise came first, and ordinary people still mean it.
 
-### What our soldiers believe
+### What our soldiers will believe
+They land with a law and nobody to hate. By the end of the second week they believe four things, because they were there:
 1. We came to a good, empty world and buried our first dead with care.
 2. Something dug them up.
 3. It took our bakers' bodies as well as our soldiers'.
@@ -46,6 +47,7 @@ Then they rake the other side's dead into a heap and light it. On the way back t
 | Burn a nest | Clearing | Burning a library, and the people in it |
 | Take a valley | Restoring | A hungry year for everyone downstream |
 | Kill carriers with bodies in their arms | Recovery | Shooting the bearers at a funeral |
+| Dig up barrow earth | Reclaim | Digging up the place where their dead lie |
 | Fence a cemetery | Sacred ground | A wound that won't close |
 
 The interface, the medals and the mission names all use the middle column. The game never corrects them.
@@ -69,34 +71,50 @@ Take enough bodies out of that circle and the country around it starves.
 ### The dead remember
 Bugs have no queen. They are peoples, made of individuals, **joined by the hive** while they are linked to it, and wild when they aren't ([DOCTRINE.md](DOCTRINE.md) 3b). **The link is psionic,** mind to mind, and it runs on copper: grown towers (Combs, our *psy towers*) and walking links (our *Psybugs*) carry it. The dead are in it too. And a bug's memory is also laid down in its body as it lives. When the dead are shared, **a little of what they knew passes on**: a path, a face, a song, a fear. A bug that is never returned is not only dead. It is forgotten, by everyone, for ever.
 
-So when they found human dead sealed in steel, they did not see respect. They saw people being **erased**, by the thousand, by their own kin. They opened the boxes.
+So when they find our dead shut in boxes, they won't see respect. They will see people being **erased** by their own kin. They will open the boxes.
 
-### What human memory did to them
-They returned our dead as they return their own. Something came through. Not words: the smell of rain on a ship's deck, a lullaby's rhythm, how it feels to hold a rifle. Within a generation bugs began to dig trenches, carry wounded, plant things in rows and stop at dusk, all together, as if a bell had rung. **They learned war from the people we buried.**
+### What they are like when we land
+**Curious, orderly and not afraid.** They stand in the open and look. They keep to their side of the trail and step round a man who stops on it. They go home at dusk. A raised rifle means nothing to them.
+- **They know nothing about us** ✔: no trenches of ours, no going round a machine gun, no false signals.
+- **Their own skills are theirs already:** the hive and its sums, tunnels, walking banks of earth, partners who cover each other, resin, a second link kept back, carrying everyone home. The broods have quarrelled with each other for longer than humans have had ships. They were never helpless.
+
+### What human memory will do to them
+They will return our dead as they return their own, and something will come through. Not words: the smell of rain on a ship's deck, a lullaby's rhythm, how it feels to hold a rifle. In play these are the **lessons** ([RESEARCH.md](RESEARCH.md) 4), and only a body carried home teaches one. First they keep low. Then they dig trenches our way, plant things in rows, and stop at dusk all together, as if a bell had rung. **They will learn war from the people we bury.**
 
 ### Nine peoples
-Broods are peoples, not breeds. Each began in one kind of country and still carries its look, but **households of any brood can now be found anywhere.** Each builds its own way, and has its own custom for the dead. They have traded, quarrelled and fought each other for longer than humans have had ships. The war is the first thing they have all agreed on, and they don't agree on it fully.
+Broods are peoples, not breeds. Each began in one kind of country and still carries its look, but **households of any brood can now be found anywhere.** Each builds its own way, and has its own custom for the dead. They trade, quarrel and fight each other. The war with us will be the first thing they all agree on, and they won't agree on it fully.
 
 ### What they are
-**The other way to live.** Nothing is wasted, nobody is thrown away, and the land is alive where they are. They are not saints. They kill, and they will take a town apart for its iron. Some broods raid for bodies when they are hungry. The Dressers have stopped returning what they take. The Orchard has begun to like what human memory feels like, and to want more of it. They have done terrible things to settlers. **They are people, with everything that means.** They just happen to live there.
+**The other way to live.** Nothing is wasted, nobody is thrown away, and the land is alive where they are. They are not saints. They kill, and they will take a town apart for its iron. Some broods raid for bodies when they are hungry. The Dressers keep what they take. The Orchard will come to like what human memory feels like, and want more of it. They will do terrible things to our towns. **They are people, with everything that means.** They just happen to live there.
 
 ---
 
-## 4. History
+## 4. Before the landing, and what will happen
 
-| When | What happened | How we tell it |
+**Before the landing** ✔. No human ever stood here. Years ago one survey ship passed, named the planet *Tilth* for its dark worked-looking soil, took photographs and went on. It found no cities, because the cities are underground. All it left is a folder on the Tender, and the player's first map is made from it: low hills, rather evenly spaced, marked *rich ground*. A spiral, marked *old crater*. And a note: *empty and waiting.*
+
+**What will happen.** None of this is a scene the player is marched through. Each line comes out of rules that are always running, so it can come late, in another order, or not at all. FIRST_TEN_DAYS.md shows the usual opening.
+
+| What happens | What sets it off | How we tell it |
 |---|---|---|
-| **Year 0** | A survey ship names the planet *Tilth*, for its dark worked-looking soil. It finds no cities, because the cities are underground | "Empty and waiting" |
-| **1** | First Field, the first town. Nine colonists die of fever and are buried in steel under white posts | The founding. A holiday |
-| **3** | Carriers come at night and stand at the fence. They bring gifts: clean shell, seed, a dead bird. Nobody understands | "Early sightings" |
-| **6** | The crops fail around First Field, and the bugs' own country fails with them. More people die. More steel goes in | The Hungry Year |
-| **7** | **The Lifting.** In one silent night every grave in First Field is opened. No living person is touched. At dawn the dead are found three miles away, laid in a great spiral, cleaned, covered in flowers, some already shared out | The Desecration. The reason for the war |
-| **7, one week later** | The town burns the spiral, and everything standing around it. The bugs didn't run. They didn't know what was happening | First Recovery. A medal exists for it |
-| **8 to 20** | Open war in the grasslands. The Registry sends an army, because people begged it to and because the land was good. Everybody involved is proud of it. By the end most of the grassland is ash | The Relief |
-| **24** | Bugs are first seen digging trenches | "Mimicry" |
-| **30** | Some settlers let the carriers take their dead. They are left alone, and their fields grow. They are declared unlawful: the **Holdouts** | "The Abandoners" |
-| **31** | The bugs come together for the first time and take back the grasslands in a season. Every town is emptied. The army goes back to the ships | "The Withdrawal" |
-| **33, now** | You are sent to First Field with thirty people to begin again | "The Return". *(The bugs' own word for something else entirely.)* |
+| **The first grave** | One sleeper in the first hold doesn't wake. Until somebody lies in its ground, the planet isn't ours in law | The Founding. A holiday |
+| **Carriers at the fence** | Somebody's dead hasn't been given back (rules below) | "Early sightings" |
+| **Thin fields** | Sealed graves and barrow earth taken: Hunger | "Soil fatigue" |
+| **The Lifting.** In one silent night every grave is opened. Nobody living is touched. The dead lie in a planted spiral in the hills, cleaned, with flowers, some already shared out | The household's patience runs out | "The Desecration" |
+| **The burning.** Our people go to fetch them, and burn the spiral and everyone standing round it. The bugs don't run. They don't know what is happening | People volunteer to bring their dead home, friends first (PEOPLE.md 5). Soldiers burn what is left after a job (DOCTRINE.md 1). **It needs no order. It takes one to stop it,** and the torches are on the cart when they leave | "The First Recovery". A medal is struck |
+| **The war** | They come for their dead, for what was dug up, and for ours | "Relief" |
+| **They dig trenches** | Five soldiers carried home | "Mimicry" |
+| **Several broods come as one** | Hunger over many districts, usually in year three or four | "The Rising" |
+
+**The Carriers' rules** *(proposal, first guesses)*
+1. The nearest household has watched since the ship came down. It counts our dead as it counts its own.
+2. A body left in the open for a night: two Carriers fetch it.
+3. A body in the ground hasn't come home. From about the third day two Carriers come at dusk, most days, stand where the living stop them, and wait to be handed him. At dawn they leave something: clean shell, seed, a dead bird. **It is what a neighbour brings to a house in mourning.** If nobody stops them, the grave is tidier in the morning than your people left it.
+4. **Patience** is about five nights from the first visit. Each grave after the first, and each load of barrow earth gone, takes some away. At nothing, the household comes by night and digs. Guard the graves, and it comes from below.
+5. Hand somebody over, and they take him and go. While nobody is waited for, nobody digs.
+6. Kill a Carrier, and the next ones walk behind Shovellers (Shield bugs).
+
+The player may guard, shoot, watch, follow or hand him over. No choice is named or judged.
 
 ---
 
@@ -107,13 +125,22 @@ Never in a speech. Always through things you can notice.
 1. **Carriers are unarmed.** In any battle, some bugs only pick up bodies, theirs and ours. If you let them work, attacks slacken and then stop for a while. Shoot them, and everything attacks at once. Nobody tells you. *(Field name: the Quiet.)*
 2. **They don't kill the ones carrying dead.** A soldier with a body over his shoulder is the last one they shoot at.
 3. **Your lost soldiers come back, a little.** A bug that returned one of your named Dirts may use his favourite flank, tap his habit on a wall, or stop in front of his old squad.
-4. **Fields near Holdout settlements are green.** Fields near big cemeteries are grey.
+4. **A town whose dead went with the Carriers has green fields.** A town with a big cemetery has grey ones. Two of your own can show you both.
 5. **Turning places** look like horror from the air: spirals of bones. On the ground they are tidy, scented and planted, with something small left beside each place.
-6. **The Surgeon's notes** describe shared memory and are filed under nutrition.
-7. **The spiral at First Field** is still there under the memorial. A late mission has you dig it up.
+6. **The Surgeon's notes** work out shared memory as the bodies come in, and are filed under nutrition.
+7. **The first spiral** is still there, under whatever you built on it. Dig, and there is a piece of name wall with one new mark for each of ours. The count is right.
+8. **Carriers look at the headquarters longer than at the graves.** It is a wall of drawers with people lying cold in them. They think it is the largest grave on the planet.
 
 ### The endings belong to the player
-Win the planet, and it begins to die, because nothing is returning. Lose, and the dead are left behind, which our people can't forgive. Between them is what the Holdouts found: **open the graves, carefully, and let some of them go.** Nobody in command will ever call that winning.
+Win the planet, and it begins to die, because nothing is returning. Lose, and the dead are left behind, which our people can't forgive. Between them is something hard: **open the graves, carefully, and let some of them go.**
+
+**How one of your own towns finds it** *(proposal)*
+1. Somebody goes home with the Carriers: handed over, or simply left. That district goes quiet, and its fields stay green.
+2. The people there notice before you do. One asks to go the same way when his time comes (PEOPLE.md 7).
+3. The studies called Listening (RESEARCH.md 2.2) explain how much is missing, and end in *Opening a grave.*
+4. You open them one at a time, with the leave of those who knew them, or you don't.
+
+Nobody in command will ever call that winning.
 
 ---
 
@@ -126,7 +153,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 - Every kind has a sign you can see or hear, and an answer ordinary soldiers can give.
 - Linked, each is still somebody: they hesitate, help each other, mourn, retreat and learn. Wild, they do none of it.
 - **Every weapon is a part of the body** ✔, the same part that works at home (DOCTRINE.md 3d). They hold nothing and build no guns.
-- Some tactics and ways of building are copied from us, and more so each year of the war.
+- **What copies us or wears us comes later** ✔. Tactics of ours are learned from the dead. Kinds that need our lamps, wire, brass, helmets or tank plate appear only once such things have been seen or left lying in that district. Until then their household does the same job with what the planet has.
 - **Names:** these are the bugs' own. The human player sees only dull soldiers' names (DOCTRINE.md 3c). The Sextons' are in brackets below. The other broods get theirs before they are modelled. **Every brood's link is simply a Psybug to us.**
 - **Landscape is only looks** ✔. A brood fights the same in snow as in jungle, and where it has settled is different on every planet. The place named beside each brood below is where it began and how it is drawn.
 - Mixed forces appear later and at higher difficulty.
@@ -140,15 +167,15 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | **Sextons** | Beadle | A ribbed spire on the great barrow | They bury whatever is nearest, the living too, and leave the dead where they lie |
 | **Paperers** | Drafter | A paper column wound with copper thread | They chew and build at once, and wall up doors, each other and their own young |
 | **Drowned** | Sounder | Ribs standing in deep water, tips above it | They open every gate they ever guarded, and drown their own halls |
-| **Dressers** | Tailor | A mast of our stolen wire and pipe, the only one that looks like scrap | They tear the armour off each other's backs |
+| **Dressers** | Tailor | A mast of other broods' cast shell. Later our wire and pipe, the only one that looks like scrap | They tear the armour off each other's backs |
 | **Lamplings** | Signalman | A copper-veined pillar in a wax hall | Every light goes off at once, out of time, and they run at the brightest, fires included |
 | **Sifters** | Dowser | Ribs that stand only as long as somebody keeps the sand off | They run in a straight line until they drop |
 | **Orchard** | Blossom | A tree with copper in the grain | They stop hiding and cut down whatever stands, their trees for the dead as well |
 | **Choir** | Cantor | Ribs of ice and copper. It makes no sound | Each at its own pitch and speed. They deafen each other and bring down their own halls |
 | **Kiln** | Stoker | A fired chimney with no smoke | They spill the fires and run burning through their own streets |
 
-### 6.1 The Sextons — barrow grassland and old battlefields
-*Burying beetles. The first people we met, the keepers of the dead, and the mirror of our own burial parties.* **Look:** glossy black, two bone-cream bands, clubbed feelers, broad digging heads. **Build:** round barrows, spirals. **Fight:** patient, in pairs, from below. **Custom:** every body, anyone's, always.
+### 6.1 The Sextons: barrow grassland, and soon battlefields
+*Burying beetles. The first people we meet, the keepers of the dead, and the mirror of our own burial parties.* **Look:** glossy black, two bone-cream bands, clubbed feelers, broad digging heads. **Build:** round barrows, spirals. **Fight:** patient, in pairs, from below. **Custom:** every body, anyone's, always.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
@@ -163,7 +190,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Underminer** (Digger bug) | A team tunnels below a bunker and takes away what it stands on | Listening posts, counter-tunnel |
 | Titan | **The Verger** (Hill bug) | House-sized. Walks the line and buries it, leaving smooth turf behind | Dig-in tanks, charges in its path, the joint behind the head |
 
-### 6.2 The Paperers — dead forests and ruined towns
+### 6.2 The Paperers: dead forests, later towns we lose
 *Paper wasps and wall builders.* **Look:** ash grey and rust, long waists, layered paper plates. **Build:** whole streets in grey paper, overnight. **Fight:** change the battlefield while you are on it. **Custom:** the dead are written into walls.
 
 | Job | Name | What it does | Answer |
@@ -179,7 +206,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Pulper** | Eats a building from the inside until it folds | Watch for dust and sagging roofs |
 | Titan | **The Mill** | A walking nest that builds walls as it goes and fights from them | Burn its stores, break its feet |
 
-### 6.3 The Drowned — rivers, marsh and tidal flats
+### 6.3 The Drowned: rivers, marsh and tidal flats
 *Water bugs and dragonfly young.* **Look:** olive, glassy, trailing weed, breathing tubes. **Build:** dams and drowned halls. **Fight:** move the water, then come with it. **Custom:** the dead are given to a river.
 
 | Job | Name | What it does | Answer |
@@ -195,8 +222,8 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Sluicer** | Breaks banks and moves streams | Guard the dam, dig drains |
 | Titan | **The Weir** | Lies across a river and turns it onto you | Blow a gap beside it, not through it |
 
-### 6.4 The Dressers — wrecks and scrapyards
-*Case-makers that wear what they find. They keep what they take, and the other broods are ashamed of them.* **Look:** soft bodies in armour made from our helmets, plates, tins and cloth. **Fight:** with our things, worn and swallowed. **Custom:** broken.
+### 6.4 The Dressers: wherever things are left lying
+*Case-makers that wear what they find. They keep what they take, and the other broods are ashamed of them.* **Look:** soft bodies in cases. When we land: pebbles, bark and others' cast shell. **They are few, shy and far off, until the war leaves things lying about.** Then they move in beside us, and the cases are our helmets, plates, tins and cloth. Each kind below waits for its stuff: *Button* for brass, *Wardrobe* for a lost tank. **Custom:** broken.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
@@ -209,9 +236,9 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Ambush | **Ringer** | Is the crate, the truck or the coffin | Check the tracks around it |
 | Air | **Streamer** | Moths trailing wire into propellers and aerials | Cut wires, fly high |
 | Siege | **Drawbar** | Hauls guns and vehicles away on silk ropes at night | Chain things down, sentries |
-| Titan | **The Depot** | Lives in the hull of a crashed ship and drags it along | Open the hull, flush it out |
+| Titan | **The Depot** | Lives in the largest thing you ever lost, a train or a Dray, and drags it along | Open the hull, flush it out |
 
-### 6.5 The Lamplings — caves and the long night
+### 6.5 The Lamplings: caves and the long night
 *Fireflies, cave crickets, glow-worms.* **Look:** pale, half clear, with cold blue-green light. **Build:** wax halls. **Fight:** with light, and the lack of it. **Custom:** one light is kept for each of the dead.
 
 | Job | Name | What it does | Answer |
@@ -227,7 +254,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Chandler** | Seals tunnels with wax, with you inside | Heat, charges |
 | Titan | **The Chandelier** | A whole lit ceiling that comes down | Shoot the hangings, not the lights |
 
-### 6.6 The Sifters — desert and salt
+### 6.6 The Sifters: desert and salt
 *Pit-diggers and runners.* **Look:** ochre, sand-crusted, big jaws, thin legs. **Build:** nothing you can see. **Fight:** the ground runs like water. **Custom:** the dead go to the wind.
 
 | Job | Name | What it does | Answer |
@@ -243,8 +270,8 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Shifter** | A thousand working together to walk a dune over your base | Break their line at its foot |
 | Titan | **The Hourglass** | A pit a hundred metres wide that travels | Make it fall in on itself |
 
-### 6.7 The Orchard — wet jungle
-*Mantises, stick insects, flower and leaf mimics.* **Look:** green, petal pink, white. Beautiful. **Build:** by growing. **Fight:** you are already among them. **Custom:** a tree for each of the dead. They have grown fond of human memory.
+### 6.7 The Orchard: wet jungle
+*Mantises, stick insects, flower and leaf mimics.* **Look:** green, petal pink, white. Beautiful. **Build:** by growing. **Fight:** you are already among them. **Custom:** a tree for each of the dead. They will grow fond of human memory.
 
 | Job | Name | What it does | Answer |
 |---|---|---|---|
@@ -259,7 +286,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Grafter** | Plants swellings that grow through walls in an hour | Cut them out early |
 | Titan | **The Grove** | A small wood that gets up | Fire, if you can stand the smoke |
 
-### 6.8 The Choir — snow and high passes
+### 6.8 The Choir: snow and high passes
 *Cicadas, crickets and furred moths.* **Look:** thick grey and white fur, huge soft feelers, sounding plates along the flanks. **Build:** ice halls that hum. **Fight:** with sound and silence, as weapons. *(They speak through the hive like everybody else.)* **Custom:** the dead are sung, by name, once a year.
 
 | Job | Name | What it does | Answer |
@@ -275,7 +302,7 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Siege | **Tuner** | Finds the note a wall or snowfield breaks on | Spoil it with noise |
 | Titan | **The Organ** | Sits on a mountain and plays it down on you | Climb to it |
 
-### 6.9 The Kiln — volcanic country
+### 6.9 The Kiln: volcanic country
 *Mound builders and chemical beetles.* **Look:** brick red and black, baked clay plates, glowing vents. **Build:** chimneyed cities. The nearest thing to our engineers. **Fight:** with heat and walls. **Custom:** the dead are fired into bricks and built with.
 
 | Job | Name | What it does | Answer |
@@ -293,10 +320,10 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 
 ### Between the broods
 - **Sextons** are respected by all. A Beadle can stop two other broods fighting.
-- **Paperers and Dressers** are in a feud over wrecks and timber.
+- **Paperers and Dressers** are in a feud over timber, and soon over wrecks.
 - **The Choir** won't enter a country where a name has been lost.
-- **The Kiln** trade with everybody, sometimes with Holdouts.
-- **The Orchard** raids turning places for human dead. The Sextons fight them for it, and you may walk into the middle.
+- **The Kiln** trade with everybody.
+- **The Orchard,** once it has tasted human memory, raids turning places for more. The Sextons fight them for it, and you may walk into the middle.
 
 ---
 
@@ -305,15 +332,14 @@ Ten jobs, done nine ways, makes **ninety kinds**, plus the Carriers. The same jo
 | Was | Now |
 |---|---|
 | Three non-human sides | Nine broods on one planet |
-| Galaxy map | **The map of Tilth,** made anew for each game ([PLANET.md](PLANET.md)): 64 districts, with landscapes that are only looks, and the roads, rivers and tunnels between them. Cases, Dockets, the Great Work and the Allotment all still work |
+| Galaxy map | **The map of Tilth,** made anew for each game ([PLANET.md](PLANET.md)): 64 districts, with landscapes that are only looks, and the bugs' trails, rivers and tunnels between them. Cases, Dockets, the Great Work and the Allotment wait for the online War |
 | The Heave raises the dead you leave | **Carriers take the dead you leave.** Later the brood fights a little more like them |
-| Plot near the Heave attracts it | Each sealed Plot raises Claim and **starves the district**: greyer land, hungrier and angrier broods |
-| Nobody tells you why the Standing avoid graves | Nobody tells you why bugs don't fire on bearers, or what the Quiet is |
+| Plot near the Heave attracts it | Each sealed Plot raises Claim and **starves the district** |
 | Sites: beds, sheds, rings | **Barrows, paper streets, drowned halls, wax halls** and so on. Each still has a small, medium and great size, and an opening one person can finish |
 | Reinforcement: upwelling, delivery, rising | Sent by the **hive,** wherever a link reaches, each brood in its own way: barrows open, walls split, water rises, the slope moves |
 | The Lien as a playable side | **The Sextons become playable** in the full release, with their own factory ([BUG_FACTORY.md](BUG_FACTORY.md)). The computer runs them until then |
 | Priors, machines, living stone | Gone |
-| Holdouts | Kept. They are settlers who let the carriers take their dead, and they are left alone |
+| Holdouts | **Not in single player. Parked** (GAME_BIBLE.md 9) |
 
 **Building ninety kinds is realistic only with shared parts.** Twelve body builds cover all of them: *beetle, runner, wasp, hopper, mantis, stick, many-legs, swimmer, case-wearer, flyer, small swarm, giant.* Each kind is a build plus its own shell, size, sound and one special trick.
 
@@ -350,5 +376,5 @@ Bugs fought by human soldiers is a shared idea in science fiction. These are the
 | 1 | The central idea: sealed graves against shared dead | Yes. It explains the war, what each side does with the dead, and the rules |
 | 2 | Planet name *Tilth* | Yes. Found in no game, book or film in a quick web and Steam search. Not a trademark check |
 | 3 | Nine broods, ninety kinds | Yes, built in stages |
-| 4 | Keep the Holdouts as a human side | Yes. They are the only people who found another way, and the game needs a human opponent |
+| 4 | **The first hold has one sleeper who doesn't wake,** so every game begins with a grave | Yes. It is a fact about the hold, like the starting iron. What you do with him is yours |
 | 5 | Sextons as the first playable brood | ✔ Bugs playable eventually, computer-run first (the user, 4 December 2026). Sextons first is a proposal |

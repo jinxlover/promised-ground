@@ -1,0 +1,58 @@
+{
+  "_": "DRAFT for data/battle/vehicles.json. Every number is a first guess. Goes with docs/design/VEHICLES.md, 4 December 2026. Units as in data/battle/weapons.json: metres, seconds, kg, armour 0 to 10, spread in thousandths of a radian. Penetration may pass 10. Vehicle mass is in tonnes",
+  "weapons": {
+    "tank_gun":   { "calibre": 110, "good": 300, "most": 600, "spread": 1.5, "reload": 7.0, "rounds": 40, "least": 6, "dip": -22, "dip_sides": -12, "lift": 18, "least_of_each": 5 },
+    "pierce":     { "damage": 2400, "pen": 11.5, "kg": 0.3, "through": 3, "carried": 20 },
+    "burst":      { "damage": 420, "pen": 4.0, "kg": 2.2, "clear": 16, "carried": 10 },
+    "scatter":    { "balls": 120, "damage": 45, "pen": 3.0, "most": 80, "degrees": 16, "carried": 10, "as_one_flat_sweep": true },
+    "bull_gun":   { "calibre": 300, "kg": 45, "damage": 2400, "pen": 9.0, "good": 250, "most": 450, "spread": 4, "reload": 50, "rounds": 12, "least": 40, "clear": 60, "lid": 2, "dip": -5, "lift": 8, "swing": 5 },
+    "autocannon": { "calibre": 30, "kg": 0.05, "damage": 110, "pen": 5.6, "good": 180, "most": 400, "spread": 4, "shots": 3.3, "burst": 5, "pause": 1.5, "magazine": 30, "magazines": 8, "reload": 4 },
+    "sky_guns":   { "as": "autocannon", "barrels": 3, "fan": 60, "most": 350, "burst": 16, "pause": 1.2, "magazine": 90, "magazines": 5, "reload": 9, "dip": 5, "lift": 85 },
+    "hull_gun":   { "as": "gun", "spread": 7, "magazine": 250, "reload": 5 },
+    "big_flame":  { "reach": 45, "litres_a_second": 8, "wide": 3, "burns": 40, "clear": 20 },
+    "car_flame":  { "reach": 28, "litres_a_second": 4, "wide": 2, "burns": 30, "clear": 12 },
+    "truck_gun":  { "calibre": 110, "fires": ["burst", "scatter"], "good": 90, "most": 150, "spread": 6, "reload": 12, "rounds": 24, "burst": 16, "scatter": 8, "least": 10, "slides_back_braked": 0.5, "steepest": 0.02 }
+  },
+  "load_spaces": { "hound": 1, "badger": 10, "badger_fire": 21, "pannier_own": 1, "litter": 1, "thatch": 16, "rail_truck": 12, "ox": 23, "bull": 63 },
+  "crates": { "hound": 1, "badger": 2, "pannier": 1, "litter": 1, "thatch": 1, "ox": 3, "bull": 3 },
+  "fuel_each_time_out": { "mule": 5, "hound": 3, "badger": 12, "pannier": 10, "litter": 10, "plough": 15, "thatch": 12, "ox": 20, "span": 20, "bull": 40 },
+  "bite": { "bug_hurrier": 2.5, "bug_rider": 1.0, "bug_shoveller": 4.0, "bug_bier": 4.5, "bug_lych": 5.0, "bug_censer": 1.0, "bug_biter": { "pen": 6.0, "strike": 60, "pause": 1.2 } },
+  "parts": {
+    "w2": ["track_l", "track_r", "engine", "gun", "eyes", "hull", "ammunition"],
+    "track":    { "armour": 4, "bullets": 5.5, "health": 700 },
+    "eyes":     { "armour": 1, "bullets_lids_shut": 4.5, "health": 240, "panes": 4, "spare_panes": 10, "gone_speed": 0.5 },
+    "hull_gun": { "armour": 2, "bullets": 5.2, "health": 200 },
+    "gun":      { "armour": 6, "health": 900 },
+    "turret":   { "health": 1200 },
+    "engine":   { "health": 900, "below": 4 },
+    "side_hole": 900, "hurt_at": 0.5
+  },
+  "glue":   { "spray": 12, "sprays": 12, "full": 100, "comb_clears": 4, "comb_least_speed": 1.0, "sets": 40, "free": 60, "free_people": 2, "lesson": 1.5, "mark_at": 50 },
+  "climb":  { "ox": 10, "bull": 14, "badger": 8, "small": 5, "shaken_by_swing": 0.33, "speed_while_on": 0.5 },
+  "escort": { "ahead": [10, 15], "glue_known": 60, "circle": 15, "back_out_at_glue": 50, "back_out_sprayers": 2, "back_out_to": 60 },
+  "refill": { "sign_at": 12, "leave_by": 5, "loading_with_help": 90, "loading_alone": 240, "pair_goes_together": false, "returns_to_order": true, "own_trench": "crossing_only" },
+  "inside": { "gas_times": 4, "fire_stands": 60, "seat_change": 4, "fight_fire": 8, "door_glued": 0.5, "out_each": 1.2, "ramp": 3 },
+  "mend":   { "thrown_track": 90, "with_squad_engineer": 45, "torn_track": 180, "engine_hurt": 60, "engine": 240, "turret": 180, "pane": 12, "scrape_gun": 15, "swap_hull_gun": 20, "quiet_first": 10 },
+  "wreck":  { "strip": 0.4, "burned": 0.2, "bugs": 0.8, "bugs_burned": 0.3, "bugs_take_seconds": 900, "smokes": 600 },
+  "bodies_columns": "half length, half width, height | tonnes (loaded) | hull health | armour front, side, rear, top, belly | walk, run, back | accel, turn | sight | wade",
+  "bodies": {
+    "veh_mule":      { "size": [3.2, 1.2, 2.6], "tonnes": 6.8, "health": 500,  "armour": [1, 1, 1, 1, 1],         "speed": [1.7, 4.2, 2.0], "accel": 1.5, "turn": 0.6,  "sight": 110, "wade": 0.8 },
+    "veh_hound":     { "size": [2.0, 1.1, 1.9], "tonnes": 2,   "health": 260,  "armour": [1.5, 0.5, 0.5, 0, 1],   "speed": [2.0, 8.0, 3.0], "accel": 3.5, "turn": 1.4,  "sight": 180, "wade": 0.8 },
+    "veh_badger":    { "size": [3.3, 1.6, 2.9], "tonnes": 22,  "health": 2200, "armour": [4.5, 4, 3, 5, 3],       "speed": [1.7, 5.5, 2.5], "accel": 1.4, "turn": 0.8,  "sight": 150, "wade": 1.0 },
+    "veh_pannier":   { "size": [3.0, 1.5, 2.6], "tonnes": 20,  "health": 1800, "armour": [4, 4, 3, 5, 3],         "speed": [1.7, 4.5, 2.5], "accel": 1.2, "turn": 0.8,  "sight": 110, "wade": 1.0 },
+    "veh_litter":    { "size": [3.1, 1.6, 3.0], "tonnes": 14,  "health": 1600, "armour": [4, 4, 3, 5, 3],         "speed": [1.7, 4.5, 2.5], "accel": 1.2, "turn": 0.8,  "sight": 110, "wade": 1.0 },
+    "veh_plough":    { "size": [4.5, 1.7, 3.4], "tonnes": 26,  "health": 2000, "armour": [3, 2, 2, 4, 3],         "speed": [1.2, 3.0, 2.0], "accel": 0.8, "turn": 0.5,  "sight": 90,  "wade": 1.0 },
+    "veh_thatch":    { "size": [3.0, 1.5, 3.2], "tonnes": 18,  "health": 1800, "armour": [4, 3.5, 3, 5, 3],       "speed": [1.7, 5.0, 2.5], "accel": 1.4, "turn": 0.8,  "sight": 200, "sight_up": 350, "wade": 1.0 },
+    "veh_railtruck": { "size": [1.6, 0.9, 2.3], "tonnes": 4.5, "health": 900,  "armour": [5, 4, 2, 5, 2],         "speed": [1.2, 1.2, 1.2], "accel": 0.4, "turn": 0,    "sight": 90,  "wade": 0.6 },
+    "veh_ox":        { "size": [3.6, 1.8, 2.7], "tonnes": 46,  "health": 4500, "armour": [7, 6, 5, 8, 5],         "speed": [1.7, 3.8, 2.2], "accel": 0.9, "turn": 0.6,  "sight": 220, "wade": 1.4, "slot": 5 },
+    "veh_span":      { "size": [4.7, 1.8, 3.3], "tonnes": 44,  "health": 3500, "armour": [6, 5, 4, 5, 4],         "speed": [1.5, 3.5, 2.0], "accel": 0.8, "turn": 0.5,  "sight": 110, "wade": 1.4 },
+    "veh_bull":      { "size": [4.4, 2.1, 3.4], "tonnes": 78,  "health": 8000, "armour": [8, 6.5, 5, 8, 5.5],     "speed": [1.2, 2.0, 1.2], "accel": 0.5, "turn": 0.25, "sight": 160, "wade": 1.4 }
+  },
+  "triangles_lod0_1_2_and_textures": {
+    "ox, bull, span": [60000, 15000, 1500, "one set of 2048, one of 1024 for running gear"],
+    "badger, thatch, pannier, litter, plough": [40000, 10000, 1000, "own top 2048. Pannier and Thatch share one lower half. All five share wheels and links"],
+    "mule": [30000, 8000, 800, "2048"],
+    "hound, rail truck": [20000, 5000, 500, "1024"],
+    "broken parts and one wreck, each kind": [10000, "only drawn when needed. About 20 vehicles on screen at most"]
+  }
+}

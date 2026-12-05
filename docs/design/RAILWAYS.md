@@ -15,7 +15,7 @@ Every resource can appear anywhere, but no place has everything. Tested on 400 g
 
 | Typical colony | Has | Must bring in |
 |---|---|---|
-| First Field | Iron, copper, coal, stone, fields | Nothing for the first month or so. Then crude, later heavy ore |
+| First Field | **People,** iron, copper, coal, stone, fields | Nothing for the first month or so. Then crude, later heavy ore |
 | A crude field | Crude, coal | Iron, food, stone |
 | A far pit | Heavy ore, stone | Almost everything |
 
@@ -109,6 +109,7 @@ You say what should be in store and how much it matters. The network does the re
 | Who may not send it | Warnings, days before a store runs out |
 
 - **Two ways to play it.** Promises run by themselves using shared trains. Or run your own trains by hand with stations and timetables. Mix them freely.
+- **People are a promise too.** *Keep 50 at Far Pit:* new hands ride out from the headquarters in coaches ([PEOPLE.md](PEOPLE.md) 6).
 - **Nothing is hidden.** Every late promise has a plain reason: *no train free; line cut at kilometre 7; Far Pit is keeping its last 50.*
 - **Order under strain:** life first (food, medicine, coffins), then war, then work, then comfort.
 - **The trade page** shows each colony in one line: what it gives, what it needs, days in hand, and who depends on it.

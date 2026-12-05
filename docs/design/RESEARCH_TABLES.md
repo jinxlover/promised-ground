@@ -144,7 +144,7 @@
 | **What the Surgeon wrote** | 20 Field Notes | Watching Carriers | *See how much is missing from the ground* |
 | **Shed shell** | 30 Field Notes, 60 Field study | What the Surgeon wrote | *Gather living goods slowly, without Hunger* |
 | **The Return yard** | 60 Field Notes, 100 Field study, 100 Works study | Shed shell, Glassmaking, Timber works | Return yard |
-| **Opening a grave** | 100 Field Notes | The Return yard | *Open graves, with the family's leave* |
+| **Opening a grave** | 100 Field Notes | The Return yard | *Open graves, with the leave of those who knew them* |
 
 ## Repeated
 

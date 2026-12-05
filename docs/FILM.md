@@ -6,7 +6,7 @@
 It shows both bases, industry, supply lines and the train. **It is late-game footage, proving that everything works.** Watching it, nobody should have to ask *why is that there?*
 
 ## 1. How it is honest
-1. One map, one seed, two computer players. Headless, sped up, **from the first day to late game,** by the same rules as a person. Saved.
+1. One map, one seed, two computer players. Headless, sped up, **from the landing to late game,** by the same rules as a person. Saved. **Nobody was here before** ✔: every road, grave, trench and wreck in it was made in that game.
 2. The film starts from that save and runs on at 1x. **Nothing is spawned, placed, healed or steered for the camera.** Only the camera is ours.
 3. The camera director reads the battle (where the losses are, where goods move, what is about to meet) and chooses places. We may choose the seed and the moment to begin, as anyone filming a match does.
 4. A log is written beside the film: everything seen on screen, with who built it and when. An agent checks that nothing in the film is missing from the log.
@@ -15,10 +15,10 @@ It shows both bases, industry, supply lines and the train. **It is late-game foo
 ## 2. The five minutes
 | Time | Shot | What the viewer asks | What answers it on screen |
 |---|---|---|---|
-| 0:00 | Dawn over the ground between. Craters, wrecks, old trenches. Far glow on both horizons | What happened here? | Layers of war: older marks under newer. **Grey on one side, green on the other** |
+| 0:00 | Dawn over the ground between. Craters, wrecks, trenches from earlier in the same game. Far glow on both horizons | What happened here? | Newer marks over older, all since the landing. **Grey on one side, green on the other** |
 | 0:20 | Down onto the human pit: drills, belts, ore running in | Where does it go? | **Follow the same ore** to the smelters |
 | 0:45 | Furnace hall, then works: plates, shells, coats. People at their jobs, smoke, bells | Who is this for? | Shells go into crates, crates to the platform |
-| 1:10 | **The train** loads: shells, food, soldiers, empty coffins for the dead. It leaves | Where is it going? | One long shot along the line: pickets, a bridge with guns, a second colony that sends crude back |
+| 1:10 | **People walk out of the headquarters' door** and are given coats. **The train** loads: shells, food, them, empty coffins for the dead. It leaves | Where do they come from? Where is it going? | The ship's wall of drawers, some lit, some dark. One long shot along the line: pickets, a bridge with guns, a second colony that sends crude back |
 | 1:40 | Railhead behind the front. Crates become ammunition beside guns. Wounded come back the other way | Does it matter? | The guns that were waiting begin to fire. **One whole salvo, landing together,** and the ground it leaves |
 | 2:00 | **Over no man's land and down the other side.** Bug road, laden one way, empty the other, under a tall copper-ribbed tower | They have roads? | Porters with ore in their baskets, gardens on both sides, everything in step |
 | 2:15 | Seam, Hearth, Cistern, Moulting hall. Iron pours; iron-shelled fighters come out | What are they? | **You are what you eat,** in one move of the camera |

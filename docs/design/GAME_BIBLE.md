@@ -26,7 +26,7 @@ The world, the sides, the look, the sound, and **why every thing is built the wa
 | Artillery, both sides | [ARTILLERY.md](ARTILLERY.md) |
 | How both computers fight | [TACTICS.md](../TACTICS.md) |
 | Bug trades and works | [BUG_INDUSTRY.md](../BUG_INDUSTRY.md), [BUG_FACTORY.md](BUG_FACTORY.md) |
-| The planet, its history, every brood | [BUG_WORLD.md](BUG_WORLD.md) |
+| The planet, the landing, what will happen, every brood | [BUG_WORLD.md](BUG_WORLD.md) |
 | **The factory and colonies, the heart of the game** | [COLONIES.md](COLONIES.md), [FACTORY_TABLES.md](FACTORY_TABLES.md), [PEOPLE.md](PEOPLE.md), [FIRST_TEN_DAYS.md](FIRST_TEN_DAYS.md) |
 | Map, railways, research | [PLANET.md](PLANET.md), [RAILWAYS.md](RAILWAYS.md), [RESEARCH.md](RESEARCH.md) |
 | How the game plays | [DESIGN.md](DESIGN.md) |
@@ -45,7 +45,7 @@ The world, the sides, the look, the sound, and **why every thing is built the wa
 
 **One line:** Build a web of living colonies across a planet of bugs, make everything your people need and everything your army fires, and find out what it is all made of.
 
-**The fantasy:** You run the human side of a planet. You lay the belts, name the towns and call up the millers. Your guns are splendid. When something comes out of the dark for what you took, the people on the line are people you know, and everything in their hands was made by you. Then the smoke clears, and you see the ground.
+**The fantasy:** You land on a planet where no human has ever stood. You lay the belts, name the towns and call up the millers. Your guns are splendid. When something comes out of the dark for what you took, the people on the line are people you know, and everything in their hands was made by you. Then the smoke clears, and you see the ground.
 
 **Five feelings**
 1. *"They did that on their own."* A soldier does something clever or brave you never ordered.
@@ -67,6 +67,7 @@ The world, the sides, the look, the sound, and **why every thing is built the wa
 ---
 
 ## 2. The premise
+**In single player we have just arrived** ✔ (the user, 4 December 2026: *"we just arrived when the game starts"*). One ship, thirty people, no history. Nothing human is on the planet but what the player makes. *(Multiplayer may differ.)*
 
 ### The Burial Law ✔ (stays)
 Humanity spread between the stars faster than anyone could govern it. It adopted one rule:
@@ -87,19 +88,9 @@ The human government the player serves. It began as a land office and grew into 
 **It is not** a parody of patriotism, freedom or democracy. It has no cult, no salutes to an idea, and no eagle or skull symbols. Nobody in it is a secret villain. **That is what makes it frightening:** nobody needs to be.
 
 ### What they say, and what it is
-The interface, the medals and the mission names speak the Registry's language, and the game never corrects them.
+The interface, the medals and the mission names speak the Registry's language: *Relief, Rest, Restoring, Clearing, Recovery, Reclaim, soil fatigue.* What each one is: BUG_WORLD.md 2. The game never corrects them.
 
-| They say | It is |
-|---|---|
-| **Relief** | Landing an army |
-| **Rest** | Sealing a body in steel, away from everybody |
-| **Restoring** | Taking a valley. A hungry year for everyone downstream |
-| **Clearing** | Burning a nest: homes, gardens, names |
-| **Recovery** | Shooting the bearers at a funeral |
-| **Reclaim** | Digging up the place where their dead lie, because it is rich |
-| **Soil fatigue** | What we did to it |
-
-The history and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we came to Tilth sure of our own kindness. Our sealed graves starve it. The bugs opened them out of pity and laid our dead among flowers. We burned the place, and everyone standing round it. A medal exists for it.
+What will happen and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we land on Tilth sure of our own kindness, and bury our first dead. Our sealed graves starve the ground. The bugs open them out of pity and lay our dead among flowers. Our people burn the place, and everyone standing round it. A medal is struck for it. **The player was there for all of it,** and each step looked reasonable.
 
 ---
 
@@ -133,7 +124,10 @@ The history and what is hidden are in BUG_WORLD.md sections 2 to 5. In short: we
 | **Dirts** | Nickname for the Colonial Infantry, the regular army |
 | **Coffin** | A box for a dead person. Nothing else. *(It used to mean a drop pod. Out since 4 December 2026 ✔)* |
 | **Suit number** | A number stamped on a plate. It belongs to the plate, not the man |
-| **Tender** | The player's support ship |
+| **Tender** | The player's support ship, in orbit |
+| **Headquarters** ✔ | The ship you landed in. It recruits everybody |
+| **Sleeper** | A grown adult kept cold in one of its drawers |
+| **Receiving house** | Beds for people newly sent to another town. Wakes nobody |
 | **Overhead** | All support from orbit or the air |
 | **Call** | One use of Overhead |
 | **Signaller** | A soldier with a wire or radio, who makes calls |
@@ -224,7 +218,7 @@ Words that never appear in public are in section 14.
 **Weight:** suit 30 kg, with kit 45. It drops in seconds when acid or resin has it.
 **Jobs** are told apart by one working object each (8.3). **Count the men with two thick shoulders, and you know how old a line is:** a recruit has only the orange one, in thin iron.
 
-**Who they are:** conscripts, volunteers and debtors from your own towns. They are good to each other. They burn what they are pointed at, and often what they aren't. In snow and heat they change cloth, never plates. **There are no elite troops** ✔. This is everybody.
+**Who they are:** conscripts, volunteers and debtors, woken at the headquarters and called up from your own towns. They are good to each other. They burn what they are pointed at, and often what they aren't. In snow and heat they change cloth, never plates. **There are no elite troops** ✔. This is everybody.
 
 ### 5.2 Players paint their own army ✔
 *"Make the color scheme a customizable option for players, they love it with warhammer."* Black, white and orange is only the default. Plates, coat, chest, one shoulder, helmet band and marks can each be repainted, and vehicles, trains and banners follow. **Every human model is built with paint masks from the start.** Job shapes, the medic's white square and the shell under the chips never change. The rest is proposed in [PAINT.md](PAINT.md).
@@ -266,7 +260,7 @@ An old cargo hauler with a gun deck, a flight deck and a records room. Home betw
 | **The Gun Chief** | Orbital guns | Pride in careful work. Has never seen where it lands |
 | **The Flight Boss** | Aircraft | Nerves, superstition, warnings |
 | **The Quartermaster** | Kit and crates | Counts what war costs, and gets the sum right every time |
-| **The Surgeon** | Wounded | Knows what the graves did. Files it under nutrition |
+| **The Surgeon** | Wounded | Will be first to work out what the graves do. Files it under nutrition |
 
 Personal quirks and lines are `[LINE SLOT]`s. The player names the ship.
 
@@ -276,11 +270,9 @@ Personal quirks and lines are `[LINE SLOT]`s. The player names the ship.
 Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and kinds are in [BUG_WORLD.md](BUG_WORLD.md). What they want and how they decide is in [DOCTRINE.md](DOCTRINE.md).
 
 - Their war is a **circle** ✔: recycling, re-use, symbiosis. They ask what is there for them, and whether they can carry it home.
-- **They are linked to the hive** ✔, psionically, mind to mind, inside the circle of a **Comb (psy tower)** or a **Beadle (Psybug)**. No scent, touch or drumming. No queen.
-- **Cut off, they waver, turn back, and only then go wild** ✔. It is rare, difficult, and the result of poor planning. A wild bug stops caring, carrying and sparing.
-- **Their weapons are their bodies** ✔: tooth, claw, acid, fire, liquids that fill trenches, gases that incapacitate. They hold nothing and build no guns.
-- **They are what they eat:** a shell is made of what the household mines.
-- **They are neighbours with trades.** From our trench, each is a *something bug.*
+- **They are linked to the hive** ✔, mind to mind, inside the circle of a **Comb (psy tower)** or a **Beadle (Psybug)**. No queen. Cut off, they waver, turn back, and only then go wild. It is rare ✔.
+- **Their weapons are their bodies** ✔. They hold nothing and build no guns. **They are what they eat:** a shell is made of what the household mines.
+- **When we land they know nothing about us** ✔, and aren't afraid. They are neighbours with trades. From our trench, each is a *something bug.*
 
 **Their batteries** ([ARTILLERY.md](ARTILLERY.md) 4): **Paling (Nail bug), Stoup (Flood bug), Vigil (Gas bug), Engraver (Acid bug), Crucible (Oven bug).** Close it, fill it, put it to sleep, carry everything home.
 
@@ -376,7 +368,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Medic** | Two poles upright above the head, a white square with an orange open hand | Poles on the back leave both hands free. A man on the ground can find the square | Labelled, and bugs go for whoever the others depend on |
 | **Signaller** | A drum of wire and a leaning aerial | Wire can't be listened to. The aerial leans so it clears a trench roof | The wire can be followed |
 | **Engineers** | A tool frame with a bundle of long handles standing up, big gloves, an apron of pockets. In fours, round a handcart | Both hands stay free, tools are found by feel, and the cart carries what four can't | Slow. No heavy chest slab, because they bend all day |
-| **Squad engineer** | A slatted board upright on the back | Laid over resin, wire, mud and gaps, climbed as a ladder, used as a roof | Heavy, and shows over the parapet |
+| **Squad engineer** | A big coil of wire on the back, a bundle of stakes across it | Wire and stakes are what he puts up most, and a coil is how wire is carried | Snags, and is empty after one position |
 | **Marksman** | Sacking over helmet and shoulders | One glint or one patch of white tells every linked bug where he is | His own side can't see him either |
 | **Launcher** | A fat pipe and three rockets in a rack | One man has to be able to stop a Bier (Truck bug) | Heavy, and the flame behind him shows everybody |
 | **Grenadier** | A basket on the chest | Grenades must come to hand while he swings from the side | Nobody likes to stand near it |
@@ -472,7 +464,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Power mast** `machine_mast` *(built)* | A 14 m iron lattice with three arms | High over trains, digging and ladders. Lattice, because wind goes through it and it uses far less iron | One cut foot, and a district goes dark |
 | **Wires** `machine_wires` *(built)* | Deep sagging lines | Wire shrinks in the cold, and tight wire snaps | Low in the middle |
 | **Timber post** `machine_post` *(built)* | A pole with a lamp | The cheap one, up the same day as the house | Rots, and is eaten |
-| **House** `house` *(built)* | Brick on a high concrete foot, two lit windows, a stove pipe, a tin roof | The foot keeps out wet and small biters. Small, because one stove must warm six people. All alike, because the next ship lands in five days | No garden. The ground is packed flat for the one beside it |
+| **House** `house` *(built)* | Brick on a high concrete foot, two lit windows, a stove pipe, a tin roof | The foot keeps out wet and small biters. Small, because one stove must warm six people. All alike, because five more people walk out of the headquarters tomorrow | No garden. The ground is packed flat for the one beside it |
 | **Open shed** `store_shed` *(built)* | A roof with no front | You see what is in it without asking, and a cart backs straight in. Higher in front, so rain runs off behind | Everyone else sees too |
 | **Crates** `store_crates` *(built)* | Iron-banded boxes on a pallet | One size, two people, fits wagon, truck and shelf | Heavy before anything is in it |
 | **Shell rack** `store_shells` *(built)* | Shells standing upright in timber | Upright, so each can be lifted round the middle, and all the fuse ends are in sight | Kept apart from everything else |
@@ -521,7 +513,6 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Aid post** | Half underground, a wide straight ramp, a white square with the orange open hand on the roof | Stretchers can't turn corners. The roof is for the Dray | Damp, and labelled |
 | **Study house** | A tall house with one big window away from the sun | Drawing and sorting want even light | The window |
 | **Armoury** | Thick walls, a light roof | If it goes, it goes up and not sideways | Cold |
-| **Lander** | The ship you came in, sitting on burned ground | It only had to land once, so its hull is your first store | Never leaves |
 | **Forward base** | A poured blockhouse with a ramp and a mast | Everything drives in under a roof and nobody unloads in the open | The centre of every enemy sum |
 | **Picket** | A short bent trench round a sandbagged core | Six people who shoot in front and not behind, because behind is where help comes from | Weak from behind |
 | **Bunker** | A low slab with a slot and a wide roof | The roof is thicker than the walls, because most of what hits it comes down. Wide, so it takes longer to dig under | Nearly blind |
@@ -531,6 +522,22 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Supply dump** | Many small banked pits, not one shed | One hit loses one pit | Many guards |
 | **Plot** | Plain white posts in straight rows inside a fence | A legal claim must be countable from above. Posts, not crosses | **The grey ring round it.** Nothing sealed comes back |
 | **Coffin** (burial) | A narrow steel box with a waxed seam | Steel, because things dig. Narrow, because steel is dear. Sealed, because they promised nobody would be taken again | It works |
+
+**The headquarters** ✔ *(that it exists and recruits; the shapes are proposals)*. **In one picture:** a blunt black iron ship standing in the ring it burned, its four great hull plates let down round it like buttresses, pale inside. One tall lit arch between the front two. Up both flanks, rows of small square doors, some with a lamp. A thin mast on top. *Rules: PEOPLE.md 6. The code calls it `lander`.*
+
+| Piece | Striking shape | Why | Price |
+|---|---|---|---|
+| **The hull** | Eight flat sides, narrower at the top, bolt heads as big as plates | It had to fall through the air once, so it was built thick and blunt, from flat pieces a yard can rivet. It stands because it landed on its engine. Now it is your safest room | Never flies again, and can't be moved away from trouble |
+| **Four plates let down** | Great slabs leaning out on feet, **black outside, white inside** | They took the heat of the fall. Down, they prop it against wind, blast and digging. White is the heat lining, which never burned | What they covered is thinner. Dead ground under each |
+| **The front door** | One tall pointed arch, a ramp as wide as a cart, a white band above it with the ship's black number | The hull ribs meet in a point, so the mouth between them is pointed. One mouth for everything, because every hole in a hull is weak. The band covers the joint, as on a helmet | One door, one queue, and everybody knows where it is |
+| **The drawers** | Rows of small square iron doors up both flanks, **a lamp on each that is full** | Sleepers must stay cold, so they lie against the outside wall. One drawer each, so that a fault wakes one and not six hundred. The lamp shows its cold is holding. **From above you can count who is left** | As wide as shoulders. Thirty by the door are bunks for the first people. The rest are no use once empty |
+| **The warming room** | Two short stacks and a steam vent, low at the back. Steam when somebody is being woken | Warming a person slowly takes hot water all day. The same boiler lights the first lamps of the town | Burns coal whether anyone is ordered or not |
+| **The board** | A black iron wall beside the door, hung with rows of small white tags | It is the stock list. A tag goes up as each one walks out, and is turned over when he dies | Everybody passes it twice a day |
+| **Hoist** | A jib over the door, **one orange hook block** | It unloaded the ship, and now loads carts. Orange, because it swings over heads | In the way of everything |
+| **Mast** | Thin, with stay-wires to the four plates | The first beacon mast. Orbit reaches 4 km from it | Four wires, four cuts |
+| **Wings:** warming room, bunks, tool yard | Low iron sheds that lean on a plate, sloped outwards | The plate is a wall already built | One more thing to lose close to the door |
+| **Receiving house** | A long low house with a porch, one stove, a small board | People arrive at night, wet, twenty at a time, and need a roof before they have a room | Feeds people who do nothing yet |
+| **Lighter** *(needs a drawing)* | A flat open frame on four feet, a burner at each corner, boxes of drawers in the middle | It only carries weight down, gently, beside a headquarters. The load sits low so it can't fall over. *Not a pod, not a coffin, never soldiers* | No armour. Scorches what it lands on |
 
 **Great Works**
 
@@ -692,14 +699,14 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 |---|---|---|---|
 | **Paperers (Paper bugs)** | Grey layered sheets, long waists | Chewed dead wood is free where shell is scarce, and many thin layers catch what one would let through. The long waist lets them build behind while they hold on in front | Burns, and sags when wet |
 | **Drowned (Water bugs)** | Flat, olive, weed on the back, a breathing tube | Flat slides through water and lies on a river bed. Weed keeps the shell wet on land. The tube breathes while the rest hides | Dries out |
-| **Dressers (Junk bugs)** | Soft bodies wearing our plates and tins | They gave up growing shell, which costs matter, and wear what lies about, as caddis young do | Gaps everywhere, and they must live beside us |
+| **Dressers (Junk bugs)** | Soft bodies in cases of pebble, bark and cast shell. Later our plates and tins | They gave up growing shell, which costs matter, and wear what lies about, as caddis young do. Ours is better | Gaps everywhere, and they must live near whoever throws things away |
 | **Lamplings (Lamp bugs)** | Pale, half clear, a cold light inside | Colour is wasted in the dark, and a clear shell lets your own light out to work by | Light is food not eaten |
 | **Sifters (Sand bugs)** | Long thin legs, sand stuck to the shell | Long legs lift the body off hot ground. Glued sand is a free second skin that takes the scratches | Legs snap |
 | **Orchard (Tree bugs)** | Leaf, petal and bark shapes | They tend trees for a whole season without moving, and what looks like the tree is left alone | Stiff and slow to start |
 | **Choir (Fur bugs)** | Thick fur, big tight plates on the flanks | Fur holds still air, so a body stays warm without burning food. The plates break ice and loosen snow with one note | Fur soaks and burns |
 | **Kiln (Brick bugs)** | Baked clay plates, glowing vents | Clay costs nothing, and their own heat fires it on their backs. It keeps fire out as well as in | Brittle. Water on a hot plate cracks it |
 
-**Holdouts** *(human, section 9)*. **The whole look:** nothing new can be made, so everything was something else first.
+**Holdouts** *(parked, section 9)*. **The whole look:** nothing new can be made, so everything was something else first.
 
 | What | Why that | Price |
 |---|---|---|
@@ -731,11 +738,12 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | 12 | **Jump, hover and step packs, beams, arc guns, ward bubbles** (DESIGN.md 14.3, and the *Ward* in the factory tables) | Some came from enemies who no longer exist. None has a reason, and they don't fit this army or its presses | Leave them out. If the user wants one back, it gets a line first |
 | 13 | **A glowing globe table on the Tender** (picture 07) | The Registry runs on paper | A paper map with lead counters, changed by hand |
 
-**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, train, vehicle and air crews, drone operators); missile teams and their posts; anti-air posts, radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, landing-field buildings, the repair yard, barracks, the muster hall and other halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
+**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, train, vehicle and air crews, drone operators); missile teams and their posts; anti-air posts, radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, landing-field buildings, the repair yard, barracks, other halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
 
 ---
 
-## 9. The Holdouts (human, enemy and playable, from anywhere)
+## 9. The Holdouts: PARKED
+> **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
 **Who they are:** settlers who let the Carriers (Body snatchers) take their dead, and have lived in peace with the bugs since. The Registry declared them unlawful. Farmers, miners, deserters and doctors. **They are people too, with the same nature.** They found another way to live with it, and have to choose it again every year.
 
@@ -762,13 +770,13 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 ---
 
 ## 10. Places
-One planet, with ten kinds of landscape that are **only looks** ✔: farmland, grassland, dead forest, wetland, wreck fields, dark hills, desert, jungle, snow, volcanic. They change nothing about resources, research, building or fighting.
+One planet, with ten kinds of landscape that are **only looks** ✔: farmland, grassland, dead forest, wetland, stone fields, dark hills, desert, jungle, snow, volcanic. They change nothing about resources, research, building or fighting.
 
 **What does change a place is who has held it.** Human ground goes grey and straight. Bug ground goes green and curved. You can read the war from the highest camera without a map. How to draw it: ART.md section 0.
 
 **Conditions** are in DESIGN.md section 16.
 
-**Places found on many maps:** farms, pump stations, ore lifts, water towers, relay masts, rail yards, landing pads, memorial halls, cemeteries, crashed ships, old trenches, and turning places. *(No chapels. The foundries look like churches, and nobody worships in them.)*
+**On the day you land** ✔ **every place is theirs or wild:** mounds, trails, gardens, psy towers, name walls, turning places. **Every human place is one you made:** farms, pump houses, rail yards, cemeteries, and later your own old trenches, wrecks and lost towns, which stay where they fell. *(No chapels. The foundries look like churches, and nobody worships in them.)*
 
 ---
 
@@ -779,7 +787,7 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 
 **Readability beats beauty**
 1. You can tell whose side any soldier is on in one second from the highest battle zoom.
-2. Side accents: Registry **orange** by default, Holdouts **blue**. Each brood has its own body shape, shell and two colours.
+2. Side accents: Registry **orange** by default. Each brood has its own body shape, shell and two colours.
 3. **Player paint never touches** base rings, map colours and icon shapes. Two armies that look alike, and the switch for standard enemy colours: PAINT.md 5.
 4. Jobs and trades have a shape you can spot without colour.
 5. Ground danger is always a thin ring that fills as time runs out.
@@ -806,13 +814,13 @@ One planet, with ten kinds of landscape that are **only looks** ✔: farmland, g
 ---
 
 ## 12. The story of the War
-See BUG_WORLD.md sections 4 and 5 for the history, what is hidden and the endings. It is told through broadcasts, crew talk, field logs, soldiers' conversations, names on graves, Cases, and changes to the map of Tilth.
+See BUG_WORLD.md sections 4 and 5 for what will happen, what is hidden and the endings. It is told through crew talk, field logs, soldiers' conversations, names on graves, and changes to the map of Tilth.
 
-**The shape of it.** The player starts certain. The first days are kind: bread, houses, a warm hall. Then we need something, and take it, and it was somebody's. Every step is reasonable. **No step is ever called wrong.** By the end you can do anything, and you can see what it cost, from above, in one picture.
+**The shape of it.** The player lands certain. The first days are kind: one funeral, bread, houses, gifts at the fence. Then we need something, and take it, and it was somebody's. Every step is reasonable. **No step is ever called wrong.** By the end you can do anything, and you can see what it cost, from above, in one picture.
 
-**No speech of regret, and no twist where a villain was behind it.** It was us, and it was popular. What the player does next is theirs. Win, and the planet begins to die. Lose, and our dead are left behind. Between them is the hard thing the Holdouts found: open the graves, carefully, and let some of them go.
+**No speech of regret, and no twist where a villain was behind it.** It was us, and it was popular. What the player does next is theirs. Win, and the planet begins to die. Lose, and our dead are left behind. Between them is the hard thing one of your own towns may find: open the graves, carefully, and let some of them go.
 
-**Solo players** get the same story at their own pace. **The Long Claim** tells it from the mud.
+**Solo players** get it at their own pace, inside the colony game. That is *The Long Claim* (DESIGN.md 20.7).
 
 ---
 
@@ -823,7 +831,7 @@ See BUG_WORLD.md sections 4 and 5 for the history, what is hidden and the ending
 - **Bugs get two names each** ✔: their own, and the dull one the invaders use (4.1).
 - **Bugs' own names:** plain old words, with one theme for each brood. *Sextons: church and burial. Paperers: stationery. Dressers: clothes.* A bug called *Shoveller* stays ✔.
 - **Holdouts:** friendly, local, practical.
-- **Planets:** survey names that settlers have shortened.
+- **Planets:** names from a survey list, shortened by whoever lands.
 - One name, one meaning. Check section 4 and the rosters first.
 - No letter-and-number weapon codes.
 - **Check a name on the web, tabletop games, Steam and a trademark register, not just one shop.** Two names here were approved after a Steam-only check and turned out to be in use. One of them, Gravediggers, has since been dropped.
@@ -904,16 +912,16 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | [Inside the Tender](../../bible_art/07_tender_inside.png) | The coffin bay, brown soldiers, the glowing globe | Home between battles; the records room |
 | [Base, road and Pickets](../../bible_art/08_base.png) | Coffin walls, brown everything | Layout, trucks as income |
 | [The Deep Bore](../../bible_art/14_deep_bore.png) | Coffin walls | The derrick, and a district going up |
-| [Ambush](../../bible_art/24_holdout_ambush.png) | Drop coffins, brown soldiers, a tank like a real one | Attic, barn, hatch and haystack, all at once |
+| [Ambush](../../bible_art/24_holdout_ambush.png) *(parked)* | Drop coffins, brown soldiers, a tank like a real one | Attic, barn, hatch and haystack, all at once |
 | [Dirts](../../bible_art/02_dirts.png) | Brown, soft round helmets. **Replaced by [73_infantry.jpg](../../art/concept/73_infantry.jpg)** ✔ | Nothing but the list of jobs |
 | [Vehicles](../../bible_art/04_vehicles.png), [Aircraft](../../bible_art/05_aircraft.png) | Brown. Shapes don't follow section 8.7 yet | Size and kind |
-| [Holdouts](../../bible_art/23_holdouts.png) | The Old Hand's brimmed helmet | Blue tarpaulin, welded scrap |
+| [Holdouts](../../bible_art/23_holdouts.png) *(parked)* | The Old Hand's brimmed helmet | Blue tarpaulin, welded scrap |
 
 **Still useful**
 
 | Picture | Shows |
 |---|---|
-| [The Lifting](../../bible_art/34_the_lifting.png) | Year 7. The bugs return our dead the only way they know. We call it the Desecration |
+| [The Lifting](../../bible_art/34_the_lifting.png) | The bugs return our dead the only way they know. We call it the Desecration. **Now it happens to the player, about day 8.** *Any older town in the picture is out* |
 | [Paper streets](../../bible_art/36_paperers_town.png) | A town is papered over while a squad is still inside it. *Soldiers out of date* |
 | [The long night](../../bible_art/35_lamplings_cave.png) | False lamps, false signals, and one light kept for each of their dead |
 | [Nine broods](../../bible_art/32_nine_broods.png), [One job, nine ways](../../bible_art/33_same_job.png) | Nine peoples, not one swarm. *Bodies are older than the five family marks* |
@@ -938,6 +946,19 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | No acid | Acid, gas, fire and floods are wanted ✔. Only neon green spit is banned | The user, 4 December |
 | "Both sides are gravediggers" as the theme | Both sides care for their dead. One locks them away for ever, the other gives them back | Wording, 4 December |
 
+**The first landing** ✔ *(the user, 4 December 2026: "no random villages of people this breaks lore we just arrived"). What was replaced, and why*
+
+| Was | Now | Why |
+|---|---|---|
+| 33 years of history before the game | It happens to the player, from rules that are always running (BUG_WORLD.md 4) | Nobody was here. And it is stronger when you were there |
+| You are sent back to a burned First Field with its own cemetery | You land on clean grass and bury the first one yourself (FIRST_TEN_DAYS.md) | The same |
+| Bugs have already learned war from us | They begin knowing nothing, and learn from bodies they carry home. Their own skills are theirs | There were no dead to learn from |
+| Old roads, wrecks, trenches, stations, a crashed ship on the map | None. The look called *wreck fields* is *stone fields* | Nothing human before you |
+| The muster hall | **The headquarters** ✔: the ship you came in (PEOPLE.md 6) | The user's words |
+| Holdouts on the map, as somewhere to run to, and as the third ending | Parked. People go back to sleep instead. One of your own towns finds the ending | There is nobody else |
+| Dressers in our scrap from the start | Pebbles and cast shell first. Ours when the war leaves it about | Nothing to wear yet |
+| The lesson *Carrying the hurt* taught bugs to fetch their wounded | They always did. It teaches them to do it under fire | Their care is their own |
+
 **Still standing:** the Burial Law, Plots and colonists' graves, what bugs do with the dead, the bug called Shoveller, nine broods, landscapes that are only looks, the working title.
 
 ---
@@ -952,6 +973,7 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | 4 | Windows of bug horn, as the armour is of bug shell, never explained | Yes |
 | 5 | Striking the number, in place of the shovel ritual (section 3) | Yes |
 | 6 | Dull names for the nine peoples and the new places (4.1) | Yes, as working names |
+| 7 | The headquarters as a standing ship with a wall of drawers (8.6) | Yes. It shows where people come from, and how many are left, without a word |
 
 ## Where the real facts came from
 - **Pinnacles and pointed arches:** [Pinnacle](https://en.wikipedia.org/wiki/Pinnacle), [Washington National Cathedral](https://cathedral.org/discover/art-architecture/gothic-architecture-101/), [Smarthistory](https://smarthistory.org/gothic). Search summaries, not engineering papers.

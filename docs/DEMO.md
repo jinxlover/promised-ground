@@ -1,0 +1,53 @@
+# THE DEMO
+
+**The user's direction (4 December 2026)** ✔: *"bugs also need an HQ with a large synapse range the goal for the demo will be to destroy the enemy HQ while protecting your own in a protracted long term war played out over the surface of this 'planet' campaign and missions are shelved for now"*
+
+✔ is the user's. The rest is a proposal. **Balance is the user's** ✔: every number here is a setting.
+
+## 1. The game in one line
+**Destroy their headquarters. Keep yours standing. It is a long war across one planet.** ✔
+
+| | Humans | Bugs |
+|---|---|---|
+| **Headquarters** | The ship they landed in | **The Great Comb.** Our people call it *the Hive* |
+| **Makes** | Every person, for bread, cloth, tools and a bed | Every young bug, for shell, salt and sap |
+| **Also** | Sends out Engineers. Beacon for orbit | **The largest link circle on the planet** ✔: 2 km to start with. Inside it nobody goes wild |
+| **Toughness** | Very high ✔ | Very high ✔ |
+| **Lose it** | Defeat ✔ | Defeat ✔. Every link it held goes at once, and what is left of them runs wild. *Winning looks like that* |
+
+**Why the Great Comb looks as it does:** the link rides on copper ribs that run hot, so they must stand tall in moving air, and more ribs reach further. That makes it the biggest thing they own and the best target for miles. Its nurseries sit round its foot, in its warmth.
+
+## 2. How a war goes
+1. **Landing.** Each side has its headquarters and the ground round it, 15 to 22 km apart. A rush on foot can't work.
+2. **Growing.** Works, towns, gardens, nests. Scouts meet.
+3. **The line.** Both reach for the same ore. Trenches, psy towers, artillery, supply.
+4. **The arms race.** We study them. They change because of us.
+5. **The push.** Railway, tanks and shells on one side. Towers, tunnels and great bodies on the other.
+6. **The siege.** Bringing down a headquarters is the largest battle of the game.
+
+It can be saved and come back to. Both sides can be ahead and fall behind again.
+
+## 3. What is in, and what is shelved
+| In the demo | Shelved for now ✔ |
+|---|---|
+| Playing the humans against the computer's bugs | **Campaign, story and missions** |
+| One planet, made from a seed | The scripted opening. *(The rules behind it, such as Carriers and graves, may stay if they cost nothing)* |
+| Factory, supply, research, vehicles, artillery | Holdouts, the other eight broods |
+| Changes of size, distance and length in the menu | Playing as the bugs, co-op, versus. Later |
+| Every balance number on a slider | |
+
+## 4. The way there: builds you can open
+Each one is in the user's hands before the next begins, and what they say changes what comes next. **Gameplay before looks** ✔: everything new is a plain stand-in until it plays well.
+
+| Build | You can | New underneath |
+|---|---|---|
+| **1. The battle** *(done; the user: "this is a good little example")* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier, **the F12 developer panel: cheats, debugging and full logs** ✔ |
+| **2. The real game loop** ✔ *(next: "get a demo of the real game loop in to my hands next")* | **Win and lose, headquarters against headquarters,** on one large map. Dig resources, make ammunition and guns, carry them to the front, and go short when you don't. Order people and Engineers for a price, build defences and works. The Hive does the same its own way, spreads and attacks. Besiege it | Battle and factory rules become one world. Both headquarters. Supply. Engineers and building. The computer's bugs grow and attack by themselves. Plain stand-ins for everything new |
+| **3. More of it** | Whatever playing build 2 shows is missing: deeper works by hand, tanks, save and load | Vehicles, saving |
+| **4. The long war** | Cross the planet: second towns, railway, research, bugs that come back changed. Save and load | Whole planet, both computers' strategy |
+| **5. The demo** | All of it, start to finish, playing the way the user wants | **Now the looks:** models, effects, sound, then the film |
+
+Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
+
+## 5. Settings in the menu from build 2
+Planet size · distance between headquarters · each side's starting stock · each headquarters' health, armour and what it costs to make somebody · the Hive's link range · how boldly the bugs expand and attack · how fast they change.

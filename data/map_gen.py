@@ -5,7 +5,7 @@ import random, math, sys, json
 from collections import Counter, defaultdict
 from statistics import mean
 KM, CELL = 32, 4; N = KM // CELL                      # 8 x 8 districts of 4 km
-LOOKS = ["Farmland", "Grassland", "Dead forest", "Wetland", "Wreck fields", "Dark hills", "Desert", "Jungle", "Snow", "Volcanic"]   # LOOKS ONLY: no effect on resources, research, building or fighting
+LOOKS = ["Farmland", "Grassland", "Dead forest", "Wetland", "Stone fields", "Dark hills", "Desert", "Jungle", "Snow", "Volcanic"]   # LOOKS ONLY: no effect on resources, research, building or fighting
 #               chance in each 4 km district, amount, nothing nearer than this many km to a start
 ORES = {"Iron ore": (.25, 30000, 2.5), "Copper ore": (.21, 30000, 2.5), "Coal": (.20, 30000, 2.5), "Stone": (.17, 28000, 2.5), "Barrow earth": (.27, 32000, 2.5), "Crude": (.17, 90000, 9), "Heavy ore": (.16, 30000, 14)}
 ADVANCED = {"Crude", "Heavy ore"}                        # kept far from the HUMAN start, so nobody needs them, or trains, early

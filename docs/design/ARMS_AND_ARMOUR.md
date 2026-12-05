@@ -137,7 +137,7 @@ No ordinary automatic rifle in the first version. These are shapes for a game: n
 | **Field gun crew** | **Thin people with boxes over both ears.** No coat tails or shins. A rope harness | They lift heavy shells all day. Heat and deafness are what hurt them. **They keep the orange shoulder, in thin iron.** In gas they leave the gun. Bugs that reach them find them half undressed | 30 | 19 |
 | **Medic** | **The gate.** Two stretcher poles upright, canvas between. A white square, 400 mm, on chest and back, with an orange open hand | Poles on the back leave both hands free. A man on the ground can find the square. **Nobody may repaint it.** Never a cross. *Price: bugs go for whoever the others depend on, and he is labelled* | 49 | 36 |
 | **Signaller** | **The reel and the reed.** A drum of wire across the pack, a 1.6 m aerial leaning back | Wire first, because it can't be listened to. The aerial comes with Radio | 48 | 35 |
-| **Squad engineer** | **The slatted board,** 1.5 x 0.4 m, upright | Laid over resin, wire and gaps. Climbed as a ladder. Charges, cutters, his rifle ([ENGINEERS.md](ENGINEERS.md)) | 53 | 40 |
+| **Squad engineer** | **The coil:** a big roll of wire flat on the back, a bundle of stakes across it | What he puts up most. Cutters, charges, his rifle ([ENGINEERS.md](ENGINEERS.md)) | 53 | 40 |
 | **Engineers,** in fours | **The tool frame,** long handles standing up, round a handcart | Both hands free, tools found by feel. No heavy chest slab, because they bend all day. The short gun | 48 | 35 |
 
 *Smaller jobs:* **marksman,** sacking over helmet and shoulders that hides his paint. **Launcher,** the pipe and three rockets (53, 40). **Grenadier,** a basket on the chest. **Gas watch,** any rifleman with a rattle on his belt: nobody has a better answer than shouting early.
@@ -173,6 +173,8 @@ It goes on the plain shoulder, over every town gate, on shells and on wagons. Wo
 ---
 
 ## 7. Holdouts
+*Not in single player. Parked: GAME_BIBLE.md 9.*
+
 No numbers, nothing matching. **Their shape is soft where ours is blocky:** broad cloth hats, faded blue tarpaulin, work coats. Armour is a stove door, a wok, a tractor seat on a strap. They wear almost no shell, because they know whose it is. They leave gas too, but sooner and by paths they know, and nobody has ordered them to stay. A Holdout in a stolen suit has scraped off the orange, and the numbers with it. They are lighter, quicker and quieter than a regular, and one scythe goes straight through them.
 
 ---

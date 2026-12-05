@@ -55,12 +55,12 @@ A linked bug has none of these. It prices the lane again (A1). Wavering and goin
 | **S8** | **Worth:** what lies where, and can it be carried | Only as something to deny | Ore, shells, wrecks, our dead, theirs, the hurt |
 | **S9** | **Liquids and gas** on the real ground (`DOCTRINE.md` 3d) | A danger. Drains and high ground against water. **Against gas, only leaving** ✔ (B7) | A tool that can catch their own too |
 
-**What bugs have learned changes what they do.** Entries below name the lesson in *italics* (`design/BUG_LESSONS.md`). Without it they do a plainer version.
+**What bugs have learned changes what they do.** Entries below name the lesson in *italics* (`design/BUG_LESSONS.md`). Without it they do a plainer version. **In single player they begin with none** ✔: the first households come on upright and straight at the guns, and only the hive's shared sight, the banks, the tunnels and the partners save them.
 In W2 a battle starts with a given list of lessons. Earning them from bodies carried home comes later. Inside one battle they learn only by seeing.
 
 ## 3. The link: keeping it, cutting it
 ✔ The link is psionic, not scent, touch or drumming. Circles come from the **Comb (psy tower)** and the **Beadle (Psybug)**. Being cut off is rare, difficult and the result of poor planning.
-Circles, first guess: Comb 250 m, great Comb 600 m, Psybug 80 m, **Bier (Truck bug)** and **Verger (Hill bug)** 20 m. Inside any circle, a bug is linked to the whole hive.
+Circles, first guess: Comb 250 m, Great Comb (the Hive, their headquarters) 2 km, Psybug 80 m, **Bier (Truck bug)** and **Verger (Hill bug)** 20 m. Inside any circle, a bug is linked to the whole hive.
 
 ### 3.1 How the computer keeps its bugs linked
 **The spare rule.** For each household, count the links covering its middle. A healthy Comb counts as two, and neighbours' circles count. **Take one away. What is left is its spare.**
