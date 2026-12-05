@@ -1,4 +1,14 @@
-# LOOP-WHOLE: the whole war, played once by orders
+# LOOP-WHOLE: the whole war, played by orders (second time, after the join)
+
+**State: in progress (second run).** Copy E:/Dirtside-data/wt/loop-whole, branch loop/whole, on loop/base 009a089 (fast-forward, no clash).
+Now with Engineers who really build, trench lines, bunkers, five research entries and a Hive that grows, fights and defends.
+Logs: `E:/Dirtside-data/out/loop-whole/second/`.
+
+(Results of this run come here.)
+
+---
+
+# The first time (before the join), kept for comparison
 
 **State: done. The war was won by orders alone at 15:57 of game time, and lost (by doing nothing) at 2:32.** But it was won
 against a Hive that does almost nothing, so **the demo is not ready** as LOOP.md means it (see "Not reached").
