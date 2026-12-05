@@ -21,9 +21,14 @@ public sealed partial class BattleData
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
-    /// <param name="WalkBeside">Workers carry by hand between buildings no further apart than this.</param>
-    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it.</param>
-    public sealed record SupplyData(float Fetch, float LowDepot, int TruckHolds, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float WalkBeside, int CarryMen, float CutFor);
+    /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>
+    /// <param name="TruckLoading">Seconds to load or unload one piece.</param>
+    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it; no truck drives it meanwhile.</param>
+    /// <param name="Least">The smallest load worth a drive.</param>
+    /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
+    /// <param name="CratesPerMinute">Crates of rounds a squad uses in a minute of fighting: only for the minutes a depot shows.</param>
+    /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
+    public sealed record SupplyData(float Fetch, float LowDepot, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float CratesPerMinute, float ScorchEvery);
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>

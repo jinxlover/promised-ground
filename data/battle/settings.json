@@ -88,7 +88,7 @@
       "*.health": {"name": "{Many}: health", "means": "Those that stand keep the share they have left.", "times": [0.02, 10]},
       "*.armour": {"name": "{Many}: armour", "means": "0 to 10, the same scale as \"against armour\" of the weapons.", "range": [0, 10]},
       "*.crew": {"name": "{Many}: workers needed", "means": "With fewer it works slower.", "range": [0, 40]},
-      "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods.", "range": [0, 8000]},
+      "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods. A depot: of all goods together.", "range": [0, 100000]},
       "*.reach": {"name": "{Many}: reach (m)", "means": "Depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
       "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its workers.", "range": [0, 600]}
     } },
@@ -109,14 +109,17 @@
     { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
       "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
       "lowDepot": {"name": "Depots are kept filled to", "means": "Unless you set one yourself.", "range": [0, 1], "unit": "%"},
-      "truckHolds": {"name": "A truck carries", "means": "Pieces of any goods.", "range": [1, 200]},
+      "truckCarries": {"name": "A truck carries", "means": "Pieces of one kind of goods. Research may raise it.", "range": [1, 2000]},
       "truckLoading": {"name": "Seconds to load one piece", "means": "And to unload it.", "range": [0, 5]},
       "bombsPerShell": {"name": "Mortar bombs from one shell", "means": "Mortars need less.", "range": [1, 20]},
       "rocketsPerCrate": {"name": "Rockets in a crate", "means": "For the squad's launcher.", "range": [0, 20]},
       "roundsPerCrate": {"name": "Rounds in a crate", "means": "What one runner brings back.", "range": [100, 10000]},
-      "walkBeside": {"name": "Workers carry by hand up to (m)", "means": "Further apart it needs a truck.", "range": [0, 400]},
-      "carryMen": {"name": "A worker carries", "means": "Pieces.", "range": [1, 20]},
-      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it.", "range": [0, 900]}
+      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it. No truck drives it meanwhile.", "range": [0, 900]},
+      "least": {"name": "Smallest load worth a drive", "means": "Pieces. Less waits until there is more.", "range": [1, 200]},
+      "digRich": {"name": "Ore in a field for a mine's ordinary speed", "means": "Richer fields dig faster, poorer ones slower.", "range": [100, 500000]},
+      "digMost": {"name": "A mine on a rich field digs at most (times)", "means": "Its ordinary speed. It never digs slower than a quarter.", "range": [1, 10]},
+      "cratesPerMinute": {"name": "Crates a squad uses in a minute of fighting", "means": "Only for the minutes of fighting a depot shows.", "range": [0.1, 20]},
+      "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]}
     } },
     { "tab": "War", "group": "Building and mending", "at": "war.builders", "numbers": {
       "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},

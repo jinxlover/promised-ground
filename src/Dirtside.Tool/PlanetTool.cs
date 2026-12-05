@@ -15,8 +15,8 @@ internal static class PlanetTool
             Dirtside.Tool planet --march            squads in trucks and on foot, and nests, all the way from one headquarters to the other, time run fast
             Dirtside.Tool planet --hour             an hour of a quiet war as fast as it goes
             Dirtside.Tool planet --hash [--also]    the fight's number at 1, 4 and 10 threads
-            Dirtside.Tool planet --age [--hours H]  a long quiet war (10 hours): squads sent over the planet, depots built and taken down; memory, pages, save size and speed every hour
-                                                    --parts: every 10 minutes where the time went; --keep FILE: the war saved every hour as FILE.hN; --from FILE: begin with a saved war
+            Dirtside.Tool planet --age [--hours H] [--depots KM]  a long quiet war (10 hours): squads sent over the planet, depots built and taken down; memory, pages, save size and speed every hour
+                                                    --parts: every 10 minutes where the time went; --keep FILE: the war saved every hour as FILE.hN; --from FILE: begin with a saved war; --depots KM: a chain of depots out to KM (new wars only)
             --march --where: where those still on the way are, every ten minutes
             All: [--seed N] [--half M] [--apart M] [--threads N] [--seconds S] [--bugs N] [--squads N]
             --again N: the same fight N times, and for each tick the quickest, so that what else the PC does counts less
@@ -37,7 +37,7 @@ internal static class PlanetTool
             Console.WriteLine($"the quickest of the runs for each tick (the PC had other work too): {Times.Say(least!)}; the dearest ticks: {string.Join(", ", least!.Select((t, i) => (t, i)).OrderByDescending(x => x.t).Take(5).Select(x => $"{x.i + 1} ({x.t:F0} ms)"))}"); return 0;
         }
         if (o.ContainsKey("--march")) { Where = o.ContainsKey("--where"); using var s = Make((int)Num("--squads", 20), (int)Num("--bugs", 5000), threads); March(s, Num("--seconds", 7200)); return 0; }
-        if (o.ContainsKey("--age")) { Parts = o.ContainsKey("--parts"); KeepAs = o.GetValueOrDefault("--keep"); using var s = o.TryGetValue("--from", out var from) ? Dirtside.Sim.Save.WarSave.Load(from, threads) : Make((int)Num("--squads", 38), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); return Age(s, Num("--hours", 10), half, seed); }
+        if (o.ContainsKey("--age")) { Parts = o.ContainsKey("--parts"); KeepAs = o.GetValueOrDefault("--keep"); var loaded = o.TryGetValue("--from", out var from); using var s = loaded ? Dirtside.Sim.Save.WarSave.Load(from!, threads) : Make((int)Num("--squads", 38), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); if (!loaded && o.TryGetValue("--depots", out var far)) Depots(s, float.Parse(far)); return Age(s, Num("--hours", 10), half, seed); }
         if (o.ContainsKey("--hour"))
         {
             using var s = Make((int)Num("--squads", 10), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); var w = Stopwatch.StartNew(); var all = (int)(Num("--seconds", 3600) * 20); var done = 0; var worst = 0.0; var stops = 0; while (done < all) { var t = Stopwatch.GetTimestamp(); var n = s.Run(Math.Min(20, all - done), out var why); done += n; worst = Math.Max(worst, Stopwatch.GetElapsedTime(t).TotalMilliseconds / n); if (why != "" && stops++ < 5) Console.WriteLine($"stopped at {done / 20} s: {why}"); }
@@ -99,6 +99,13 @@ internal static class PlanetTool
             Console.WriteLine($"{hour,4}  {kept,7:F0}  {all,6:F0}  {ground,-40} {size / 1048576.0,7:F1} ({still:F0} ms still)  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F0}{(ended != "" ? "  (war over)" : woke != "" ? "  (Hive awake)" : "")}");
         }
         var grew = pages.Count >= 4 && pages[^1] > pages[pages.Count / 2] * 1.1; Console.WriteLine(grew ? "GROWING: the ground still grows in the second half" : "the ground stays within its limit"); return grew ? 1 : 0;
+    }
+
+    /// <summary>Depots every 2.5 km towards the Hive, out to so many km, and four more trucks, so that trucks drive far all the time (supply: works).</summary>
+    private static void Depots(BattleSim s, float km)
+    {
+        s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); var to = System.Numerics.Vector2.Normalize(new(hive.X - ship.X, hive.Z - ship.Z)); var kind = s.BuildingKinds.First(k => k.Name == "depot").Number; var truck = s.Makes.First(m => m.Made == Made.Truck).Number; for (var t = 0; t < 4; t++) s.Give(new Order(OrderKind.Make, s.War.Ours, What: truck));
+        for (var d = 2.5f; d <= km + 0.01f; d += 2.5f) for (var r = 0f; r < 400; r += 15) { var x = ship.X + to.X * d * 1000 + r * MathF.Cos(r); var z = ship.Z + to.Y * d * 1000 + r * MathF.Sin(r); var o = new Order(OrderKind.Build, -1, x, z, What: kind); if (!s.CanBuild(o).Can) continue; s.Give(o); Console.WriteLine($"a depot {d:F1} km out"); break; }
     }
 
     /// <summary>How long each tick takes, and what the worst of them did.</summary>
