@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Battle;
 /// <summary>The numbers of the war (data/battle/war.json, hive.json). They are part of the battle's numbers, so F1, the recording and live changes work for them too.</summary>
 public sealed partial class BattleData
 {
-    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive;
+    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive; public required ArmedData Armed;
 
     /// <param name="Holds">The most of each kind of goods in its store.</param>
     /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
@@ -14,7 +14,15 @@ public sealed partial class BattleData
         int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs)
     { public Cost Cost => new(Iron, Copper, Nitre, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+    /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre, string? Raises = null) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+
+    /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
+    /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
+    /// <param name="Crew">People on it: the sergeant, the gunner, a loader.</param>
+    /// <param name="Health">Its health (an ordinary truck's is in bodies.json).</param>
+    /// <param name="CrateEvery">Seconds between two crates it takes from a store in reach.</param>
+    public sealed record ArmedData(int Most, int Crew, float Health, float CrateEvery);
 
     /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name.</summary>
     public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food) { public Cost Cost => new(Iron, Copper, Nitre, Food); }

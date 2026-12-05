@@ -56,9 +56,9 @@ public sealed partial class BattleSim
                 }
                 case Purpose.Works:
                 {
-                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe];
+                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; if (r.Raises is not null && s.Work <= 0 && ArmedWhyNot() is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; }
                     if (s.Work <= 0) { if (!Pay(s.Side, r.Cost)) { s.Busy = 0; s.Why = Waits(s.Side, r.Cost); break; } s.Work = 0.001f; }
-                    s.Busy = 1; s.Why = ""; s.Work += 1 / MathF.Max(0.1f, r.Seconds); if (s.Work < 1) break; s.Work = 0; home.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
+                    s.Busy = 1; s.Why = ""; s.Work += 1 / MathF.Max(0.1f, r.Seconds); if (s.Work < 1) break; s.Work = 0; if (r.Raises is not null) { RaiseArmed(s); break; } home.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
                 case Purpose.Depot: foreach (var g in (ReadOnlySpan<int>)[(int)Good.Rounds, (int)Good.Shells]) if (s.Has[g] < WantOf(s, (Good)g) && w.Ship.Has[g] > 0) { w.Ship.Has[g]--; s.Has[g]++; } break;
                 case Purpose.Gun when s.Tube >= 0:

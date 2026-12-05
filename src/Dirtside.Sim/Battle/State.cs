@@ -97,7 +97,9 @@ internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, 
 /// <summary>A hole in the ground, out of sight of the line, that households come out of and go back into.</summary>
 internal struct Burrow { public float X, Z, Yaw, MouthX, MouthZ; public int Users; }
 
-internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers }
+internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers,
+    /// <summary>The crew of a gun truck: they ride it and its gunner fires from it (BattleSim.War.Armed.cs).</summary>
+    Armed }
 
 internal sealed class Household
 {

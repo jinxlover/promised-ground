@@ -65,7 +65,9 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false);
 
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
-public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers }
+public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
+    /// <summary>A gun truck: a truck with a gun and its crew. It takes every order a squad takes and is driven like a truck.</summary>
+    Vehicle }
 
 /// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0);

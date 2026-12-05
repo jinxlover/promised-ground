@@ -183,6 +183,12 @@
       "roadFaster": {"name": "Trucks are faster on a road by", "means": "Roads come from trucks driving the same way often.", "range": [0, 3], "unit": "%"},
       "wading": {"name": "Deep water slows everybody by", "means": "Nobody gets through a lake.", "range": [0, 0.95], "unit": "%"}
     } },
+    { "tab": "War", "group": "Gun trucks", "at": "war.armed", "numbers": {
+      "most": {"name": "Most gun trucks at once", "means": "Each is also one of the trucks and one of the squads.", "range": [0, 80]},
+      "crew": {"name": "People on a gun truck", "means": "A sergeant, the gunner, a loader.", "range": [1, 6]},
+      "health": {"name": "Health of a gun truck", "means": "An ordinary truck has the health under Bodies.", "range": [100, 20000]},
+      "crateEvery": {"name": "Seconds between two crates for a gun truck", "means": "It takes them from a store within the runner's reach.", "range": [1, 120]}
+    } },
     { "tab": "War", "group": "What we see", "at": "war.sight", "numbers": {
       "far": {"name": "People see the land as far as (m)", "means": "The map stays dark where nobody has been near.", "range": [50, 3000]},
       "building": {"name": "Buildings see the land as far as (m)", "means": "The same, for what we have built.", "range": [50, 3000]},
