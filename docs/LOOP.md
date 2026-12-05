@@ -12,6 +12,8 @@
 | **Tenth hour** | Three to six camps, a front of some kilometres held by trenches and bunkers, listening posts, guns carried forward pit by pit. Bugs have a dozen nests over the planet, each with tower, diggers and fighters. You cut one out of the link, take its field, hold it | Each nest you leave alone feeds the attack you get later. Each one you take shortens the way to the Hive |
 | **The end** (20 hours and more) | A chain of depots to within 2 km of the Hive, thousands of shells saved up, the largest battle of the war | 400,000 health and armour: rifles hardly scratch it |
 
+**Played once by orders** (`reports/loop-whole.md`, standard planet, seed 1). First hour: base standing 0:01, artillery 0:22, a howitzer 0:26. First evening: Hive woken 1:08, its attack 2:36 to 3:48, held. Tenth hour: not like the table: the depot chain stood 0.9 km from the Hive at 3:52, and after the one attack only some 50 bugs were left anywhere. The end: the Hive fell at 15:57 to eight howitzers, without a battle. Lost by doing nothing: 2:32. 0.4 to 1.1 ms a tick, 45 to 120 times as fast, memory level at 475 to 494 MB kept from hour 4. **The demo isn't ready: the Hive doesn't make the war of this table.**
+
 **Quiet time runs fast.** 16 and 64 times, and it stops by itself the moment a fight begins or something of yours is hurt. A march over the planet is then a minute, not half an hour.
 
 ## The planet

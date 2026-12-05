@@ -43,5 +43,5 @@ From `DEMO.md` and `PLAN.md` section 1, 4 December 2026. **Done** = seen working
 | Players can change the colour scheme ✔ | With the models, later | later |
 | The last test: push it until it breaks ✔ | After everything else | at the end |
 | The final check by an agent who has never played an RTS ✔ | After the breaking test | at the end |
-| The whole war played once, from landing to a headquarters falling, by orders only, before the user gets it | Planned after the join (`LOOP.md`) | at the end |
+| The whole war played once, from landing to a headquarters falling, by orders only, before the user gets it | Done (`reports/loop-whole.md`): won by orders at 15:57, lost by doing nothing at 2:32. Not the war of LOOP.md: the Hive attacks once and then nothing defends it; Engineers aren't needed. Two faults fixed on the way (a howitzer pit crashed the war; a depot chain carried 100 at a time) | at the end |
 | Limits shown where they bite (squads, guns, trucks, workers, buildings) | 48 howitzers, 48 mortars, 80 trucks, 16 gun trucks; buildings give their place back; greyed buttons say the limit ('Most gun trucks: 16 of 16') | base, panels |
