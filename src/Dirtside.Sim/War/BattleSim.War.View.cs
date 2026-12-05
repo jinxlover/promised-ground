@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 // What the player sees of the war (WarView.cs). Only reading; nothing here changes the war.
 public sealed partial class BattleSim : IWar
 {
-    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars"];
+    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars", "Iron ore"];
 
     public bool AtWar => _w is not null;
     public string NameOf(Good good) => (uint)good < (uint)GoodNames.Length ? GoodNames[(int)good] : "";

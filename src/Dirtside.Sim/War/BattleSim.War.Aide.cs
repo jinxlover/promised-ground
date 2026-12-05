@@ -48,9 +48,9 @@ public sealed partial class BattleSim
             case OrderKind.Build:
             {
                 if ((uint)o.What >= (uint)_d.Buildings.Length || o.Group != -1 && Own(o.Group) is null) return false; var d = _d.Buildings[o.What];
-                return d.Whose == Side.Humans && Lined(d) && Commander.Free(LineCost(d, LineLength(o))); // trench lines and banks, labour only: never a bunker or anything with a price
+                return d.Whose == Side.Humans && Dug(d) && Commander.Free(LineCost(d, LineLength(o))); // trench lines and banks, labour only: never a bunker or anything with a price
             }
-            case OrderKind.Mend: return Own(o.Group) is { Trade: Trade.Engineers or Trade.Plough } && o.What >= 0 && Find(o.What) is { Side: Side.Humans, Ruin: false, Built: < 1f } s && Lined(KindOf(s)); // an unfinished outline: that is digging, not mending
+            case OrderKind.Mend: return Own(o.Group) is { Trade: Trade.Engineers or Trade.Plough } && o.What >= 0 && Find(o.What) is { Side: Side.Humans, Ruin: false, Built: < 1f } s && Dug(KindOf(s)); // an unfinished outline: that is digging, not mending
             default: return false; // Make, Unmake, Switch, Rally, Want, First, Remove, Fire, Smoke, Cease, Auto, Patrol, Follow, Join, Part
         }
     }
@@ -85,7 +85,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Aide == 0 || q.Trade is not (Trade.Engineers or Trade.Plough) || q.Hand != 0 || Site(q) is not { } s) continue;
-            if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Lined(KindOf(s)) && NearAide(s)) continue; q.Site = -1; q.Hand = 2;
+            if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Dug(KindOf(s)) && NearAide(s)) continue; q.Site = -1; q.Hand = 2;
         }
     }
 

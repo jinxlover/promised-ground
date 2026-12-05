@@ -38,7 +38,7 @@ public sealed class WarLabels : IPlayPart
         var under = -1; var underFar = _nearLabel * _nearLabel; var onFoot = false;
         var all = s.Buildings; for (var i = 0; i < all.Length; i++)
         {
-            ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (!b.Known || k.Does is Purpose.Bank or Purpose.Trench || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
+            ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (!b.Known || k.Does.IsLine() || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
             var foot = !onFoot && _ground is { } g && Footprint.Holds(b, k, g, 0.5f); if (foot) { under = b.Number; onFoot = true; }
             if (!project(new Vector2(b.X, b.Z), (b.Ruin ? 2 : k.Height * 1.1f) + 1, out var at) || at.X < -100 || at.Y < -20 || at.X > ui.Size.X + 100 || at.Y > ui.Size.Y + 60) continue; _seen.Add(((b.Number == c.ChosenBuilding ? -1e9f : k.Does == Purpose.Headquarters ? -1e8f : 0) + Vector2.DistanceSquared(at, ui.Size / 2), i, at));
             var d = Vector2.DistanceSquared(at, _mouse); if (!onFoot && d < underFar) { underFar = d; under = b.Number; }

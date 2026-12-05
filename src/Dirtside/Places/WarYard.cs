@@ -30,7 +30,7 @@ public sealed class WarYard : ILivePart
         if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
-            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does is Purpose.Bank or Purpose.Trench) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does.IsLine()) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
             // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
             var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
             if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;

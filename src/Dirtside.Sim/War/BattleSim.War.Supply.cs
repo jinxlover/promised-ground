@@ -52,7 +52,7 @@ public sealed partial class BattleSim
 
     private void PayBack(Side side, in Cost c, float share = 1) { var home = side == Side.Bugs ? _w!.Hive : _w!.Ship; for (var g = 1; g < WarState.Goods; g++) { var n = (int)(c[(Good)g] * share); home.Has[g] += n; _w.Out[(int)side, g] -= n; } }
 
-    private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for coal", "Waiting for food", "Waiting for howitzers", "Waiting for mortars"];
+    private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for coal", "Waiting for food", "Waiting for howitzers", "Waiting for mortars", "Waiting for iron ore"];
 
     /// <summary>Once a second: digging and making, each into its own store. Every tick: the trucks (.Haul.cs).</summary>
     private void StepSupply()

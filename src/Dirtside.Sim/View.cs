@@ -12,6 +12,8 @@ public enum Side : byte { Nobody = 0, Humans = 1, Bugs = 2 }
 public enum Act : byte
 {
     Idle, Walk, Run, Crawl, TakeCover, Aim, Fire, Reload, Throw, Strike, Work, Lift, Carry, Feed, Fly, Emerge, Flinch, Wounded, Dead, Ride,
+    /// <summary>Digging a trench or bank with a shovel in his hands (Build 4: workers, riflemen beside their engineer, Engineers).</summary>
+    Dig,
 }
 
 /// <summary>What a carried, piled or moved load looks like (an index into the item list of the game data).</summary>
@@ -55,6 +57,8 @@ public struct BodyView
     public bool Asleep;
     /// <summary>Slot: his place in his squad or household (0: the sergeant). Role: his job, as numbered in Battle/State.cs (0 rifleman, 1 sergeant, 2 medic, 3 machine gunner, 4 his mate, ...).</summary>
     public byte Slot, Role;
+    /// <summary>Radians up (+) or down (-) of the gun or rifle against level; 0 when nobody is aiming by hand (Build 4, direct control).</summary>
+    public float AimPitch;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
@@ -81,9 +85,10 @@ public struct PlaceView
 
 public enum HappeningKind : byte
 {
-    /// <summary>A weapon went off at From towards To. Size = calibre in mm.</summary>
+    /// <summary>A weapon went off at From towards To. Size = calibre in mm. What = the weapon (W in the rules' Fx); W = 2: a rocket left the
+    /// tube, its path is <c>Battle/RocketPath</c> (Build 4).</summary>
     Shot,
-    /// <summary>Something burst at To. What = munition index. Size = kg of explosive.</summary>
+    /// <summary>Something burst at To. What = munition index. Size = kg of explosive. Other = the body it struck, -1 none.</summary>
     Blast,
     /// <summary>Body was hit at To, from direction From. Size = damage share 0..1. What = part index, 255 none.</summary>
     Hit,
@@ -96,6 +101,14 @@ public enum HappeningKind : byte
     Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
     /// <summary>A cloud of gas at To. Size = its radius.</summary>
     Gas,
+    /// <summary>Build 4: a body thrown by a blast lands at To (it left from where it lay). Size = how hard, 0..1.</summary>
+    Thrown,
+    /// <summary>Build 4: a thump post of the sonic fence struck the ground at To. Size = its ring's reach in metres.</summary>
+    Thump,
+    /// <summary>Build 4: the ground heaves where bugs are about to break out of a tunnel at To. Size = the hole's radius.</summary>
+    Heave,
+    /// <summary>Build 4: a tank round left the gun at To along From (the battle tank or the howitzer tank). Size = calibre in mm.</summary>
+    Cannon,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an

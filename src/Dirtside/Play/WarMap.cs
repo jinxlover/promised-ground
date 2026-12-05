@@ -92,7 +92,7 @@ public sealed class WarMap : IPlayPart
         }
         foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does is Purpose.Bank or Purpose.Trench) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var r = main ? 5 * k : 2.3f * k; if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
+            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var r = main ? 5 * k : 2.3f * k; if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
             if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), kind.Shown, ours ? Bone : new Vector4(0.55f, 0.75f, 0.25f, 1), main ? 15 : 12); if (main && ours is false) continue;
         }
@@ -151,7 +151,7 @@ public sealed class WarMap : IPlayPart
 
     private string Under(IWar war, WarSight s, Vector2 m)
     {
-        var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && s.Kinds[b.Kind].Does is not (Purpose.Bank or Purpose.Trench)) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {b.Built * 100:0}%" : b.Why != "" ? ". " + b.Why : "")}";
+        var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && !s.Kinds[b.Kind].Does.IsLine()) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {b.Built * 100:0}%" : b.Why != "" ? ". " + b.Why : "")}";
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound && Vector2.Distance(new(now.GuessX, now.GuessZ), m) < now.GuessR) return "Orbit saw the Hive somewhere in this circle. Send a squad to find it.";
         for (var i = 0; i < _patchesN; i++) if (_patches[i].Found && Vector2.Distance(new(_patches[i].X, _patches[i].Z), m) < MathF.Max(reach, _patches[i].Radius)) return WarLabels.OreWords(war.NameOf(_patches[i].Good), _patches[i].Good, _patches[i].Left, _patches[i].Full);
         foreach (var (way, line) in _ways) if (line.Why != "") for (var i = 1; i < way.Length; i++) { var ab = way[i] - way[i - 1]; var t = Math.Clamp(Vector2.Dot(m - way[i - 1], ab) / MathF.Max(1, ab.LengthSquared()), 0, 1); if (Vector2.Distance(way[i - 1] + ab * t, m) < reach * 0.6f) return line.Why; } return "";

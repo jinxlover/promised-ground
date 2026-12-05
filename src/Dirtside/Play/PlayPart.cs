@@ -24,6 +24,9 @@ public interface IPlayPart : IDisposable
     IReadOnlyList<(string Key, string What)> Keys => [];
 }
 
+/// <summary>Build 4: how a body is driven by hand. First: through his eyes (a vehicle: the gunner's sight). Shoulder: over the shoulder (a vehicle: the chase camera). Aim: the howitzer tank's top-down aim view.</summary>
+public enum DirectView : byte { None, First, Shoulder, Aim }
+
 public sealed class PlayContext
 {
     /// <summary>The picture. It is made anew when the player changes the graphics: ask for it here each time, don't keep it.</summary>
@@ -53,6 +56,10 @@ public sealed class PlayContext
     public int Planning { get; set; } = -1;
     /// <summary>The build bar, or a headquarters' bar, has its letters on the keys: whoever commands troops takes no letters now. The bar sets it, every frame.</summary>
     public bool BarOpen { get; set; }
+    /// <summary>Build 4, direct control: how the player drives a body by hand now (T cycles it), and the body's Id (-1: nobody). While it is not None its own keys win
+    /// (W A S D, mouse, Shift, C, Z, R, G, Space, 1-9, middle click, Esc). The direct-control part keeps it.</summary>
+    public DirectView Direct { get; set; }
+    public int DirectBody { get; set; } = -1;
     /// <summary>Words over things on the land: say them here, never with IUi.Word, and no two ever overlap.</summary>
     public Labels Labels { get; init; } = new();
     /// <summary>What the player has done, by name. Whoever carries out something the player did says so.</summary>

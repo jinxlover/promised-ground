@@ -5,8 +5,9 @@ namespace Dirtside.Sim;
 // What a war shows beyond a battle, and what the panels may ask. Like View.cs: read between steps, never written. Everything is changed through ICommanded.Give.
 // Buildings are PlaceViews too (PlaceView.Id = BuildingNow.Number), so the picture draws them without reading this file.
 
-/// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.</summary>
-public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar }
+/// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.
+/// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay.</summary>
+public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -39,12 +40,45 @@ public enum Purpose : byte
     Hospital,
     /// <summary>Fits squads with kit (<see cref="KitInfo"/>).</summary>
     Fitting,
+
+    // ---- Build 4 (the tracks that own each fill in what it does; until then it is a plain building)
+    /// <summary>The sonic fence: thump posts along a drawn line, run on power; bugs can't tunnel under its band.</summary>
+    Fence,
+    /// <summary>A power pole (small, medium, big): placed one by one or dragged as a line. Poles live in the war's power net (<see cref="PowerView"/>), not as buildings.</summary>
+    PowerPole,
+    /// <summary>A pipe along a drawn line: water and steam between pump, boilers and engines.</summary>
+    Pipe,
+    /// <summary>The offshore pump: stands at water and gives water.</summary>
+    Pump,
+    /// <summary>Burns coal to turn water into steam.</summary>
+    Boiler,
+    /// <summary>Turns steam into power for the poles' grid.</summary>
+    SteamEngine,
+    /// <summary>A furnace workers feed by hand: iron ore and coal into iron.</summary>
+    HandFurnace,
+    /// <summary>A mine that digs by power, without workers.</summary>
+    ElectricMine,
+    /// <summary>A furnace that smelts by power.</summary>
+    ElectricFurnace,
+    /// <summary>A box of a yard that belts and arms fill and empty.</summary>
+    YardBox,
+    /// <summary>The bugs' way up from a tunnel (bug name: [NAME SLOT]).</summary>
+    BugHole,
+}
+
+/// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
+public static class Purposes
+{
+    /// <summary>Drawn along a line with the line tool: banks, trenches, the fence, pipes and pole lines.</summary>
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Fence or Purpose.Pipe or Purpose.PowerPole;
+    /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
+    public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
-public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0)
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0)
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
@@ -57,10 +91,19 @@ public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nes
     /// <summary>A Plough, the Engineers' digging machine.</summary>
     Plough,
     /// <summary>Kit for one squad, made at a fitting hall (<see cref="KitInfo"/>).</summary>
-    Kit }
+    Kit,
+    /// <summary>Build 4: mobile artillery, a howitzer on tracks, made at the gun works.</summary>
+    HowitzerTank,
+    /// <summary>Build 4: the battle tank (the Ox), made at the gun works.</summary>
+    BattleTank }
 
-/// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
-public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
+/// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
+/// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
+public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why)
+{
+    public IReadOnlyList<string> Needs { get; init; } = [];
+    public string Icon { get; init; } = "";
+}
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
 /// Long: a bank or trench line, so many metres long; X, Z is its middle and Yaw its way. Built: the share of it dug from its start.
@@ -107,6 +150,32 @@ public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, flo
 
 /// <summary>A line the AI commander holds or makes for, from A to B. State: what it is doing there.</summary>
 public readonly record struct AideLineNow(int Number, float AX, float AZ, float BX, float BZ, byte State);
+
+// ---- Build 4 views. Each is answered by the track that owns it; until then the Copy calls return nothing.
+
+/// <summary>A yard: a square of the ground where belts, arms, boxes and electric machines stand on a grid. Riders: items on its belts now. Lanes: strips of belt drawn.</summary>
+public readonly record struct YardView(int Number, float X, float Z, float Half, int Things, int Riders, int Lanes);
+/// <summary>One thing on a yard's grid. Kind: its building kind (<see cref="BuildingInfo.Number"/>). Dir 0..3 as <see cref="Order.Dir"/>. Busy 0..1. Power: the share of its need it gets, 0..1.</summary>
+public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power);
+/// <summary>A strip of belt in a yard, for the painted, arrowed tiles: from cell to cell, which way it runs, how fast its surface moves (m/s), and the riders on it from First, Count of them.</summary>
+public readonly record struct LaneStrip(int Yard, int FromX, int FromZ, int ToX, int ToZ, byte Dir, float Speed, int First, int Count);
+/// <summary>One item riding a belt: where it is and what it is (<see cref="Good"/>).</summary>
+public readonly record struct Rider(float X, float Z, Good Good);
+
+/// <summary>A power pole (<see cref="Purpose.PowerPole"/>): where, size 0 small 1 medium 2 big, its grid, and how many wires leave it (<see cref="PowerLink"/>).</summary>
+public readonly record struct PowerPoleView(int Number, float X, float Z, byte Size, int Grid, int Links);
+/// <summary>A wire between two poles.</summary>
+public readonly record struct PowerLink(int A, int B);
+/// <summary>A grid of linked poles: what its engines give and its machines ask for (kW), and the share everything on it runs at now (0..1).</summary>
+public readonly record struct PowerView(int Grid, float SupplyKw, float DemandKw, float Share, int Poles);
+/// <summary>A piece of the steam chain: pump, boiler, engine or pipe (building number), and how hard it works now (0..1).</summary>
+public readonly record struct SteamPiece(int Building, Purpose Does, float Busy);
+
+/// <summary>Where the ground trembles over a tunnel the bugs dig, as far as our side can feel it. Strength 0..1.</summary>
+public readonly record struct TremorView(float X, float Z, float Radius, float Strength);
+
+/// <summary>A post of the sonic fence: where, whether it thumps now (it has power), and the band it holds (FromX, FromZ to ToX, ToZ, BandHalf metres either side).</summary>
+public readonly record struct FenceView(int Building, float X, float Z, bool Working, float FromX, float FromZ, float ToX, float ToZ, float BandHalf);
 
 /// <summary>One kind of squad kit, made at a fitting hall. Number: what <see cref="OrderKind.Make"/> calls it there, and its bit in <see cref="GroupInfo.Kits"/>. Locked: "" or what must be researched first.</summary>
 public readonly record struct KitInfo(int Number, string Name, string Shown, string Means, Cost Cost, float Seconds, string Locked);
@@ -168,6 +237,21 @@ public interface IWar : ICommanded
     int CopyAideLines(Span<AideLineNow> into) => 0;
     /// <summary>The kinds of squad kit.</summary>
     int CopyKits(Span<KitInfo> into) => 0;
+
+    // ---- Build 4 (answered by the yards, power, tunnels and fence tracks; empty until then)
+    int CopyYards(Span<YardView> into) => 0;
+    int CopyYardThings(int yard, Span<YardThing> into) => 0;
+    int CopyLanes(int yard, Span<LaneStrip> into) => 0;
+    /// <summary>The riders of a yard, as <see cref="LaneStrip.First"/> and Count index them.</summary>
+    int CopyRiders(int yard, Span<Rider> into) => 0;
+    int CopyPoles(Span<PowerPoleView> into) => 0;
+    int CopyPowerLinks(Span<PowerLink> into) => 0;
+    int CopyGrids(Span<PowerView> into) => 0;
+    int CopySteam(Span<SteamPiece> into) => 0;
+    int CopyTremors(Span<TremorView> into) => 0;
+    int CopyFence(Span<FenceView> into) => 0;
+    /// <summary>The research queue: make numbers (<see cref="MakeInfo.Number"/>) in order, the first being researched.</summary>
+    int CopyResearch(Span<int> into) => 0;
 }
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>

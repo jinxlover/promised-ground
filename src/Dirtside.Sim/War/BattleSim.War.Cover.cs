@@ -128,7 +128,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (s.Laid <= 0 || d.Does is not (Purpose.Trench or Purpose.Bank)) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
+                    if (s.Laid <= 0 || !d.Does.IsDug()) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building

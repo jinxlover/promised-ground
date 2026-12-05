@@ -62,6 +62,11 @@ public enum OrderKind : byte
     Join,
     /// <summary>Group = any member: the whole band falls apart into its squads.</summary>
     Part,
+
+    // ---- Build 4
+    /// <summary>The research queue (a war only): What = the research's make number (<see cref="MakeInfo.Number"/>). X = 0: add it at the end of the queue, 1: move it to
+    /// the front, -1: take it out of the queue. Group is not used.</summary>
+    Research,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -72,7 +77,9 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 /// <summary>One order for one group. Orders are part of the battle: same seed and same orders at the same ticks, same battle.</summary>
 /// <param name="Shape">How they stand there, and walk there while nobody shoots.</param>
 /// <param name="Then">True: after what they have been told already (Shift). False: instead of it.</param>
-public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false);
+/// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand. Belts are
+/// built as straight pieces from X, Z to ToX, ToZ, one order a piece; their direction is the way the piece runs.</param>
+public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0);
 
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
 public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
@@ -104,6 +111,34 @@ public readonly record struct FireGuess(bool Can, string Why, float Seconds, flo
 /// <summary>What a battery is doing with its order. Lands: seconds until the next salvo bursts, out of Of. Left: salvos still to come (-1: until told). Seen: somebody watches the place.</summary>
 public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left);
 
+/// <summary>What the player's hands do to the one body he drives by hand (Build 4, direct control), sent once a frame while he drives it.</summary>
+/// <param name="Body">The body's Id; -1 lets go (back to commanding).</param>
+/// <param name="Move">W A S D: x right, y forward, each -1..1, against the body's (or hull's) own facing.</param>
+/// <param name="Yaw">Where he looks: radians, as <see cref="BodyView.Yaw"/>.</param>
+/// <param name="Pitch">Radians up (+) or down (-).</param>
+/// <param name="AimX">The ground point aimed at (the howitzer tank's aim view, and where the cursor is in the shoulder and aim views).</param>
+/// <param name="View">1 first person (a vehicle: the gunner's sight), 2 over the shoulder (a vehicle: the chase camera), 3 the howitzer tank's top-down aim view.</param>
+public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, float Yaw, float Pitch, SteerKeys Keys, float AimX, float AimZ, byte View);
+
+/// <summary>The keys held while driving a body by hand (<see cref="Steer"/>).</summary>
+[Flags]
+public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crouch = 8, Prone = 16, Reload = 32, NextWeapon = 64, Grenade = 128, Vault = 256 }
+
+/// <summary>What the driven body can do now, for the hands' sight and the panel (<see cref="ICommanded.Steering"/>). Default: nobody is driven.</summary>
+/// <param name="Body">The driven body's Id, or -1.</param>
+/// <param name="Able">He can be driven; when not, <paramref name="Why"/> says why it stopped in a few words (dead, asleep, carried, gone).</param>
+/// <param name="Rounds">Rounds in the weapon now; Magazines: full ones left. Reload: 0..1 of the way through a reload (0 none).</param>
+/// <param name="Spread">Radians of spread now (moving, firing, fear and wounds add to it).</param>
+/// <param name="HullYaw">Vehicles: hull and turret facing, gun elevation (radians), speed (m/s), shells aboard; Settled: stopped long enough to fire (the howitzer tank).</param>
+/// <param name="Least">The howitzer tank: the nearest and farthest it can shoot (m), where the shell would land now, its flight in seconds, whether the gun is on the
+/// bearing, and a word for the panel: "Ready", "Settling", "Turning" or "Loading".</param>
+public readonly record struct SteerNow(int Body = -1, bool Able = false, string Why = "", int Rounds = 0, int Magazines = 0, float Reload = 0, float Spread = 0,
+    float HullYaw = 0, float TurretYaw = 0, float TurretPitch = 0, float Speed = 0, int Shells = 0, bool Settled = false,
+    float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "")
+{
+    public static SteerNow Nobody => new(-1);
+}
+
 /// <summary>A battle somebody can command. Everything here is called between steps, from one thread.</summary>
 public interface ICommanded : ISim
 {
@@ -128,4 +163,8 @@ public interface ICommanded : ISim
     EnterGuess CanEnter(int group, float x, float z) => new(false, 0, "");
     /// <summary>The groups fighting as one band with this one, itself included; 0 if it stands alone.</summary>
     int CopyBand(int group, Span<int> into) => 0;
+    /// <summary>Build 4: the player drives one body by hand (<see cref="Sim.Steer"/>). Body -1 lets go. Default: nothing happens.</summary>
+    void Steer(in Steer steer) { }
+    /// <summary>Build 4: what the driven body can do now. Default: nobody is driven.</summary>
+    SteerNow Steering() => SteerNow.Nobody;
 }

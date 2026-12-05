@@ -51,7 +51,10 @@ public sealed partial class BattleSim
     private static float Faces(in Told o) => (o.ToX - o.X) * (o.ToX - o.X) + (o.ToZ - o.Z) * (o.ToZ - o.Z) > 1 ? MathF.Atan2(o.ToX - o.X, o.ToZ - o.Z) : -MathF.PI / 2;
     private static float LineYaw(in Told o) => MathF.Atan2(o.ToX - o.X, o.ToZ - o.Z);
     /// <summary>Drawn along a line: banks and trench lines. A squad's own engineer may build these.</summary>
-    private static bool Lined(BattleData.BuildingData d) => d.Does is Purpose.Bank or Purpose.Trench;
+    /// <summary>Built along a drawn line, priced by its length (<see cref="Purposes.IsLine"/>).</summary>
+    private static bool Lined(BattleData.BuildingData d) => d.Does.IsLine();
+    /// <summary>Dug into the ground, labour only: what squads and Ploughs dig and the AI commander may lay (<see cref="Purposes.IsDug"/>).</summary>
+    private static bool Dug(BattleData.BuildingData d) => d.Does.IsDug();
     private float LineLength(in Told o) => Math.Clamp(Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ)), 2, MathF.Max(2, _d.Builders.Longest));
     private Cost LineCost(BattleData.BuildingData d, float length) { var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(1, _d.Builders.LineStep) - 0.001f)); return new Cost(d.Iron * n, d.Copper * n, d.Coal * n, d.Food * n); }
     private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
@@ -242,7 +245,7 @@ public sealed partial class BattleSim
                 if ((q.X - q.HeapX) * (q.X - q.HeapX) + (q.Z - q.HeapZ) * (q.Z - q.HeapZ) > 30 * 30) { q.Heaped = 0; q.HeapWork = 0; q.HeapX = q.X; q.HeapZ = q.Z; }
                 q.Site = -1; if (q.Order == Order.Hold && q.Near == 0 && (_tick - q.Since) * Dt >= bd.DigAfter)
                 {
-                    var bdist = 40f * 40f; foreach (var s in w.Buildings) { if (s.Ruin || s.Built >= 1 || s.Side != Side.Humans || !Lined(KindOf(s))) continue; var p = WorkAt(s, q.X, q.Z); var d = (p.X - q.X) * (p.X - q.X) + (p.Y - q.Z) * (p.Y - q.Z); if (d < bdist) { bdist = d; q.Site = s.Number; q.SiteAt = s.Slot; } }
+                    var bdist = 40f * 40f; foreach (var s in w.Buildings) { if (s.Ruin || s.Built >= 1 || s.Side != Side.Humans || !Dug(KindOf(s))) continue; var p = WorkAt(s, q.X, q.Z); var d = (p.X - q.X) * (p.X - q.X) + (p.Y - q.Z) * (p.Y - q.Z); if (d < bdist) { bdist = d; q.Site = s.Number; q.SiteAt = s.Slot; } }
                 }
             }
             q.Wall = -1; if (q.Order == Order.Counter && q.Trade is Trade.Soldiers or Trade.Armed)
@@ -281,7 +284,7 @@ public sealed partial class BattleSim
         {
             if (q.Order != Order.Hold || (_tick - q.Since) * Dt < bd.DigAfter) return false; s = Site(q);
             if (s is null) { if (q.Heaped >= bd.Kit) return false; var h = HeapSpot(q, q.Heaped); t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true; }
-            if (!Lined(KindOf(s))) return false; // he builds nothing else
+            if (!Dug(KindOf(s))) return false; // he builds nothing else
         }
         else return false;
         if (!Wants(s)) return false; var at = Spot(s, b.Slot); if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false; // still on the way: with his squad
@@ -326,7 +329,7 @@ public sealed partial class BattleSim
 
     // ---- People, trucks, research: two lines at the ship
 
-    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars"];
+    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore"];
     private static readonly string MostWorkers = $"Most workers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 

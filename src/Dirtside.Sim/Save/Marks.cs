@@ -51,5 +51,5 @@ internal static class Marks
     /// <summary>As <see cref="AgainstAttribute"/>.</summary>
     public static readonly Dictionary<string, string> Against = new() { ["Footing._walk"] = "_base", ["Footing._top"] = "_base" };
     /// <summary>As <see cref="GrowsAttribute"/>.</summary>
-    public static readonly HashSet<string> Grows = ["Structure.Has", "Structure.Coming", "Structure.Going", "WarState.In", "WarState.Out", "WarState.InWas", "WarState.OutWas", "BattleTally.Choices", "BattleTally.StuckBy"];
+    public static readonly HashSet<string> Grows = ["Structure.Has", "Structure.Coming", "Structure.Going", "WarState.In", "WarState.Out", "WarState.InWas", "WarState.OutWas", "HiveMind.Owed", "BattleTally.Choices", "BattleTally.StuckBy"];
 }

@@ -50,7 +50,7 @@ public sealed class WarBar : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _now += input.Dt; if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= 40) Look();
-        var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c) is { Does: Purpose.Bank or Purpose.Trench }; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
+        var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c)?.Does.IsLine() == true; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
         if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else _open = !_open; if (_open) c.Deeds.Did("open build"); }
@@ -75,7 +75,7 @@ public sealed class WarBar : IPlayPart
     private void Place(PlayContext c, PlayInput input)
     {
         if (Planned(c) is not { } k) { Drop(c); return; }
-        var line = k.Does is Purpose.Bank or Purpose.Trench;
+        var line = k.Does.IsLine();
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (line && _from is not null) EndLine(); else Drop(c); return; } // a line: first the chain ends, then the tool goes
         if (!input.Ctrl && input.Take("R")) _yaw += TurnStep;
         _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input);
@@ -128,7 +128,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>Gives the order if the rules allow it; true when given. A chosen group of Engineers, or a Plough, builds it themselves (Group), else whoever is free (-1).</summary>
     private bool Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
     {
-        var line = k.Does is Purpose.Bank or Purpose.Trench; var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (!line) _from = null; return false; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); if (!line) _from = null; return false; }
+        var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (!line) _from = null; return false; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); if (!line) _from = null; return false; }
         c.Battle.Give(o with { Group = Team(c) }); c.Deeds.Did("place " + k.Name); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
     /// <summary>The first chosen group of Engineers or Ploughs, or -1.</summary>
@@ -157,7 +157,7 @@ public sealed class WarBar : IPlayPart
         const float wide = 740; var at = new Vector2(MathF.Max(270, (ui.Size.X - wide) / 2 - 120), ui.Size.Y - 340);
         if (ui.Panel("build", "Build", at, new Vector2(wide, 0), false))
         {
-            ui.Text(c.Planning < 0 ? "Pick a building. Engineers build it. Nothing is paid until you put it down." : Planned(c) is { Does: Purpose.Bank or Purpose.Trench } ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R turns it. Right click puts it back.", Ui.Dim, 14);
+            ui.Text(c.Planning < 0 ? "Pick a building. Engineers build it. Nothing is paid until you put it down." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R turns it. Right click puts it back.", Ui.Dim, 14);
             for (var i = 0; i < _kinds.Count; i++)
             {
                 var k = _kinds[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 4 != 0) ui.SameLine(); ui.Call("build." + k.Name);
@@ -205,7 +205,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>The building's outline on the ground where it would stand, green or red, and the rules' reason beside it.</summary>
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
-        if (_at is not { } here) return; var line = k.Does is Purpose.Bank or Purpose.Trench; var a = _from ?? here; var o = line ? _from is null ? Plan(k, a, here) : LinePlan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10);
+        if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here; var o = line ? _from is null ? Plan(k, a, here) : LinePlan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10);
         var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); _words = Words(k, a, here, line); }
         var ok = _guess.Can && _guess.CanPay; var ink = ok ? Can : Cannot;
         if (line)
