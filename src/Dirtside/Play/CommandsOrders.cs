@@ -41,7 +41,7 @@ public sealed partial class Commands
             case "holdfire":
             {
                 var all = true; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i]) && !_g[i].HoldsFire) all = false; // some hold and some don't: on for all. Only a second press turns it off
-                foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) c.Battle.Give(new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off. They shoot at any bug in range" : $"Hold fire: on. They shoot only when attacked. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
+                foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off. They shoot at any bug in range" : $"Hold fire: on. They shoot only when attacked. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
             }
         }
         c.Deeds.Did("order " + deed);
@@ -120,9 +120,10 @@ public sealed partial class Commands
 
     private void RightDown(PlayContext c, PlayInput input)
     {
-        _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _rBug = BugAt(c, input.Mouse); _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
-        var under = Under(c, input.Mouse, out _); _faceMode = under >= 0 && _chosen.Contains(under); _rFollow = under >= 0 && !_chosen.Contains(under) && Find(under) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers && _g[i].Side == Side.Humans ? under : -1;
-        if (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rAt is not null) _hand = Hand.Right;
+        // What the button does was decided once this frame (Hover, CommandsIntent.cs), so the badge by the pointer never says one thing while the click does another.
+        _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
+        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rMend = _want == Want.Mend ? _wantHouse : -1;
+        if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rAt is not null)) _hand = Hand.Right;
     }
 
     private void RightHeld(PlayContext c, PlayInput input)
@@ -130,11 +131,13 @@ public sealed partial class Commands
         _rHeld += input.Dt; var drag = Vector2.Distance(_rPress, input.Mouse) >= DragPixels;
         if (input.LeftPressed) { _hand = Hand.Free; _planN = _ghostN = 0; Take(input); Say("Never mind"); return; } // left click while holding: cancelled
         if (_rBug >= 0 && !drag) { if (NeedsHold(OrderKind.Attack) && _rHeld >= HoldSeconds && !_swallow) { AttackBug(c); _swallow = true; } }
-        else if (!_faceMode && _rAt is { } a && (drag || _rHeld >= GhostAfter)) { if (drag && _at is { } b) LinePlan(c, OrderKind.Move, a, b, _rPress, input.Mouse, _then); else { Go(c, OrderKind.Move, a, then: _then, send: false); Ghosts(c); } }
+        else if (!_faceMode && _rAt is { } a && (drag || _rHeld >= GhostAfter && !_rEnter && _rMend < 0)) { if (drag && _at is { } b) LinePlan(c, OrderKind.Move, a, b, _rPress, input.Mouse, _then); else { Go(c, OrderKind.Move, a, then: _then, send: false); Ghosts(c); } }
         if (input.RightDown && !input.RightReleased) return; _hand = Hand.Free; Take(input); if (_swallow) { _swallow = false; return; }
-        if (_faceMode && drag && _at is { } look) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) c.Battle.Give(new Order(OrderKind.Face, k, look.X, look.Y, Then: _then)); c.Deeds.Did("order face"); _planN = _ghostN = 0; return; }
+        if (_faceMode && drag && _at is { } look) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Face, k, look.X, look.Y, Then: _then)); c.Deeds.Did("order face"); _planN = _ghostN = 0; return; }
         if (_rBug >= 0 && !drag) { if (!NeedsHold(OrderKind.Attack)) AttackBug(c); else Near(c); return; }
-        if (_rFollow >= 0 && !drag) { foreach (var k in _chosen) if (k != _rFollow && Find(k) is >= 0 and var i && !Guns(_g[i])) c.Battle.Give(new Order(OrderKind.Follow, k, What: _rFollow, Then: _then)); c.Deeds.Did("order follow"); Say($"They go with {NameOf(_g[Find(_rFollow)])}"); return; }
+        if (_rEnter && !drag) { GoIn(c); return; }
+        if (_rMend >= 0 && !drag) { Mend(c, _rMend); return; }
+        if (_rFollow >= 0 && !drag) { foreach (var k in _chosen) if (k != _rFollow && Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Follow, k, What: _rFollow, Then: _then)); c.Deeds.Did("order follow"); Say($"They go with {NameOf(_g[Find(_rFollow)])}"); return; }
         if (!HasWalkers()) { if (_rAt is { } f) { _smoke = false; _size = FireSize.Short; _from = f; Fire(c, f); } return; }
         if (drag && _planN > 0) { SendPlan(c); c.Deeds.Did("ghosts"); return; }
         if (_rAt is { } to) Go(c, OrderKind.Move, to, then: _then);
@@ -152,7 +155,7 @@ public sealed partial class Commands
     /// <summary>A line drawn with the button: the ghosts of every selected squad on it, side by side in the order they stand. With one squad a short drag only points the way they look.</summary>
     private void LinePlan(PlayContext c, OrderKind kind, Vector2 a, Vector2 b, Vector2 p0, Vector2 p1, bool then)
     {
-        _walkers.Clear(); var men = 0; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); men += _g[i].Able; } if (_walkers.Count == 0) { _planN = _ghostN = 0; return; }
+        var men = 0; if (Walkers(int.MaxValue) == 0) { _planN = _ghostN = 0; return; } foreach (var i in _walkers) men += _g[i].Able;
         var len = Vector2.Distance(a, b); var px = Vector2.Distance(p0, p1); var metresPerPoint = c.Camera.ViewWidthMetres / MathF.Max(1, _ui.X); var tightest = MathF.Max(men * 1.5f, 40 * metresPerPoint);
         _points = false; if (_walkers.Count == 1 && (_map.DragPoints || len < tightest) || _walkers.Count > 1 && len < men * 1.5f && px < 40)
         {
@@ -163,7 +166,7 @@ public sealed partial class Commands
             // Left to right on the screen: they look away from you; right to left: towards you. The rules face left of the line as one looks along it.
             var d = b - a; var face = new Vector2(-d.Y, d.X); var away = up - mid; if (Vector2.Dot(face, away) > 0 != p1.X >= p0.X) (a, b) = (b, a);
         }
-        var along = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); _walkers.Sort((x, y) => Vector2.Dot(new(_g[x].X, _g[x].Z), along).CompareTo(Vector2.Dot(new(_g[y].X, _g[y].Z), along))); // nobody crosses over
+        var along = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); _sortDir = along; _sortBack = false; System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers).Sort(_byDir); // nobody crosses over
         _planN = 0; foreach (var i in _walkers) if (_planN < _plan.Length) _plan[_planN++] = new Order(kind, _g[i].Number, a.X, a.Y, b.X, b.Y, What: 1, Shape: ShapeNow, Then: then); Ghosts(c);
     }
 
@@ -175,8 +178,8 @@ public sealed partial class Commands
     {
         var at = 0; for (var p = 0; p < _planN; p++)
         {
-            var o = _plan[p]; var men = 0; while (at < _ghostN && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; c.Battle.Give(new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
-            c.Battle.Give(o); if (_points) c.Battle.Give(new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
+            var o = _plan[p]; var men = 0; while (at < _ghostN && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
+            Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
         if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) Say("Next, after what they do now"); }
         if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack; }
@@ -197,12 +200,8 @@ public sealed partial class Commands
         _begun = c.War is not { } w || w.War.Awake; var known = 0; if (!_begun && c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (known < _known.Length) _known[known++] = b;
         var far = c.Camera.ViewWidthMetres > 480; var red = false;
         // Ghosts: each man where he will stand, a see-through stand-in of him: tall standing in the open, kneeling in cover, low in a trench; green in cover, pale in the open, a nose the way he will look. From far: dots.
-        for (var i = 0; i < _ghostN; i++)
-        {
-            ref var g = ref _ghosts[i]; var at = new Vector2(g.X, g.Z); var group = c.Battle.GroupOf(g.Body); var gi = Find(group); if (gi >= 0 && _g[gi].Kind == GroupKind.Vehicle) continue;
-            var colour = g.Cover > 0.35f || g.Trench ? Covered : Ghost; var warn = Warned(at, gi >= 0 ? _g[gi].Opens : 0, known); red |= warn; if (warn) colour = Red with { W = 0.8f };
-            if (far) { ui.Ring(at, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 400), colour, 3); continue; } ui.Ring(at, 0.45f, colour, 2); ui.Figure(at, g.Yaw, g.Trench ? 0.55f : g.Act == Act.TakeCover ? 1.1f : 1.75f, colour); // standing in the open, kneeling in cover, only his head and shoulders above a trench
-        }
+        for (var i = 0; i < _ghostN; i++) red |= DrawGhost(c, ui, _ghosts[i], 1, far, known);
+        if (_shift && _hand is Hand.Free or Hand.Right) Going(c, ui, far, known); // Shift: where the squads in hand that are on their way will stand (item 15)
         for (var p = 0; p < _planN; p++) if (Find(_plan[p].Group) is >= 0 and var i && _g[i].Kind == GroupKind.Vehicle) { var to = _plan[p].What == 1 ? new Vector2(_plan[p].X + _plan[p].ToX, _plan[p].Z + _plan[p].ToZ) / 2 : new Vector2(_plan[p].X, _plan[p].Z); ui.Ring(to, 3, Ghost, 3); }
         if (_planN > 0 && _plan[0].What == 1) { Vector2 a = new(_plan[0].X, _plan[0].Z), b = new(_plan[0].ToX, _plan[0].ToZ); ui.Line(a, b, Ghost with { W = 0.35f }, 2); if (ShapeNow is not (Formation.Column or Formation.Ring)) { var d = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); var f = new Vector2(-d.Y, d.X); var m = (a + b) / 2; var arrow = MathF.Max(4, c.Camera.ViewWidthMetres / 60); ui.Line(m, m + f * arrow, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f + d * arrow * 0.3f, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f - d * arrow * 0.3f, White, 3); } }
         if (_points && _ghostN > 0) { var m = new Vector2(_ghosts[0].X, _ghosts[0].Z); var arrow = MathF.Max(5, c.Camera.ViewWidthMetres / 50); ui.Line(m, m + new Vector2(MathF.Sin(_pointYaw), MathF.Cos(_pointYaw)) * arrow, White, 3); }
@@ -222,6 +221,15 @@ public sealed partial class Commands
             if (!near) continue; ui.Ring(at, 6, Yellow, 3); c.Labels.Say(ui, _warnKeys[Math.Min(g.Number, 511)], at, 4, Labels.Trouble, WarnWords(c), Yellow, 14);
         }
     }
+    /// <summary>One ghost: a see-through stand-in of the man where he will stand. True when he would open fire there before the war (red).</summary>
+    private bool DrawGhost(PlayContext c, IUi ui, in PostGuess g, float alpha, bool far, int known)
+    {
+        var at = new Vector2(g.X, g.Z); var group = c.Battle.GroupOf(g.Body); var gi = Find(group); if (gi >= 0 && _g[gi].Kind == GroupKind.Vehicle) return false;
+        var colour = g.Level != CoverLevel.Open || g.Trench ? Covered : Ghost; var warn = Warned(at, gi >= 0 ? _g[gi].Opens : 0, known); if (warn) colour = Red with { W = 0.8f }; colour.W *= alpha;
+        if (far) { ui.Ring(at, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 400), colour, 3); return warn; } ui.Ring(at, 0.45f, colour, 2); ui.Figure(at, g.Yaw, g.Trench ? 0.55f : g.Act == Act.TakeCover ? 1.1f : 1.75f, colour); // standing in the open, kneeling in cover, only his head and shoulders above a trench
+        return warn;
+    }
+
     private string _warnWords = "", _warnKey = "";
     private string WarnWords(PlayContext c) { var k = c.Map["holdfire"]; if (k != _warnKey) { _warnKey = k; _warnWords = $"About to open fire. {KeyMap.Shown(k)} holds them"; } return _warnWords; }
 
@@ -232,16 +240,17 @@ public sealed partial class Commands
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed)[] Rows = [("auto", "Auto", null, ""), ("line", "Line", Formation.Line, "line"), ("loose", "Loose", Formation.Loose, "loose"), ("column", "Column", Formation.Column, "column"), ("ring", "Ring", Formation.Ring, "ring")];
-    private readonly string[] _says = new string[12]; private float _saysAt = -9;
+    private readonly string[] _says = new string[14]; private const int JoinSays = 12; private float _saysAt = -9;
 
     private void DrawButtons(PlayContext c, IUi ui)
     {
         if (_chosen.Count == 0 || c.MapOpen) return; var walkers = HasWalkers(); var m = c.Map;
-        if (_now - _saysAt > 1) { _saysAt = _now; for (var i = 0; i < Buttons.Length; i++) _says[i] = $"{Buttons[i].Says} ({KeyMap.Shown(m[Buttons[i].Deed])})"; for (var i = 1; i < Rows.Length; i++) _says[Buttons.Length + i] = $"{Rows[i].Says} ({KeyMap.Shown(m[Rows[i].Deed])})"; _says[Buttons.Length] = "Auto"; }
+        if (_now - _saysAt > 1) { _saysAt = _now; for (var i = 0; i < Buttons.Length; i++) _says[i] = $"{Buttons[i].Says} ({KeyMap.Shown(m[Buttons[i].Deed])})"; for (var i = 1; i < Rows.Length; i++) _says[Buttons.Length + i] = $"{Rows[i].Says} ({KeyMap.Shown(m[Rows[i].Deed])})"; _says[Buttons.Length] = "Auto"; _says[JoinSays] = $"Join ({KeyMap.Shown(m["join"])})"; _says[JoinSays + 1] = $"Split ({KeyMap.Shown(m["part"])})"; }
         // Bottom left, above the small map of a war (which stands in the corner) and clear of the strip and its line of help.
-        var at = new Vector2(8, (c.War is not null ? ui.Size.Y - 356 : _stripAt.Y - 40) - 112); /* clear of the small map's top edge */ if (ui is Ui u && u.Where("panel developer", out var dev) && dev.At.Y + dev.Size.Y > at.Y) at.X = dev.At.X + dev.Size.X + 8; /* join: never under F12's panel */ if (ui.Panel("orders", "", at, new Vector2(4 * 112 + 22, 0), false))
+        var at = new Vector2(8, (c.War is not null ? ui.Size.Y - 356 : _stripAt.Y - 40) - 138); /* clear of the small map's top edge */ if (ui is Ui u && u.Where("panel developer", out var dev) && dev.At.Y + dev.Size.Y > at.Y) at.X = dev.At.X + dev.Size.X + 8; /* join: never under F12's panel */ if (ui.Panel("orders", "", at, new Vector2(4 * 112 + 22, 0), false))
         {
             for (var i = 0; i < Buttons.Length; i++) { if (i % 4 != 0) ui.SameLine(); ui.Call("order." + Buttons[i].Deed); var off = !walkers && Buttons[i].Deed is "move" or "attack" or "patrol" or "back" or "holdfire" ? "Guns stay where they are" : null; if (ui.Button(_says[i], 108, off)) Do(c, Buttons[i].Deed, false); }
+            ui.Call("order.join"); if (ui.Button(_says[JoinSays], 108, JoinWhy())) JoinChosen(c); ui.SameLine(); ui.Call("order.part"); if (ui.Button(_says[JoinSays + 1], 108, PartWhy())) PartChosen(c); // J and K: bands
             if (_atWar) { ui.SameLine(); ui.Call("order.commander"); if (ui.Button(_aideOpen ? "[Commander]" : "Commander", 108, walkers ? null : "Guns stay yours")) _aideOpen = !_aideOpen; } // hand them to the AI commander (Ctrl+U)
             for (var i = 0; i < Rows.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? "[" + _says[Buttons.Length + i] + "]" : _says[Buttons.Length + i], 86, walkers ? null : "Guns have no formation")) { if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); } }
         }
@@ -254,13 +263,13 @@ public sealed partial class Commands
         string K(string d) => KeyMap.Shown(m[d]);
         return
         [
-            ("Left click, or drag a box", "select squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "go there. On a bug: attack it. On a squad of ours: go with it"),
+            ("Left click, or drag a box", "select squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "go there (a faint shield by the pointer: green high cover, red low, hollow none). On a bug: attack it. On a squad of ours: go with it. A door by the pointer: they go in (bunker or truck). A building selected: its meeting point"),
             ("Right-drag", "ghosts show where each man will stand: draw the line they stand on, then let go. From a selected squad: they turn that way. One squad, a short drag: where they look"),
             ($"{K("move")}, then click", "move there"), ($"{K("attack")}, then click or drag", "attack-move: fight whatever they meet. On a bug: attack it"), (K("stop"), "stop: drop every order"), (K("hold"), "hold here, never give ground"),
             (K("holdfire"), "hold fire, on or off. An attack order lifts it until the attack is over"), ($"{K("patrol")}, then click", "patrol to and fro"), (K("back"), "fall back to cover, away from the bugs. Again: one further"),
             ("Shift with an order", "do this next, after what they do now (up to 8)"), ($"{K("line")} {K("loose")} {K("column")} {K("ring")}", "formation: line, loose, column, ring. The lit one again: Auto"),
             ($"{K("artillery")}, then drag", "shells along that line. Again: more of them. Shift+" + K("artillery") + ": smoke"), ("Ctrl+1 to 9 / 1 to 9 / Shift+1 to 9", "save a group / pick it, twice goes there / add the selection to it"),
-            ("Ctrl+A", "the whole army, guns too, not Engineers"), ($"{K("idle.squad")}  {K("idle.engineers")}", "next idle squad / next idle Engineers"), (K("next"), "of a mixed selection: only the next kind"), ("Ctrl+U", "in a war: hand them to the AI commander, Advance or Defend (any order takes a squad back). In a battle: back to the computer"),
+            ("Ctrl+A", "the whole army, guns too, not Engineers"), ($"{K("idle.squad")}  {K("idle.engineers")}", "next idle squad / next idle Engineers"), (K("next"), "of a mixed selection: only the next kind"), (K("join"), "join the selected squads into one (one kind only: rifles with rifles, Engineers with Engineers)"), (K("part"), "split a joined squad again"), ("Hold Shift", "ghosts of where squads on their way will stand"), ("Ctrl+U", "in a war: hand them to the AI commander, Advance or Defend (any order takes a squad back). In a battle: back to the computer"),
             ("Before the war", "an order that would start it needs the button held for one second. Red: there they open fire. Yellow: about to"),
         ];
     }

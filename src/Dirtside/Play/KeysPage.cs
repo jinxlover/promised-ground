@@ -36,6 +36,7 @@ public static class KeysPage
         ui.Space(4); if (ui.Button("Classic again", 150)) Reset(app, false); ui.SameLine(); if (ui.Button("WASD again", 150)) Reset(app, true); ui.Space(6);
         var changed = Changed(app); var hold = map.HoldToStart; if (ui.Toggle("Before the war: hold one second to start it", ref hold)) { if (hold) changed.Remove("option.hold"); else changed["option.hold"] = "off"; Keep(app, changed); }
         var points = map.DragPoints; if (ui.Toggle("Drag with one squad: only point the way they look", ref points)) { if (points) changed["option.drag"] = "points"; else changed.Remove("option.drag"); Keep(app, changed); }
+        var hints = map.Hints; if (ui.Toggle("Hints by the cursor (door, cover shield, meeting point)", ref hints)) { if (hints) changed.Remove("option.hints"); else changed["option.hints"] = "off"; Keep(app, changed); } // Build 3, hands-ui
         ui.Space(6); ui.Text("Click a key, then press the one you want.", Ui.Dim, 14);
         if (_listening is { } deed)
         {

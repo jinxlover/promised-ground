@@ -8,6 +8,8 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
 {
     /// <summary>The second key layout (W A S D move the view), and keys the player changed: deed and key (<see cref="KeyMap"/>). Asked: the first question has been answered.</summary>
     public bool Wasd { get; init; } public Dictionary<string, string>? Keys { get; init; } public bool KeysAsked { get; init; }
+    /// <summary>Hints by the cursor (Build 3: the door, the cover shield, the meeting-point flag beside the pointer). Kept with the keys as "option.hints": "off"; the menu's keys page switches it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Hints => Keys is null || !Keys.TryGetValue("option.hints", out var v) || v != "off";
     /// <summary>The tutorial has been offered once (on the first start).</summary>
     public bool TutorialAsked { get; init; }
 
