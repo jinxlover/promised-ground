@@ -6,10 +6,11 @@ using Dirtside.Sim.Save;
 namespace Dirtside.Sim.Tests;
 
 /// <summary>Saving. If EverythingIsSavedOrMarked fails, read what it says; docs/SAVING.md has the rest.</summary>
-public class SaveTests
+public class SaveTests : IDisposable
 {
     private static readonly SaveInfo Info = new("test", "own", new DateTime(2026, 12, 4), 1, "", "test");
-    private static string New(string name) { var d = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "dirtside save tests", Guid.NewGuid().ToString("N"))).FullName; return Path.Combine(d, name); }
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "dirtside save tests", Guid.NewGuid().ToString("N")); private string New(string name) { Directory.CreateDirectory(_folder); return Path.Combine(_folder, name); }
+    public void Dispose() { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
 
     [Fact]
     public void EverythingIsSavedOrMarked()
