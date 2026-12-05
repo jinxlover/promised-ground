@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 // Told in (Move or Attack, What 2), each man who fits is given a place at once (Structure.Men holds it for him), walks to the door and goes in, one every
 // bunker.enterEach / 2 seconds; who doesn't fit takes cover behind it. Inside he stands at his place, out of the table of neighbours, so no blade or bite finds him:
 // the bugs must break the bunker. He fires out through his port at bugs in its arc, the shot starting a little outside the wall. Any other order takes them out
-// by the door; so do gas at a port (gas means retreat: they fall back) and the bunker falling (Evict: out at the door, stunned; sleepers stay asleep).
+// by the door (Stop and Hold keep them in); so do gas at a port (gas means retreat: they fall back) and the bunker falling (Evict: out at the door, stunned; sleepers stay asleep).
 // A cargo truck is boarded the same way (Ride.Holds): the truck leaves its hauling, waits until they are in, drives them where they are told next and lets them
 // off there; Stop or Hold lets them off where it stands. Who walks, boards or stands where is decided here on one thread (StepGarrison, every tick, from
 // StepRides); the men themselves only walk to the door and shoot (Approach, Garrisoned: many threads, each writing only himself).
@@ -169,7 +169,9 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; if (q.Enter < 0) { _enterSlot[k] = -1; if (q.Order == Order.FallBack && _tick - q.Since <= 2) FallIn(q); continue; }
             var s = BunkerOf(q); if (s is null || !s.Stands || s.Men is null) { q.Enter = -1; _enterSlot[k] = -1; Unwalk(q); continue; }
-            if (q.GoX != s.X || q.GoZ != s.Z || Standing(q) == 0) Leave(q, s); // any other order: out by the door
+            if (Standing(q) == 0) { Leave(q, s); continue; } if (q.GoX == s.X && q.GoZ == s.Z) continue;
+            if (q.Order == Order.Hold) { StayIn(q, s); continue; } // Stop or Hold (H): they stay where they are, inside
+            Leave(q, s); // a move anywhere else: out by the door
         }
         var second = _tick % ISimView.TicksPerSecond == 5; foreach (var s in w.Buildings) if (s.Men is not null && !s.Ruin && s.Built >= 1 && KindOf(s).Does == Purpose.Bunker) AtTheDoor(s, second);
         var each = Math.Max(1, (int)(_d.Board.Each * ISimView.TicksPerSecond)); var reach = _d.Board.Reach * _d.Board.Reach;
@@ -251,6 +253,13 @@ public sealed partial class BattleSim
             if (b.Within == s.Number) { if (b.Alive && !b.Gone) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); } } else if (b.Port == k) b.Port = -1;
         }
         q.Enter = -1; if (q.I < _enterSlot.Length) _enterSlot[q.I] = -1; Unwalk(q); OutOfWalls(q, s); s.Held = 0; if (men is not null) foreach (var v in men) if (v >= 0 && (uint)v < (uint)_b.Length && _b[v].Within == s.Number) s.Held++;
+    }
+
+    /// <summary>Told Stop or Hold while in or going in: they stay. The order's posts for those with a place inside are their places again, and the squad stays told into the bunker.</summary>
+    private void StayIn(Squad q, Structure s)
+    {
+        q.GoX = s.X; q.GoZ = s.Z; var d = KindOf(s); OutOfWalls(q, s); // those without a place: not inside the walls
+        for (var m = 0; m < q.Count; m++) { ref readonly var b = ref _b[q.First + m]; if (b.Port < 0 || b.Within >= 0 && b.Within != s.Number) continue; var p = Spot(s, d, b.Port); q.PostX[m] = p.In.X; q.PostZ[m] = p.In.Y; q.PostNode[m] = -1; q.PostYaw[m] = p.Yaw; }
     }
 
     /// <summary>Nobody of the squad is on his way to a place inside any more.</summary>
