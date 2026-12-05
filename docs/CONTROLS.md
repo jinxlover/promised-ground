@@ -121,6 +121,8 @@ The cursor changes **before** the click, so you know what it will do.
 - **Squad bar:** move the mouse to the bottom to show it. Arrows or the wheel slide it. Dead squads leave it. `xN` = joined squads, amber bars = veterancy.
 - **Hold Shift:** ghosts of where squads on their way will stand.
 - **Idle squads** go into new cover within 25 m by themselves (a trench, a bank, behind a building), unless told Hold (H).
+- **The Plough** (research "Plough" at the ship, then make it there): it digs outlines by itself. Select it and right-click an unfinished outline ("Dig this"), or select it before drawing a trench line, and it digs that. Bugs within 80 m: it backs off.
+- **Kit:** click a Fitting hall. Squads near it get a button per kit (two kits a squad). A selected squad further off gets **Come here**. Veterancy is never bought: the amber bars on the card come from fighting.
 
 ## 4. What every order gives back, at once
 Also while paused.
