@@ -125,10 +125,10 @@ public sealed partial class BattleSim
     /// <summary>In a lull everyone left is spread along the front line again, with one squad in five kept back.</summary>
     private void Spread(int able)
     {
-        _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2 && !_squads[k].Player) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 5) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); var done = 0UL;
+        _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2 && !_squads[k].Player) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 5) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); UInt128 done = 0;
         for (; n < live; n++)
         {
-            Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & 1UL << k) == 0 && _squads[k].Able >= 2 && !_squads[k].Player && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= 1UL << q.I;
+            Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & UInt128.One << k) == 0 && _squads[k].Able >= 2 && !_squads[k].Player && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= UInt128.One << q.I;
             var isBack = back > 0 && n % Math.Max(2, live / back) == live / back / 2; var z = -half + (n + 0.5f) * 2 * half / live; if (isBack && HasSecondLine) { Give(q, Order.Reinforce, NodeNear(1, 60, z)); q.Before = Order.Reserve; Log(q.I, true, Side.Humans, Choice.Reserve, Why.Quiet, q.X, q.Z, -1); continue; }
             Give(q, q.X > FrontAt(q.Z) + 20 ? Order.Counter : Order.Reinforce, NodeNear(0, 0, z)); Log(q.I, true, Side.Humans, Choice.TakePost, Why.Quiet, FrontAt(z), z, -1);
         }
