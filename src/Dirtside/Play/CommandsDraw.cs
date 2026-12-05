@@ -76,7 +76,7 @@ public sealed partial class Commands
     private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
     private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
     private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Gun truck {g.Number + 1}", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
-    private static readonly string[] SquadNames = Enumerable.Range(1, 64).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
+    private static readonly string[] SquadNames = Enumerable.Range(1, 256).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
     /// <summary>What is on its way: the block, and a ring that fills until it lands.</summary>
