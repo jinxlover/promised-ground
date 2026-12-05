@@ -33,7 +33,9 @@ public sealed partial class BattleSim
     /// <summary>The job a kit gives its riflemen (war.json kits swap), or Rifleman when it gives none.</summary>
     private Role KitRole(int kit) => (uint)kit < (uint)_d.Kits.Length && _d.Kits[kit].Swap is { } swap && Enum.TryParse<Role>(swap, true, out var r) ? r : Role.Rifleman;
     /// <summary>Every kit kind the squad's men carry, the dead among them (their places keep it for the next man).</summary>
-    private ushort KitsOf(Squad q) { ushort m = 0; for (var i = q.First; i < q.First + q.Count; i++) m |= _b[i].Kit; return m; }
+    private ushort KitsOf(Squad q) { ushort m = 0; for (var i = q.First; i < q.First + Filled(q); i++) m |= _b[i].Kit; return m; }
+    /// <summary>Its places that have had a man since it was raised (a squad of a war is raised into a free one, and Engineers use only four), so an older squad's dead leave no kit in it.</summary>
+    private static int Filled(Squad q) => q.Spare ? Math.Clamp(q.Used, 0, q.Count) : q.Count;
     /// <summary>Kit kinds waiting at any fitting hall for this squad.</summary>
     private ushort KitsWaiting(int squad) { ushort m = 0; foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && s.Queue.Count > 0 && KindOf(s).Does == Purpose.Fitting) for (var k = 0; k < s.Queue.Count && k < s.For.Count; k++) if (s.For[k] == squad && (uint)s.Queue[k] < 16u) m |= (ushort)(1 << s.Queue[k]); return m; }
 
@@ -149,7 +151,7 @@ public sealed partial class BattleSim
             if (d.Treat > 0) for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Role == Role.Medic) _b[i].Kit |= bit; // the squad's own medic works with the pair
             return;
         }
-        for (var i = q.First; i < q.First + q.Count; i++)
+        for (var i = q.First; i < q.First + Filled(q); i++)
         {
             ref var b = ref _b[i]; if (d.Charges > 0 && b.Role != Role.Engineer) continue; b.Kit |= bit; if (b.Act != Act.Dead) Carry(ref b, d);
         }
