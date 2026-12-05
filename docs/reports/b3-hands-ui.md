@@ -47,3 +47,9 @@ Branch `track/b3-hands-ui`, worktree `E:/Dirtside-data/wt/b3-hands-ui`, cut from
 - Should the bar also stay up while squads are selected? I read "only when the mouse is over it" literally: hover only.
 - A right click on your own selected squad without dragging still moves them to that spot (only a drag turns them). Is that fine?
 - Ploughs: the right click on an outline sends only the Ploughs. Other selected squads do nothing then. Fine?
+
+## Review (5 Dec 2026)
+Read the whole diff against the brief, the owner's notes (items 6, 8, 10, 15, 17, 18) and the sim contracts it calls (Join/Part/CopyBand, Rally, Mend, Move What 2, CanEnter, CopyGoing, PostGuess.Level).
+- **Fixed:** the squad bar did not slide to a squad picked by comma, full stop or Tab, though the report said it did (only 1-9, Ctrl+A and J set the seek). `Idle` and `NextKind` now set it too (CommandsOrders.cs). Built; `CommandTests` 7 of 7 pass.
+- **Checked, sound:** Intent precedence matches the brief; the click forces a fresh door/shield answer, so the badge and the order agree; Join sends `Join(head, other)` and the sim accepts it (same Trade, Soldiers or Engineers); K's `CopyBand` before `Part` reselects every member (Give is immediate); Rally `What` = building + 1; the meeting-point line is skipped while the point is still on the building (default); `PostGuess.Level` is filled by the sim, so ghosts and shield read the same cover; no new per-frame allocation found.
+- **Left as noted:** no flag sound (no interface-sound hook exists; a new sound would also break "no new effects"). The door shows nothing until the bunkers track fills `CanEnter`. "Hospital: 3 asleep" on hover (medics report) is still unbuilt; it was not in this track's brief.

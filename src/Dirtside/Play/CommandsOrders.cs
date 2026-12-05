@@ -60,7 +60,7 @@ public sealed partial class Commands
     private void Idle(PlayContext c, bool engineers)
     {
         var found = -1; for (var t = 0; t < _n && found < 0; t++) { var i = (_idleTurn + 1 + t) % Math.Max(1, _n); ref var g = ref _g[i]; if (g.Side == Side.Humans && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0) found = i; }
-        if (found < 0) { Say(engineers ? "No Engineers are idle" : "No squad is idle"); return; } _idleTurn = found; _chosen.Clear(); _chosen.Add(_g[found].Number); c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
+        if (found < 0) { Say(engineers ? "No Engineers are idle" : "No squad is idle"); return; } _idleTurn = found; _chosen.Clear(); _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
     }
 
     /// <summary>Tab: of a mixed selection, only the next kind; again: the kind after that.</summary>
@@ -68,7 +68,7 @@ public sealed partial class Commands
     {
         if (_chosen.Count == 0) return; var same = _tabAll.Count > 0; foreach (var k in _chosen) same &= _tabAll.Contains(k); if (!same) { _tabAll.Clear(); _tabAll.AddRange(_chosen); _tabTurn = -1; }
         Span<bool> has = stackalloc bool[8]; var kinds = 0; foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && !has[(int)_g[i].Kind]) { has[(int)_g[i].Kind] = true; kinds++; } if (kinds < 2) { Say("Only one kind is selected"); return; }
-        for (var t = 1; t <= 8; t++) { var kind = (_tabTurn + t) % 8; if (!has[kind]) continue; _tabTurn = kind; _chosen.Clear(); foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && (int)_g[i].Kind == kind) _chosen.Add(k); break; }
+        for (var t = 1; t <= 8; t++) { var kind = (_tabTurn + t) % 8; if (!has[kind]) continue; _tabTurn = kind; _chosen.Clear(); foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && (int)_g[i].Kind == kind) _chosen.Add(k); _seek = true; break; } // the squad bar slides to what the key picked (item 10)
         c.Deeds.Did("next kind");
     }
 
