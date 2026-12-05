@@ -17,6 +17,8 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - **Test only major changes, large batches, or changes likely to break everything.** Not every edit. Build often, test rarely.
 - **Never design a test to take more than 15 minutes.** If one overruns that is fine, but **every test has a hard cutoff: 20 minutes,
   then it is killed** and reported as "cut off", never quietly rerun. Use `python tools/run.py --max 20 -- <command>`.
+- **Never split a long test into legs, or carry one on from a save, to get around the limit** (the user, 5 December 2026: that *"broke the spirit of the limit"*). One run. If it needs longer, make it smaller or ask.
+- Never leave `tail -f`, watch loops or other followers running when you finish.
 - Within a batch: run only the tests of the part you changed. The whole suite runs once, at integration.
 - A check that has never failed proves nothing: break it on purpose once.
 
