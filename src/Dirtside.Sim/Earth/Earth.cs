@@ -83,7 +83,7 @@ public sealed class Earth : ILoaded
     private readonly List<TrenchPiece> _trenches = [];
     /// <summary>Build 4 (the ground track fills it): the floor map, the lowest untouched dry ground near each overview square, so no crater goes deeper than
     /// ground.maxDepth below it (P-terrain.md section A). Null until made; it comes from the seed, so it isn't saved.</summary>
-    [Made("made from the seed")] private float[]? _low;
+    [Made("made from the seed")] private float[]? _low = null;
     /// <summary>The floor map has been made (the ground track).</summary>
     public bool HasLow => _low is not null;
 
