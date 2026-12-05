@@ -1,0 +1,206 @@
+# CONTROLS
+
+**The user's direction (4 December 2026)** ✔: *"troops need classic orders, hotkeys from other RTS games, search up those common commands and make sure ours has the same"*. And: *"The way call to arms has you drag and each troop shows a ghost of itself taking cover or wherever they will be whne you release the click is a good way to do things ... as well as having a formations button a-la Total War Warhammer"*.
+
+✔ is the user's. The rest is a proposal, and every number is a first guess and a setting. **This is a plan: "exists" means in the battle build today, "change" and "new" are still to be built.** It wins over older key lists. **A newcomer needs only left click, right click and Space.**
+
+Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empires, **RA2 / CCR** Red Alert 2 and C&C Remastered, **CoH** Company of Heroes, **DoW** Dawn of War, **GoH** Call to Arms: Gates of Hell, **BAR** Beyond All Reason, **TW** Total War: Warhammer. A game is named only where the key or action was looked up (section 7).
+
+## 1. Orders and keys
+**True all the time:** our people shoot by themselves at any bug in range ✔. Green squads open up early and badly. Veterans, and squads with an officer, let them come closer and hit more ✔. The bugs do nothing until attacked ✔, so **an attack order or one stray shot starts the war.** Only F holds them. **S, and the end of any move, bring automatic fire back,** unless F is on.
+
+| Order | Key | What the troops do exactly | Guns | Same in | Ours |
+|---|---|---|---|---|---|
+| **Move** | Right click, or M then click | Go there, shooting on the way only if attacked. Then take cover, and automatic fire is back | Section 3 | SC2, WC3 | Change: right click guesses today |
+| **Line up there** | Right-drag | Section 6 | Same | TW, BAR, GoH | New ✔ |
+| **Attack-move** | A, then click or drag | Advance and fight whatever they meet, half moving while half shoots. Veterans go closer before they fire | Follow behind, set up once in range | SC2, WC3, CoH2, DoW, AoE4 | Rule exists, key new |
+| **Attack this** | Right click a bug, or A then click it | Follow it and fight until it is dead, shooting others on the way | In range: a short shoot. Else they say why not | SC2, WC3 | Exists |
+| **Stop** | S | Drop every order and halt. Later they may shift to better cover or give ground | Stop firing at once, and stop packing up | SC2, WC3, RA2, CCR, CoH2 | New for squads |
+| **Hold** | H | Use the cover here, never chase, never give ground by choice. Keep shooting | Finish this shoot, then start none by themselves. Label: *S stops, F holds fire* | SC2, WC3 | Change: guns stop at once today |
+| **Hold fire** | F, on or off | Shoot at nothing until they or the people beside them are attacked. Then they defend themselves | Start nothing by themselves. G still fires | AoE2 (F is "no attack") | New |
+| **Patrol** | P, then click | Back and forth, fighting what they meet. With hold fire on they only walk and look. They refill when low, then go on | Stay: *guns don't patrol* | SC2, WC3 | New |
+| **Fall back** | T | Run to the nearest trench or depot of ours, away from the bugs. With none, to headquarters. T again: one further | Pack up and leave. The label shows the seconds | CoH1, CoH2 (theirs goes to base) | Change: was B |
+| **Face this way** | Right-drag that starts **on** a selected squad or gun. Also a button | Turn on the spot, all of them the same way. Nobody leaves cover | Turn in place, slowly, without packing up | GoH (has the order, on R) | New |
+| **Do this next** | Hold Shift | One order after another, up to 8 | Same: move, **then** shell | SC2, WC3, CoH, DoW, GoH, BAR | New for squads |
+| **Artillery** | G, then left-drag | Works with nobody selected | Shell along the line. G again: more shells | WC3, CoH2, DoW ("attack ground") | Exists |
+| **Smoke** | G, then B or its picture | | A wall of smoke. It never starts the war | Ours | Change: was Shift+G |
+| **Formation** | Z X C V, or buttons | Section 6 | Behind the infantry | AoE2: same four keys, partly other shapes | New ✔ |
+| **Build, or make** | B, then the letter on the button | Engineers: everything. Squads: field defences. Headquarters and works: what they make | | SC2, WC3, DoW | New |
+| **Meeting point** | Select a building, right click | New people go there. F works on the building too, and new people copy it | Same | SC2; AoE2 and WC3 on other keys | New |
+| **Back to the computer** | Ctrl+U, or its button | Label: *the computer commands them*. Before the war they stay inside our own ground, keep hold fire and never advance | Find their own targets. Before the war, none | Ours | Change: U today, and it may send them to the front |
+
+**Hold fire is never lost by accident.** An attack order only **suspends** it. It returns when that order is over, or at once on S, H or a plain move. If some selected squads hold fire and some don't, F turns it **on** for all. Only a second press turns it off.
+
+**Starting the war takes one second.** Until it has begun, every order that attacks needs the button **held on the target for one second** while a red ring fills. It is the gesture we already use for firing near our own people.
+- **Right click on a bug:** hold it. A short click only sends them near, stopping where they won't open fire.
+- **A, G, or a patrol that passes bugs:** hold the left button. After a drag, let go first, then hold on the line. Let go too soon and nothing is sent.
+- Afterwards everything is instant. It can be switched off.
+
+| Finding things | Key | Same in | Ours |
+|---|---|---|---|
+| Save a group / pick it / go there | Ctrl+1 to 9 / 1 to 9 / twice | SC2, WC3, RA2, CCR, AoE4, CoH2 | Exists |
+| Add the selection to a group | Shift+1 to 9 | SC2, AoE2, AoE4, CoH3 | Change: today it adds the group to the selection |
+| Whole army, guns too, not Engineers | Ctrl+A | TW; AoE4 (on screen) | Change: no guns today |
+| Next idle Engineers / next idle squad | full stop / comma | AoE2, AoE4, DoW | New |
+| Next kind in a mixed selection | Tab | SC2, WC3, AoE4, CoH2 | New |
+| Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Change |
+| Headquarters | Backspace | SC2, WC3 | New |
+| Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | New, last |
+| Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
+
+**Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce, taking a squad out of other groups. Our people do most of it themselves.
+
+## 2. Two layouts, and no clashes
+**The first start asks, with two big buttons:** *Arrows move the view* or *WASD moves the view*. The game doesn't choose for you.
+
+| | **Classic** (the standard one) | **WASD camera** |
+|---|---|---|
+| Move the view | Arrows, screen edge, minimap, Alt+middle drag | The same, and W A S D |
+| Turn | Hold middle ✔, or Q and E | The same |
+| Attack-move / Stop | **A / S** | **R** (also AoE2's key) **/ Y** |
+| Everything else | Same | Same |
+
+**For WASD habits in Classic:** A and S count when **tapped.** Held longer than 0.3 s they do nothing. While A is armed, a left click on our own squad or building selects it and drops the aim.
+
+**Menu > Keys** shows every key. Click one, press another. If it is taken, the menu says by what and offers to swap. Two buttons put a whole layout back. A note there: *Company of Heroes 2 players: H is hold fire there for some units. Here that is F.*
+
+**Checked, one by one. Letters mean one thing at a time:**
+- **Normal.** Orders use A B F G H M P S T Z X C V. The camera uses Q and E. R and Y are free in Classic.
+- **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing (unless Shift is held), when the selection changes, on a right click on the ground, and when the selected squad is attacked.
+- **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
+- **Placing a building.** The bar's letters are off. R turns it, or hold left and drag.
+- **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. T still means fall back and drops the aim.
+- **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
+- **Numbers** are always groups.
+- **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
+- **Space** stays pause (exists; CoH3). In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
+- **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
+- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A and Ctrl+U are used.
+- **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
+
+## 3. Mouse
+| Do | On | Happens |
+|---|---|---|
+| Left click / left-drag | Soldier, gun, building / ground | Select the whole squad / everything in the box, people before buildings |
+| Shift+click | Same | Add, or take away |
+| Double click, or Ctrl+click | Soldier or gun | All of that kind **on screen** (today: the whole map) |
+| Right click | Ground | Move |
+| | Bug | Attack. Before the war: hold one second |
+| | Own squad or gun | Go with it and fight beside it |
+| | Own building | Go in if it holds people, else stand by it. Engineers: repair or finish it |
+| | Depot | Refill now, then wait there. *Normally they refill by themselves* |
+| | Wreck | Take cover behind it. Engineers: clear it |
+| Right-drag | Ground / a selected squad or gun | Ghosts, section 6 / turn on the spot |
+| Right click | While aiming or placing | Cancel |
+| Wheel / hold middle | Anywhere | Zoom out to the whole map ✔ / turn and tilt ✔ |
+| Minimap | Left / right / A then left | Look there / move there / attack-move there |
+
+**Guns and right click.** Moving a gun means pack up, drag, set up, and no firing meanwhile. So in a **mixed selection, guns that already reach the new place stay and support.** They move only if out of range, if only guns are selected, or if you hold **Alt** while clicking. The ghosts show which guns will pack, and for how long.
+
+The cursor changes **before** the click, so you know what it will do.
+
+## 4. What every order gives back, at once
+Also while paused.
+- **Marker** on the spot: white move, orange attack, blue hold, grey fall back. The shape differs as well as the colour.
+- **Line** from each squad to it. Queued orders are numbered and stay visible while the squad is selected.
+- **Sound slot** for each: accepted, attack, can't, done. One answer for a selection, not twenty. Spoken words are `[LINE SLOT]`.
+- **Label** on the squad: what it does, its experience and officer ✔, a crossed-out muzzle for hold fire (hollow while suspended).
+- **Why not,** by the cursor: *can't get there · no room in this trench, 6 stand behind it · no ammunition · too close for these guns · out of range · packing up, 20 s · pinned down, they go when they can · nobody selected*. If only some can, those go and the rest say why.
+- **Before the war, red:** a mark wherever an order would bring a squad close enough to open fire by itself. It checks **the whole way:** every queued point, both ends of a patrol, and known bug roads. It also shows during a right-drag. A plain move is only warned about, never stopped.
+- **Before the war, yellow:** a bug is walking up to a squad. *About to open fire. F holds them.*
+
+## 5. What the builder must add, most important first
+1. **Places** (section 6): the question, the order that carries its answer, a facing, a formation. The right button acts on **release;** today it acts on press.
+2. **Right click always moves; A attacks.** Remove the fixed directions: "bugs are west" in `Commands.cs` and in `PostsInCover`, and "behind is east" in `BattleSim.Orders.cs`. Behind means away from known bugs, towards our own.
+3. **Hold fire** on every group and building, with suspend and return. **Has the war begun,** told by the rules, for the one-second hold and the warnings. `Auto` stays home before the war.
+4. **Keys in a file,** two layouts, the first question and the menu page. Do this before adding many keys.
+5. **A queue** for each squad. Today it has one order. Fixed size, nothing allocated each tick.
+6. **Stop** for squads (`Cease` exists but they ignore it), the new Hold for guns, and **turning on the spot.**
+7. **Moving guns:** pack, drag, set up, and stay if in range.
+8. **Minimap** with orders on it. **Order buttons** with their keys.
+9. **Build bar, meeting points,** idle keys, alerts, headquarters key, together with the works and Engineers.
+10. **Patrol,** then going with a friend, then saved views.
+
+Every order is part of the battle's record: same seed and orders, same battle. `HOW TO PLAY.md`, the in-game key page and the key line in ARTILLERY.md change in the same build.
+
+| Setting | Start | | Setting | Start |
+|---|---|---|---|---|
+| Between men, line | 2.6 m (today's) | | Drag counts from | 8 screen pixels, at any zoom |
+| Between men, loose | 7 m | | One squad: facing, not line, below | Its tightest line, or 40 pixels if that is more |
+| Tightest, widest | 1.5 m, 8 m | | Most rows of squads | 4 |
+| Looks for cover within | 3 m (today's) | | Ghosts show after holding | 0.2 s |
+| Gets into a trench within | 7 m (today's) | | Hold to start the war | 1 s, on |
+| Between squads, rows | 20 m, 14 m (today's) | | A and S count as tapped below | 0.3 s |
+| Gun: pack, set up | 20 s, 30 s | | Yellow mark | A quarter beyond opening range |
+| Orders in a queue | 8 | | Group keeps its layout if within | 150 m |
+
+## 6. Placing by ghosts, and the formations button ✔
+**The hand**
+1. Select. **Hold the right button** where the **left end** should be. Ghosts appear.
+2. **Drag to the right end.** The line you draw is the line they stand on. Longer is looser, shorter is tighter, then in more rows. Past the widest, the rest goes grey.
+3. **Facing:** drag left to right and they look away from you, right to left and they look towards you. An arrow always shows it.
+4. Z X C V or a formation button changes the ghosts while you hold.
+5. **Let go: they go.** Left click or Esc while holding: cancelled.
+
+**A short drag with one squad only points.** They stand round the spot you pressed and look where you dragged, as in CoH. The cursor says *facing* or *line*, so you see which before letting go. With several squads, a line too short to hold them counts as a plain click. **Menu > Keys** has *Drag draws a line / Drag points the way they look,* for those who always want the CoH way.
+
+**A, then left-drag** is the same as an attack-move. With Shift it is done next.
+
+**A plain right click** moves the selection as it stands now, facing the way it goes, or the bugs if it sees any. Squads far apart come together side by side. Hold still without dragging to see those ghosts first.
+
+| | What you see |
+|---|---|
+| **One squad** | Every soldier's own ghost, see-through, standing, kneeling or in the trench. One colour in cover, another in the open, red if he can't get there |
+| **Twenty squads** | Each gets its stretch, in the order they stand now, so nobody crosses over. From far away: a dot for each man and a bar for each squad |
+| **In a trench** | Drag along it. They fill its places and face the side you chose. Those who don't fit stand behind it, and the number is shown |
+| **In the open** | Each takes the best hole or bank near his place. The line bends to the ground |
+| **Guns** | A ghost gun with its arrow and how far it can swing. Guns that stay show no ghost, only *stays, in range* |
+| **With Shift** | Earlier ghosts stay, numbered and faint. Draw the next. Letting go of Shift changes nothing |
+
+**The formations button.** A row of five by the order buttons. The lit one is in use, and pressing it again goes back to Auto. Troops in the open change at once. Troops in a trench or building stay and use it for the next order.
+
+| Formation | Key | Use |
+|---|---|---|
+| **Auto** (start) | | The game picks: column for a long way, line near bugs, the trench if there is one. A beginner never needs another |
+| **Line** | Z | Most rifles forward. Holding and attacking |
+| **Loose** | X | Wide gaps, so one blast hits fewer. X is also *scatter* in RA2 and CCR |
+| **Column** | C | Two abreast, for roads, gaps and long walks. Drag from tail to head |
+| **Ring** | V | Facing out all round, guns that came along in the middle. Drag from the middle outwards |
+
+No wedge and no "guns in front": more buttons, no real choice.
+
+**On the way**
+- **Walking:** they keep the formation at the pace of the slowest squad. Guns come behind at their own pace.
+- **Shot at:** they drop it and fight from cover as the order says. Afterwards they go on to **their own ghost places.**
+- **On arrival:** the facing stays until you change it. They may shoot sideways, then turn back. Troops turning away by themselves is a common GoH complaint.
+- **Losses:** the living fill the best places first.
+
+**The one question the rules must answer:** *"If this order were given now, to these squads together, exactly where would each person stand, in which pose and facing, and who can't?"* Asking changes nothing in the battle, like `Guess` and `CopyStakes` for artillery.
+- **The same code answers the question and carries out the order.** Today `PostsInCover` writes straight into one squad, and trenches are handled separately. It must become one calculation for all selected squads, or two ghosts share a hole.
+- **The order sends the places you saw,** not the line.
+- If a place is destroyed before he gets there, the rules pick another and its marker visibly moves.
+- Ghosts use only what the player has seen, so they can't be used to spy.
+- If many squads take longer than one picture, missing ghosts stay faint dots and the order waits for the full answer.
+- **The check:** give an order in a quiet battle and compare every soldier with his ghost. Break it once on purpose.
+
+## 7. Sources
+Looked up 4 December 2026. Nothing was tried in a running game.
+
+| | From |
+|---|---|
+| **SC2, WC3** | Key tables in jcfieldsdev's hotkey editors (GitHub); Blizzard's guides (news.blizzard.com 4552955 and 4552956; classic.battle.net/war3/basics) |
+| **AoE2** | Fan lists: diamondlobby.com, keycombiner.com. Queueing and meeting points: search results only |
+| **AoE4** | Xbox Wire list, 22 October 2021. A for attack-move: fan pages, and one other says Q |
+| **RA2, CCR** | Fan lists: magicgameworld.com, defkey.com; Steam posts |
+| **CoH1, CoH2** | Official manuals (CoH2: Feral's, for Mac) and gameplay.tips |
+| **CoH3** | magicgameworld.com and Steam posts. Its full order keys: not confirmed |
+| **DoW** | Official Soulstorm key card (segaretro.org) |
+| **GoH** | The game's own key file and texts on this PC, read only; a Steam guide and forum threads |
+| **BAR** | The game's own key file (GitHub) and beyondallreason.info |
+| **TW** | Xbox Wire, 16 February 2022; Feral's manual for the first game; forum posts. Formation dragging and buttons: second hand |
+| **WASD habit** | Factorio: wiki.factorio.com/Controls. Defilade: players' Steam posts |
+| **Ours** | Code in `E:/Dirtside-data/wt/play` at 7da6e74 (`Orders.cs`, `BattleSim.Orders.cs`, `BattleSim.Fires.cs`, `Commands.cs`, `PlayCamera.cs`), `data/battle/weapons.json`, [DEMO.md](DEMO.md), [ARTILLERY.md](design/ARTILLERY.md) |
+
+**Our own choices, not looked up:** the one-second hold before the war, the build bar's letters, R to turn a building, the letters while aiming guns, Ctrl+U, and Alt to bring the guns along.
+
+**Not confirmed:** whether GoH redraws every soldier's ghost during the drag. Its texts confirm ghosts near cover, and the drag; the rest is the user's own play. Also ghost colours in any game, TW Warhammer III's formation buttons today, and a full Defilade key list. Dota 2's keys were not looked up.
