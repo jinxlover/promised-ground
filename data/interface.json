@@ -1,0 +1,23 @@
+{
+  "_": "How the interface looks and answers: times in seconds, sizes in points (pixels at scale 1), colours linear [r, g, b, a]. Read once by src/Dirtside/Play/InterfaceData.cs; a missing file or key keeps the defaults written there.",
+  "hover": { "_": "Tips and labels under the mouse. nearLabel: metres from the mouse at which a building's label shows", "delay": 0.4, "linger": 0.15, "reshow": 0.5, "nearLabel": 40 },
+  "strip": { "_": "The strip of cards along the bottom. revealPoints: the mouse this near the edge shows it; hideAfter: seconds; arrowRepeat: seconds between steps while an arrow key is held", "revealPoints": 24, "hideAfter": 0.6, "slideSeconds": 0.12, "cellWide": 56, "cellHigh": 34, "arrowRepeat": 0.12 },
+  "going": { "_": "Ghosts of where a moving squad will stand: their alpha, and shown only while the squad is this far from them (m)", "alpha": 0.7, "awayMetres": 3 },
+  "bare": { "_": "The interface hidden (F10): seconds the note says how to bring it back", "noteSeconds": 2 },
+  "style": {
+    "_": "The one style set (plan H, item 20). New column of its table",
+    "glass": [0.010, 0.010, 0.011, 0.62], "glassStrip": [0.010, 0.010, 0.011, 0.50],
+    "titleHairline": 0.12, "edge": 1, "edgeAlpha": 0.10, "plate": 0.55, "tip": 0.85, "round": 3,
+    "pad": 8, "row": 22, "stripRow": 20, "gap": 4, "titleBar": 22,
+    "textBody": 14, "textSmall": 12, "textStrip": 13, "textTitle": 13,
+    "shadowOffset": 1, "shadowAlpha": 0.6, "shadowBelow": 0.75,
+    "hoverFrom": 0.05, "hoverTo": 0.14, "underline": 3,
+    "scaleWidth": 1920, "scaleHeight": 1080,
+    "topBar": 24, "noticeY": 34, "panelsY": 32,
+    "cell": 124, "square": 8, "amountSlot": 40, "fillLine": 2, "fillAlpha": 0.25, "fullAt": 0.9,
+    "goods": ["Rounds", "Shells", "Iron", "Copper", "Coal", "Food"]
+  },
+  "badge": { "_": "The amber ! on a building with a problem: offset from its label, size, and alphas", "offsetX": 18, "offsetY": 20, "size": 16, "fill": 0.45, "outline": 0.6, "open": 0.3 },
+  "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 },
+  "hints": { "on": true }
+}
