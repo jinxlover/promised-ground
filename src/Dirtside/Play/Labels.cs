@@ -44,6 +44,9 @@ public sealed class Labels
 
     private static readonly Vector2[] Ways = [new(0, 0), new(0, -1), new(0.55f, -0.5f), new(-0.55f, -0.5f), new(0, 1), new(1.05f, 0), new(-1.05f, 0), new(0, -2), new(0.55f, -1.5f), new(-0.55f, -1.5f)];
 
+    /// <summary>Nothing is drawn in this frame (the interface is hidden, F10): what was asked is let go.</summary>
+    public void Skip() { _now.Clear(); _shut.Clear(); _frame++; }
+
     /// <summary>The window calls this once a frame, after all parts.</summary>
     public void Draw(Ui ui, Vector2 mouse)
     {
