@@ -5,7 +5,15 @@ public sealed partial class BattleData
 {
     public required PlanetData Planet;
 
-    public sealed record PlanetData(PlanetSize[] Sizes, OreData[] Ores, FieldData Fields, FairData Fair, LandData Land);
+    public sealed record PlanetData(PlanetSize[] Sizes, OreData[] Ores, FieldData Fields, FairData Fair, LandData Land, OreLookData? OreLook = null)
+    {
+        /// <summary>How ore fields look on the ground (the defaults when planet.json says nothing).</summary>
+        public OreLookData Look => OreLook ?? new();
+    }
+
+    /// <summary>How an ore field looks (picture only; Build 3). LumpsPer100m2: lumps on each 100 square metres; LumpSmall, LumpBig: their size (m); Steps: how many stages it empties in;
+    /// Rim: share of the field's radius that thins out at its edge; EmptyLumps: lumps left on a field dug out.</summary>
+    public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6);
 
     /// <param name="Near">The two headquarters stand at least this far apart; Far: at most.</param>
     /// <param name="Scale">Times every distance of fields and fairness: a small planet is a small copy.</param>

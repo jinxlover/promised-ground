@@ -17,6 +17,7 @@
     ],
     "fields": { "least": 0.6, "most": 1.5, "richer": 6000, "power": 1.2, "poolLuck": 0.1, "firstFrom": 1200, "firstTo": 2000, "radius": 8, "radiusRoot": 9, "finds": 400 },
     "fair": { "reach": 9000, "least": 300000, "even": 1.5, "walk": 1.8, "patience": 300 },
-    "land": { "riverHalf": 16, "fordEvery": 3000, "fordHalf": 45, "ranges": 13, "between": 3, "rangeLength": 8000, "rangeHeight": 310, "rangeHalf": 430, "passEvery": 1900, "lakes": 8, "lakeHalf": 330, "steep": 0.5, "steepCost": 7, "woodCost": 1.6, "fordCost": 2, "slopeCost": 2.5 }
+    "land": { "riverHalf": 16, "fordEvery": 3000, "fordHalf": 45, "ranges": 13, "between": 3, "rangeLength": 8000, "rangeHeight": 310, "rangeHalf": 430, "passEvery": 1900, "lakes": 8, "lakeHalf": 330, "steep": 0.5, "steepCost": 7, "woodCost": 1.6, "fordCost": 2, "slopeCost": 2.5 },
+    "oreLook": { "_": "How ore fields look on the ground: the picture only", "lumpsPer100m2": 1.5, "lumpSmall": 0.3, "lumpBig": 0.8, "steps": 8, "rim": 0.25, "emptyLumps": 6 }
   }
 }

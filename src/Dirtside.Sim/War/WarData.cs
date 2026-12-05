@@ -4,6 +4,9 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleData
 {
     public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive; public required ArmedData Armed;
+    // ---- Build 3 (EXEC.md section 3 H): read in BattleData.Load, from the game's own when a folder lacks them.
+    public required BunkerData Bunker; public required BoardData Board; public required RallyData Rally; public required PloughData Plough; public required MedicsData Medics; public required KitData[] Kits; public required KitSlots Kit;
+    public required VeterancyData Veterancy; public required DrawingData Drawing; public required CommanderData Commander;
 
     /// <param name="Holds">The most of each kind of goods in its store.</param>
     /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
@@ -11,8 +14,9 @@ public sealed partial class BattleData
     /// <param name="Crew">Workers it needs (a gun: its own crew, who come with it).</param>
     /// <param name="Seconds">Building time with one team of Engineers at work. A bank: for each metre. A trench line: for each metre too; its price is for each LineStep metres.</param>
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
+    /// <param name="Room">Men it takes inside (bunker, hospital). Ports: where they stand inside a bunker, in its own metres (+Z its front).</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0)
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null)
     { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
@@ -55,7 +59,40 @@ public sealed partial class BattleData
     /// <param name="DugStrike">Share of a bug's blow that reaches a man standing in a dug trench line (it must reach down to him).</param>
     /// <param name="DugBlast">Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.</param>
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
-        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f);
+        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
+        float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300);
+
+    /// <summary>One place inside a bunker. X, Z: metres from its middle (+Z the front); Yaw: the way he looks, radians from the front; Arc: degrees he may shoot across. Kind: "mg", "rifle", "door" or "wait".</summary>
+    public sealed record PortData(string Name, float X, float Z, float Yaw, float Arc, string Kind);
+
+    /// <param name="EnterEach">Seconds for one man to go in at the door (two at a time).</param>
+    /// <param name="Blast">Share of a blast that reaches men inside; PortBlast: when it bursts within PortNear metres of his port. SwapAfter: seconds before a man with nothing to shoot moves to a free port that has.</param>
+    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2);
+    /// <summary>Squads boarding a truck by order. Each: seconds for one man; Reach: metres from which they get on.</summary>
+    public sealed record BoardData(float Each = 0.6f, float Reach = 8);
+    /// <summary>A rally on a building: they stand round it, this many metres out from its walls.</summary>
+    public sealed record RallyData(float Around = 3);
+    /// <summary>The Plough, the Engineers' digging machine. Most: at once. Crew: people on it. LineTeams, BuildTeams: it works as so many teams of Engineers on trench lines and on the rest.
+    /// WorkReach: metres from its work. KeepAway: it backs off from bugs this near; Calm: seconds without them before it goes back.</summary>
+    public sealed record PloughData(int Most = 4, int Crew = 2, float Health = 3000, float LineTeams = 4, float BuildTeams = 2, float WorkReach = 6, float KeepAway = 80, float Calm = 20);
+    /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.</summary>
+    public sealed record MedicsData(float Reach = 60, float Danger = 80, float Calm = 10, float Carry = 0.6f, float Wake = 60);
+    /// <summary>One kind of squad kit, fitted at a fitting hall. Needs: its research. Swap: the job (Battle/State.cs Role) that Many riflemen take; Grenades: each man then carries; Reach: added to their throw;
+    /// Armour: added front and side; Walk: times their speed; Treat: medics treat this share faster; Charges: the engineer carries; Smoke: grenades that become smoke tins.</summary>
+    public sealed record KitData(string Name, string Shown, string Means, string? Needs, float Seconds, int Iron, int Copper, int Coal, int Food, string? Swap = null, int Many = 0, int Grenades = 0, float Reach = 0,
+        float Armour = 0, float Walk = 1, float Treat = 0, int Charges = 0, int Smoke = 0) { public Cost Cost => new(Iron, Copper, Coal, Food); }
+    /// <summary>Kits one squad may carry.</summary>
+    public sealed record KitSlots(int Slots = 2);
+    /// <summary>Veterancy, earned only in battle and kept by each man. Contact: a second in contact; Kill: his kill (KillShield, KillBier for those); Wound: a wound he lives through; Mate: each squad mate for a kill.</summary>
+    public sealed record VeterancyData(float Contact = 0.5f, float Kill = 3, float KillShield = 6, float KillBier = 15, float Wound = 2, float Mate = 0.5f, LevelData[]? Levels = null);
+    /// <summary>One level: from Xp on. Nerve: added; Reload, Walk: times; Armour: added front and side.</summary>
+    public sealed record LevelData(string Name, string Shown, float Xp, float Nerve, float Reload, float Armour, float Walk);
+    /// <summary>Drawing lines (banks, trenches). Snap: an end snaps onto another line's end this near (m), or SnapPixels on screen if more; MiddleSnap: onto a line's middle; AngleStep: degrees of a straight line with Shift.</summary>
+    public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15);
+    /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
+    public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
+        int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
+        float HelpReach = 150, int MinSquads = 2, float Think = 2);
 
     public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
@@ -99,5 +136,11 @@ public sealed partial class BattleData
     public sealed record HiveData(int Most, int Iron, int Copper, int Coal, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
-        float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500);
+        float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
+        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null);
+
+    /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
+    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0);
+    /// <summary>Bugs mark bodies in a fight and carry them off after. MarkReach: how near a bug marks one; QuietReach: no fight this near; Calm: for so many seconds.</summary>
+    public sealed record CarryData(float MarkReach = 30, float QuietReach = 120, float Calm = 20);
 }

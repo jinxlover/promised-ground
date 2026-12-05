@@ -9,6 +9,8 @@ public sealed partial class BattleData
     public required Weapon Rifle, Gun, Launcher; public required GrenadeData Grenade; public required Tube Howitzer, Mortar; public required SprayData Spray; public required FireData Fire; public required SmokeData Smoke; public required CommandData Commands; public required BayonetData Bayonet;
     public required KindData[] Kinds; public required string[] BugParts; public required Shell[] Shells;
     public required HouseholdData Household; public required BugTactics Bugs; public required SquadTactics Squads; public required PeopleData People;
+    // ---- Build 3 (EXEC.md section 3 H). Read from the file if it has them, else from the game's own, so folders written before still load.
+    public required Weapon Flamer, Shortgun, Marksman; public required GasData Gas; public required FlameData Flame; public required FireHouseholdData FireHousehold;
 
     public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg);
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage);
@@ -16,12 +18,26 @@ public sealed partial class BattleData
         float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach);
     public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply);
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
-    public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting);
-    public sealed record SprayData(float Reach, float Least, float Fly, float Pause, float Splash, float Damage, float Press, float Spread);
+    /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
+    /// <param name="HighCover">Cover from which a place counts as high cover; LowCover: as low cover (<see cref="CoverLevel"/>).</param>
+    /// <param name="IdleWait">Seconds a squad stands idle before it looks for cover. IdleCoverReach: how far it goes for it. IdleLook: seconds between looks. IdleGain: cover it must gain to move.
+    /// IdleBuildingNear: men this near a building idle at it.</param>
+    public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting, float TrenchSpace = 1.6f, float TrenchShare = 0.6f, float HighCover = 0.68f, float LowCover = 0.35f,
+        float IdleWait = 6, float IdleCoverReach = 25, float IdleLook = 20, float IdleGain = 0.5f, float IdleBuildingNear = 15);
+    /// <summary>The Glue bug's throw: today glue; the grenade (smoke, gas, a blast) once the bug-arms track is in. CloseAt: our melee this near the target before gas is thrown. SmokeWide, GasWide: metres; HeKg: the blast.</summary>
+    public sealed record SprayData(float Reach, float Least, float Fly, float Pause, float Splash, float Damage, float Press, float Spread, float CloseAt = 40, float SmokeWide = 14, float SmokeSeconds = 40, float GasWide = 9, float GasSeconds = 30, float HeKg = 0.4f);
+    /// <summary>Gas on men. Nerve: lost each second inside. DropAfter: seconds inside before he falls asleep (until a medic or the bugs carry him). Fade: gas taken in that leaves him each second outside.</summary>
+    public sealed record GasData(float Nerve = 6, float DropAfter = 12, float Fade = 0.5f);
+    /// <summary>The Flame bug's gout. Reach, Least: metres; Pause: seconds between; Spread: miss by (m); Wide: what it lands on (m); Damage, Press, Nerve: to men there; DugIn: times that to men dug in;
+    /// Burn: seconds the fire stays; Hot: damage a second to men in it.</summary>
+    public sealed record FlameData(float Reach = 25, float Least = 4, float Pause = 3, float Spread = 1.5f, float Wide = 2.5f, float Damage = 45, float Press = 0.8f, float Nerve = 6, float DugIn = 1.2f, float Burn = 6, float Hot = 8);
+    /// <summary>A fire nest's mix (the Hive's lesson "flame"): shares of each kind; the rest are Blade bugs.</summary>
+    public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0);
     public sealed record BayonetData(float Damage, float Pause, float Reach);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
         float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders);
-    public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst);
+    /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
+    public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
     public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams);
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
@@ -51,6 +67,7 @@ public sealed partial class BattleData
     {
         var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json");
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
+        static T Or<T>(JsonElement e, string file, string n) => Get<T>(e.TryGetProperty(n, out _) ? e : Read(file), n); // a part added later: the game's own when a folder lacks it
         return new BattleData
         {
             Rifle = Get<Weapon>(w, "rifle"), Gun = Get<Weapon>(w, "gun"), Launcher = Get<Weapon>(w, "launcher"), Grenade = Get<GrenadeData>(w, "grenade"), Howitzer = Get<Tube>(w, "howitzer"), Mortar = Get<Tube>(w, "mortar"),
@@ -58,6 +75,10 @@ public sealed partial class BattleData
             Spray = Get<SprayData>(w, "spray"), Bayonet = Get<BayonetData>(w, "bayonet"), Kinds = Get<KindData[]>(b, "kinds"), BugParts = Get<string[]>(b, "bugParts"), Shells = Get<Shell[]>(b, "shells"),
             Household = Get<HouseholdData>(t, "household"), Bugs = Get<BugTactics>(t, "bugs"), Squads = Get<SquadTactics>(t, "squads"), People = Get<PeopleData>(t, "people"),
             Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), March = Get<MarchData>(r.TryGetProperty("march", out _) ? r : Read("war.json"), "march"), Sight = Get<SightData>(r.TryGetProperty("sight", out _) ? r : Read("war.json"), "sight"), Hive = Get<HiveData>(v, "hive"), Armed = Get<ArmedData>(r, "armed"), Planet = Get<PlanetData>(p, "planet"),
+            Flamer = Or<Weapon>(w, "weapons.json", "flamer"), Shortgun = Or<Weapon>(w, "weapons.json", "shortgun"), Marksman = Or<Weapon>(w, "weapons.json", "marksman"), Gas = Or<GasData>(w, "weapons.json", "gas"), Flame = Or<FlameData>(w, "weapons.json", "flame"),
+            FireHousehold = Or<FireHouseholdData>(t, "tactics.json", "fireHousehold"),
+            Bunker = Or<BunkerData>(r, "war.json", "bunker"), Board = Or<BoardData>(r, "war.json", "board"), Rally = Or<RallyData>(r, "war.json", "rally"), Plough = Or<PloughData>(r, "war.json", "plough"), Medics = Or<MedicsData>(r, "war.json", "medics"),
+            Kits = Or<KitData[]>(r, "war.json", "kits"), Kit = Or<KitSlots>(r, "war.json", "kit"), Veterancy = Or<VeterancyData>(r, "war.json", "veterancy"), Drawing = Or<DrawingData>(r, "war.json", "drawing"), Commander = Or<CommanderData>(r, "war.json", "commander"),
         };
     }
 }
