@@ -31,7 +31,7 @@ public sealed partial class BattleSim : IWar
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
 
-    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll); }
+    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long); }
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
 
@@ -42,7 +42,12 @@ public sealed partial class BattleSim : IWar
 
     public int CopyQueue(int building, Span<QueueNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; var n = 0; foreach (var m in s.Queue) { if (n == into.Length) break; into[n] = new QueueNow(m, n == 0 ? s.Part : 0, n == 0 && s.Paid, n == 0 && !s.Paid ? WhyNot(m) : ""); n++; } return n;
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; foreach (var m in s.Queue)
+        {
+            // build: two lines, research and the rest; the first of each goes on.
+            if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var paid = head && (research ? s.RPaid : s.Paid); into[n] = new QueueNow(m, head ? research ? s.RPart : s.Part : 0, paid, head && !paid ? WhyNot(m) : ""); n++;
+        }
+        return n;
     }
 
     public int CopyStocks(Side side, Span<StockNow> into)

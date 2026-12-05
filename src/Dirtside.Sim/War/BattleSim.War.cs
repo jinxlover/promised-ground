@@ -15,6 +15,9 @@ internal sealed class Structure
     public readonly List<int> Queue = new(64); public float Part; public bool Paid;
     /// <summary>Why it stands still, for the player. "": it doesn't.</summary>
     public string Why = "";
+    // ---- build (BattleSim.War.Build.cs). Long: a bank or trench line this many metres long through X, Z along Yaw; Laid: metres of it dug so far. Hands: men's ticks of work since the last count.
+    // Mended: team-seconds of mending since iron was last paid. RPart, RPaid: the research line's Part and Paid (the other line uses Part and Paid).
+    public float Long, Laid, Hands, Mended, RPart; public bool RPaid;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -128,7 +131,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun);
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench);
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -157,10 +160,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
-    private void Wreck(Structure s)
+    private void Wreck(Structure s, bool quiet = false)
     {
         if (s.Ruin) return; var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
-        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
+        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>

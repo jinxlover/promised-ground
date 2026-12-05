@@ -29,6 +29,12 @@ public enum Purpose : byte
     Burrow,
     /// <summary>Carries the Hive's link.</summary>
     Tower,
+    /// <summary>A trench along a drawn line, dug a piece at a time.</summary>
+    Trench,
+    /// <summary>A low hard box squads shelter behind. Only Engineers build it.</summary>
+    Bunker,
+    /// <summary>A listening post: sees land and bugs as far as its reach.</summary>
+    Post,
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
@@ -48,8 +54,9 @@ public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nes
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
 public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
 
-/// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.</summary>
-public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true);
+/// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
+/// Long: a bank or trench line, so many metres long; X, Z is its middle and Yaw its way. Built: the share of it dug from its start.</summary>
+public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0);
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);

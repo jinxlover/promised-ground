@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     /// <summary>Chooses what to shoot at, from what the squad sees and he has a clear line to. Also grenades and the launcher.</summary>
     private void Look(int i, ref Body b, Squad q, FxList fx)
     {
-        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; if (q.SeenN == 0 || b.Reload > 0) { if (q.SeenN == 0) b.Target = -1; return; }
+        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; if (q.SeenN == 0 || b.Reload > 0) { if (q.SeenN == 0) { b.Target = -1; if (_w is not null) AimsAtWall(i, ref b, q, WeaponOf(b), fx); } return; } // build: with no bug in sight an attack fires at walls
         var gun = b.Role == Role.Gunner; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q);
         for (var n = 0; n < q.SeenN; n++)
         {

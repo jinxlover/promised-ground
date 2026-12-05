@@ -226,7 +226,7 @@ public sealed partial class BattleSim
     private void Assign()
     {
         var w = _w!; var h = _haul; var su = _d.Supply; h.FreeN = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (h.Trucks[t].Stage == 0 && b.Able && Hauler(b) && b.Load == 0 && !b.Broken && w.Rides[t].Lift == Lift.None) h.Free[h.FreeN++] = t; }
-        var carries = Math.Max(1, su.TruckCarries);
+        var carries = Math.Max(1, (int)(su.TruckCarries * Raised("supply.truckCarries"))); // build: research "bigger trucks"
         for (var first = 0; first < 3; first++) for (var j = 0; j < h.JobsN; j++)
         {
             ref var job = ref h.Jobs[j]; if (job.First != first) continue; var from = w.Buildings[job.From]; var to = w.Buildings[job.To]; var g = (int)job.Good; ref var line = ref Line(from, to); if (line.State == LineState.Cut) continue;

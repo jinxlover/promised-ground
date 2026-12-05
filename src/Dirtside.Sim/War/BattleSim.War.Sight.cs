@@ -46,7 +46,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Used == 0) continue; if (q.Trade is not (Trade.Trucks or Trade.Workers)) { if (q.Able > 0) s.Eye(q.X, q.Z, d.Far, d.Bugs); continue; }
             if (q.Trade == Trade.Trucks) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Eye(b.X, b.Z, d.Far * 0.6f, d.Bugs * 0.6f); }
         }
-        foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) s.Eye(b.X, b.Z, d.Building, d.Bugs);
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : d.Bugs); } // build: a listening post sees as far as its reach
         // What stands is known once somebody has been near enough to see it. Nests: where they are while somebody sees them, where they were when nobody does, and forgotten when we look there and nobody is.
         foreach (var b in w.Buildings) if (!b.Known && (b.Side == Side.Humans || s.Watched(b.X, b.Z))) { b.Known = true; if (b.Side == Side.Bugs && KindOf(b).Does is Purpose.Headquarters or Purpose.Tower) Tell(NewsKind.Good, $"Found: {KindOf(b).Shown.ToLowerInvariant()}", b.X, b.Z); }
         for (var i = 0; i < _houses.Length; i++)

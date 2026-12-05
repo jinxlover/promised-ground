@@ -9,9 +9,10 @@ public sealed partial class BattleData
     /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
     /// <param name="Rate">Mine, farm: pieces a minute with a full crew.</param>
     /// <param name="Crew">Workers it needs (a gun: its own crew, who come with it).</param>
-    /// <param name="Seconds">Building time with one team of Engineers at work. A bank: for each metre.</param>
+    /// <param name="Seconds">Building time with one team of Engineers at work. A bank: for each metre. A trench line: for each metre too; its price is for each LineStep metres.</param>
+    /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs)
+        int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0)
     { public Cost Cost => new(Iron, Copper, Nitre, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
@@ -24,8 +25,10 @@ public sealed partial class BattleData
     /// <param name="CrateEvery">Seconds between two crates it takes from a store in reach.</param>
     public sealed record ArmedData(int Most, int Crew, float Health, float CrateEvery);
 
-    /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name.</summary>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food) { public Cost Cost => new(Iron, Copper, Nitre, Food); }
+    /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name, or raises one number by a share.</summary>
+    /// <param name="Needs">Research that must be known before it can be ordered.</param>
+    /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food, string? Needs = null, string? Raises = null, float By = 0) { public Cost Cost => new(Iron, Copper, Nitre, Food); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
@@ -43,7 +46,14 @@ public sealed partial class BattleData
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
     /// <param name="DigAfter">Seconds a squad stands before its engineer begins to heap banks.</param>
     /// <param name="DeadLie">Seconds the dead lie before they are gone, if nobody fetches them.</param>
-    public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie);
+    /// <param name="AfterThree">What each team of Engineers beyond three on one building adds, as a share of a team.</param>
+    /// <param name="SmallArms">Share of a rifle's or machine gun's damage that counts against a building (before its armour).</param>
+    /// <param name="Kit">Banks one squad engineer heaps in one place before his kit is empty; it is full again when the squad has moved on.</param>
+    /// <param name="SquadEngineer">What a squad's own engineer builds, as a share of a team of Engineers (his squad digs with him).</param>
+    /// <param name="LineStep">Metres of a bank or trench line that one price pays for.</param>
+    /// <param name="Longest">The longest bank or trench line one order draws.</param>
+    public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
+        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300);
 
     public sealed record StartData(int Iron, int Copper, int Nitre, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 

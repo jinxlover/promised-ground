@@ -84,6 +84,9 @@ internal sealed class Squad
     public Trade Trade; public int Way, Site = -1, Kills, Truck = -1; /* Truck: the one that fetches or carries them, or -1 */ public bool HoldFire; public Formation Shape;
     // ---- hands (BattleSim.War.Steady.cs). Officer: the man who leads them as officer, or -1; OfficerId: his Id, so a man raised later in his place isn't one. Sure: 0 green .. 1 seasoned. Led: an officer is with them or near. FleeX, FleeZ: where broken men run.
     public int Officer = -1, OfficerId; public float Sure, FleeX, FleeZ; public bool Led;
+    // ---- build (BattleSim.War.Build.cs). Hand: Engineers under the player's hand (1: sent, free again once they have stood a while; 2: told to hold). Heaped: banks the squad's engineer heaped where it stands
+    // (HeapX, HeapZ), HeapWork: his work on the next, in men's ticks. JoinWay: 1 + the way for new men walking to it, or 0. Wall: an enemy building in reach of an attack, by its place, or -1.
+    public int Hand, Heaped, JoinWay, Wall = -1, SiteAt = -1; /* SiteAt: the place of Site in the list, checked against its number */ public float HeapWork, HeapX, HeapZ;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
