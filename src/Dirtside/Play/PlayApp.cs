@@ -290,7 +290,7 @@ public sealed partial class PlayApp
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; Follow(); _view!.Set(ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ);
         // Hidden (F10): the parts get a blank hand, so no click reaches the game; the camera, pause and speed keep the real one.
-        _watch.Lap("window"); var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
+        _watch.Lap("window"); var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);

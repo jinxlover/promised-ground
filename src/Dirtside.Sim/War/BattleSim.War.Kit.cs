@@ -70,7 +70,7 @@ public sealed partial class BattleSim
 
     // ---- Kit in use (many threads: writes only his own body and deeds)
 
-    /// <summary>What kit makes a man do by itself. A smoke tin: as his squad is ordered back (T), every third man throws one between them and the bugs (it is one of his grenades).
+    /// <summary>What kit makes a man do by itself. A smoke tin: as his squad is ordered back (O), every third man throws one between them and the bugs (it is one of his grenades).
     /// Charges: the squad's engineer near a bug burrow sets one on it (war.json kits charges; he carries them in Mounds). True: that was his tick.</summary>
     private bool KitDeeds(int i, ref Body b, Squad q, bool think, FxList fx)
     {

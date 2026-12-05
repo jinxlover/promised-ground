@@ -19,9 +19,10 @@ public sealed class Bare
     /// <summary>Once a frame, before the parts. Returns the hand the parts get: the real one, or while hidden a blank one with the mouse where it is and nothing pressed.</summary>
     /// <param name="menu">The menu is open: F10 does nothing then.</param>
     /// <param name="over">The war or battle has ended.</param>
-    public PlayInput Step(PlayInput input, bool menu, bool over)
+    /// <param name="key">The "hide" deed's key (<see cref="KeyMap"/>; F10 unless the player changed it).</param>
+    public PlayInput Step(PlayInput input, bool menu, bool over, string key = "F10")
     {
-        if (!menu && input.Take("F10")) { On = !On; _note = On ? Seconds : 0; }
+        if (!menu && input.Take(key)) { On = !On; _note = On ? Seconds : 0; }
         else if (On && !menu && input.Take("Escape")) { On = false; _note = 0; } // with the menu open (a failed quick load opens it), Esc is the menu's
         if (over && !_wasOver) { On = false; _note = 0; } _wasOver = over; // the ending is worth seeing with its panel
         if (_note > 0) _note -= input.Dt; if (!On) return input;

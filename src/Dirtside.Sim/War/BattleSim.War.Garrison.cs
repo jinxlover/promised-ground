@@ -279,7 +279,7 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Fall back (T) was just given and leads to the very middle of a bunker of ours with room (<see cref="BackTo"/>): they go into it.</summary>
+    /// <summary>Fall back (O) was just given and leads to the very middle of a bunker of ours with room (<see cref="BackTo"/>): they go into it.</summary>
     private void FallIn(Squad q)
     {
         if (!OnFoot(q)) return; foreach (var s in _w!.Buildings) if (s.X == q.GoX && s.Z == q.GoZ && RoomFor(q, s)) { EnterBunker(q, s, Order.FallBack); return; }

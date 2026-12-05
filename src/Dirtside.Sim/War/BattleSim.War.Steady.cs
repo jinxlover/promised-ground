@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     /// <summary>Where this squad's broken men run to. Any thread, reads only. In a war: away from the bugs it knows of (<see cref="Lives"/>), never home to the ship far away.</summary>
     private Vector2 RearOf(Squad q) => _w is null || q.FleeX == 0 && q.FleeZ == 0 ? new(q.RearX, q.RearZ) : new(q.FleeX, q.FleeZ);
 
-    /// <summary>Where a squad falls back to in a war (T): the nearest depot, bank, trench or bunker of ours that lies away from the bugs it knows of, a little behind it (a bunker with room: into it); with none, the ship.
+    /// <summary>Where a squad falls back to in a war (O): the nearest depot, bank, trench or bunker of ours that lies away from the bugs it knows of, a little behind it (a bunker with room: into it); with none, the ship.
     /// Told again while falling back: one further. "Away" is worked out in <see cref="Lives"/>, never a fixed direction.</summary>
     private Vector2 BackTo(Squad q)
     {

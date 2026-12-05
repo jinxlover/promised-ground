@@ -9,11 +9,20 @@ public sealed class KeyMap
     /// <summary>The deed, what it says in the menu, its key in Classic, its key with the WASD camera.</summary>
     public static readonly (string Deed, string Says, string Classic, string Wasd)[] All =
     [
-        ("move", "Move there", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold here", "H", "H"), ("holdfire", "Hold fire, on or off", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "T", "T"),
+        ("move", "Move there", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold here", "H", "H"), ("holdfire", "Hold fire, on or off", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
         ("artillery", "Artillery", "G", "G"), ("build", "Build, or make", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
         ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next kind in the selection", "Tab", "Tab"), ("map", "The whole map", "L", "L"), ("alarm", "Last alarm", "Home", "Home"), ("ship", "Headquarters", "Backspace", "Backspace"),
         ("join", "Join selected squads into one", "J", "J"), ("part", "Split a joined squad", "K", "K"),
+        // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
+        ("direct", "Direct control: first person, again over the shoulder, again back", "T", "T"), ("research", "Research tree", "I", "I"), ("hide", "Hide the interface", "F10", "F10"),
     ];
+    /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.</summary>
+    public static IEnumerable<string> Reserved(bool wasd) => wasd
+        ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "W", "A", "S", "D"]
+        : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q"];
+    /// <summary>Inside direct control its own keys win over every deed (CONTROLS.md): W A S D, mouse, Shift sprint, C crouch, Z prone, R reload, G grenade, Space vault,
+    /// 1-9 men, middle click orders the squad, Esc or the third T leaves. Precedence: direct control first, then hide mode, the build bar, the hands, the menu.</summary>
+    public static readonly string[] DirectKeys = ["W", "A", "S", "D", "C", "Z", "R", "G", "Space", "1", "2", "3", "4", "5", "6", "7", "8", "9", "Escape"];
     private readonly Dictionary<string, string> _now = [];
     public bool Wasd { get; private set; }
     /// <summary>The deeds the player has given another key.</summary>

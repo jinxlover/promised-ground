@@ -36,7 +36,7 @@ The bugs leave you alone until your side shoots at one of them. Your soldiers sh
 | Right click | go there. On a bug: attack it |
 | Right-drag | each soldier shows a ghost where he will stand; let go and they go |
 | A, then click | attack-move: fight whatever they meet |
-| S / H / T | stop / hold here / fall back away from the bugs |
+| S / H / O | stop / hold here / fall back away from the bugs |
 | F | hold fire, on or off |
 | P, then click | patrol |
 | Shift with any order | do it after what they do now |
