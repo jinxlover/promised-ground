@@ -146,7 +146,11 @@ public sealed class LiveVolumes : VolumePass.IFeed
         Lasting(black ? _blaze : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
             black ? new Vector3(0.9f) : Vector3.One, black ? 0 : 1, black ? 0.28f : 0.22f, 0, black ? 0.17f : 0.25f, ref d);
 
-    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d)
+    /// <summary>Gas that lasts: the white smoke, pale straw, flattened and low.</summary>
+    public bool Gas(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d) =>
+        Lasting(_white, at - new Vector3(0, 0.45f, 0), Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.7f, 0.9f), seconds, start, owner, new Vector3(0.95f, 0.92f, 0.72f), 1, 0.22f, 0, 0.25f, ref d, tall: 0.45f);
+
+    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d, float tall = 1)
     {
         for (var i = 0; i < _slots.Length; i++)
         {
@@ -156,7 +160,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         var s = new Slot
         {
             Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
-            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = 1,
+            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = tall,
         };
         return Take(s, false);
     }
