@@ -13,6 +13,7 @@ public sealed class WarYard : ILivePart
 {
     private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
     private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
+    private PowerDraw? _power; private BeltDraw? _belts; private FenceDraw? _fence; private HoleDraw? _holes;
     private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof; private int _inside;
 
     public string Name => "buildings";
@@ -22,6 +23,7 @@ public sealed class WarYard : ILivePart
     public WarYard(LiveContext c)
     {
         if (c.Sim is not IWar { AtWar: true } war) return; _war = war; _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
+        _power = new PowerDraw(c, war); _belts = new BeltDraw(c, war); _fence = new FenceDraw(c, war); _holes = new HoleDraw(c, war); // Build 4 draw hooks, each its track's
         var kinds = war.BuildingKinds; _info = [.. c.Sim.Kinds.Select(k => { foreach (var b in kinds) if (k.IsPlace && b.Name == k.Name) return (BuildingInfo?)b; return null; })];
     }
 
@@ -41,7 +43,7 @@ public sealed class WarYard : ILivePart
 
     public void Frame(LiveContext c)
     {
-        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); if (_sites.Count == 0) return;
+        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); _power!.Frame(c); _belts!.Frame(c); _fence!.Frame(c); _holes!.Frame(c); if (_sites.Count == 0) return;
         // The cut-away follows the camera every frame, so zooming in while the game is paused still takes the roof off (OnTick runs only when the rules step).
         var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (var s in _sites.Values)

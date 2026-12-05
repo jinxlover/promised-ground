@@ -205,12 +205,15 @@ public sealed partial class BattleSim
     private void Blast(float x, float z, float up, int what, int by, int struck, float at, float size = 0)
     {
         var (kg, damage, pen) = what switch { Howitzer when size > 0 => (size, _d.Howitzer.Damage * MathF.Sqrt(size / MathF.Max(0.1f, _d.Howitzer.Kg)), _d.Howitzer.Pen), Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
-        Tally.Blasts++; if (_w is not null) { Fought(x, z); _w.Squares.Heat(x, z, _tick + 200); } _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeOn(x, z); var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
+        Tally.Blasts++; if (_w is not null) { Fought(x, z); _w.Squares.Heat(x, z, _tick + 200); } _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, struck >= 0 ? _b[struck].Id : -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeOn(x, z); var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
         var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half); var u = new BurstAt(x, z, eye, near, far, damage, pen, root, at, node, by, what, struck, inside);
         for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) BlastBody(_hashAt[e].I, u); }
         if (_w is not null) { BlastSleepers(u, r); BlastInside(u, r); }
+        // Build 4 contract (critic 3.1): everything that explodes calls Blast and nothing else, and Blast runs these in this order after the damage and kills above.
+        CraterAt(x, z, kg, root, inside, at);         // the ground track (Battle/BattleSim.Crater.cs): obeys the floor
+        ThrowNear(u, r);                              // the blast-rules track (Battle/BattleSim.Thrown.cs): lying corpses thrown again
+        if (_w is not null) BreakWorks(x, z, near, far, at);  // the belt-bugs track (War/BattleSim.War.BreakWorks.cs): belts, arms, boxes
         if (_w is not null) BlastWalls(x, z, damage, pen, near, by, at);
-        if (kg >= 0.8f && !inside && (_w is null || !_g.Stuck(x, z))) { var hole = MathF.Min(3.4f, 1.25f * root + 0.25f); _g.Crater(x, z, hole); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, hole)); }
     }
 }

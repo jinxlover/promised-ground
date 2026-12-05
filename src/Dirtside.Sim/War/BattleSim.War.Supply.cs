@@ -57,7 +57,7 @@ public sealed partial class BattleSim
     /// <summary>Once a second: digging and making, each into its own store. Every tick: the trucks (.Haul.cs).</summary>
     private void StepSupply()
     {
-        var w = _w!; StepTrucks(); if (_tick % 20 == 7) { Workers(); PlanHauls(); } if (_tick % 20 != 0) return; var su = _d.Supply; foreach (var s in w.Buildings)
+        var w = _w!; StepTrucks(); StepYards(); if (_tick % 10 == 5) StepPower(); /* Build 4: the yards each tick, the power net each half second (their tracks fill them) */ if (_tick % 20 == 7) { Workers(); PlanHauls(); } if (_tick % 20 != 0) return; var su = _d.Supply; foreach (var s in w.Buildings)
         {
             if (!s.Stands) continue; var d = KindOf(s); var home = s.Side == Side.Bugs ? w.Hive : w.Ship; if (s.Side == Side.Bugs || d.Does is not (Purpose.Mine or Purpose.Farm or Purpose.Works)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; switch (d.Does)
             {

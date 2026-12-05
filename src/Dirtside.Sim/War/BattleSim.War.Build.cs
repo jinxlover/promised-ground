@@ -34,6 +34,7 @@ public sealed partial class BattleSim
                 if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= 40 || !Unlocked(_d.Makes[o.What].Needs)) return;
                 if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(_d.Makes[o.What].Made == Made.Refill && o.X >= 1 ? (int)o.X - 1 : -1); break;
             }
+            case OrderKind.Research: ResearchOrder(o); break; // Build 4: the research queue (War/BattleSim.War.Research.cs)
             case OrderKind.Unmake:
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { UnorderKit(ours, o.What); return; }

@@ -30,9 +30,10 @@ public sealed partial class BattleData
     public sealed record ArmedData(int Most, int Crew, float Health, float CrateEvery);
 
     /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name, or raises one number by a share.</summary>
-    /// <param name="Needs">Research that must be known before it can be ordered.</param>
+    /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
+    /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string? Needs = null, string? Raises = null, float By = 0) { public Cost Cost => new(Iron, Copper, Coal, Food); }
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null) { public Cost Cost => new(Iron, Copper, Coal, Food); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
