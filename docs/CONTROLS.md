@@ -46,6 +46,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Change |
 | Headquarters | Backspace | SC2, WC3 | New |
 | Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | New, last |
+| Save the war quickly / back to that save | Ctrl+S / F9 | Ctrl+S in most programs; F5 belongs to the views above | Exists |
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
 
 **Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce, taking a squad out of other groups. Our people do most of it themselves.
@@ -75,7 +76,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
 - **Space** stays pause (exists; CoH3). In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
 - **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
-- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A and Ctrl+U are used.
+- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used.
 - **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
 
 ## 3. Mouse

@@ -1,5 +1,6 @@
 using Dirtside.Sim;
 using Dirtside.Sim.Battle;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Tests;
 
@@ -60,13 +61,20 @@ public class FarTests
         BodyView truck = default; foreach (ref readonly var b in s.Bodies) if (b.Act == Act.Ride) { var c = b.Carrier; foreach (ref readonly var k in s.Bodies) if (k.Id == c) truck = k; break; } if (truck.Id == 0) return; s.Do(new Cheat(CheatKind.Burst, X: (float)truck.X, Z: (float)truck.Z, Size: 12)); for (t = 0; t < 30; t++) s.Step(); foreach (ref readonly var b in s.Bodies) Assert.False(b.Act == Act.Ride);
     }
 
-    /// <summary>What a save must keep besides bodies, groups, buildings and the Earth: eyes, ways, roads, squares. Written, thrown away and read back in the middle of a war, it goes on as if nothing had been.</summary>
+    /// <summary>A whole planet, saved while long ways are being worked out, trucks fetch squads and a fight goes on far out: it goes on as if nothing had been, on any number of threads.</summary>
     [Fact]
-    public void EyesWaysAndRoadsComeBackFromASave()
+    public void AWarOnAPlanetComesBackFromItsSave()
     {
-        using var a = BattleSim.NewWar(9, Whole, null, 2); using var b = BattleSim.NewWar(9, Whole, null, 2); foreach (var s in (BattleSim[])[a, b]) { s.Building(s.War.Ours, out var ship); for (var k = 0; k < 4; k++) s.Give(new Order(k % 2 == 0 ? OrderKind.Move : OrderKind.Attack, k, ship.X - 3000 - k * 900, ship.Z - 1500 + k * 700)); s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Give(new Order(OrderKind.Attack, s.FirstHousehold, ship.X, ship.Z)); }
-        // Often while the first maps are being made and the trucks come, then now and then.
-        for (var n = 0; n < 60; n++) { for (var i = n < 40 ? 1 + n % 3 : 31; i > 0; i--) { a.Step(); b.Step(); Assert.Equal(b.Hash(), a.Hash()); } var m = new MemoryStream(); a.WriteFar(new BinaryWriter(m)); m.Position = 0; a.ReadFar(new BinaryReader(m)); Assert.Equal(m.Length, m.Position); }
-        for (var i = 0; i < 1500; i++) { a.Step(); b.Step(); } Assert.Equal(b.Hash(), a.Hash());
+        using var a = BattleSim.NewWar(9, Whole, null, 4); a.Building(a.War.Ours, out var ship); a.Building(a.War.Theirs, out var hive); float wx = (hive.X - ship.X) / 18, wz = (hive.Z - ship.Z) / 18; for (var k = 0; k < 4; k++) a.Give(new Order(k % 2 == 0 ? OrderKind.Move : OrderKind.Attack, k, ship.X + wx * (3 + k), ship.Z + wz * (3 + k)));
+        Meet(a, ship.X + wx * 2, ship.Z + wz * 2); a.Give(new Order(OrderKind.Attack, a.FirstHousehold, ship.X, ship.Z)); var file = Path.Combine(Path.GetTempPath(), $"dirtside {Guid.NewGuid():N}.war"); try
+        {
+            // At once, in the middle of the first maps, in the fight, long after.
+            foreach (var (steps, on) in (ReadOnlySpan<(int, int)>)[(1, 1), (2, 10), (37, 2), (600, 1), (3000, 4)])
+            {
+                for (var i = 0; i < steps; i++) a.Step(); WarSave.Take(a, new SaveInfo("t", "own", default, 1, "", "")).Write(file); using var b = WarSave.Load(file, on); Assert.Equal(a.Hash(), b.Hash()); Assert.Empty(b.DiffersFrom(a)); for (var i = 0; i < 400; i++) { a.Step(); b.Step(); } Assert.Empty(b.DiffersFrom(a)); Assert.Equal(a.Hash(), b.Hash());
+            }
+            Assert.True(a.Tally.BugsLost > 20 && a.Tally.Shots > 500, "nobody fought"); Assert.NotNull(a.Map);
+        }
+        finally { File.Delete(file); }
     }
 }

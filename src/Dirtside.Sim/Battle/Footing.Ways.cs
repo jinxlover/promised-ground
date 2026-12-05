@@ -33,7 +33,7 @@ internal sealed partial class Footing
 
     // ---- A war's buildings
 
-    private const int District = 128, Beyond = 48; private CornerSet?[] _sets = []; private int _districts; private ulong _sum;
+    private const int District = 128, Beyond = 48; [Save.Made("from what stands")] private CornerSet?[] _sets = []; private int _districts; private ulong _sum;
     /// <summary>What stands, by its number: the one list from which every page's walls are made, so the order in which pages are made doesn't matter.</summary>
     private readonly List<(int Number, Block Block)> _standing = [];
 

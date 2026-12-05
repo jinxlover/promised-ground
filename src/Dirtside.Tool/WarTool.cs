@@ -35,7 +35,7 @@ internal static class WarTool
     }
 
     /// <summary>The heaviest case: every household marches on the ship, all soldiers stand half way.</summary>
-    private static void Fight(BattleSim s)
+    internal static void Fight(BattleSim s)
     {
         var groups = new GroupInfo[512]; var n = s.CopyGroups(groups); var now = s.War; s.Building(now.Ours, out var ship); s.Building(now.Theirs, out var hive); s.Do(new Cheat(CheatKind.CommandBugs, 1)); var k = 0; foreach (var g in groups[..n]) if (g.Kind == GroupKind.Squad) { s.Give(new Order(OrderKind.Move, g.Number, ship.X - 260 - k % 3 * 60, ship.Z + (k - 5) * 22)); k++; }
         foreach (var g in groups[..n]) if (g.Kind == GroupKind.Household) s.Give(new Order(OrderKind.Attack, g.Number, ship.X, ship.Z));

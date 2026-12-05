@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Battle;
 
@@ -8,26 +9,28 @@ namespace Dirtside.Sim.Battle;
 /// that way. Who wants to go somewhere asks with <see cref="Ask"/> (one thread) and follows <see cref="Next"/> (any thread); until there is a map, that says straight ahead.
 /// All work is cut small and done while nobody moves: so many squares a tick, always in the same order.
 /// </summary>
-internal sealed class WayMaps
+internal sealed class WayMaps : ILoaded
 {
     public const float Cell = 8; private const int Big = 64, Tile = 256, In = 32, Wide = 64, Flat = 10, Maps = 192, Ring = 4096, None = int.MaxValue / 2, Pops = 16000, Batch = 8, MostNeeds = 48, KeepMap = 1200, KeepPiece = 1200, Again2 = 2400;
     /// <summary>An 8 m square of water nobody gets through. 250: something stands there, which is only very dear.</summary>
     private const byte Deep = 251;
-    private sealed class Fine { public int Used; public readonly int[] Cost = new int[Wide * Wide]; }
-    private sealed class Map
+    /// <summary>What the way costs from each square of a piece or of the planet. Once worked out it stays as it is, so a save can take it a little later.</summary>
+    private sealed class Costs : SlowPage { public int[] At = []; public Costs() { } public Costs(int n) => At = new int[n]; }
+    private sealed class Fine { public int Used; public readonly Costs Cost = new(Wide * Wide); }
+    private sealed class Map : ILoaded
     {
         /// <summary>Goal: its 64 m square, or -1. Reach: the cost up to which the map is right; None: everywhere. Needs: the squares it was asked from.</summary>
-        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn; public bool Queued, Whole; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); public int[] Cost = []; public Fine?[] At = []; public int[] Asked = [];
+        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn; public bool Queued, Whole; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); /* there once Made */ public Costs? Cost; public Fine?[] At = []; [Made("scratch of one step")] public int[] Asked = []; void ILoaded.Loaded() => Asked = new int[At.Length];
         public bool Made => Reach >= 0;
     }
     private struct Job { public int Map, Tile, Born; public Fine Fine; public bool Done; }
 
-    private readonly Footing _g; private readonly ILand _land; /* a real planet knows its own coarse ground and on which bank of the rivers a place lies */ private readonly Overview? _o; private readonly PlanetLand? _planet; private readonly float _half; private readonly int _c, _t; private readonly Map[] _map = new Map[Maps]; private readonly Queue<int> _todo = new(Maps);
-    private readonly ushort[] _step; private readonly byte[] _paved; private readonly byte[]?[] _road, _soil; private readonly int[] _soilUsed; private readonly object[] _gate = new object[16];
-    private readonly Stack<Fine> _spareFine = new(); private readonly Stack<int[]> _spareCost = new(); private readonly Stack<byte[]> _spareSoil = new();
-    private readonly int[] _want = new int[1 << 16]; private int _wantN; private readonly Queue<(int, int)> _pieces = new(1024); private readonly HashSet<long> _waiting = new(1024); private readonly Job[] _batch = new Job[Batch]; private int _batchN; private int _tick;
+    [Made("where the war is")] private readonly Footing _g; private readonly ILand _land; /* a real planet knows its own coarse ground and on which bank of the rivers a place lies */ private readonly Overview? _o; private readonly PlanetLand? _planet; private readonly float _half; private readonly int _c, _t; private readonly Map[] _map = new Map[Maps]; private readonly Queue<int> _todo = new(Maps);
+    [Made("from the land")] private readonly ushort[] _step; private readonly byte[] _paved; private readonly byte[]?[] _road; [Made("from the land and what stands")] private readonly byte[]?[] _soil; [Made("the same")] private readonly int[] _soilUsed; [Made("locks")] private readonly object[] _gate = new object[16];
+    [Made("empty")] private readonly Stack<Fine> _spareFine = new(); [Made("empty")] private readonly Stack<Costs> _spareCost = new(); [Made("empty")] private readonly Stack<byte[]> _spareSoil = new();
+    [Made("emptied in every step")] private readonly int[] _want = new int[1 << 16]; private int _wantN; private readonly Queue<(int, int)> _pieces = new(1024); private readonly HashSet<long> _waiting = new(1024); private readonly Job[] _batch = new Job[Batch]; private int _batchN; private int _tick;
     // The coarse map being worked out, and how far it has come.
-    private int _now = -1, _v, _left, _free, _used, _stop; private int[] _work = []; private readonly int[] _head = new int[Ring]; private int[] _entryCell = new int[1 << 16], _entryNext = new int[1 << 16];
+    private int _now = -1, _v, _left, _free, _used, _stop; private Costs? _work; private readonly int[] _head = new int[Ring]; private int[] _entryCell = new int[1 << 16], _entryNext = new int[1 << 16];
 
     public int PiecesLive { get; private set; } public int PiecesMade { get; private set; } public int MapsMade { get; private set; }
 
@@ -98,7 +101,7 @@ internal sealed class WayMaps
         var goal = Dry(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; }
         if (at < 0) { at = old; LetGo(at); _map[at].Goal = goal; if (_map[at].At.Length == 0) { _map[at].At = new Fine?[_t * _t]; _map[at].Asked = new int[_t * _t]; } }
         var m = _map[at]; m.Used = tick; if (float.IsNaN(fromX)) { if (!m.Whole) { m.Whole = true; if (m.Reach != None) Solve(at); } return at; }
-        var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost[from] <= m.Reach)) return at; if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return at; } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return at;
+        var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost!.At[from] <= m.Reach)) return at; if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return at; } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return at;
     }
 
     /// <summary>The square of a place. Where a river runs through it: the nearest square that can be walked on the same bank, so that nobody is sent to the wrong side.</summary>
@@ -111,7 +114,7 @@ internal sealed class WayMaps
 
     private void LetGo(int map)
     {
-        var m = _map[map]; if (m.Goal < 0) return; m.Goal = -1; m.Reach = -1; m.Whole = false; m.Again = 0; m.Needs.Clear(); if (m.Cost.Length > 0) _spareCost.Push(m.Cost); m.Cost = []; foreach (var tile in m.Tiles) { _spareFine.Push(m.At[tile]!); m.At[tile] = null; PiecesLive--; } m.Tiles.Clear(); m.Born++; if (map == _now) { _now = -1; _spareCost.Push(_work); _work = []; }
+        var m = _map[map]; if (m.Goal < 0) return; m.Goal = -1; m.Reach = -1; m.Whole = false; m.Again = 0; m.Needs.Clear(); if (m.Cost is { } c) _spareCost.Push(c); m.Cost = null; foreach (var tile in m.Tiles) { _spareFine.Push(m.At[tile]!); m.At[tile] = null; PiecesLive--; } m.Tiles.Clear(); m.Born++; if (map == _now) { _now = -1; _spareCost.Push(_work!); _work = null; }
     }
 
     /// <summary>Where to walk to first on the way from here. False: near enough to walk straight, or there is no map yet. Any thread. Looking: for a picture, so nothing is asked for.</summary>
@@ -120,19 +123,19 @@ internal sealed class WayMaps
         nx = nz = 0; if (map < 0) return false; var m = _map[map]; if (!m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < 64 * 64) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
         if (Volatile.Read(ref m.At[tile]) is { } f)
         {
-            if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at; for (var step = 0; step < ahead; step++)
+            if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost.At; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at; for (var step = 0; step < ahead; step++)
             {
                 var best = c; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = c % Wide + ox, qz = c / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best == c) break; c = best;
             }
             if (c != at && d[at] < None) { nx = (c % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half; nz = (c / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; return true; }
         }
         else if (!looking && m.Asked[tile] != _tick) { m.Asked[tile] = _tick; var n = Interlocked.Increment(ref _wantN) - 1; if (n < _want.Length) _want[n] = map << 16 | tile; }
-        var b = BigAt(x, z); var b0 = b; for (var step = 0; step < 2; step++) { var best = b; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = b % _c + ox, qz = b / _c + oz; if ((uint)qx < _c && (uint)qz < _c && m.Cost[qz * _c + qx] < m.Cost[best]) best = qz * _c + qx; } if (best == b) break; b = best; }
+        var costs = m.Cost!.At; var b = BigAt(x, z); var b0 = b; for (var step = 0; step < 2; step++) { var best = b; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = b % _c + ox, qz = b / _c + oz; if ((uint)qx < _c && (uint)qz < _c && costs[qz * _c + qx] < costs[best]) best = qz * _c + qx; } if (best == b) break; b = best; }
         if (b == b0) return false; var p = Middle(b); nx = p.X; nz = p.Y; return true;
     }
 
     /// <summary>Metres to go from here, about; a very large number when there is no way or no map yet.</summary>
-    public float Far(int map, float x, float z) { if (map < 0 || !_map[map].Made) return 1e6f; var v = _map[map].Cost[BigAt(x, z)]; return v >= None || v > _map[map].Reach ? 1e6f : v * (Cell / Flat); }
+    public float Far(int map, float x, float z) { if (map < 0 || !_map[map].Made) return 1e6f; var v = _map[map].Cost!.At[BigAt(x, z)]; return v >= None || v > _map[map].Reach ? 1e6f : v * (Cell / Flat); }
 
     /// <summary>The whole way, for drawing. Returns how many points.</summary>
     public int Copy(int map, float x, float z, Span<Vector2> into, int every = 3)
@@ -148,7 +151,7 @@ internal sealed class WayMaps
     {
         for (var i = 0; i < _batchN; i++) { var j = _batch[i]; var m = _map[j.Map]; _waiting.Remove((long)j.Map << 32 | (uint)j.Tile); if (!j.Done || m.Goal < 0 || m.Born != j.Born) { _spareFine.Push(j.Fine); continue; } if (m.At[j.Tile] is { } was) _spareFine.Push(was); else { PiecesLive++; m.Tiles.Add(j.Tile); } PiecesMade++; j.Fine.Used = _tick; m.At[j.Tile] = j.Fine; } _batchN = 0;
         // What walkers asked for came from many threads: in order, and each once.
-        var n = Math.Min(_wantN, _want.Length); if (n > 0) { var w = _want.AsSpan(0, n); w.Sort(); for (var i = 0; i < n; i++) if (i == 0 || w[i] != w[i - 1]) Enqueue(w[i] >> 16, w[i] & 0xFFFF); _wantN = 0; }
+        Gather();
         _tick = tick; while (_batchN < Batch && _pieces.Count > 0) { var (map, tile) = _pieces.Dequeue(); if (_map[map].Goal < 0 || !_map[map].Made) { _waiting.Remove((long)map << 32 | (uint)tile); continue; } _batch[_batchN++] = new Job { Map = map, Tile = tile, Born = _map[map].Born, Fine = _spareFine.Count > 0 ? _spareFine.Pop() : new Fine() }; }
         if (_now >= 0 && _left == 0) Finished(); if (_now < 0 && _todo.Count > 0) Begin(_todo.Dequeue()); if (tick % 20 != 0) return;
         var k = tick / 20 % Maps; var old = _map[k]; if (old.Goal >= 0 && tick - old.Used > KeepMap) LetGo(k); else if (old.Goal >= 0)
@@ -159,11 +162,17 @@ internal sealed class WayMaps
         for (var i = tick / 20 % 64; i < _soil.Length; i += 64) if (_soil[i] is { } s && tick - _soilUsed[i] > KeepPiece) { _spareSoil.Push(s); _soil[i] = null; }
     }
 
+    /// <summary>What walkers asked for in this step, also once at its end: nothing is left lying between steps. One thread.</summary>
+    public void Gather() { var n = Math.Min(_wantN, _want.Length); if (n == 0) return; var w = _want.AsSpan(0, n); w.Sort(); for (var i = 0; i < n; i++) if (i == 0 || w[i] != w[i - 1]) Enqueue(w[i] >> 16, w[i] & 0xFFFF); _wantN = 0; }
+
+    /// <summary>After loading: the ground of the war as it began is forgotten.</summary>
+    void ILoaded.Loaded() => Array.Clear(_soil);
+
     private void Enqueue(int map, int tile) { if (_waiting.Add((long)map << 32 | (uint)tile)) _pieces.Enqueue((map, tile)); }
 
     private void Begin(int map)
     {
-        var m = _map[map]; m.Queued = false; if (m.Goal < 0) return; _now = map; m.Again = 0; _work = _spareCost.Count > 0 ? _spareCost.Pop() : new int[_c * _c]; Array.Fill(_work, None); Array.Fill(_head, -1); _used = 0; _free = -1; _v = 0; _stop = None; _left = 0; _work[m.Goal] = 0; Put(m.Goal, 0);
+        var m = _map[map]; m.Queued = false; if (m.Goal < 0) return; _now = map; m.Again = 0; _work = _spareCost.Count > 0 ? _spareCost.Pop() : new Costs(_c * _c); _work.Touch(); Array.Fill(_work.At, None); Array.Fill(_head, -1); _used = 0; _free = -1; _v = 0; _stop = None; _left = 0; _work.At[m.Goal] = 0; Put(m.Goal, 0);
     }
 
     private void Put(int c, int v)
@@ -174,7 +183,7 @@ internal sealed class WayMaps
     /// <summary>Some thousand squares more of the coarse map, outwards from its goal, until all who asked are well inside.</summary>
     public void Slice()
     {
-        if (_now < 0) return; var m = _map[_now]; var d = _work; var c0 = _c; var pops = 0; while (_left > 0 && pops < Pops)
+        if (_now < 0) return; _work!.Touch(); var m = _map[_now]; var d = _work.At; var c0 = _c; var pops = 0; while (_left > 0 && pops < Pops)
         {
             var e = _head[_v & (Ring - 1)]; if (e < 0) { _v++; if (_v > _stop) { _left = 0; break; } if ((_v & 255) == 0 && _stop == None && !m.Whole && m.Needs.Count > 0) { var far = 0; foreach (var q in m.Needs) far = Math.Max(far, d[q]); if (far < _v) _stop = far + far / 5 + 1200; } continue; }
             _head[_v & (Ring - 1)] = _entryNext[e]; _left--; pops++; var c = _entryCell[e]; _entryNext[e] = _free; _free = e; if (d[c] != _v) continue; int cx = c % c0, cz = c / c0;
@@ -184,13 +193,13 @@ internal sealed class WayMaps
 
     private void Finished()
     {
-        var m = _map[_now]; var was = _now; if (m.Cost.Length > 0) _spareCost.Push(m.Cost); m.Cost = _work; _work = []; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; if (m.Again != 0) { m.Again = 0; Solve(was); }
+        var m = _map[_now]; var was = _now; if (m.Cost is { } c) _spareCost.Push(c); m.Cost = _work; _work = null; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; if (m.Again != 0) { m.Again = 0; Solve(was); }
     }
 
     /// <summary>One fine piece: from its rim, where the coarse map says how far it is, inwards. Any thread, each its own.</summary>
     public void Piece(int number)
     {
-        ref var j = ref _batch[number]; var m = _map[j.Map]; if (m.Born != j.Born || !m.Made) return; var d = j.Fine.Cost; Array.Fill(d, None); int tx = j.Tile % _t, tz = j.Tile / _t; Span<int> step = stackalloc int[Wide * Wide]; step.Clear(); for (var qz = tz - 1; qz <= tz + 1; qz++) for (var qx = tx - 1; qx <= tx + 1; qx++)
+        ref var j = ref _batch[number]; var m = _map[j.Map]; if (m.Born != j.Born || !m.Made) return; j.Fine.Cost.Touch(); var d = j.Fine.Cost.At; Array.Fill(d, None); int tx = j.Tile % _t, tz = j.Tile / _t; Span<int> step = stackalloc int[Wide * Wide]; step.Clear(); for (var qz = tz - 1; qz <= tz + 1; qz++) for (var qx = tx - 1; qx <= tx + 1; qx++)
         {
             if ((uint)qx >= _t || (uint)qz >= _t) continue; var s = SoilOf(qz * _t + qx); var r = _road[qz * _t + qx]; int bx = (qx - tx) * In + In / 2, bz = (qz - tz) * In + In / 2; for (var z = Math.Max(0, -bz); z < Math.Min(In, Wide - bz); z++) for (var x = Math.Max(0, -bx); x < Math.Min(In, Wide - bx); x++) { int v = s[z * In + x]; if (v == Deep) v = 0; else if (v == 250) v = 400; else if (r is not null) v -= v * r[z * In + x] * 3 / 2040; step[(bz + z) * Wide + bx + x] = v; }
         }
@@ -206,35 +215,11 @@ internal sealed class WayMaps
             var c = (int)(k & 4095); var v = (int)(k >> 12); if (d[c] != v) continue; int cx = c % Wide, cz = c / Wide; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { if ((ox | oz) == 0 || (uint)(cx + ox) >= Wide || (uint)(cz + oz) >= Wide) continue; var o = c + oz * Wide + ox; if (step[o] == 0) continue; var w = v + (ox != 0 && oz != 0 ? step[o] * 14 / 10 : step[o]); if (w < d[o]) { d[o] = w; Push(o, w); } }
         }
     }
-    [ThreadStatic] private static long[]? Heap;
+    [ThreadStatic, Made("scratch of one piece")] private static long[]? Heap;
 
     /// <summary>What the coarse map says of a point between its squares.</summary>
     private int Guess(Map m, float x, float z)
     {
-        var at = BigAt(x, z); var best = None; var bank = _o is null ? 0 : _planet!.BankOf(x, z); for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = at % _c + ox, qz = at / _c + oz; if ((uint)qx >= _c || (uint)qz >= _c) continue; var c = qz * _c + qx; var v = m.Cost[c]; if (v >= None || v > m.Reach) continue; if (_o is not null && _o.Bank[c] != bank && _o.Ground[c] != GroundKind.Ford && _o.Ground[at] != GroundKind.Ford) continue; var p = Middle(c); var w = v + (int)(MathF.Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z)) * StepOf(at == c || _step[at] == 0 ? c : at) / Big); if (w < best) best = w; } return best;
-    }
-
-    // ---- For a save. The roads can't be worked out again; the maps could, but not at the same moment, and then the war would go on a little differently.
-
-    public void Write(BinaryWriter to)
-    {
-        void All(int[] a) { to.Write(a.Length); to.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); } to.Write(Worn); to.Write(_tick); var roads = Enumerable.Range(0, _road.Length).Where(i => _road[i] is not null).ToArray(); to.Write(roads.Length); foreach (var i in roads) { to.Write(i); to.Write(_road[i]!); } to.Write(_paved);
-        foreach (var m in _map)
-        {
-            to.Write(m.Queued); to.Write(m.Born); to.Write(m.Goal); if (m.Goal < 0) continue; to.Write(m.Used); to.Write(m.Reach); to.Write(m.Again); to.Write(m.MadeAt); to.Write(m.Worn); to.Write(m.Whole); to.Write(m.Needs.Count); foreach (var n in m.Needs) to.Write(n); All(m.Cost); to.Write(m.Tiles.Count); foreach (var tile in m.Tiles) { to.Write(tile); to.Write(m.At[tile]!.Used); All(m.At[tile]!.Cost); }
-        }
-        to.Write(_todo.Count); foreach (var i in _todo) to.Write(i); to.Write(_pieces.Count); foreach (var (m, t) in _pieces) { to.Write(m); to.Write(t); } to.Write(_batchN); for (var i = 0; i < _batchN; i++) { to.Write(_batch[i].Map); to.Write(_batch[i].Tile); to.Write(_batch[i].Born); }
-        to.Write(_now); foreach (var v in (ReadOnlySpan<int>)[_v, _left, _free, _used, _stop]) to.Write(v); if (_now >= 0) { All(_work); All(_head); All(_entryCell[.._used]); All(_entryNext[.._used]); } to.Write(_wantN); for (var i = 0; i < _wantN; i++) to.Write(_want[i]);
-    }
-
-    public void Read(BinaryReader from)
-    {
-        int[] All() { var a = new int[from.ReadInt32()]; from.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); return a; } Worn = from.ReadUInt64(); _tick = from.ReadInt32(); Array.Clear(_road); for (var n = from.ReadInt32(); n > 0; n--) { var i = from.ReadInt32(); _road[i] = from.ReadBytes(In * In); } from.BaseStream.ReadExactly(_paved);
-        for (var i = 0; i < Maps; i++)
-        {
-            LetGo(i); var m = _map[i]; m.Queued = from.ReadBoolean(); m.Born = from.ReadInt32(); m.Goal = from.ReadInt32(); if (m.Goal < 0) continue; m.At = new Fine?[_t * _t]; m.Asked = new int[_t * _t]; m.Used = from.ReadInt32(); m.Reach = from.ReadInt32(); m.Again = from.ReadInt32(); m.MadeAt = from.ReadInt32(); m.Worn = from.ReadUInt64(); m.Whole = from.ReadBoolean(); for (var n = from.ReadInt32(); n > 0; n--) m.Needs.Add(from.ReadInt32()); m.Cost = All(); for (var n = from.ReadInt32(); n > 0; n--) { var tile = from.ReadInt32(); var f = new Fine { Used = from.ReadInt32() }; All().CopyTo(f.Cost, 0); m.At[tile] = f; m.Tiles.Add(tile); PiecesLive++; }
-        }
-        _todo.Clear(); for (var n = from.ReadInt32(); n > 0; n--) _todo.Enqueue(from.ReadInt32()); _pieces.Clear(); _waiting.Clear(); for (var n = from.ReadInt32(); n > 0; n--) Enqueue(from.ReadInt32(), from.ReadInt32()); _batchN = from.ReadInt32(); for (var i = 0; i < _batchN; i++) { _batch[i] = new Job { Map = from.ReadInt32(), Tile = from.ReadInt32(), Born = from.ReadInt32(), Fine = new Fine() }; _waiting.Add((long)_batch[i].Map << 32 | (uint)_batch[i].Tile); }
-        _now = from.ReadInt32(); _v = from.ReadInt32(); _left = from.ReadInt32(); _free = from.ReadInt32(); _used = from.ReadInt32(); _stop = from.ReadInt32(); if (_now >= 0) { _work = All(); All().CopyTo(_head, 0); var a = All(); var b = All(); if (a.Length > _entryCell.Length) { _entryCell = new int[a.Length * 2]; _entryNext = new int[a.Length * 2]; } a.CopyTo(_entryCell, 0); b.CopyTo(_entryNext, 0); } _wantN = from.ReadInt32(); for (var i = 0; i < _wantN; i++) _want[i] = from.ReadInt32();
+        var at = BigAt(x, z); var best = None; var bank = _o is null ? 0 : _planet!.BankOf(x, z); for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = at % _c + ox, qz = at / _c + oz; if ((uint)qx >= _c || (uint)qz >= _c) continue; var c = qz * _c + qx; var v = m.Cost!.At[c]; if (v >= None || v > m.Reach) continue; if (_o is not null && _o.Bank[c] != bank && _o.Ground[c] != GroundKind.Ford && _o.Ground[at] != GroundKind.Ford) continue; var p = Middle(c); var w = v + (int)(MathF.Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z)) * StepOf(at == c || _step[at] == 0 ? c : at) / Big); if (w < best) best = w; } return best;
     }
 }

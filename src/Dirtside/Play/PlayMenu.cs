@@ -6,10 +6,11 @@ namespace Dirtside.Play;
 /// <summary>The menu over the dimmed battle: new war, new battle, graphics, sound, the keys, and leaving. Outlives battles.</summary>
 public sealed class PlayMenu(PlayApp app)
 {
-    public enum Page { None, NewWar, NewBattle, Graphics, Sound, Keys }
+    public enum Page { None, NewWar, Load, Save, NewBattle, Graphics, Sound, Keys }
     private static readonly string[] Qualities = ["low", "normal", "high"];
     private float _bugs = app.Settings.Bugs, _men = app.Settings.Men, _scale = app.Settings.RenderScale; private string _seed = "7"; private int _quality = Array.IndexOf(Qualities, app.Settings.Quality);
 
+    private readonly SavesPage _saves = new(app);
     public bool Open { get; set; } = true;
     /// <summary>Before anybody has begun to play: the battle behind goes on by itself.</summary>
     public bool Front { get; set; } = true;
@@ -28,12 +29,12 @@ public sealed class PlayMenu(PlayApp app)
         ui.TextAt(new Vector2(left, top), "DIRTSIDE", Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); top += 112;
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
-            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); if (ui.Button("New battle", w)) Turn(Page.NewBattle); ui.Space(6);
+            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
             if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
-        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + 304), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
-        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
+        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 366 : 334)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
+        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)
             {

@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
 /// as a net of points; and for up to 64 lookouts which 4 m squares each can see. A battle has it all in one piece; a war, on a planet, in pages (Footing.Pages.cs).
 /// </summary>
-internal sealed partial class Footing
+internal sealed partial class Footing : Save.ILoaded
 {
     public const int Nowhere = 0xFFFF; public const float NodeStep = 1.5f; private const int Fine = 2;
     public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f; private readonly bool _war;

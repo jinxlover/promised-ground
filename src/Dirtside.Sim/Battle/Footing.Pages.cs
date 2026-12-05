@@ -4,29 +4,32 @@ namespace Dirtside.Sim.Battle;
 
 // The ground of a war, where a whole planet would be a thousand million squares of 1 m. Pages of 32 m exist only where somebody stands, walks, shoots or looks, are made by
 // whoever asks first, and are let go when nobody has asked for a while. What is in a page follows from the Earth and from what stands (Footing._standing) and from nothing else,
-// so neither the order of making nor having been let go and made again changes anything. The one thing that isn't so is what squads see (Page.Seen): such pages are never let go.
+// so neither the order of making nor having been let go and made again changes anything. What squads see isn't so, and is kept by itself
+// (_seen): only where somebody sees something. It is the only thing here that is saved.
 internal sealed partial class Footing
 {
     private const int PageSide = 32, Row = PageSide + 1;
-    private sealed class Page
+    [Save.Made("from the Earth and from what stands")] private sealed class Page
     {
         /// <summary>Heights at every metre, the far edge included, so a height between four of them needs one page.</summary>
         public readonly float[] Walk = new float[Row * Row];
-        /// <summary>4 m squares: which lookouts see them; how deep the water is (0 dry, 254 over the head, 255: nobody gets through).</summary>
-        public readonly ulong[] Seen = new ulong[64]; public readonly byte[] Water = new byte[64];
+        /// <summary>4 m squares: how deep the water is (0 dry, 254 over the head, 255: nobody gets through).</summary>
+        public readonly byte[] Water = new byte[64];
         /// <summary>Only where something stands in the way.</summary>
         public Walls? Walls; public bool Wet; public int X, Z, Used;
     }
     private sealed class Walls { public readonly float[] Top = new float[PageSide * PageSide]; public readonly bool[] Solid = new bool[PageSide * PageSide]; public readonly ushort[] Owner = new ushort[PageSide * PageSide]; }
 
-    private Page?[] _page = []; /* how many blocks reach into a page, there or not */ private byte[] _built = []; private int _across, _h, _now, _sweep; private readonly Stack<Page> _spare = new(); private readonly Stack<Walls> _spareWalls = new(); private readonly List<Page> _live = []; private readonly object[] _gate = new object[32];
-    public int PagesLive => _live.Count; public int PagesMade { get; private set; }
+    [Save.Made("pages")] private Page?[] _page = []; /* how many blocks reach into a page, there or not */ private byte[] _built = []; private int _across, _h, _now; [Save.Made("pages")] private int _sweep; [Save.Made("pages")] private readonly Stack<Page> _spare = new(); [Save.Made("pages")] private readonly Stack<Walls> _spareWalls = new(); [Save.Made("pages")] private readonly List<Page> _live = []; [Save.Made("locks")] private readonly object[] _gate = new object[32];
+    /// <summary>For each page, there or not: which lookouts see each of its 4 m squares. Null where nobody sees anything, so after every tick the same war has the same ones. Dim: where somebody stopped seeing something in this tick.</summary>
+    private ulong[]?[] _seen = []; [Save.Made("emptied every tick")] private readonly List<int> _dim = new(512); [Save.Made("empty")] private readonly Stack<ulong[]> _spareSeen = new();
+    public int PagesLive => _live.Count; [Save.Made("measuring only")] private int _made; public int PagesMade => _made;
     /// <summary>Pages nobody has asked for this long are let go (in steps of 64 ticks).</summary>
     private const int KeepFor = 12;
 
     private void BeginPages(int spare)
     {
-        _h = (int)Half; _across = (N + PageSide - 1) / PageSide; _page = new Page?[_across * _across]; _built = new byte[_across * _across]; _districts = N / District + 1; _sets = new CornerSet?[_districts * _districts]; for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); _live.EnsureCapacity(spare * 2); for (var i = 0; i < spare; i++) _spare.Push(new Page());
+        _h = (int)Half; _across = (N + PageSide - 1) / PageSide; _page = new Page?[_across * _across]; _seen = new ulong[]?[_across * _across]; _built = new byte[_across * _across]; _districts = N / District + 1; _sets = new CornerSet?[_districts * _districts]; for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); _live.EnsureCapacity(spare * 2); for (var i = 0; i < spare; i++) _spare.Push(new Page());
     }
 
     // ---- Asking. Any thread.
@@ -50,7 +53,7 @@ internal sealed partial class Footing
     /// <summary>In a war: which building stands there, its place in the list + 1. Nobody's: 0.</summary>
     public int OwnerAt(float x, float z) { if (!_war) return 0; int ix = Near(x), iz = Near(z); var w = PageFor(ix, iz).Walls; return w is null ? 0 : w.Owner[(iz & 31) << 5 | ix & 31]; }
     /// <summary>Which lookouts see the 4 m square a place is in, bit by bit.</summary>
-    public ulong Seen(float x, float z) { if (!_war) return SeenBy[CellAt(x, z)]; int cx = CellOf(x), cz = CellOf(z); return Volatile.Read(ref _page[(cz >> 3) * _across + (cx >> 3)]) is { } p ? p.Seen[(cz & 7) << 3 | cx & 7] : 0; }
+    public ulong Seen(float x, float z) { if (!_war) return SeenBy[CellAt(x, z)]; int cx = CellOf(x), cz = CellOf(z); return Volatile.Read(ref _seen[(cz >> 3) * _across + (cx >> 3)]) is { } p ? p[(cz & 7) << 3 | cx & 7] : 0; }
     /// <summary>How deep one stands in water: 0 dry .. 1 over the head. The old battle has none.</summary>
     public float Water(float x, float z) { if (!_war) return 0; int ix = Near(x), iz = Near(z); var p = PageFor(ix, iz); return p.Wet ? p.Water[(iz >> 2 & 7) << 3 | ix >> 2 & 7] / 255f : 0; }
 
@@ -86,7 +89,7 @@ internal sealed partial class Footing
             if (r is { } there) return there; Page p; lock (_spare) p = _spare.Count > 0 ? _spare.Pop() : new Page(); p.X = px; p.Z = pz; p.Used = _now; var land = _f.Land!; double ox = px * PageSide - _h, oz = pz * PageSide - _h;
             p.Wet = false; for (var z = 0; z < Row; z += 2) for (var x = 0; x < Row; x += 2) if ((x & 3) == 2 && (z & 3) == 2) { p.Walk[z * Row + x] = land.Land.Sample(ox + x, oz + z, out var kind); p.Wet |= (p.Water[(z >> 2) * 8 + (x >> 2)] = Depth(kind)) > 0; } else p.Walk[z * Row + x] = land.Land.Height(ox + x, oz + z); Between(p.Walk);
             if (land.Changed(ox - 1, oz - 1, ox + Row, oz + Row)) for (var z = 0; z < Row; z++) for (var x = 0; x < Row; x++) if (land.Look(ox + x, oz + z, out var rise, out _)) p.Walk[z * Row + x] += rise;
-            Wall(p); lock (_spare) { _live.Add(p); PagesMade++; } Volatile.Write(ref r, p); return p;
+            Wall(p); lock (_spare) { _live.Add(p); _made++; } Volatile.Write(ref r, p); return p;
         }
     }
 
@@ -136,9 +139,9 @@ internal sealed partial class Footing
     /// <summary>Once a tick, while nobody asks: a part of the pages is gone through, and those long unused go back to the store.</summary>
     public void Tidy(int tick)
     {
-        _now = tick >> 6; if (_live.Count == 0) return; for (var n = _live.Count / 256 + 1; n > 0; n--)
+        foreach (var k in _dim) if (_seen[k] is { } s && !s.AsSpan().ContainsAnyExcept(0UL)) { _seen[k] = null; _spareSeen.Push(s); } _dim.Clear(); _now = tick >> 6; if (_live.Count == 0) return; for (var n = _live.Count / 256 + 1; n > 0; n--)
         {
-            _sweep = _sweep <= 0 ? _live.Count - 1 : Math.Min(_sweep, _live.Count) - 1; if (_sweep < 0) return; var p = _live[_sweep]; if (_now - p.Used < KeepFor || p.Seen.AsSpan().ContainsAnyExcept(0UL)) continue;
+            _sweep = _sweep <= 0 ? _live.Count - 1 : Math.Min(_sweep, _live.Count) - 1; if (_sweep < 0) return; var p = _live[_sweep]; if (_now - p.Used < KeepFor) continue;
             _page[p.Z * _across + p.X] = null; _live[_sweep] = _live[^1]; _live.RemoveAt(_live.Count - 1); if (p.Walls is { } w) { _spareWalls.Push(w); p.Walls = null; } _spare.Push(p);
         }
     }
@@ -150,7 +153,7 @@ internal sealed partial class Footing
     private void LookFar(int k)
     {
         var bit = 1UL << k; var eye = Lookout[k]; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
-        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _page[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) for (var i = 0; i < 64; i++) if ((p.Seen[i] & bit) != 0) Interlocked.And(ref p.Seen[i], ~bit);
+        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[i] & bit) != 0) { Interlocked.And(ref p[i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
         if (MathF.Abs(eye.X) > Half) return;
         // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
         const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
@@ -163,27 +166,17 @@ internal sealed partial class Footing
         }
         for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++)
         {
-            if (!Touches(eye, x, z)) continue; var p = PageFor(x << 5, z << 5); for (var i = 0; i < 64; i++)
+            if (!Touches(eye, x, z)) continue; var p = Volatile.Read(ref _seen[z * _across + x]); var dim = false; for (var i = 0; i < 64; i++)
             {
-                int sx = x * 8 + (i & 7) - c0, sz = z * 8 + (i >> 3) - d0; var see = (uint)sx < side && (uint)sz < side && sees[sz * side + sx]; var had = (p.Seen[i] & bit) != 0; if (see && !had) Interlocked.Or(ref p.Seen[i], bit); else if (!see && had) Interlocked.And(ref p.Seen[i], ~bit);
+                int sx = x * 8 + (i & 7) - c0, sz = z * 8 + (i >> 3) - d0; var see = (uint)sx < side && (uint)sz < side && sees[sz * side + sx]; var had = p is not null && (p[i] & bit) != 0; if (see && !had) { p ??= SeenPage(z * _across + x); Interlocked.Or(ref p[i], bit); } else if (!see && had) { Interlocked.And(ref p![i], ~bit); dim = true; }
             }
+            if (dim) lock (_dim) _dim.Add(z * _across + x);
         }
     }
     private static readonly Vector2[] Ray = Enumerable.Range(0, 640).Select(a => new Vector2((float)Math.Cos(a * Math.Tau / 640), (float)Math.Sin(a * Math.Tau / 640))).ToArray();
 
-    // ---- For a save: what can't be worked out again from the Earth and the buildings.
+    private ulong[] SeenPage(int at) { lock (_spareSeen) { if (_seen[at] is { } there) return there; var s = _spareSeen.Count > 0 ? _spareSeen.Pop() : new ulong[64]; Volatile.Write(ref _seen[at], s); return s; } }
 
-    /// <summary>What the squads see and from where, and the ground's running number. Everything else comes again by itself.</summary>
-    public void Write(BinaryWriter to)
-    {
-        to.Write(_sum); to.Write(Lookout.Length); for (var k = 0; k < Lookout.Length; k++) foreach (var v in (ReadOnlySpan<Vector3>)[Lookout[k], _lookedFrom?[k] ?? default]) { to.Write(v.X); to.Write(v.Y); to.Write(v.Z); }
-        var seen = _live.Where(p => p.Seen.AsSpan().ContainsAnyExcept(0UL)).OrderBy(p => p.Z * _across + p.X).ToArray(); to.Write(seen.Length); foreach (var p in seen) { to.Write(p.X); to.Write(p.Z); foreach (var m in p.Seen) to.Write(m); }
-    }
-
-    /// <summary>The same back, after the Earth and the buildings (<see cref="Stand"/>) are there again.</summary>
-    public void Read(BinaryReader from)
-    {
-        foreach (var p in _live) Array.Clear(p.Seen); var sum = from.ReadUInt64(); Lookout = new Vector3[from.ReadInt32()]; _lookedFrom = new Vector3[Lookout.Length]; for (var k = 0; k < Lookout.Length; k++) { Lookout[k] = new(from.ReadSingle(), from.ReadSingle(), from.ReadSingle()); _lookedFrom[k] = new(from.ReadSingle(), from.ReadSingle(), from.ReadSingle()); }
-        for (var n = from.ReadInt32(); n > 0; n--) { int x = from.ReadInt32(), z = from.ReadInt32(); var p = PageFor(x << 5, z << 5); for (var i = 0; i < 64; i++) p.Seen[i] = from.ReadUInt64(); } _sum = sum;
-    }
+    /// <summary>After loading: pages and corners made for the war as it began are let go, and come again from the Earth and from what stands now.</summary>
+    void Save.ILoaded.Loaded() { if (!_war) return; foreach (var p in _live) { _page[p.Z * _across + p.X] = null; if (p.Walls is { } w) { _spareWalls.Push(w); p.Walls = null; } _spare.Push(p); } _live.Clear(); Array.Clear(_sets); }
 }

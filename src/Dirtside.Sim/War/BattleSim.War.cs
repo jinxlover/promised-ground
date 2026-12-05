@@ -232,6 +232,6 @@ public sealed partial class BattleSim
 
     private ulong HashWar(ulong h)
     {
-        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } foreach (var r in w.Rides) if (r.Lift != Lift.None) h = Dice.Mix(h ^ (ulong)r.Lift ^ (ulong)(uint)r.Squad << 8 ^ (ulong)(uint)r.Since << 32); return Dice.Mix(h ^ (ulong)(uint)w.WokenAt ^ w.Ways.Worn);
+        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } foreach (var p in w.Planet.Patches) h = Dice.Mix(h ^ (ulong)(uint)p.Left ^ (p.Found ? 1UL << 40 : 0)); foreach (var r in w.Rides) if (r.Lift != Lift.None) h = Dice.Mix(h ^ (ulong)r.Lift ^ (ulong)(uint)r.Squad << 8 ^ (ulong)(uint)r.Since << 32); return Dice.Mix(h ^ (ulong)(uint)w.WokenAt ^ w.Ways.Worn);
     }
 }
