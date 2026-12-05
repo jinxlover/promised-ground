@@ -122,15 +122,22 @@ public class WarBuildTests(ITestOutputHelper said)
         s.Give(new Order(OrderKind.Make, s.War.Ours, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(thinAble + 1, thin.Able); // none chosen: the thinnest
     }
 
-    /// <summary>The sceptic: a war's trench line was only lowered ground. Now its floor protects (DugIn), and orders put men on it.</summary>
+    /// <summary>The sceptic: a war's trench line was only lowered ground. Now its floor protects (DugIn), and orders put men on it. The owner, Build 3 (item 16): squads stood in lines beside
+    /// trenches. A right-click on or near one (5 m aside), one with the trench along the way they march, and a line dragged along one each put nearly the whole squad IN it.</summary>
     [Fact]
-    public void ATrenchLineIsStoodInAndProtects()
+    public void ATrenchLineIsStoodInAndProtects() => TrenchLines(null);
+
+    internal void TrenchLines(BattleData? data)
     {
-        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }); var ship = B(s, s.War.Ours); var line = Order(s, "trench_line", new(ship.X + 40, ship.Z - 50), -1, new Vector2(0, 30));
-        for (var i = 0; i < 20 * 900 && B(s, line).Built < 1; i++) s.Step(); var t = B(s, line); Assert.True(t.Built >= 1, $"the trench line wasn't dug: {t.Why}");
+        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }, data); var ship = B(s, s.War.Ours); var q = Groups(s, GroupKind.Squad)[0]; var from = new Vector2(q.X, q.Z);
+        var line = Order(s, "trench_line", new(ship.X + 40, ship.Z - 50), -1, new Vector2(0, 30)); var way = Vector2.Normalize(new Vector2(ship.X - 60, ship.Z + 40) - from); var march = Order(s, "trench_line", from + way * 45, -1, way * 30);
+        for (var i = 0; i < 20 * 1800 && !AllUp(s, [line, march]); i++) s.Step(); var t = B(s, line); var m = B(s, march); Assert.True(t.Built >= 1 && m.Built >= 1, $"the trench lines weren't dug: {t.Why} {m.Why}");
         var g = (Footing)Field(s, "_g"); Assert.True(g.DugIn(t.X, t.Z), "its middle isn't dug in"); Assert.False(g.DugIn(t.X + 6, t.Z), "6 m beside it counts as in it");
-        var q = Groups(s, GroupKind.Squad)[0]; var posts = new PostGuess[32]; var n = s.CopyPosts(new Order(OrderKind.Move, q.Number, t.X, t.Z), posts); Assert.True(n > 0);
-        var inside = posts[..n].Count(p => p.Trench); said.WriteLine($"{inside} of {n} ghosts in the trench line"); Assert.True(inside >= n / 2, $"only {inside} of {n} would stand in the trench line");
+        q = Groups(s, GroupKind.Squad)[0]; var posts = new PostGuess[32];
+        void In(Order o, string what) { var n = s.CopyPosts(o, posts); Assert.True(n >= 9, $"{what}: only {n} men"); var inside = posts[..n].Count(p => p.Trench); said.WriteLine($"{what}: {inside} of {n} ghosts in the trench"); Assert.True(inside >= n - 2, $"{what}: only {inside} of {n} would stand in the trench"); }
+        In(new Order(OrderKind.Move, q.Number, t.X + 5, t.Z), "a click 5 m beside it");
+        In(new Order(OrderKind.Move, q.Number, m.X, m.Z), "a click on one running along the march");
+        In(new Order(OrderKind.Move, q.Number, t.X + 0.6f, t.Z - 9, t.X + 0.6f, t.Z + 9, What: 1), "a line dragged along it");
     }
 
     /// <summary>The sceptic: the goal couldn't be found. Orbit saw the Hive: a circle that holds it, until it is found.</summary>

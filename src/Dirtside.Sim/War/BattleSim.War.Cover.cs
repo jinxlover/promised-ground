@@ -119,7 +119,7 @@ public sealed partial class BattleSim
         }
 
         // 2. Trench lines, banks and buildings near: where the squad would stand for each, scored as the men would be; the best if it is clearly better than here.
-        var now = 0f; var able = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; now += Score(b.X, b.Z, face); able++; } if (able == 0) return; now /= able;
+        var now = 0f; var able = 0; for (var i = 0; i < q.Count; i++) { if (!_b[q.First + i].Able) continue; now += Score(q.PostX[i], q.PostZ[i], face); able++; } if (able == 0) return; now /= able; // where they hold now (their posts)
         var bestGain = c.IdleGain; var to = Vector2.Zero; var found = false; Keeping(q.Count); Keep(q, 0, 0);
         try
         {

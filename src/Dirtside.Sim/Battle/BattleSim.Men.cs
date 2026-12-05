@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
         float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
-        var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && away < 1.4f; var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
+        var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && (away < 0.8f || away < 1.4f && !(_w is not null && _g.DugIn(t.X, t.Z))); /* cover track: a post in a war's dug trench is reached only on its floor (0.87 m wide each side), not on the lip */ var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
         // Going: a run in his turn doesn't stop for shooting; a walk forward does.
         var hold = there || t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45;
         if (!hold)
