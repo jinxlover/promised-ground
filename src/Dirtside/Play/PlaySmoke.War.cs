@@ -6,10 +6,10 @@ namespace Dirtside.Play;
 
 // More words for the scripts of PlaySmoke.Script.cs, for looking at a whole planet:
 //   to KIND WIDTH [YAW] (looks at the first building of that kind) | film NAME PICTURES EVERY (a picture every so many frames, while the script goes on) | notches N EVERY (turns the wheel one notch at a time)
-//   keep on / keep off (from on to off: how far the land under the cursor strayed, and the longest jump of the width from one frame to the next) | measure FRAMES WORDS | fast X Z WIDTH (glides there as a click on the map does)
+//   keep on / keep off (from on to off: how far the land under the cursor strayed, and the longest jump of the width from one frame to the next) | measure FRAMES WORDS | clock on / clock off WORDS (the same for whatever happens in between, with the slowest frames) | camp N WIDTH [YAW] (with --far) | fast X Z WIDTH (glides there as a click on the map does)
 public sealed partial class PlaySmoke
 {
-    private string _film = ""; private int _filmLeft, _filmEvery, _filmFrame, _filmNo, _measureLeft; private string _measured = ""; private readonly List<double> _ms = [], _card = []; private readonly Dictionary<string, double> _passes = [];
+    private string _film = ""; private int _filmLeft, _filmEvery, _filmFrame, _filmNo, _measureLeft; private string _measured = ""; private readonly List<(double Ms, float Width, string Part, double PartMs)> _slowest = []; private readonly List<double> _ms = [], _card = []; private readonly Dictionary<string, double> _passes = [];
     private Vector2? _kept; private float _strayed, _jumped, _wasWidth; private bool _keeps;
 
     private bool ForWar(string[] w)
@@ -22,6 +22,8 @@ public sealed partial class PlaySmoke
             case "notches": for (var i = 0; i < Math.Abs(N(1)); i++) Do(N(2), () => _app.Hands.Wheel(Math.Sign(N(1)))); return true;
             case "keep": Do(1, () => { _keeps = w[1] == "on"; if (_keeps) { _kept = null; _strayed = _jumped = 0; _wasWidth = C.Camera.ViewWidthMetres; } else { Console.WriteLine(FormattableString.Invariant($"  the land under the cursor strayed {_strayed:0.00} points at most; the width changed by {_jumped * 100:0.0}% at most from one frame to the next; now {C.Camera.ViewWidthMetres:0.0} m")); Check(_strayed < 3, $"the land under the cursor strayed {_strayed} points"); Check(_jumped < 0.12f, $"the zoom jumped {_jumped}"); } }); return true;
             case "measure": Do(N(1), () => { _ms.Clear(); _card.Clear(); _passes.Clear(); _measureLeft = N(1); _measured = string.Join(' ', w[2..]); }); Do(1, Measured); return true;
+            case "camp": Do(2, () => { var camps = ((FarWar)C.Battle).Camps; var at = camps[N(1)].At; Console.WriteLine($"  camp {w[1]} is at {at.X:0}, {at.Y:0}"); See(at, F(2), w.Length > 3 ? F(3) : 90); }); return true;
+            case "clock": Do(1, () => { if (w[1] == "on") { _ms.Clear(); _card.Clear(); _passes.Clear(); _measureLeft = int.MaxValue; _slowest.Clear(); } else { _measureLeft = 0; _measured = string.Join(' ', w[2..]); Measured(); Console.WriteLine($"    slowest: {string.Join("; ", _slowest.OrderByDescending(x => x.Ms).Take(6).Select(x => FormattableString.Invariant($"{x.Ms:0} ms at {x.Width:0} m ({x.Part} {x.PartMs:0})")))}"); } }); return true;
             case "fast": Do(2, () => C.Go(new Vector2(F(1), F(2)), F(3))); return true;
             default: return false;
         }
@@ -31,7 +33,7 @@ public sealed partial class PlaySmoke
     private void Watch()
     {
         if (_app.Context is null) return; if (_filmLeft > 0 && _capture is null) { if (_filmFrame++ % _filmEvery == 0) { _filmLeft--; _capture = FormattableString.Invariant($"{_film}_{_filmNo++:000}.png"); _app.Window.RequestCapture(); } }
-        if (_measureLeft > 0) { _measureLeft--; _ms.Add(C.Watch.Frame(0).Ms); var card = C.Watch.Card(); _card.Add(card.Sum(p => p.Ms)); foreach (var (n, v) in card) _passes[n] = _passes.GetValueOrDefault(n) + v; }
+        if (_measureLeft > 0) { _measureLeft--; var f = C.Watch.Frame(0); _ms.Add(f.Ms); if (f.Ms > 25) _slowest.Add((f.Ms, C.Camera.ViewWidthMetres, f.Part, f.PartMs)); var card = C.Watch.Card(); _card.Add(card.Sum(p => p.Ms)); foreach (var (n, v) in card) _passes[n] = _passes.GetValueOrDefault(n) + v; }
         if (!_keeps) return; var width = C.Camera.ViewWidthMetres; _jumped = MathF.Max(_jumped, MathF.Abs(MathF.Log(width / _wasWidth))); var still = width == _wasWidth; _wasWidth = width; var m = _app.Hands.At / _app.Ui.Scale;
         if (_kept is { } k && _app.Ui.Project!(k, 0, out var at)) { if (_kept is not null && !still) _strayed = MathF.Max(_strayed, Vector2.Distance(at, m)); } if (still || _kept is null) _kept = C.Ground(m);
     }

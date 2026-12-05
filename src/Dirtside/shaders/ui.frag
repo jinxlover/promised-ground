@@ -17,7 +17,8 @@ void main()
     if (p.kind.x > 2.5)
     {
         vec3 l = texture(landMap, uv).rgb; float inside = step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.5);
-        l = mix(l, (dot(l, vec3(0.3, 0.6, 0.1)) * 0.36 + 0.015) * vec3(0.90, 0.96, 1.08), (1.0 - texture(landSeen, uv).r) * p.kind.y) * inside;
+        float river = smoothstep(0.02, 0.12, l.b - l.r); // water is known from orbit
+        l = mix(l, (dot(l, vec3(0.3, 0.6, 0.1)) * 0.52 + 0.02) * vec3(0.92, 0.97, 1.08) + river * vec3(0.0, 0.06, 0.11), (1.0 - texture(landSeen, uv).r) * p.kind.y) * inside;
         outColour = vec4(l * p.colour.a, p.colour.a); return;
     }
     if (p.kind.x > 1.5)

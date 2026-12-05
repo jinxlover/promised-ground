@@ -25,7 +25,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     public double X { get; private set; } = camera.Focus.X;
     public double Z { get; private set; } = camera.Focus.Z;
     /// <summary>So wide that the whole land fits on the window.</summary>
-    public float Most { get; } = MathF.Max(OldMost, (float)half * 3.7f);
+    public float Most { get; } = MathF.Max(OldMost, (float)half * 4.1f);
 
     /// <summary>Lower when near, steeper from far away, nearly a map at the end.</summary>
     private static float PitchFor(float width) => width < 70 ? 33 + (width - 12) / 58 * 9 : width < OldMost ? 42 + MathF.Log(width / 70) / MathF.Log(OldMost / 70) * 22 : MathF.Min(OrbitCamera.MaxPitch, 64 + MathF.Log(width / OldMost) / MathF.Log(20) * 11);
@@ -65,13 +65,14 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         {
             if (_zooming && _go is null && _hold is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; }
             camera.ViewWidthMetres *= MathF.Exp(MathF.Log(_width / camera.ViewWidthMetres) * (1 - MathF.Exp(-dt * 12))); Tilt(); Keep();
-            if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
+            Follow(dt); if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
         }
         else { _zooming = false; _hold = null; }
         Tilt(); Keep();
         // The height it looks at follows the ground softly, so trenches and craters don't shake the picture.
-        Origin(MathF.Max(1200, camera.ViewWidthMetres * 0.4f)); var y = ground(X, Z); Put(camera.Focus.Y + (y - camera.Focus.Y) * (1 - MathF.Exp(-dt * 7)));
+        Origin(MathF.Max(1200, camera.ViewWidthMetres * 0.4f)); if (!_zooming) Follow(dt); Put(camera.Focus.Y);
     }
+    private void Follow(float dt) => Put(camera.Focus.Y + (ground(X, Z) - camera.Focus.Y) * (1 - MathF.Exp(-dt * 7)));
 
     private void Tilt() => camera.PitchDeg = PitchFor(camera.ViewWidthMetres) + _tilt;
     private void Put(float y) => camera.Focus = _set = new Vector3((float)(X - OriginX), y, (float)(Z - OriginZ));
@@ -90,12 +91,14 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
 /// <summary>From the window to the battle and back, in map metres. The picture fills the window; what doesn't fit its shape is cut off evenly.</summary>
 public sealed class PlayView(OrbitCamera camera, Func<double, double, float> ground)
 {
-    private Matrix4x4 _there = Matrix4x4.Identity, _back = Matrix4x4.Identity; private Vector3 _eye; private Vector2 _window = Vector2.One, _share = Vector2.One; private double _ox, _oz;
+    private Matrix4x4 _there = Matrix4x4.Identity; private Vector3 _eye, _ahead, _right, _up; private Vector2 _window = Vector2.One, _share = Vector2.One; private double _ox, _oz;
 
     /// <param name="window">The window's size in points.</param>
     public void Set(Vector2 window, float aspect, double originX, double originZ)
     {
-        _window = window; (_ox, _oz) = (originX, originZ); var a = window.X / MathF.Max(window.Y, 1); _share = a > aspect ? new Vector2(1, aspect / a) : new Vector2(a / aspect, 1); _there = camera.ViewProj(aspect); Matrix4x4.Invert(_there, out _back); _eye = camera.Position(aspect);
+        _window = window; (_ox, _oz) = (originX, originZ); var a = window.X / MathF.Max(window.Y, 1); _share = a > aspect ? new Vector2(1, aspect / a) : new Vector2(a / aspect, 1); _there = camera.ViewProj(aspect); _eye = camera.Position(aspect);
+        // From the lens itself: the way back through the matrix would lose a kilometre from a hundred kilometres up.
+        var tall = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360); _ahead = -camera.Backward; _right = camera.Right * (tall * aspect); _up = Vector3.Cross(camera.Right, _ahead) * tall;
     }
 
     /// <summary>A point of the picture (metres from its origin).</summary>
@@ -105,15 +108,12 @@ public sealed class PlayView(OrbitCamera camera, Func<double, double, float> gro
     }
     public bool Project(Vector2 map, float lift, out Vector2 at) => Project(new Vector3((float)(map.X - _ox), ground(map.X, map.Y) + lift, (float)(map.Y - _oz)), out at);
 
-    private Vector3? Ray(Vector2 at)
-    {
-        var n = (at / _window * 2 - Vector2.One) * _share; var q = Vector4.Transform(new Vector4(n.X, n.Y, 0.5f, 1), _back); if (q.W == 0) return null; var dir = new Vector3(q.X, q.Y, q.Z) / q.W - _eye; return dir.LengthSquared() < 1e-9f ? null : Vector3.Normalize(dir);
-    }
+    private Vector3 Ray(Vector2 at) { var n = (at / _window * 2 - Vector2.One) * _share; return Vector3.Normalize(_ahead + _right * n.X - _up * n.Y); }
 
     /// <summary>Walks along the line of sight until it is under the ground, then halves the last step.</summary>
     public Vector2? Under(Vector2 at)
     {
-        if (Ray(at) is not { } dir || dir.Y > -0.01f) return null; var tall = Math.Clamp(40 + camera.ViewWidthMetres * 0.12f, 40, 420); // how high hills may stand over what is looked at
+        var dir = Ray(at); if (dir.Y > -0.01f) return null; var tall = Math.Clamp(40 + camera.ViewWidthMetres * 0.12f, 40, 420); // how high hills may stand over what is looked at
         float from = MathF.Max(0, (_eye.Y - camera.Focus.Y - tall) / -dir.Y), step = MathF.Max(0.25f, (tall + 30) / -dir.Y / 90), a = from, b = from; float Over(float t) { var p = _eye + dir * t; return p.Y - ground(p.X + _ox, p.Z + _oz); }
         for (var i = 0; i < 400; i++) { b = a + step; if (Over(b) <= 0) { for (var k = 0; k < 12; k++) { var m = (a + b) / 2; if (Over(m) > 0) a = m; else b = m; } var p = _eye + dir * b; return new Vector2((float)(p.X + _ox), (float)(p.Z + _oz)); } a = b; } return null;
     }
@@ -123,7 +123,7 @@ public sealed class PlayView(OrbitCamera camera, Func<double, double, float> gro
     {
         for (var k = 0; k < 4; k++)
         {
-            var dir = Ray(_window * new Vector2(k is 1 or 2 ? 1 : 0, k > 1 ? 1 : 0)) ?? -Vector3.UnitY; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); var t = dir.Y < -1e-4f ? (_eye.Y - camera.Focus.Y) / -dir.Y : 1e9f; if (t * flat > most) t = most / flat; four[k] = new Vector2((float)(_eye.X + dir.X * t + _ox), (float)(_eye.Z + dir.Z * t + _oz));
+            var dir = Ray(_window * new Vector2(k is 1 or 2 ? 1 : 0, k > 1 ? 1 : 0)); var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); var t = dir.Y < -1e-4f ? (_eye.Y - camera.Focus.Y) / -dir.Y : 1e9f; if (t * flat > most) t = most / flat; four[k] = new Vector2((float)(_eye.X + dir.X * t + _ox), (float)(_eye.Z + dir.Z * t + _oz));
         }
     }
 }

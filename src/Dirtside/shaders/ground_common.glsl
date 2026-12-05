@@ -48,9 +48,11 @@ vec3 changeUv(Patch p, vec2 m) { return vec3((p.change.xy + m * p.change.z) / CH
 vec3 kindUv(Patch p, vec2 m) { return vec3((m * p.change.w + p.layers.zw + float(BASE_BORDER) + 0.5) / BASE_TEXELS, p.layers.x); }
 
 // Slow changes of the grass's colour over the land; the blades and the mat below them use the same.
-vec3 grassTone(vec2 whole, vec2 wrapped, float wet)
+// seenFrom: metres a pixel covers (0: close by). From far off the fine part is only its mean, or it would show as a grid.
+vec3 grassTone(vec2 whole, vec2 wrapped, float wet, float seenFrom)
 {
-    float wide = textureLod(NOISE, whole / 1370.0, 0.0).r, field = textureLod(NOISE, whole / 211.0 + 0.3, 0.0).g, near = textureLod(NOISE, wrapped / 32.0, 1.0).g;
+    float texels = log2(max(seenFrom, 1e-4) * float(textureSize(NOISE, 0).x));
+    float wide = textureLod(NOISE, whole / 1370.0, max(texels - 10.4, 0.0)).r, field = textureLod(NOISE, whole / 211.0 + 0.3, max(texels - 7.7, 0.0)).g, near = mix(textureLod(NOISE, wrapped / 32.0, max(texels - 5.0, 1.0)).g, 0.5, smoothstep(0.15, 0.6, seenFrom));
     float dry = clamp(0.5 + (wide - 0.5) * 1.0 + (field - 0.5) * 0.75 + (near - 0.5) * 0.7 - wet * 0.6, 0.0, 1.0);
     // Ash olive, between a darker damp green and last year's straw.
     return mix(mix(vec3(0.385, 0.385, 0.31), vec3(0.52, 0.49, 0.415), smoothstep(0.05, 0.55, dry)), vec3(0.64, 0.555, 0.43), smoothstep(0.55, 1.05, dry));

@@ -19,8 +19,8 @@ public sealed class LandMapGpu : IDisposable
 
     public LandMapGpu(GpuContext gpu)
     {
-        const VkImageUsageFlags usage = VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit; Land = new GpuImage(gpu, LandMap.Side, LandMap.Side, VkFormat.R8G8B8A8UNorm, usage); Seen = new GpuImage(gpu, SeenSide, SeenSide, VkFormat.R8UNorm, usage);
-        _land = new LiveBuffer<uint>(gpu, LandMap.Side * LandMap.Side, VkBufferUsageFlags.TransferSrcBit); _seen = new LiveBuffer<byte>(gpu, SeenSide * SeenSide, VkBufferUsageFlags.TransferSrcBit); _seen.Span.Fill(255); _newSeen = true;
+        const VkImageUsageFlags usage = VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit; Land = new GpuImage(gpu, LandMap.Side, LandMap.Side, VkFormat.R8G8B8A8UNorm, usage, mips: LandMap.Levels); Seen = new GpuImage(gpu, SeenSide, SeenSide, VkFormat.R8UNorm, usage);
+        _land = new LiveBuffer<uint>(gpu, LandMap.Length, VkBufferUsageFlags.TransferSrcBit); _seen = new LiveBuffer<byte>(gpu, SeenSide * SeenSide, VkBufferUsageFlags.TransferSrcBit); _seen.Span.Fill(255); _newSeen = true;
         gpu.SubmitAndWait(c => { foreach (var i in new[] { Land, Seen }) i.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.AllCommandsBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit, discard: true); });
     }
 
@@ -38,7 +38,8 @@ public sealed class LandMapGpu : IDisposable
     private static void Send(CommandBuffer c, GpuImage to, VkBuffer from)
     {
         to.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
-        c.CopyBufferToImage(from, to.Image, VkImageLayout.TransferDstOptimal, [new VkBufferImageCopy { ImageSubresource = to.FullRange.ToLayers(), ImageExtent = new VkExtent3D { Width = to.Width, Height = to.Height, Depth = 1 } }]);
+        var copies = new VkBufferImageCopy[to.Mips]; long at = 0; for (var m = 0; m < to.Mips; m++) { int w = to.Width >> m, h = to.Height >> m; copies[m] = new VkBufferImageCopy { BufferOffset = new ByteSize64((ulong)at), ImageSubresource = new VkImageSubresourceLayers { AspectMask = VkImageAspectFlags.ColorBit, MipLevel = m, BaseArrayLayer = 0, LayerCount = 1 }, ImageExtent = new VkExtent3D { Width = w, Height = h, Depth = 1 } }; at += (long)w * h * 4; }
+        c.CopyBufferToImage(from, to.Image, VkImageLayout.TransferDstOptimal, copies);
         to.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
     }
     public void Dispose() { _land.Dispose(); _seen.Dispose(); Land.Dispose(); Seen.Dispose(); }

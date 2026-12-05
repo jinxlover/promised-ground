@@ -115,7 +115,8 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public void Skipped() => _skipped++;
     public void After()
     {
-        Watch(); if (_capture is null || _app.Context is null) return; var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); PngWriter.Save(p, w, h, rgba); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null;
+        if (_capture is not null && _app.Context is not null) { var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); PngWriter.Save(p, w, h, rgba); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null; }
+        Watch();
     }
 
     public int Result(GpuContext gpu)

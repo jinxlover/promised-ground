@@ -45,7 +45,7 @@ public sealed partial class PlaySmoke
 
     private void State()
     {
-        var s = (BattleSim)C.Battle; Console.WriteLine(FormattableString.Invariant($"  {C.Time:0.0} s at {C.Speed}x, {_app.Fps:0} fps, people {s.Tally.Men}, down {s.Tally.Down}, bugs {s.Tally.Bugs}, end {s.End}; looks at {Map.X:0},{Map.Y:0} from {C.Camera.ViewWidthMetres:0} m, {C.Camera.YawDeg:0} degrees; menu {_app.Menu.Open}; in hand: {string.Join(' ', Hand.Chosen.Select(n => n + 1))}"));
+        if (C.Battle is not BattleSim s) { Console.WriteLine(FormattableString.Invariant($"  looks at {Map.X:0},{Map.Y:0} from {C.Camera.ViewWidthMetres:0} m; in hand: {string.Join(' ', Hand.Chosen.Select(n => n + 1))}; building {C.ChosenBuilding}")); return; } Console.WriteLine(FormattableString.Invariant($"  {C.Time:0.0} s at {C.Speed}x, {_app.Fps:0} fps, people {s.Tally.Men}, down {s.Tally.Down}, bugs {s.Tally.Bugs}, end {s.End}; looks at {Map.X:0},{Map.Y:0} from {C.Camera.ViewWidthMetres:0} m, {C.Camera.YawDeg:0} degrees; menu {_app.Menu.Open}; in hand: {string.Join(' ', Hand.Chosen.Select(n => n + 1))}"));
         foreach (var g in Groups().Where(g => g.Side == Side.Humans)) { var f = C.Battle.Firing(g.Number); Console.WriteLine(FormattableString.Invariant($"    {g.Number + 1,2} {g.Kind,-9} {g.X,5:0},{g.Z,5:0} -> {g.ToX,5:0},{g.ToZ,5:0}  {g.Able,2}/{g.Full,2} ammo {g.Ammo:0.00} nerve {g.Nerve:0.00} {(g.Player ? "YOURS" : "pc   ")} {g.Doing}{(f.Busy ? FormattableString.Invariant($" | fires at {f.X:0},{f.Z:0} - {f.ToX:0},{f.ToZ:0}, lands in {f.Lands:0.0} of {f.Of:0.0}, {f.Left} left") : "")}")); }
     }
 }

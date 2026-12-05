@@ -11,7 +11,7 @@ public sealed partial class Commands
 
     public void Draw(PlayContext c, IUi ui)
     {
-        _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); Chosen_(c, ui); Fires(c, ui);
+        _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
@@ -31,15 +31,16 @@ public sealed partial class Commands
 
     private void Chosen_(PlayContext c, IUi ui)
     {
-        if (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0) foreach (ref readonly var b in c.Battle.Bodies)
+        var signs = c.Marks is not null && c.Camera.ViewWidthMetres > 480; // then the signs say who and how many
+        if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
         }
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
-            if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, 1.6f, war ? Orange : White, 2.5f); }
-            ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
+            if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); }
+            if (!signs) ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
         }
     }
 

@@ -48,7 +48,7 @@ void main()
     bare = clamp(bare, 0.0, 1.0);
 
     Stuff s; float leaf = 1.0;
-    vec3 tone = grassTone(whole, wrapped, wet);
+    vec3 tone = grassTone(whole, wrapped, wet, footprint);
     if (bare < 0.97)
     {
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
@@ -64,8 +64,8 @@ void main()
         if (off > 0.0)
         {
             float a = texture(NOISE, whole / 5.3).g, b = texture(NOISE, whole.yx / 11.9 + 0.4).b, c = texture(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0).r;
-            float stay = 1.0 - smoothstep(0.06, 0.22, footprint); a = mix(0.5, a, stay); b = mix(0.5, b, 0.25 + 0.75 * stay); c = mix(0.5, c, 0.35 + 0.65 * stay);
-            vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * 0.72); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
+            float stay = 1.0 - smoothstep(0.06, 0.22, footprint); float still = 1.0 - smoothstep(0.45, 1.3, footprint); a = mix(0.5, a, stay); b = mix(0.5, b, (0.25 + 0.75 * stay) * still); c = mix(0.5, c, (0.35 + 0.65 * stay) * still);
+            vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * mix(0.72, 1.0, smoothstep(0.12, 0.45, footprint))); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
         }
     }
     // ---- old fields: every few hundred steps another one, ploughed another way, the furrows overgrown and broken; only a hint left on some.
@@ -124,9 +124,9 @@ void main()
     if (rise < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, rise)); // dug earth is umber, not rust
 
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
-    float away = pc.misc.x > 0.0 ? smoothstep(1.2, 9.0, footprint) : 0.0, seen = 1.0; vec2 onMap = whole * pc.misc.x + 0.5;
-    if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r * (1.0 - smoothstep(0.0, 300.0, max(over.x, over.y))) ; } }
-    if (away > 0.0) { vec3 far = pow(texture(landMap, onMap).rgb, vec3(2.2)) * 1.05; s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+    float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
+    if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
+    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * vec3(0.57, 0.57, 0.66), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
 
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
@@ -151,6 +151,6 @@ void main()
     vec3 colour = shade(lit, worldPosition);
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
     float down = smoothstep(-0.05, -0.9, rise); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
-    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.30, 0.32, 0.36), (1.0 - seen) * pc.misc.y);
+    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.25, 0.27, 0.31) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));
     outColour = vec4(colour, 1.0);
 }

@@ -14,6 +14,7 @@ void main()
     // Plates a step and a half wide, so that one can tell how large a thing is; a darker foot where the mud comes to.
     if (colour.w > 0.0 && min(size.x, size.z) > 1.0) { vec2 g = abs(fract(q / vec2(1.6, 1.3)) - 0.5) * vec2(1.6, 1.3); c *= 1.0 - 0.30 * smoothstep(0.05 + far, 0.0, min(0.8 - g.x, 0.65 - g.y)) * smoothstep(0.5, 0.1, far); }
     if (abs(n.y) < 0.5) c *= mix(0.62, 1.0, smoothstep(0.0, 0.9 + big, local.y));
-    Surface s; s.albedo = c; s.normal = n; s.geometricNormal = n; s.roughness = 0.75; s.metallic = 0.0; s.occlusion = 1.0; s.translucency = 0.0;
+    // The sun here is strong: fuller colours burn out.
+    Surface s; s.albedo = c * 0.40; s.normal = n; s.geometricNormal = n; s.roughness = 0.75; s.metallic = 0.0; s.occlusion = 1.0; s.translucency = 0.0;
     outColour = vec4(shade(s, worldPosition) + colour.rgb * size.w * 9.0, 1.0);
 }

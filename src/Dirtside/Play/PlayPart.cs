@@ -55,6 +55,10 @@ public sealed class PlayContext
     public WarSight? Sight { get; set; }
     /// <summary>The signs that stand for bodies and buildings when the view is too wide to see them. Null in a plain battle.</summary>
     public IMarks? Marks { get; set; }
+    /// <summary>Sends who is chosen to a place on the map, as a right click on the ground there would. False: nobody can be sent. Kept by the part that commands.</summary>
+    public Func<Vector2, PlayInput, bool>? Send { get; set; }
+    /// <summary>The whole map lies over the land: nothing that belongs to the ground is drawn.</summary>
+    public bool MapOpen { get; set; }
     /// <summary>The map point in the middle of the view.</summary>
     public Vector2 At => new((float)(Camera.Focus.X + Live.OriginX), (float)(Camera.Focus.Z + Live.OriginZ));
     /// <summary>The corners of what is seen on the map, clockwise from the top left, no further out than so many metres.</summary>
