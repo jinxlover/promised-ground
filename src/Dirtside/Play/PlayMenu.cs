@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 /// <summary>The menu over the dimmed battle: new battle, graphics, sound, the keys, and leaving. Outlives battles.</summary>
 public sealed class PlayMenu(PlayApp app)
 {
-    public enum Page { None, NewBattle, Graphics, Sound, Keys }
+    public enum Page { None, NewBattle, Graphics, Sound, Keys, Credits }
     private static readonly string[] Qualities = ["low", "normal", "high"];
     private float _bugs = app.Settings.Bugs, _men = app.Settings.Men, _scale = app.Settings.RenderScale; private string _seed = "7"; private int _quality = Array.IndexOf(Qualities, app.Settings.Quality);
 
@@ -27,11 +27,11 @@ public sealed class PlayMenu(PlayApp app)
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); ui.Space(6);
-            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
+            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
-        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + 270), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
-        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
+        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + 302), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
+        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)
             {
@@ -43,16 +43,23 @@ public sealed class PlayMenu(PlayApp app)
                 case Page.Graphics:
                     ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); var full = app.Settings.FullScreen; if (ui.Toggle("Full screen (F11)", ref full)) app.SetFullScreen(full); ui.Space();
                     ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "The share of the window's own resolution the battle is drawn at. Lower is faster and softer. Panels stay sharp."); ui.Space();
-                    if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); break; }
+                    if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); break; }
                     if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("The picture is made again, which takes a few seconds. Blood and scattered pieces on the ground are lost, the battle is not.", Ui.Dim, 14); break;
                 case Page.Sound:
                     ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Volume", ref v, 0, 100, "0")) app.SetVolume(v / 100); ui.Space(); ui.Text("The bugs have no sounds yet.", Ui.Dim, 14); break;
+                case Page.Credits:
+                    ui.Text("Credits", null, 22); foreach (var l in Credits.Value) if (l == "") ui.Space(); else if (l.StartsWith("# ")) { ui.Space(); ui.Text(l[2..], Ui.Glow); } else ui.Text(l, null, 14); break;
                 case Page.Keys:
                     ui.Text("How to play", null, 22); ui.Space(); ui.Text("People hold a trench. Households of bugs come at it from the west. Both sides think for themselves."); ui.Space();
                     foreach (var (name, keys) in app.AllKeys()) { if (name != "") { ui.Space(); ui.Text(name, Ui.Dim, 14); } foreach (var (k, what) in keys) ui.Pair(k, what, 190); } break;
             }
         ui.EndPanel();
     }
+
+    /// <summary>data/credits.txt, which also goes beside the licences in the public download.</summary>
+    private static readonly Lazy<string[]> Credits = new(() => { try { return [.. File.ReadAllLines(Path.Combine(Path.GetDirectoryName(Assets.AssetFolder.Find())!, "data", "credits.txt")).Select(l => l.TrimEnd())]; } catch (IOException) { return ["# BRUTAL", Brutal, "The list is missing: see the LICENSES folder."]; } });
+    /// <summary>The licence wants these words on the credits (2.1).</summary>
+    public const string Brutal = "BRUTAL game development framework is Copyright (c) 2024 Ahwoo Limited.";
 
     private void Turn(Page page) => Shown = Shown == page ? Page.None : page;
 

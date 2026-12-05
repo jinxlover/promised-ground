@@ -16,7 +16,7 @@ public sealed class SettingsState
     public BattleNumbers Numbers { get; } = Shared.Value;
 
     /// <summary>Where presets, what was used last, and the battle files made from it are kept. Tests and the window's script point it elsewhere.</summary>
-    public static string Usual { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dirtside");
+    public static string Usual { get; set; } = Homes.Player;
     public string Home { get; }
     public string Presets => Path.Combine(Home, "presets");
     private string Last => Path.Combine(Home, "last.json");

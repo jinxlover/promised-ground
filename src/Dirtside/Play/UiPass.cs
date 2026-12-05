@@ -3,12 +3,13 @@ using System.Runtime.InteropServices;
 using Brutal;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
+using Dirtside.Assets;
 using Dirtside.Gfx;
 using Dirtside.Gore;
 
 namespace Dirtside.Play;
 
-/// <summary>One box, letter or thick line, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line; y corner radius or half width.</summary>
+/// <summary>One box, letter or thick line, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line, 3 the picture; y corner radius or half width.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct UiPiece { public Vector4 At, Uv, Colour, Clip, Kind; }
 
@@ -18,6 +19,10 @@ public sealed unsafe class UiPass : IDisposable
     private const int Sheet = 2048, Most = 60000; private readonly GpuContext _gpu; private readonly DescriptorSets _sets; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _sampler;
     private readonly LiveBuffer<UiPiece> _pieces; private readonly LiveBuffer<byte> _staging; private readonly GpuImage _sheet; private readonly byte[] _letters = new byte[Sheet * Sheet]; private readonly Dictionary<(int, int), Letter> _made = []; private int _x = 1, _y = 1, _row, _dirtyFrom = int.MaxValue, _dirtyTo; private bool _full; private int _count;
     public Font Font { get; }
+    /// <summary>The logo of what the game is built with (BRUTAL's licence, 2.2: shown before anything can be played, unaltered but for its size). Null: the file isn't there, and nothing is drawn instead.</summary>
+    public Texture? Logo { get; }
+    /// <summary>The logo's own colours are dark: it wants a light ground.</summary>
+    public bool DarkLogo { get; }
 
     public readonly record struct Letter(int U, int V, int W, int H, int X, int Y, float Wide);
 
@@ -25,8 +30,19 @@ public sealed unsafe class UiPass : IDisposable
     {
         _gpu = gpu; Font = Font.Find(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
         _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
-        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
+        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
         _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _pieces.Buffer, _pieces.Bytes); _sets.WriteSampled(0, 1, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
+        try
+        {
+            var file = Path.Combine(AssetFolder.Find(), "brand", "brutal_logo.png"); if (File.Exists(file))
+            {
+                var p = TextureLoad.Decode(file); double light = 0, seen = 0; for (var i = 0; i < p.Rgba.Length; i += 4) { var a = p.Rgba[i + 3] / 255.0; seen += a; light += a * (0.21 * p.Rgba[i] + 0.72 * p.Rgba[i + 1] + 0.07 * p.Rgba[i + 2]) / 255; }
+                DarkLogo = seen > 0 && light / seen < 0.35 && seen < p.Width * (double)p.Height * 0.98; Logo = TextureLoad.Upload(gpu, p, srgb: false);
+            }
+            else Console.WriteLine("No logo: assets/brand/brutal_logo.png is missing. A build without it may not be given to anybody (BRUTAL License 2.2).");
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Console.Error.WriteLine($"The logo could not be read: {e.Message}"); }
+        if (Logo is { } l) _sets.WriteSampled(0, 2, l.View, l.Sampler, VkImageLayout.ShaderReadOnlyOptimal); else _sets.WriteSampled(0, 2, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
         _layout = gpu.Device.CreatePipelineLayout([_sets.Layout], [new VkPushConstantRange { StageFlags = stages, Offset = ByteSize.Zero, Size = ByteSize.Of<Vector4>() }], null);
         _pipeline = Pipelines.CreateGraphics(gpu, _layout, "ui.vert", "ui.frag", null, window, VkFormat.Undefined, VkCullModeFlags.None, GraphicsOptions.Particles);
         gpu.SubmitAndWait(c => _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit));
@@ -66,6 +82,6 @@ public sealed unsafe class UiPass : IDisposable
 
     public void Dispose()
     {
-        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); d.DestroySampler(_sampler, null); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
+        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); Logo?.Dispose(); d.DestroySampler(_sampler, null); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
     }
 }

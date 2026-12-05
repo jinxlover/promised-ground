@@ -9,7 +9,7 @@ namespace Dirtside.Audio;
 /// </summary>
 public sealed record AudioSettings(float Volume = Mixer.DefaultVolume, bool Muted = false)
 {
-    public static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dirtside", "audio.txt");
+    public static string FilePath => Path.Combine(Homes.Cache, "audio.txt");
 
     public static AudioSettings Load(string? path = null)
     {

@@ -21,7 +21,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class PlayApp
 {
-    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash: that part)";
+    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start: that part; --pretend novulkan|old|feature|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
 
     private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
@@ -60,7 +60,7 @@ public sealed class PlayApp
                 switch (flag)
                 {
                     case "--play-smoke": folder = Path.GetFullPath(v); break; case "--minutes": minutes = double.Parse(v, CultureInfo.InvariantCulture); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
-                    case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
+                    case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--pretend": GpuContext.Pretend = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
         }
@@ -72,19 +72,19 @@ public sealed class PlayApp
             if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
             if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); if (minutes > 0) { Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true)); } }
             if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
-            var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); if (quality is not null) settings = settings with { Quality = quality };
+            var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); _mark = Path.Combine(Path.GetDirectoryName(file)!, "starting.txt"); var note = Before(ref settings); if (quality is not null) settings = settings with { Quality = quality, First = false };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
-            DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
-            _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay }, smoke ? new PlaySmoke(folder!, minutes) { Only = only } : null).Run(); } finally { Glfw.Terminate(); }
+            DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new PlainTrouble("Windows could not open a window for the game.\n\n" + PlainTrouble.Driver, $"GLFW: {code} {message}"); }
+            try { if (GpuContext.Pretend != "novulkan") _ = Vulkan.GetInstanceProcAddr; } catch (Exception e) { Glfw.Terminate(); throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "Vulkan could not be loaded", e); } // loads Vulkan, which Glfw can't find by itself
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay }, smoke ? new PlaySmoke(folder!, minutes) { Only = only } : null, note).Run(); } finally { Glfw.Terminate(); }
         }
-        catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
+        catch (NotNow) { GameLog.Say(Area.Game, "The player chose not to start."); return 0; } catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }
 
     /// <summary>Everything the game has to say goes into its log, and the black console window a double-click opens goes away.</summary>
     private static void StartLog(string[] args)
     {
-        var head = Machine(args); foreach (var folder in new[] { Path.Combine(SettingsState.Usual, "logs"), Path.Combine(AppContext.BaseDirectory, "logs") })
+        var head = Machine(args); foreach (var folder in new[] { Path.Combine(SettingsState.Usual, "logs"), Path.Combine(Homes.Cache, "logs"), Path.Combine(Path.GetTempPath(), "Dirtside", "logs") })
             try { GameLog.Start(folder, head); break; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (GetConsoleProcessList(new uint[2], 2) <= 1) FreeConsole(); if (GameLog.Path == "") return; Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true));
     }
@@ -98,8 +98,24 @@ public sealed class PlayApp
 
     private static void Trouble(Exception? e, bool smoke)
     {
-        if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (smoke) { Console.Error.WriteLine(e); ProblemReport.SaveCrash(e); return; }
-        var report = ProblemReport.SaveCrash(e); var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
+        if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
+        var words = PlainTrouble.For(e) is { } plain ? $"Dirtside had to stop.\n\n{plain}" : $"Dirtside had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
+        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, write a comment on the game's page on itch.io.\n\nCopy a short description that you can paste there?";
+        var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
+    }
+
+    private const uint YesNo = 4; private const int Yes = 6; private sealed class NotNow : Exception;
+    /// <summary>In front of everything: the game's own window may still be there.</summary>
+    private static int Box(string words, uint kind) => MessageBoxW(0, words, "Dirtside", kind | 0x10000 | 0x40000);
+
+    // A start that never reached its first battle leaves a mark, whatever ended it (a driver can end a program without a word). The next one is careful.
+    private static string _mark = "";
+    private static void Mark(string why) { if (_mark != "") try { Directory.CreateDirectory(Path.GetDirectoryName(_mark)!); File.WriteAllText(_mark, why); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    private static void Unmark() { if (_mark != "") try { File.Delete(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    private static string? Before(ref PlaySettings s)
+    {
+        string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Mark("start"); if (why is null) return null; s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false };
+        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "The graphics card gave up last time, so the graphics are on Low now. You can change that under Graphics." : "The game did not finish starting last time, so the graphics are on Low now. You can change that under Graphics.";
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
@@ -118,12 +134,35 @@ public sealed class PlayApp
     /// <summary>Windows otherwise paints "Not responding" over a window that loads for five seconds.</summary>
     [DllImport("user32.dll")] private static extern void DisableProcessWindowsGhosting();
 
-    private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script)
+    private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script, string? note)
     {
         Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close();
-        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
+        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (Settings.FullScreen) GoFull(true); _window.Visible = true;
+    }
+
+    /// <summary>The first start on this PC: graphics by the card. Any start with too little memory: the player is asked.</summary>
+    private void Fitted(bool hidden)
+    {
+        var (held, allowed, has) = _gpu.Memory(); var free = (int)(allowed - held >> 20); if (GpuContext.Pretend == "small") (free, has) = (900, 2L << 30); var high = hidden ? 900 : Glfw.PrimaryMonitor.VideoMode.Height; var windows = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20;
+        if (Settings.First) { var c = Fit.Choose(free, _gpu.Shared, high); Settings = Settings with { Quality = c.Quality, RenderScale = c.Scale, First = false }; GameLog.Say(Area.Graphics, FormattableString.Invariant($"First start: {c.Quality} graphics at {c.Scale:0.00}, because {c.Why}")); }
+        CardWords = $"{_gpu.DeviceName}{(_gpu.Shared ? ", which shares the PC's memory" : $", {(has + (1 << 29)) >> 30} GB")}"; ProblemReport.About = FormattableString.Invariant($"{RuntimeInformation.OSDescription}, {windows} MB memory\r\n{_gpu.DeviceName}, {has >> 20} MB, {free} MB free at the start\r\nGraphics {Settings.Quality}, sharpness {Settings.RenderScale:0.00}");
+        if (Fit.TooLittle(_gpu.DeviceName, has >> 20, free, _gpu.Shared, windows) is not { } words) return; GameLog.Say(Area.Graphics, "Too little memory: " + words.Replace("\n", " ")); if (hidden) { Console.WriteLine($"---- The box would ask:\n{words}\n----"); return; }
+        if (Box(words, 0x30 | YesNo) != Yes) { Unmark(); _gpu.Dispose(); _window.Dispose(); throw new NotNow(); }
+    }
+    /// <summary>The card, for the graphics page.</summary>
+    public string CardWords { get; private set; } = "";
+
+    /// <summary>The picture as it was asked for. If the card has no room for it, on low.</summary>
+    private Picture Paint(BattleSim sim, OrbitCamera camera, string words)
+    {
+        var (w, h) = RenderSize(); try { if (GpuContext.Pretend == "full" && Settings.Quality != "low") throw new InvalidOperationException("Pretended: ErrorOutOfDeviceMemory"); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse(Settings.Quality), w, h, Step(words)); }
+        catch (Exception e) when (Settings.Quality != "low" && PlainTrouble.IsCards(e) && !e.ToString().Contains("DeviceLost") && PlainTrouble.For(e)!.Contains("memory"))
+        {
+            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "The graphics card had no room for that, so the graphics are on Low now."; (w, h) = RenderSize(); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse("low"), w, h, Step(words));
+        }
+        finally { var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
     }
 
     private int Run()
@@ -190,7 +229,7 @@ public sealed class PlayApp
     {
         var watch = Stopwatch.StartNew(); _sim = sim; _tape = new BattleTape(sim, Setup, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
         var camera = new OrbitCamera { Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x, z) }; var view = _view = new PlayView(camera, sim.Ground);
-        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
+        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); _picture = Paint(sim, camera, "Laying out the battle"); var (w, h) = (_picture.Width, _picture.Height);
         var c = new PlayContext
         {
             Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch,
@@ -206,8 +245,8 @@ public sealed class PlayApp
     /// <summary>The same battle, drawn another way.</summary>
     private void Remake(PlayContext c)
     {
-        var watch = Stopwatch.StartNew(); _picture!.Dispose(); _picture = null; var (w, h) = RenderSize(); _picture = new Picture(_gpu, _sim!, _sim!.Earth, c.Camera, Quality.Parse(Settings.Quality), w, h, Step("Making the picture again")); c.Live = _picture.Live;
-        _told = _sim.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick();
+        var watch = Stopwatch.StartNew(); _picture!.Dispose(); _picture = null; _picture = Paint(_sim!, c.Camera, "Making the picture again"); var (w, h) = (_picture.Width, _picture.Height); c.Live = _picture.Live;
+        _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick();
         Console.WriteLine(FormattableString.Invariant($"Picture made again: {w}x{h} {Settings.Quality} in {watch.Elapsed.TotalSeconds:F1} s"));
     }
 
@@ -225,7 +264,7 @@ public sealed class PlayApp
     {
         _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
         if (_want is { } want && _making is null) { TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); } var (men, bugs) = (_spareMen, _spareBugs); _making = Task.Run(() => Make(want, men, bugs)); }
-        if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
+        if (_c is not { } c) { Loading(input, window, typed); return; } if (LogoUp) { Blank(input, window, typed, ""); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; _view!.Set(ui.Size, _picture!.Aspect);
         _watch.Lap("window"); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
@@ -250,7 +289,7 @@ public sealed class PlayApp
     /// <summary>The frame is done: where its time went, and a line in the log if it was a slow one.</summary>
     private void Measured()
     {
-        var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (ms <= 0 || ms > 5000) return; var (part, worst) = _watch.End(ms); _sinceSlow += ms / 1000;
+        var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (_index == 5 && Battles == 1) Unmark(); if (ms <= 0 || ms > 5000) return; var (part, worst) = _watch.End(ms); _sinceSlow += ms / 1000;
         if (ms > 50 && _sinceSlow > 2 && _index > 60 && _script is null) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame: {ms:0} ms, {part} {worst:0} ms")); }
     }
 
@@ -344,14 +383,24 @@ public sealed class PlayApp
     /// <summary>Between the pieces of something long: the window listens to Windows and shows that it goes on.</summary>
     private Action Step(string words)
     {
-        var n = 0; var first = !ShaderLoader.AnyKept; void Now() { Glfw.PollEvents(); var size = _window.FramebufferSize; if (size.X <= 0 || size.Y <= 0 || !_swapchain.IsUsable) return; Blank(_hands.Take(0, 1, out _), new Vector2(_swapchain.Width, _swapchain.Height), "", words + new string('.', ++n) + (first ? "  (the first time takes about half a minute)" : "")); }
+        var n = 0; var first = !ShaderLoader.AnyKept; void Now() { Glfw.PollEvents(); var size = _window.FramebufferSize; if (size.X <= 0 || size.Y <= 0 || !_swapchain.IsUsable) return; Blank(_hands.Take(0, 1, out _), new Vector2(_swapchain.Width, _swapchain.Height), "", words + new string('.', ++n) + (first ? "  (the first time takes longer)" : "")); }
         Now(); return Now;
     }
+
+    /// <summary>The logo of what the game is built with stays this long from the first picture on, whatever else is loading. Nothing can be played before.</summary>
+    private const double LogoSeconds = 2.5; private readonly Stopwatch _logo = new();
+    public bool LogoUp => _pass.Logo is not null && (!_logo.IsRunning || _logo.Elapsed.TotalSeconds < LogoSeconds);
+    private void DrawLogo(string words)
+    {
+        var l = _pass.Logo!; var ground = _pass.DarkLogo ? new Vector4(0.80f, 0.80f, 0.80f, 1) : new Vector4(0.003f, 0.003f, 0.003f, 1); _ui.Box(Vector2.Zero, _ui.Size, ground); var most = _ui.Size * new Vector2(0.6f, 0.5f); var by = MathF.Min(most.X / l.Width, most.Y / l.Height); var size = new Vector2(l.Width, l.Height) * by; _ui.Logo((_ui.Size - size) / 2, size);
+        _ui.TextAt(new Vector2(_ui.Size.X / 2, _ui.Size.Y - 34), words, Ui.Dim, 14, middle: true); _logo.Start();
+    }
+    public double LogoShown => _logo.Elapsed.TotalSeconds < LogoSeconds ? 0 : LogoSeconds;
 
     /// <summary>A dark window with a line of words.</summary>
     private void Blank(PlayInput input, Vector2 window, string typed, string words)
     {
-        _ui.Begin(input, window, typed); _ui.TextAt(_ui.Size / 2 - new Vector2(0, 60), "DIRTSIDE", Ui.Bone, 54, middle: true); _ui.Box(_ui.Size / 2 - new Vector2(32, 22), new Vector2(64, 4), Ui.Orange); _ui.TextAt(_ui.Size / 2 + new Vector2(0, 12), words, Ui.Dim, 16, middle: true); _ui.End();
+        _ui.Begin(input, window, typed); if (LogoUp) { DrawLogo(words); _ui.End(); } else { _ui.TextAt(_ui.Size / 2 - new Vector2(0, 60), "DIRTSIDE", Ui.Bone, 54, middle: true); _ui.Box(_ui.Size / 2 - new Vector2(32, 22), new Vector2(64, 4), Ui.Orange); _ui.TextAt(_ui.Size / 2 + new Vector2(0, 12), words, Ui.Dim, 16, middle: true); _ui.End(); }
         if (!_swapchain.TryAcquire(out var image, out _)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _gpu.SubmitAndWait(commands => _swapchain.RecordBlit(commands, image, null, Over), _swapchain.SyncFor(image)); _swapchain.Present(image);
     }

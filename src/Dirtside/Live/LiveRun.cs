@@ -66,15 +66,16 @@ public static class LiveRun
     }
 
     /// <param name="after">Told after each part, so a window can show that something happens.</param>
-    internal static List<ILivePart> Make(LiveContext c, string[]? only, Action? after = null)
+    /// <param name="into">Where they go as they are made, so the caller can dispose of them if one fails.</param>
+    internal static List<ILivePart> Make(LiveContext c, string[]? only, Action? after = null, List<ILivePart>? into = null)
     {
-        var made = new List<ILivePart>();
+        var made = into ?? [];
         var types = Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(ILivePart).IsAssignableFrom(t) && t.GetConstructor([typeof(LiveContext)]) is not null);
         // A part is called as its folder, so one that isn't wanted is never made (its passes would stay behind).
         foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal).Where(t => only is null || only.Contains(t.Namespace!.Split('.')[^1].ToLowerInvariant())))
             { made.Add((ILivePart)t.GetConstructor([typeof(LiveContext)])!.Invoke([c])); after?.Invoke(); }
         Console.WriteLine($"Parts: {(made.Count == 0 ? "none yet" : string.Join(", ", made.OrderBy(p => p.Order).Select(p => p.Name)))}");
-        return made.OrderBy(p => p.Order).ToList();
+        var order = made.OrderBy(p => p.Order).ToList(); made.Clear(); made.AddRange(order); return made;
     }
 
     private static readonly Dictionary<string, double> _before = []; private static int _deaths;

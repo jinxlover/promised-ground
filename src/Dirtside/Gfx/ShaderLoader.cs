@@ -69,30 +69,43 @@ public static unsafe partial class ShaderLoader
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Memory = new();
-    private static string KeptFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dirtside", "shaders");
+    private static string KeptFolder => Path.Combine(Homes.Cache, "shaders");
 
     /// <summary>Something has been compiled on this PC before.</summary>
-    public static bool AnyKept => Directory.Exists(KeptFolder) && Directory.EnumerateFiles(KeptFolder, "*.spv").Any();
+    public static bool AnyKept => new[] { ShippedFolder, KeptFolder }.Any(f => Directory.Exists(f) && Directory.EnumerateFiles(f, "*.spv").Any());
+
+    /// <summary>The public download brings its shaders compiled (tools/publish_itch.py).</summary>
+    private static string ShippedFolder => Path.Combine(Folder, "compiled");
+    /// <summary>Shaders that had to be compiled since the start.</summary>
+    public static int Compiled { get; private set; }
 
     private static byte[]? Kept(string key)
     {
         if (Memory.TryGetValue(key, out var bytes))
             return bytes;
-        try
+        foreach (var folder in new[] { ShippedFolder, KeptFolder })
         {
-            bytes = File.ReadAllBytes(Path.Combine(KeptFolder, key + ".spv"));
-            // Whole: the first word says it is SPIR-V.
-            return bytes.Length > 20 && bytes.Length % 4 == 0 && BitConverter.ToUInt32(bytes) == 0x07230203 ? Memory[key] = bytes : null;
+            try
+            {
+                var path = Path.Combine(folder, key + ".spv");
+                if (!File.Exists(path))
+                    continue;
+                bytes = File.ReadAllBytes(path);
+                // Whole: the first word says it is SPIR-V.
+                if (bytes.Length > 20 && bytes.Length % 4 == 0 && BitConverter.ToUInt32(bytes) == 0x07230203)
+                    return Memory[key] = bytes;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Compiled again, then.
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        return null;
     }
 
     private static void Keep(string key, byte[] bytes)
     {
-        Memory[key] = bytes;
+        Memory[key] = bytes; Compiled++;
         try
         {
             Directory.CreateDirectory(KeptFolder);

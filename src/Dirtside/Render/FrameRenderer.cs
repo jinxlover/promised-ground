@@ -14,7 +14,7 @@ namespace Dirtside.Render;
 /// <param name="WindowRenderScale">The live window renders at this share of its 1920x1080 size and scales the
 /// picture up (captures and the bench at a given size ignore it unless asked).</param>
 public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels, int VolumeDivisor = 1,
-    float WindowRenderScale = 1f)
+    float WindowRenderScale = 1f, bool SmallVolumes = false)
 {
     public static Quality Parse(string name) => name switch
     {
@@ -22,7 +22,7 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
         "high" => new Quality("high", 4096, 16, 64, 90f, 1),
         // For a slower or busy GPU: the explosion march at half resolution (a quarter of the rays, upsampled by depth),
         // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900.
-        "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f),
+        "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f, true),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
     };
 

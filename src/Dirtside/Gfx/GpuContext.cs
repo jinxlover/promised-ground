@@ -72,8 +72,35 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Creates a context that can also present to <paramref name="window"/> (GLFW must be initialised).</summary>
     public static GpuContext CreateForWindow(GlfwWindow window) => new(window);
 
+    /// <summary>For tests of what the player is told: "novulkan", "old", "feature" (Play/PlaySmoke.cs, --pretend).</summary>
+    public static string Pretend { get; set; } = "";
+    /// <summary>The card shares the PC's memory (a processor's own graphics).</summary>
+    public bool Shared { get; }
+    /// <summary>The longest side a 3D image may have. NVIDIA's newer cards: 16384, others 2048 to 8192.</summary>
+    public int Longest3D { get; }
+
+    /// <summary>The card's own memory, as Windows shares it out now: what this game holds, what it may hold, and what the card has. Bytes.</summary>
+    public (long Held, long Allowed, long Has) Memory() => MemoryOf(PhysicalDevice, Shared);
+
+    private static (long Held, long Allowed, long Has) MemoryOf(PhysicalDevice card, bool shared)
+    {
+        var budget = new VkPhysicalDeviceMemoryBudgetPropertiesEXT(); var asked = card.SupportsExtension("VK_EXT_memory_budget"u8); var p = new VkPhysicalDeviceMemoryProperties2 { Next = asked ? &budget : null }; card.GetMemoryProperties2(ref p);
+        long held = 0, allowed = 0, has = 0; var heaps = new ReadOnlySpan<VkMemoryHeap>(&p.MemoryProperties.MemoryHeaps, p.MemoryProperties.MemoryHeapCount); var may = new ReadOnlySpan<ulong>(&budget.HeapBudget, 16); var used = new ReadOnlySpan<ulong>(&budget.HeapUsage, 16);
+        for (var i = 0; i < heaps.Length; i++)
+        {
+            if (!shared && (heaps[i].Flags & VkMemoryHeapFlags.DeviceLocalBit) == 0) continue; var size = (long)heaps[i].Size.Value; if (!shared && size < 600L << 20) continue; // the small window the processor writes through
+            has += size; held += asked ? (long)used[i] : 0; allowed += asked ? Math.Min((long)may[i], size) : size * 8 / 10;
+        }
+        return (held, allowed, has);
+    }
+
+    /// <summary>The instance is there but the rest can't be made: nothing may stay behind, the player is told after this.</summary>
+    private static Exception Refuse(Instance instance, VkSurfaceKHR surface, Exception e) { if (!surface.IsNull()) instance.DestroySurfaceKHR(surface, null); instance.Dispose(); return e; }
+
     private GpuContext(GlfwWindow? window)
     {
+        if (Pretend == "novulkan" || !NativeLibrary.TryLoad("vulkan-1.dll", out _) && OperatingSystem.IsWindows())
+            throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "vulkan-1.dll could not be loaded");
         _validationErrors = 0;
         ValidationEnabled = ValidationRequested && VulkanHelpers.Validation.IsSupported;
 
@@ -83,7 +110,7 @@ public sealed unsafe class GpuContext : IDisposable
         {
             var glfwExtensions = Glfw.GetRequiredInstanceExtensions(out var glfwExtensionCount);
             if (glfwExtensions == null)
-                throw new InvalidOperationException("This PC's graphics driver cannot show Vulkan in a window (GLFW found no surface extensions).");
+                throw new PlainTrouble("The graphics driver of this PC cannot show the game in a window.\n\n" + PlainTrouble.Driver, "GLFW found no Vulkan surface extensions");
             for (var i = 0; i < glfwExtensionCount; i++)
                 extensions.Add(Utf8.GetString(glfwExtensions[i]));
         }
@@ -159,11 +186,14 @@ public sealed unsafe class GpuContext : IDisposable
         if (window is not null)
         {
             if (Glfw.CreateWindowSurface(Instance.VkHandle, window, out var surfaceHandle) != (int)VkResult.Success)
-                throw new InvalidOperationException("Could not create a Vulkan surface for the window.");
+                throw Refuse(Instance, default, new PlainTrouble("The graphics driver of this PC cannot show the game in a window.\n\n" + PlainTrouble.Driver, "no Vulkan surface could be created for the window"));
             Surface = new VkSurfaceKHR((nint)surfaceHandle);
         }
 
-        (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance, Surface);
+        try { (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance, Surface); }
+        catch (Exception e) when (_messenger.IsNull()) { throw Refuse(Instance, Surface, e); }
+        var about = PhysicalDevice.GetProperties(); Shared = about.DeviceType != VkPhysicalDeviceType.DiscreteGpu; Longest3D = about.Limits.MaxImageDimension3D;
+        if (int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_3D_LIMIT"), out var less)) Longest3D = Math.Min(Longest3D, less); // as another card would have it
 
         var deviceExtensions = new HashSet<string>();
         if (window is not null)
@@ -173,8 +203,6 @@ public sealed unsafe class GpuContext : IDisposable
         var priority = 1.0f;
         var features13 = new VkPhysicalDeviceVulkan13Features { DynamicRendering = true };
         // Anisotropic filtering keeps ground textures sharp at the camera's grazing angles.
-        if (!PhysicalDevice.GetFeatures().SamplerAnisotropy)
-            throw new InvalidOperationException($"{DeviceName} does not support anisotropic texture filtering.");
         var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true };
         Device = PhysicalDevice.CreateDevice(
             new DeviceEx.CreateInfo
@@ -218,7 +246,7 @@ public sealed unsafe class GpuContext : IDisposable
         );
         _fence = Device.CreateFence(VkFenceCreateFlags.None, null);
 
-        Console.WriteLine($"GPU: {DeviceName}");
+        var memory = Memory(); Console.WriteLine(FormattableString.Invariant($"GPU: {DeviceName}{(Shared ? " (shares the PC's memory)" : "")}, Vulkan {Version((uint)about.ApiVersion)}, driver {about.DriverVersion:X}, {memory.Has >> 20} MB, free for us now {memory.Allowed - memory.Held >> 20} MB, 3D images up to {Longest3D}"));
         Console.WriteLine(ValidationEnabled
             ? $"Vulkan validation: on (synchronization validation {(ShaderAccessSyncValidation ? "on, including shader accesses" : SyncValidationEnabled ? "on, WITHOUT shader accesses" : "NOT available")})"
             : ValidationRequested
@@ -288,29 +316,32 @@ public sealed unsafe class GpuContext : IDisposable
         Instance.Dispose();
     }
 
-    /// <summary>The first discrete GPU with Vulkan 1.3 and a graphics queue, or failing that any such GPU.</summary>
+    private static string Version(uint v) => $"{v >> 22 & 0x7F}.{v >> 12 & 0x3FF}.{v & 0xFFF}";
+
+    /// <summary>The best card that can do all the game needs: a card of its own before the processor's graphics, then the one with more memory. Says in the log what was found and what was missing.</summary>
     private static (PhysicalDevice, int, string) PickDevice(Instance instance, VkSurfaceKHR surface)
     {
-        (PhysicalDevice, int, string)? fallback = null;
+        (PhysicalDevice, int, string)? best = null; (int, long) worth = default; var found = new List<string>(); var lacking = false; var names = new List<string>();
         foreach (var candidate in instance.PhysicalDevices)
         {
-            var properties = candidate.GetProperties();
-            var family = candidate.FindQueueFamily(VkQueueFlags.GraphicsBit);
-            if (properties.ApiVersion < ApiVersion || family < 0)
-                continue;
-            if (!surface.IsNull() && !candidate.GetSurfaceSupportKHR(family, surface))
-                continue;
-
-            var found = (candidate, family, Utf8.GetString(properties.DeviceName));
-            if (properties.DeviceType == VkPhysicalDeviceType.DiscreteGpu)
-                return found;
-            fallback ??= found;
+            var properties = candidate.GetProperties(); var name = Utf8.GetString(properties.DeviceName); var family = candidate.FindQueueFamily(VkQueueFlags.GraphicsBit); var missing = new List<string>();
+            // A processor that only acts as a card, and Windows' translation layer, are far too slow.
+            var acted = properties.DeviceType == VkPhysicalDeviceType.Cpu || name.Contains("Direct3D12");
+            if ((uint)properties.ApiVersion < (uint)ApiVersion || Pretend == "old") missing.Add($"Vulkan 1.3 (it has {Version((uint)properties.ApiVersion)})");
+            else
+            {
+                var f13 = new VkPhysicalDeviceVulkan13Features(); var f = new VkPhysicalDeviceFeatures2 { Next = &f13 }; candidate.GetFeatures2(ref f);
+                if (!f13.DynamicRendering) missing.Add("dynamicRendering"); if (!f.Features.SamplerAnisotropy || Pretend == "feature") missing.Add("samplerAnisotropy");
+                if (family < 0) missing.Add("a graphics queue"); else if (!surface.IsNull() && (!candidate.SupportsExtension("VK_KHR_swapchain"u8) || !candidate.GetSurfaceSupportKHR(family, surface))) missing.Add("showing pictures in a window");
+            }
+            found.Add($"{name} ({properties.DeviceType}): {(acted ? "not a real card" : missing.Count == 0 ? "good" : "lacks " + string.Join(", ", missing))}"); Console.WriteLine("Card found: " + found[^1]);
+            if (acted) continue; names.Add(name); if (missing.Count > 0) { lacking |= (uint)properties.ApiVersion >= (uint)ApiVersion && Pretend != "old"; continue; }
+            var now = (properties.DeviceType == VkPhysicalDeviceType.DiscreteGpu ? 2 : 1, MemoryOf(candidate, false).Has); if (best is null || now.CompareTo(worth) > 0) (best, worth) = ((candidate, family, name), now);
         }
-
-        return fallback
-            ?? throw new InvalidOperationException(surface.IsNull()
-                ? "No GPU here supports Vulkan 1.3 with a graphics queue."
-                : "No GPU here supports Vulkan 1.3 with a graphics queue that can show the window.");
+        if (best is { } b) return b; var list = string.Join(" and ", names.Distinct()); var detail = found.Count == 0 ? "Vulkan found no cards" : string.Join("; ", found);
+        throw new PlainTrouble(names.Count == 0 ? "The game found no graphics card it can use.\n\n" + PlainTrouble.Driver
+            : lacking ? $"The graphics card in this PC ({list}) cannot do something the game needs. The log says what.\n\n" + PlainTrouble.Driver
+            : $"The graphics card in this PC ({list}), or its driver, is too old for the game. It needs Vulkan 1.3.\n\n" + PlainTrouble.Driver + "\n\nIf it still says this with the newest driver, the card is too old.", detail);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

@@ -21,7 +21,9 @@ public sealed class Font
         var folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts); var tried = new List<string>();
         foreach (var name in (string[])["bahnschrift.ttf", "segoeui.ttf", "tahoma.ttf", "arial.ttf", "verdana.ttf"])
             try { var p = Path.Combine(folder, name); if (File.Exists(p)) return new Font(p); tried.Add(name); } catch (Exception e) { tried.Add($"{name} ({e.Message})"); }
-        throw new FileNotFoundException($"No usable font in {folder}. Tried {string.Join(", ", tried)}.");
+        // None of the usual ones: any that can be read and has letters.
+        if (Directory.Exists(folder)) foreach (var p in Directory.EnumerateFiles(folder, "*.ttf").Order(StringComparer.OrdinalIgnoreCase)) try { var f = new Font(p); if (f.Glyph('A') > 0 && f.Glyph('z') > 0 && f.Glyph('0') > 0 && f.Draw(f.Glyph('A'), 20) is not null) return f; } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
+        throw new PlainTrouble("Windows has no font the game can write with. One of these is needed: Segoe UI, Tahoma, Arial, Verdana.", $"No usable font in {folder}. Tried {string.Join(", ", tried)}.");
     }
 
     public Font(string path)

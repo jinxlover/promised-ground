@@ -13,7 +13,9 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (Only == "lost") { Do(200, () => { }); Do(1, () => throw new InvalidOperationException("The GPU did not finish the submitted work: ErrorDeviceLost (pretended)")); } else if (Only == "start") { Do(150, () => { }); Begun(); Click("Quit"); Do(5, () => { }); } else if (Only == "low") { Press("Escape"); Do(120, () => _app.Menu.Close()); Picture("only.png", 200); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (!Long) Write(); }
+    /// <summary>What was true when the first battle stood there: the logo had its time, the credits are there, the mark of an unfinished start is gone.</summary>
+    private void Begun() { Do(1, () => { Check(!_app.LogoUp, "the logo is still up"); Check(!File.Exists(Path.Combine(folder, "starting.txt")), "the start left its mark behind"); Console.WriteLine($"Logo {(_app.LogoShown > 0 ? $"shown for {_app.LogoShown:F1} s" : "NOT there")}; graphics {_app.Settings.Quality} at {_app.Settings.RenderScale}; {_app.Menu.Trouble ?? "nothing to tell"}"); }); Click("Credits"); Do(3, () => Check(_app.Ui.Find(PlayMenu.Brutal) is not null, "the copyright notice of BRUTAL isn't on the credits")); Picture("credits.png", 10); Click("Credits"); }
     /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
     public string? Only { get; init; }
 
@@ -53,7 +55,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
 
         // The menu, over a battle that runs.
         Mouse(() => Part(0.6f, 0.5f)); Do(120, () => { Check(_app.Menu.Open && _app.Menu.Front, "the menu isn't there at the start"); t = C.Time; }); Do(1, () => Check(C.Time > t + 1, "the battle doesn't run behind the menu")); Picture("menu.png");
-        Click("How to play"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New battle"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewBattle, "the page for a new battle didn't open"));
+        Begun(); Click("How to play"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New battle"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewBattle, "the page for a new battle didn't open"));
         // A number typed into a slider's box, then begin.
         Mouse(() => Where("Bugs") + new Vector2(440, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("new.png", 10); Click("Begin"); Do(60, () => { });
         Do(1, () => { Check(_app.Battles == 2, $"no second battle ({_app.Battles})"); Check(_app.Setup.Bugs == 1500, $"1500 bugs were asked for, {_app.Setup.Bugs} came"); Check(!_app.Menu.Open, "the menu stayed open"); Check(PlaySettings.Load(Path.Combine(folder, "play.json")).Bugs == 1500, "the size wasn't remembered"); });

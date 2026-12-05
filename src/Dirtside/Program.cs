@@ -6,9 +6,9 @@ using Dirtside.Render;
 using Dirtside.Scene;
 
 const string Usage =
-    "play:  Dirtside --play                                    (the battle in a window; Dirtside --play-smoke FOLDER tries it hidden and silent)\n" +
-    "usage: Dirtside                                           (opens the window: see README.md for the controls)\n" +
-    "       Dirtside [--quality normal|high|low]                (window at that quality)\n" +
+    "play:  Dirtside                                           (the battle in a window, also --play; Dirtside --play-smoke FOLDER tries it hidden and silent)\n" +
+    "usage: Dirtside --window                                  (opens the old look-test window: see README.md for the controls)\n" +
+    "       Dirtside --window [--quality normal|high|low]                (window at that quality)\n" +
     "       Dirtside --bench [--frames N] [--quality NAME] [--soldiers N]      (300 offscreen frames per run at 1920x1080; prints frame times)\n" +
     "       Dirtside --velocity-check                           (offscreen: GPU velocity of the animated squad vs its CPU definition; exit 0 = ok)\n" +
     "       Dirtside --smoke-test                              (scripted run in a HIDDEN window: resize, minimise, input; exit 0 = ok)\n" +
@@ -32,6 +32,8 @@ const string Usage =
     "       any mode + --validate (or DIRTSIDE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
 
 // Validation is opt-in, so a validation layer installed on this PC later can never slow down or stop a normal run.
+// A double-click is the game. Everything else needs to be asked for.
+if (args.Length == 0 || args is ["--validate"]) args = ["--play", .. args]; else if (args[0] == "--window") args = args[1..];
 (GpuContext.ValidationRequested, args) = Cli.TakeValidate(args, Environment.GetEnvironmentVariable("DIRTSIDE_VALIDATE"));
 
 // --dynamic-fx-vet [N]: simulate every dynamic blast kind with seeds 1..N (no GPU, no cache), print time and the

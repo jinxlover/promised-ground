@@ -7,7 +7,7 @@ struct Volume
 {
     mat4 worldToUnit;
     vec4 frames;  // x frame A, y frame B, z blend, w fade (1 .. 0 over the last fifth of life)
-    vec4 asset;   // x asset slot, y frame count, z voxels per frame along Z, w density max
+    vec4 asset;   // x asset slot + 16 * (stacks of frames beside each other - 1) + 4096 * mips finer than these the files are, y frames in a stack, z voxels per frame along Z, w density max
     vec4 params;  // x temperature max (K), y age (s of sequence), z seed, w scale
     vec4 box;     // xyz world box size (scaled), w world voxel size (m)
     vec4 look;    // x kind (0 blast, 1 white smoke), y life share (0..1), z glow flicker, w 1/scale
@@ -62,25 +62,37 @@ vec2 assetFetch(int slot, vec3 c, float lod)
 float framePick = -1.0;
 #endif
 
+// Where in the image a point of a frame is. One stack of frames along Z; cards with short 3D images have several beside each other.
+vec3 framePlace(int i, int stacks, vec3 u, float frame, float z, float lod)
+{
+    float high = vols.v[i].asset.y;
+    if (stacks == 1)
+        return vec3(u.xy, (frame + z) / high);
+    float stack = floor((frame + 0.5) / high);
+    float h = 0.5 * exp2(ceil(lod)) * vols.v[i].box.w / vols.v[i].box.x; // half a texel at this mip: filtering never reaches the next stack
+    return vec3((stack + clamp(u.x, h, 1.0 - h)) / float(stacks), u.y, (frame - stack * high + z) / high);
+}
+
 // (density in material units, temperature in K) at unit box point u, blended between the two frames, at a mip.
 vec2 volumeRaw(int i, vec3 u, float lod)
 {
+    int packed_ = int(vols.v[i].asset.x);
+    int slot = packed_ & 15, stacks = (packed_ >> 4 & 255) + 1;
+    lod = max(lod - float(packed_ >> 12), 0.0); // small volumes: their finest is the files' next mip
     float dimZ = vols.v[i].asset.z;
-    float frames = vols.v[i].asset.y;
     float h = 0.5 * exp2(ceil(lod)) / dimZ; // half a texel at this mip, so filtering never reaches the next frame
     float z = clamp(u.z, h, 1.0 - h);
-    int slot = int(vols.v[i].asset.x);
 #ifdef PICK_ONE_FRAME
     // The march takes one of the two frames at each step, at random in proportion: half the reads, and the steps of a ray
     // and TAA mix them.
     if (framePick >= 0.0)
     {
-        vec2 one = assetFetch(slot, vec3(u.xy, ((framePick < vols.v[i].frames.z ? vols.v[i].frames.y : vols.v[i].frames.x) + z) / frames), lod);
+        vec2 one = assetFetch(slot, framePlace(i, stacks, u, framePick < vols.v[i].frames.z ? vols.v[i].frames.y : vols.v[i].frames.x, z, lod), lod);
         return vec2(one.x * vols.v[i].asset.w, one.y * vols.v[i].params.x);
     }
 #endif
-    vec2 a = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.x + z) / frames), lod);
-    vec2 b = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.y + z) / frames), lod);
+    vec2 a = assetFetch(slot, framePlace(i, stacks, u, vols.v[i].frames.x, z, lod), lod);
+    vec2 b = assetFetch(slot, framePlace(i, stacks, u, vols.v[i].frames.y, z, lod), lod);
     vec2 r = mix(a, b, vols.v[i].frames.z);
     return vec2(r.x * vols.v[i].asset.w, r.y * vols.v[i].params.x);
 }
