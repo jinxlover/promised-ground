@@ -21,6 +21,8 @@ public sealed class WarPanels : IPlayPart
     public bool Rallying => _rally;
 
     public WarPanels(PlayContext c) => _war = c.War;
+    /// <summary>Opens the Supply panel (the resource strip's click).</summary>
+    public void ShowSupply(PlayContext c) { if (_supply) return; _supply = true; c.Deeds.Did("open supply"); }
 
     public void Update(PlayContext c, PlayInput input)
     {
@@ -42,7 +44,7 @@ public sealed class WarPanels : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
-        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, 60);
+        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY);
         Corner(c, ui);
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
         if (_research) { Research(c, ui, at); at.X -= Wide + 8; }
@@ -161,9 +163,9 @@ public sealed class WarPanels : IPlayPart
     private void Depot(PlayContext c, IUi ui, in BuildingNow b)
     {
         var n = _war!.CopyStore(b.Number, _store); var want = -1f; ui.Space(4);
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Most <= 0 && g.Has == 0) continue; ui.Text($"{_war.NameOf(g.Good)}: {g.Has} of {g.Most}{(g.Coming > 0 ? $", {g.Coming} coming" : "")}{(g.Want > 0 ? $", kept at {g.Want}" : "")}", g.Has == 0 && g.Want > 0 ? Amber : Ui.Bone, 14); if (g.Good == Good.Rounds && g.Most > 0) want = g.Want / (float)g.Most * 100; }
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Most <= 0 && g.Has == 0) continue; ui.Text($"{_war.NameOf(g.Good)}: {g.Has} of {g.Most}{(g.Coming > 0 ? $", {g.Coming} coming" : "")}{(g.Want > 0 ? $", kept at {g.Want}" : "")}", g.Has == 0 && g.Want > 0 ? Amber : Ui.Bone, 14); if (g.Good == Good.Rounds && g.Most > 0) want = MathF.Round(g.Want * 100f / g.Most); } // Most: the room for this one kind
         var minutes = Minutes(b.Number); ui.Text(minutes < 0 ? "Nobody has drawn from it yet." : $"About {minutes:0} minutes of fighting left here, as they shoot now.", minutes is >= 0 and < 5 ? Red : Green, 14);
-        if (want >= 0) { var v = want; ui.Call("depot.want"); if (ui.Slider("depot want", "Keep it filled to (%)", ref v, 0, 100, "0")) c.Battle.Give(new Order(OrderKind.Want, b.Number, What: (int)v)); }
+        if (want >= 0) { var v = want; ui.Call("depot.want"); if (ui.Slider("depot want", "Keep it filled to (%)", ref v, 0, 100, "0")) c.Battle.Give(new Order(OrderKind.Want, b.Number, What: (int)MathF.Round(v))); }
         for (var i = 0; i < _linesN; i++) if (_lines[i].To == b.Number) Line(ui, _lines[i]);
     }
 
@@ -205,7 +207,7 @@ public sealed class WarPanels : IPlayPart
             var first = ""; float front = 0; var depots = 0; for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin) continue; if (b.First && KindOf(b) is { } k) first = k.Shown; if (KindOf(b) is { Does: Purpose.Depot } && Minutes(b.Number) is var m && m >= 0) { front += m; depots++; } }
             ui.Text(first == "" ? "Nothing is First. Choose a building and press First." : $"First: {first}.", Ui.Bone, 14);
             ui.Text(depots == 0 ? "Minutes of fighting at the front: nobody has drawn yet." : $"Minutes of fighting at the front: about {front / depots:0}.", depots > 0 && front / depots < 5 ? Red : Green, 15);
-            var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Has}    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Has < s.Out * 5 ? Amber : Ui.Bone, 14); }
+            var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Ready} ready of {s.Most} room ({s.Has} in all)    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Ready < (s.Out - s.In) * 5 ? Amber : Ui.Bone, 14); }
             if (_linesN == 0) ui.Text("No lines yet. Build a depot: trucks fill it by themselves.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
         }
         ui.EndPanel();
