@@ -14,6 +14,7 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
    the docs in `docs/`, then COLONIES, then the rest of `docs/design/`.
 
 ## Testing: the user's rule (4 December 2026)
+- **Agents run only code-stability checks** (the user, 5 December 2026): *"the only tests I want you running are stability in code tests, like (does this crash) if it requires the game to be run, headless or otherwise, you request I do it and report back to you"*. Unit and rule tests that prove the code doesn't crash or break are fine. Anything that runs the game, with or without a window (playthroughs, smoke scripts, captures, benches, long wars), is written up as a short request to the user, who runs it and reports. Exception granted once: the breaking test of 5 December.
 - **Test only major changes, large batches, or changes likely to break everything.** Not every edit. Build often, test rarely.
 - **Never design a test to take more than 15 minutes.** If one overruns that is fine, but **every test has a hard cutoff: 20 minutes,
   then it is killed** and reported as "cut off", never quietly rerun. Use `python tools/run.py --max 20 -- <command>`.
