@@ -255,7 +255,7 @@ public sealed partial class BattleSim
 
     // ---- People, trucks, research: two lines at the ship
 
-    private static readonly string[] NotEnough = [.. Enumerable.Range(0, WarState.Goods).Select(g => g == 0 ? "" : $"Not enough {GoodNames[g].ToLowerInvariant()}")];
+    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough nitre", "Not enough food", "Not enough howitzers", "Not enough mortars"];
     private static readonly string MostWorkers = $"Most workers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 

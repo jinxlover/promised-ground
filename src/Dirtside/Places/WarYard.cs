@@ -29,7 +29,7 @@ public sealed class WarYard : ILivePart
         if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++;
         foreach (ref readonly var p in c.Sim.Places)
         {
-            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does == Purpose.Bank) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does is Purpose.Bank or Purpose.Trench) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
             if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good) continue;
             if (fresh || s.Version != p.Version || s.Full != full) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good) = (p.Id, p.Version, full, busy, good); Build(c, s.Lot, p, k, full, busy);
         }

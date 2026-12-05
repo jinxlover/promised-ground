@@ -180,7 +180,7 @@ public sealed partial class BattleSim
             var s = w.Buildings[k]; if (!Ours(s, Purpose.Works) || s.Recipe < 0) continue; var r = _d.Recipes[s.Recipe];
             for (var g = 1; g < WarState.Goods; g++)
             {
-                if (r.Cost[(Good)g] <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || s.Has[g] + r.Many > KindOf(s).Holds)) { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
+                if (r.Cost[(Good)g] <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + r.Many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
                 Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters) || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
                 if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First);
