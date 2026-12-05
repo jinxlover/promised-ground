@@ -104,7 +104,7 @@ public sealed class WarPanels : IPlayPart
         }
         foreach (var m in _makes) if (m.Side == Side.Humans && m.Made != Made.Research) ui.Text($"{m.Shown}: {Price(m.Cost)}, {m.Seconds:0} s. {m.Means}", Ui.Dim, 13);
         ui.Text("Waiting now (click one to take it back and get its price back):", Ui.Dim, 13);
-        Queue(c, ui, b, false); ui.Space(4); ui.Text("Research (one at a time)", Ui.Bone, 15); ResearchButtons(c, ui, b.Number); Queue(c, ui, b, true);
+        Queue(c, ui, b, false); ui.Space(4); ui.Text("Research (one at a time)", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_research ? "Research panel (open)" : "Research panel", 180)) { _research = !_research; c.Deeds.Did("open research"); } /* the list itself is in the Research panel, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground..." : "Meeting point", 180)) _rally = !_rally; ui.SameLine(); ui.Text(b.RallyX != 0 || b.RallyZ != 0 ? "New people go there." : "New people wait at the ship.", Ui.Dim, 13);
     }
 

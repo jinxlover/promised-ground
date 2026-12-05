@@ -32,8 +32,9 @@ public sealed partial class PlaySmoke
     /// <summary>Clicks on one of that group's people.</summary>
     private void ClickGroup(GroupKind kind)
     {
-        var body = new Vector2(); Do(2, () => { if (Nearest(kind) is not { } g) { Check(false, $"no {kind}"); return; } foreach (ref readonly var b in C.Battle.Bodies) if (b.Act != Act.Dead && C.Battle.GroupOf(b.Id) == g.Number) { body = new((float)b.X, (float)b.Z); break; } See(body, 70); }); Do(40, () => { });
-        Mouse(() => Seen(body, 0.9f), 4); Button(0); Do(10, () => { });
+        var body = new Vector2(); var group = -1; Do(2, () => { if (Nearest(kind) is not { } g) { Check(false, $"no {kind}"); return; } group = g.Number; body = Body(group); See(body, 70); }); Do(40, () => { });
+        Mouse(() => Seen(Body(group), 0.9f), 4); Button(0); Do(10, () => { }); // where he is now: he may be walking
+        Vector2 Body(int g) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Act != Act.Dead && C.Battle.GroupOf(b.Id) == g) return new((float)b.X, (float)b.Z); return body; }
     }
     private void ClickBuilding(Func<BuildingNow?> b) { var p = Vector2.Zero; Do(2, () => { if (b() is { } x) { p = new(x.X, x.Z); See(p, 120); } else Check(false, "no such building"); }); Do(40, () => { }); Mouse(() => Seen(p, 1), 4); Button(0); Do(10, () => { }); }
 
@@ -64,8 +65,8 @@ public sealed partial class PlaySmoke
         ClickName("build"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
         foreach (var id in (string[])["trucks", "box", "think", "green"]) { ClickName("tutorial.next"); Step(id, 60); }
         // The orders are practised: each step waits for its key or button; Next is not offered.
-        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); Mouse(() => Nearest(GroupKind.Squad) is { } a ? Seen(new Vector2(a.X + 20, a.Z - 15)) : new Vector2(5), 4); Button(0); Step("attack", 120);
-        ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60);
+        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); var aim = Vector2.Zero; Do(2, () => { if (Nearest(GroupKind.Squad) is { } a) { aim = new(a.X + 30, a.Z - 30); See(aim, 160); } }); Do(20, () => { }); Mouse(() => Seen(aim), 4); Do(2, () => _app.Hands.Button(0, true)); Do(90, () => { }); Do(3, () => _app.Hands.Button(0, false)); Step("attack", 120); /* held a second: the war hasn't begun */
+        ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60); Do(400, () => { }); /* they fall back; a player waits until they stand before he picks them again */
         Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
         Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);
         Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("formation.line"); Step("formations", 60);
@@ -75,9 +76,9 @@ public sealed partial class PlaySmoke
         // ---- Every panel's buttons, once.
         Do(2, () => C.ChosenBuilding = -1); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; });
         Do(5, () => { foreach (var m in W.Makes) if (m.Side == Side.Humans) _names.Add(m.Made == Made.Research ? "research." + m.Name : "make." + m.Name); });
-        PressAll(); ClickName("queue.make.0"); ClickName("rally"); Mouse(() => Seen(new Vector2(Ship().X + 60, Ship().Z)), 3); Button(0); Do(10, () => Check(Ship().RallyX != 0 || Ship().RallyZ != 0, "the meeting point wasn't set"));
+        ClickName("panel.research"); PressAll(); ClickName("panel.research"); ClickName("queue.make.0"); ClickName("rally"); Mouse(() => Seen(new Vector2(Ship().X + 60, Ship().Z)), 3); Button(0); Do(10, () => Check(Ship().RallyX != 0 || Ship().RallyZ != 0, "the meeting point wasn't set"));
         Picture("panel_ship.png", 10);
-        ClickName("panel.research"); ClickName("panel.supply"); ClickName("panel.alerts"); ClickName("panel.alerts"); Picture("panel_side.png", 10);
+        ClickName("panel.research"); ClickName("panel.supply"); ClickName("panel.alerts"); ClickName("panel.alerts"); Picture("panel_side.png", 10); ClickName("panel.research"); ClickName("panel.supply"); /* shut again: they would lie over the buildings clicked below */
         ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("depot.first"); _names.Add("recipe.none"); }); PressAll(); Picture("panel_works.png", 10);
         Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
         Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _names.Add("build." + k.Name); }); ClickName("build"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
