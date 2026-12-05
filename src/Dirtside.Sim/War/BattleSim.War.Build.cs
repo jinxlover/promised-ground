@@ -78,13 +78,13 @@ public sealed partial class BattleSim
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
         var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; s.Hp -= damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1);
-        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Tell(s == w.Ship ? NewsKind.Alarm : NewsKind.Bad, s == w.Ship ? "The ship is under attack" : d.Shown + " is under attack", s.X, s.Z); s.HurtAt = _tick; if (s.Side == Side.Bugs && mine == Side.Humans) Woken(s.X, s.Z); if (s.Hp <= 0) Wreck(s);
+        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Tell(s == w.Ship ? NewsKind.Alarm : NewsKind.Bad, s == w.Ship ? "The ship is under attack" : d.Shown + " is under attack", s.X, s.Z); s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) Woken(s.X, s.Z); if (s.Hp <= 0) Wreck(s);
     }
 
     /// <summary>A round met something hard there: perhaps an enemy wall. Any thread: only a deed.</summary>
     private void WallHit(int i, float x, float z, float damage, float pen, float at, FxList fx)
     {
-        if (MathF.Abs(x) >= _g.Half - 1 || MathF.Abs(z) >= _g.Half - 1) return; var o = _g.Owner[_g.At(x, z)]; if (o == 0 || _w!.Buildings[o - 1].Side == _b[i].Side) return; ref var f = ref fx.Add(FxKind.Wall, i); f.P = o - 1; f.Q = damage; f.Y = pen; f.X = x; f.Z = z; f.At = at;
+        if (MathF.Abs(x) >= _g.Half - 1 || MathF.Abs(z) >= _g.Half - 1) return; var o = _g.OwnerAt(x, z); if (o == 0 || _w!.Buildings[o - 1].Side == _b[i].Side) return; ref var f = ref fx.Add(FxKind.Wall, i); f.P = o - 1; f.Q = damage; f.Y = pen; f.X = x; f.Z = z; f.At = at;
     }
 
     /// <summary>A burst beside walls: the nearer the edge, the worse.</summary>
@@ -102,7 +102,7 @@ public sealed partial class BattleSim
     /// <summary>A bug with no person near and an enemy wall before it cuts at that. True: that was its tick.</summary>
     private bool Gnaws(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, FxList fx)
     {
-        if (!h.Awake || t.Duty != Duty.Attack) return false; float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = k.Radius + k.Reach + 0.7f; var o = _g.Owner[_g.At(b.X + s * r, b.Z + c * r)]; if (o == 0 || _w!.Buildings[o - 1].Side == Side.Bugs) return false;
+        if (!h.Awake || t.Duty != Duty.Attack) return false; float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = k.Radius + k.Reach + 0.7f; var o = _g.OwnerAt(b.X + s * r, b.Z + c * r); if (o == 0 || _w!.Buildings[o - 1].Side == Side.Bugs) return false;
         Move(i, ref b, 0, 0, false); if (b.Cool > 0) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
         b.Cool = k.Pause * b.Dice.Range(0.8f, 1.3f); b.Act = Act.Strike; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Wall, i); f.P = o - 1; f.Q = k.Strike; f.Y = k.Front + 4; f.X = b.X + s * r; f.Z = b.Z + c * r; f.At = 0.4f; return true;
     }

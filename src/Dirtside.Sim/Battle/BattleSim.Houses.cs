@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const int HeatSide = 64; private float HeatSize => 2 * _g.Half / HeatSide;
-    private int HeatAt(float x, float z) => Math.Clamp((int)((z + _g.Half) / HeatSize), 0, HeatSide - 1) * HeatSide + Math.Clamp((int)((x + _g.Half) / HeatSize), 0, HeatSide - 1);
+    private int HeatAt(float x, float z) => _w is not null ? ((int)MathF.Floor(z / 32) & HeatSide - 1) * HeatSide + ((int)MathF.Floor(x / 32) & HeatSide - 1) : Math.Clamp((int)((z + _g.Half) / HeatSize), 0, HeatSide - 1) * HeatSide + Math.Clamp((int)((x + _g.Half) / HeatSize), 0, HeatSide - 1);
     private const int Every = 10; private const float HouseDt = Every * Dt;
 
     private void ThinkHouse(Household h, FxList fx, int worker)
@@ -53,7 +53,7 @@ public sealed partial class BattleSim
 
     private void Muster(Household h)
     {
-        float x = 0, z = 0; h.Able = h.Fighters = h.Beadles = h.Inside = 0; h.ScoutsOut = 0; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; h.Able++; if (b.Role == Role.Porter) continue; h.Fighters++; if (b.Role == Role.Beadle) h.Beadles++; if (b.InTrench) h.Inside++; if (_task[i].Duty == Duty.Scout) { h.ScoutsOut++; continue; } x += b.X; z += b.Z; }
+        float x = 0, z = 0; h.Able = h.Fighters = h.Beadles = h.Inside = 0; h.ScoutsOut = 0; h.March = 9; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; h.Able++; if (!b.Riding && (b.PartsLost & 15) == 0 && b.Hp > b.Full * 0.35f) h.March = MathF.Min(h.March, _d.Kinds[b.Kind].Run * b.Pace); if (b.Role == Role.Porter) continue; h.Fighters++; if (b.Role == Role.Beadle) h.Beadles++; if (b.InTrench) h.Inside++; if (_task[i].Duty == Duty.Scout) { h.ScoutsOut++; continue; } x += b.X; z += b.Z; }
         var n = Math.Max(1, h.Fighters - h.ScoutsOut); if (h.Fighters > h.ScoutsOut) { h.X = x / n; h.Z = z / n; } h.Front = 999; if (h.Target < 0) return; var l = _g.Lookout[h.Target]; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Role is Role.Porter or Role.Beadle) continue; var d = MathF.Sqrt((b.X - l.X) * (b.X - l.X) + (b.Z - l.Z) * (b.Z - l.Z)); if (d < h.Front) h.Front = d; }
     }
 
@@ -62,7 +62,7 @@ public sealed partial class BattleSim
     {
         var t = _d.Bugs; for (var k = 0; k < 64; k++) { h.Gun[k] = MathF.Max(0, h.Gun[k] - t.GunFade * HouseDt); h.Cost[k] = MathF.Max(0, h.Cost[k] - t.CostFade * HouseDt); }
         for (var k = 0; k < h.Heat.Length; k++) h.Heat[k] *= 0.994f; ulong saw = 0, guns = 0; var step = Math.Max(1, h.Count / 40); var off = _tick / Every % step;
-        for (var i = h.First + off; i < h.First + h.Count; i += step) { ref var b = ref _b[i]; if (!b.Able || _task[i].Duty == Duty.Scout) continue; var m = _g.SeenBy[_g.CellAt(b.X, b.Z)]; guns |= m & _firedLast; saw |= b.Saw; }
+        for (var i = h.First + off; i < h.First + h.Count; i += step) { ref var b = ref _b[i]; if (!b.Able || _task[i].Duty == Duty.Scout) continue; var m = _g.Seen(b.X, b.Z); guns |= m & _firedLast; saw |= b.Saw; }
         // A scout's news counts only when it reaches a Beadle.
         for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.State != 2) continue; saw |= b.Saw; guns |= b.SawGun; }
         h.Empty &= ~(saw | guns); for (var k = 0; k < _g.Lookout.Length; k++) { var bit = 1UL << k; if ((guns & bit) != 0) h.Gun[k] = MathF.Min(1, h.Gun[k] + 0.25f); else if ((saw & bit) != 0) h.Gun[k] = MathF.Max(h.Gun[k], 0.45f); }
@@ -137,7 +137,8 @@ public sealed partial class BattleSim
         var c = 0f; foreach (var o in _houses) { if (o == h || o.Say.Able == 0 || o.Say.Plan is Plan.Attack or Plan.Probe or Plan.Leave) continue; float dx = MathF.Abs(o.Say.GoX - m.X) / 24, dz = MathF.Abs(o.Say.GoZ - m.Y) / 42; if (dx < 1 && dz < 1) c += 70 * (1 - dx) * (1 - dz) + 12; } return c;
     }
 
-    private float Exposed(Household h, int c) { var m = _g.SeenBy[c]; var e = 0f; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; e += h.Gun[k]; } return e; }
+    private float Exposed(Household h, int c) => Exposed(h, _g.SeenBy[c]);
+    private static float Exposed(Household h, ulong m) { var e = 0f; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; e += h.Gun[k]; } return e; }
 
     private void Strike(Household h, FxList fx, Why why)
     {
@@ -223,5 +224,5 @@ public sealed partial class BattleSim
         if (h.Plan == Plan.Leave || b.Role != Role.Porter && h.Plan != Plan.Regroup) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; return; } k.Duty = Duty.Rest; var a = b.Slot * 2.4f; k.X = h.GoX - 12 + 5 * MathF.Cos(a); k.Z = h.GoZ + 7 * MathF.Sin(a);
     }
 
-    private bool QuietAt(float x, float z) { var m = _g.SeenBy[_g.CellAt(x, z)]; var since = _tick - (int)(_d.Bugs.CarryQuiet * ISimView.TicksPerSecond); while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; if (_fired[k] > since) return false; } return true; }
+    private bool QuietAt(float x, float z) { var m = _g.Seen(x, z); var since = _tick - (int)(_d.Bugs.CarryQuiet * ISimView.TicksPerSecond); while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; if (_fired[k] > since) return false; } return true; }
 }

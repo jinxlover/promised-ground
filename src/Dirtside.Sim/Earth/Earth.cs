@@ -62,7 +62,10 @@ public sealed class Earth
         public bool Trench;
         /// <summary>Cells trodden since <see cref="Changes"/> was last read, as a rectangle; empty when X1 is below X0.</summary>
         internal int X, Z, X0, Z0, X1 = -1, Z1 = -1;
+        /// <summary>Feet: nothing but feet has ever been here. Fresh: somebody trod here since it was last looked at.</summary>
+        internal bool Feet, Fresh;
         public Page() => Array.Fill(Shape, Untouched);
+        internal void Clear() { Array.Fill(Shape, Untouched); Array.Clear(Soil); Trench = Feet = Fresh = false; X1 = -1; }
     }
 
     public static readonly uint Untouched = PackShape(0, NoTrench);
@@ -72,7 +75,7 @@ public sealed class Earth
 
     private readonly Dictionary<long, Page>[] _pages = Enumerable.Range(0, Levels).Select(_ => new Dictionary<long, Page>()).ToArray();
     private readonly float[]?[]?[] _base;
-    private readonly int _blocks;
+    private readonly int _blocks; private readonly int[] _baseUsed; private int _baseN, _baseClock; private readonly Queue<Page> _feet = new(1024);
     private readonly EarthChanges _changes = new(); private readonly List<Page> _trodden = new(1024); private readonly Stack<Page> _spare = new();
     private readonly List<TrenchPiece> _trenches = [];
 
@@ -82,7 +85,7 @@ public sealed class Earth
     {
         get
         {
-            foreach (var p in _trodden) { _changes.Add(new EarthChange(p.X * PageMetres + p.X0 * Cell, p.Z * PageMetres + p.Z0 * Cell, p.X * PageMetres + (p.X1 + 1) * Cell, p.Z * PageMetres + (p.Z1 + 1) * Cell, false, false)); p.X1 = -1; }
+            foreach (var p in _trodden) { if (p.X1 < 0) continue; _changes.Add(new EarthChange(p.X * PageMetres + p.X0 * Cell, p.Z * PageMetres + p.Z0 * Cell, p.X * PageMetres + (p.X1 + 1) * Cell, p.Z * PageMetres + (p.Z1 + 1) * Cell, false, false)); p.X1 = -1; }
             _trodden.Clear(); return _changes;
         }
     }
@@ -91,7 +94,7 @@ public sealed class Earth
 
     public Earth(ILand land)
     {
-        Land = land; _blocks = (int)Math.Ceiling(land.HalfSize * 2 / (PageMetres * 64)) + 2; _base = new float[]?[]?[_blocks * _blocks];
+        Land = land; _blocks = (int)Math.Ceiling(land.HalfSize * 2 / (PageMetres * 64)) + 2; _base = new float[]?[]?[_blocks * _blocks]; _baseUsed = new int[_blocks * _blocks];
     }
 
     // ------------------------------------------------------------------------------------------------ asking
@@ -104,12 +107,12 @@ public sealed class Earth
     {
         var px = (int)Math.Floor(x / PageMetres); var pz = (int)Math.Floor(z / PageMetres); var ox = px + _blocks * 32; var oz = pz + _blocks * 32;
         if ((uint)ox >= (uint)(_blocks * 64) || (uint)oz >= (uint)(_blocks * 64)) return Land.Height(x, z);
-        var block = _base[(oz >> 6) * _blocks + (ox >> 6)] ??= new float[]?[4096]; var slot = (oz & 63) * 64 + (ox & 63); var page = block[slot];
+        var at0 = (oz >> 6) * _blocks + (ox >> 6); var block = _base[at0] ??= new float[]?[4096]; if (_baseUsed[at0] != _baseClock) _baseUsed[at0] = _baseClock; var slot = (oz & 63) * 64 + (ox & 63); var page = block[slot];
         if (page is null)
         {
             page = new float[17 * 17];
             for (var j = 0; j < 17; j++) for (var i = 0; i < 17; i++) page[j * 17 + i] = Land.Height(px * PageMetres + i, pz * PageMetres + j);
-            block[slot] = page;
+            block[slot] = page; Interlocked.Increment(ref _baseN);
         }
         var fx = (float)(x - px * PageMetres); var fz = (float)(z - pz * PageMetres); var ix = Math.Min((int)fx, 15); var iz = Math.Min((int)fz, 15); fx -= ix; fz -= iz; var at = iz * 17 + ix;
         var a = page[at] + (page[at + 1] - page[at]) * fx; var b = page[at + 17] + (page[at + 18] - page[at + 17]) * fx; return a + (b - a) * fz;
@@ -140,6 +143,12 @@ public sealed class Earth
         if (a == Untouched && b == Untouched && c == Untouched && d == Untouched) return false;
         rise = Mix(Rise(a), Rise(b), Rise(c), Rise(d), fx, fz); trench = Mix(Trench(a), Trench(b), Trench(c), Trench(d), fx, fz); return true;
         static float Mix(float a, float b, float c, float d, float u, float v) { var p = a + (b - a) * u; var q = c + (d - c) * u; return p + (q - p) * v; }
+    }
+
+    /// <summary>Whether anything was ever done in this rectangle.</summary>
+    public bool Changed(double x0, double z0, double x1, double z1)
+    {
+        for (var z = (int)Math.Floor(z0 / PageMetres); z <= (int)Math.Floor(z1 / PageMetres); z++) for (var x = (int)Math.Floor(x0 / PageMetres); x <= (int)Math.Floor(x1 / PageMetres); x++) if (_pages[0].ContainsKey(Key(x, z))) return true; return false;
     }
 
     /// <summary>What was done to the soil here: X bare earth, Y pressed flat, Z burnt, W chalk, each 0..1.</summary>
@@ -217,7 +226,7 @@ public sealed class Earth
         int x0 = (int)Math.Floor((x - radius) / Cell), x1 = (int)Math.Floor((x + radius) / Cell), z0 = (int)Math.Floor((z - radius) / Cell), z1 = (int)Math.Floor((z + radius) / Cell); var r2 = 1 / (radius * radius);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)
         {
-            if (PageAt(0, px, pz) is null && PageCount >= MostTrodden) continue; var page = Make(0, px, pz); int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
+            var page = PageAt(0, px, pz); if (page is null) { if (PageCount >= MostTrodden && !Overgrow()) continue; page = Make(0, px, pz); page.Feet = true; _feet.Enqueue(page); } page.Fresh = true; int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
             for (var iz = az; iz <= bz; iz++)
             {
                 var dz = (float)(((pz << 6) + iz + 0.5) * Cell - z);
@@ -229,7 +238,7 @@ public sealed class Earth
             }
             if (page.X1 < 0) { _trodden.Add(page); (page.X0, page.Z0, page.X1, page.Z1) = (ax, az, bx, bz); } else (page.X0, page.Z0, page.X1, page.Z1) = (Math.Min(page.X0, ax), Math.Min(page.Z0, az), Math.Max(page.X1, bx), Math.Max(page.Z1, bz));
         }
-        Coarser(x0, z0, x1, z1, false);
+        Coarser(x0, z0, x1, z1, false, FeetLevels);
     }
 
     // ------------------------------------------------------------------------------------------------ the pages
@@ -320,7 +329,7 @@ public sealed class Earth
         int x0 = (int)Math.Floor((x - reachX) / Cell), x1 = (int)Math.Floor((x + reachX) / Cell), z0 = (int)Math.Floor((z - reachZ) / Cell), z1 = (int)Math.Floor((z + reachZ) / Cell);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)
         {
-            var page = Make(0, px, pz); page.Trench |= trench; int ax = Math.Max(x0, px << 6), bx = Math.Min(x1, (px << 6) + 63), az = Math.Max(z0, pz << 6), bz = Math.Min(z1, (pz << 6) + 63);
+            var page = Make(0, px, pz); page.Trench |= trench; page.Feet = false; int ax = Math.Max(x0, px << 6), bx = Math.Min(x1, (px << 6) + 63), az = Math.Max(z0, pz << 6), bz = Math.Min(z1, (pz << 6) + 63);
             for (var iz = az; iz <= bz; iz++)
             {
                 var row = (iz & 63) << 6; var dz = (float)((iz + 0.5) * Cell - z);
@@ -330,11 +339,11 @@ public sealed class Earth
         Coarser(x0, z0, x1, z1, trench); _changes.Add(new EarthChange(x0 * Cell, z0 * Cell, (x1 + 1) * Cell, (z1 + 1) * Cell, height, trench));
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void Coarser(int x0, int z0, int x1, int z1, bool trench)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void Coarser(int x0, int z0, int x1, int z1, bool trench, int levels = Levels)
     {
         // Coarser copies: each cell is the mean of the four below it. One page below at a time, so it is looked up once.
         int cx0 = x0, cx1 = x1, cz0 = z0, cz1 = z1;
-        for (var level = 1; level < Levels; level++)
+        for (var level = 1; level < levels; level++)
         {
             cx0 >>= 1; cx1 >>= 1; cz0 >>= 1; cz1 >>= 1;
             for (var qz = cz0 >> 5; qz <= cz1 >> 5; qz++) for (var qx = cx0 >> 5; qx <= cx1 >> 5; qx++)
@@ -358,7 +367,39 @@ public sealed class Earth
         return page;
     }
 
-    /// <summary>Feet make no new pages once there are this many (32 KB each): thousands walking all over a large map would fill the memory. Shells and spades always may.</summary>
+    /// <summary>How many of the coarser copies feet are worth: a path is nothing in a picture of a whole country.</summary>
+    private const int FeetLevels = 6;
+
+    /// <summary>The page that feet, and only feet, left longest ago is grass again. False: there is none.</summary>
+    private bool Overgrow()
+    {
+        for (var n = _feet.Count; n > 0; n--) { var p = _feet.Dequeue(); if (!p.Feet) continue; if (p.Fresh && n > 1) { p.Fresh = false; _feet.Enqueue(p); continue; } Forget(p); return true; }
+        while (_feet.Count > 0) { var p = _feet.Dequeue(); if (!p.Feet) continue; Forget(p); return true; } return false;
+    }
+
+    private void Forget(Page gone)
+    {
+        int x = gone.X, z = gone.Z; _changes.Add(new EarthChange(x * PageMetres, z * PageMetres, (x + 1) * PageMetres, (z + 1) * PageMetres, false, false)); _pages[0].Remove(Key(x, z)); gone.Clear(); _spare.Push(gone); var missing = true;
+        for (var level = 1; level < FeetLevels; level++, x >>= 1, z >>= 1)
+        {
+            if (PageAt(level, x >> 1, z >> 1) is not { } up) return; if (!missing) { Coarser(level, x, z); continue; } var row = ((z & 1) * 32) * 64 + (x & 1) * 32; for (var i = 0; i < 32; i++) { Array.Fill(up.Shape, Untouched, row + i * 64, 32); Array.Clear(up.Soil, row + i * 64, 32); }
+            int bx = x & ~1, bz = z & ~1; missing = PageAt(level - 1, bx, bz) is null && PageAt(level - 1, bx + 1, bz) is null && PageAt(level - 1, bx, bz + 1) is null && PageAt(level - 1, bx + 1, bz + 1) is null; if (!missing) continue; _pages[level].Remove(Key(x >> 1, z >> 1)); up.Clear(); _spare.Push(up);
+        }
+    }
+
+    /// <summary>A quarter of a coarser page taken again from the whole page below it.</summary>
+    private void Coarser(int level, int x, int z)
+    {
+        if (PageAt(level - 1, x, z) is not { } from || PageAt(level, x >> 1, z >> 1) is not { } to) return; for (var iz = 0; iz < 32; iz++) for (var ix = 0; ix < 32; ix++) { var i = iz * 128 + ix * 2; to.Soil[((z & 1) * 32 + iz) * 64 + (x & 1) * 32 + ix] = Mean(from.Soil[i], from.Soil[i + 1], from.Soil[i + 64], from.Soil[i + 65]); }
+    }
+
+    /// <summary>Now and then, while nobody else asks for heights: kept heights of land nobody has asked about for long are let go. They come again from the land.</summary>
+    public void Tidy(int most = 60000)
+    {
+        _baseClock++; for (var n = 0; n < 64 && _baseN > most; n++) { var old = -1; for (var i = 0; i < _base.Length; i++) if (_base[i] is not null && (old < 0 || _baseUsed[i] < _baseUsed[old])) old = i; if (old < 0 || _baseUsed[old] >= _baseClock - 1) return; foreach (var p in _base[old]!) if (p is not null) _baseN--; _base[old] = null; }
+    }
+
+    /// <summary>The most pages while feet make new ones (32 KB each): then what feet left longest ago is overgrown again. What shells and spades did stays for ever.</summary>
     public int MostTrodden { get; set; } = int.MaxValue;
 
     /// <summary>Makes this many pages ready for wherever they will be needed, on a map too large for <see cref="Reserve"/>.</summary>

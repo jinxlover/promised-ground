@@ -1,0 +1,96 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+/// <summary>Squares of 256 m over the whole planet that know whether the enemy is near. Looked at anew twice a second, and at once where something bursts.</summary>
+internal sealed class Squares
+{
+    public const int Size = 256; public readonly int Side; private readonly float _half; private readonly byte[] _who, _near; private readonly int[] _hot; private readonly List<int> _used = new(1024);
+    public Squares(float half) { _half = half; Side = (int)MathF.Ceiling(2 * half / Size); _who = new byte[Side * Side]; _near = new byte[Side * Side]; _hot = new int[Side * Side]; }
+    /// <summary>1 ours, 2 bugs, 4 bugs that are awake and not on their way home.</summary>
+    public const byte Ours = 1, Bugs = 2, Awake = 4;
+    public int At(float x, float z) => Math.Clamp((int)((z + _half) / Size), 0, Side - 1) * Side + Math.Clamp((int)((x + _half) / Size), 0, Side - 1);
+    public void Begin() { foreach (var s in _used) { _who[s] = 0; for (var n = 0; n < 9; n++) if (Beside(s, n) is >= 0 and var o) _near[o] = 0; } _used.Clear(); }
+    public void Add(float x, float z, byte who) { var s = At(x, z); if (_who[s] == 0) _used.Add(s); _who[s] |= who; }
+    public void End(out bool clash) { clash = false; foreach (var s in _used) for (var n = 0; n < 9; n++) if (Beside(s, n) is >= 0 and var o) _near[o] |= _who[s]; foreach (var s in _used) clash |= (_who[s] & Ours) != 0 && (_near[s] & Awake) != 0; }
+    private int Beside(int s, int n) { int x = s % Side + n % 3 - 1, z = s / Side + n / 3 - 1; return (uint)x < Side && (uint)z < Side ? z * Side + x : -1; }
+    /// <summary>Something burst or was hit there: nobody round it is calm for a while.</summary>
+    public void Heat(float x, float z, int until) { var s = At(x, z); if (_hot[s] >= until - 20) return; for (var n = 0; n < 9; n++) if (Beside(s, n) is >= 0 and var o) _hot[o] = Math.Max(_hot[o], until); }
+    /// <summary>No enemy within 256 m, and nothing has burst there lately.</summary>
+    public bool Calm(float x, float z, byte enemy, int tick) { var s = At(x, z); return (_near[s] & enemy) == 0 && _hot[s] <= tick; }
+
+    public void Write(BinaryWriter to) { to.Write(_who); to.Write(_near); foreach (var h in _hot) to.Write(h); }
+    public void Read(BinaryReader from) { from.BaseStream.ReadExactly(_who); from.BaseStream.ReadExactly(_near); for (var i = 0; i < _hot.Length; i++) _hot[i] = from.ReadInt32(); _used.Clear(); for (var i = 0; i < _who.Length; i++) if (_who[i] != 0) _used.Add(i); }
+}
+
+// Who is far from any enemy costs little. A walker with nobody to fear thinks and makes room every fourth tick and walks straight on between; one who stands looks up every eighth;
+// squads look about only when they have moved. They are the same bodies in the same places all the time, so waking them is nothing but doing the next tick in full.
+// And while nothing fights, time may run fast (Run), which stops by itself.
+public sealed partial class BattleSim
+{
+    private bool CalmAt(float x, float z, Side mine) => _w!.Squares.Calm(x, z, mine == Side.Humans ? Squares.Bugs : Squares.Ours, _tick);
+
+    /// <summary>Twice a second: where everybody is.</summary>
+    private void Survey()
+    {
+        if (_tick % 10 != 1) return; var w = _w!; var s = w.Squares; s.Begin(); for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, Squares.Ours); }
+        foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; var who = (byte)(Squares.Bugs | (h.Awake && h.Plan is not (Plan.Leave or Plan.Back) ? Squares.Awake : 0)); for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, who); } }
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out w.Clash);
+    }
+
+    /// <summary>One tick of a body far from any enemy, if it needs no more than that. Writes only itself.</summary>
+    private bool Coasts(int i, ref Body b)
+    {
+        if (b.Hurt > 0 || b.Down || b.Broken || b.Riding || b.InTrench || b.Climb > 0 || b.Stuck > 0 || b.Threat >= 0 || b.Bleed > 0 || !CalmAt(b.X, b.Z, b.Side)) return false;
+        if (b.Act is Act.Walk or Act.Run or Act.Carry)
+        {
+            if ((_tick + i & 3) == 0 || b.VX * b.VX + b.VZ * b.VZ < 0.5f) return false; float x = b.X + b.VX * Dt, z = b.Z + b.VZ * Dt, edge = _g.Half - 2; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Stuck(x, z)) return false; b.X = x; b.Z = z; b.SinceMoved += Dt; b.Held += Dt;
+        }
+        else if (b.Act != Act.Idle || (_tick + i & 7) == 0 || b.Role >= Role.Hand && b.Side == Side.Humans || b.Reload > 0 || b.VX != 0 || b.VZ != 0) return false;
+        b.Think -= Dt; b.Wait -= Dt; b.Cool -= Dt; if (b.Side == Side.Humans) { b.Grenade -= Dt; b.Press = MathF.Max(0, b.Press - _d.People.PressFade * Dt); } return true;
+    }
+
+    // ---- Who looks about next. Those in a fight every two seconds, those on the way when they have come some distance, the rest seldom.
+
+    private void ChooseEyes()
+    {
+        var w = _w!; w.Look0 = w.Look1 = w.Look2 = -1; float s0 = 1, s1 = 1, s2 = 0.6f; for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; var at = _g.Lookout[k]; float score; if (q.Able == 0) { if (at == Nowhere) continue; score = 5; }
+            else if (at == Nowhere) score = 1000; else { var moved = MathF.Sqrt((q.X - at.X) * (q.X - at.X) + (q.Z - at.Z) * (q.Z - at.Z)); float age = _tick - w.Looked[k]; score = CalmAt(q.X, q.Z, Side.Humans) ? moved / 40 + age / 1200 : moved / 6 + age / (q.Near + q.Crowd > 0 || q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? 40 : 100); }
+            if (score > s0) { w.Look2 = w.Look1; s2 = s1; w.Look1 = w.Look0; s1 = s0; w.Look0 = k; s0 = score; } else if (score > s1) { w.Look2 = w.Look1; s2 = s1; w.Look1 = k; s1 = score; } else if (score > s2) { w.Look2 = k; s2 = score; }
+        }
+        // Two look in the next tick; the ground round the third is made ready meanwhile.
+        for (var n = 0; n < 2; n++) { var k = n == 0 ? w.Look0 : w.Look1; if (k >= 0) w.Looked[k] = _tick; }
+    }
+
+    // ---- Time
+
+    /// <summary>A shot, a bite, a burst or a blow at a wall, now.</summary>
+    private void Fought(float x, float z) { if (_w is not { } w) return; w.FoughtAt = _tick; }
+    private void Lost(string words) { if (_w is not { } w) return; w.LostAt = _tick; w.LostWhat = words; }
+
+    public bool Quiet(out string why)
+    {
+        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = w.LostWhat; else if (w.Clash) why = "The enemy is near our people"; else if (_flyN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; return why == "";
+    }
+
+    public int Run(int ticks, out string why)
+    {
+        why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; } } finally { _hush = _keep = false; } Show(); return n;
+    }
+    /// <summary>Hush: the list for the picture isn't made. Keep: what happened in the ticks before stays in the list, so that the picture misses nothing.</summary>
+    private bool _hush, _keep;
+
+    // ---- For a save: all that this and the files Footing.Pages.cs, WayMaps.cs and BattleSim.War.Rides.cs keep besides the bodies (Body, Task), the groups, the buildings and the Earth.
+
+    /// <summary>Between steps. First what stands must be there (<see cref="Footing.Stand"/>) and the Earth, then this.</summary>
+    internal void WriteFar(BinaryWriter to)
+    {
+        var w = _w!; _g.Write(to); w.Ways.Write(to); w.Squares.Write(to); foreach (var r in w.Rides) { to.Write((byte)r.Lift); to.Write(r.Squad); to.Write(r.Since); } foreach (var t in w.Looked) to.Write(t); to.Write(w.Look0); to.Write(w.Look1); to.Write(w.Look2); to.Write(w.Clash); to.Write(w.FoughtAt); to.Write(w.LostAt); to.Write(w.LostWhat);
+    }
+    internal void ReadFar(BinaryReader from)
+    {
+        var w = _w!; _g.Read(from); w.Ways.Read(from); w.Squares.Read(from); for (var i = 0; i < w.Rides.Length; i++) w.Rides[i] = new Ride { Lift = (Lift)from.ReadByte(), Squad = from.ReadInt32(), Since = from.ReadInt32() }; for (var i = 0; i < w.Looked.Length; i++) w.Looked[i] = from.ReadInt32(); w.Look0 = from.ReadInt32(); w.Look1 = from.ReadInt32(); w.Look2 = from.ReadInt32(); w.Clash = from.ReadBoolean(); w.FoughtAt = from.ReadInt32(); w.LostAt = from.ReadInt32(); w.LostWhat = from.ReadString();
+    }
+}

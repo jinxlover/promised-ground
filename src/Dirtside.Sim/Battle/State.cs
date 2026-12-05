@@ -37,7 +37,7 @@ internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
-    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside; public byte Load, State; public int Threat;
+    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
     /// <summary>How much of the load (Load is what). 0 counts as one.</summary>
@@ -81,7 +81,7 @@ internal sealed class Squad
     public bool Spare; public int Used;
     public bool[]? Own; public int OwnAt = -1;
     // ---- In a war. Trade: what they are. Way: 1 + the map to where they go. Site: the building they work at, or -1. HoldFire, Shape: as told. Kills: what they have lived through together.
-    public Trade Trade; public int Way, Site = -1, Kills; public bool HoldFire; public Formation Shape;
+    public Trade Trade; public int Way, Site = -1, Kills, Truck = -1; /* Truck: the one that fetches or carries them, or -1 */ public bool HoldFire; public Formation Shape;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
@@ -109,7 +109,7 @@ internal sealed class Household
     /// <summary>When a squad that came to them last hit one of them.</summary>
     public int StungAt = -100000;
     /// <summary>In a war: it fights. Until then it rests, guards nobody and walks past people. Way: 1 + the map to where it goes.</summary>
-    public bool Awake; public int Way;
+    public bool Awake; public int Way; /* March: far from where they go, all walk as fast as the slowest sound one, or a nest would lie strung out over miles. */ public float March = 9;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];
 }

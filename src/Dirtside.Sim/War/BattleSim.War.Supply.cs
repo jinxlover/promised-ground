@@ -114,10 +114,10 @@ public sealed partial class BattleSim
     /// <summary>One worker or truck for one tick (many threads: writes only itself and its deeds).</summary>
     private void Hand(int i, ref Body b, Squad q, FxList fx)
     {
-        if (b.Role == Role.Driver) // stand-in: to and fro between the ship and the last depot
+        if (b.Role == Role.Driver && Drives(i, ref b)) return; if (b.Role == Role.Driver) // stand-in: to and fro between the ship and the last depot
         {
             Structure? to = null; foreach (var s in _w!.Buildings) if (s.Stands && KindOf(s).Does == Purpose.Depot) to = s; if (b.State == 0 || to is null) to = _w.Ship;
-            if (GoTo(i, ref b, to.X, to.Z, -1, _d.Kinds[b.Kind].Run, MathF.Max(KindOf(to).HalfWide, KindOf(to).HalfDeep) + 4)) { b.State ^= 1; Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return;
+            if (GoTo(i, ref b, to.X, to.Z, -1, Wheels(b), MathF.Max(KindOf(to).HalfWide, KindOf(to).HalfDeep) + 4)) { b.State ^= 1; Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return;
         }
         Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle);
     }

@@ -110,6 +110,12 @@ public interface IWar : ICommanded
     string WhyShort(int group, out bool cut);
     /// <summary>The building whose store serves this place, or -1.</summary>
     int DepotFor(float x, float z);
+
+    /// <summary>Whether time may run fast now: nothing fights, no awake bugs near our people or buildings, nothing was lost in the last tick. Why: what forbids it, in plain words.</summary>
+    bool Quiet(out string why);
+    /// <summary>Steps up to this many ticks at once, as long as it is <see cref="Quiet"/>; at least one, and always one when it isn't. Returns how many. Stops by itself in the very tick in which a fight
+    /// begins or something of ours is lost or attacked, and says why. The same war as with as many single steps. <see cref="ISimView.Happenings"/> then holds those of all these ticks.</summary>
+    int Run(int ticks, out string why);
 }
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json and hive.json and on the F1 panel.</summary>

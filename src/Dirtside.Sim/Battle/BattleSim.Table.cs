@@ -5,27 +5,48 @@ namespace Dirtside.Sim.Battle;
 // Who is near whom, and what a round meets.
 public sealed partial class BattleSim
 {
-    /// <summary>Squares along one side of the table: 256 were enough for 768 m, a larger field has more.</summary>
-    private readonly int HashSide; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private int _bigN;
+    /// <summary>
+    /// Squares along one side of the table, a power of two. The table wraps round: squares this many apart share a place in it, and everybody who asks looks at distances anyway.
+    /// So it is as large as a battle needs, however large the planet.
+    /// </summary>
+    private readonly int HashSide; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private readonly bool[] _rowUsed; private int HashRow => HashSide + 2; private int _bigN; private readonly Rect[] _box;
+    /// <summary>The smallest rectangle round everybody of a household who lives.</summary>
+    private struct Rect { public float X0, X1, Z0, Z1; public readonly bool Far(float x, float z, float r) => x < X0 - r || x > X1 + r || z < Z0 - r || z > Z1 + r; }
 
-    private int HashAxis(float v, float half) => Math.Clamp((int)((v + half) / HashCell), 0, HashSide - 1);
+    private static int HashAxis(float v, float half) => (int)MathF.Floor((v + half) / HashCell);
+    /// <summary>Squares cx to at most x1 of a row that lie one after another in the table: from where to where. Moves cx on; go on until it is past x1.</summary>
+    private int Along(int cz, ref int cx, int x1, out int to) { var m = HashSide - 1; var a = cx & m; var n = Math.Min(x1 - cx, m - a); var at = (cz & m) * HashRow + a; cx += n + 1; to = _hashStart[at + n + 1]; return _hashStart[at]; }
 
-    /// <summary>Copies everybody for the others to read, and sorts the living by 3 m square.</summary>
-    private void BuildTable()
+    private const int SnapPiece = 1024;
+    /// <summary>Copies a thousand for the others to read, and finds each one's 3 m square.</summary>
+    private void SnapBodies(int piece, int worker)
     {
-        var half = _g.Half; Array.Clear(_hashStart); _bigN = 0;
-        for (var i = 0; i < _b.Length; i++)
+        var half = _g.Half; var m = HashSide - 1; var end = Math.Min(_b.Length, (piece + 1) * SnapPiece); for (var i = piece * SnapPiece; i < end; i++)
         {
-            ref var b = ref _b[i]; ref var s = ref _s[i]; s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
+            if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
             s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; _hashCell[i] = -1; if (!s.Alive) continue;
             s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? b.Up ? 1.35f : _field.TrenchDepth : 0); s.Head = s.Foot + Tall(b); if (b.Riding) continue;
-            var c = HashAxis(b.Z, half) * HashSide + HashAxis(b.X, half); _hashCell[i] = c; _hashStart[c + 2]++; if (_d.Kinds[b.Kind].Radius > 2) _big[_bigN++] = i;
+            _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
         }
-        for (var c = 2; c < _hashStart.Length; c++) _hashStart[c] += _hashStart[c - 1];
+    }
+
+    /// <summary>In a war: a place in a nest where nobody has ever been. Goes on to the nest's last one.</summary>
+    private bool NobodyYet(ref int i, int end) { var n = i - FirstBug; if (n < 0) return false; var h = _houses[n / _houses[0].Count]; if (h.Used > 0) return false; i = Math.Min(end, h.First + h.Count) - 1; return true; }
+
+    /// <summary>Sorts the living by 3 m square.</summary>
+    private void BuildTable()
+    {
+        // Only the rows with somebody in them are touched; in the others every square begins and ends at 0.
+        for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { _rowUsed[r] = false; Array.Clear(_hashStart, r * HashRow, HashRow); } _bigN = 0; for (var i = 0; i < _b.Length; i++) { var c = _hashCell[i]; if (c < 0) continue; _hashStart[c + 2]++; _rowUsed[c / HashRow] = true; if (_d.Kinds[_s[i].Kind].Radius > 2) _big[_bigN++] = i; }
+        var sum = 0; for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { var row = _hashStart.AsSpan(r * HashRow, HashRow); row[0] = row[1] = sum; for (var c = 2; c < row.Length; c++) row[c] = sum += row[c]; }
         for (var i = 0; i < _b.Length; i++)
         {
             var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
             e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down;
+        }
+        for (var h = 0; h < _houses.Length; h++)
+        {
+            var o = _houses[h]; ref var x = ref _box[h]; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
         }
     }
 
@@ -42,11 +63,11 @@ public sealed partial class BattleSim
         var half = _g.Half; var best = -1; var bd = reach; int x0 = HashAxis(x - reach - 4, half), x1 = HashAxis(x + reach + 4, half), z0 = HashAxis(z - reach - 4, half), z1 = HashAxis(z + reach + 4, half);
         for (var cz = z0; cz <= z1; cz++)
         {
-            int from = _hashStart[cz * HashSide + x0], to = _hashStart[cz * HashSide + x1 + 1];
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
                 ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down) continue; float dx = n.X - x, dz = n.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d < bd) { bd = d; best = n.I; }
-            }
+            } }
         }
         return best;
     }
@@ -56,8 +77,8 @@ public sealed partial class BattleSim
         var half = _g.Half; var count = 0; int x0 = HashAxis(x - reach, half), x1 = HashAxis(x + reach, half), z0 = HashAxis(z - reach, half), z1 = HashAxis(z + reach, half);
         for (var cz = z0; cz <= z1; cz++)
         {
-            int from = _hashStart[cz * HashSide + x0], to = _hashStart[cz * HashSide + x1 + 1];
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.Side != side || n.Down) continue; float dx = n.X - x, dz = n.Z - z; if (dx * dx + dz * dz < reach * reach) count++; }
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.Side != side || n.Down) continue; float dx = n.X - x, dz = n.Z - z; if (dx * dx + dz * dz < reach * reach) count++; } }
         }
         return count;
     }
@@ -69,10 +90,10 @@ public sealed partial class BattleSim
         for (var t = 0f; t < bt + HashCell; t += HashCell)
         {
             int cx = HashAxis(x + dir.X * t, half), cz = HashAxis(z + dir.Z * t, half); if (cx == lastX && cz == lastZ) continue; lastX = cx; lastZ = cz;
-            int x0 = Math.Max(0, cx - 1), x1 = Math.Min(HashSide - 1, cx + 1);
-            for (var gz = Math.Max(0, cz - 1); gz <= Math.Min(HashSide - 1, cz + 1); gz++)
+            int x0 = cx - 1, x1 = cx + 1;
+            for (var gz = cz - 1; gz <= cz + 1; gz++)
             {
-                int from = _hashStart[gz * HashSide + x0], to = _hashStart[gz * HashSide + x1 + 1]; for (var e = from; e < to; e++) if (_hashAt[e].R <= 2) Test(_hashAt[e].I);
+                for (var at0 = x0; at0 <= x1;) { var from = Along(gz, ref at0, x1, out var to); for (var e = from; e < to; e++) if (_hashAt[e].R <= 2) Test(_hashAt[e].I); }
             }
         }
         for (var k = 0; k < _bigN; k++) Test(_big[k]);

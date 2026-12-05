@@ -147,6 +147,14 @@
       "officerReach": {"name": "How far an officer counts (m)", "means": "", "range": [0, 300]},
       "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]}
     } },
+    { "tab": "War", "group": "Long ways", "at": "war.march", "numbers": {
+      "rideFrom": {"name": "Squads ride when it is further than (m)", "means": "Told to move, not to attack, and with no bugs near.", "range": [50, 5000]},
+      "rideReach": {"name": "An empty truck comes from up to (m)", "means": "One for each squad. Without one they walk.", "range": [0, 5000]},
+      "boarding": {"name": "Seconds a truck waits for them", "means": "Who isn't in by then walks.", "range": [5, 120]},
+      "getOut": {"name": "They get out before the place (m)", "means": "At once when bugs are near.", "range": [10, 300]},
+      "roadFaster": {"name": "Trucks are faster on a road by", "means": "Roads come from trucks driving the same way often.", "range": [0, 3], "unit": "%"},
+      "wading": {"name": "Deep water slows everybody by", "means": "Nobody gets through a lake.", "range": [0, 0.95], "unit": "%"}
+    } },
     { "tab": "The Hive", "group": "How it makes war", "at": "hive.hive", "numbers": {
       "wake": {"name": "Seconds until all of it is awake", "means": "From the first wound. The nest that was hit answers at once.", "range": [0, 900]},
       "boldness": {"name": "How bold it is", "means": "More: it attacks oftener, with more, and gives up later.", "range": [0, 1], "unit": "%"},
@@ -162,7 +170,7 @@
       "unknown": {"name": "Caution about places it doesn't know", "means": "", "range": [0, 3], "more": true}
     } },
     { "tab": "The Hive", "group": "How it grows", "at": "hive.hive", "numbers": {
-      "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 10000], "acts": "new"},
+      "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 40000], "acts": "new"},
       "iron": {"name": "Iron it begins with", "means": "", "range": [0, 10000], "acts": "new"},
       "copper": {"name": "Copper it begins with", "means": "", "range": [0, 10000], "acts": "new"},
       "nitre": {"name": "Nitre it begins with", "means": "", "range": [0, 10000], "acts": "new"},

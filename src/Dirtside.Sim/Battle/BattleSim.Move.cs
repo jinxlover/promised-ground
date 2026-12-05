@@ -12,22 +12,22 @@ public sealed partial class BattleSim
     private void Move(int i, ref Body b, float wx, float wz, bool face)
     {
         var k = _d.Kinds[b.Kind]; float want = MathF.Sqrt(wx * wx + wz * wz), px = 0, pz = 0, side = 0, slow = 1; var half = _g.Half; var reach = k.Radius + 1.7f;
-        float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half);
-        for (var cz = z0; cz <= z1; cz++)
+        float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half); var over = b.Over > 0; if (over) b.Over -= Dt;
+        if (!over) for (var cz = z0; cz <= z1; cz++)
         {
-            int from = _hashStart[cz * HashSide + x0], to = _hashStart[cz * HashSide + x1 + 1];
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); }
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
         }
-        for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
+        if (!over) for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
         if (want > 0.01f)
         {
             // Uphill is slow; a bank or a hole's rim is climbed, not flown over.
-            var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
+            var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; if (_w is not null && _g.Water(b.X, b.Z) is > 0 and var deep) go *= 1 - _d.March.Wading * deep; side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
         }
         var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
-        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Solid[_g.At(nx, nz)] && !_g.Solid[_g.At(b.X, b.Z)]) { if (!_g.Solid[_g.At(nx, b.Z)]) nz = b.Z; else if (!_g.Solid[_g.At(b.X, nz)]) nx = b.X; else { nx = b.X; nz = b.Z; } }
+        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for two seconds, and he tries another way round for a moment.
         if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
@@ -59,7 +59,7 @@ public sealed partial class BattleSim
         if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return false; }
         if (b.InTrench)
         {
-            var goal = node >= 0 ? node : _g.NodeAt[_g.At(x, z)] is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
+            var goal = node >= 0 ? node : _g.NodeOn(x, z) is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
             else if (goal >= 0)
             {
                 // Over the top only when that is much shorter, counting the way round whatever stands between.
@@ -67,7 +67,7 @@ public sealed partial class BattleSim
                 else if (way > 2) (tx, tz) = AlongTrench(ref b, goal);
             }
         }
-        else if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
+        else if (node >= 0) { var here = _g.NodeOn(b.X, b.Z); if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
         if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; }
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
     }
@@ -93,7 +93,7 @@ public sealed partial class BattleSim
     private void Round2(ref Body b, ref float ux, ref float uz)
     {
         if (b.Stuck > 0) { b.Stuck -= Dt; float c = MathF.Cos(b.Side2), s = MathF.Sin(b.Side2), x = ux * c - uz * s; uz = ux * s + uz * c; ux = x; return; }
-        if (!_g.Solid[_g.At(b.X + ux * 1.6f, b.Z + uz * 1.6f)]) return;
-        for (var a = 0.5f; a < 2.2f; a += 0.45f) for (var k = -1; k <= 1; k += 2) { float c = MathF.Cos(a * k), s = MathF.Sin(a * k), x = ux * c - uz * s, z = ux * s + uz * c; if (_g.Solid[_g.At(b.X + x * 1.6f, b.Z + z * 1.6f)]) continue; ux = x; uz = z; return; }
+        if (!_g.Stuck(b.X + ux * 1.6f, b.Z + uz * 1.6f)) return;
+        for (var a = 0.5f; a < 2.2f; a += 0.45f) for (var k = -1; k <= 1; k += 2) { float c = MathF.Cos(a * k), s = MathF.Sin(a * k), x = ux * c - uz * s, z = ux * s + uz * c; if (_g.Stuck(b.X + x * 1.6f, b.Z + z * 1.6f)) continue; ux = x; uz = z; return; }
     }
 }
