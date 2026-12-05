@@ -15,8 +15,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
 {
     public string Name => "gore";
     public int Order => 120;
-    /// <summary>0 none, 1 less (no pieces but lost limbs, a third of the fluid), 2 all of it. Starts from the DIRTSIDE_GORE variable.</summary>
-    public static int Level { get; set; } = int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_GORE"), out var l) ? Math.Clamp(l, 0, 2) : 2;
+    /// <summary>0 none, 1 less (no pieces but lost limbs, a third of the fluid), 2 all of it. The player's gore level in the game menu (play.json "Gore"; Full at first).</summary>
+    public static int Level { get; set; } = 2;
 
     private const int Laters = 49152, Buckets = 256, MaxRuns = 1024, MaxBleeders = 512, Ids = 65536;
     private const float Tick = 1f / ISimView.TicksPerSecond;

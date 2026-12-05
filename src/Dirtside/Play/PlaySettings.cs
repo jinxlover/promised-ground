@@ -13,6 +13,11 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
     /// <summary>The tutorial has been offered once (on the first start).</summary>
     public bool TutorialAsked { get; init; }
 
+    /// <summary>The gore level in the game menu: 0 Off, 1 Less, 2 Full (the default). <see cref="Dirtside.Gore.GorePart.Level"/> reads it.</summary>
+    public int Gore { get; init; } = 2;
+    /// <summary>The music's volume, 0..1, beside <see cref="Volume"/> (the effects). The audio-engine track draws its slider.</summary>
+    public float MusicVolume { get; init; } = 0.6f;
+
     /// <summary>Minutes between automatic saves; 0: only when the player leaves.</summary>
     public float Autosave { get; init; } = 5;
 
@@ -26,7 +31,7 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         try
         {
             var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path)) ?? new();
-            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Planet = s.Planet ?? "1" };
+            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f };
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
     }

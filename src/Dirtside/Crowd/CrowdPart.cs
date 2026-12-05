@@ -375,7 +375,7 @@ public sealed unsafe class CrowdPart : ILivePart
 
     private void PlaceOne(int i, bool riders)
     {
-        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Torn && _gore && s.Act == Act.Dead) { _pass.Skip(i); return; }
+        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Torn && _gore && Gore.GorePart.Level > 0 && s.Act == Act.Dead) { _pass.Skip(i); return; }
         if (s.Carrier >= 0 && !riders) return; // after those they ride
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
