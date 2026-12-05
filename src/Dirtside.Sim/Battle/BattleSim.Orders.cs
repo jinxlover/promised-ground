@@ -125,8 +125,9 @@ public sealed partial class BattleSim
     {
         for (var i = q.First; i < q.First + q.Count; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; kits |= b.Kit; /* a bit for each kit kind (BattleSim.War.Kit.cs) */ if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
+            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
         }
+        kits |= KitsOf(q); // a bit for each kit kind, the dead men's places too: the same kits the fitting hall counts (BattleSim.War.Kit.cs)
     }
 
     private (int Level, float ToNext, uint Kits, int Asleep) MenOf(float xp, float level, int able, uint kits, int asleep)

@@ -46,3 +46,10 @@ Plan: `build3-prep/K-upgrades.md`, EXEC 7.1. Status: **done, ready to join**. So
 1. A kit ordered for a joined band goes to the first squad in the band with room. Ordering again fits the next. Should one order fit every squad in the band?
 2. Armour (plate, veteran) divides a hit from the front or side by 1 + armour. Hits from behind get nothing. Is that the feel you want?
 3. Gun crews, truck crews and Engineers earn experience by the same rules, but take no kit. OK?
+
+## Review (wave 3 reviewer)
+Read the whole diff against build3. The owner's decisions hold: kit and XP on the man, XP only from battle (contact, kills, mates' kills, wounds), two slots, field_kit gates the hall, "Squad N must come to the fitting hall", no gas mask, Burner shipped, steady.kills retired, Sure = mean level / 3, no per-tick allocation.
+Fixed:
+- **Refill could hand a new man an old squad's kit.** Fill a squad copied the kit of whatever dead body lay in the place, even past `Filled` (places this squad never used, where an older squad's dead lie). Now a place past `Filled` gives only the squad-wide kits (plate, baskets, smoke tins) and a rifleman, so he also gets the squad's plate.
+- **The card and the hall panel disagreed with the hall.** `GroupInfo.Kits` counted only living men, while the hall counts dead men's places too (they keep the kit for the refill). A squad whose Flamer had died showed Burner as free; pressing it was refused. `AddMen` (Orders.cs, a joint file) now reads `KitsOf`, the same count.
+Left as is (noted, not defects): gun crews under Order.Guns skip squad thinking, so they earn XP from kills only, not contact. Build: 0 errors. B3KitTests: 4 pass (run once after the fix).

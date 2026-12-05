@@ -174,7 +174,9 @@ public sealed partial class BattleSim
     private int Refill(int squad, int many, float x, float z)
     {
         if ((uint)squad >= (uint)Infantry) return 0; var q = _squads[squad]; Span<int> at = stackalloc int[16]; Span<ushort> kit = stackalloc ushort[16]; Span<Role> was = stackalloc Role[16]; var n = 0;
-        for (var i = q.First; i < q.First + q.Count && n < Math.Min(many, 16); i++) if (_b[i].Act == Act.Dead) { at[n] = i; kit[n] = _b[i].Kit; was[n] = _b[i].Role; n++; }
+        // A place this squad never filled (past Filled: an older squad's dead, or never used) gives no kit of its own: the new man takes only the squad-wide kits (plate, baskets, smoke tins).
+        var filled = q.First + Filled(q); ushort wide = 0; for (int m = KitsOf(q); m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k < _d.Kits.Length && _d.Kits[k].Swap is null && _d.Kits[k].Charges <= 0) wide |= (ushort)(1 << k); }
+        for (var i = q.First; i < q.First + q.Count && n < Math.Min(many, 16); i++) if (_b[i].Act == Act.Dead) { at[n] = i; kit[n] = i < filled ? _b[i].Kit : wide; was[n] = i < filled ? _b[i].Role : Role.Rifleman; n++; }
         var came = RaiseInto(squad, many, x, z);
         for (var j = 0; j < n; j++)
         {
