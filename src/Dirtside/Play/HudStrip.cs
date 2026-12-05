@@ -9,7 +9,7 @@ namespace Dirtside.Play;
 /// The slim top bar (plan H, items 19 and 20): full width, see-through. At the left the resource strip, one cell per good: a colour square, the name, what can be spent now
 /// (<see cref="StockNow.Ready"/>), "/room", the rate, and a fill line that turns orange when the stores are nearly full; the mouse resting on a cell explains it, a click opens Supply.
 /// At the right the clock and the people, then Pause, the speeds and Menu. Words are made again every 10 ticks or when a number changes, not every frame.
-/// When the window is narrow the rates go first, then the names, then the counts' words.
+/// When the window is narrow the rates go first, then the counts' words get shorter, then the goods' names go; the squares and numbers stay.
 /// </summary>
 public sealed class HudStrip
 {
@@ -21,14 +21,14 @@ public sealed class HudStrip
     private sealed class Cell { public Good Good; public string Name = "", Amount = "", Room = "", Rate = "", Tip = "", Call = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
     private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1);
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
-    private readonly Cell[] _cells = new Cell[8]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = long.MinValue;
+    private readonly Cell[] _cells = new Cell[8]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
     private readonly string[] _numbers = new string[10000]; private string _clock = ""; private int _clockAt = -1; private string _fps = ""; private int _fpsAt = -1;
     private readonly Func<string, float, float>? _measure;
 
     /// <summary>Where everything stood in the last frame, for the tests: the bar's two parts, left, top, right, bottom.</summary>
     public Vector4 Left { get; private set; }
     public Vector4 Right { get; private set; }
-    /// <summary>How much was left out to fit the window: 0 everything, 1 no rates, 2 no names, 3 short counts, 4 some cells or counts left out.</summary>
+    /// <summary>How much was left out to fit the window: 0 everything, 1 no rates, 2 short counts too, 3 no names too, 4 some cells or counts left out.</summary>
     public int Narrow { get; private set; }
 
     /// <param name="measure">The width of words in points at a size (the real letters); null: a guess from the number of letters.</param>
@@ -49,11 +49,11 @@ public sealed class HudStrip
         // How much fits: try each way of leaving things out, the fullest first.
         var sec = (int)Math.Max(0, time); if (sec != _clockAt) { _clockAt = sec; _clock = string.Create(CultureInfo.InvariantCulture, $"{sec / 60:00}:{sec % 60:00}"); }
         var showFps = fps >= 0; if (showFps && (int)fps != _fpsAt) { _fpsAt = (int)fps; _fps = Num(Math.Max(0, _fpsAt)) + " fps"; }
-        float nameSlot = 0; for (var i = 0; i < _cellsN; i++) nameSlot = MathF.Max(nameSlot, M(_cells[i].Name, small)); var roomSlot = M("/20.0k", small); var rateSlot = M("+99.9", small); var numberSlot = M("9999", strip);
+        float nameSlot = 0; for (var i = 0; i < _cellsN; i++) nameSlot = MathF.Max(nameSlot, M(_cells[i].Name, small)); var roomSlot = M("/9.9k", small); var rateSlot = M("+99.9", small); var numberSlot = M("9999", strip);
         var clockW = M("00:00", strip) + CountGap; var fpsW = showFps ? M("999 fps", small) + CountGap : 0; var level = 0; float cellW = 0, countsW = 0; var cellsShown = _cellsN; var countsShown = counts.Length;
         for (; level <= 3; level++)
         {
-            cellW = CellWide(level, nameSlot, roomSlot, rateSlot); countsW = CountsWide(counts, counts.Length, level >= 3, numberSlot);
+            cellW = CellWide(level, nameSlot, roomSlot, rateSlot); countsW = CountsWide(counts, counts.Length, level >= 2, numberSlot);
             if (pad + _cellsN * (cellW + Gap) + countsW + clockW + fpsW + pad <= left) break;
         }
         if (level > 3)
@@ -73,7 +73,7 @@ public sealed class HudStrip
             {
                 var c = _cells[i]; var at = new Vector2(pad + i * (cellW + Gap), 0); if (i > 0) ui.SameLine(); ui.Call(c.Call); if (ui.Button("", cellW)) ask = Ask.Supply; ui.Hint(at, new Vector2(cellW, bar), c.Tip);
                 var x = at.X + 3; ui.Box(new Vector2(x, (bar - UiStyle.Square) / 2), new Vector2(UiStyle.Square), c.Square, 1); x += UiStyle.Square + 4;
-                if (level < 2) { ui.TextAt(new Vector2(x, inkSmall), c.Name, Ui.Dim, small); x += nameSlot + 4; }
+                if (level < 3) { ui.TextAt(new Vector2(x, inkSmall), c.Name, Ui.Dim, small); x += nameSlot + 4; }
                 ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
                 ui.TextAt(new Vector2(x, inkSmall), c.Room, Ui.Dim, small); x += roomSlot + 4;
                 if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
@@ -83,7 +83,7 @@ public sealed class HudStrip
             var cx = left - pad - clockW - countsW - fpsW + CountGap; ui.TextAt(new Vector2(cx, ink), _clock, Ui.Bone, strip); cx += clockW;
             for (var i = 0; i < countsShown; i++)
             {
-                var n = counts[i]; var word = level >= 3 ? n.Short : n.Label; ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; ui.TextAt(new Vector2(cx, ink), Num(n.Number), n.Glow ? Ui.Glow : Ui.Bone, strip); cx += numberSlot + CountGap;
+                var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; ui.TextAt(new Vector2(cx, ink), Num(n.Number), n.Glow ? Ui.Glow : Ui.Bone, strip); cx += numberSlot + CountGap;
             }
             if (showFps) ui.TextAt(new Vector2(cx, inkSmall), _fps, Ui.Dim, small);
         }
@@ -102,7 +102,7 @@ public sealed class HudStrip
     /// <summary>The name of a speed's button, as the tutorial and the smoke script know it: "1/4", "1/2", "1x", "16x".</summary>
     public string SpeedName(ReadOnlySpan<float> speeds, int i) { if (i < 2) return Speed4[i]; var s = speeds[i]; if (!_speedNames.TryGetValue(s, out var n)) _speedNames[s] = n = string.Create(CultureInfo.InvariantCulture, $"{s:0}x"); return n; }
 
-    private static float CellWide(int level, float nameSlot, float roomSlot, float rateSlot) => 3 + UiStyle.Square + 4 + (level < 2 ? nameSlot + 4 : 0) + UiStyle.AmountSlot + 2 + roomSlot + 4 + (level < 1 ? rateSlot + 4 : 0);
+    private static float CellWide(int level, float nameSlot, float roomSlot, float rateSlot) => 3 + UiStyle.Square + 4 + (level < 3 ? nameSlot + 4 : 0) + UiStyle.AmountSlot + 2 + roomSlot + 4 + (level < 1 ? rateSlot + 4 : 0);
     private float CountsWide(ReadOnlySpan<Count> counts, int n, bool shorter, float numberSlot) { var w = 0f; for (var i = 0; i < n; i++) w += M(shorter ? counts[i].Short : counts[i].Label, UiStyle.TextSmall) + 3 + numberSlot + CountGap; return w; }
 
     /// <summary>Every 10 ticks: the side's stocks, and new words only where a number changed.</summary>
