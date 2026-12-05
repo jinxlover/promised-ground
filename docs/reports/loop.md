@@ -97,7 +97,7 @@ The user's words for this run: *"Add one armed vehicle"*. **Joined:** pace, work
 - **planet --age, 6 game hours in 11.1 minutes** (seed 7, 4 threads): 0.85, 1.33, 1.46, 1.71, 1.81, 2.02 ms a tick (59, 38, 34, 29, 28, 25 times as fast). The Hive woke in hour 2 and **the war was not lost in 6 hours** (before the hive joined it was lost at 3:20). Memory 466 to 628 MB kept, level from hour 2 within 40 MB; changed ground 5,009 to 5,569 pages, within its limit; save 17 to 18 MB, standing still 11 to 13 ms after the first hour (165 ms cold). The tick still grows slowly while the Hive is awake and grows; not proven why (more bugs, as the hive run showed).
 
 ### Still missing for this demo (honest)
-- **The whole war was not played again after this join** (`Dirtside.Tool whole`). It must be before the user gets the demo: Engineers now really build and the Hive now defends itself and answers a siege.
+- **The whole war test is complete by the owner's word** (5 December 2026: *"consider the whole war test complete"*). It was not run again after this join; the owner plays the build and reports problems.
 - Not built (hands): moving, turning and holding fire for guns; orders on the minimap; hold Alt; gun aiming keys; Ctrl+U does nothing in a war; ghosts are rings, not see-through soldiers; formation Auto is a line; no formation while walking.
 - War trenches are dug ground: no trench cover of the old battle. Bunker is a plain box. "Fill a squad" waits until the dead are gone (fetched, or 4 minutes).
 - The squad's own engineer leaves his ghost place 12 s after his squad stands, to heap banks 5 m in front of it.
