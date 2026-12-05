@@ -74,3 +74,5 @@ The user's words for this run: *"Add one armed vehicle"*. **Joined:** pace, work
 - The gun truck looks like a supply truck with people on it; its gunner sees from 1 m up, as if on the ground. Its ordinary truck mark also shows on the far map beside its own.
 - Labels with 10,000 bugs and 50 squads were not checked again after the panels joined.
 - The whole war played once by orders, the breaking test and the new player's check: not started (they come last).
+- **planet --age (5 hours asked, 4 threads):** hour 1: 473 MB kept, ground 5,000 pages, save 16 MB (stands still 143 ms), **0.87 ms a tick, 58 times as fast**, 4,634 bytes a tick. Stopped by me after hour 1 when this run had to end; hours 2 to 5 were not measured.
+- **Not run at the join:** the whole test suite at once (each merge ran its tracks' tests), the window's own test project, the labels check with 10,000 bugs and 50 squads.
