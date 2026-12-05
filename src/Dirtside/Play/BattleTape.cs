@@ -34,7 +34,7 @@ public sealed class BattleTape : IDoor
     /// <param name="file">Where the recording is kept while the game runs, or null.</param>
     public BattleTape(BattleSim sim, PlaySetup setup, int spareMen, int spareBugs, BattleNumbers numbers, Recording? from = null, string? file = null)
     {
-        _sim = sim; Setup = setup; _numbers = numbers; _from = from; _file = file; _head.Append(CultureInfo.InvariantCulture, $"Dirtside recording 1\nversion {GameVersion}\nseed {setup.Seed}\nbugs {setup.Bugs}\nmen {setup.Men}\nspare {spareMen} {spareBugs}\nnumbers {(setup.Data is null ? "own" : "battle folder")}\nbegan {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n---");
+        _sim = sim; Setup = setup; _numbers = numbers; _from = from; _file = file; _head.Append(CultureInfo.InvariantCulture, $"Battle recording 1\nversion {GameVersion}\nseed {setup.Seed}\nbugs {setup.Bugs}\nmen {setup.Men}\nspare {spareMen} {spareBugs}\nnumbers {(setup.Data is null ? "own" : "battle folder")}\nbegan {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n---");
         if (setup.Data is { } folder && Directory.Exists(folder)) Battle = Directory.GetFiles(folder, "*.json").ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
         if (_file is not null) GameLog.Beside(_file, _head.ToString()); sim.Door = this;
     }
@@ -102,7 +102,7 @@ public sealed class BattleTape : IDoor
     /// <param name="battle">The folder of battle files that came with it, or null.</param>
     public static Recording Read(string text, string? battle)
     {
-        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); if (lines.Length == 0 || !lines[0].StartsWith("Dirtside recording 1", StringComparison.Ordinal)) throw new InvalidDataException("This is no recording of a battle."); var setup = new PlaySetup(); int men = 0, bugs = 0, i = 1; var version = "";
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); if (lines.Length == 0 || lines[0] is not ("Battle recording 1" or "Dirtside recording 1")) throw new InvalidDataException("This is no recording of a battle."); var setup = new PlaySetup(); int men = 0, bugs = 0, i = 1; var version = "";
         for (; i < lines.Length && lines[i] != "---"; i++) { var (k, v) = lines[i].IndexOf(' ') is > 0 and var s ? (lines[i][..s], lines[i][(s + 1)..]) : (lines[i], ""); switch (k) { case "seed": setup = setup with { Seed = ulong.Parse(v, CultureInfo.InvariantCulture) }; break; case "bugs": setup = setup with { Bugs = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "men": setup = setup with { Men = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "spare": { var w = v.Split(' '); men = int.Parse(w[0], CultureInfo.InvariantCulture); bugs = int.Parse(w[1], CultureInfo.InvariantCulture); break; } case "numbers": if (v != "own") setup = setup with { Data = battle ?? throw new InvalidDataException("The battle files of this recording are missing.") }; break; case "version": version = v; break; } }
         var events = new List<Event>(); for (i++; i < lines.Length; i++) { var p = lines[i].Split(' ', 3); if (p.Length < 2 || !long.TryParse(p[0], CultureInfo.InvariantCulture, out var t)) break; events.Add(new Event(t, p[1], p.Length > 2 ? p[2] : "")); } // a line cut short by a crash ends it
         return new Recording(setup, men, bugs, version, events);

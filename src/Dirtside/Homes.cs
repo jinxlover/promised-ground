@@ -4,17 +4,40 @@ using System.Text.RegularExpressions;
 namespace Dirtside;
 
 /// <summary>
-/// Where the game writes: nowhere else. Its own folder is only read. What the player made (changed numbers, logs, reports) is in %APPDATA%\Dirtside, what can be made again in %LOCALAPPDATA%\Dirtside.
+/// Where the game writes: nowhere else. Its own folder is only read. What the player made (changed numbers, logs, reports) is in %APPDATA%\Promised Ground, what can be made again in %LOCALAPPDATA%\Promised Ground.
 /// Asked by the environment first, so a test can point both at empty folders (Windows' own answer doesn't listen to it).
 /// </summary>
 public static partial class Homes
 {
-    public static string Player => Path.Combine(Known("APPDATA", Environment.SpecialFolder.ApplicationData), "Dirtside");
-    public static string Cache => Path.Combine(Known("LOCALAPPDATA", Environment.SpecialFolder.LocalApplicationData), "Dirtside");
+    /// <summary>What players call the game. "Dirtside" is only the project's working title: code, folders, branches. This is the one place for it in the code (tools/publish_itch.py reads it here).</summary>
+    public const string Name = "Promised Ground";
+    private const string Working = "Dirtside";
+
+    private static string Roaming => Known("APPDATA", Environment.SpecialFolder.ApplicationData);
+    private static string Local => Known("LOCALAPPDATA", Environment.SpecialFolder.LocalApplicationData);
+    public static string Player => Path.Combine(Roaming, Name);
+    public static string Cache => Path.Combine(Local, Name);
+
+    /// <summary>Builds before the game had its name kept the player's things under the working title. They are copied once; the old ones stay. Logs, reports and caches are left.</summary>
+    public static void BringOver() => BringOver(Path.Combine(Roaming, Working), Path.Combine(Local, Working), Player, Cache);
+    public static int BringOver(string oldPlayer, string oldCache, string player, string cache)
+    {
+        var done = Path.Combine(cache, "brought over.txt"); var n = 0; if (File.Exists(done) || !Directory.Exists(oldPlayer) && !Directory.Exists(oldCache)) return 0;
+        void Take(string from, string to) { if (!File.Exists(from) || File.Exists(to)) return; Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(from, to); n++; }
+        try
+        {
+            foreach (var f in new[] { "play.json", "audio.txt" }) Take(Path.Combine(oldCache, f), Path.Combine(cache, f));
+            if (Directory.Exists(oldPlayer)) foreach (var f in Directory.EnumerateFiles(oldPlayer, "*", SearchOption.AllDirectories)) if (Path.GetRelativePath(oldPlayer, f) is var r && r.Split(Path.DirectorySeparatorChar)[0] is not ("logs" or "reports")) Take(f, Path.Combine(player, r));
+            Directory.CreateDirectory(cache); File.WriteAllText(done, "Settings from an older build were copied here once. If this file goes, they are looked for again.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // tried again next time
+        return n;
+    }
+
     private static string Known(string name, Environment.SpecialFolder folder) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v && Path.IsPathFullyQualified(v) ? v : Environment.GetFolderPath(folder) is { Length: > 0 } f ? f : Path.GetTempPath();
 
     /// <summary>A file's place in words that work in Windows' address bar and don't name the player: %APPDATA%\...</summary>
-    public static string Shown(string path) { foreach (var (name, home) in new[] { ("APPDATA", Player), ("LOCALAPPDATA", Cache) }) if (path.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return $"%{name}%\\Dirtside{path[home.Length..]}"; return path; }
+    public static string Shown(string path) { foreach (var (name, home) in new[] { ("APPDATA", Player), ("LOCALAPPDATA", Cache) }) if (path.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return $"%{name}%\\{Name}{path[home.Length..]}"; return path; }
 
     // ---- What a log or a report may say
 
@@ -50,8 +73,8 @@ public sealed class PlainTrouble(string words, string detail, Exception? inner =
             if (said.Contains("OutOfDeviceMemory") || said.Contains("OutOfPoolMemory")) return "The graphics card has run out of memory.\n\nPlease close other games and programs that use the card. The next start will use low graphics.";
             if (said.Contains("GPU did not finish")) return "The graphics card took too long and the game gave up waiting.\n\nThe next start will use low graphics.";
             if (x is OutOfMemoryException || said.Contains("OutOfHostMemory")) return "Windows has no memory left for the game.\n\nPlease close other programs and start it again.";
-            if (x is Assets.AssetException or FileNotFoundException or DirectoryNotFoundException) return "Some of the game's files are missing or damaged.\n\nPlease unpack the whole zip into a new folder and start Dirtside.exe from there. It cannot be started from inside the zip.";
-            if (x is DllNotFoundException or BadImageFormatException) return $"A file the game needs could not be loaded.\n\nPlease unpack the whole zip into a new folder and start Dirtside.exe from there.";
+            if (x is Assets.AssetException or FileNotFoundException or DirectoryNotFoundException) return "Some of the game's files are missing or damaged.\n\nPlease unpack the whole zip into a new folder and start the game from there. It cannot be started from inside the zip.";
+            if (x is DllNotFoundException or BadImageFormatException) return "A file the game needs could not be loaded.\n\nPlease unpack the whole zip into a new folder and start the game from there.";
         }
         return null;
     }

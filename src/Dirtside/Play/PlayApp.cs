@@ -84,7 +84,7 @@ public sealed class PlayApp
     /// <summary>Everything the game has to say goes into its log, and the black console window a double-click opens goes away.</summary>
     private static void StartLog(string[] args)
     {
-        var head = Machine(args); foreach (var folder in new[] { Path.Combine(SettingsState.Usual, "logs"), Path.Combine(Homes.Cache, "logs"), Path.Combine(Path.GetTempPath(), "Dirtside", "logs") })
+        Homes.BringOver(); var head = Machine(args); foreach (var folder in new[] { Path.Combine(SettingsState.Usual, "logs"), Path.Combine(Homes.Cache, "logs"), Path.Combine(Path.GetTempPath(), Homes.Name, "logs") })
             try { GameLog.Start(folder, head); break; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (GetConsoleProcessList(new uint[2], 2) <= 1) FreeConsole(); if (GameLog.Path == "") return; Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true));
     }
@@ -93,20 +93,20 @@ public sealed class PlayApp
     private static string Machine(string[] args)
     {
         var chip = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"); try { if (OperatingSystem.IsWindows()) chip = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", chip) as string ?? chip; } catch (Exception e) when (e is IOException or System.Security.SecurityException) { }
-        return string.Create(CultureInfo.InvariantCulture, $"Dirtside {BattleTape.GameVersion}\n{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{RuntimeInformation.OSDescription}, {chip?.Trim()}, {Environment.ProcessorCount} threads, {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20} MB memory, {RuntimeInformation.FrameworkDescription}\nStarted with: {string.Join(' ', args)}");
+        return string.Create(CultureInfo.InvariantCulture, $"{Homes.Name} {BattleTape.GameVersion}\n{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{RuntimeInformation.OSDescription}, {chip?.Trim()}, {Environment.ProcessorCount} threads, {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20} MB memory, {RuntimeInformation.FrameworkDescription}\nStarted with: {string.Join(' ', args)}");
     }
 
     private static void Trouble(Exception? e, bool smoke)
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
-        var words = PlainTrouble.For(e) is { } plain ? $"Dirtside had to stop.\n\n{plain}" : $"Dirtside had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
+        var words = PlainTrouble.For(e) is { } plain ? $"{Homes.Name} had to stop.\n\n{plain}" : $"{Homes.Name} had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
         words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, write a comment on the game's page on itch.io.\n\nCopy a short description that you can paste there?";
         var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
     }
 
     private const uint YesNo = 4; private const int Yes = 6; private sealed class NotNow : Exception;
     /// <summary>In front of everything: the game's own window may still be there.</summary>
-    private static int Box(string words, uint kind) => MessageBoxW(0, words, "Dirtside", kind | 0x10000 | 0x40000);
+    private static int Box(string words, uint kind) => MessageBoxW(0, words, Homes.Name, kind | 0x10000 | 0x40000);
 
     // A start that never reached its first battle leaves a mark, whatever ended it (a driver can end a program without a word). The next one is careful.
     private static string _mark = "";
@@ -138,7 +138,7 @@ public sealed class PlayApp
     {
         Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Dirtside", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (Settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
@@ -400,7 +400,7 @@ public sealed class PlayApp
     /// <summary>A dark window with a line of words.</summary>
     private void Blank(PlayInput input, Vector2 window, string typed, string words)
     {
-        _ui.Begin(input, window, typed); if (LogoUp) { DrawLogo(words); _ui.End(); } else { _ui.TextAt(_ui.Size / 2 - new Vector2(0, 60), "DIRTSIDE", Ui.Bone, 54, middle: true); _ui.Box(_ui.Size / 2 - new Vector2(32, 22), new Vector2(64, 4), Ui.Orange); _ui.TextAt(_ui.Size / 2 + new Vector2(0, 12), words, Ui.Dim, 16, middle: true); _ui.End(); }
+        _ui.Begin(input, window, typed); if (LogoUp) { DrawLogo(words); _ui.End(); } else { _ui.TextAt(_ui.Size / 2 - new Vector2(0, 60), Homes.Name.ToUpperInvariant(), Ui.Bone, 54, middle: true); _ui.Box(_ui.Size / 2 - new Vector2(32, 22), new Vector2(64, 4), Ui.Orange); _ui.TextAt(_ui.Size / 2 + new Vector2(0, 12), words, Ui.Dim, 16, middle: true); _ui.End(); }
         if (!_swapchain.TryAcquire(out var image, out _)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _gpu.SubmitAndWait(commands => _swapchain.RecordBlit(commands, image, null, Over), _swapchain.SyncFor(image)); _swapchain.Present(image);
     }

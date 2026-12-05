@@ -61,6 +61,14 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public int Most { get; private set; }
     public int Used { get; private set; }
 
+    /// <summary>What the public download ships instead of assets/volumes: only what a battle uses, packed, and the small ones already made. The compiled shaders too.</summary>
+    public static int Pack(string to)
+    {
+        DynamicFx.CacheFolder = Path.Combine(to, "made"); var all = Load(); var own = Path.Combine(AssetFolder.Find(), "volumes");
+        foreach (var (name, path, read) in all) { var small = !path.StartsWith(own, StringComparison.OrdinalIgnoreCase); if (small) read(); var file = Path.Combine(to, "volumes", small ? "dynamic" : "", Path.GetFileName(path)); VolumeFile.Pack(path, file); Console.WriteLine($"{name}: {new FileInfo(path).Length >> 10} KB, packed {new FileInfo(file).Length >> 10} KB"); }
+        Directory.Delete(DynamicFx.CacheFolder, true); Console.WriteLine($"{Gfx.ShaderLoader.CompileAll(Path.Combine(to, "compiled"))} shaders"); return 0;
+    }
+
     /// <param name="small">Half the voxels each way: an eighth of the memory, softer clouds.</param>
     public static List<(string Name, string Path, Func<VolumeSequence> Read)> Load(bool small = false)
     {

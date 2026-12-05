@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Dirtside.Play;
 
-/// <summary>What the player chose, remembered in %LOCALAPPDATA%\Dirtside\play.json.</summary>
+/// <summary>What the player chose, remembered in %LOCALAPPDATA%\Promised Ground\play.json.</summary>
 public sealed record PlaySettings(string Quality = "normal", bool FullScreen = false, float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300)
 {
     /// <summary>Nothing was remembered: this is the first start on this PC, and the graphics are chosen by the card (<see cref="Fit"/>).</summary>

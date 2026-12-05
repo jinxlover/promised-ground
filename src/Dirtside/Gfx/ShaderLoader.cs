@@ -17,7 +17,18 @@ public static unsafe partial class ShaderLoader
     /// <c>STAGE_FRAGMENT</c> or <c>STAGE_COMPUTE</c> is defined, so shared code such as lighting.glsl can tell
     /// which stage it is compiled into.
     /// </summary>
-    public static VkShaderModule Load(GpuContext gpu, string fileName)
+    public static VkShaderModule Load(GpuContext gpu, string fileName) => Module(gpu, Spirv(fileName, out _), fileName);
+
+    /// <summary>Every shader there is, compiled into a folder by the names <see cref="Kept"/> looks for. Needs no graphics card (tools/publish_itch.py).</summary>
+    public static int CompileAll(string to)
+    {
+        Directory.CreateDirectory(to);
+        var all = Directory.EnumerateFiles(Folder).Where(f => Path.GetExtension(f) is ".vert" or ".frag" or ".comp").Select(f => Path.GetFileName(f)!).ToList();
+        Parallel.ForEach(all, f => { var bytes = Spirv(f, out var key); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
+        return all.Count;
+    }
+
+    private static byte[] Spirv(string fileName, out string key)
     {
         var path = Path.Combine(Folder, fileName);
         if (!File.Exists(path))
@@ -34,9 +45,9 @@ public static unsafe partial class ShaderLoader
         var source = Preprocess(path, stageDefine);
 
         // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
-        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{typeof(ShaderC).Assembly.FullName} {kind} {source}")))[..40];
+        key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{typeof(ShaderC).Assembly.FullName} {kind} {source}")))[..40];
         if (Kept(key) is { } ready)
-            return Module(gpu, ready, fileName);
+            return ready;
 
         using var compiler = ShaderC.CreateCompiler();
         using var options = ShaderC.CreateCompilerOptions();
@@ -55,7 +66,7 @@ public static unsafe partial class ShaderLoader
         {
             var bytes = new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()).ToArray();
             Keep(key, bytes);
-            return Module(gpu, bytes, fileName);
+            return bytes;
         }
     }
 

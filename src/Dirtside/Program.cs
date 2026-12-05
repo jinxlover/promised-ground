@@ -36,6 +36,10 @@ const string Usage =
 if (args.Length == 0 || args is ["--validate"]) args = ["--play", .. args]; else if (args[0] == "--window") args = args[1..];
 (GpuContext.ValidationRequested, args) = Cli.TakeValidate(args, Environment.GetEnvironmentVariable("DIRTSIDE_VALIDATE"));
 
+// For the public download (tools/publish_itch.py): the battle's volumes packed and the shaders compiled, without the card.
+if (args is ["--pack", var packed])
+    return Dirtside.Effects.LiveVolumes.Pack(packed);
+
 // --dynamic-fx-vet [N]: simulate every dynamic blast kind with seeds 1..N (no GPU, no cache), print time and the
 // straight-edge share per seed (how the seed pools in DynamicBlasts were vetted).
 if (args.Length >= 1 && args[0] == "--dynamic-fx-vet")

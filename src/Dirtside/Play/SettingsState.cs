@@ -130,7 +130,7 @@ public sealed class SettingsState
     /// <summary>For the clipboard: what was changed, by tab, with the names the files use behind it.</summary>
     public string Readable()
     {
-        var b = new StringBuilder("My Dirtside changes\r\n"); foreach (var h in Numbers.Handles) if (this[h] != 1) b.Append(CultureInfo.InvariantCulture, $"{h.Name}: {this[h] * 100:0} %\r\n");
+        var b = new StringBuilder($"My {Homes.Name} changes\r\n"); foreach (var h in Numbers.Handles) if (this[h] != 1) b.Append(CultureInfo.InvariantCulture, $"{h.Name}: {this[h] * 100:0} %\r\n");
         foreach (var tab in Numbers.Tabs) { var first = true; foreach (var n in Numbers.All) if (n.Tab == tab && this[n] != n.Own) { if (first) b.Append($"\r\n{tab}\r\n"); first = false; b.Append($"  {n.Name}: {n.Text(n.Own)} -> {n.Text(this[n])}   ({n.Key})\r\n"); } }
         if (Changed.Count == 0) b.Append("Nothing: everything is the game's own.\r\n"); return b.ToString();
     }
