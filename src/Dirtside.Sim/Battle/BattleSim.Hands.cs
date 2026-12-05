@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     public const int QueueMost = 8;
     /// <summary>Places already given to other squads of the same CopyPosts, so no two men share a hole. Empty outside it.</summary>
     [Save.Made("scratch of CopyPosts, empty between steps")] private readonly Vector2[] _taken = new Vector2[2048]; [Save.Made("scratch of CopyPosts")] private int _takenN;
-    [Save.Made("scratch of CopyPosts")] private float[] _keepX = [], _keepZ = [], _keepYaw = []; [Save.Made("scratch of CopyPosts")] private int[] _keepNode = [];
+    [Save.Made("scratch of CopyPosts")] private float[] _keepX = [], _keepZ = [], _keepYaw = []; [Save.Made("scratch of CopyPosts")] private int[] _keepNode = []; [Save.Made("scratch of CopyPosts")] private int[] _keepAnchor = []; [Save.Made("scratch of CopyPosts")] private float[] _keepFace = [];
 
     /// <summary>Moving, or something waits: a Shift order goes in the queue.</summary>
     private static bool Busy(Squad q) => q.Order is Order.Reinforce or Order.Counter or Order.FallBack || q.QueueN > 0 || q.Patrols || q.Follows >= 0;
@@ -79,6 +79,7 @@ public sealed partial class BattleSim
     /// <summary>Each tick, one thread, before the commander: an order that is over gives way to the next, a patrol turns, followers go on, a suspended hold fire comes back.</summary>
     private void Queues()
     {
+        if (_tick % 20 == 0) TidyBands(); // bands: the fallen leave, a new head is found (BattleSim.Bands.cs)
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.QueueN == 0 && !q.Patrols && q.Follows < 0 && !q.Suspended) continue; if (q.Able == 0 && Standing(q) == 0) { q.QueueN = 0; q.Patrols = q.Suspended = false; q.Follows = -1; continue; }
@@ -112,35 +113,55 @@ public sealed partial class BattleSim
     /// <summary>A formation round a point, or men along a line drawn with the mouse (What = 1: X, Z to ToX, ToZ; they face left of it as one looks along). Each takes the best cover near his place.</summary>
     private void Lay(Squad q, Order order, float x, float z, in Told o)
     {
-        var c = _d.Commands; var st = _d.Steady; var men = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) men++; if (men == 0) men = 1; var edge = _g.Half - 5; q.Anchor = -1;
-        Vector2 a, b, face, along; var line = o.What == 1;
-        if (line) { a = new(o.X, o.Z); b = new(o.ToX, o.ToZ); along = b - a; var l = along.Length(); along = l < 0.01f ? new Vector2(0, 1) : along / l; face = new Vector2(-along.Y, along.X); }
+        q.Anchor = -1; var f = FrameOf(q, q.X, q.Z, x, z, o, Standing(q)); var n = 0; LayInto(q, f, ref n); LayRest(q, x, z);
+        q.Face = o.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y);
+    }
+
+    /// <summary>A shape for Men men: from A to B (a drawn line, or a row across the way they face), facing Face, Along it; Mid its middle, At the point they were sent to.</summary>
+    private struct Frame { public Vector2 A, B, Face, Along, Mid, At; public float Len; public bool Line; public int Men; public Formation Shape; }
+
+    /// <summary>The shape of an order for so many men, coming from (fromX, fromZ); q only says which way they face when nothing else does.</summary>
+    private Frame FrameOf(Squad q, float fromX, float fromZ, float x, float z, in Told o, int men)
+    {
+        var c = _d.Commands; var st = _d.Steady; var f = new Frame { Men = Math.Max(1, men), Shape = o.Shape, Line = o.What == 1, At = new Vector2(x, z) };
+        if (f.Line) { f.A = new(o.X, o.Z); f.B = new(o.ToX, o.ToZ); var along = f.B - f.A; var l = along.Length(); f.Along = l < 0.01f ? new Vector2(0, 1) : along / l; f.Face = new Vector2(-f.Along.Y, f.Along.X); }
         else
         {
-            float dx = x - q.X, dz = z - q.Z, d = MathF.Sqrt(dx * dx + dz * dz); face = d > 8 ? new Vector2(dx / d, dz / d) : FaceNow(q, x, z); along = new Vector2(face.Y, -face.X);
-            var w = (men - 1) * (o.Shape == Formation.Loose ? st.Loose : c.Space); a = new Vector2(x, z) - along * w / 2; b = new Vector2(x, z) + along * w / 2;
+            float dx = x - fromX, dz = z - fromZ, d = MathF.Sqrt(dx * dx + dz * dz); f.Face = d > 8 ? new Vector2(dx / d, dz / d) : FaceNow(q, x, z); f.Along = new Vector2(f.Face.Y, -f.Face.X);
+            var w = (f.Men - 1) * (o.Shape == Formation.Loose ? st.Loose : c.Space); f.A = f.At - f.Along * w / 2; f.B = f.At + f.Along * w / 2;
         }
-        var len = Vector2.Distance(a, b); var mid = (a + b) / 2; var n = 0;
+        f.Len = Vector2.Distance(f.A, f.B); f.Mid = (f.A + f.B) / 2; return f;
+    }
+
+    /// <summary>Where place k of the shape's Men is, and which way that man looks. Changes nothing.</summary>
+    private Vector2 PlaceOf(in Frame f, int k, out Vector2 look)
+    {
+        var c = _d.Commands; var st = _d.Steady; var men = f.Men; var edge = _g.Half - 5; Vector2 p; look = f.Face;
+        switch (f.Shape)
+        {
+            case Formation.Column: { var head = f.Line ? f.B : f.At; var on = f.Line ? f.Along : f.Face; look = on; var side = new Vector2(-on.Y, on.X); p = head - on * (k / 2 * c.Space) + side * (((k & 1) - 0.5f) * c.Space); break; }
+            case Formation.Ring: { var r = MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); if (f.Line) r = MathF.Max(r, f.Len); var mid0 = f.Line ? f.A : f.At; var t = k * 2 * MathF.PI / men; look = new Vector2(MathF.Sin(t), MathF.Cos(t)); p = mid0 + look * r; break; }
+            default:
+            {
+                float least = f.Shape == Formation.Loose ? st.Loose : st.Tight, most = MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = f.Mid + f.Along * ((k % row - (inRow - 1) / 2f) * gap) - f.Face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
+            }
+        }
+        return Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge));
+    }
+
+    /// <summary>Writes the squad's able men into the shape, from place n on (n counts on, so a band's members fill one shape), each in the best cover near his place.</summary>
+    private void LayInto(Squad q, in Frame f, ref int n)
+    {
         for (var i = 0; i < q.Count; i++)
         {
-            if (!_b[q.First + i].Able) continue; var k = n++; Vector2 p; var look = face;
-            switch (o.Shape)
-            {
-                case Formation.Column: { var head = line ? b : new Vector2(x, z); var on = line ? along : face; look = on; var side = new Vector2(-on.Y, on.X); p = head - on * (k / 2 * c.Space) + side * (((k & 1) - 0.5f) * c.Space); break; }
-                case Formation.Ring: { var r = MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); if (line) r = MathF.Max(r, len); var mid0 = line ? a : new Vector2(x, z); var t = k * 2 * MathF.PI / men; look = new Vector2(MathF.Sin(t), MathF.Cos(t)); p = mid0 + look * r; break; }
-                default:
-                {
-                    float least = o.Shape == Formation.Loose ? st.Loose : st.Tight, most = MathF.Max(st.Wide, least); var row = men; if (men > 1 && len / (men - 1) < least) row = Math.Max(1, (int)(len / least) + 1);
-                    var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = mid + along * ((k % row - (inRow - 1) / 2f) * gap) - face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
-                }
-            }
-            p = Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge)); var best = Best(q, p, look, i, line || o.Shape != Formation.Line); var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
+            if (!_b[q.First + i].Able) continue; var p = PlaceOf(f, n++, out var look); var best = Best(q, p, look, i, f.Line || f.Shape != Formation.Line); var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
             q.PostX[i] = best.X; q.PostZ[i] = best.Y; q.PostYaw[i] = MathF.Atan2(look.X, look.Y);
         }
-        // The dead and the hurt keep a place too, so nothing reads an old one: where the last able man stands.
-        var lx = x; var lz = z; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { lx = q.PostX[i]; lz = q.PostZ[i]; } else { q.PostX[i] = lx; q.PostZ[i] = lz; q.PostNode[i] = -1; }
-        q.Face = o.Shape == Formation.Ring ? float.NaN : MathF.Atan2(face.X, face.Y);
     }
+
+    /// <summary>The dead and the hurt keep a place too, so nothing reads an old one: where the last able man stands.</summary>
+    private void LayRest(Squad q, float x, float z) { var lx = x; var lz = z; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { lx = q.PostX[i]; lz = q.PostZ[i]; } else { q.PostX[i] = lx; q.PostZ[i] = lz; q.PostNode[i] = -1; } }
 
     /// <summary>The way a squad faces when nothing tells it: the bugs it sees, or in a war away from where it would run (towards the bugs it knows of); in the first battle, west.</summary>
     private Vector2 FaceNow(Squad q, float x, float z)
@@ -157,7 +178,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < 17; k++)
         {
             var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
-            var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f;
+            var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f; else if (_w is not null && _g.DugIn(t.X, t.Y)) score += 1.2f; // a war's dug trench line, as PostsInCover (a band's plain line comes here)
             for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f;
             for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
         }
@@ -177,32 +198,84 @@ public sealed partial class BattleSim
     /// <summary>Side by side, never two in one hole: squads given one line share it, each its stretch by the men it has, in the order of the orders. Asking changes nothing: every squad's posts are put back.</summary>
     public int CopyPosts(ReadOnlySpan<Told> go, Span<PostGuess> into)
     {
-        var all = 0; Told first = default; var shared = 0; foreach (var o in go) if (Asked(o) is { } q && o.What == 1) { if (shared == 0) first = o; if (o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ) { shared++; all += Standing(q); } }
+        var all = 0; Told first = default; var shared = 0; foreach (var o in go) if (Asked(o) is { } q && o.What == 1) { if (shared == 0) first = o; if (o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ) { shared++; all += BandAble(q); } }
         var n = 0; var done = 0; _takenN = 0;
         try
         {
             foreach (var o0 in go)
             {
-                if (Asked(o0) is not { } q) continue; if (o0.What == 2 && o0.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && EnterPosts(o0, into[n..], out var entered)) { n += entered; continue; } var o = o0; var line = o.What == 1 && shared > 1 && o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ;
-                if (line && o.Shape != Formation.Ring) { var from = done / (float)Math.Max(1, all); done += Standing(q); var to = done / (float)Math.Max(1, all); var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var p = Vector2.Lerp(a, b, from); var r = Vector2.Lerp(a, b, to); o = o with { X = p.X, Z = p.Y, ToX = r.X, ToZ = r.Y }; }
-                var size = q.Count; if (_keepX.Length < size) { _keepX = new float[size]; _keepZ = new float[size]; _keepYaw = new float[size]; _keepNode = new int[size]; }
-                Array.Copy(q.PostX, _keepX, size); Array.Copy(q.PostZ, _keepZ, size); Array.Copy(q.PostYaw, _keepYaw, size); Array.Copy(q.PostNode, _keepNode, size); var anchor = q.Anchor; var face = q.Face;
-                var edge = _g.Half - 6; var (order, x, z) = Target(q, o, Math.Clamp(o.X, -edge, edge), Math.Clamp(o.Z, -edge, edge));
-                if (o.Kind == OrderKind.Stop) { for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = b.InTrench ? b.Node : -1; q.PostYaw[i] = float.NaN; } } else if (o.Kind != OrderKind.Face) PostsFor(q, order, x, z, o);
-                for (var i = 0; i < q.Count && n < into.Length; i++)
+                if (Asked(o0) is not { } q) continue; var band = q.Band; if (band >= 0) q = _squads[band]; // a band answers as one, whichever member was asked
+                if (o0.What == 2 && o0.Kind is OrderKind.Move or OrderKind.Attack && _w is not null)
                 {
-                    ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = o.Kind == OrderKind.Face ? MathF.Atan2(o.X - q.X, o.Z - q.Z) : float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i];
-                    float px = o.Kind == OrderKind.Face ? b.X : q.PostX[i], pz = o.Kind == OrderKind.Face ? b.Z : q.PostZ[i]; var trench = (o.Kind == OrderKind.Face ? b.InTrench : q.PostNode[i] >= 0) || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw);
-                    into[n++] = new PostGuess(b.Id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench, LevelOf(cover, trench)); if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(px, pz);
+                    if (band < 0) { if (EnterPosts(o0, into[n..], out var entered)) { n += entered; continue; } }
+                    else { var any = false; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band && EnterPosts(o0 with { Group = k }, into[n..], out var e)) { n += e; any = true; } if (any) continue; }
                 }
-                Array.Copy(_keepX, q.PostX, size); Array.Copy(_keepZ, q.PostZ, size); Array.Copy(_keepYaw, q.PostYaw, size); Array.Copy(_keepNode, q.PostNode, size); q.Anchor = anchor; q.Face = face;
+                var o = o0; var line = o.What == 1 && shared > 1 && o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ;
+                if (line && o.Shape != Formation.Ring) { var from = done / (float)Math.Max(1, all); done += BandAble(q); var to = done / (float)Math.Max(1, all); var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var p = Vector2.Lerp(a, b, from); var r = Vector2.Lerp(a, b, to); o = o with { X = p.X, Z = p.Y, ToX = r.X, ToZ = r.Y }; }
+                var edge = _g.Half - 6;
+                if (band < 0) { GuessOne(q, o, into, ref n); continue; }
+                if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol)) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band) GuessOne(_squads[k], o with { Group = k }, into, ref n); continue; } // Hold, Back, Stop, Face, Follow: each member as it would alone
+                // A band's move: one shape over all its men, as GiveToBand lays it.
+                var size = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band) size += _squads[k].Count; Keeping(size);
+                var at = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != band) continue; Keep(m, at, k); at += m.Count; }
+                var (_, x, z) = Target(q, o, Math.Clamp(o.X, -edge, edge), Math.Clamp(o.Z, -edge, edge)); if (o.What == 1 && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); }
+                LayBand(q, x, z, o);
+                for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band) Tell(_squads[k], o, into, ref n);
+                at = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != band) continue; PutBack(m, at, k); at += m.Count; }
             }
         }
         finally { _takenN = 0; }
         return n;
     }
 
-    private Squad? Asked(in Told o) => o.Group >= 0 && o.Group < Infantry && Walks(o.Kind) && Standing(_squads[o.Group]) > 0 ? _squads[o.Group] : null;
+    /// <summary>One squad's answer: its posts worked out as the order would, told, and put back.</summary>
+    private void GuessOne(Squad q, in Told o, Span<PostGuess> into, ref int n)
+    {
+        var size = q.Count; Keeping(size); Keep(q, 0, 0);
+        var edge = _g.Half - 6; var (order, x, z) = Target(q, o, Math.Clamp(o.X, -edge, edge), Math.Clamp(o.Z, -edge, edge));
+        if (o.Kind == OrderKind.Stop) { for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = b.InTrench ? b.Node : -1; q.PostYaw[i] = float.NaN; } } else if (o.Kind != OrderKind.Face) PostsFor(q, order, x, z, o);
+        Tell(q, o, into, ref n); PutBack(q, 0, 0);
+    }
+
+    /// <summary>The squad's able men at their posts as they stand now (the order's posts, worked out), into the answer; each place is taken for the squads after.</summary>
+    private void Tell(Squad q, in Told o, Span<PostGuess> into, ref int n)
+    {
+        for (var i = 0; i < q.Count && n < into.Length; i++)
+        {
+            ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = o.Kind == OrderKind.Face ? MathF.Atan2(o.X - q.X, o.Z - q.Z) : float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i];
+            float px = o.Kind == OrderKind.Face ? b.X : q.PostX[i], pz = o.Kind == OrderKind.Face ? b.Z : q.PostZ[i]; into[n++] = GuessAt(b.Id, px, pz, yaw, o.Kind == OrderKind.Face ? b.InTrench : q.PostNode[i] >= 0);
+            if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(px, pz);
+        }
+    }
+
+    /// <summary>One man's ghost: at X, Z looking along yaw; in a trench if he stands on one of the battle's nodes or in a war's dug line.</summary>
+    private PostGuess GuessAt(int id, float px, float pz, float yaw, bool node)
+    {
+        var trench = node || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw); return new PostGuess(id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench, LevelOf(cover, trench));
+    }
+
+    /// <summary>Room for the posts of so many places (a squad, or a whole band), made once and kept.</summary>
+    private void Keeping(int size)
+    {
+        if (_keepX.Length < size) { _keepX = new float[size]; _keepZ = new float[size]; _keepYaw = new float[size]; _keepNode = new int[size]; }
+        if (_keepAnchor.Length < Infantry) { _keepAnchor = new int[Math.Max(Infantry, MostEyes)]; _keepFace = new float[_keepAnchor.Length]; }
+    }
+    private void Keep(Squad q, int at, int k) { var size = q.Count; Array.Copy(q.PostX, 0, _keepX, at, size); Array.Copy(q.PostZ, 0, _keepZ, at, size); Array.Copy(q.PostYaw, 0, _keepYaw, at, size); Array.Copy(q.PostNode, 0, _keepNode, at, size); _keepAnchor[k] = q.Anchor; _keepFace[k] = q.Face; }
+    private void PutBack(Squad q, int at, int k) { var size = q.Count; Array.Copy(_keepX, at, q.PostX, 0, size); Array.Copy(_keepZ, at, q.PostZ, 0, size); Array.Copy(_keepYaw, at, q.PostYaw, 0, size); Array.Copy(_keepNode, at, q.PostNode, 0, size); q.Anchor = _keepAnchor[k]; q.Face = _keepFace[k]; }
+
+    /// <summary>Where the men of a moving squad will stand when they get there (the ghosts of an order already given); a band's, all its members'. Changes nothing.</summary>
+    public int CopyGoing(int group, Span<PostGuess> into)
+    {
+        if ((uint)group >= (uint)Infantry) return 0; var band = _squads[group].Band; var n = 0;
+        for (var k = band < 0 ? group : 0; k < (band < 0 ? group + 1 : Infantry); k++)
+        {
+            var q = _squads[k]; if (band >= 0 && q.Band != band || q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) continue;
+            for (var i = 0; i < q.Count && n < into.Length; i++) { ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i]; into[n++] = GuessAt(b.Id, q.PostX[i], q.PostZ[i], yaw, q.PostNode[i] >= 0); }
+        }
+        return n;
+    }
+
+    private Squad? Asked(in Told o) => o.Group >= 0 && o.Group < Infantry && Walks(o.Kind) && BandAble(_squads[o.Group]) > 0 ? _squads[o.Group] : null;
 
     /// <summary>What an order means for where the squad goes, as <see cref="Obey"/> carries it out.</summary>
     private (Order, float, float) Target(Squad q, in Told o, float x, float z) => o.Kind switch
