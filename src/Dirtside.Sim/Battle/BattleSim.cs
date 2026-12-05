@@ -101,7 +101,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>

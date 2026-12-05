@@ -197,3 +197,24 @@ public sealed partial class BattleSim
         var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Nitre], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0));
     }
 }
+
+public sealed partial class BattleSim
+{
+    /// <summary>Each place of the Hive in a line, for tools: what stands there, what lies in its dig and gardens, how many work and sleep.</summary>
+    public string HivePlaces()
+    {
+        if (_w is null || _hive.PlaceOf.Length == 0) return ""; var sb = new System.Text.StringBuilder(); for (var k = 0; k < _hive.Places.Count; k++)
+        {
+            var p = _hive.Places[k]; int workers = 0, deep = 0, nests = 0; foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0 || _hive.PlaceOf[h.I] != k) continue; nests++; if (_hive.Deep[h.I]) deep++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Able && _task[i].Duty is Duty.Fetch or Duty.Carry) { if (workers++ == 0) sb.AppendLine($"    e.g. {_b[i].Act} at {_b[i].X:F0},{_b[i].Z:F0} load {_b[i].Load}x{_b[i].Many} wait {_b[i].Wait:F1} held {_b[i].Held:F1} v {_b[i].VX:F2},{_b[i].VZ:F2} task {_task[i].Duty} {_task[i].Other} to {_task[i].X:F0},{_task[i].Z:F0} home {h.HomeX:F0},{h.HomeZ:F0} deep {DeepAsleep(i, _b[i])}"); } }
+            string S(Structure? s) => s is null ? "-" : s.Ruin ? "ruin" : s.Built < 1 ? $"{s.Built * 100:F0}%" : string.Join("/", Enumerable.Range(1, WarState.Goods - 1).Where(g => s.Has[g] > 0).Select(g => $"{NameOf((Good)g)} {s.Has[g]}"));
+            sb.AppendLine($"  place {k} {(p.State == HivePlace.Standing ? "standing" : p.State == HivePlace.Going ? "going" : "lost")} at {p.X:F0},{p.Z:F0}: field {(p.Field >= 0 ? NameOf(_w.Planet.Patches[p.Field].Good) : "-")}, dig {S(p.Pit)}, tower {S(p.Tower)}, gardens {S(p.Garden)} {S(p.Garden2)}; {nests} nests ({deep} deep), {p.Bugs} of {p.Room} bugs, {workers} at work");
+        }
+        int all = 0, empty = 0, taken = 0, ours = 0, far = 0, refused = 0; foreach (var o in _w.Planet.Patches)
+        {
+            all++; if (o.Left <= 0) { empty++; continue; } var f = Array.IndexOf(_w.Planet.Patches, o); if (_hive.Refused.Contains(f)) { refused++; continue; } if (_hive.Places.Any(p => p.State != HivePlace.Lost && (p.Field == f || Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)) < 600))) { taken++; continue; }
+            if (NearOurs(o.X, o.Z, 400)) { ours++; continue; } if (!_hive.Places.Any(p => p.State == HivePlace.Standing && Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)) <= _d.Hive.Reach)) far++;
+        }
+        sb.AppendLine($"  fields: {all}, empty {empty}, refused {refused}, taken {taken}, near us {ours}, beyond reach {far}, free {all - empty - refused - taken - ours - far}");
+        return sb.ToString();
+    }
+}

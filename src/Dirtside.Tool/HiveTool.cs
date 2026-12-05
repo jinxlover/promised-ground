@@ -20,6 +20,7 @@ internal static class HiveTool
             """;
         var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--grow" or "--alloc" or "--small" or "--far" or "--stuck" or "--near" or "--war" or "--fall" or "--hash" or "--quiet") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 4); Quiet = o.ContainsKey("--quiet");
+        Keep = o.GetValueOrDefault("--keep"); From = o.GetValueOrDefault("--from");
         if (o.ContainsKey("--grow")) return Grow(seed, threads, Num("--hours", 10));
         if (o.ContainsKey("--near")) return Near(seed, threads);
         if (o.ContainsKey("--war")) return War(seed, threads, Num("--hours", 2));
@@ -33,7 +34,7 @@ internal static class HiveTool
         Console.Error.WriteLine(usage); return 1;
     }
 
-    private static bool Quiet; private static int _said; private static readonly string[] Duties = ["Hold", "Go", "Fast", "Help", "Fetch", "Rest", "Scout", "Mass", "Probe", "Attack", "Back", "Carry", "Leave", "Build"];
+    private static bool Quiet; private static int _said; private static string? Keep, From; private static readonly string[] Duties = ["Hold", "Go", "Fast", "Help", "Fetch", "Rest", "Scout", "Mass", "Probe", "Attack", "Back", "Carry", "Leave", "Build"];
     private static readonly News[] Into = new News[64]; private static readonly double[] Was = new double[5], Now = new double[5];
     private static string At(long tick) { var s = tick / 20; return $"{s / 3600}:{s / 60 % 60:D2}:{s % 60:D2}"; }
     /// <summary>Its new thoughts since the last call, oldest first.</summary>
@@ -48,7 +49,7 @@ internal static class HiveTool
     /// <summary>A quiet war of so many hours: nobody of ours leaves the ship, and they hold their fire.</summary>
     private static int Grow(ulong seed, int threads, double hours)
     {
-        using var s = BattleSim.NewWar(seed, WarSetup.Standard, null, threads); foreach (var q in Squads(s)) s.Give(new Order(OrderKind.HoldFire, q, What: 1)); s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive);
+        using var s = From is not null ? Dirtside.Sim.Save.WarSave.Load(From, threads) : BattleSim.NewWar(seed, WarSetup.Standard, null, threads); if (From is null) foreach (var q in Squads(s)) s.Give(new Order(OrderKind.HoldFire, q, What: 1)); s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); _said = (int)s.Tick;
         Console.WriteLine($"standard planet {seed}: headquarters {Math.Sqrt((ship.X - hive.X) * (ship.X - hive.X) + (ship.Z - hive.Z) * (ship.Z - hive.Z)) / 1000:F1} km apart, {threads} threads");
         Console.WriteLine("hour  kept MB  ms a tick  times as fast  bytes a tick  stuck bugs | the Hive"); var w = Stopwatch.StartNew(); var fail = 0;
         for (var hour = 1; hour <= hours; hour++)
@@ -57,7 +58,8 @@ internal static class HiveTool
             for (var part = 0; part < 6; part++) { var done = 0; while (done < 12000) { var n = s.Run(Math.Min(1200, 12000 - done), out _); done += n; n0 += n; } Thoughts(s); }
             var sec = w.Elapsed.TotalSeconds - t0; var alloc = (GC.GetTotalAllocatedBytes() - b0) / (double)n0; var kept = GC.GetTotalMemory(true) / 1048576.0;
             s.CopyClock(Now); Console.WriteLine($"      parts, ms a tick: table {(Now[0] - Was[0]) / n0:F2}, groups and the war {(Now[1] - Was[1]) / n0:F2}, bodies {(Now[2] - Was[2]) / n0:F2}, results {(Now[3] - Was[3]) / n0:F2}");
-            Console.WriteLine($"{hour,4}  {kept,7:F0}  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F1}  {s.Tally.StuckBugs,10} | {Line(s)} | stuck by duty {string.Join(" ", s.Tally.StuckBy.Select((v, k) => v > 0 ? $"{(k < Duties.Length ? Duties[k] : k.ToString())}:{v}" : "").Where(x => x != ""))}{(s.War.Awake ? "  AWAKE" : "")}");
+            Console.WriteLine($"{s.Tick / 72000.0,4:F0}  {kept,7:F0}  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F1}  {s.Tally.StuckBugs,10} | {Line(s)} | stuck by duty {string.Join(" ", s.Tally.StuckBy.Select((v, k) => v > 0 ? $"{(k < Duties.Length ? Duties[k] : k.ToString())}:{v}" : "").Where(x => x != ""))}{(s.War.Awake ? "  AWAKE" : "")}");
+            Console.Write(s.HivePlaces()); if (Keep is not null) { var held = Stopwatch.StartNew(); var save = Dirtside.Sim.Save.WarSave.Take(s, new Dirtside.Sim.Save.SaveInfo("hive", "", default, 0, "", "")); var still = held.Elapsed.TotalMilliseconds; save.Write(Keep); Console.WriteLine($"      saved as {Keep}: {new FileInfo(Keep).Length / 1048576.0:F1} MB, the war stood still {still:F0} ms"); }
             if (w.Elapsed.TotalMinutes > 14.5) { Console.WriteLine($"stopped at hour {hour}: 14.5 minutes of PC time"); break; }
         }
         var hv = s.Hive(); if (s.War.Awake) { Console.WriteLine("FAIL: the Hive woke in a quiet war"); fail++; } if (hv.Places < 2) { Console.WriteLine("FAIL: it raised no new place"); fail++; } if (hv.Burrows < 8 + hv.Places - 1) { Console.WriteLine("FAIL: a place without its own burrow"); fail++; }

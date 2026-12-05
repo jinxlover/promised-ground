@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     /// <summary>One of ours hurt one of this household. They answer at once, whoever they are. One thread.</summary>
     private void Stung(Household h, int by)
     {
-        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; Woken(h.X, h.Z); if ((uint)by >= (uint)_b.Length || _hive.PlaceOf.Length == 0) return;
+        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < _hive.Deep.Length) _hive.Deep[h.I] = false; Woken(h.X, h.Z); if ((uint)by >= (uint)_b.Length || _hive.PlaceOf.Length == 0) return;
         // It knows where that came from: the nest's place is threatened there.
         ref var o = ref _b[by]; var p = HomePlace(h); if (p is not null && (o.X - p.X) * (o.X - p.X) + (o.Z - p.Z) * (o.Z - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = o.X; p.ThreatZ = o.Z; } Spotted(o.X, o.Z, 1, false);
         if (_hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) GiveHouse(h, new Told(OrderKind.Attack, 0, o.X, o.Z));

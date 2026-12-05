@@ -83,6 +83,6 @@ public sealed partial class BattleData
     /// <param name="Change">How fast it changes: the share of new nests that take the shell that did best against what killed most of them. 0: never.</param>
     public sealed record HiveData(int Most, int Iron, int Copper, int Nitre, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
-        float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 4000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
+        float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f);
 }

@@ -36,6 +36,8 @@ internal sealed class HiveMind
     public readonly List<int> Refused = new(32);
     /// <summary>By nest: its place (-1 none), what it is doing for the Hive (<see cref="Home"/>...), and since when it is cut off from every link (-1: it isn't).</summary>
     public int[] PlaceOf = [], Cut = [], Since = []; public byte[] Doing = []; public bool[] Wild = [];
+    /// <summary>By nest: deep asleep at home, far from us: its bodies (but its workers) are not stepped, copied or in the table of neighbours until it stirs. Worked out every second.</summary>
+    public bool[] Deep = [];
     public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4;
     public int LastSpread, Raised, NextScout, RestUntil, Attacks, CalledBack, ThinkAt, AwakeAll = -1;
     /// <summary>What its bodies have seen of us: for every 256 m square the last tick somebody of ours was seen there (0: never), how many, and whether trucks.</summary>
