@@ -8,10 +8,32 @@ public static class WarLook
 {
     public static readonly Vector3 Ours = new(0.80f, 0.17f, 0.012f), Theirs = new(0.30f, 0.50f, 0.03f);
 
-    public static Vector3 Of(Good g) => g switch
+    /// <summary>A good's colour. Ore (iron, copper, coal) is the one colour planet.json gives it, on the ground, the map, crates, trucks and labels alike.</summary>
+    public static Vector3 Of(Good g) => (uint)g < (uint)OreColours.Length && OreColours[(int)g] is { } ore ? ore : g switch
     {
-        Good.Rounds => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Coal => new(0.72f, 0.66f, 0.34f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), _ => new(0.3f, 0.28f, 0.25f),
+        Good.Rounds => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Coal => new(0.02f, 0.02f, 0.02f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), _ => new(0.3f, 0.28f, 0.25f),
     };
+
+    /// <summary>Whether planet.json gave this good an ore colour.</summary>
+    public static bool IsOre(Good g) => (uint)g < (uint)OreColours.Length && OreColours[(int)g] is not null;
+
+    /// <summary>By good: the colour of its ore in planet.json (the first used ore of that good), linear; null for goods that aren't ore. Read once.</summary>
+    private static readonly Vector3?[] OreColours = Ores();
+    private static Vector3?[] Ores()
+    {
+        var into = new Vector3?[Enum.GetValues<Good>().Max(g => (int)g) + 1];
+        try { foreach (var o in Dirtside.Sim.Battle.BattleData.Load().Planet.Ores) if (o.Used && o.Good != Good.None && (int)o.Good < into.Length && into[(int)o.Good] is null && Hex(o.Colour) is { } c) into[(int)o.Good] = c; }
+        catch (Exception) { } // a type initializer must never throw: without the data, the old colours below stand
+        return into;
+    }
+
+    /// <summary>"#rrggbb" (sRGB, as written in the data) as a linear colour, or null when it isn't one.</summary>
+    public static Vector3? Hex(string? text)
+    {
+        if (text is not { Length: 7 } || text[0] != '#' || !int.TryParse(text.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var c)) return null;
+        return new Vector3(Linear(c >> 16 & 255), Linear(c >> 8 & 255), Linear(c & 255));
+        static float Linear(int v) { var f = v / 255f; return f <= 0.04045f ? f / 12.92f : MathF.Pow((f + 0.055f) / 1.055f, 2.4f); }
+    }
 
     public static Vector3 Of(string kind, Purpose does, Side side) => kind switch
     {
