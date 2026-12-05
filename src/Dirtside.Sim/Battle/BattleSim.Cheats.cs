@@ -12,8 +12,9 @@ public sealed partial class BattleSim : ICheatable
     [
         ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Truck bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
         ("Riflemen", "soldier_rifle", Side.Humans), ("Machine gunners", "soldier_gunner", Side.Humans), ("Rocket soldiers", "soldier_rifle", Side.Humans), ("Medics", "soldier_rifle", Side.Humans), ("Soldiers, mixed", "", Side.Humans),
+        ("Flame bugs", "bug_taper", Side.Bugs), // last, so the numbers above (and saved recordings) keep their meaning
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman]; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper]; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get; set; }
@@ -88,7 +89,7 @@ public sealed partial class BattleSim : ICheatable
     {
         var n = 0; for (var i = 0; i < _b.Length; i++)
         {
-            ref var b = ref _b[i]; if (!b.Alive || b.Gone || !Within(b, x, z, r)) continue; n++; b.Hp = b.Full; b.Bleed = b.Press = b.Chip = 0; b.PartsLost = 0; if (b.Side != Side.Humans) continue; b.Nerve = MathF.Max(b.Nerve, _d.People.Nerve); b.Broken = false;
+            ref var b = ref _b[i]; if (!b.Alive || b.Gone || !Within(b, x, z, r)) continue; n++; b.Hp = b.Full; b.Bleed = b.Press = b.Chip = 0; b.PartsLost = 0; if (b.Side != Side.Humans) continue; b.Nerve = MathF.Max(b.Nerve, _d.People.Nerve); b.Broken = false; b.Asleep = false; b.Gassed = 0;
             if (!b.Down) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Down = b.Stable = false; b.Downs = 0; b.Work = 0; Do(ref b, Act.Idle);
         }
         return n;

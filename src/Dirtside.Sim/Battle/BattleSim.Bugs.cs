@@ -47,7 +47,7 @@ public sealed partial class BattleSim
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>
     private void Sense(int i, ref Body b, Household h, ref Task t)
     {
-        if (b.Role == Role.Porter || _w is not null && !h.Awake) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; else if (_tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false); if (b.Threat < 0 && _w is not null && Wild(h)) b.Threat = Closest(b.X, b.Z, reach, Side.Bugs, true, notGroup: b.Group); // hive: a wild nest fights any bug of another nest it meets
+        if (b.Role == Role.Porter || _w is not null && !h.Awake) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer or Role.Taper) reach = 3; else if (_tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false); if (b.Threat < 0 && _w is not null && Wild(h)) b.Threat = Closest(b.X, b.Z, reach, Side.Bugs, true, notGroup: b.Group); // hive: a wild nest fights any bug of another nest it meets
         if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.Seen(b.X, b.Z); b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = First(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= UInt128.One << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
     }
 
@@ -97,6 +97,7 @@ public sealed partial class BattleSim
         var g = _d.Bugs; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return; } if (b.InTrench) { b.Wait = MathF.Min(b.Wait, 1.2f); if (b.Wait <= 0) { var far = Closest(b.X, b.Z, 24, Side.Humans, true); if (far >= 0 && _s[far].InTrench && _g.PathLength(b.Node, _s[far].Node) < 34) b.Threat = far; else { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.NobodyHere, b.X, b.Z); } b.Wait = 1; } Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
         float dx = t.X - b.X, dz = t.Z - b.Z, d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); var exposed = Exposed(h, _g.Seen(b.X, b.Z)) > 0.35f || b.Hurt > 0;
         if (b.Role == Role.Censer) { Censes(i, ref b, h, ref t, k, pace, think, d, fx); return; }
+        if (b.Role == Role.Taper) { Tapers(i, ref b, h, ref t, k, pace, think, d, fx); return; }
         if (b.State == 5) b.State = 0;
         if (b.Role == Role.Swarm)
         {
@@ -133,9 +134,38 @@ public sealed partial class BattleSim
         var s = _d.Spray; if (b.Cool <= 0 && think)
         {
             var best = -1; var bs = 0f; for (var n = 0; n < _g.Lookout.Length; n++) { if (h.Gun[n] < 0.2f) continue; var l = _g.Lookout[n]; float dx = l.X - b.X, dz = l.Z - b.Z, r = MathF.Sqrt(dx * dx + dz * dz); if (r > s.Reach || r < s.Least) continue; var score = h.Gun[n] + b.Dice.Unit() * 0.5f; if (score > bs) { bs = score; best = n; } }
-            if (best >= 0) { var l = _g.Lookout[best]; b.Cool = s.Pause * b.Dice.Range(0.8f, 1.4f); b.Yaw = b.AimYaw = MathF.Atan2(l.X - b.X, l.Z - b.Z); b.Act = Act.Fire; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Spray, i); f.X = l.X + Bell(ref b.Dice) * s.Spread; f.Z = l.Z + Bell(ref b.Dice) * s.Spread * 2; f.At = 0.3f; if (_tick - b.LastDeed > 120) { b.LastDeed = _tick; fx.Decide(i, false, Choice.SprayAt, Why.Dangerous, l.X, l.Z, best); } }
+            if (best >= 0) { var l = _g.Lookout[best]; b.Cool = s.Pause * b.Dice.Range(0.8f, 1.4f); b.Yaw = b.AimYaw = MathF.Atan2(l.X - b.X, l.Z - b.Z); b.Act = Act.Fire; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Spray, i); f.X = l.X + Bell(ref b.Dice) * s.Spread; f.Z = l.Z + Bell(ref b.Dice) * s.Spread * 2; f.At = 0.3f; f.W = GrenadeFor(l.X, l.Z); if (_tick - b.LastDeed > 120) { b.LastDeed = _tick; fx.Decide(i, false, Choice.SprayAt, Why.Dangerous, l.X, l.Z, best); } }
         }
         if (b.Act == Act.Fire && b.ActTime < 1.1f || d < s.Reach * 0.86f) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Fire || b.ActTime > 1.1f) Do(ref b, Act.Idle); return; } if (think) Way(ref b, h, t.X, t.Z, false); var v = MathF.Min(k.Run * pace, 2.9f); float ux = b.WX, uz = b.WZ; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk);
+    }
+
+    /// <summary>Which grenade a Glue bug throws at a gun (0 smoke, 1 gas, 2 HE), by what the Hive has learnt (HiveMind.Known): gas into a trench or bunker our own melee is close to; HE at men in the open, or when gas isn't known; else smoke, to blind the guns while the melee crosses.</summary>
+    private ushort GrenadeFor(float x, float z)
+    {
+        var known = _hive.Known; bool gas = (known & 1UL << (int)Lesson.Gas) != 0, he = (known & 1UL << (int)Lesson.He) != 0; if (!gas && !he) return 0;
+        var man = Closest(x, z, 8, Side.Humans, true); var dug = man >= 0 && (_s[man].InTrench || _s[man].Inside || _w is not null && _g.DugIn(_s[man].X, _s[man].Z));
+        var mate = gas && dug ? Closest(x, z, _d.Spray.CloseAt, Side.Bugs, true) : -1; var close = mate >= 0 && _s[mate].Kind is not (CenserKind or TaperKind);
+        return gas && dug && close ? (ushort)1 : he && (!dug || !gas) ? (ushort)2 : (ushort)0;
+    }
+
+    /// <summary>The Flame bug: behind the melee to flame.reach of the nearest man it sees (longer if it was fed something that burns hotter), stops, and burns every flame.pause.</summary>
+    private void Tapers(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, bool think, float d, FxList fx)
+    {
+        var fl = _d.Flame; var hot = _d.Shells[b.Shell].Flame; var reach = fl.Reach * hot;
+        if (think) { b.Target = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Target >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Target].X, _s[b.Target].Z)) b.Target = -1; }
+        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1;
+        if (b.Target >= 0)
+        {
+            ref var s = ref _s[b.Target]; float dx = s.X - b.X, dz = s.Z - b.Z, r = MathF.Sqrt(dx * dx + dz * dz);
+            if (r >= fl.Least && r <= reach * 1.1f)
+            {
+                Move(i, ref b, 0, 0, false); var to = MathF.Atan2(dx, dz); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * Dt);
+                if (b.Cool <= 0 && MathF.Abs(Angle(b.Yaw, to)) < 0.4f) { b.Cool = fl.Pause * b.Dice.Range(0.85f, 1.25f); b.Act = Act.Fire; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Flame, i, b.Target); f.X = s.X + Bell(ref b.Dice) * fl.Spread; f.Z = s.Z + Bell(ref b.Dice) * fl.Spread; f.P = hot; f.At = 0.3f; if (_tick - b.LastDeed > 120) { b.LastDeed = _tick; fx.Decide(i, false, Choice.SprayAt, Why.Dangerous, s.X, s.Z, b.Target); } }
+                else if (b.Act != Act.Fire || b.ActTime > 1.1f) Do(ref b, Act.Idle);
+                return;
+            }
+        }
+        if (think) Way(ref b, h, t.X, t.Z, d < 16); var v = MathF.Min(k.Run * pace, 2.9f); float ux = b.WX, uz = b.WZ; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk);
     }
 
     /// <summary>Goes by low ground to a place that sees the line, watches, and carries home what it saw. Dead scouts tell nothing.</summary>
