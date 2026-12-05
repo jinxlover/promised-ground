@@ -39,7 +39,7 @@ public sealed partial class BattleSim
         foreach (var s in w.Buildings)
         {
             if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Bank or Purpose.Headquarters or Purpose.Trench or Purpose.Bunker)) continue; var at = new Vector2(s.X, s.Z); var ahead = Vector2.Dot(at - here, u); if (ahead < past) continue;
-            var d = Vector2.Distance(at, here); if (d < bd) { bd = d; best = at; behind = KindOf(s).Does == Purpose.Trench ? 0 : MathF.Max(KindOf(s).HalfDeep, 4) + 6; } // join: build's trench lines (stand in them) and bunkers count too
+            var d = Vector2.Distance(at, here); if (d < bd) { bd = d; best = at; behind = KindOf(s).Does switch { Purpose.Trench => 0, Purpose.Bunker => KindOf(s).HalfDeep + 2, _ => MathF.Max(KindOf(s).HalfDeep, 4) + 6 }; } // trench lines: in them (PostsFor finds the dug part); a bunker: close behind its wall, which is cover now (BattleSim.Score.cs)
         }
         return best + u * behind;
     }

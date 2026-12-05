@@ -99,7 +99,7 @@ public sealed partial class BattleSim
         {
             if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue; var teams = s.Hands / ISimView.TicksPerSecond / 4; s.Hands = 0; var gain = teams <= 3 ? teams : 3 + (teams - 3) * bd.AfterThree; s.Busy = MathF.Min(1, teams);
             s.Why = teams > 0 ? "" : any ? "Waiting for Engineers" : "No Engineers left: the ship makes more"; if (gain <= 0) continue;
-            s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; Finish(s); }
+            s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
         Teams(); Squadwork();
     }
@@ -119,6 +119,7 @@ public sealed partial class BattleSim
         while (s.Laid < s.Long && (s.Laid + 2 <= to || s.Built >= 1))
         {
             var from = s.Laid; var end = MathF.Min(s.Long, from + 2); var p = a + dir * from; var q = a + dir * end; s.Laid = end;
+            _w!.CoverVersion++; // cover: idle squads look again (BattleSim.War.Cover.cs)
             if (d.Does == Purpose.Trench) { _g.Trench(p.X, p.Y, q.X, q.Y); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
             else { var m = (p + q) / 2; _g.Mound(m.X, m.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, m.X, m.Y, bd.BankHeight, default, bd.BankRadius)); }
         }
@@ -244,7 +245,7 @@ public sealed partial class BattleSim
         if (f.B < 0)
         {
             var q = _squads[_b[f.A].Group]; if (q.Heaped >= bd.Kit) return; q.HeapWork += f.P; if (q.HeapWork < bd.BankSeconds * ISimView.TicksPerSecond) return; q.HeapWork = 0; var p = HeapSpot(q, q.Heaped++);
-            _g.Mound(p.X, p.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); return;
+            _g.Mound(p.X, p.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); w.CoverVersion++; return; // cover: idle squads look again
         }
         if (f.B >= w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Ruin) return; if (s.Built < 1) { s.Hands += f.P; return; }
         var d = KindOf(s); if (s.Hp >= d.Health) return; var team = f.P / 4 * Dt;

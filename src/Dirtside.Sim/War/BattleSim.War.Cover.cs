@@ -1,0 +1,181 @@
+using System.Numerics;
+using Told = Dirtside.Sim.Order;
+
+namespace Dirtside.Sim.Battle;
+
+// Cover in a war (owner of this file: the cover track). Build 3, items 16 and 9: a right-click on or near a dug trench puts the squad IN it, a line dragged along one snaps onto it,
+// and idle squads go into new cover near them by themselves (not when told Hold). Also says where each man stands (Body.Where) and at which kind of building he idles (Body.By).
+// Nothing here allocates: the places are written straight into the squad's posts, the pieces of trench looked at go on the stack.
+public sealed partial class BattleSim
+{
+    /// <summary>When not zero: the way a squad must face, set while the idle look works out a move for it, so the posts face the bugs and not the way they walk.</summary>
+    [Save.Made("scratch of the idle look for cover, zero between steps")] private Vector2 _faceAs;
+
+    /// <summary>The nearest of our trench lines whose dug part comes within reach of X, Z, leaving out those in skip: its place in the list, how far along it (metres from its start) X, Z meets it, and how far off. -1: none.</summary>
+    private int TrenchNear(float x, float z, float reach, ReadOnlySpan<int> skip, out float along, out float off)
+    {
+        var all = _w!.Buildings; var best = -1; along = 0; off = reach; var p = new Vector2(x, z);
+        for (var k = 0; k < all.Count; k++)
+        {
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || s.Laid <= 0 || KindOf(s).Does != Purpose.Trench || skip.Contains(k)) continue; var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
+            var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Laid); var d = Vector2.Distance(a + dir * t, p); if (d <= off) { off = d; along = t; best = k; }
+        }
+        return best;
+    }
+
+    /// <summary>The squad's posts along the dug trench nearest X, Z (within commands.trenchNear): a place every commands.trenchSpace metres, from where X, Z meets it outwards, leaving out places
+    /// other squads hold or were given; on to the next piece when one is full. Who doesn't fit stands 3 m behind it. They face across it: the side of face (zero: towards the bugs, <see cref="TrenchFace"/>).
+    /// False, and the posts as they were: no dug trench there, or not one free place in it.</summary>
+    private bool TrenchPosts(Squad q, float x, float z, Vector2 face)
+    {
+        var c = _d.Commands; if (_w is null || c.TrenchNear <= 0 || c.TrenchSpace <= 0) return false; var men = Standing(q); if (men == 0) return false;
+        Span<int> used = stackalloc int[8]; var pieces = 0; var put = 0; var i = 0; Vector2 n = default, first = default, firstDir = default; var sp = c.TrenchSpace;
+        while (put < men && pieces < used.Length)
+        {
+            var slot = TrenchNear(x, z, c.TrenchNear, used[..pieces], out var along, out _); if (slot < 0) break; used[pieces++] = slot; var s = _w.Buildings[slot]; var a = LineStart(s); var dir = Along(s);
+            if (pieces == 1)
+            {
+                var across = new Vector2(dir.Y, -dir.X); var want = face == Vector2.Zero ? TrenchFace(q, x, z) : face; n = Vector2.Dot(across, want) >= 0 ? across : -across; first = a + dir * along; firstDir = dir;
+            }
+            float lo = 0.5f, hi = s.Laid - 0.5f; if (hi < lo) lo = hi = s.Laid / 2; var t0 = Math.Clamp(along, lo, hi);
+            for (var k = 0; put < men; k++)
+            {
+                var off = (k + 1) / 2 * sp; if (off > hi - lo + sp) break; var t = (k & 1) == 1 ? t0 + off : t0 - off; if (t < lo - 0.01f || t > hi + 0.01f) continue;
+                var p = a + dir * t; if (Held(q, p, i)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++;
+            }
+        }
+        if (put == 0) return false;
+        for (var k = 0; put < men; k++, put++) // the rest: 3 m behind the trench, each in the best cover near his place
+        {
+            while (!_b[q.First + i].Able) i++; var rest = men - put; var p = first - n * 3 + firstDir * ((k - (rest + k - 1) / 2f) * c.Space); p = Best(q, p, n, i, true); q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; i++;
+        }
+        q.Anchor = -1; q.Face = MathF.Atan2(n.X, n.Y); Array.Fill(q.PostYaw, q.Face); LayRest(q, x, z); return true;
+    }
+
+    /// <summary>A place in a trench is held: one of this squad's men before man i has it, or another squad's man stands or goes there, or it was given in this same question (<see cref="_taken"/>).</summary>
+    private bool Held(Squad q, Vector2 p, int i)
+    {
+        const float apart = 1.2f * 1.2f;
+        for (var o = 0; o < i; o++) if (_b[q.First + o].Able && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), p) < apart) return true;
+        for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], p) < apart) return true;
+        for (var k = 0; k < Infantry; k++)
+        {
+            var r = _squads[k]; if (r == q || r.Able == 0 || (r.X - p.X) * (r.X - p.X) + (r.Z - p.Y) * (r.Z - p.Y) > 120 * 120) continue;
+            for (var m = 0; m < r.Count; m++) if (_b[r.First + m].Able && Vector2.DistanceSquared(new Vector2(r.PostX[m], r.PostZ[m]), p) < apart) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Which way men in a trench face when nothing else says: towards the bugs they see; else away from where they would run (<see cref="Lives"/>); else the way they walked; else as they faced.</summary>
+    private Vector2 TrenchFace(Squad q, float x, float z)
+    {
+        if (q.SeenN > 0) return new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc));
+        var away = new Vector2(x - q.FleeX, z - q.FleeZ); if ((q.FleeX != 0 || q.FleeZ != 0) && away.LengthSquared() > 1) return Vector2.Normalize(away);
+        var walk = new Vector2(x - q.X, z - q.Z); if (walk.LengthSquared() > 64) return Vector2.Normalize(walk);
+        return float.IsNaN(q.Face) ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : new Vector2(MathF.Sin(q.Face), MathF.Cos(q.Face));
+    }
+
+    /// <summary>A line drawn with the mouse runs along a dug trench: at least commands.trenchShare of it lies within 1.5 m of one.</summary>
+    private bool AlongTrench(Vector2 a, Vector2 b)
+    {
+        var c = _d.Commands; if (_w is null || c.TrenchShare <= 0) return false; const int Looks = 16; var on = 0;
+        for (var k = 0; k < Looks; k++) { var p = Vector2.Lerp(a, b, k / (Looks - 1f)); if (TrenchNear(p.X, p.Y, 1.5f, default, out _, out _) >= 0) on++; }
+        return on >= c.TrenchShare * Looks;
+    }
+
+    // ---- Idle squads look for cover
+
+    /// <summary>Each tick, one thread (from <see cref="Queues"/>): each squad once a second says where its men stand, and an idle one looks for better cover near it.</summary>
+    private void IdleCovers()
+    {
+        for (var k = _tick % ISimView.TicksPerSecond; k < Infantry; k += ISimView.TicksPerSecond) { var q = _squads[k]; if (q.Able == 0) continue; WhereMen(q); IdleCover(q); }
+    }
+
+    /// <summary>Standing idle, so it may look for cover: holding where it was sent, not told Hold (H), seeing and hearing no bugs, no orders waiting, not under the AI commander, not a band,
+    /// not Engineers at work, nobody on a truck, in a bunker or asleep.</summary>
+    private bool IdleNow(Squad q)
+    {
+        if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Band >= 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
+        if (q.Trade == Trade.Engineers ? q.Hand == 2 || Site(q) is not null : q.Trade != Trade.Soldiers) return false;
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }
+        return true;
+    }
+
+    /// <summary>An idle squad looks for better cover within commands.idleCoverReach, after commands.idleWait seconds of quiet, whenever cover was made or lost (<see cref="WarState.CoverVersion"/>)
+    /// and every commands.idleLook seconds. In order: a bunker of ours with room, then the trench lines, banks and buildings near (the one cover score). It goes only for a clear gain (commands.idleGain
+    /// a man), never into gas. Reach 0: never.</summary>
+    private void IdleCover(Squad q)
+    {
+        var c = _d.Commands; var w = _w!; if (c.IdleCoverReach <= 0) return; if (!IdleNow(q)) { q.IdleSince = _tick; return; }
+        var tps = ISimView.TicksPerSecond; var since = _tick - q.IdleSince; var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - q.Quiet < wait) return;
+        var look = Math.Max(tps, (int)(c.IdleLook * tps)); if (q.CoverSeen == w.CoverVersion && (since - wait) % look >= tps) return; q.CoverSeen = w.CoverVersion;
+        var face = IdleFace(q); var here = new Vector2(q.X, q.Z); var reach = c.IdleCoverReach;
+
+        // 1. A bunker of ours with room: in, by the very order a player gives (BattleSim.War.Garrison.cs decides whether it can).
+        foreach (var s in w.Buildings)
+        {
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Bunker || Vector2.Distance(new(s.X, s.Z), here) > reach || InGas(s.X, s.Z) || !CanEnter(q.I, s.X, s.Z).Can) continue;
+            if (Enter(q, new Told(OrderKind.Move, q.I, s.X, s.Z, What: 2))) return;
+        }
+
+        // 2. Trench lines, banks and buildings near: where the squad would stand for each, scored as the men would be; the best if it is clearly better than here.
+        var now = 0f; var able = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; now += Score(b.X, b.Z, face); able++; } if (able == 0) return; now /= able;
+        var bestGain = c.IdleGain; var to = Vector2.Zero; var found = false; Keeping(q.Count); Keep(q, 0, 0);
+        try
+        {
+            foreach (var s in w.Buildings)
+            {
+                if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
+                if (s.Long > 0)
+                {
+                    if (s.Laid <= 0 || d.Does is not (Purpose.Trench or Purpose.Bank)) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
+                    if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
+                }
+                else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
+                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y)) continue;
+                _faceAs = face; PostsFor(q, Order.Reinforce, p.X, p.Y, default); _faceAs = default;
+                var then = 0f; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) then += Score(q.PostX[i], q.PostZ[i], face); then /= able; PutBack(q, 0, 0);
+                if (then - now > bestGain) { bestGain = then - now; to = p; found = true; }
+            }
+        }
+        finally { _faceAs = default; }
+        if (!found) return;
+        _faceAs = face; try { Send(q, Order.Reinforce, to.X, to.Y); } finally { _faceAs = default; } q.Quick = false; q.IdleSince = _tick;
+    }
+
+    /// <summary>The way an idle squad watches: towards the bugs it sees, else away from where it would run (the bugs it knows of), else as it faces.</summary>
+    private Vector2 IdleFace(Squad q)
+    {
+        if (q.SeenN > 0) return new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var away = new Vector2(q.X - q.FleeX, q.Z - q.FleeZ);
+        if ((q.FleeX != 0 || q.FleeZ != 0) && away.LengthSquared() > 1) return Vector2.Normalize(away);
+        return float.IsNaN(q.Face) ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : new Vector2(MathF.Sin(q.Face), MathF.Cos(q.Face));
+    }
+
+    /// <summary>Inside a cloud of gas now.</summary>
+    private bool InGas(float x, float z)
+    {
+        var now = _tick * Dt; for (var k = 0; k < _cloudN; k++) { ref var c = ref _clouds[k]; if (c.Kind == 1 && c.Until > now && (c.X - x) * (c.X - x) + (c.Z - z) * (c.Z - z) < c.R * c.R) return true; } return false;
+    }
+
+    /// <summary>Where each of the squad's men stands, for the picture's idles (<see cref="Body.Where"/>: 0 open, 1 trench, 2 bank or low cover), and, while the squad holds, the kind of the nearest
+    /// building of ours within commands.idleBuildingNear (<see cref="Body.By"/>, -1 none). Men in a bunker, a hospital or on a truck are left as their own code says.</summary>
+    private void WhereMen(Squad q)
+    {
+        var c = _d.Commands; var w = _w!; var holds = q.Order == Order.Hold; var near = c.IdleBuildingNear; Span<int> close = stackalloc int[6]; var closeN = 0;
+        if (holds && near > 0)
+        {
+            var spread = 30f; for (var k = 0; k < w.Buildings.Count; k++)
+            {
+                var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || s.Long > 0) continue; var d = KindOf(s); var r = MathF.Max(d.HalfWide, d.HalfDeep);
+                if ((s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) > (near + r + spread) * (near + r + spread)) continue; if (closeN < close.Length) close[closeN++] = k;
+            }
+        }
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Alive || b.Riding || b.Within >= 0) continue;
+            b.Where = (byte)(_g.DugIn(b.X, b.Z) ? 1 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0);
+            var by = -1; var bd = near; for (var k = 0; k < closeN; k++) { var s = w.Buildings[close[k]]; var d = KindOf(s); var e = MathF.Sqrt((s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z)) - MathF.Max(d.HalfWide, d.HalfDeep); if (e <= bd) { bd = e; by = s.Kind; } }
+            b.By = by;
+        }
+    }
+}

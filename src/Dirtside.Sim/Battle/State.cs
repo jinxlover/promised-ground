@@ -109,6 +109,8 @@ internal sealed class Squad
     // ---- Build 3. Band: the head of the band it fights in, or -1. Enter: the building (Number) it was told to go into, or -1 (a truck it boarded names it in Ride.Holds).
     // CoverSeen: the war's CoverVersion when it last looked for cover nearby; IdleSince: the tick since which it has stood idle. Aide: 0 the player's own, 1 Defend, 2 Advance under the AI commander.
     public int Band = -1, Enter = -1, CoverSeen, IdleSince; public byte Aide;
+    /// <summary>Told Hold (H) by the player: they stay where they are and never go looking for cover by themselves (the cover track, BattleSim.War.Cover.cs).</summary>
+    public bool Holds;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 

@@ -48,6 +48,7 @@ public sealed partial class BattleSim
     /// <summary>Carries out an order now.</summary>
     private void Obey(Squad q, in Told o, float x, float z)
     {
+        if (o.Kind != OrderKind.Face) q.Holds = o.Kind == OrderKind.Hold; // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs)
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z, o); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
@@ -80,6 +81,7 @@ public sealed partial class BattleSim
     private void Queues()
     {
         if (_tick % 20 == 0) TidyBands(); // bands: the fallen leave, a new head is found (BattleSim.Bands.cs)
+        if (_w is not null) IdleCovers(); // where men stand, and idle squads look for cover (BattleSim.War.Cover.cs)
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.QueueN == 0 && !q.Patrols && q.Follows < 0 && !q.Suspended) continue; if (q.Able == 0 && Standing(q) == 0) { q.QueueN = 0; q.Patrols = q.Suspended = false; q.Follows = -1; continue; }
@@ -104,6 +106,7 @@ public sealed partial class BattleSim
         if (o.What == 0 && o.Shape is Formation.Line or Formation.Wedge || order == Order.FallBack || order == Order.Hold)
         {
             var node = NodeNear(-1, x, z); if (node >= 0 && Vector2.Distance(_g.Node[node], new Vector2(x, z)) < _d.Commands.TrenchNear) { PostsInTrench(q, node, 1); return; }
+            if (_w is not null && order != Order.Hold && TrenchPosts(q, x, z, _faceAs)) return; // on or near a dug trench: in it (BattleSim.War.Cover.cs). Hold (H) stays where it is.
             var face = PostsInCover(q, x, z, order); if (_w is not null) { q.Face = MathF.Atan2(face.X, face.Y); Array.Fill(q.PostYaw, q.Face); }
             return;
         }
@@ -113,7 +116,9 @@ public sealed partial class BattleSim
     /// <summary>A formation round a point, or men along a line drawn with the mouse (What = 1: X, Z to ToX, ToZ; they face left of it as one looks along). Each takes the best cover near his place.</summary>
     private void Lay(Squad q, Order order, float x, float z, in Told o)
     {
-        q.Anchor = -1; var f = FrameOf(q, q.X, q.Z, x, z, o, Standing(q)); var n = 0; LayInto(q, f, ref n); LayRest(q, x, z);
+        q.Anchor = -1; var f = FrameOf(q, q.X, q.Z, x, z, o, Standing(q));
+        if (f.Line && f.Shape is not (Formation.Ring or Formation.Column) && AlongTrench(f.A, f.B) && TrenchPosts(q, f.Mid.X, f.Mid.Y, f.Face)) return; // drawn along a dug trench: they fill it, facing the side the drag says
+        var n = 0; LayInto(q, f, ref n); LayRest(q, x, z);
         q.Face = o.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y);
     }
 
@@ -178,7 +183,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < 17; k++)
         {
             var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
-            var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f; else if (_w is not null && _g.DugIn(t.X, t.Y)) score += 1.2f; // a war's dug trench line, as PostsInCover (a band's plain line comes here)
+            var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs), as PostsInCover
             for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f;
             for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
         }
@@ -188,7 +193,7 @@ public sealed partial class BattleSim
     /// <summary>How hidden a man is there, looking that way: 0 in the open .. 1.</summary>
     private float CoverAt(float x, float z, float yaw)
     {
-        if (float.IsNaN(yaw)) return 0; float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw); var lip = MathF.Max(_g.Walk(x + fx * 1.4f, z + fz * 1.4f), _g.Walk(x + fx * 2.6f, z + fz * 2.6f)) - _g.Walk(x, z); return Math.Clamp(lip / 1.1f, 0, 1);
+        if (float.IsNaN(yaw)) return 0; return Math.Clamp(Score(x, z, yaw) / 1.1f, 0, 1); // the one cover score: a dug trench is full cover
     }
 
     // ---- The question: where would they stand?
@@ -251,7 +256,7 @@ public sealed partial class BattleSim
     /// <summary>One man's ghost: at X, Z looking along yaw; in a trench if he stands on one of the battle's nodes or in a war's dug line.</summary>
     private PostGuess GuessAt(int id, float px, float pz, float yaw, bool node)
     {
-        var trench = node || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw); return new PostGuess(id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench, LevelOf(cover, trench));
+        var trench = node || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw); return new PostGuess(id, px, pz, yaw, cover, trench || cover >= _d.Commands.LowCover ? Act.TakeCover : Act.Aim, trench, LevelOf(cover, trench));
     }
 
     /// <summary>Room for the posts of so many places (a squad, or a whole band), made once and kept.</summary>
