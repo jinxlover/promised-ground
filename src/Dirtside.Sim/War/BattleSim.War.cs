@@ -163,7 +163,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < dug.Length; n++) { var a = (n + 0.5f) * MathF.Tau / dug.Length; float x = p.HiveX + 62 * MathF.Cos(a), z = p.HiveZ + 62 * MathF.Sin(a), yaw = MathF.Atan2(MathF.Cos(a), MathF.Sin(a)); dug[n] = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Put("bug_burrow", x, z, yaw); } _burrows = dug; HeapBurrows();
         var pits = 0; foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(p.HiveX, p.HiveZ)) < 220 && pits++ < hv.Pits) Put("hive_pit", o.X, o.Z, MathF.PI / 2); for (var n = 0; n < hv.Gardens; n++) { var a = MathF.PI * 0.6f + n * 0.5f; Put("hive_garden", p.HiveX + 105 * MathF.Cos(a), p.HiveZ + 105 * MathF.Sin(a), 0); }
         var left = w.Setup.Bugs; var size = _d.Household.Size; for (int n = 0, ring = 0, at = 0; left > 0; n++) { var r = 110 + ring * 44; var fit = (int)(MathF.Tau * r / 62); var a = (at + 0.5f * (ring & 1)) * MathF.Tau / fit; var part = Math.Min(left, size); if (part < 20 && n > 0 || RaiseHouse(part, SeamOf(_dice.Below(64)), p.HiveX + r * MathF.Cos(a), p.HiveZ + r * MathF.Sin(a)) < 0) break; left -= part; if (++at >= fit) { at = 0; ring++; } }
-        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Tell(NewsKind.Told, "We have landed. Build, make ammunition, and destroy the Hive.", sx, sz);
+        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm(); Tell(NewsKind.Told, "We have landed. Build, make ammunition, and destroy the Hive.", sx, sz);
     }
 
     private int SeamOf(int n) { var name = _d.Household.Seams[n % _d.Household.Seams.Length]; return Array.FindIndex(_d.Shells, s => s.Name == name); }
@@ -177,6 +177,9 @@ public sealed partial class BattleSim
         }
         return false;
     }
+
+    /// <summary>The ground round everybody is worked out before the first step, not in it. Changes nothing but the time.</summary>
+    internal void Warm() { if (_w is null) return; Parallel.For(0, _b.Length, i => { ref var b = ref _b[i]; if (!b.Gone) _g.Walk(b.X, b.Z); }); Parallel.For(0, Infantry, k => { var q = _squads[k]; if (q.Able > 0) _g.Prepare(new Vector3(q.X, 0, q.Z), 0, 1); }); }
 
     // ---- In the step
 

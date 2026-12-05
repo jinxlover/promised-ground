@@ -1,0 +1,54 @@
+# A war on the whole planet in the hidden window: begun from the menu, seen from near and far, saved, left, loaded. Look at the pictures in FOLDER.
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/planet.smoke.txt
+wait 30
+click New war
+wait 90
+pic newwar
+click Begin
+wait 120
+words
+state
+pic landed
+to ship 420
+wait 90
+pic base
+left
+down Ctrl
+key A
+up Ctrl
+wait 10
+speed 4
+wait 600
+clock on
+notches -40 6
+clock off from the base out to the whole planet
+wait 60
+pic planet
+measure 240 the whole planet
+notches 34 6
+wait 60
+pic back
+state
+down Ctrl
+key S
+up Ctrl
+wait 120
+pic saved
+key F9
+wait 120
+pic loaded
+state
+key Space
+wait 240
+all on
+to hive 500
+wait 120
+pic hive
+all off
+wait 60
+pic hive_unseen
+key L
+wait 60
+pic map
+key L
+words

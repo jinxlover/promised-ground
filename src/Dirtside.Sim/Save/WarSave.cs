@@ -84,7 +84,7 @@ public sealed class WarSave
         using var f = Open(file); var (h, _) = Read(f); var old = Notes(f); Fits(h, old); var s = h.Start;
         var war = BattleSim.NewWar(s.Seed, s.War, Numbers.Value.Make(Changed(s)), threads); try
         {
-            var g = Ground(war); for (var i = 0; i < s.Ground.Length; i++) if (g.Length != s.Ground.Length || MathF.Abs(g[i] - s.Ground[i]) > 0.02f) throw new SaveTrouble("This save is from another version of the game, which made planets in another way. It can't be opened with this one.", $"height {i}"); SavedState.Fill(war, f, old); return war;
+            var g = Ground(war); for (var i = 0; i < s.Ground.Length; i++) if (g.Length != s.Ground.Length || MathF.Abs(g[i] - s.Ground[i]) > 0.02f) throw new SaveTrouble("This save is from another version of the game, which made planets in another way. It can't be opened with this one.", $"height {i}"); SavedState.Fill(war, f, old); war.Warm(); return war;
         }
         catch { war.Dispose(); throw; }
     }
