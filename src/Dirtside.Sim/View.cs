@@ -107,7 +107,12 @@ public readonly record struct Happening(HappeningKind Kind, float At, int Body, 
     Vector3 From, float Size);
 
 /// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>
-public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts);
+public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts)
+{
+    /// <summary>Places only: half the width (across its facing) and half the depth (along it) of its box. 0: as wide as <see cref="Radius"/> says.</summary>
+    public float HalfWide { get; init; }
+    public float HalfDeep { get; init; }
+}
 
 /// <summary>The state after a tick. Spans are valid until the next call to Step.</summary>
 public interface ISimView

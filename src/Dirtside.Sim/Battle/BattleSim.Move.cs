@@ -75,6 +75,7 @@ public sealed partial class BattleSim
     /// <summary>How far it is over the open, round what stands. Worked out again twice a second, when the goal moves, and on reaching a corner.</summary>
     private float Over(ref Body b, float x, float z)
     {
+        if (_w is not null && LongWay(ref b, x, z) is > 0 and var far) return far;
         float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 0.5f) return b.WayLong;
         b.WayLong = _g.Way(b.X, b.Z, x, z, out b.WayX, out b.WayZ); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong;
     }

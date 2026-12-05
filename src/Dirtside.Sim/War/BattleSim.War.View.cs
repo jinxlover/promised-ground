@@ -1,0 +1,78 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// What the player sees of the war (WarView.cs). Only reading; nothing here changes the war.
+public sealed partial class BattleSim : IWar
+{
+    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Nitre", "Food", "Howitzers", "Mortars"];
+
+    public bool AtWar => _w is not null;
+    public string NameOf(Good good) => (uint)good < (uint)GoodNames.Length ? GoodNames[(int)good] : "";
+    private bool Unlocked(string? needs) => string.IsNullOrEmpty(needs) || _w!.Known.Contains(needs);
+    private string LockOf(string? needs) => Unlocked(needs) ? "" : _d.Makes.FirstOrDefault(m => m.Name == needs)?.Shown ?? needs!;
+
+    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Reach, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs))).ToArray();
+    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, "")).ToArray();
+    public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i))).ToArray();
+
+    public WarNow War
+    {
+        get
+        {
+            if (_w is not { } w) return default; int soldiers = 0, engineers = 0, workers = 0, free = 0, trucks = 0, idle = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
+            {
+                ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Bugs) { bugs++; continue; }
+                switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
+            }
+            for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
+            return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthOf(w.Hive), w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link);
+        }
+    }
+    private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
+
+    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why); }
+    public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; into[n++] = Now(s); } return n; }
+    public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
+
+    public int CopyStore(int building, Span<StoreNow> into)
+    {
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], WantOf(s, (Good)g), most); } return n;
+    }
+
+    public int CopyQueue(int building, Span<QueueNow> into)
+    {
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; foreach (var m in s.Queue) { if (n == into.Length) break; into[n] = new QueueNow(m, n == 0 ? s.Part : 0, n == 0 && s.Paid, n == 0 && !s.Paid ? WhyNot(m) : ""); n++; } return n;
+    }
+
+    public int CopyStocks(Side side, Span<StockNow> into)
+    {
+        if (_w is not { } w) return 0; var n = 0; var old = (w.Mark + 1) % 12; for (var g = 1; g < WarState.Goods && n < into.Length; g++)
+        {
+            var has = 0; foreach (var s in w.Buildings) if (s.Side == side && s.Stands) has += s.Has[g];
+            into[n++] = new StockNow((Good)g, has, (w.In[(int)side, g] - w.InWas[old, (int)side, g]) / 2f, (w.Out[(int)side, g] - w.OutWas[old, (int)side, g]) / 2f);
+        }
+        return n;
+    }
+
+    public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, true); return n; }
+    public int CopyNews(Span<News> into) { if (_w is not { } w) return 0; var n = Math.Min(Math.Min(w.NewsN, w.News.Length), into.Length); for (var i = 0; i < n; i++) into[i] = w.News[(w.NewsN - 1 - i) % w.News.Length]; return n; }
+
+    /// <summary>The list of places for the picture: the guns that are there, and every building.</summary>
+    private void ShowWar()
+    {
+        var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing) { _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
+        foreach (var s in w.Buildings)
+        {
+            var d = KindOf(s); var health = s.Ruin ? 0 : HealthOf(s); var most = 0; var good = 0; var full = 0; for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } }
+            // The version changes when the shape does: in twentieths, so the shadows aren't drawn again for every scratch.
+            w.Shown[n++] = new PlaceView
+            {
+                Id = s.Number, Kind = (ushort)(FirstBuildingKind + s.Kind), Side = s.Side, X = s.X, Z = s.Z, Yaw = s.Yaw, Built = MathF.Min(1, MathF.Floor(s.Built * 20) / 20), Health = MathF.Ceiling(health * 20) / 20, Busy = s.Busy,
+                Full = d.Holds > 0 ? Math.Clamp(full / (float)d.Holds, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(s.Built * 20) * 32 + (int)MathF.Ceiling(health * 20),
+            };
+        }
+        w.ShownN = n;
+    }
+    private int FirstBuildingKind => _d.Kinds.Length + 3;
+}

@@ -43,7 +43,7 @@ public sealed partial class BattleSim
         if (drag < f.Click) { p.Along = out_ > 1 ? new Vector2(-far.Y, far.X) / out_ : p.Along; p.Wide = smoke ? wall : f.Shape * MathF.Sqrt(area); } else { p.Along = line / drag; p.Wide = smoke ? MathF.Min(drag, wall) : Math.Clamp(drag, MathF.Sqrt(area) / f.Shape, MathF.Max(MathF.Sqrt(area), area / MathF.Max(1, d.Thinnest))); }
         p.Deep = smoke ? 0 : area / p.Wide; p.Rows = smoke ? 1 : Math.Clamp((int)MathF.Round(MathF.Sqrt(p.Guns * p.Deep / p.Wide)), 1, p.Guns); if (!smoke) p.Mid = Snap(p, d, guns);
         var edge = _g.Half - 2; p.Mid = Vector2.Clamp(p.Mid, new Vector2(-edge), new Vector2(edge)); out_ = Vector2.Distance(p.Mid, guns); p.Flight = atOnce ? 0.5f : d.Arc * MathF.Sqrt(out_ + p.Wide * 0.5f);
-        if (out_ < d.Least && !atOnce) p.Why = "Too near the guns"; else if (!loaded) p.Why = "No shells"; Stakes(p, 0, stakes); return p;
+        if (out_ < d.Least && !atOnce) p.Why = "Too near the guns"; else if (_w is not null && out_ > d.Reach && !atOnce) p.Why = "Too far for these guns"; else if (!loaded) p.Why = "No shells"; Stakes(p, 0, stakes); return p;
     }
 
     /// <summary>One stake in the middle of each gun's share. Later salvos move all of them by a part of a share, to fill the gaps.</summary>
@@ -97,14 +97,14 @@ public sealed partial class BattleSim
             if (!y.Player) continue; var d = KindOf(y); var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; } var waiting = false; var slot = 0; var rounds = 0;
             for (var n = 0; n < y.Count; n++)
             {
-                var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
+                var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
                 var crew = Crewed(t, out var gunner); t.Busy = y.Firing && crew >= 2; place.Busy = t.Busy ? 1 : 0; if (!t.Busy) continue; rounds += t.Rounds; if (done) continue; var stake = y.Stake[slot++ % y.Plan.Guns]; if (y.Fired[n]) continue;
                 float dx = stake.X - t.X, dz = stake.Y - t.Z, far = MathF.Sqrt(dx * dx + dz * dz), flight = atOnce ? 0.5f : d.Arc * MathF.Sqrt(far); place.Yaw = t.Yaw = Turn(t.Yaw, MathF.Atan2(dx, dz), 0.8f * Dt); if (now + flight < y.Land || t.Cool > 0.1f) { waiting = true; continue; }
                 y.Fired[n] = true; if (t.Rounds <= 0) continue; if (!y.Shot) { y.Shot = true; y.Seen = Watched(y.Plan.Mid.X, y.Plan.Mid.Y); } var loose = y.Smoke ? d.Settled * 0.5f : !y.Seen ? d.Blind : y.Watched > 0 ? d.Settled : d.First; var edge = _g.Half - 2; var x = Math.Clamp(stake.X + Bell(ref _dice) * loose, -edge, edge); var z = Math.Clamp(stake.Y + Bell(ref _dice) * loose, -edge, edge);
                 t.Rounds--; t.Cool = d.Reload; place.Full = t.Rounds / (float)d.Rounds; var dir = Vector3.Normalize(new Vector3(dx, (y.Mortar ? 1.3f : 0.8f) * far, dz)); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), _b[gunner].Id, -1, (ushort)(y.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre));
                 Launch(y.Smoke ? SmokeShell : y.Mortar ? Mortar : Howitzer, x, z, MathF.Max(0.5f, MathF.Max(y.Land - now, flight * 0.9f) + _dice.Range(-0.5f, 0.5f) * f.Within), gunner, y.Smoke ? d.SmokeWall : 0);
             }
-            if (!y.Firing || waiting || done) continue; if (slot == 0 || rounds == 0 && f.Resupply <= 0) { y.Salvo = y.Salvos; if (!y.Shot) y.Down = now; else { y.Down = y.Land; y.DownFrom = y.From; } continue; }
+            if (!y.Firing || waiting || done) continue; if (slot == 0 || rounds == 0 && (f.Resupply <= 0 || _w is not null)) { y.Salvo = y.Salvos; if (!y.Shot) y.Down = now; else { y.Down = y.Land; y.DownFrom = y.From; } continue; }
             // Everybody has fired. The second salvo waits for what the lookout says of the first, if there is one; the others come as fast as the guns are loaded.
             if (!y.Shot) { y.Land = now + (atOnce ? 1 : d.Reload); Array.Clear(y.Fired); continue; } var told = y.Seen && !y.Smoke; if (told) y.Watched++; y.Salvo++; y.Down = y.Land; y.DownFrom = y.From; y.From = y.Land; if (y.Salvo >= y.Salvos) continue;
             y.Land += atOnce ? 1 : y.Smoke ? MathF.Max(_d.Smoke.Again, d.Reload) : told && y.Watched == 1 ? f.Answer + y.Plan.Flight : d.Reload; y.Shot = false; Array.Clear(y.Fired); Stakes(y.Plan, y.Smoke ? 0 : y.Salvo, y.Stake);

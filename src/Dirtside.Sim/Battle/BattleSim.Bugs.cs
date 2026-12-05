@@ -9,10 +9,10 @@ public sealed partial class BattleSim
     {
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
-        if (b.Riding) { Rides(ref b, k); return; } b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
+        if (b.Riding) { Rides(ref b, k); return; } if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;
         if (b.Act == Act.Work && b.Work > 0) { b.Work -= Dt; Move(i, ref b, 0, 0, false); if (b.Work <= 0) { float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = _d.Bugs.MoundRadius; ref var f = ref fx.Add(FxKind.Bank, i); f.X = b.X + s * (k.Radius + r * 0.6f); f.Z = b.Z + c * (k.Radius + r * 0.6f); f.P = r; f.Q = _d.Bugs.Mound * b.Dice.Range(0.85f, 1.2f); } return; }
-        if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return;
+        if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return; if (_w is not null && Toils(i, ref b, h, ref t, k, pace, fx)) return; if (_w is not null && Gnaws(i, ref b, h, ref t, k, fx)) return;
         switch (t.Duty)
         {
             case Duty.Scout: Scouts(i, ref b, h, ref t, k, pace, think, fx); break;
@@ -47,7 +47,7 @@ public sealed partial class BattleSim
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>
     private void Sense(int i, ref Body b, Household h, ref Task t)
     {
-        if (b.Role == Role.Porter) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; else if (_tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false);
+        if (b.Role == Role.Porter || _w is not null && !h.Awake) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; else if (_tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false);
         if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.SeenBy[_g.CellAt(b.X, b.Z)]; b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= 1UL << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
     }
 
@@ -74,7 +74,8 @@ public sealed partial class BattleSim
     /// <summary>Down the household's way for a few squares ahead, each on its own line so they don't walk in file.</summary>
     private void Way(ref Body b, Household h, float tx, float tz, bool direct)
     {
-        float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); if (!direct && d > 14 && h.FieldGoal >= 0)
+        float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); if (_w is not null) { if (WayOut(ref b, h, tx, tz, d, out var ox, out var oz)) { dx = ox; dz = oz; d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); } }
+        else if (!direct && d > 14 && h.FieldGoal >= 0)
         {
             var c = _g.CellAt(b.X, b.Z); var c0 = _g.C; for (var step = 0; step < 4; step++) { var best = c; int cx = c % c0, cz = c / c0; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { if ((uint)(cx + ox) >= c0 || (uint)(cz + oz) >= c0) continue; var o = c + oz * c0 + ox; if (h.Field[o] < h.Field[best]) best = o; } if (best == c) break; c = best; }
             var m = _g.CellMiddle(c); float lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 9, fx = m.X - b.X, fz = m.Y - b.Z, fl = MathF.Max(0.1f, MathF.Sqrt(fx * fx + fz * fz)); if (fl > 2) { dx = fx - fz / fl * lane; dz = fz + fx / fl * lane; d = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); }

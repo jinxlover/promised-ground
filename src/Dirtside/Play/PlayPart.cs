@@ -29,6 +29,8 @@ public sealed class PlayContext
     /// <summary>The picture. It is made anew when the player changes the graphics: ask for it here each time, don't keep it.</summary>
     public required LiveContext Live { get; set; }
     public required ICommanded Battle { get; init; }
+    /// <summary>The war, or null in a plain battle. A part that is only for wars does nothing when this is null.</summary>
+    public IWar? War => Battle is IWar { AtWar: true } w ? w : null;
     public required OrbitCamera Camera { get; init; }
     /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
     public float Speed { get; set; } = 1;
@@ -45,6 +47,12 @@ public sealed class PlayContext
     public required Action Quit { get; init; }
     /// <summary>The groups the player has in hand, kept by the part that selects them.</summary>
     public IReadOnlyCollection<int> Chosen { get; set; } = [];
+    /// <summary>The building the player has in hand (<see cref="BuildingNow.Number"/>), or -1. Choosing groups lets go of it, choosing it lets go of the groups. Whoever selects keeps it.</summary>
+    public int ChosenBuilding { get; set; } = -1;
+    /// <summary>What the player is about to build (<see cref="BuildingInfo.Number"/>), or -1. The build bar sets it; while it is set, the mouse on the ground belongs to the build bar.</summary>
+    public int Planning { get; set; } = -1;
+    /// <summary>The camera glides to a place; width 0: as far off as now.</summary>
+    public Action<Vector2, float> Go { get; init; } = (_, _) => { };
     /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
     public PlayWatch Watch { get; init; } = new();
 }
@@ -54,6 +62,8 @@ public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, s
 {
     /// <summary>A problem report (or recording) to play instead of a battle of one's own.</summary>
     public string? Replay { get; init; }
+    /// <summary>A war instead of a battle: then Bugs and Men above don't count.</summary>
+    public WarSetup? War { get; init; }
 }
 
 /// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>

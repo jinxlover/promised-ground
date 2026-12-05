@@ -1,0 +1,122 @@
+using System.Numerics;
+
+namespace Dirtside.Sim;
+
+// What a war shows beyond a battle, and what the panels may ask. Like View.cs: read between steps, never written. Everything is changed through ICommanded.Give.
+// Buildings are PlaceViews too (PlaceView.Id = BuildingNow.Number), so the picture draws them without reading this file.
+
+/// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.</summary>
+public enum Good : byte { None, Rounds, Shells, Iron, Copper, Nitre, Food, Howitzer, Mortar }
+
+/// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
+public enum Purpose : byte
+{
+    /// <summary>The landed ship, or the Hive. When it falls the war is over.</summary>
+    Headquarters,
+    /// <summary>Digs the ore it stands on.</summary>
+    Mine,
+    /// <summary>Food, anywhere.</summary>
+    Farm,
+    /// <summary>Makes goods from goods (<see cref="RecipeInfo"/>).</summary>
+    Works,
+    /// <summary>Keeps goods; squads and guns in its reach draw from it.</summary>
+    Depot,
+    /// <summary>A gun and its crew. Built from a finished gun.</summary>
+    Gun,
+    /// <summary>Banks of earth along a drawn line. Stops nothing but bullets and eyes.</summary>
+    Bank,
+    /// <summary>A nest's way into the ground.</summary>
+    Burrow,
+    /// <summary>Carries the Hive's link.</summary>
+    Tower,
+}
+
+/// <summary>What something costs. Only what is above 0 counts.</summary>
+public readonly record struct Cost(int Iron, int Copper, int Nitre, int Food, int Howitzer = 0, int Mortar = 0)
+{
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Nitre => Nitre, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, _ => 0 };
+}
+
+/// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>.</summary>
+public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked);
+
+/// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
+public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);
+
+public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest }
+
+/// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
+public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
+
+/// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many.</summary>
+public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why);
+
+/// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
+public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
+
+/// <summary>One kind of goods over a whole side. In, Out: each minute, over the last two.</summary>
+public readonly record struct StockNow(Good Good, int Has, float In, float Out);
+
+/// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
+public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why);
+
+public enum LineState : byte { Quiet, Moving, Waiting, Cut }
+
+/// <summary>The line of supply to a depot or a works. X, Z: where it was cut.</summary>
+public readonly record struct LineNow(int From, int To, LineState State, int Trucks, float X, float Z, string Why);
+
+/// <summary>Ore in the ground. Found: the player may know of it.</summary>
+public readonly record struct PatchNow(int Number, Good Good, float X, float Z, float Radius, int Left, int Full, bool Found);
+
+/// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.</summary>
+public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay);
+
+public enum NewsKind : byte { Told, Good, Bad, Alarm }
+
+/// <summary>Something the player should hear of. Plain words, no names of soldiers, no jokes.</summary>
+public readonly record struct News(int Tick, NewsKind Kind, string Words, float X, float Z);
+
+/// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the bugs fight. Left: how many more squads fit into this war.</summary>
+public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link);
+
+/// <summary>A battle that is part of a war: headquarters, digging, making, carrying, building. Called between steps, from one thread. All Copy calls fill what fits and return how many.</summary>
+public interface IWar : ICommanded
+{
+    /// <summary>False: a plain battle. Then everything here is empty.</summary>
+    bool AtWar { get; }
+    WarNow War { get; }
+
+    // What there is in this game. Changes only when something is researched or a number is changed: ask now and then, not each frame.
+    IReadOnlyList<BuildingInfo> BuildingKinds { get; }
+    IReadOnlyList<RecipeInfo> Recipes { get; }
+    IReadOnlyList<MakeInfo> Makes { get; }
+    string NameOf(Good good);
+
+    int CopyBuildings(Span<BuildingNow> into);
+    bool Building(int number, out BuildingNow now);
+    int CopyStore(int building, Span<StoreNow> into);
+    int CopyQueue(int building, Span<QueueNow> into);
+    /// <summary>Everything a side has in finished stores.</summary>
+    int CopyStocks(Side side, Span<StockNow> into);
+    int CopyLines(Span<LineNow> into);
+    /// <summary>The way of a line, as the trucks drive it.</summary>
+    int CopyLineWay(in LineNow line, Span<Vector2> into);
+    int CopyPatches(Span<PatchNow> into);
+    /// <summary>The last things worth hearing, newest first.</summary>
+    int CopyNews(Span<News> into);
+
+    BuildGuess CanBuild(in Order build);
+    /// <summary>Why a group is short of ammunition, in one sentence. "": it isn't. Cut: nothing can come.</summary>
+    string WhyShort(int group, out bool cut);
+    /// <summary>The building whose store serves this place, or -1.</summary>
+    int DepotFor(float x, float z);
+}
+
+/// <summary>How a war begins. Everything else is in data/battle/war.json and hive.json and on the F1 panel.</summary>
+/// <param name="Half">Half the width of the map.</param>
+/// <param name="Apart">Metres between the two headquarters.</param>
+/// <param name="Squads">Rifle squads that land with the ship.</param>
+/// <param name="Bugs">Bugs of the Hive's fighting nests at the start.</param>
+/// <param name="Stock">Times the ordinary starting stock.</param>
+/// <param name="Works">A small base is unpacked already: a mine, a nitre pit, a farm, an ammunition works, a depot. False: only the ship and its crates.</param>
+public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads = 10, int Bugs = 4000, float Stock = 1, bool Works = true);

@@ -5,9 +5,10 @@ namespace Dirtside.Sim.Battle;
 // Who is near whom, and what a round meets.
 public sealed partial class BattleSim
 {
-    private const int HashSide = 256; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private int _bigN;
+    /// <summary>Squares along one side of the table: 256 were enough for 768 m, a larger field has more.</summary>
+    private readonly int HashSide; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private int _bigN;
 
-    private static int HashAxis(float v, float half) => Math.Clamp((int)((v + half) / HashCell), 0, HashSide - 1);
+    private int HashAxis(float v, float half) => Math.Clamp((int)((v + half) / HashCell), 0, HashSide - 1);
 
     /// <summary>Copies everybody for the others to read, and sorts the living by 3 m square.</summary>
     private void BuildTable()

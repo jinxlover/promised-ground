@@ -4,9 +4,9 @@ namespace Dirtside.Sim;
 
 public enum OrderKind : byte
 {
-    /// <summary>Go to X, Z and fight on the way only if shot at.</summary>
+    /// <summary>Go to X, Z and fight on the way only if shot at. What = 1: stand on the line X, Z to ToX, ToZ (drawn with the mouse), facing left of it as one looks along.</summary>
     Move,
-    /// <summary>Go to X, Z and fight everything met on the way.</summary>
+    /// <summary>Go to X, Z and fight everything met on the way. What = 1 as with Move.</summary>
     Attack,
     /// <summary>Stay here and hold.</summary>
     Hold,
@@ -20,17 +20,50 @@ public enum OrderKind : byte
     Cease,
     /// <summary>Back to the computer's command.</summary>
     Auto,
+    /// <summary>To and fro between where they are and X, Z, fighting what they meet.</summary>
+    Patrol,
+    /// <summary>What = 1: shoot only at what is close enough to bite. 0: shoot at will.</summary>
+    HoldFire,
+
+    // ---- Only in a war (IWar). Group is not a group here unless it says so.
+    /// <summary>Build What (<see cref="BuildingInfo.Number"/>) at X, Z; ToX, ToZ: a point it faces, or the end of the line for banks. Group: the Engineers who shall do it, or -1: whoever is free.</summary>
+    Build,
+    /// <summary>Group = building: an unfinished one is given up and its price comes back, a finished one is taken down for half.</summary>
+    Remove,
+    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer.</summary>
+    First,
+    /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already.</summary>
+    Make,
+    /// <summary>Group = headquarters: the What-th thing waiting is struck out, and paid back.</summary>
+    Unmake,
+    /// <summary>Group = works: make What (<see cref="RecipeInfo.Number"/>) from now on; -1: stand still.</summary>
+    Switch,
+    /// <summary>Group = headquarters: who is made there goes to X, Z.</summary>
+    Rally,
+    /// <summary>Group = building: trucks keep What percent of its room filled, 0 to 100.</summary>
+    Want,
+    /// <summary>Group = Engineers: mend the building What, or (-1) whatever is nearest to X, Z.</summary>
+    Mend,
 }
 
 public enum FireSize { Short, Full, UntilTold }
 
+/// <summary>How a squad stands when nothing better offers: cover near each man's place always wins.</summary>
+public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
+
 /// <summary>One order for one group. Orders are part of the battle: same seed and same orders at the same ticks, same battle.</summary>
-public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0);
+/// <param name="Shape">How they stand there, and walk there while nobody shoots.</param>
+/// <param name="Then">True: after what they have been told already (Shift). False: instead of it.</param>
+public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false);
 
-public enum GroupKind : byte { Squad, Howitzers, Mortars, Household }
+/// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
+public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers }
 
-/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1.</summary>
-public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing);
+/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near.</summary>
+public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false);
+
+/// <summary>Where one man would stand if an order were given now: for the ghosts. Cover: 0 in the open .. 1 hidden. Act: how he would stand (<see cref="Act.Aim"/>, <see cref="Act.TakeCover"/>). Trench: in one.</summary>
+public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench);
 
 /// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.</summary>
 public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide);
@@ -50,4 +83,8 @@ public interface ICommanded : ISim
     int CopyStakes(in Order fire, Span<System.Numerics.Vector2> into, out FireNow block) { block = default; return 0; }
     /// <summary>What a battery's order has come to.</summary>
     FireNow Firing(int group) => default;
+    /// <summary>The very places the men of a squad would take if this order (Move, Attack) were given now. Asking changes nothing.</summary>
+    int CopyPosts(in Order go, Span<PostGuess> into) => 0;
+    /// <summary>What a group has been told to do after this, for the lines of a queue on the ground.</summary>
+    int CopyQueue(int group, Span<Order> into) => 0;
 }

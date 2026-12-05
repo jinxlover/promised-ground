@@ -1,0 +1,32 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+/// <summary>Ore in the ground of a war's map.</summary>
+internal sealed class Patch { public Good Good; public float X, Z, Radius; public int Left, Full; public bool Found; }
+
+/// <summary>A war's map, made from its number: the ship in the east, the Hive in the west, a little ore near each, the rich fields between them and on the sides. Nobody has been here before: no roads, no houses, no trenches.</summary>
+internal sealed class Planet
+{
+    public required float ShipX, ShipZ, HiveX, HiveZ; public required Patch[] Patches;
+
+    public static BattleField Field(ulong seed, WarSetup w, BattleData d)
+    {
+        var half = Math.Clamp(w.Half, 500, 2000); var earth = new Earth(new Land(seed, riverAt: Land.RiverEvery / 2, roads: false)); var dice = new Dice(seed ^ 0x3A9); var apart = Math.Clamp(w.Apart, 400, 2 * half - 360);
+        Vector2 Level(float x, float z) // the flattest place near by
+        {
+            var best = new Vector2(x, z); var bs = 1e9f; for (var k = 0; k < 60; k++) { float px = x + dice.Range(-90, 90), pz = z + dice.Range(-160, 160), lo = 1e9f, hi = -1e9f; for (var a = 0; a < 24; a++) { var r = a % 3 * 22 + 12; var h = earth.Base(px + r * MathF.Cos(a * 0.8f), pz + r * MathF.Sin(a * 0.8f)); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } if (hi - lo < bs) { bs = hi - lo; best = new Vector2(px, pz); } }
+            return best;
+        }
+        var ship = Level(apart / 2, 0); var hive = Level(-apart / 2, 0); var ore = new List<Patch>();
+        void Add(Good g, float x, float z, float r, int much) { x = Math.Clamp(x, -half + 60, half - 60); z = Math.Clamp(z, -half + 60, half - 60); for (var t = 0; t < 30; t++) { var free = true; foreach (var o in ore) if (Vector2.Distance(new(o.X, o.Z), new(x, z)) < o.Radius + r + 25) free = false; if (free) break; x = Math.Clamp(x + dice.Range(-40, 40), -half + 60, half - 60); z = Math.Clamp(z + dice.Range(-40, 40), -half + 60, half - 60); } ore.Add(new Patch { Good = g, X = x, Z = z, Radius = r, Left = much, Full = much }); }
+        // Each side has the same: iron and nitre within reach of home, copper further out. The good fields lie where both want to go.
+        foreach (var (home, way) in (ReadOnlySpan<(Vector2, float)>)[(ship, -1), (hive, 1)])
+        {
+            var s = dice.Chance(0.5f) ? 1 : -1; Add(Good.Iron, home.X + way * 60, home.Y + s * dice.Range(120, 160), 16, d.Start.PatchNear); Add(Good.Nitre, home.X + way * 70, home.Y - s * dice.Range(130, 170), 14, d.Start.PatchNear); Add(Good.Copper, home.X + way * dice.Range(230, 300), home.Y + s * dice.Range(260, 380), 14, d.Start.PatchNear);
+        }
+        for (var k = 0; k < 6; k++) { var g = (k % 3) switch { 0 => Good.Iron, 1 => Good.Copper, _ => Good.Nitre }; Add(g, dice.Range(-0.16f, 0.16f) * apart, ((k + 0.5f) / 6 - 0.5f) * 2 * (half - 180) + dice.Range(-60, 60), 24, d.Start.PatchFar); }
+        foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
+        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = ["nothing", "ammunition", "shells", "iron ore", "copper ore", "nitre", "food", "howitzer", "mortar"], Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray() } };
+    }
+}

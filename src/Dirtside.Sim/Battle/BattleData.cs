@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>The numbers of the battle, read from data/battle/*.json (carried inside this library).</summary>
-public sealed class BattleData
+public sealed partial class BattleData
 {
     public required Weapon Rifle, Gun, Launcher; public required GrenadeData Grenade; public required Tube Howitzer, Mortar; public required SprayData Spray; public required FireData Fire; public required SmokeData Smoke; public required CommandData Commands; public required BayonetData Bayonet;
     public required KindData[] Kinds; public required string[] BugParts; public required Shell[] Shells;
@@ -13,7 +13,7 @@ public sealed class BattleData
     public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg);
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
-        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger);
+        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach);
     public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply);
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting);
@@ -34,11 +34,12 @@ public sealed class BattleData
     /// <summary>What was changed from the game's own to make these, if that is known. For writing it down; the rules don't read it.</summary>
     public IReadOnlyDictionary<string, float>? Changed { get; set; }
 
-    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     internal static JsonElement Read(string name, string? folder = null)
     {
-        if (folder is not null) return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Path.Combine(folder, name)));
+        // A folder written before a file existed goes by the game's own.
+        if (folder is not null && File.Exists(Path.Combine(folder, name))) return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Path.Combine(folder, name)));
         using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("battle." + name) ?? throw new InvalidDataException($"battle data {name} is missing"); return JsonSerializer.Deserialize<JsonElement>(s);
     }
 
@@ -48,7 +49,7 @@ public sealed class BattleData
     /// <summary>The same, from wherever the files come.</summary>
     public static BattleData Load(Func<string, JsonElement> read)
     {
-        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json");
+        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json");
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         return new BattleData
         {
@@ -56,6 +57,7 @@ public sealed class BattleData
             Fire = Get<FireData>(w, "fire"), Smoke = Get<SmokeData>(w, "smoke"), Commands = Get<CommandData>(w, "commands"),
             Spray = Get<SprayData>(w, "spray"), Bayonet = Get<BayonetData>(w, "bayonet"), Kinds = Get<KindData[]>(b, "kinds"), BugParts = Get<string[]>(b, "bugParts"), Shells = Get<Shell[]>(b, "shells"),
             Household = Get<HouseholdData>(t, "household"), Bugs = Get<BugTactics>(t, "bugs"), Squads = Get<SquadTactics>(t, "squads"), People = Get<PeopleData>(t, "people"),
+            Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), Hive = Get<HiveData>(v, "hive"),
         };
     }
 }

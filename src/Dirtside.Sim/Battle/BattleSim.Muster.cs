@@ -11,6 +11,7 @@ public sealed partial class BattleSim
         var kinds = _d.Kinds.Select(k => new KindInfo(k.Name, k.Side == "bugs" ? Side.Bugs : Side.Humans, false, k.Radius, k.Height, k.Side == "bugs" ? shells : ["standard"], k.Side == "bugs" ? _d.BugParts : [])).ToList();
         kinds.Add(new KindInfo("gun_howitzer", Side.Humans, true, 2.2f, 2f, ["standard"], [])); kinds.Add(new KindInfo("gun_mortar", Side.Humans, true, 0.6f, 1.1f, ["standard"], [])); kinds.Add(new KindInfo("store_shells", Side.Humans, true, 2, 1.2f, ["standard"], []));
         foreach (var name in _field.Blocks.Select(b => b.Kind).Distinct().Where(n => n != "store_shells")) { var b = _field.Blocks.First(b => b.Kind == name); kinds.Add(new KindInfo(name, Side.Humans, true, b.HalfWide, b.Height, ["standard"], [])); }
+        if (_w is not null) { foreach (var b in _d.Buildings) kinds.Add(new KindInfo(b.Name, b.Whose, true, b.HalfWide == 0 ? 6 : MathF.Max(b.HalfWide, b.HalfDeep), b.Height, ["standard"], []) { HalfWide = b.HalfWide, HalfDeep = b.HalfDeep }); return kinds.ToArray(); }
         kinds.Add(new KindInfo("bug_burrow", Side.Bugs, true, 6, 2.5f, ["standard"], [])); return kinds.ToArray();
     }
 
@@ -202,7 +203,11 @@ public sealed partial class BattleSim
             if (at < 0) { dug.Add(new Burrow { X = h.HomeX, Z = h.HomeZ, MouthX = h.HomeX, MouthZ = h.HomeZ }); at = 0; } // a map too small to hide on
             var w = dug[at]; w.Users++; dug[at] = w; h.Burrow = at; h.HomeX = w.MouthX; h.HomeZ = w.MouthZ;
         }
-        _burrows = dug.ToArray();
+        _burrows = dug.ToArray(); HeapBurrows();
+    }
+
+    private void HeapBurrows()
+    {
         foreach (var b in _burrows)
         {
             float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw); _field.Land?.Wear(b.X + s * 3, b.Z + c * 3, 13, 0.95f);

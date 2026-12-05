@@ -1,0 +1,52 @@
+namespace Dirtside.Sim.Battle;
+
+/// <summary>The numbers of the war (data/battle/war.json, hive.json). They are part of the battle's numbers, so F1, the recording and live changes work for them too.</summary>
+public sealed partial class BattleData
+{
+    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required HiveData Hive;
+
+    /// <param name="Holds">The most of each kind of goods in its store.</param>
+    /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
+    /// <param name="Rate">Mine, farm: pieces a minute with a full crew.</param>
+    /// <param name="Crew">Workers it needs (a gun: its own crew, who come with it).</param>
+    /// <param name="Seconds">Building time with one team of Engineers at work. A bank: for each metre.</param>
+    public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
+        int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs)
+    { public Cost Cost => new(Iron, Copper, Nitre, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
+
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+
+    /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name.</summary>
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food) { public Cost Cost => new(Iron, Copper, Nitre, Food); }
+
+    /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
+    /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
+    /// <param name="WalkBeside">Workers carry by hand between buildings no further apart than this.</param>
+    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it.</param>
+    public sealed record SupplyData(float Fetch, float LowDepot, int TruckHolds, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float WalkBeside, int CarryMen, float CutFor);
+
+    /// <param name="Near">Metres from the wall at which Engineers work.</param>
+    /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
+    /// <param name="DigAfter">Seconds a squad stands before its engineer begins to heap banks.</param>
+    /// <param name="DeadLie">Seconds the dead lie before they are gone, if nobody fetches them.</param>
+    public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie);
+
+    public sealed record StartData(int Iron, int Copper, int Nitre, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
+
+    /// <param name="Far">Times the ordinary range at which green soldiers open fire; Near: the same for veterans.</param>
+    /// <param name="Aim">How much better veterans hit: this share less spread.</param>
+    /// <param name="Officer">How much of that an officer gives to green ones near him.</param>
+    /// <param name="Kills">Bugs a squad has to bring down before it counts as fully seasoned.</param>
+    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills);
+
+    /// <param name="Most">The most bugs alive at once.</param>
+    /// <param name="Wake">Seconds from the first wound until the whole hive is awake.</param>
+    /// <param name="Keep">Share of the fighters that stays at home.</param>
+    /// <param name="Most1">The most nests in one attack.</param>
+    /// <param name="Between">Seconds between attacks at boldness 0.5.</param>
+    /// <param name="GiveUp">Losses at which an attack is called back.</param>
+    /// <param name="Returns">Share of a body's price that comes back when it is carried home.</param>
+    /// <param name="Link">How far the Hive's own link reaches.</param>
+    public sealed record HiveData(int Most, int Iron, int Copper, int Nitre, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
+        float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers);
+}

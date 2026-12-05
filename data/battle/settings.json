@@ -7,7 +7,7 @@
     "internal: shown by its raw name, only with 'More'. unused: never shown, because the rules don't read it, or not in the battles one can play now (those begin with the bugs gathered and the scouting done). Take it off this list when that changes.",
     "A test fails if a number in the files is in none of the lists, or if a key here fits nothing."
   ],
-  "tabs": [ "Soldiers", "Weapons", "Artillery", "Bugs", "How they behave", "Battle size" ],
+  "tabs": [ "Soldiers", "Weapons", "Artillery", "Bugs", "How they behave", "Battle size", "War", "Prices", "The Hive" ],
   "who": {
     "bug_hurrier":    { "many": "Blade bugs",  "one": "Blade bug",  "tab": "Bugs" },
     "bug_shoveller":  { "many": "Shield bugs", "one": "Shield bug", "tab": "Bugs" },
@@ -23,7 +23,32 @@
     "coal":   { "many": "coal-shelled bugs",   "one": "coal-shelled bug",   "tab": "Bugs" },
     "stone":  { "many": "stone-shelled bugs",  "one": "stone-shelled bug",  "tab": "Bugs" },
     "crude":  { "many": "oil-filled bugs",     "one": "oil-filled bug",     "tab": "Bugs" },
-    "heavy":  { "many": "heavy-metal bugs",    "one": "heavy-metal bug",    "tab": "Bugs" }
+    "heavy":  { "many": "heavy-metal bugs",    "one": "heavy-metal bug",    "tab": "Bugs" },
+    "truck": {"many": "trucks", "one": "truck", "tab": "Soldiers"},
+    "worker": {"many": "workers", "one": "worker", "tab": "Soldiers"},
+    "ship": {"many": "our ship", "one": "the ship", "tab": "Prices"},
+    "mine": {"many": "mines", "one": "mine", "tab": "Prices"},
+    "farm": {"many": "farms", "one": "farm", "tab": "Prices"},
+    "ammo_works": {"many": "ammunition works", "one": "ammunition works", "tab": "Prices"},
+    "depot": {"many": "depots", "one": "depot", "tab": "Prices"},
+    "gun_works": {"many": "gun works", "one": "gun works", "tab": "Prices"},
+    "howitzer_pit": {"many": "howitzer pits", "one": "howitzer pit", "tab": "Prices"},
+    "mortar_pit": {"many": "mortar pits", "one": "mortar pit", "tab": "Prices"},
+    "bank": {"many": "earth banks", "one": "earth bank", "tab": "Prices"},
+    "hive": {"many": "the Hive", "one": "the Hive", "tab": "The Hive"},
+    "hive_pit": {"many": "bug digs", "one": "bug dig", "tab": "The Hive"},
+    "hive_garden": {"many": "sap gardens", "one": "sap garden", "tab": "The Hive"},
+    "bug_burrow": {"many": "burrows", "one": "burrow", "tab": "The Hive"},
+    "psy_tower": {"many": "psy towers", "one": "psy tower", "tab": "The Hive"},
+    "rounds": {"many": "a crate of rounds", "one": "a crate of rounds", "tab": "Prices"},
+    "shells": {"many": "shells", "one": "shells", "tab": "Prices"},
+    "howitzer": {"many": "a howitzer", "one": "a howitzer", "tab": "Prices"},
+    "mortar": {"many": "a mortar", "one": "a mortar", "tab": "Prices"},
+    "squad": {"many": "a rifle squad", "one": "a rifle squad", "tab": "Prices"},
+    "refill": {"many": "one new soldier for a thin squad", "one": "one new soldier for a thin squad", "tab": "Prices"},
+    "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
+    "artillery": {"many": "research: artillery", "one": "research: artillery", "tab": "Prices"},
+    "nest": {"many": "a nest of bugs", "one": "a nest of bugs", "tab": "The Hive"}
   },
   "handles": [
     { "id": "guns", "name": "How deadly guns are", "means": "Rifles, machine guns and launchers.", "range": [0.25, 4],
@@ -36,9 +61,119 @@
       "moves": { "weapons.howitzer.kg": 3, "weapons.mortar.kg": 3, "weapons.grenade.kg": 3, "weapons.launcher.kg": 3, "bodies.shells.crude.burst": 3, "weapons.howitzer.damage": 0.5, "weapons.mortar.damage": 0.5, "weapons.grenade.damage": 0.5 } },
     { "id": "brave", "name": "How brave soldiers are", "means": "What they stand before they duck, shake or run, and how soon they are themselves again.", "range": [0.4, 2.5],
       "moves": { "tactics.people.nerve": 0.5, "tactics.people.shaken": -0.7, "tactics.people.broken": -1, "tactics.people.mateDown": -1, "tactics.people.leaderDown": -1, "tactics.people.near": -1, "tactics.people.nerveBack": 1, "tactics.people.pinned": 0.5 } },
-    { "id": "bugs", "name": "How many bugs", "means": "Needs a new battle.", "range": [0.1, 3.3], "moves": { "battle.bugs": 1 } }
+    { "id": "bugs", "name": "How many bugs", "means": "Needs a new battle.", "range": [0.1, 3.3], "moves": { "battle.bugs": 1 } },
+    { "id": "works", "name": "How fast works run", "means": "Digging, growing and making, on both sides.", "range": [0.25, 8],
+      "moves": { "war.buildings.*.rate": 1, "war.recipes.*.seconds": -1 } },
+    { "id": "people", "name": "How fast the ship makes people", "means": "Squads, Engineers, workers, trucks. Research too.", "range": [0.25, 8],
+      "moves": { "war.makes.*.seconds": -1 } },
+    { "id": "walls", "name": "How tough both headquarters are", "means": "Acts at once. Each keeps the share it has left.", "range": [0.05, 5],
+      "moves": { "war.buildings.ship.health": 1, "war.buildings.hive.health": 1 } }
   ],
   "groups": [
+    { "tab": "Prices", "group": "{Many}", "at": "war.buildings", "numbers": {
+      "*.iron": {"name": "{Many}: iron", "means": "What it costs to build.", "range": [0, 500]},
+      "*.copper": {"name": "{Many}: copper", "means": "What it costs to build.", "range": [0, 500]},
+      "*.nitre": {"name": "{Many}: nitre", "means": "What it costs to build.", "range": [0, 500]},
+      "*.food": {"name": "{Many}: food", "means": "What it costs to build.", "range": [0, 500]},
+      "*.howitzer": {"name": "{Many}: finished howitzers", "means": "What it costs to build.", "range": [0, 4]},
+      "*.mortar": {"name": "{Many}: finished mortars", "means": "What it costs to build.", "range": [0, 4]},
+      "*.seconds": {"name": "{Many}: seconds to build", "means": "With one team of Engineers. Two teams need half.", "range": [0, 600]},
+      "*.health": {"name": "{Many}: health", "means": "Those that stand keep the share they have left.", "times": [0.02, 10]},
+      "*.armour": {"name": "{Many}: armour", "means": "0 to 10, the same scale as \"against armour\" of the weapons.", "range": [0, 10]},
+      "*.crew": {"name": "{Many}: workers needed", "means": "With fewer it works slower.", "range": [0, 40]},
+      "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods.", "range": [0, 8000]},
+      "*.reach": {"name": "{Many}: reach (m)", "means": "Depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
+      "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its workers.", "range": [0, 600]}
+    } },
+    { "tab": "Prices", "group": "{Many}", "at": "war.recipes", "numbers": {
+      "*.iron": {"name": "For {many}: iron", "means": "What the works needs each time.", "range": [0, 200]},
+      "*.copper": {"name": "For {many}: copper", "means": "What the works needs each time.", "range": [0, 200]},
+      "*.nitre": {"name": "For {many}: nitre", "means": "What the works needs each time.", "range": [0, 200]},
+      "*.seconds": {"name": "Seconds to make {many}", "means": "With all its workers.", "range": [0.5, 600]},
+      "*.many": {"name": "How many come out: {many}", "means": "Each time.", "range": [1, 50]}
+    } },
+    { "tab": "Prices", "group": "{Many}", "at": "war.makes", "numbers": {
+      "*.iron": {"name": "For {many}: iron", "means": "Taken when it is begun.", "range": [0, 500]},
+      "*.copper": {"name": "For {many}: copper", "means": "Taken when it is begun.", "range": [0, 500]},
+      "*.nitre": {"name": "For {many}: nitre", "means": "Taken when it is begun.", "range": [0, 500]},
+      "*.food": {"name": "For {many}: food", "means": "Taken when it is begun.", "range": [0, 500]},
+      "*.seconds": {"name": "Seconds for {many}", "means": "One thing at a time.", "range": [0.5, 900]}
+    } },
+    { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
+      "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
+      "lowDepot": {"name": "Depots are kept filled to", "means": "Unless you set one yourself.", "range": [0, 1], "unit": "%"},
+      "truckHolds": {"name": "A truck carries", "means": "Pieces of any goods.", "range": [1, 200]},
+      "truckLoading": {"name": "Seconds to load one piece", "means": "And to unload it.", "range": [0, 5]},
+      "bombsPerShell": {"name": "Mortar bombs from one shell", "means": "Mortars need less.", "range": [1, 20]},
+      "rocketsPerCrate": {"name": "Rockets in a crate", "means": "For the squad's launcher.", "range": [0, 20]},
+      "roundsPerCrate": {"name": "Rounds in a crate", "means": "What one runner brings back.", "range": [100, 10000]},
+      "walkBeside": {"name": "Workers carry by hand up to (m)", "means": "Further apart it needs a truck.", "range": [0, 400]},
+      "carryMen": {"name": "A worker carries", "means": "Pieces.", "range": [1, 20]},
+      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it.", "range": [0, 900]}
+    } },
+    { "tab": "War", "group": "Building and mending", "at": "war.builders", "numbers": {
+      "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},
+      "mend": {"name": "Health mended a second", "means": "By one team.", "range": [0, 5000]},
+      "mendIron": {"name": "Iron for ten seconds of mending", "means": "0: free.", "range": [0, 20]},
+      "takenDown": {"name": "Share of the price that comes back", "means": "When you take a building down.", "range": [0, 1], "unit": "%"},
+      "steep": {"name": "Steepest ground to build on", "means": "0.2 is one metre in five.", "range": [0, 1]},
+      "digAfter": {"name": "Squads dig in after (s)", "means": "Of standing still.", "range": [0, 120]},
+      "bankSeconds": {"name": "Seconds for one man's bank", "means": "By the squad's own engineer.", "range": [0.5, 60]},
+      "bankHeight": {"name": "Height of a bank (m)", "means": "", "range": [0.3, 2]},
+      "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
+      "refillReach": {"name": "Squads are filled up to this far from a depot (m)", "means": "", "range": [0, 2000]},
+      "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]}
+    } },
+    { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
+      "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "copper": {"name": "Copper", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "nitre": {"name": "Nitre", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "food": {"name": "Food", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "rounds": {"name": "Crates of rounds", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "shells": {"name": "Shells", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "engineers": {"name": "Teams of Engineers", "means": "Before \"starting stock\" in the menu.", "range": [0, 12], "acts": "new"},
+      "workers": {"name": "Groups of four workers", "means": "Before \"starting stock\" in the menu.", "range": [0, 30], "acts": "new"},
+      "trucks": {"name": "Trucks", "means": "Before \"starting stock\" in the menu.", "range": [0, 40], "acts": "new"},
+      "mortars": {"name": "Mortars", "means": "Before \"starting stock\" in the menu.", "range": [0, 12], "acts": "new"},
+      "howitzers": {"name": "Howitzers", "means": "Before \"starting stock\" in the menu.", "range": [0, 12], "acts": "new"},
+      "patchNear": {"name": "Ore in a small field", "means": "Before \"starting stock\" in the menu.", "range": [0, 100000], "acts": "new"},
+      "patchFar": {"name": "Ore in a rich field", "means": "Before \"starting stock\" in the menu.", "range": [0, 500000], "acts": "new"}
+    } },
+    { "tab": "War", "group": "Green soldiers and veterans", "at": "war.steady", "numbers": {
+      "far": {"name": "Green soldiers open fire at", "means": "Times \"open fire from\" under How they behave.", "range": [0.3, 2.5]},
+      "near": {"name": "Veterans open fire at", "means": "They wait for it.", "range": [0.2, 2.5]},
+      "aim": {"name": "Veterans hit better by", "means": "So much less spread.", "range": [0, 0.9], "unit": "%"},
+      "officer": {"name": "What an officer gives green ones", "means": "Share of the way to veterans.", "range": [0, 1], "unit": "%"},
+      "officerReach": {"name": "How far an officer counts (m)", "means": "", "range": [0, 300]},
+      "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]}
+    } },
+    { "tab": "The Hive", "group": "How it makes war", "at": "hive.hive", "numbers": {
+      "wake": {"name": "Seconds until all of it is awake", "means": "From the first wound. The nest that was hit answers at once.", "range": [0, 900]},
+      "boldness": {"name": "How bold it is", "means": "More: it attacks oftener, with more, and gives up later.", "range": [0, 1], "unit": "%"},
+      "between": {"name": "Seconds between attacks", "means": "At half boldness.", "range": [5, 1200]},
+      "most1": {"name": "Most nests in one attack", "means": "", "range": [1, 60]},
+      "keep": {"name": "Share that stays at home", "means": "", "range": [0, 1], "unit": "%"},
+      "giveUp": {"name": "Called back after losing", "means": "", "range": [0.05, 1], "unit": "%"},
+      "link": {"name": "The Hive's own link reaches (m)", "means": "Outside every link they lose heart.", "range": [50, 3000]},
+      "linkPsybug": {"name": "A Psybug's link reaches (m)", "means": "", "range": [10, 500]},
+      "waver": {"name": "Seconds without a link until they turn back", "means": "", "range": [1, 120]},
+      "think": {"name": "Seconds between its decisions", "means": "", "range": [1, 60], "more": true},
+      "far": {"name": "Distance that halves a target's worth (m)", "means": "", "range": [50, 5000], "more": true},
+      "unknown": {"name": "Caution about places it doesn't know", "means": "", "range": [0, 3], "more": true}
+    } },
+    { "tab": "The Hive", "group": "How it grows", "at": "hive.hive", "numbers": {
+      "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 10000], "acts": "new"},
+      "iron": {"name": "Iron it begins with", "means": "", "range": [0, 10000], "acts": "new"},
+      "copper": {"name": "Copper it begins with", "means": "", "range": [0, 10000], "acts": "new"},
+      "nitre": {"name": "Nitre it begins with", "means": "", "range": [0, 10000], "acts": "new"},
+      "food": {"name": "Sap it begins with", "means": "", "range": [0, 10000], "acts": "new"},
+      "pits": {"name": "Digs it begins with", "means": "", "range": [0, 4], "acts": "new"},
+      "gardens": {"name": "Gardens it begins with", "means": "", "range": [0, 12], "acts": "new"},
+      "burrows": {"name": "Burrows round it", "means": "", "range": [1, 24], "acts": "new"},
+      "returns": {"name": "What comes back from the dead it carries home", "means": "Share of the price of a body.", "range": [0, 1], "unit": "%"},
+      "spread": {"name": "Seconds between new digs and towers", "means": "", "range": [10, 3600]},
+      "workers": {"name": "Share of them that work", "means": "", "range": [0, 0.5], "unit": "%"}
+    } },
     { "tab": "Soldiers", "group": "Courage", "at": "tactics.people", "numbers": {
       "nerve":      { "name": "Courage", "means": "What a calm, ordinary soldier has. Fear takes it, quiet gives it back.", "range": [20, 200] },
       "shaken":     { "name": "Shoots badly below", "means": "With less courage than this his aim gets much worse.", "range": [0, 100] },
@@ -53,6 +188,8 @@
       "pressFade":  { "name": "How quickly he looks up again", "means": "How fast the shock of a near burst passes.", "range": [0.05, 3] },
       "shellNear":  { "name": "Own shells frighten within (m)", "means": "Our own shells landing this near cost courage.", "range": [0, 50], "more": true } } },
     { "tab": "Soldiers", "group": "Body", "at": "bodies.kinds", "numbers": {
+      "truck.health":  { "name": "Health of {many}", "means": "", "range": [10, 10000] }, "worker.health": { "name": "Health of {many}", "means": "", "range": [10, 1000] },
+      "truck.run":     { "name": "How fast {many} drive (m/s)", "means": "", "range": [1, 30] }, "worker.run": { "name": "How fast {many} run (m/s)", "means": "", "range": [1, 12] },
       "soldier_*.health": { "name": "Health of {many}", "means": "Everybody keeps the share he has left.", "range": [10, 600] },
       "soldier_*.run":    { "name": "How fast {many} run (m/s)", "means": "In the open and along the trench.", "range": [1, 12] },
       "soldier_*.walk":   { "name": "How fast {many} walk (m/s)", "means": "When nothing is near.", "range": [0.4, 5] },
@@ -161,6 +298,8 @@
       "fire.snapNone":    { "name": "The block leans to a crowd within (m)", "means": "Further off it stays where you drew it.", "range": [0, 100] },
       "howitzer.snapCrowd": { "name": "Bugs that make a crowd for howitzers", "means": "Fewer don't draw the block.", "range": [1, 60] },
       "mortar.snapCrowd":   { "name": "Bugs that make a crowd for mortars", "means": "Fewer don't draw the block.", "range": [1, 60] },
+      "howitzer.reach":   { "name": "Howitzers: greatest range (m)", "means": "Only in a war.", "range": [100, 4000] },
+      "mortar.reach":     { "name": "Mortars: greatest range (m)", "means": "Only in a war.", "range": [50, 2000] },
       "howitzer.danger":  { "name": "Howitzers: danger to our own (m)", "means": "How near to the shells men are counted when you are warned.", "range": [0, 60], "more": true },
       "mortar.danger":    { "name": "Mortars: danger to our own (m)", "means": "How near to the bombs men are counted when you are warned.", "range": [0, 60], "more": true },
       "howitzer.thinnest":{ "name": "Howitzer block is at least this deep (m)", "means": "However long a line you draw.", "range": [1, 60], "more": true },
@@ -293,7 +432,8 @@
   ],
   "internal": [
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
-    "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top"
+    "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top",
+    "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy"
   ],
   "unused": [
     "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",

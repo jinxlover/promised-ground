@@ -11,17 +11,19 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
-        var o = order; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || o.Group < 0 || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
+        var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
+        if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWar(o); return; }
         if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
         var q = _squads[o.Group]; if (Standing(q) == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
             case OrderKind.Attack: Send(q, Order.Counter, x, z); Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.Ordered, x, z, -1); break;
+            case OrderKind.HoldFire: q.HoldFire = o.What != 0; break;
             case OrderKind.Hold: Send(q, Order.Hold, q.X, q.Z); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;
             case OrderKind.Back: { var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); Log(q.I, true, Side.Humans, Choice.FallBack, Why.Ordered, to.X, to.Y, -1); break; }
-            case OrderKind.Auto: if (!q.Player) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeAt[_g.At(q.X, q.Z)]; if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
+            case OrderKind.Auto: if (!q.Player || _w is not null) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeAt[_g.At(q.X, q.Z)]; if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
         }
     }
 
@@ -29,14 +31,14 @@ public sealed partial class BattleSim
 
     private void Send(Squad q, Order order, float x, float z)
     {
-        q.Player = true; q.Quick = order == Order.Reinforce; q.GoX = x; q.GoZ = z; q.Fetcher = -1; q.Own ??= new bool[_g.C * _g.C]; var node = NodeNear(-1, x, z); var trench = node >= 0 && Vector2.Distance(_g.Node[node], new Vector2(x, z)) < _d.Commands.TrenchNear;
+        q.Player = true; q.Quick = order == Order.Reinforce; q.GoX = x; q.GoZ = z; q.Fetcher = -1; if (_w is null) q.Own ??= new bool[_g.C * _g.C]; else SetOut(q); var node = NodeNear(-1, x, z); var trench = node >= 0 && Vector2.Distance(_g.Node[node], new Vector2(x, z)) < _d.Commands.TrenchNear;
         Give(q, order, trench ? node : -1); if (!trench) PostsInCover(q, x, z, order);
     }
 
     /// <summary>The nearest trench line behind a squad; from the last one, the store.</summary>
     private Vector2 Behind(Squad q)
     {
-        var at = new Vector2(q.X, q.Z); var here = _g.NodeAt[_g.At(q.X, q.Z)]; var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
+        if (_w is not null) return Rear(q); var at = new Vector2(q.X, q.Z); var here = _g.NodeAt[_g.At(q.X, q.Z)]; var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
         for (var i = 0; i < _g.Nodes; i++) { if (_g.Line[i] > (HasSecondLine ? 1 : 0) || _g.Node[i].X < q.X + least) continue; var d = Vector2.DistanceSquared(_g.Node[i], at); if (d < bd) { bd = d; best = i; } }
         return best >= 0 ? _g.Node[best] : new Vector2(_dumpX + 4, _dumpZ + 5);
     }
@@ -83,7 +85,7 @@ public sealed partial class BattleSim
 
     public int GroupOf(int body)
     {
-        if ((uint)body >= (uint)_b.Length) return -1; ref var b = ref _b[body]; if (b.Side == Side.Bugs) return Infantry + _batteries.Length + b.Group; if (b.Group < Infantry) return b.Group; return Infantry + (_batteries.Length > 1 && _tubes[b.Group - Infantry].Mortar ? 1 : 0);
+        body = SlotOf(body); if (body < 0) return -1; ref var b = ref _b[body]; if (b.Side == Side.Humans && b.Group >= Infantry + _tubes.Length) return -1; if (b.Side == Side.Bugs) return Infantry + _batteries.Length + b.Group; if (b.Group < Infantry) return b.Group; return Infantry + (_batteries.Length > 1 && _tubes[b.Group - Infantry].Mortar ? 1 : 0);
     }
 
     public int CopyGroups(Span<GroupInfo> into)
@@ -91,12 +93,12 @@ public sealed partial class BattleSim
         var n = 0; for (var k = 0; k < Infantry && n < into.Length; k++)
         {
             var q = _squads[k]; if (q.Spare && q.Used == 0) continue; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
-            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men));
+            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers };
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
         {
-            var y = _batteries[k]; float x = 0, z = 0, nerve = 0; int men = 0, full = 0, rounds = 0; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; x += t.X; z += t.Z; rounds += t.Rounds; full += t.Count; for (var m = t.First; m < t.First + t.Count; m++) if (_b[m].Able) { men++; nerve += _b[m].Nerve; } }
-            x /= y.Count; z /= y.Count; var most = y.Count * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
+            var y = _batteries[k]; float x = 0, z = 0, nerve = 0; int men = 0, full = 0, rounds = 0; var guns = 0; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (t.Missing) continue; guns++; x += t.X; z += t.Z; rounds += t.Rounds; full += t.Count; for (var m = t.First; m < t.First + t.Count; m++) if (_b[m].Able) { men++; nerve += _b[m].Nerve; } }
+            if (guns == 0 && _w is not null) continue; x /= guns; z /= guns; var most = guns * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
             into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds));
         }
         var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }

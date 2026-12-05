@@ -49,12 +49,14 @@ public sealed class Land : ILand
     public ulong Seed { get; }
     public double HalfSize { get; }
 
-    public Land(ulong seed, double halfSize = 16000)
+    /// <param name="riverAt">How far from the middle the nearest river keeps. A war's map has none on it (nothing in the rules can cross one).</param>
+    /// <param name="roads">The old tracks. A war has none: nobody has been here before.</param>
+    public Land(ulong seed, double halfSize = 16000, double riverAt = 950, bool roads = true)
     {
         Seed = seed; HalfSize = halfSize; _s = (uint)Dice.Mix(seed + 77);
         // The river keeps about a kilometre from the middle: near enough to be seen, never through the first battle.
-        var lie = new Dice(seed + 9).Unit() * Math.Tau; _ux = Math.Cos(lie); _uz = Math.Sin(lie); var at = RiverNoise(0, 0, out _); _riverShift = 950 - at;
-        var f = new Dice(seed + 21); _bend1 = f.Range(0, 6.28f); _bend2 = f.Range(0, 6.28f); _draw = f.Range(-55, 55); LayRoads(new Dice(seed + 4));
+        var lie = new Dice(seed + 9).Unit() * Math.Tau; _ux = Math.Cos(lie); _uz = Math.Sin(lie); var at = RiverNoise(0, 0, out _); _riverShift = riverAt - at;
+        var f = new Dice(seed + 21); _bend1 = f.Range(0, 6.28f); _bend2 = f.Range(0, 6.28f); _draw = f.Range(-55, 55); if (roads) LayRoads(new Dice(seed + 4));
     }
 
     private void LayRoads(Dice d)

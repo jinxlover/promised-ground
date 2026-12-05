@@ -217,7 +217,7 @@ public sealed class Earth
         int x0 = (int)Math.Floor((x - radius) / Cell), x1 = (int)Math.Floor((x + radius) / Cell), z0 = (int)Math.Floor((z - radius) / Cell), z1 = (int)Math.Floor((z + radius) / Cell); var r2 = 1 / (radius * radius);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)
         {
-            var page = Make(0, px, pz); int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
+            if (PageAt(0, px, pz) is null && PageCount >= MostTrodden) continue; var page = Make(0, px, pz); int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
             for (var iz = az; iz <= bz; iz++)
             {
                 var dz = (float)(((pz << 6) + iz + 0.5) * Cell - z);
@@ -357,6 +357,12 @@ public sealed class Earth
         if (!_pages[level].TryGetValue(Key(x, z), out var page)) { page = _spare.Count > 0 ? _spare.Pop() : new Page(); page.X = x; page.Z = z; _pages[level][Key(x, z)] = page; }
         return page;
     }
+
+    /// <summary>Feet make no new pages once there are this many (32 KB each): thousands walking all over a large map would fill the memory. Shells and spades always may.</summary>
+    public int MostTrodden { get; set; } = int.MaxValue;
+
+    /// <summary>Makes this many pages ready for wherever they will be needed, on a map too large for <see cref="Reserve"/>.</summary>
+    public void Spare(int pages) { for (var level = 0; level < Levels; level++) _pages[level].EnsureCapacity(Math.Max(64, pages >> level)); _spare.EnsureCapacity(pages); while (_spare.Count < pages) _spare.Push(new Page()); }
 
     /// <summary>Makes ready what changes all over a square of this half width round the middle will need, so a battle there allocates nothing while it runs.</summary>
     public void Reserve(double half)

@@ -37,6 +37,8 @@ public sealed class BattleField
     public IReadOnlyList<Vector3> OldCraters { get; init; } = [];
     /// <summary>The planet's own ground, with the trenches already dug into it. Craters and banks are then made in it, so rules and picture stand on one thing.</summary>
     public Earth? Land { get; init; }
+    /// <summary>The large map of a war: where the headquarters stand and the ore lies. Null: a battle on one line.</summary>
+    internal Planet? Planet { get; init; }
 
     /// <summary>
     /// A front on the real land: a zigzag trench with a second one 60 m behind it, joined on both sides of a bastion that stands between them, and old shell holes before it.

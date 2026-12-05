@@ -19,16 +19,11 @@ internal sealed partial class Footing
 
     public Footing(BattleField f)
     {
-        _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; Solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = new float[_n2 * _n2];
+        _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; Solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = f.Land is null ? new float[_n2 * _n2] : []; _war = f.Planet is not null; if (_war) { Owner = new ushort[N * N]; _link = 150; }
         Parallel.For(0, N, z => { for (var x = 0; x < N; x++) _base[z * N + x] = f.Surface(x - Half, z - Half); }); _base.CopyTo(_walk, 0); _base.CopyTo(_top, 0);
         foreach (var block in f.Blocks)
         {
-            if (!block.Stops) continue; float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = b.HalfWide + b.HalfThick + 1;
-            for (var z = (int)(b.Z - r + Half); z <= b.Z + r + Half; z++) for (var x = (int)(b.X - r + Half); x <= b.X + r + Half; x++)
-            {
-                if ((uint)x >= N || (uint)z >= N) continue; float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c;
-                if (MathF.Abs(u) <= b.HalfWide + 0.35f && MathF.Abs(v) <= b.HalfThick + 0.35f) { Solid[z * N + x] = true; _top[z * N + x] = MathF.Max(_top[z * N + x], _base[z * N + x] + b.Height); }
-            }
+            if (block.Stops) Fill(block, true, 0);
         }
         FindCorners();
         // The trench net.
@@ -68,11 +63,11 @@ internal sealed partial class Footing
             var dd = Vector2.Distance(Node[i], new Vector2(x - Half, z - Half)); if (dd < near[z * N + x]) { near[z * N + x] = dd; NodeAt[z * N + x] = (ushort)i; }
         }
         C = (int)MathF.Ceiling(2 * Half / Cell); SeenBy = new ulong[C * C]; Rough = new byte[C * C]; for (var i = 0; i < C * C; i++) Roughen(i);
-        if (f.Land is { } land) { _rise0 = new float[N * N]; for (var z = 0; z < N; z++) for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }
+        if (f.Land is { } land) { _rise0 = new float[N * N]; Parallel.For(0, N, z => { for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }); }
     }
 
     /// <summary>One number for the ground as it is now.</summary>
-    public ulong Hash() { var h = 1UL; foreach (var v in _walk) h = (h ^ BitConverter.SingleToUInt32Bits(v)) * 0x100000001B3; return h; }
+    public ulong Hash() { if (_war) return _sum; var h = 1UL; foreach (var v in _walk) h = (h ^ BitConverter.SingleToUInt32Bits(v)) * 0x100000001B3; return h; }
 
     // With a shared Earth: how much it had risen where no shell has fallen yet (parapets), which riflemen look over rather than into.
     private float[]? _rise0;
@@ -80,7 +75,7 @@ internal sealed partial class Footing
     /// <summary>Takes heights again from the shared Earth round a change. The rules leave the trench's parapet out: men stand on a step behind it.</summary>
     private void Resample(float x, float z, float reach)
     {
-        var e = _f.Land!; int x0 = Math.Max(0, (int)(x - reach + Half)), x1 = Math.Min(N - 1, (int)(x + reach + Half) + 1), z0 = Math.Max(0, (int)(z - reach + Half)), z1 = Math.Min(N - 1, (int)(z + reach + Half) + 1);
+        _sum = Dice.Mix(_sum ^ BitConverter.SingleToUInt32Bits(x) ^ (ulong)BitConverter.SingleToUInt32Bits(z) << 32); var e = _f.Land!; int x0 = Math.Max(0, (int)(x - reach + Half)), x1 = Math.Min(N - 1, (int)(x + reach + Half) + 1), z0 = Math.Max(0, (int)(z - reach + Half)), z1 = Math.Min(N - 1, (int)(z + reach + Half) + 1);
         for (var iz = z0; iz <= z1; iz++) for (var ix = x0; ix <= x1; ix++)
         {
             var i = iz * N + ix; var raised = _top[i] - _walk[i]; e.Look(ix - Half, iz - Half, out var rise, out _); _walk[i] = _base[i] + rise - _rise0![i]; _top[i] = _walk[i] + raised;
@@ -192,13 +187,18 @@ internal sealed partial class Footing
     /// <summary>Works out again what one lookout can see (a body 0.9 m high, up to 200 m away).</summary>
     public void Look(int k)
     {
-        var bit = 1UL << k; var eye = Lookout[k];
-        for (var c = 0; c < SeenBy.Length; c++)
+        // Only the squares it can reach, and those it could reach from where it stood the last time.
+        var bit = 1UL << k; var eye = Lookout[k]; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) Interlocked.CompareExchange(ref _lookedFrom, new Vector3[Lookout.Length], _lookedFrom); var was = _lookedFrom![k]; _lookedFrom[k] = eye;
+        if (was != eye && was != default) { var (a0, a1, b0, b1) = Round(was, 204); for (var z = b0; z <= b1; z++) for (var x = a0; x <= a1; x++) if ((SeenBy[z * C + x] & bit) != 0) Interlocked.And(ref SeenBy[z * C + x], ~bit); }
+        var (x0, x1, z0, z1) = Round(eye, 204); for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++)
         {
-            var m = CellMiddle(c); float dx = m.X - eye.X, dz = m.Y - eye.Z; var sees = dx * dx + dz * dz < 200 * 200 && Clear(eye.X, eye.Y, eye.Z, m.X, _walk[At(m.X, m.Y)] + 0.9f, m.Y, 2.5f);
+            var c = cz * C + cx; var m = CellMiddle(c); float dx = m.X - eye.X, dz = m.Y - eye.Z; var sees = dx * dx + dz * dz < 200 * 200 && Clear(eye.X, eye.Y, eye.Z, m.X, _walk[At(m.X, m.Y)] + 0.9f, m.Y, 2.5f);
             if (sees) Interlocked.Or(ref SeenBy[c], bit); else Interlocked.And(ref SeenBy[c], ~bit);
         }
     }
+
+    private Vector3[]? _lookedFrom;
+    private (int, int, int, int) Round(Vector3 p, float r) => (Math.Clamp((int)((p.X - r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.X + r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.Z - r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.Z + r + Half) / Cell), 0, C - 1));
 
     /// <summary>The next lookout to work out again, since craters change what is seen.</summary>
     public int NextLook() { if (Lookout.Length == 0) return -1; _refresh = (_refresh + 1) % Lookout.Length; return _refresh; }

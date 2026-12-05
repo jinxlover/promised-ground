@@ -8,6 +8,17 @@ namespace Dirtside.Tests;
 public class TapeTests
 {
     private static readonly PlaySetup Setup = new(5, 500, 150);
+    [Fact]
+    public void A_war_played_back_is_the_same_war()
+    {
+        var setup = new PlaySetup(9) { War = new WarSetup(600, 600, 4, 300) }; BattleSim New() => BattleSim.NewWar(9, setup.War!); using var s = New(); var tape = new BattleTape(s, setup, 0, 0, SettingsState.Known); for (var i = 0; i < 420; i++)
+        {
+            if (i == 10) { s.Building(s.War.Ours, out var ship); s.Give(new Order(OrderKind.Build, -1, ship.X - 70, ship.Z + 90, What: s.BuildingKinds.First(b => b.Name == "depot").Number)); s.Give(new Order(OrderKind.Make, s.War.Ours, What: 0)); s.Give(new Order(OrderKind.Move, 1, ship.X - 200, ship.Z, ship.X - 200, ship.Z + 30, 1, Formation.Wedge, true)); } s.Step(); tape.Stepped();
+        }
+        var end = tape.Check(); var from = BattleTape.Read(tape.Text(), null); Assert.Equal(setup.War, from.Setup.War); Assert.Contains("Wedge 1", tape.Text()); using var again = BattleSim.NewWar(from.Setup.Seed, from.Setup.War!); var t = new BattleTape(again, setup, 0, 0, SettingsState.Known, from); while (true) { t.Feed(); if (!t.Playing) break; again.Step(); t.Stepped(); }
+        Assert.Equal(-1, t.FirstWrong); Assert.Equal((420L, end), t.LastCheck);
+    }
+
     private static BattleSim Make() => new(new BattleSetup(Setup.Seed, Setup.Bugs, Setup.Men, BattleField.Barrows(5), 6) { Gathered = true, SpareMen = 44, SpareBugs = 250 });
     private static BattleTape Play(BattleSim s, string text) { var t = new BattleTape(s, Setup, 44, 250, SettingsState.Known, BattleTape.Read(text, null)); while (true) { t.Feed(); if (!t.Playing) return t; s.Step(); t.Stepped(); } }
 

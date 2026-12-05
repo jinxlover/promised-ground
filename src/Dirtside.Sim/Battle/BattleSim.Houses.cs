@@ -11,8 +11,8 @@ public sealed partial class BattleSim
 
     private void ThinkHouse(Household h, FxList fx, int worker)
     {
-        if ((_tick + h.I) % Every != 0) return; var t = _d.Bugs; Muster(h); CountDead(h); if (h.Able == 0) { h.Plan = Plan.Leave; h.Ready = false; return; }
-        Learn(h); if (h.Player) { if (h.Goal >= 0 && (h.FieldGoal != h.Goal || _tick - h.FieldAt > 160)) FindWays(h, _finders[worker]); Ask(h, _g.Lookout[0]); return; } var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
+        if ((_tick + h.I) % Every != 0 || _w is not null && Dozes(h)) return; var t = _d.Bugs; Muster(h); CountDead(h); if (h.Able == 0) { h.Plan = Plan.Leave; h.Ready = false; return; }
+        Learn(h); if (_w is not null) { Ask(h, default); return; } if (h.Player) { if (h.Goal >= 0 && (h.FieldGoal != h.Goal || _tick - h.FieldAt > 160)) FindWays(h, _finders[worker]); Ask(h, _g.Lookout[0]); return; } var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
         // Too few to go on: home. But not while they hold part of the line and it costs them little.
         if (h.Plan is not (Plan.Leave or Plan.Rest) && h.Fighters < h.Start * t.Spent && (h.Plan != Plan.Attack || h.Reached == 0 || _tick - h.Reached > 200 || h.Fighters < h.Start * t.Spent * 0.4f)) { Set(h, Plan.Leave, fx, Choice.Leave, Why.CostTooMuch); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ)); }
         switch (h.Plan)
@@ -164,7 +164,7 @@ public sealed partial class BattleSim
 
     private void Retreat(Household h, float further)
     {
-        var best = _g.CellAt(h.HomeX, h.HomeZ); var bs = 1e9f; for (var c = 0; c < _g.SeenBy.Length; c += 1) { var m = _g.CellMiddle(c); float dx = m.X - h.X, dz = m.Y - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (m.X > FrontOf(m.Y) - 95 - further || _g.Rough[c] > 60 || MathF.Abs(m.X) > _g.Half - 10) continue; var score = d + Exposed(h, c) * 30 + BitOperations.PopCount(_g.SeenBy[c]) * 2 + h.Heat[HeatAt(m.X, m.Y)] * 40 + Crowd(h, m); if (score < bs) { bs = score; best = c; } }
+        if (_w is not null) { RetreatWar(h); return; } var best = _g.CellAt(h.HomeX, h.HomeZ); var bs = 1e9f; for (var c = 0; c < _g.SeenBy.Length; c += 1) { var m = _g.CellMiddle(c); float dx = m.X - h.X, dz = m.Y - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (m.X > FrontOf(m.Y) - 95 - further || _g.Rough[c] > 60 || MathF.Abs(m.X) > _g.Half - 10) continue; var score = d + Exposed(h, c) * 30 + BitOperations.PopCount(_g.SeenBy[c]) * 2 + h.Heat[HeatAt(m.X, m.Y)] * 40 + Crowd(h, m); if (score < bs) { bs = score; best = c; } }
         var p = _g.CellMiddle(best); h.GoX = p.X; h.GoZ = p.Y; NewGoal(h, best);
     }
     private float FrontOf(float z) => _g.Lookout[NearLookout(_g.Lookout[0].X, z, 0)].X;
@@ -188,10 +188,10 @@ public sealed partial class BattleSim
     /// <summary>Tells every member what is wanted of it now.</summary>
     private void Ask(Household h, Vector3 enemy)
     {
-        var t = _d.Bugs; enemy = h.Player && h.Plan == Plan.Attack ? new Vector3(h.GoX, 0, h.GoZ) : h.Target >= 0 ? _g.Lookout[h.Target] : enemy; float ex = enemy.X - h.X, ez = enemy.Z - h.Z, el = MathF.Max(1, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el; float fl = MathF.Max(1, MathF.Sqrt((enemy.X - h.GoX) * (enemy.X - h.GoX) + (enemy.Z - h.GoZ) * (enemy.Z - h.GoZ))), fx = (enemy.X - h.GoX) / fl, fz = (enemy.Z - h.GoZ) / fl; var shield = h.First - 1; var row = 0; var probes = (int)(h.Fighters * t.ProbeShare); var swarm = 0;
+        var t = _d.Bugs; enemy = h.Player && h.Plan == Plan.Attack ? new Vector3(h.GoX, 0, h.GoZ) : _w is not null ? Facing(h) : h.Target >= 0 ? _g.Lookout[h.Target] : enemy; float ex = enemy.X - h.X, ez = enemy.Z - h.Z, el = MathF.Max(1, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el; float fl = MathF.Max(1, MathF.Sqrt((enemy.X - h.GoX) * (enemy.X - h.GoX) + (enemy.Z - h.GoZ) * (enemy.Z - h.GoZ))), fx = (enemy.X - h.GoX) / fl, fz = (enemy.Z - h.GoZ) / fl; var shield = h.First - 1; var row = 0; var probes = (int)(h.Fighters * t.ProbeShare); var swarm = 0;
         for (var i = h.First; i < h.First + h.Count; i++)
         {
-            ref var b = ref _b[i]; if (!b.Able) continue; ref var k = ref _task[i]; if (b.Role == Role.Porter || h.Plan is Plan.Leave or Plan.Regroup && b.Role == Role.Swarm && b.Slot % (h.Plan == Plan.Leave ? 2 : 5) == 0) { Burial(h, i, ref b, ref k); continue; } if (k.Duty == Duty.Scout && (h.Plan == Plan.Scout || b.State != 0)) continue;
+            ref var b = ref _b[i]; if (!b.Able) continue; ref var k = ref _task[i]; if (_w is not null && Employs(h, i, ref b, ref k)) continue; if (b.Role == Role.Porter || h.Plan is Plan.Leave or Plan.Regroup && b.Role == Role.Swarm && b.Slot % (h.Plan == Plan.Leave ? 2 : 5) == 0) { Burial(h, i, ref b, ref k); continue; } if (k.Duty == Duty.Scout && (h.Plan == Plan.Scout || b.State != 0)) continue;
             float ax = fx * b.Ahead - fz * b.Aside, az = fz * b.Ahead + fx * b.Aside; k.Node = -1; k.Other = -1;
             switch (h.Plan)
             {

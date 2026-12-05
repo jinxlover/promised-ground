@@ -22,11 +22,16 @@ public enum Why : ushort
 /// <summary>One choice: who (a body's id, or a group's number when Group is true), what, why, and where it was aimed.</summary>
 public readonly record struct Decision(int Tick, int Who, bool Group, Side Side, Choice What, Why Why, float X, float Z, int Other);
 
-internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher, Crew, Swarm, Shield, Bier, Beadle, Censer, Porter }
-internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave }
+internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher, Crew, Swarm, Shield, Bier, Beadle, Censer, Porter,
+    /// <summary>A squad's own engineer, or one of an Engineer team: a rifleman who can build.</summary>
+    Engineer,
+    /// <summary>Who doesn't fight: a worker, and a truck with its driver. BattleSim.War.Hands.cs moves them.</summary>
+    Hand, Driver }
+internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
-internal struct Task { public Duty Duty; public float X, Z; public int Node, Other; public Why Why; }
+/// <remarks>Way: 1 + the number of the war's way map that leads to X, Z; 0: none, straight there.</remarks>
+internal struct Task { public Duty Duty; public float X, Z; public int Node, Other, Way; public Why Why; }
 
 internal struct Body
 {
@@ -35,6 +40,8 @@ internal struct Body
     public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside; public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
+    /// <summary>How much of the load (Load is what). 0 counts as one.</summary>
+    public ushort Many;
     /// <summary>Ticks until it comes out of the burrow again; below 0: gone in for good.</summary>
     public int Under;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
@@ -47,7 +54,11 @@ internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public in
 /// <summary>A body in the table of neighbours.</summary>
 internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down; }
 
-internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound }
+internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound,
+    /// <summary>A building is hurt: P = its place in the list, Q = damage before armour, Y = what goes through armour.</summary>
+    Wall,
+    /// <summary>A hand loads or unloads (B = the building's place in the list, W = the goods, P = how much, below 0: takes it), an engineer works (B = the building, P = seconds), a bug of the Hive works.</summary>
+    Goods, Labour, Toil }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
@@ -69,6 +80,8 @@ internal sealed class Squad
     /// <summary>Kept free for people put in later. Used: how many of its places are taken.</summary>
     public bool Spare; public int Used;
     public bool[]? Own; public int OwnAt = -1;
+    // ---- In a war. Trade: what they are. Way: 1 + the map to where they go. Site: the building they work at, or -1. HoldFire, Shape: as told. Kills: what they have lived through together.
+    public Trade Trade; public int Way, Site = -1, Kills; public bool HoldFire; public Formation Shape;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
@@ -84,6 +97,8 @@ internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, 
 /// <summary>A hole in the ground, out of sight of the line, that households come out of and go back into.</summary>
 internal struct Burrow { public float X, Z, Yaw, MouthX, MouthZ; public int Users; }
 
+internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers }
+
 internal sealed class Household
 {
     public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Turned, Probes, ScoutsOut, Attacks, Fetch; public Plan Plan; public byte Seam;
@@ -93,6 +108,8 @@ internal sealed class Household
     public bool Player, Spare; public int Used;
     /// <summary>When a squad that came to them last hit one of them.</summary>
     public int StungAt = -100000;
+    /// <summary>In a war: it fights. Until then it rests, guards nobody and walks past people. Way: 1 + the map to where it goes.</summary>
+    public bool Awake; public int Way;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];
 }
@@ -103,7 +120,7 @@ internal struct Flying { public float Due, X, Z; public byte What; public int By
 /// <summary>A gun or mortar with its crew.</summary>
 internal sealed class Tube
 {
-    public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, Owed, First, Count; public float Error = -1, SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
+    public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, Owed, First, Count; public float Error = -1; /* not there (yet): a place for a gun built later */ public bool Missing; public float SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
 }
 
 /// <summary>All the howitzers, or all the mortars: what the player gives fire orders to.</summary>

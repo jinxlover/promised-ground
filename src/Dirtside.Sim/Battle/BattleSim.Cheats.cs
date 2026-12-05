@@ -73,7 +73,7 @@ public sealed partial class BattleSim : ICheatable
             if (load && !b.Down) { b.Rounds = w.Magazine; b.Reload = 0; if (b.Role == Role.Launcher) b.Wait = MathF.Min(b.Wait, 0.6f); } if (calm) { b.Nerve = MathF.Max(b.Nerve, _d.People.Nerve); b.Broken = false; } if (firm) b.Press = 0;
         }
         if (calm || firm) foreach (var h in _houses) { h.Shock = 0; if (calm) { h.AbleThen = h.Fighters; h.Start = Math.Min(h.Start, h.Fighters); } }
-        if (ammo) _dump = Math.Max(_dump, _d.Squads.DumpLoads);
+        if (ammo && _w is null) _dump = Math.Max(_dump, _d.Squads.DumpLoads);
         for (var k = 0; k < _tubes.Length; k++) { var t = _tubes[k]; var mine = guns && _batteries[t.Mortar ? 1 : 0].Player; if (!ammo && !mine) continue; t.Rounds = Math.Max(t.Rounds, t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds); if (mine) t.Cool = 0; }
     }
 
@@ -112,7 +112,7 @@ public sealed partial class BattleSim : ICheatable
             var y = _batteries[group - Infantry]; var mid = Vector2.Zero; for (var i = y.First; i < y.First + y.Count; i++) mid += new Vector2(_tubes[i].X, _tubes[i].Z) / y.Count; var by = new Vector2(x, z) - mid; var edge = _g.Half - 10;
             for (var i = y.First; i < y.First + y.Count; i++)
             {
-                var t = _tubes[i]; float nx = Math.Clamp(t.X + by.X, -edge, edge), nz = Math.Clamp(t.Z + by.Y, -edge, edge), dx = nx - t.X, dz = nz - t.Z; t.X = nx; t.Z = nz; t.Error = -1; t.Busy = false; ref var p = ref _places[i]; p.X = nx; p.Z = nz; p.Version++; var q = _squads[Infantry + i]; q.RearX += dx; q.RearZ += dz;
+                var t = _tubes[i]; float nx = Math.Clamp(t.X + by.X, -edge, edge), nz = Math.Clamp(t.Z + by.Y, -edge, edge), dx = nx - t.X, dz = nz - t.Z; t.X = nx; t.Z = nz; t.Error = -1; t.Busy = false; ref var p = ref _places[i]; p.X = nx; p.Z = nz; p.Version++; if (t.Missing) continue; var q = _squads[Infantry + i]; q.RearX += dx; q.RearZ += dz;
                 for (var m = 0; m < q.Count; m++) { q.PostX[m] += dx; q.PostZ[m] += dz; ref var b = ref _b[q.First + m]; if (b.Able) { Stand(ref b, b.X + dx, b.Z + dz, -1); SetPost(q.First + m); } }
             }
             return "There";
@@ -160,7 +160,7 @@ public sealed partial class BattleSim : ICheatable
         for (var s = used; s < used + many; s++)
         {
             var i = q.First + s; var role = what == MixedMen ? s switch { 0 => Role.Leader, 1 => Role.Gunner, 2 => Role.Assistant, 3 => Role.Launcher, 4 => Role.Medic, _ => Role.Rifleman } : PutRoles[what];
-            _b[i] = Person(i, q.I, s, role, _dice.Range(_d.People.SkillLeast, _d.People.SkillMost)); Stand(ref _b[i], q.PostX[s], q.PostZ[s], q.PostNode[s]); SetPost(i);
+            _b[i] = Person(NewId(i), q.I, s, role, _dice.Range(_d.People.SkillLeast, _d.People.SkillMost)); Stand(ref _b[i], q.PostX[s], q.PostZ[s], q.PostNode[s]); SetPost(i);
         }
         q.Used += many; q.Able += many; q.Fit += many; q.Ammo = 1;
     }
@@ -170,31 +170,31 @@ public sealed partial class BattleSim : ICheatable
         var fresh = used == 0; if (fresh)
         {
             _houseUsed = Math.Max(_houseUsed, h.I + 1); h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; for (var k = 0; k < _burrows.Length; k++) if (MathF.Abs(_burrows[k].Z - z) < MathF.Abs(_burrows[h.Burrow].Z - z)) h.Burrow = k; h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
-            h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.FieldAt = -10000; h.Target = NearLookout(x, z, 0);
+            h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.FieldAt = -10000; h.Target = _w is null ? NearLookout(x, z, 0) : -1;
         }
         for (var s = used; s < used + many; s++)
         {
             var i = h.First + s; var part = (s - used + 0.5f) / many; var hd = _d.Household; var role = what != MixedBugs ? PutRoles[what] : part < hd.Shovellers ? Role.Shield : part < hd.Shovellers + hd.Beadles ? Role.Beadle : part < hd.Shovellers + hd.Beadles + hd.Censers ? Role.Censer : Role.Swarm;
-            _b[i] = Insect(i, h, s, role, role == Role.Beadle ? 2 : 0, 0, 0); var r = _d.Kinds[_b[i].Kind].Radius * 1.2f; near += r * r; float a = s * 2.39996f, d = MathF.Sqrt(near) * 1.1f, px = x + d * MathF.Cos(a), pz = z + d * MathF.Sin(a); near += r * r;
+            _b[i] = Insect(NewId(i), h, s, role, role == Role.Beadle ? 2 : 0, 0, 0); var r = _d.Kinds[_b[i].Kind].Radius * 1.2f; near += r * r; float a = s * 2.39996f, d = MathF.Sqrt(near) * 1.1f, px = x + d * MathF.Cos(a), pz = z + d * MathF.Sin(a); near += r * r;
             _b[i].Ahead = px - x; _b[i].Aside = pz - z; Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 };
         }
         h.Used += many; h.Start += many; h.Able += many; h.Fighters += many; h.AbleThen = h.Fighters; if (!fresh) return near;
         // They go for the nearest part of the line, or wait for the player's word.
-        h.Player = On(CheatKind.CommandBugs); h.Plan = h.Player ? Plan.Mass : Plan.Attack; h.Since = _tick; h.Breach = -1; NewGoal(h, h.Player ? _g.CellAt(x, z) : GoalCell(h)); Publish(h); return near;
+        if (_w is not null) { Settled(h, x, z); return near; } h.Player = On(CheatKind.CommandBugs); h.Plan = h.Player ? Plan.Mass : Plan.Attack; h.Since = _tick; h.Breach = -1; NewGoal(h, h.Player ? _g.CellAt(x, z) : GoalCell(h)); Publish(h); return near;
     }
 
     // ---- The player's hand on the bugs
 
-    private void LetGo() { foreach (var h in _houses) if (h.Player) { h.Player = false; h.Since = _tick; h.Plan = h.Able > 0 ? Plan.Agree : Plan.Leave; } }
+    private void LetGo() { if (_w is not null) return; foreach (var h in _houses) if (h.Player) { h.Player = false; h.Since = _tick; h.Plan = h.Able > 0 ? Plan.Agree : Plan.Leave; } }
 
     private void GiveHouse(Household h, in Told o)
     {
-        Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind == OrderKind.Hold) { x = h.X; z = h.Z; }
+        Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind == OrderKind.Hold) { x = h.X; z = h.Z; }
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Hold: h.Player = true; h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); Set(h, Plan.Mass, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Mass, Why.Ordered, x, z, -1); break;
             case OrderKind.Attack:
-                h.Player = true; h.GoX = x; h.GoZ = z; h.AbleThen = h.Fighters; NewGoal(h, _g.CellAt(x, z)); for (var i = h.First; i < h.First + h.Count; i++) _b[i].Rushed = false; Set(h, Plan.Attack, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Attack, Why.Ordered, x, z, -1); break;
+                h.Player = h.Awake = true; h.GoX = x; h.GoZ = z; h.AbleThen = h.Fighters; NewGoal(h, _g.CellAt(x, z)); for (var i = h.First; i < h.First + h.Count; i++) _b[i].Rushed = false; Set(h, Plan.Attack, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Attack, Why.Ordered, x, z, -1); break;
             case OrderKind.Back: h.Player = true; Retreat(h, 0); h.MassX = h.GoX; h.MassZ = h.GoZ; Set(h, Plan.Back, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.PullBack, Why.Ordered, h.GoX, h.GoZ, -1); break;
             case OrderKind.Auto: if (h.Player) { h.Player = false; h.Since = _tick; h.Plan = Plan.Agree; } break;
         }
