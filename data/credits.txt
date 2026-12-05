@@ -1,0 +1,27 @@
+# Built with BRUTAL
+BRUTAL game development framework is Copyright (c) 2024 Ahwoo Limited.
+This product is built with BRUTAL, a game development framework by Ahwoo Limited, used under the BRUTAL License v1.0.
+www.ahwoo.com/brutal
+
+# Sounds (all CC0, public domain)
+The Free Firearm Sound Library, by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney
+Impact Sounds, by Kenney (kenney.nl)
+25 CC0 bang / firework SFX (opengameart.org)
+Muffled Distant Explosion, by NenadSimic (opengameart.org)
+
+# Textures and models (CC0, public domain)
+Ground, wood and mud textures: Poly Haven (polyhaven.com)
+The soldiers' faces: Human Base Meshes by Blender Studio, "Body Male - Realistic" by Dan Ulrich
+Everything else was made for this game.
+
+# Software in the game
+OpenAL Soft, by Chris Robinson and others: LGPL. It is the separate file OpenAL32.dll, which you may replace with your own. Source: github.com/kcat/openal-soft
+Jolt Physics, by Jorrit Rouwe: MIT
+shaderc, glslang and SPIRV-Tools, by Google, the Khronos Group and others: Apache 2.0, BSD and others
+GLFW, by Marcus Geelnard and Camilla Löwy: zlib
+Vulkan Memory Allocator, by Advanced Micro Devices: MIT
+stb, by Sean Barrett: MIT or public domain
+KTX-Software and GLI: Apache 2.0 and MIT
+.NET and the .NET Community Toolkit, by the .NET Foundation and contributors: MIT
+
+The full licences are in the LICENSES folder beside the game.

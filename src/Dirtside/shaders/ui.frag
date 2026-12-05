@@ -4,6 +4,7 @@ layout(std430, set = 0, binding = 0) readonly buffer Pieces { Piece pieces[]; };
 layout(set = 0, binding = 1) uniform sampler2D letters;
 layout(set = 0, binding = 2) uniform sampler2D landMap;
 layout(set = 0, binding = 3) uniform sampler2D landSeen;
+layout(set = 0, binding = 4) uniform sampler2D picture;
 layout(location = 0) in vec2 pixel;
 layout(location = 1) in vec2 uv;
 layout(location = 2) flat in int piece;
@@ -13,6 +14,10 @@ void main()
 {
     Piece p = pieces[piece];
     if (pixel.x < p.clip.x || pixel.y < p.clip.y || pixel.x > p.clip.z || pixel.y > p.clip.w) discard;
+    if (p.kind.x > 3.5) // a picture, its colours exactly as they are in the file
+    {
+        vec4 t = texture(picture, uv); outColour = vec4(t.rgb * t.a, t.a); return;
+    }
     float a;
     if (p.kind.x > 2.5)
     {

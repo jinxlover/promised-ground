@@ -16,7 +16,7 @@ void main()
     {
         vec3 n2 = n, t2 = t; vec3 q = movePart(founded(inPosition), inWhat.y, s, iMove.y, iState.z, iState.w, n2, t2, uv);
         if (distance(q, p) > 0.7) q = p; // wrapped round a belt, or a hammer's loop
-        nowClip = pc.other * vec4(w, 1.0); beforeClip = prevViewProj * vec4(placeWorld(q), 1.0);
+        nowClip = steadyViewProj * vec4(w, 1.0); beforeClip = prevViewProj * vec4(placeWorld(q), 1.0);
     }
     gl_Position = pc.viewProj * vec4(w, 1.0);
 }

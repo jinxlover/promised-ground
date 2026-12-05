@@ -27,6 +27,12 @@ public sealed unsafe class VolumeAsset : IDisposable
     public int DimY { get; }
     public int DimZ { get; }
     public int FrameCount { get; }
+    /// <summary>Frames in one stack along Z, and how many stacks lie beside each other along X (1 unless the card's 3D images are too short).</summary>
+    public int Stacked { get; }
+    public int Columns { get; }
+    /// <summary>For the shader's table: the slot, the stacks beside the first, and how many mips finer the files are than this (<see cref="VolumeSequence.Halved"/>).</summary>
+    public int Packed(int slot) => slot + 16 * (Columns - 1) + 4096 * _halvings;
+    private readonly int _halvings;
     public float Fps { get; }
     public float VoxelMetres { get; }
     public float DensityMax { get; }
@@ -61,6 +67,7 @@ public sealed unsafe class VolumeAsset : IDisposable
         DimZ = seq.DimZ;
         FrameCount = seq.FrameCount;
         Fps = seq.Fps;
+        _halvings = seq.Halvings;
         VoxelMetres = seq.VoxelMetres;
         DensityMax = seq.DensityMax;
         TemperatureMax = seq.TemperatureMax;
@@ -68,11 +75,12 @@ public sealed unsafe class VolumeAsset : IDisposable
         var align = 1 << (MipCount - 1);
         if (DimX % align != 0 || DimY % align != 0 || DimZ % align != 0)
             throw new AssetException(path, $"volume {DimX}x{DimY}x{DimZ} must be a multiple of {align} on every side for its mips");
-        var limit = gpu.PhysicalDevice.GetProperties().Limits.MaxImageDimension3D;
-        if (DimX > limit || DimY > limit)
-            throw new AssetException(path, $"volume {DimX}x{DimY} exceeds this GPU's 3D image limit of {limit}");
-        if ((long)DimZ * FrameCount > limit)
-            throw new AssetException(path, $"{FrameCount} frames of depth {DimZ} exceed this GPU's 3D image limit of {limit}");
+        // All frames in one stack if the card can (NVIDIA's), else in several beside each other along X.
+        var limit = gpu.Longest3D;
+        Stacked = Math.Min(FrameCount, limit / DimZ);
+        Columns = Stacked == 0 ? 0 : (FrameCount + Stacked - 1) / Stacked;
+        if (Stacked == 0 || DimX * Columns > limit || DimY > limit)
+            throw new PlainTrouble("The graphics card in this PC is too old for the game's explosions.\n\n" + PlainTrouble.Driver, $"{path}: {FrameCount} frames of {DimX}x{DimY}x{DimZ} don't fit a 3D image of at most {limit} a side");
 
         (Emission, HotCentre, Burns, Bounds) = Measure(seq);
         PeakEmission = MathF.Max(Emission.Max(), 1e-6f);
@@ -81,7 +89,7 @@ public sealed unsafe class VolumeAsset : IDisposable
         if ((gpu.PhysicalDevice.GetFormatProperties(format).OptimalTilingFeatures & needed) != needed)
             throw new NotSupportedException($"This GPU cannot filter {format} images, which the volumes need.");
 
-        Volume = new GpuVolume(gpu, DimX, DimY, DimZ * FrameCount, format,
+        Volume = new GpuVolume(gpu, DimX * Columns, DimY, DimZ * Stacked, format,
             VkImageUsageFlags.TransferDstBit | VkImageUsageFlags.SampledBit, MipCount);
         try
         {
@@ -169,9 +177,9 @@ public sealed unsafe class VolumeAsset : IDisposable
         try
         {
             var first = true;
-            for (var start = 0; start < seq.FrameCount; start += perChunk)
+            for (int start = 0, count; start < seq.FrameCount; start += count)
             {
-                var count = Math.Min(perChunk, seq.FrameCount - start);
+                count = Math.Min(Math.Min(perChunk, seq.FrameCount - start), Stacked - start % Stacked); // never over the end of a stack
                 var levelOffset = new long[MipCount];
                 for (var l = 1; l < MipCount; l++)
                     levelOffset[l] = levelOffset[l - 1] + levelBytes[l - 1] * count;
@@ -207,7 +215,7 @@ public sealed unsafe class VolumeAsset : IDisposable
                     {
                         BufferOffset = new ByteSize64((ulong)levelOffset[l]),
                         ImageSubresource = GpuVolume.Range(l, 1).ToLayers(),
-                        ImageOffset = new VkOffset3D { X = 0, Y = 0, Z = start * (DimZ >> l) },
+                        ImageOffset = new VkOffset3D { X = start / Stacked * (DimX >> l), Y = 0, Z = start % Stacked * (DimZ >> l) },
                         ImageExtent = new VkExtent3D { Width = DimX >> l, Height = DimY >> l, Depth = count * (DimZ >> l) },
                     };
                 _gpu.SubmitAndWait(commands =>

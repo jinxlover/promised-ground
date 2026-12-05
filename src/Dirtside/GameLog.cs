@@ -8,7 +8,7 @@ namespace Dirtside;
 public enum Area : byte { Game, Rules, Decisions, Orders, Artillery, Effects, Sound, Graphics, Input, Files }
 
 /// <summary>
-/// One readable log for each time the game runs, in %APPDATA%\Dirtside\logs. Lines are only handed over here; another thread writes them. Before <see cref="Start"/> nothing is kept.
+/// One readable log for each time the game runs, in %APPDATA%\Promised Ground\logs (<see cref="Homes.Player"/>). Lines are only handed over here; another thread writes them, without the player's folders (<see cref="Homes.Hide(string)"/>). Before <see cref="Start"/> nothing is kept.
 /// </summary>
 public static class GameLog
 {
@@ -28,7 +28,7 @@ public static class GameLog
     public static void Start(string folder, string head)
     {
         if (_writer is not null) return; Directory.CreateDirectory(folder); Folder = folder; var name = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture); Path = System.IO.Path.Combine(folder, name + ".txt"); for (var k = 2; File.Exists(Path); k++) Path = System.IO.Path.Combine(folder, $"{name} ({k}).txt");
-        _file = new StreamWriter(new FileStream(Path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)); _file.WriteLine(head); _file.WriteLine("Each line: clock, tick of the battle (20 a second), what it is about, what happened."); _file.Flush(); Clear(folder);
+        _file = new StreamWriter(new FileStream(Path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)); _file.WriteLine(Homes.Hide(head)); _file.WriteLine("Each line: clock, tick of the battle (20 a second), what it is about, what happened."); _file.Flush(); Clear(folder);
         _writer = new Thread(Write) { IsBackground = true, Name = "log", Priority = ThreadPriority.BelowNormal }; _writer.Start();
     }
 
@@ -62,7 +62,7 @@ public static class GameLog
 
     private static void Put(Line l)
     {
-        try
+        l = l with { Text = Homes.Hide(l.Text) }; try
         {
             if (l.File is { } f) { if (!Others.TryGetValue(f, out var o)) Others[f] = o = new StreamWriter(new FileStream(f, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)); o.WriteLine(l.Text); return; }
             if (_full || _file is null) return; _bytes += l.Text.Length + 2; _file.WriteLine(l.Text); if (_overflow) { _overflow = false; _file.WriteLine("(some lines were lost here: too many at once)"); }
@@ -82,8 +82,8 @@ public static class GameLog
     {
         if (Interlocked.Exchange(ref _crashed, 1) != 0) return false; Settle(); lock (Writing) try
         {
-            if (_file is null) return true; _file.WriteLine(); _file.WriteLine("==== THE GAME STOPPED BECAUSE OF AN ERROR ===="); _file.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:HH:mm:ss.fff}, tick {Tick}")); _file.WriteLine(e?.ToString() ?? "Nobody said what."); _file.WriteLine(); _file.WriteLine("---- the last things the log heard ----");
-            var n = Interlocked.Read(ref _last); for (var i = Math.Max(0, n - Remembered); i < n; i++) _file.WriteLine(Last[i % Remembered]); _file.WriteLine(); _file.WriteLine("---- the last things the battle did ----"); foreach (var l in before) _file.WriteLine(l); _file.WriteLine("==== END ===="); Flush();
+            if (_file is null) return true; _file.WriteLine(); _file.WriteLine("==== THE GAME STOPPED BECAUSE OF AN ERROR ===="); _file.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:HH:mm:ss.fff}, tick {Tick}")); foreach (var line in (e?.ToString() ?? "Nobody said what.").Split('\n')) _file.WriteLine(Homes.Hide(line.TrimEnd('\r'))); _file.WriteLine(); _file.WriteLine("---- the last things the log heard ----");
+            var n = Interlocked.Read(ref _last); for (var i = Math.Max(0, n - Remembered); i < n; i++) _file.WriteLine(Homes.Hide(Last[i % Remembered])); _file.WriteLine(); _file.WriteLine("---- the last things the battle did ----"); foreach (var l in before) _file.WriteLine(Homes.Hide(l)); _file.WriteLine("==== END ===="); Flush();
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException or ObjectDisposedException) { } return true;
     }

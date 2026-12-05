@@ -10,7 +10,7 @@ namespace Dirtside.Render;
 /// fixed grid (40 x 56 x 40) whose voxel scales with the munition's size, so every type costs the same; settings per
 /// munition kind (box from the blast radius, fire, dirt, life); Froude scaling of speeds and times with size; only the
 /// puffs and jets active at a step are visited (the experiment looped over all of them in every cell, every step);
-/// a disk cache on E: keyed by kind, seed and settings. Semi-Lagrangian advection of velocity, density and temperature;
+/// a disk cache (%LOCALAPPDATA%) keyed by kind, seed and settings. Semi-Lagrangian advection of velocity, density and temperature;
 /// buoyancy and dirt weight; cooling; divergence-free curl-noise turbulence; vorticity confinement; wind growing with
 /// height; ground boundary that turns downward flow sideways. Deterministic: fixed dt, ordered RNG, each cell written by
 /// exactly one thread.
@@ -27,7 +27,9 @@ public static class DynamicFx
     /// <summary>The experiment's box width (24 m), which its puff and jet numbers were made for.</summary>
     private const float DesignWidth = 24f;
 
-    public static string CacheFolder { get; set; } = @"E:\Dirtside-data\cache\dynamic";
+    public static string CacheFolder { get; set; } = Path.Combine(Homes.Cache, "dynamic");
+    /// <summary>The public download brings them made (tools/publish_itch.py).</summary>
+    private static string Shipped(string path) => Path.Combine(AppContext.BaseDirectory, "assets", "volumes", "dynamic", Path.GetFileName(path));
 
     /// <summary>Straight-edge check of the last simulation per asset: share of the smoke in the outer side band at the
     /// last frame (high = it pressed against the box sides, which can read as a flat wall).</summary>
@@ -50,6 +52,8 @@ public static class DynamicFx
     public static (VolumeSequence Sequence, bool Cached) Load(string asset)
     {
         var path = CachePath(asset);
+        if (Shipped(path) is var shipped && File.Exists(shipped))
+            return (VolumeFile.Load(shipped), true);
         if (File.Exists(path))
         {
             try

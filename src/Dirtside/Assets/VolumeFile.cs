@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 
 namespace Dirtside.Assets;
@@ -10,10 +11,22 @@ namespace Dirtside.Assets;
 /// </summary>
 public sealed record VolumeSequence(
     int DimX, int DimY, int DimZ, int FrameCount, float Fps, float VoxelMetres,
-    float DensityMax, float TemperatureMax, ReadOnlyMemory<byte> Data)
+    float DensityMax, float TemperatureMax, ReadOnlyMemory<byte> Data, int Halvings = 0)
 {
     public int VoxelCount => DimX * DimY * DimZ;
     public int FrameBytes => VoxelCount * 2;
+
+    /// <summary>The same with half as many voxels each way, each the mean of eight. The same one if it can't be halved and keep its mips (sides must stay multiples of 8).</summary>
+    public VolumeSequence Halved()
+    {
+        if (DimX % 16 != 0 || DimY % 16 != 0 || DimZ % 16 != 0) return this; int w = DimX / 2, h = DimY / 2, d = DimZ / 2, bytes = w * h * d * 2; var to = new byte[(long)bytes * FrameCount];
+        Parallel.For(0, FrameCount, f =>
+        {
+            var s = Frame(f); var o = to.AsSpan(f * bytes, bytes); var row = DimX * 2; var layer = row * DimY; var n = 0;
+            for (var z = 0; z < d; z++) for (var y = 0; y < h; y++) { var i = z * 2 * layer + y * 2 * row; for (var x = 0; x < w; x++, i += 4) for (var c = 0; c < 2; c++) { var k = i + c; o[n++] = (byte)((s[k] + s[k + 2] + s[k + row] + s[k + row + 2] + s[k + layer] + s[k + layer + 2] + s[k + layer + row] + s[k + layer + row + 2] + 4) >> 3); } }
+        });
+        return this with { DimX = w, DimY = h, DimZ = d, VoxelMetres = VoxelMetres * 2, Data = to, Halvings = Halvings + 1 };
+    }
 
     /// <summary>One frame's voxel pairs (density, temperature).</summary>
     public ReadOnlySpan<byte> Frame(int index)
@@ -47,7 +60,19 @@ public static class VolumeFile
             var got = stream.ReadAtLeast(header, HeaderBytes, throwOnEndOfStream: false);
             if (got < HeaderBytes)
                 throw new AssetException(path, $"too short for a .wlvol header ({got} bytes)");
+            var packed = Encoding.ASCII.GetString(header, 0, 4) == PackedMagic;
+            if (packed)
+                Encoding.ASCII.GetBytes("WLVL").CopyTo(header, 0);
             var (dx, dy, dz, frames, fps, voxel, densityMax, temperatureMax, expected) = ParseHeader(path, header);
+            if (packed)
+            {
+                var small = new byte[stream.Length - HeaderBytes];
+                stream.ReadExactly(small);
+                var all = new byte[expected];
+                if (!BrotliDecoder.TryDecompress(small, all, out var wrote) || wrote != expected)
+                    throw new AssetException(path, "the packed voxel data is damaged");
+                return new VolumeSequence(dx, dy, dz, frames, fps, voxel, densityMax, temperatureMax, all);
+            }
             // The header is checked before the voxel data is read, so a damaged header cannot ask for gigabytes.
             var actual = stream.Length - HeaderBytes;
             if (actual != expected)
@@ -61,6 +86,18 @@ public static class VolumeFile
         {
             throw new AssetException(path, $"cannot read volume file ({e.Message})", e);
         }
+    }
+
+    /// <summary>The public download's volumes: the same header with this in place of "WLVL", then the voxels packed with Brotli (nothing is lost; about 3% of the size, and faster than reading them all).</summary>
+    public const string PackedMagic = "WLVB";
+
+    /// <summary>Packs a .wlvol, and reads it back to be sure.</summary>
+    public static void Pack(string from, string to)
+    {
+        var raw = File.ReadAllBytes(from); var was = Load(from); var room = new byte[BrotliEncoder.GetMaxCompressedLength(raw.Length - HeaderBytes)];
+        if (!BrotliEncoder.TryCompress(raw.AsSpan(HeaderBytes), room, out var n, 9, 24)) throw new IOException($"{from} could not be packed"); Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to))!);
+        using (var s = new FileStream(to, FileMode.Create, FileAccess.Write)) { s.Write(Encoding.ASCII.GetBytes(PackedMagic)); s.Write(raw.AsSpan(4, HeaderBytes - 4)); s.Write(room.AsSpan(0, n)); }
+        if (!Load(to).Data.Span.SequenceEqual(was.Data.Span)) throw new IOException($"{to} didn't come back as it was");
     }
 
     /// <summary>Writes <paramref name="seq"/> in the format <see cref="Load"/> reads (via a temporary file, so a cut-off

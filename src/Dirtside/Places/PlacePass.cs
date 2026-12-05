@@ -31,7 +31,7 @@ public struct PlaceInstance
 /// </summary>
 public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
 {
-    [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj, Other; public Vector4 Misc; }
+    [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; public Vector4 Misc; } // cards promise room for 128 bytes, no more
     [StructLayout(LayoutKind.Sequential)] private struct GpuPart { public Vector4 Pivot, Axis, How; }
 
     private sealed class Level(GpuBuffer vertices, GpuBuffer indices, int count, int still) { public readonly GpuBuffer Vertices = vertices, Indices = indices; public readonly int Count = count, Still = still; }
@@ -108,10 +108,10 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     {
         _info = frame; _cursor = 0; LastTriangles = 0; LastDrawn = 0; var total = 0; _anyMoving = false; foreach (var k in _kinds) { total += k.Count; _anyMoving |= k.Moves && k.Count > 0; }
         Moving.ShadowVersion++; if (_instances.Ensure(Math.Max(1, total * (ShadowPass.CascadeCount * 2 + 1)) * (long)sizeof(PlaceInstance)) || _capacity == 0) _capacity = (int)(_instances.Capacity / sizeof(PlaceInstance));
-        var bytes = sizeof(Matrix4x4) + Math.Max(1, _parts.Count) * (long)sizeof(GpuPart);
+        var bytes = 2 * sizeof(Matrix4x4) + Math.Max(1, _parts.Count) * (long)sizeof(GpuPart);
         if (_partBuffer.Ensure(bytes)) { _set.WriteBuffer(0, 2, VkDescriptorType.StorageBuffer, _partBuffer.Buffer, new ByteSize64((ulong)_partBuffer.Capacity)); _partsChanged = true; }
-        if (_partsChanged) { CollectionsMarshal.AsSpan(_parts).CopyTo(new Span<GpuPart>(_partBuffer.Data + sizeof(Matrix4x4), _parts.Count)); _partsChanged = false; }
-        *(Matrix4x4*)_partBuffer.Data = frame.PrevViewProj; _partBuffer.Flush(bytes);
+        if (_partsChanged) { CollectionsMarshal.AsSpan(_parts).CopyTo(new Span<GpuPart>(_partBuffer.Data + 2 * sizeof(Matrix4x4), _parts.Count)); _partsChanged = false; }
+        *(Matrix4x4*)_partBuffer.Data = frame.PrevViewProj; ((Matrix4x4*)_partBuffer.Data)[1] = frame.ViewProjNoJitter; _partBuffer.Flush(bytes);
 
         // The camera's list: prepass, velocity and colour draw the same runs.
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); var perRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); var data = (PlaceInstance*)_instances.Data;
@@ -146,7 +146,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     {
         if (LastDrawn == 0) return;
         commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _depthLayout, 0, [_set[0]], []);
-        commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Other = frame.ViewProjNoJitter, Misc = new Vector4(frame.Time, moving ? frame.ScreenWidth : 0, frame.ScreenHeight, 0) });
+        commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, moving ? frame.ScreenWidth : 0, frame.ScreenHeight, 0) });
         foreach (var k in _kinds) for (var l = 0; l < 3; l++) { var level = k.Levels[l]; if (moving) Run(commands, k, l, k.First[l], k.Number[l], level.Still, level.Count - level.Still); else Run(commands, k, l, k.First[l], k.Number[l], 0, level.Still); }
     }
 

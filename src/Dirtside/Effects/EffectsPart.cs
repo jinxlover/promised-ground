@@ -48,7 +48,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     public EffectsPart(LiveContext c)
     {
         _c = c; _d = new Dice(c.Sim.Seed ^ 0xEFFEC7UL); (_originX, _originZ) = (c.OriginX, c.OriginZ); _ground = (x, z) => c.Sim.Ground(x + c.OriginX, z + c.OriginZ);
-        _pass = new VolumePass(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, LiveVolumes.Load(), c.Quality.VolumeDivisor);
+        _pass = new VolumePass(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, LiveVolumes.Load(c.Quality.SmallVolumes), c.Quality.VolumeDivisor, c.Working);
         try
         {
             _volumes = new LiveVolumes(_pass) { Wind = Wind }; _pass.Feed = _volumes;

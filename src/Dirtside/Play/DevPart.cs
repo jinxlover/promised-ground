@@ -132,7 +132,7 @@ public sealed partial class DevPart : IPlayPart
             ref readonly var e = ref f.Back(i); if (e.Event ? !_events : !(e.D.Side == Side.Humans ? _ours : _theirs) || !_single && !e.D.Group) continue; var w = f.Words(e); if (_find != "" && !w.Contains(_find, StringComparison.OrdinalIgnoreCase)) continue; shown++; ui.Text(FormattableString.Invariant($"{e.Tick / 20.0:0.0}  {w}"), e.Event ? Dim : e.D.Side == Side.Humans ? Bone : new Vector4(0.75f, 0.45f, 0.30f, 1), 13);
         }
         if (shown == 0) ui.Text("Nothing like that yet.", Dim, 14); ui.Space(); ui.Text("Write everything into the log about", Bone, 15); for (var i = 1; i < _more.Length; i++) { if ((i - 1) % 4 != 0) ui.SameLine(); ref var on = ref _more[i]; on = GameLog.On((Area)i); if (ui.Toggle(((Area)i).ToString(), ref on)) { GameLog.More = on ? GameLog.More | 1 << i : GameLog.More & ~(1 << i); GameLog.Say(Area.Game, $"The log says {(on ? "everything" : "the usual")} about {((Area)i).ToString().ToLowerInvariant()}"); } }
-        ui.Text(GameLog.Path == "" ? "There is no log." : GameLog.Path, Dim, 13); if (GameLog.Path != "" && ui.Button("Show the log's folder")) Show(GameLog.Path);
+        ui.Text(GameLog.Path == "" ? "There is no log." : Homes.Shown(GameLog.Path), Dim, 13); if (GameLog.Path != "" && ui.Button("Show the log's folder")) Show(GameLog.Path);
     }
 
     private static void Show(string file) { try { GameLog.Settle(); Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { GameLog.Say(Area.Files, "WRONG: the folder couldn't be shown: " + e.Message); } }
@@ -164,11 +164,13 @@ public sealed partial class DevPart : IPlayPart
 
     // ---- Problems
 
-    private static string _words = "";
+    private const string Tell = "To tell us, send this file to whoever gave you the game, or press \"Copy a short description\" and paste that to them. Say what you were doing.";
+    private bool _copied;
+    private void Copy(IUi ui) { if (ui.Button(_copied ? "Copied" : "Copy a short description")) _copied = SettingsClipboard.Copy(ProblemReport.Short(null)); }
     private void Problem(PlayContext c, IUi ui)
     {
-        ui.Text("When something goes wrong, press this (or Ctrl+F12 at any time). It makes one file with the log, a picture, your changed numbers and a recording of the whole battle, so that we can see exactly what you saw. Nothing is sent anywhere: the file stays on this PC until you send it to us."); ui.Space();
-        if (ui.Button("SAVE A PROBLEM REPORT", 260)) c.Watch.AskReport(); ui.Space(); if (c.Watch.Report is { } r) { ui.Text("The last one", Dim, 14); ui.Text(r.Busy ? "Being saved..." : r.Trouble != "" ? "It could not be saved: " + r.Trouble : r.File, r.Trouble != "" ? Orange : Bone, 14); if (r.Saved) { if (ui.Button("Show the file")) Show(r.File); ui.SameLine(); if (!_showReport && ui.Button("Add words to it")) _showReport = true; } }
+        ui.Text("When something goes wrong, press this (or Ctrl+F12 at any time). It makes one file with the log, a picture, your changed numbers and a recording of the whole battle, so that we can see exactly what you saw."); ui.Text("The game sends nothing by itself. The file stays on this PC. Your name, the PC's name and your folders are not in it."); ui.Text(Tell, Dim, 14); ui.Space();
+        if (ui.Button("SAVE A PROBLEM REPORT", 260)) c.Watch.AskReport(); ui.Space(); if (c.Watch.Report is { } r) { ui.Text("The last one", Dim, 14); ui.Text(r.Busy ? "Being saved..." : r.Trouble != "" ? "It could not be saved: " + r.Trouble : Homes.Shown(r.File), r.Trouble != "" ? Orange : Bone, 14); if (r.Saved) { if (ui.Button("Show the file")) Show(r.File); ui.SameLine(); Copy(ui); ui.SameLine(); if (!_showReport && ui.Button("Add words to it")) _showReport = true; } }
         ui.Space(); ui.Text("If the game stops by itself it writes such a file too, and tells you where.", Dim, 14); if (_sim is { } s && c.Watch.Tape is { } t) ui.Text($"This battle: number {c.Setup.Seed}, {c.Setup.Bugs} bugs, {c.Setup.Men} people, tick {s.Tick}, {t.Events.Count} things recorded. Game version {BattleTape.GameVersion}", Dim, 13);
     }
 
@@ -176,9 +178,9 @@ public sealed partial class DevPart : IPlayPart
     {
         if (_report is not { } r) return; const float wide = 560; if (ui.Panel("problem report", "Problem report", new Vector2((ui.Size.X - wide) / 2, ui.Size.Y * 0.3f), new Vector2(wide, 0)))
         {
-            if (r.Trouble != "") ui.Text("It could not be saved: " + r.Trouble, Orange); else if (r.Busy) ui.Text("Saving..."); else { ui.Text("Saved here:"); ui.Text(r.File, Orange, 14); }
+            if (r.Trouble != "") ui.Text("It could not be saved: " + r.Trouble, Orange); else if (r.Busy) ui.Text("Saving..."); else { ui.Text("Saved here:"); ui.Text(Homes.Shown(r.File), Orange, 14); ui.Text(Tell, Dim, 14); }
             ui.Space(); ui.Text("What went wrong? Type it here if you like, then press the button."); ui.TextBox("report words", ref r.Words); if (r.Saved && !r.WordsIn) { if (ui.Button("Put my words into the file")) r.AddWords(); ui.SameLine(); } else if (r.Saved && r.Words != "") ui.Text("Your words are in the file.", Dim, 14);
-            if (r.Saved && ui.Button("Show the file")) Show(r.File); ui.SameLine(); if (ui.Button("Close")) { if (!r.WordsIn) r.AddWords(); if (!r.Busy) _showReport = false; }
+            if (r.Saved) { if (ui.Button("Show the file")) Show(r.File); ui.SameLine(); Copy(ui); ui.SameLine(); } if (ui.Button("Close")) { if (!r.WordsIn) r.AddWords(); if (!r.Busy) _showReport = false; }
         }
         ui.EndPanel();
     }

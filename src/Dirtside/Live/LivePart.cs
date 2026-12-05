@@ -38,6 +38,8 @@ public sealed class LiveContext
     public required Quality Quality { get; init; }
     public required int Width { get; init; }
     public required int Height { get; init; }
+    /// <summary>Called now and then by parts that load for long, so a window can show that something happens.</summary>
+    public Action? Working { get; init; }
     /// <summary>The map point that is (0, 0, 0) in the picture. Subtract it in double, then use floats.</summary>
     public double OriginX { get; set; }
     public double OriginZ { get; set; }
