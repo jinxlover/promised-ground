@@ -262,8 +262,8 @@ public sealed partial class BattleSim
         if (!_g.Clear(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;
     }
 
-    /// <summary>A bug of a sleeping nest that lies where it should needs hardly any thought.</summary>
-    private bool Still(int i, ref Body b, Household h) => !h.Awake && b.Act == Act.Idle && b.Hurt <= 0 && b.Act != Act.Dead && (_tick + i & 15) != 0 && h.Plan == Plan.Mass;
+    /// <summary>A bug of a sleeping nest that lies where it should needs hardly any thought; so does one of an awake nest that waits where no enemy is near (hive: crowds that wait are cheap).</summary>
+    private bool Still(int i, ref Body b, Household h) => b.Act == Act.Idle && b.Hurt <= 0 && (_tick + i & 15) != 0 && h.Plan == Plan.Mass && (!h.Awake || b.Threat < 0 && _tick - h.StungAt > 100 && CalmAt(b.X, b.Z, Side.Bugs));
     /// <summary>Sleeping nests think seldom, empty ones never.</summary>
     private bool Dozes(Household h) => h.Used == 0 || !h.Awake && (_tick + h.I) % 80 != 0;
 

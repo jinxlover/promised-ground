@@ -84,6 +84,15 @@ public sealed partial class BattleData
     /// <param name="GiveUp">Losses at which an attack is called back.</param>
     /// <param name="Returns">Share of a body's price that comes back when it is carried home.</param>
     /// <param name="Link">How far the Hive's own link reaches.</param>
+    /// <param name="Grace">Minutes of calm at the start: its carriers and new places keep Spare metres from our buildings.</param>
+    /// <param name="Home">Bugs the Hive's own place feeds; Place: bugs a new place feeds.</param>
+    /// <param name="Spread">Seconds between two new places, at least. Reach: how far from its places it goes to raise one. Full: share of room taken before it spreads.</param>
+    /// <param name="Dig">Seconds a worker digs or picks to fill a basket; Basket: pieces in one. Fetch: how far from a burrow carriers go for the dead.</param>
+    /// <param name="Guard">Metres round a place in which our people are attacked. Hear: round a hurt building of theirs, they find who did it.</param>
+    /// <param name="Gather">Metres from its aim at which an attack gathers. Long: seconds an attack may last. Strong: fighters it must have before it goes for the ship. Scout: seconds between scouting parties.</param>
+    /// <param name="Change">How fast it changes: the share of new nests that take the shell that did best against what killed most of them. 0: never.</param>
     public sealed record HiveData(int Most, int Iron, int Copper, int Nitre, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
-        float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers);
+        float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
+        float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
+        float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f);
 }
