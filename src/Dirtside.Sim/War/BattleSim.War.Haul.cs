@@ -124,7 +124,7 @@ public sealed partial class BattleSim
         Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle);
     }
 
-    private bool IdleHand(int i) => _b[i].Load == 0 && _b[i].Act == Act.Idle;
+    private bool IdleHand(int i) => _b[i].Load == 0 && _b[i].Act == Act.Idle && !(_b[i].Role == Role.Driver && (uint)(i - FirstTruck) < TruckSlots && _w!.Rides[i - FirstTruck].Armed); // a gun truck is never a free truck
 
     // ---- Workers: once a second, one thread. Mines, farms and works that need people get the nearest free ones; those who arrived are their crew.
 

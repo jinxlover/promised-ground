@@ -70,13 +70,13 @@ public sealed partial class BattleSim
                 }
                 case Purpose.Works:
                 {
-                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
+                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && ArmedWhyNot() is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
                     if (s.Work <= 0)
                     {
-                        if (s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ = g; break; }
+                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ = g; break; }
                         if (short_ > 0) { s.Busy = 0; s.Why = WaitingFor[short_]; break; } for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
                     }
-                    s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
+                    s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseArmed(s); break; } s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
                 case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this depot" : ""; break;
                 case Purpose.Gun when s.Tube >= 0:

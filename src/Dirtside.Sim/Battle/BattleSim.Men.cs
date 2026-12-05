@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     private void Man(int i, ref Body b, FxList fx)
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
-        if (b.Riding) { RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade == Trade.Armed) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
         if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; var rear = RearOf(q); fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
