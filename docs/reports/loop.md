@@ -21,6 +21,7 @@
 | Same number on 1, 4 and 10 threads after 150 s of that | 92C6FFC2975F6C93 |
 | Saving in the middle of it | stands still 8 to 13 ms, written in 0.6 s beside the game, 20 MB, loaded in 0.8 s, same war 400 ticks later |
 | Window, whole planet in view (153 people) | card 5.5 ms, worst 1% of frames 17 ms; zooming out 18 ms, worst 1% 62 |
+| An hour of a quiet war, 5,000 asleep | 29 s: 126 times as fast, 0.40 ms a tick, nothing allocated, 202 MB in all |
 | 18 km by truck 33 min, quiet time 41 to 75 times as fast | on planets 7 and 3; nests need 90 to 120 min and more |
 - The first tick after cheats put 10,000 bodies down is dear because their ground is made at once. A war that begins or is loaded makes it before.
 - The old battle is the same: 152ACD31E475A493 (country), checked after every join.
