@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const int HeatSide = 64; private float HeatSize => 2 * _g.Half / HeatSide;
-    private int HeatAt(float x, float z) => Math.Clamp((int)((z + _g.Half) / HeatSize), 0, HeatSide - 1) * HeatSide + Math.Clamp((int)((x + _g.Half) / HeatSize), 0, HeatSide - 1);
+    private int HeatAt(float x, float z) => _w is not null ? ((int)MathF.Floor(z / 32) & HeatSide - 1) * HeatSide + ((int)MathF.Floor(x / 32) & HeatSide - 1) : Math.Clamp((int)((z + _g.Half) / HeatSize), 0, HeatSide - 1) * HeatSide + Math.Clamp((int)((x + _g.Half) / HeatSize), 0, HeatSide - 1);
     private const int Every = 10; private const float HouseDt = Every * Dt;
 
     private void ThinkHouse(Household h, FxList fx, int worker)

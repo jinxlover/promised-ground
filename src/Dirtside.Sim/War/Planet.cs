@@ -12,7 +12,7 @@ internal sealed class Planet
 
     public static BattleField Field(ulong seed, WarSetup w, BattleData d)
     {
-        var half = Math.Clamp(w.Half, 500, 2000); var earth = new Earth(new Land(seed, riverAt: Land.RiverEvery / 2, roads: false)); var dice = new Dice(seed ^ 0x3A9); var apart = Math.Clamp(w.Apart, 400, 2 * half - 360);
+        var half = Math.Clamp(w.Half, 500, 24000); var earth = new Earth(new Land(seed, riverAt: Land.RiverEvery / 2, roads: false)); var dice = new Dice(seed ^ 0x3A9); var apart = Math.Clamp(w.Apart, 400, 2 * half - 360);
         Vector2 Level(float x, float z) // the flattest place near by
         {
             var best = new Vector2(x, z); var bs = 1e9f; for (var k = 0; k < 60; k++) { float px = x + dice.Range(-90, 90), pz = z + dice.Range(-160, 160), lo = 1e9f, hi = -1e9f; for (var a = 0; a < 24; a++) { var r = a % 3 * 22 + 12; var h = earth.Base(px + r * MathF.Cos(a * 0.8f), pz + r * MathF.Sin(a * 0.8f)); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } if (hi - lo < bs) { bs = hi - lo; best = new Vector2(px, pz); } }

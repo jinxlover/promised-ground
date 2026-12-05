@@ -15,8 +15,8 @@ public sealed partial class BattleSim
         float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half);
         for (var cz = z0; cz <= z1; cz++)
         {
-            int from = _hashStart[cz * HashSide + x0], to = _hashStart[cz * HashSide + x1 + 1];
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); }
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
         }
         for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
         if (want > 0.01f)

@@ -19,9 +19,9 @@ internal sealed class Structure
 }
 
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
-internal sealed class WarState(WarSetup setup, Planet planet, Footing g)
+internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 9, Most = 400; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g);
+    public const int Goods = 9, Most = 400; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land);
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; public int LookTurn, HotTurn;
@@ -45,7 +45,7 @@ public sealed partial class BattleSim
 
     private void BeginWar(BattleSetup setup)
     {
-        _w = new WarState(setup.War!, setup.Field.Planet ?? throw new ArgumentException("A war needs a field made by NewWar."), _g); setup.Field.Land!.MostTrodden = MostTrodden; setup.Field.Land.Spare(SparePages);
+        _w = new WarState(setup.War!, setup.Field.Planet ?? throw new ArgumentException("A war needs a field made by NewWar."), _g, setup.Field.Land!.Land); setup.Field.Land!.MostTrodden = MostTrodden; setup.Field.Land.Spare(SparePages);
     }
 
     // ---- Places for bodies. Everybody is an empty place at first; a place is given again when all of its group are dead and gone.
@@ -121,13 +121,13 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep)));
+        var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep)));
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s)
     {
-        if (s.Ruin) return; var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
         _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 
@@ -181,17 +181,17 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Ask(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks();
+        Ask(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick);
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
     private void Ask()
     {
         var w = _w!; for (var k = _tick % 20; k < Infantry; k += 20) { var q = _squads[k]; if (q.Way > 0 && q.Able > 0) { if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) SetOut(q); else q.Way = 0; } }
-        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var home = HomeGround(h.GoX, h.GoZ); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : h.GoX, home ? w.Hive.Z : h.GoZ, _tick); } }
+        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var home = HomeGround(h.GoX, h.GoZ); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : h.GoX, home ? w.Hive.Z : h.GoZ, _tick, h.X, h.Z); } }
     }
 
-    private void SetOut(Squad q) => q.Way = 1 + _w!.Ways.Ask(q.GoX, q.GoZ, _tick);
+    private void SetOut(Squad q) => q.Way = 1 + _w!.Ways.Ask(q.GoX, q.GoZ, _tick, q.X, q.Z);
     private bool HomeGround(float x, float z) { float dx = x - _w!.Hive.X, dz = z - _w.Hive.Z; return dx * dx + dz * dz < 260 * 260; }
 
     /// <summary>The dead are gone after a while, so their places serve again.</summary>
@@ -206,7 +206,7 @@ public sealed partial class BattleSim
     /// <summary>While the table is made: one way map, and one squad looks about from where it stands. Those who fight or march come every other time.</summary>
     private void LookWar()
     {
-        var w = _w!; w.Ways.Work(_tick); var hot = (_tick & 1) == 0; ref var turn = ref (hot ? ref w.HotTurn : ref w.LookTurn);
+        var w = _w!; var hot = (_tick & 1) == 0; ref var turn = ref (hot ? ref w.HotTurn : ref w.LookTurn);
         for (var n = 0; n < Infantry; n++)
         {
             turn = (turn + 1) % Infantry; var q = _squads[turn]; var gone = q.Able == 0; if (gone ? _g.Lookout[turn] == Nowhere : hot && q.Near + q.Crowd == 0 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) continue; if (gone) _g.Lookout[turn] = Nowhere; else See(turn); _g.Look(turn); return;

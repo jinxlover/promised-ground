@@ -74,6 +74,16 @@ internal sealed partial class Footing
         for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) _sets[z * _districts + x] = null; _sum = Dice.Mix(_sum ^ (ulong)(number + 1) << 1 ^ (on ? 1UL : 0));
     }
 
+    /// <summary>For the way maps: squares of a grid from x0, z0 in which something stands become 250.</summary>
+    public void Shut(float x0, float z0, int side, float cell, byte[] squares)
+    {
+        foreach (var (_, b) in _standing)
+        {
+            var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
+            for (var z = 0; z < side; z++) for (var x = 0; x < side; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
+        }
+    }
+
     /// <summary>Whether a block would stand on free, fairly level ground. Why: what is wrong, in plain words.</summary>
     public bool Fits(in Block b, float steep, out string why)
     {
