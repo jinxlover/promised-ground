@@ -12,6 +12,8 @@ public sealed class NewWar(PlayApp app)
     private readonly record struct Strip(short X, short Y, short W, Vector4 Colour); private sealed record Made(string Key, PlanetMap? Map, Strip[] Land, OreMark[] Ores, string Trouble); private readonly record struct OreMark(Vector2 At, float Size, Vector4 Colour, bool Known);
     private string _name = app.Settings.Planet; private int _size = app.Settings.War is { } w ? Math.Clamp(Array.FindIndex(Sizes, s => s.Across / 2 == w.Half), 0, Sizes.Length - 1) : 1; private bool _asItComes = app.Settings.War is not { Apart: > 0 }, _all, _works = app.Settings.War?.Works ?? false;
     private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
+    /// <summary>The Hive's quickness (Build 3, item 4): the only difficulty is how long it takes to decide. -1: not read yet. Touched: the player chose one on this page.</summary>
+    private int _quick = -1; private bool _quickTouched; private static readonly string[] Quick = ["Recruit", "Easy", "Normal", "Hard", "Expert"]; private static readonly float[] QuickDelay = [10, 5, 2.5f, 0.7f, 0];
     private Task<Made>? _making; private Made? _made; private string _wanted = ""; private double _since; private BattleData? _data; private int _dataOf = -1; private SettingsState? _own;
 
     private static readonly BattleData.PlanetData Own = BattleData.Load().Planet; private static BattleData.PlanetSize[] Sizes => Own.Sizes; private static readonly string[] Names = [.. Own.Sizes.Select(s => s.Shown)];
@@ -28,7 +30,8 @@ public sealed class NewWar(PlayApp app)
 
     public void Draw(Ui ui, Vector2 at)
     {
-        var state = State; var bold = state.Numbers.Find("hive.hive.boldness")!; if (_bold < 0) _bold = state[bold] * 100; var tall = ui.Size.Y - at.Y - 16; const float wide = 430;
+        var state = State; var bold = state.Numbers.Find("hive.hive.boldness")!; if (_bold < 0) _bold = state[bold] * 100; var delay = state.Numbers.Find("hive.hive.delay");
+        if (_quick < 0) { var now = delay is null ? 2.5f : state[delay]; _quick = 2; for (var k = 0; k < QuickDelay.Length; k++) if (MathF.Abs(QuickDelay[k] - now) < MathF.Abs(QuickDelay[_quick] - now)) _quick = k; } var tall = ui.Size.Y - at.Y - 16; const float wide = 430;
         if (ui.Panel("page new war", "", at, new Vector2(wide, tall), false))
         {
             ui.Text("New war", null, 22); ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
@@ -36,8 +39,10 @@ public sealed class NewWar(PlayApp app)
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
             ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Wild fields of ore, all over the planet."); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "What lies in each wild field. Those far from both headquarters are always richer."); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
             ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Toggle("A small base is unpacked already", ref _works); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
+            ui.Text("Hive's quickness (the difficulty)"); ui.Call("newwar.quickness"); if (ui.Tabs("quick", ref _quick, Quick)) _quickTouched = true;
+            ui.Text(FormattableString.Invariant($"It takes {QuickDelay[_quick]:0.#} s to decide each order. It plays by our rules: what it sees, what it pays, at most {Orders(state)} orders in {Per(state)} s. Also under F1."), Ui.Dim, 14); ui.Space();
             Sides(ui, state); ui.Space();
-            if (ui.Button("Begin", 160)) Begin(state, bold);
+            if (ui.Button("Begin", 160)) Begin(state, bold, delay);
         }
         ui.EndPanel(); Keep(state); var side = MathF.Max(200, MathF.Min(tall - 84, ui.Size.X - at.X - wide - 12 - 16 - 24)); Preview(ui, new Vector2(at.X + wide + 12, at.Y), side);
     }
@@ -49,7 +54,7 @@ public sealed class NewWar(PlayApp app)
     private static readonly string[] People = ["squad", "refill", "engineers", "worker", "officer"];
     private readonly Setting[] _sides =
     [
-        new("hive stock", "Hive's stock (%)", "Iron, copper, coal and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
+        new("hive stock", "Hive's stock (%), a scenario setting", "Not the difficulty: the bugs were here first. Iron, copper, coal and sap at the Great Comb when the war begins.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
         new("ship health", "Ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
@@ -80,9 +85,12 @@ public sealed class NewWar(PlayApp app)
         }
     }
 
-    private void Begin(SettingsState state, BattleNumber bold)
+    private static string Orders(SettingsState state) => state.Numbers.Find("hive.hive.orders") is { } n ? state[n].ToString("0", CultureInfo.InvariantCulture) : "22";
+    private static string Per(SettingsState state) => state.Numbers.Find("hive.hive.ordersPer") is { } n ? state[n].ToString("0.#", CultureInfo.InvariantCulture) : "5";
+
+    private void Begin(SettingsState state, BattleNumber bold, BattleNumber? delay)
     {
-        state.Set(bold, _bold / 100); PutSides(state); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
+        state.Set(bold, _bold / 100); if (delay is not null && _quickTouched) state.Set(delay, QuickDelay[_quick]); PutSides(state); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
     }
 
     /// <summary>A third of a second after the last change the planet is made anew; never two at once.</summary>

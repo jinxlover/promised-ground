@@ -9,6 +9,8 @@ internal sealed class HivePlace
     public int Burrow = -1, Field = -1, Room, Founded, Party = -1, LastRaise = -100000, ThreatAt = -100000, DefendSince = -1;
     /// <summary>Its buildings (a fallen one stays a ruin). The Hive's own place has no tower: the Hive is its link.</summary>
     public Structure? Tower, Pit, Garden, Garden2;
+    /// <summary>Its burrow as a building: it rises over its own time like every bug building, and the place raises nests only once it stands (Build 3, item 4). Null at the Hive's own place.</summary>
+    public Structure? Den;
     /// <summary>Going: the party walks there. Standing: it feeds nests. Lost: its tower and dig are gone.</summary>
     public byte State; public const byte Going = 0, Standing = 1, Lost = 2;
     public float X, Z, ThreatX, ThreatZ;
@@ -55,6 +57,10 @@ internal sealed class HiveMind
     public long Returned, PaidNests, PaidPlaces, Delivered;
     /// <summary>The lessons it has learnt, a bit for each <see cref="Lesson"/> (smoke is known from the start). MeleeLost, MeleeWon: bugs lost and men killed at close quarters. HumansHome: our men it has carried home.</summary>
     public ulong Known = 1; public int MeleeLost, MeleeWon, HumansHome;
+    /// <summary>Its seat at the table (Build 3, item 4): every order it gives waits hive.delay seconds and passes the hand limit. Clocks: see <see cref="BattleSim"/> HiveHand.</summary>
+    public readonly Seat Seat = new();
+    /// <summary>Something new seen (a square not seen lately, a building of ours found or seen fallen): counted, so a new attack is planned only when there is news, or every ten seconds.</summary>
+    public int News, PlannedNews = -1, PlannedAt = -100000;
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>
