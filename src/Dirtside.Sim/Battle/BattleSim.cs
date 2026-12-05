@@ -120,7 +120,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
         for (var i = 0; i < _b.Length; i++)
         {
-            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
+            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role;
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.

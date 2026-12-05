@@ -13,6 +13,8 @@ public sealed partial class BattleSim
         public Lift Lift; public int Squad, Since; /* Armed: a gun truck, never given up (BattleSim.War.Armed.cs); CrateAt: when it last took a crate */ public bool Armed; public int CrateAt;
         /// <summary>Plough: a Plough, the Engineers' digging machine (BattleSim.War.Plough.cs). Holds: the squad that boarded it by order, or -1.</summary>
         public bool Plough; [Dirtside.Sim.Save.Starts(-1)] public int Holds = -1;
+        /// <summary>Build 4: GunTank: a howitzer tank (gunTank in war.json; the steer-rules track drives it). BattleTank: the Ox (battleTank; the ox track).</summary>
+        public bool GunTank, BattleTank;
         public Ride() { }
         public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
     }

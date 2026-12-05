@@ -43,6 +43,8 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly AideState Aide = new();
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
+    /// <summary>Build 4 (War/Build4State.cs): the factory's yards, the power net (poles, wires, grids, steam), the sonic fence's bands. Empty until their tracks fill them.</summary>
+    public readonly YardBook Yards = new(); public readonly PowerNet Power = new(); public readonly FenceBook Fence = new();
 }
 
 // The joint between the battle and the war. The battle goes on as it always did; here is what is different on a large map: who comes when, everybody's eyes and long ways, places given

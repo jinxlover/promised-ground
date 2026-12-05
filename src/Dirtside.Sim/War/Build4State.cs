@@ -1,0 +1,65 @@
+namespace Dirtside.Sim.Battle;
+
+// Build 4's new war state, written once by the contracts step (C0) so every track saves into fixed places. Plain numbers in fixed arrays: saved with the war,
+// nothing allocated while the war runs. Each track fills its own part; until then everything here stays empty and changes nothing.
+
+/// <summary>The factory's yards (owned by the yards track): squares of the ground where belts, arms, boxes and electric machines stand on a grid.
+/// Only the yard records live here; the grid and its belts are the yards track's to add (in this class, fixed, saved).</summary>
+internal sealed class YardBook
+{
+    /// <summary>Yards a side may have (works.json yards.most 8; the array is the most the file may ask for).</summary>
+    public const int Most = 8;
+    /// <summary>By yard: its number, the middle, half its width in metres, its side, and whether it is used.</summary>
+    public readonly Yard[] Yards = new Yard[Most]; public int Count;
+}
+
+internal struct Yard { public int Number; public float X, Z, Half; public Side Side; public bool Used; }
+
+/// <summary>The war's power net (owned by the power track; contract in EXEC4.md section 0). Poles are war-level, not buildings and not in yards. Two poles link when each
+/// is within the other's wire reach; linked poles form one grid. Grids are formed again only when a pole is added or lost (<see cref="Version"/>), never each tick.</summary>
+internal sealed class PowerNet
+{
+    public const int Poles = 2000, Links = 8000, Grids = 512, Steam = 512;
+    /// <summary>By pole: where, size (0 small, 1 medium, 2 big), side, its grid (-1 none), whether it stands.</summary>
+    public readonly float[] PoleX = new float[Poles], PoleZ = new float[Poles]; public readonly byte[] PoleSize = new byte[Poles]; public readonly Side[] PoleSide = new Side[Poles];
+    public readonly int[] PoleGrid = Minus(Poles); public readonly bool[] PoleUp = new bool[Poles]; public int PoleN;
+    /// <summary>Wires: the two poles of each.</summary>
+    public readonly int[] LinkA = new int[Links], LinkB = new int[Links]; public int LinkN;
+    /// <summary>By grid: what its engines gave and its machines asked for over the last half second (kW), and the share everything on it runs at (0..1).</summary>
+    public readonly float[] Supply = new float[Grids], Demand = new float[Grids], Share = new float[Grids]; public int GridN;
+    /// <summary>The steam chain's pieces (pump, pipe, boiler, engine): the building's number, and which grid its engine feeds (-1 none). Water and steam are sums per half second.</summary>
+    public readonly int[] SteamBuilding = new int[Steam], SteamGrid = Minus(Steam); public int SteamN;
+    /// <summary>Grows when a pole is added or lost: the grids are formed again then.</summary>
+    public int Version, FormedVersion = -1;
+    private static int[] Minus(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
+}
+
+/// <summary>The sonic fence's bands (owned by the fence track): a stretch between two working thump posts that bugs can't tunnel under.</summary>
+internal sealed class FenceBook
+{
+    public const int Most = 1024;
+    /// <summary>By stretch: the fence building, the two posts' places, and whether both posts work now.</summary>
+    public readonly FenceBand[] Bands = new FenceBand[Most]; public int Count; public int Version;
+}
+
+internal struct FenceBand { public int Building; public float AX, AZ, BX, BZ; public bool Working; }
+
+/// <summary>A tunnel the Hive digs (owned by the tunnels track; hive.json "tunnel"). State: 0 none, 1 digging, 2 waiting, 3 open (pouring), 4 spent, 5 fallen.</summary>
+internal struct Tunnel
+{
+    public byte State; public int Nest, Second, From, Hole, Since, Ways, Way; public float X, Z, AimX, AimZ, Dug, MarkX, MarkZ; public bool Under, Felt, Told;
+}
+
+/// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6): what it saw there and when, its probes and what they found.</summary>
+internal struct Sector
+{
+    public bool Used; public float X, Z; public int SeenAt, Men, Guns, Lines, Posts;
+    public int Probes, Sent, Lost, MenSeen, Killed, ProbeAt; public float ShellAnswer, MenAnswer, Reach, ManScale;
+}
+
+/// <summary>The Hive's sectors, 32 fixed slots.</summary>
+internal sealed class SectorBook
+{
+    public const int Slots = 32;
+    public readonly Sector[] Sectors = new Sector[Slots]; public int Count;
+}

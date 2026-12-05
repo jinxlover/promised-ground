@@ -81,6 +81,14 @@ public sealed class Earth : ILoaded
     private readonly int _blocks; private readonly int[] _baseUsed; private int _baseN, _baseClock; private readonly Queue<Page> _feet = new(1024);
     private readonly EarthChanges _changes = new(); private readonly List<Page> _trodden = new(1024); private readonly Stack<Page> _spare = new();
     private readonly List<TrenchPiece> _trenches = [];
+    /// <summary>Build 4 (the ground track fills it): the floor map, the lowest untouched dry ground near each overview square, so no crater goes deeper than
+    /// ground.maxDepth below it (P-terrain.md section A). Null until made; it comes from the seed, so it isn't saved.</summary>
+    [Made("made from the seed")] private float[]? _low;
+    /// <summary>The floor map has been made (the ground track).</summary>
+    public bool HasLow => _low is not null;
+
+    /// <summary>Called before a war is saved: the ground track drains its deferred slump ring here, so a save never holds half a slump. Empty until then.</summary>
+    public void BeforeSave() { }
 
     public ILand Land { get; }
     /// <summary>Every change so far; see <see cref="EarthChanges"/>. Footprints are gathered by 16 m square until somebody asks, so don't ask while the game steps.</summary>

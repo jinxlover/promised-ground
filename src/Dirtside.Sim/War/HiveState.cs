@@ -68,7 +68,13 @@ internal sealed class HiveMind
     public readonly Seat Seat = new();
     /// <summary>Something new seen (a square not seen lately, a building of ours found or seen fallen): counted, so a new attack is planned only when there is news, or every ten seconds.</summary>
     public int News, PlannedNews = -1, PlannedAt = -100000;
+    /// <summary>Build 4: its tunnels (hive.json tunnel.most; 24 places), each with up to six turning points, and its sectors (what probes found). War/Build4State.cs.</summary>
+    public const int TunnelsMost = 24, TunnelWays = 6;
+    public readonly Tunnel[] Tunnels = new Tunnel[TunnelsMost]; public readonly float[] TunnelWayX = new float[TunnelsMost * TunnelWays], TunnelWayZ = new float[TunnelsMost * TunnelWays];
+    public readonly SectorBook Sectors = new();
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>
-internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He }
+internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He,
+    /// <summary>Build 4: coming up from a tunnel beneath our troops (hive.json lesson "beneath").</summary>
+    Beneath }

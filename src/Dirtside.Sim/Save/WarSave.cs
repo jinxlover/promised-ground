@@ -32,7 +32,7 @@ public sealed class WarSave
     /// <param name="window">What the window wants to find again, by name.</param>
     public static WarSave Take(BattleSim war, SaveInfo info, byte[]? picture = null, Dictionary<string, JsonElement>? window = null)
     {
-        if (war.Started is not { } w) throw new SaveTrouble("Only a war can be saved."); var n = Numbers.Value; var changed = war.Data.Changed ?? new Dictionary<string, float>(); var fresh = new Dictionary<string, float>(); foreach (var x in n.All) if (x.Acts == Acts.New) fresh[x.Key] = changed.TryGetValue(x.Key, out var v) ? v : x.Own;
+        if (war.Started is not { } w) throw new SaveTrouble("Only a war can be saved."); war.Earth.BeforeSave(); var n = Numbers.Value; var changed = war.Data.Changed ?? new Dictionary<string, float>(); var fresh = new Dictionary<string, float>(); foreach (var x in n.All) if (x.Acts == Acts.New) fresh[x.Key] = changed.TryGetValue(x.Key, out var v) ? v : x.Own;
         var start = new SaveStart(war.Seed, w, fresh, changed.Where(c => !fresh.ContainsKey(c.Key)).ToDictionary(), Lists(war.Data), Ground(war)); return new WarSave(new SaveHead(Format, info, start, window ?? []), picture ?? [], SavedState.Take(war));
     }
 

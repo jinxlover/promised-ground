@@ -42,6 +42,8 @@ internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
+    /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
+    public float VY, Air, AimPitch;
     public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public UInt128 Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
@@ -71,7 +73,9 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     /// <summary>A hand loads or unloads (B = the building's place in the list, W = the goods, P = how much, below 0: takes it), an engineer works (B = the building, P = seconds), a bug of the Hive works.</summary>
     Goods, Labour, Toil,
     /// <summary>A gout of fire from A towards X, Z.</summary>
-    Flame }
+    Flame,
+    /// <summary>Build 4: a rocket left A's tube towards X, Z (Battle/RocketPath; the blast-rules track).</summary>
+    Rocket }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
