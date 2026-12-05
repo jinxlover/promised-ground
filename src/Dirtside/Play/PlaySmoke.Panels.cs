@@ -58,8 +58,7 @@ public sealed partial class PlaySmoke
         ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300);
         Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10); ClickName("make.squad"); Step("squad", 300);
         ClickName("build"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
-        foreach (var id in (string[])["trucks", "box", "think", "green", "orders", "ghosts", "formations"]) { if (id == "orders") Picture("tutorial_orders.png", 5); ClickName("tutorial.next"); Step(id, 60); }
-        Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so"));
+        foreach (var id in (string[])["trucks", "box", "think", "green", "orders", "ghosts", "formations"]) { if (id == "orders") Picture("tutorial_orders.png", 5); if (id == "formations") Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("tutorial.next"); Step(id, 60); }
         Picture("tutorial_holdfire.png", 10); ClickName("tutorial.next"); Step("hold fire", 60); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go"));
         Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
 

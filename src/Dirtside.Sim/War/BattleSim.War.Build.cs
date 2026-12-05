@@ -336,7 +336,7 @@ public sealed partial class BattleSim
     /// (builders.smallArms), and then the building's armour: they scratch the Hive and can bring down a burrow. Any thread: only himself and deeds.</summary>
     private void AimsAtWall(int i, ref Body b, Squad q, BattleData.Weapon w, FxList fx)
     {
-        if (q.Wall < 0 || q.HoldFire || b.Rounds <= 0 || b.Reload > 0 || b.Cool > 0 || b.Role == Role.Launcher) return; var all = _w!.Buildings; if (q.Wall >= all.Count) return; var s = all[q.Wall]; if (s.Ruin || s.Side == b.Side) return;
+        if (q.Wall < 0 || HoldsFire(q) || b.Rounds <= 0 || b.Reload > 0 || b.Cool > 0 || b.Role == Role.Launcher) return; var all = _w!.Buildings; if (q.Wall >= all.Count) return; var s = all[q.Wall]; if (s.Ruin || s.Side == b.Side) return;
         var e = Edge(s, b.X, b.Z, out var at); if (e > w.Most) return; var n = Math.Min(b.Rounds, w.Burst / 2 + 1); b.Rounds -= n; b.Yaw = b.AimYaw = MathF.Atan2(at.X - b.X, at.Y - b.Z); b.Cool = (n / MathF.Max(0.1f, w.Shots) + w.Pause) * b.Dice.Range(0.8f, 1.4f); b.Act = Act.Fire; b.ActTime = 0;
         ref var f = ref fx.Add(FxKind.Wall, i); f.P = q.Wall; f.Q = w.Damage * n * _d.Builders.SmallArms; f.Y = w.Pen; f.X = at.X; f.Z = at.Y; f.At = 0.3f;
     }
@@ -351,13 +351,6 @@ public sealed partial class BattleSim
 
     /// <summary>A war ends when a headquarters falls, and by nothing else.</summary>
     private BattleEnd EndOfWar => _w!.Hive.Ruin ? BattleEnd.Won : _w.Ship.Ruin ? BattleEnd.Lost : BattleEnd.None;
-
-    /// <summary>Where a squad falls back to: the nearest depot on its way home, or the ship.</summary>
-    private Vector2 Rear(Squad q)
-    {
-        var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); var here = new Vector2(q.X, q.Z); var best = ship - new Vector2(40, 0); var bd = 1e9f;
-        foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Depot) continue; var at = new Vector2(s.X, s.Z); var d = Vector2.Distance(at, here); if (d > 25 && d < bd && Vector2.Distance(at, ship) < Vector2.Distance(here, ship)) { bd = d; best = at - new Vector2(10, 0); } } return best;
-    }
 
     /// <summary>Why a gun has no shells, in plain words: no store in its reach, or none with shells in it.</summary>
     private string NoShells(float x, float z) => DepotFor(x, z) < 0 ? _noDepot ??= $"No shells: no depot within {_d.Supply.Fetch:0} m" : "No shells: the depot has none";
