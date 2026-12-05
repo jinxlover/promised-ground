@@ -1,23 +1,426 @@
+using System.Numerics;
 using Told = Dirtside.Sim.Order;
 
 namespace Dirtside.Sim.Battle;
 
-// Squads go into bunkers and board trucks by order (owner of this file: the bunkers track). The contracts step left the doors only: nothing here acts yet, so a Move or Attack
-// with What = 2 is an ordinary move, and nobody is ever inside.
+// Squads go into bunkers and board trucks by order (owner of this file: the bunkers track; items 7, 17 and 8's "go in and fill").
+// A bunker holds one standard squad: a place for each man (war.json "ports": slits, two machine gun nests, two waiting places), a steel door at the back (-Z).
+// Told in (Move or Attack, What 2), each man who fits is given a place at once (Structure.Men holds it for him), walks to the door and goes in, one every
+// bunker.enterEach / 2 seconds; who doesn't fit takes cover behind it. Inside he stands at his place, out of the table of neighbours, so no blade or bite finds him:
+// the bugs must break the bunker. He fires out through his port at bugs in its arc, the shot starting a little outside the wall. Any other order takes them out
+// by the door; so do gas at a port (gas means retreat: they fall back) and the bunker falling (Evict: out at the door, stunned; sleepers stay asleep).
+// A cargo truck is boarded the same way (Ride.Holds): the truck leaves its hauling, waits until they are in, drives them where they are told next and lets them
+// off there; Stop or Hold lets them off where it stands. Who walks, boards or stands where is decided here on one thread (StepGarrison, every tick, from
+// StepRides); the men themselves only walk to the door and shoot (Approach, Garrisoned: many threads, each writing only himself).
 public sealed partial class BattleSim
 {
-    /// <summary>Whether this group could go into what stands at X, Z if told now. Uses <see cref="EnterTarget"/>, as the order does.</summary>
-    public EnterGuess CanEnter(int group, float x, float z) => new(false, 0, "");
+    /// <summary>A place inside a bunker, in the field's metres. In: where he stands. Face: the slit in the wall. Out: where his shots start (beyond the wall, so it doesn't stop them). Kind: 0 waiting, 1 rifle slit, 2 machine gun nest.</summary>
+    private readonly record struct PortSpot(Vector2 In, Vector2 Face, Vector2 Out, float Yaw, float Half, byte Kind);
 
-    /// <summary>The one finder of what stands at X, Z to go into, for the cursor and the order alike: our finished bunker with room (its Number), or our cargo truck with seats (its body). False: nothing.</summary>
-    private bool EnterTarget(float x, float z, out int building, out int truck) { building = -1; truck = -1; return false; }
+    /// <summary>By building place, then (after <see cref="WarState.Most"/>) by truck: the tick before which nobody else goes in at its door.</summary>
+    private readonly int[] _doorNext = new int[WarState.Most + TruckSlots];
+    /// <summary>By truck: where its squad was told to go when it boarded (Squad.GoX, GoZ then). A new order is seen by the squad going somewhere else.</summary>
+    private readonly float[] _rideGoX = new float[TruckSlots], _rideGoZ = new float[TruckSlots];
+    /// <summary>By squad: the place in the war's list of the bunker it is told into (Squad.Enter), found again every tick before the men move.</summary>
+    [Save.Made("found again from Squad.Enter every tick")] private int[] _enterSlot = [];
 
-    /// <summary>A Move or Attack with What = 2 (from <see cref="GiveHands"/>). False: there is nothing to go into, and it is taken as an ordinary move.</summary>
-    private bool Enter(Squad q, in Told o) => false;
+    private const float PortBack = 0.7f, PortOut = 1.2f, AtDoor = 2.2f, DoorQuiet = 2.5f;
 
-    /// <summary>The ghosts of such an order: each man at the place inside he would take (from <see cref="CopyPosts(ReadOnlySpan{Told}, Span{PostGuess})"/>). False: as an ordinary move.</summary>
-    private bool EnterPosts(in Told o, Span<PostGuess> into, out int n) { n = 0; return false; }
+    // ---- The one finder, the question and the order
 
-    /// <summary>A building falls (from <see cref="Wreck"/>): whoever is inside is put out at the door.</summary>
-    private void Evict(Structure s) { }
+    /// <summary>Whether this group could go into what stands at X, Z if told now. Uses <see cref="EnterTarget"/>'s finder, as the order does. Asking changes nothing.</summary>
+    public EnterGuess CanEnter(int group, float x, float z)
+    {
+        if (_w is null || (uint)group >= (uint)Infantry || !float.IsFinite(x) || !float.IsFinite(z) || !EnterAt(x, z, out var s, out var truck)) return new(false, 0, "");
+        var q = _squads[group]; var isTruck = truck >= 0; if (!OnFoot(q)) return new(false, 0, "Only people on foot go in", isTruck);
+        var able = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m == q || q.Band >= 0 && m.Band == q.Band) able += Goers(m); } if (able == 0) return new(false, 0, "Nobody left to go in", isTruck);
+        if (isTruck)
+        {
+            var t = truck - FirstTruck; ref readonly var r = ref _w.Rides[t]; if (r.Plough) return new(false, 0, "Ploughs have no seats", true); if (r.Armed || !Hauler(_b[truck])) return new(false, 0, "Gun trucks have no seats", true);
+            if (r.Lift != Lift.None && !(r.Holds >= 0 && (r.Holds == q.I || q.Band >= 0 && _squads[r.Holds].Band == q.Band))) return new(false, 0, "The truck is busy", true);
+            return new(true, Math.Min(able, q.Count), "", true);
+        }
+        if (s!.Side != Side.Humans) return new(false, 0, "Not ours"); if (s.Ruin) return new(false, 0, "In ruins"); if (s.Built < 1) return new(false, 0, "Being built");
+        var d = KindOf(s); var places = s.Men is null ? 0 : PlacesIn(d, s.Men.Length); if (places == 0) return new(false, 0, "No room inside"); if (PortsGassed(s)) return new(false, 0, "Gas at its ports");
+        var free = 0; for (var k = 0; k < places; k++) if (s.Men![k] < 0 || Ours(q, s.Men[k])) free++;
+        return free == 0 ? new(false, 0, $"Full: {places} of {places}") : new(true, Math.Min(free, able), "");
+    }
+
+    /// <summary>The one finder of what stands at X, Z to go into, for the cursor and the order alike: our finished bunker (its Number; whether there is room is for each group), or our cargo
+    /// truck (its body). False: neither.</summary>
+    private bool EnterTarget(float x, float z, out int building, out int truck)
+    {
+        building = truck = -1; if (!EnterAt(x, z, out var s, out var t)) return false;
+        if (t >= 0) { if (Hauler(_b[t]) && !_w!.Rides[t - FirstTruck].Armed && !_w.Rides[t - FirstTruck].Plough) truck = t; return truck >= 0; }
+        if (s is { Side: Side.Humans, Stands: true, Men: not null }) building = s.Number; return building >= 0;
+    }
+
+    /// <summary>What stands at X, Z that one might go into, whatever its state: a bunker whose walls (and a metre round them) hold the point, else the nearest truck within a metre or so of its side.</summary>
+    private bool EnterAt(float x, float z, out Structure? bunker, out int truck)
+    {
+        bunker = null; truck = -1; var w = _w; if (w is null || !float.IsFinite(x) || !float.IsFinite(z)) return false;
+        foreach (var s in w.Buildings)
+        {
+            var d = KindOf(s); if (d.Does != Purpose.Bunker) continue; float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z;
+            if (MathF.Abs(dx * c - dz * n) > d.HalfWide + 1 || MathF.Abs(dx * n + dz * c) > d.HalfDeep + 1) continue; if (bunker is null || bunker.Ruin && !s.Ruin) bunker = s;
+        }
+        if (bunker is not null) return true;
+        var bd = float.MaxValue; for (var t = 0; t < TruckSlots; t++) { var i = FirstTruck + t; ref readonly var b = ref _b[i]; if (!b.Alive || b.Gone || b.Role != Role.Driver) continue; float dx = b.X - x, dz = b.Z - z, e = dx * dx + dz * dz, r = _d.Kinds[b.Kind].Radius + 1.5f; if (e < r * r && e < bd) { bd = e; truck = i; } }
+        return truck >= 0;
+    }
+
+    /// <summary>A Move or Attack with What = 2 (from <see cref="GiveHands"/>, the idle look for cover and the meeting point). False: there is nothing to go into (or it can't be), and it is taken as an ordinary move.</summary>
+    private bool Enter(Squad q, in Told o)
+    {
+        if (_w is null || !OnFoot(q) || !EnterAt(o.X, o.Z, out var s, out var truck)) return false; var order = o.Kind == OrderKind.Attack ? Order.Counter : Order.Reinforce;
+        if (truck >= 0) return Board(q, truck, order);
+        if (s!.Side != Side.Humans || !s.Stands || s.Men is null || PlacesIn(KindOf(s), s.Men.Length) == 0 || PortsGassed(s)) return false;
+        EnterBunker(q, s, order); return true;
+    }
+
+    /// <summary>Into this bunker: a place for each man who fits (the gunner a nest, the sergeant the middle slit), the rest in cover behind it. Full: they all take cover behind it.</summary>
+    private void EnterBunker(Squad q, Structure s, Order order)
+    {
+        if (q.Enter == s.Number) return; if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); q.Enter = -1; if (q.Truck >= 0) OffTruck(q);
+        Span<int> port = stackalloc int[q.Count]; var fit = Lay(q, s, port); var d = KindOf(s); var face = new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw)); var around = new Vector2(s.X, s.Z) - face * (d.HalfDeep + 3);
+        _faceAs = face; try { Send(q, order, around.X, around.Y); } finally { _faceAs = default; }
+        q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = order == Order.Counter && q.HoldFire; Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, s.X, s.Z, -1); if (fit == 0) return;
+        q.GoX = s.X; q.GoZ = s.Z; q.Enter = s.Number; if (q.I < _enterSlot.Length) _enterSlot[q.I] = s.Slot; var (dx, dz) = DoorOf(s);
+        for (var m = 0; m < q.Count; m++)
+        {
+            var k = port[m]; if (k < 0) continue; var i = q.First + m; ref var b = ref _b[i]; s.Men![k] = i; b.Port = k; b.GoX = dx; b.GoZ = dz;
+            var p = Spot(s, d, k); q.PostX[m] = p.In.X; q.PostZ[m] = p.In.Y; q.PostNode[m] = -1; q.PostYaw[m] = p.Yaw;
+        }
+    }
+
+    /// <summary>Which place each man of the squad would take (by his number in it; -1: he doesn't fit), the gunner a nest first, the sergeant the slit most to the front. How many fit. Changes nothing.</summary>
+    private int Lay(Squad q, Structure s, Span<int> port)
+    {
+        port.Fill(-1); var men = s.Men; if (men is null) return 0; var d = KindOf(s); var places = PlacesIn(d, men.Length); Span<bool> free = stackalloc bool[places]; var left = 0;
+        for (var k = 0; k < places; k++) { free[k] = men[k] < 0 || (uint)men[k] < (uint)_b.Length && _b[men[k]].Group == q.I; if (free[k]) left++; }
+        var n = 0;
+        for (var pass = 0; pass < 3 && left > 0; pass++)
+            for (var m = 0; m < q.Count && left > 0; m++)
+            {
+                ref readonly var b = ref _b[q.First + m]; if (port[m] >= 0 || !Goes(b) || pass == 0 && b.Role != Role.Gunner || pass == 1 && b.Role != Role.Leader) continue;
+                var best = -1; var bs = float.MaxValue;
+                for (var k = 0; k < places; k++)
+                {
+                    if (!free[k]) continue; var p = d.Ports![PortIndex(d, k)]; var kind = PortKind(p.Kind);
+                    var score = pass == 0 ? (kind == 2 ? 0 : kind == 1 ? 10 : 20) : pass == 1 ? (kind == 1 ? 0 : 20) - p.Z + MathF.Abs(p.X) * 0.5f : (kind == 0 ? 20 : 0); // the gunner a nest, the sergeant the middle front slit, the rest the ports first
+                    score += k * 0.01f; if (score < bs) { bs = score; best = k; }
+                }
+                if (best < 0) break; port[m] = best; free[best] = false; left--; n++;
+            }
+        return n;
+    }
+
+    /// <summary>The ghosts of such an order: each man at the place inside he would take, the rest where they would take cover (from <see cref="CopyPosts(ReadOnlySpan{Told}, Span{PostGuess})"/>). False: as an ordinary move.</summary>
+    private bool EnterPosts(in Told o, Span<PostGuess> into, out int n)
+    {
+        n = 0; if (_w is null || (uint)o.Group >= (uint)Infantry || !EnterAt(o.X, o.Z, out var s, out var truck)) return false; var q = _squads[o.Group]; if (!OnFoot(q)) return false;
+        if (truck >= 0)
+        {
+            ref readonly var r = ref _w.Rides[truck - FirstTruck]; if (r.Armed || r.Plough || !Hauler(_b[truck]) || r.Lift != Lift.None && r.Holds != q.I) return false; ref readonly var t = ref _b[truck];
+            float c = MathF.Cos(t.Yaw), sn = MathF.Sin(t.Yaw); for (var m = 0; m < q.Count && n < into.Length; m++) { ref readonly var b = ref _b[q.First + m]; if (!Goes(b)) continue; float f = (b.Slot / 2 - 3) * 0.75f, side = (b.Slot & 1) == 0 ? -0.65f : 0.65f; into[n++] = new PostGuess(b.Id, t.X + sn * f + c * side, t.Z + c * f - sn * side, t.Yaw, 0, Act.Ride, false); }
+            return true;
+        }
+        if (s!.Side != Side.Humans || !s.Stands || s.Men is null || PlacesIn(KindOf(s), s.Men.Length) == 0 || PortsGassed(s)) return false;
+        var d = KindOf(s); var face = new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw)); var around = new Vector2(s.X, s.Z) - face * (d.HalfDeep + 3); Span<int> port = stackalloc int[q.Count];
+        if (q.Enter == s.Number) for (var m = 0; m < q.Count; m++) port[m] = _b[q.First + m].Port; else Lay(q, s, port);
+        Keeping(q.Count); Keep(q, 0, 0);
+        try
+        {
+            _faceAs = face; PostsFor(q, o.Kind == OrderKind.Attack ? Order.Counter : Order.Reinforce, around.X, around.Y, default); _faceAs = default;
+            for (var m = 0; m < q.Count && n < into.Length; m++)
+            {
+                ref readonly var b = ref _b[q.First + m]; if (!b.Able) continue;
+                if (port[m] >= 0) { var p = Spot(s, d, port[m]); into[n++] = new PostGuess(b.Id, p.In.X, p.In.Y, p.Yaw, 1, Act.Aim, false, CoverLevel.High); continue; }
+                var yaw = float.IsNaN(q.PostYaw[m]) ? MathF.Atan2(q.PostX[m] - b.X, q.PostZ[m] - b.Z) : q.PostYaw[m]; into[n++] = GuessAt(b.Id, q.PostX[m], q.PostZ[m], yaw, q.PostNode[m] >= 0);
+                if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(q.PostX[m], q.PostZ[m]);
+            }
+        }
+        finally { _faceAs = default; PutBack(q, 0, 0); }
+        return true;
+    }
+
+    /// <summary>A building falls (from <see cref="Wreck"/>): whoever is inside is put out at the door, stunned and shaken; sleepers stay asleep (a hospital's too). Those on their way in stay out.</summary>
+    private void Evict(Structure s)
+    {
+        if (_w is null || s.Men is not { } men) return;
+        for (var k = 0; k < men.Length; k++)
+        {
+            var v = men[k]; men[k] = -1; if ((uint)v >= (uint)_b.Length) continue; ref var b = ref _b[v];
+            if (b.Within == s.Number && b.Alive && !b.Gone) { OutAtDoor(ref b, s, k); if (!b.Asleep && !b.Down) { b.Climb = MathF.Max(b.Climb, 1); Do(ref b, Act.Idle); HurtPerson(v, b.Full * b.Dice.Range(0.05f, 0.3f), new Vector3(0, 2, 0), 0.1f, 0, _d.People.DownBlast); } }
+            else if (b.Within < 0 && b.Port == k) b.Port = -1;
+        }
+        s.Held = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Enter != s.Number) continue; q.Enter = -1; Unwalk(q); OutOfWalls(q, s); }
+        _w.CoverVersion++;
+    }
+
+    // ---- Every tick, one thread
+
+    /// <summary>Every tick, one thread, before the men move (from <see cref="StepRides"/>): orders that took a squad elsewhere, who goes in at each door, gas at the ports, men moving to busier ports,
+    /// and who climbs onto a truck boarded by order.</summary>
+    private void StepGarrison()
+    {
+        var w = _w!; if (_enterSlot.Length != Infantry) { _enterSlot = new int[Infantry]; Array.Fill(_enterSlot, -1); }
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Enter < 0) { _enterSlot[k] = -1; if (q.Order == Order.FallBack && _tick - q.Since <= 2) FallIn(q); continue; }
+            var s = BunkerOf(q); if (s is null || !s.Stands || s.Men is null) { q.Enter = -1; _enterSlot[k] = -1; Unwalk(q); continue; }
+            if (q.GoX != s.X || q.GoZ != s.Z || Standing(q) == 0) Leave(q, s); // any other order: out by the door
+        }
+        var second = _tick % ISimView.TicksPerSecond == 5; foreach (var s in w.Buildings) if (s.Men is not null && !s.Ruin && s.Built >= 1 && KindOf(s).Does == Purpose.Bunker) AtTheDoor(s, second);
+        var each = Math.Max(1, (int)(_d.Board.Each * ISimView.TicksPerSecond)); var reach = _d.Board.Reach * _d.Board.Reach;
+        for (var t = 0; t < TruckSlots; t++)
+        {
+            ref var r = ref w.Rides[t]; if (r.Holds < 0 || r.Lift != Lift.Boarding || (uint)r.Holds >= (uint)Infantry || _tick < _doorNext[WarState.Most + t]) continue; var q = _squads[r.Holds]; var truck = FirstTruck + t; ref readonly var c = ref _b[truck]; if (!c.Able) continue;
+            for (var i = q.First; i < q.First + q.Count; i++)
+            {
+                ref var b = ref _b[i]; if (!b.Able || b.Riding || b.Broken || b.Asleep || (b.X - c.X) * (b.X - c.X) + (b.Z - c.Z) * (b.Z - c.Z) > reach) continue;
+                b.Riding = true; b.Carrier = truck; b.Act = Act.Ride; b.ActTime = 0; b.Where = 4; b.Within = truck; _doorNext[WarState.Most + t] = _tick + each; break;
+            }
+        }
+    }
+
+    /// <summary>One bunker, every tick: places freed by those who died or went elsewhere, who comes in at the door (one every enterEach / 2 seconds), and once a second gas, mates tending the wounded and the quiet moving to busy ports.</summary>
+    private void AtTheDoor(Structure s, bool second)
+    {
+        var men = s.Men!; var held = 0; var (dx, dz) = DoorOf(s); var d = KindOf(s); var places = PlacesIn(d, men.Length); var each = Math.Max(1, (int)(_d.Bunker.EnterEach * ISimView.TicksPerSecond / 2));
+        for (var k = 0; k < men.Length; k++)
+        {
+            var v = men[k]; if (v < 0) continue; if ((uint)v >= (uint)_b.Length || k >= places) { men[k] = -1; continue; } ref var b = ref _b[v]; var q = (uint)b.Group < (uint)Infantry ? _squads[b.Group] : null;
+            if (b.Within == s.Number)
+            {
+                if (!b.Alive || b.Gone) { men[k] = -1; continue; } // he died there: his place is free, he lies where he fell
+                if (q is null || q.Enter != s.Number) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); men[k] = -1; continue; } held++; continue;
+            }
+            if (q is null || !b.Able || b.Asleep || q.Enter != s.Number || b.Port != k) { if (b.Within < 0 && b.Port == k) b.Port = -1; men[k] = -1; continue; } // on his way, but no longer
+            if (b.Riding || (b.X - dx) * (b.X - dx) + (b.Z - dz) * (b.Z - dz) > AtDoor * AtDoor || _tick < _doorNext[s.Slot]) continue;
+            GoIn(ref b, s, d, k); held++; _doorNext[s.Slot] = _tick + each;
+        }
+        s.Held = held; if (!second || held == 0) return;
+        if (PortsGassed(s)) { GasOut(s); return; }
+        for (var k = 0; k < places; k++) { var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Down || _b[v].Stable) continue; for (var j = 0; j < places; j++) { var o = men[j]; if (o >= 0 && o != v && _b[o].Within == s.Number && _b[o].Able && _b[o].Group == _b[v].Group) { ref var h = ref _b[v]; h.Stable = true; h.Work = 0; h.Hp = MathF.Max(h.Hp, 30); Tally.Bandaged++; break; } } } // mates inside tend the wounded
+        Swap(s, d, places);
+    }
+
+    /// <summary>He goes in at the door: to his place, out of the open.</summary>
+    private void GoIn(ref Body b, Structure s, BattleData.BuildingData d, int k)
+    {
+        var p = Spot(s, d, k); b.Within = s.Number; b.Where = 3; b.Port = k; b.X = b.LastX = p.In.X; b.Z = b.LastZ = p.In.Y; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = p.Yaw; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false;
+        b.Target = b.Threat = -1; b.SinceMoved = b.Held = b.Stuck = 0; b.WayAt = 0; b.Alert = 0; b.Act = p.Kind == 0 ? Act.Idle : Act.Aim; b.ActTime = 0;
+    }
+
+    /// <summary>Once a second: a free port is taken by a man from a waiting place, or by a man whose own arc has been empty for bunker.swapAfter seconds while bugs are in the free one's.</summary>
+    private void Swap(Structure s, BattleData.BuildingData d, int places)
+    {
+        var men = s.Men!; var quiet = _d.Bunker.SwapAfter;
+        for (var f = 0; f < places; f++)
+        {
+            if (men[f] >= 0) continue; var to = Spot(s, d, f); if (to.Kind == 0) continue; var from = -1; var busy = -1;
+            for (var k = 0; k < places && from < 0; k++) { var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Able) continue; var p = Spot(s, d, k); if (p.Kind == 0) from = k; else if (busy < 0 && _b[v].Alert < -quiet && _b[v].Target < 0) busy = k; }
+            if (from < 0 && busy >= 0 && BugsIn(_squads[_b[men[busy]].Group], to) && !BugsIn(_squads[_b[men[busy]].Group], Spot(s, d, busy))) from = busy; if (from < 0) continue;
+            var i = men[from]; men[from] = -1; men[f] = i; GoIn(ref _b[i], s, d, f);
+        }
+    }
+
+    /// <summary>A bug the squad sees lies within this port's arc and its gun's reach.</summary>
+    private bool BugsIn(Squad q, in PortSpot p)
+    {
+        var most = _d.Rifle.Most; for (var n = 0; n < q.SeenN; n++) { ref readonly var t = ref _s[q.Seen[n]]; if (!t.Alive) continue; float dx = t.X - p.Out.X, dz = t.Z - p.Out.Y; if (dx * dx + dz * dz < most * most && MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) <= p.Half) return true; } return false;
+    }
+
+    /// <summary>Gas at a port: every squad inside leaves by the door and falls back (gas means retreat), never into a gassed bunker.</summary>
+    private void GasOut(Structure s)
+    {
+        var men = s.Men!; for (var k = 0; k < men.Length; k++)
+        {
+            var v = men[k]; if (v < 0 || (uint)v >= (uint)_b.Length || (uint)_b[v].Group >= (uint)Infantry) continue; var q = _squads[_b[v].Group]; if (q.Enter != s.Number) continue; Leave(q, s);
+            var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.FallBack, Why.UnderFire, to.X, to.Y, -1);
+        }
+    }
+
+    /// <summary>The squad is no longer told into this bunker: those inside come out at the door (their places in there are given up), those on their way stop.</summary>
+    private void Leave(Squad q, Structure s)
+    {
+        var men = s.Men; if (men is not null) for (var k = 0; k < men.Length; k++)
+        {
+            var v = men[k]; if (v < 0 || (uint)v >= (uint)_b.Length || _b[v].Group != q.I) continue; ref var b = ref _b[v]; men[k] = -1;
+            if (b.Within == s.Number) { if (b.Alive && !b.Gone) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); } } else if (b.Port == k) b.Port = -1;
+        }
+        q.Enter = -1; if (q.I < _enterSlot.Length) _enterSlot[q.I] = -1; Unwalk(q); OutOfWalls(q, s); s.Held = 0; if (men is not null) foreach (var v in men) if (v >= 0 && (uint)v < (uint)_b.Length && _b[v].Within == s.Number) s.Held++;
+    }
+
+    /// <summary>Nobody of the squad is on his way to a place inside any more.</summary>
+    private void Unwalk(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Within < 0) _b[i].Port = -1; }
+
+    /// <summary>Posts that lie inside the bunker's walls (Stop, Hold: "where they stand") are moved out behind its door, so nobody walks into a wall.</summary>
+    private void OutOfWalls(Squad q, Structure s)
+    {
+        var d = KindOf(s); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); var (dx, dz) = DoorOf(s);
+        for (var m = 0; m < q.Count; m++)
+        {
+            float x = q.PostX[m] - s.X, z = q.PostZ[m] - s.Z; if (MathF.Abs(x * c - z * n) > d.HalfWide + 0.8f || MathF.Abs(x * n + z * c) > d.HalfDeep + 0.8f) continue;
+            var a = m * 2.4f; var r = 1.2f + m % 4 * 0.8f; q.PostX[m] = dx + MathF.Cos(a) * r - n * DoorQuiet; q.PostZ[m] = dz + MathF.Sin(a) * r - c * DoorQuiet; q.PostNode[m] = -1;
+        }
+    }
+
+    /// <summary>Fall back (T) was just given and leads to the very middle of a bunker of ours with room (<see cref="BackTo"/>): they go into it.</summary>
+    private void FallIn(Squad q)
+    {
+        if (!OnFoot(q)) return; foreach (var s in _w!.Buildings) if (s.X == q.GoX && s.Z == q.GoZ && RoomFor(q, s)) { EnterBunker(q, s, Order.FallBack); return; }
+    }
+
+    /// <summary>A bunker of ours that stands, with a place free for this squad, and no gas at its ports.</summary>
+    private bool RoomFor(Squad q, Structure s)
+    {
+        if (s.Side != Side.Humans || !s.Stands || s.Men is null || KindOf(s).Does != Purpose.Bunker || PortsGassed(s)) return false; var places = PlacesIn(KindOf(s), s.Men.Length);
+        for (var k = 0; k < places; k++) if (s.Men[k] < 0 || Ours(q, s.Men[k])) return true; return false;
+    }
+
+    /// <summary>The bunker this squad is told into, its place looked up once and kept.</summary>
+    private Structure? BunkerOf(Squad q)
+    {
+        var w = _w!; var k = q.I < _enterSlot.Length ? _enterSlot[q.I] : -1; if ((uint)k < (uint)w.Buildings.Count && w.Buildings[k].Number == q.Enter) return w.Buildings[k];
+        var s = q.Enter >= 0 ? Find(q.Enter) : null; if (q.I < _enterSlot.Length) _enterSlot[q.I] = s?.Slot ?? -1; return s;
+    }
+
+    // ---- The men (many threads, each writing only himself)
+
+    /// <summary>On his way into a bunker: to its door, where he waits his turn (let in by <see cref="AtTheDoor"/>).</summary>
+    private void Approach(int i, ref Body b)
+    {
+        b.Up = false; b.Target = -1; if (GoTo(i, ref b, b.GoX, b.GoZ, -1, _d.Kinds[b.Kind].Run * b.Pace, 1)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run);
+    }
+
+    /// <summary>A man inside a bunker: he stands at his place and fires out through his port at bugs in its arc; the wounded lie where they are (mates inside tend them).</summary>
+    private void Garrisoned(int i, ref Body b, Squad q, FxList fx)
+    {
+        var w = _w!; var slot = (uint)q.I < (uint)_enterSlot.Length ? _enterSlot[q.I] : -1; b.VX = b.VZ = 0; b.Threat = -1; b.SinceMoved = b.Held = 0;
+        if ((uint)slot >= (uint)w.Buildings.Count || w.Buildings[slot].Number != b.Within || w.Buildings[slot].Men is null) { Do(ref b, b.Down ? Act.Wounded : Act.Idle); return; }
+        var s = w.Buildings[slot]; var p = Spot(s, KindOf(s), b.Port); b.X = b.LastX = p.In.X; b.Z = b.LastZ = p.In.Y;
+        if (b.Down) { Wounded(i, ref b, q, fx); return; }
+        b.Broken = false; b.Cool -= Dt; b.Up = false; var gun = WeaponOf(b);
+        if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; }
+        if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < gun.Magazine * 0.4f && b.Target < 0)) { b.Reload = gun.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
+        if (p.Kind == 0) { b.Target = -1; b.Alert -= Dt; b.Yaw = b.AimYaw = Turn(b.Yaw, p.Yaw, 2 * Dt); Do(ref b, Act.Idle); return; } // a waiting place: he waits for a port
+        b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); PortTarget(ref b, q, p, gun); }
+        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; var has = b.Target >= 0 && b.Rounds > 0;
+        b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt;
+        if (has) { ShootFrom(i, ref b, gun, fx, p.Out.X, p.Out.Y, _g.Walk(p.Out.X, p.Out.Y) + 1.4f); return; }
+        b.Burst = 0; b.Yaw = b.AimYaw = Turn(b.Yaw, p.Yaw, 2 * Dt); Do(ref b, b.Alert > -1 || q.Near + q.Crowd + q.Heard > 0 ? Act.Aim : Act.Idle);
+    }
+
+    /// <summary>The bug to shoot from this port: one the squad sees, in the port's arc and the gun's reach, that can be seen from the slit. Writes only his target.</summary>
+    private void PortTarget(ref Body b, Squad q, in PortSpot p, BattleData.Weapon gun)
+    {
+        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; var eye = _g.Walk(p.Out.X, p.Out.Y) + 1.4f; int one = -1, two = -1; float s1 = float.MaxValue, s2 = float.MaxValue;
+        for (var n = 0; n < q.SeenN; n++)
+        {
+            var t = q.Seen[n]; ref readonly var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - p.Out.X, dz = s.Z - p.Out.Y, d = MathF.Sqrt(dx * dx + dz * dz); if (d > gun.Most || MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) > p.Half) continue;
+            var score = d - (t == b.Target ? 14 : 0) - (s.Kind == BeadleKind ? 35 : 0); if (score < s1) { s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s2 = score; two = t; }
+        }
+        b.Target = -1; for (var k = 0; k < 2 && b.Target < 0; k++) { var t = k == 0 ? one : two; if (t < 0) continue; ref readonly var s = ref _s[t]; var mid = (s.Foot + s.Head) * 0.5f; if (_cloudN > 0 && Smoked(p.Out.X, p.Out.Y, s.X, s.Z)) continue; if (_g.Clear(p.Out.X, eye, p.Out.Y, s.X, mid, s.Z)) { b.AimAt = 0.5f; b.Target = t; } }
+    }
+
+    // ---- Trucks boarded by order
+
+    /// <summary>Onto this truck: it leaves its hauling and waits; each man climbs in when near (one every board.each seconds). False: no seats for them (a gun truck, a Plough, or busy).</summary>
+    private bool Board(Squad q, int truck, Order order)
+    {
+        var w = _w!; var t = truck - FirstTruck; ref var r = ref w.Rides[t]; if (r.Armed || r.Plough || !Hauler(_b[truck]) || !_b[truck].Able) return false; if (q.Truck == truck && r.Holds == q.I) return true; if (r.Lift != Lift.None) return false;
+        if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); if (q.Truck >= 0) OffTruck(q);
+        ref readonly var c = ref _b[truck]; Send(q, order, c.X, c.Z); q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, c.X, c.Z, -1);
+        r = new Ride { Lift = Lift.Boarding, Squad = q.I, Since = _tick, Holds = q.I }; q.Truck = truck; _rideGoX[t] = q.GoX; _rideGoZ[t] = q.GoZ; _task[truck] = new Task { Duty = Duty.Go, X = c.X, Z = c.Z, Node = -1, Other = -1 }; return true;
+    }
+
+    /// <summary>A truck boarded by order, twice a second (from <see cref="StepRides"/>): it waits while they climb in, then drives them where they are told next and lets them off there; Stop or Hold lets them off where it stands.</summary>
+    private void Ferry(int t, Squad q)
+    {
+        var w = _w!; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref readonly var c = ref _b[truck]; var m = _d.March; var told = q.GoX != _rideGoX[t] || q.GoZ != _rideGoZ[t];
+        if (q.Able == 0 || told && q.Order == Order.Hold) { Out(t); return; }
+        if (r.Lift == Lift.Boarding)
+        {
+            int aboard = 0, fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (!b.Able || b.Broken || b.Asleep) continue; fit++; if (b.Riding && b.Carrier == truck) aboard++; }
+            if (aboard < fit && _tick - r.Since < (m.Boarding + 60) * ISimView.TicksPerSecond) return; if (aboard == 0) { Out(t); return; } r.Lift = Lift.Driving; r.Since = _tick;
+        }
+        if (!told) { _task[truck] = new Task { Duty = Duty.Go, X = c.X, Z = c.Z, Node = -1, Other = -1 }; return; } // aboard, waiting to be told where
+        float dx = q.GoX - c.X, dz = q.GoZ - c.Z, left = MathF.Sqrt(dx * dx + dz * dz); if (left < m.GetOut || left < m.GetOut * 4 && c.Held > 3) { Out(t); return; }
+        _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = left < 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, c.X, c.Z) };
+    }
+
+    /// <summary>The squad's truck lets them off where it stands, and is free again.</summary>
+    private void OffTruck(Squad q) { if (q.Truck >= FirstTruck && q.Truck < FirstTruck + TruckSlots) Out(q.Truck - FirstTruck); q.Truck = -1; }
+
+    /// <summary>A truck boarded by order: a soldier of its squad waits beside it to be let in.</summary>
+    private bool Ordered(Squad q) => q.Truck >= FirstTruck && q.Truck < FirstTruck + TruckSlots && _w!.Rides[q.Truck - FirstTruck].Holds == q.I;
+
+    // ---- Blasts, fire and gas at the walls
+
+    /// <summary>A burst near buildings with men inside: each takes bunker.blast of it, or bunker.portBlast if it bursts within bunker.portNear of his port (a hospital's sleepers: blast).</summary>
+    private void BlastInside(in BurstAt u, float r)
+    {
+        var bk = _d.Bunker; foreach (var s in _w!.Buildings)
+        {
+            if (s.Men is not { } men || s.Held <= 0) continue; var d = KindOf(s); var reach = r + MathF.Max(d.HalfWide, d.HalfDeep); if ((s.X - u.X) * (s.X - u.X) + (s.Z - u.Z) * (s.Z - u.Z) > reach * reach) continue; var bunker = d.Does == Purpose.Bunker;
+            for (var k = 0; k < men.Length; k++)
+            {
+                var v = men[k]; if ((uint)v >= (uint)_b.Length || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var share = bk.Blast;
+                if (bunker && k < PlacesIn(d, men.Length)) { var p = Spot(s, d, k); if (p.Kind != 0 && Vector2.Distance(p.Face, new Vector2(u.X, u.Z)) < bk.PortNear) share = bk.PortBlast; }
+                BlastBody(v, u, share);
+            }
+        }
+    }
+
+    /// <summary>Fire lands at a port: the man there burns, as in a trench (flame.dugIn).</summary>
+    private void BurnInside(float x, float z, float r, float hot, float at)
+    {
+        var fl = _d.Flame; foreach (var s in _w!.Buildings)
+        {
+            if (s.Men is not { } men || s.Held <= 0) continue; var d = KindOf(s); if (d.Does != Purpose.Bunker) continue; var reach = r + MathF.Max(d.HalfWide, d.HalfDeep); if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) > reach * reach) continue; var places = PlacesIn(d, men.Length);
+            for (var k = 0; k < places; k++)
+            {
+                var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var p = Spot(s, d, k); if (p.Kind == 0) continue; var e = Vector2.Distance(p.Face, new Vector2(x, z)); if (e > r) continue;
+                ref var b = ref _b[v]; var dmg = fl.Damage * hot * fl.DugIn * (1 - 0.4f * e / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
+                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(v, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f);
+            }
+        }
+    }
+
+    /// <summary>Gas lies at one of the bunker's ports (or its door).</summary>
+    private bool PortsGassed(Structure s)
+    {
+        if (_cloudN == 0 || s.Men is null) return false; var d = KindOf(s); var places = PlacesIn(d, s.Men.Length); var (dx, dz) = DoorOf(s); if (InGas(dx, dz)) return true;
+        for (var k = 0; k < places; k++) { var p = Spot(s, d, k); if (p.Kind != 0 && InGas(p.Out.X, p.Out.Y)) return true; } return false;
+    }
+
+    // ---- Places
+
+    /// <summary>Squads that go into things: soldiers and Engineers on foot.</summary>
+    private bool OnFoot(Squad q) => q.I < Infantry && q.Trade is Trade.Soldiers or Trade.Engineers;
+    /// <summary>A man who would go in: standing and awake.</summary>
+    private static bool Goes(in Body b) => b.Able && !b.Asleep;
+    private int Goers(Squad q) { var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (Goes(_b[i])) n++; return n; }
+    /// <summary>The body holding a place is of this squad or its band (so asking again doesn't count their own places as taken).</summary>
+    private bool Ours(Squad q, int body) { if ((uint)body >= (uint)_b.Length) return false; var g = _b[body].Group; return g == q.I || q.Band >= 0 && (uint)g < (uint)Infantry && _squads[g].Band == q.Band; }
+
+    /// <summary>How many of a kind's places have a port (its room, as far as war.json gives places).</summary>
+    private static int PlacesIn(BattleData.BuildingData d, int room) { if (d.Ports is null) return 0; var n = 0; foreach (var p in d.Ports) if (p.Kind != "door") n++; return Math.Min(n, room); }
+    /// <summary>Place k: its port in war.json, skipping the door. -1: none.</summary>
+    private static int PortIndex(BattleData.BuildingData d, int k) { if (d.Ports is null || k < 0) return -1; for (var p = 0; p < d.Ports.Length; p++) { if (d.Ports[p].Kind == "door") continue; if (k-- == 0) return p; } return -1; }
+    private static byte PortKind(string kind) => kind switch { "mg" => 2, "rifle" => 1, _ => 0 };
+
+    /// <summary>Place k of a bunker in the field: where its man stands, the slit, where his shots start, the way it looks and half its arc. A port looks outwards: its yaw turns it from the front,
+    /// whichever way round war.json counts, towards the wall it stands at.</summary>
+    private static PortSpot Spot(Structure s, BattleData.BuildingData d, int k)
+    {
+        var at = PortIndex(d, k); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); Vector2 World(float x, float z) => new(s.X + x * c + z * n, s.Z - x * n + z * c);
+        if (at < 0) { var mid = World(0, -d.HalfDeep * 0.4f); return new PortSpot(mid, mid, mid, s.Yaw, 0, 0); }
+        var p = d.Ports![at]; var kind = PortKind(p.Kind); if (kind == 0 || p.Arc <= 0) { var w = World(p.X, p.Z); return new PortSpot(w, w, w, s.Yaw, 0, 0); }
+        float ax = -MathF.Sin(p.Yaw), az = MathF.Cos(p.Yaw); if (ax * p.X + az * p.Z < 0) ax = -ax;
+        var t = MathF.Max(0, MathF.Min(MathF.Abs(ax) > 1e-4f ? ((ax > 0 ? d.HalfWide : -d.HalfWide) - p.X) / ax : 1e9f, MathF.Abs(az) > 1e-4f ? ((az > 0 ? d.HalfDeep : -d.HalfDeep) - p.Z) / az : 1e9f)); float fx = p.X + ax * t, fz = p.Z + az * t;
+        float wx = ax * c + az * n, wz = -ax * n + az * c; return new PortSpot(World(p.X - ax * PortBack, p.Z - az * PortBack), World(fx, fz), World(fx + ax * PortOut, fz + az * PortOut), MathF.Atan2(wx, wz), p.Arc * MathF.PI / 360, kind);
+    }
 }
