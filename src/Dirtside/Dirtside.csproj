@@ -58,6 +58,7 @@
     <!-- Sound output (Audio/LiveAudio.cs): OpenAL Soft, OpenAL32.dll from Ahwoo.Brutal.OpenAl.Native. The mixing itself
          is ours (Audio/Mixer.cs), so the offline mix for captures and the live window play the same thing. -->
     <PackageReference Include="Ahwoo.Brutal.OpenAl" Version="[2026.10.3]" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
   </ItemGroup>
 
   <ItemGroup>
