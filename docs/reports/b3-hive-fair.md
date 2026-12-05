@@ -47,3 +47,10 @@ Branch `track/b3-hive-fair`, worktree `E:/Dirtside-data/wt/b3-hive-fair`, cut fr
 ## Questions for the owner
 - Its eyes: I let every nest of the Hive see, asleep or awake, just as all our soldiers see. The plan said "awake nests". Should sleeping nests be blind?
 - A place whose burrow is destroyed raises no more nests until the place is lost. Is that right, or should it dig a new burrow?
+
+## Review
+- Read the whole diff against the owner's item 4 and the plans. The seat, the delay, the hand limit, eyes, found fields, burrows from 0, the quickness row and its F1 lines are all there; numbers are in `data/battle/hive.json` with settings lines; new state is saved or marked; no per-tick allocation.
+- **Fixed:** `Seat.Forget` was never called. An order decided for a nest that died could land on a new nest raised into the same slot within the delay (up to 10 s on Recruit). `GrowHive` now forgets the slot's waiting order when it raises a nest there.
+- Checked and fine: the "since" clocks cannot collide (places are capped at 60, clocks start at 0, 64, 128); the four checks can fail (each asserts both ways or an exact tick).
+- Left as designed: a newer order for the same nest keeps the older one's place in the line, so it may land a little sooner than its own delay.
+- Built the tests and the game; B3HiveFairTests 4 of 4 pass.
