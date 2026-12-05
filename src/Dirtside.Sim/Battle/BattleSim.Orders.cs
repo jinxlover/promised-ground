@@ -55,14 +55,14 @@ public sealed partial class BattleSim
     /// <summary>A line of men across the way they face, each in the best hole or behind the best bank near his place.</summary>
     private Vector2 PostsInCover(Squad q, float x, float z, Order order)
     {
-        var c = _d.Commands; float dx = x - q.X, dz = z - q.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = order == Order.Counter && d > 8 ? new Vector2(dx / d, dz / d) : q.SeenN > 0 ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : _w is null ? new Vector2(-1, 0) : d > 8 ? new Vector2(dx / d, dz / d) : FaceNow(q, x, z); var side = new Vector2(-face.Y, face.X); q.Anchor = -1; var edge = _g.Half - 5;
+        var c = _d.Commands; float dx = x - q.X, dz = z - q.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = _faceAs != Vector2.Zero ? _faceAs : order == Order.Counter && d > 8 ? new Vector2(dx / d, dz / d) : q.SeenN > 0 ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : _w is null ? new Vector2(-1, 0) : d > 8 ? new Vector2(dx / d, dz / d) : FaceNow(q, x, z); var side = new Vector2(-face.Y, face.X); q.Anchor = -1; var edge = _g.Half - 5;
         for (var i = 0; i < q.Count; i++)
         {
             var r = i - (q.Count - 1) / 2f; var p = new Vector2(x, z) + side * (r * c.Space) - face * (MathF.Abs(r) * 0.4f + (i & 1) * 1.2f); var best = p; var bs = -1e9f;
             for (var k = 0; k < 17; k++)
             {
                 var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
-                var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f; else if (_w is not null && _g.DugIn(t.X, t.Y)) score += 1.2f; // a war's dug trench line: stand in it
+                var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs): lip of ground, walls and buildings, a dug trench
                 for (var o = 0; o < i; o++) if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f; for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
             }
             var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node]; q.PostX[i] = best.X; q.PostZ[i] = best.Y;
