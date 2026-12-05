@@ -12,8 +12,10 @@ public sealed partial class BattleSim : ICheatable
     [
         ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Truck bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
         ("Riflemen", "soldier_rifle", Side.Humans), ("Machine gunners", "soldier_gunner", Side.Humans), ("Rocket soldiers", "soldier_rifle", Side.Humans), ("Medics", "soldier_rifle", Side.Humans), ("Soldiers, mixed", "", Side.Humans),
+        ("Flame bugs", "bug_taper", Side.Bugs), // last, so the numbers above (and saved recordings) keep their meaning
+        ("Flame bugs, crude-fed", "bug_taper", Side.Bugs), // the hotter fire (shell "crude"), so the owner can compare the two from F12
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman]; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get; set; }
@@ -88,7 +90,7 @@ public sealed partial class BattleSim : ICheatable
     {
         var n = 0; for (var i = 0; i < _b.Length; i++)
         {
-            ref var b = ref _b[i]; if (!b.Alive || b.Gone || !Within(b, x, z, r)) continue; n++; b.Hp = b.Full; b.Bleed = b.Press = b.Chip = 0; b.PartsLost = 0; if (b.Side != Side.Humans) continue; b.Nerve = MathF.Max(b.Nerve, _d.People.Nerve); b.Broken = false;
+            ref var b = ref _b[i]; if (!b.Alive || b.Gone || !Within(b, x, z, r)) continue; n++; b.Hp = b.Full; b.Bleed = b.Press = b.Chip = 0; b.PartsLost = 0; if (b.Side != Side.Humans) continue; b.Nerve = MathF.Max(b.Nerve, _d.People.Nerve); b.Broken = false; b.Asleep = false; b.Gassed = 0;
             if (!b.Down) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Down = b.Stable = false; b.Downs = 0; b.Work = 0; Do(ref b, Act.Idle);
         }
         return n;
@@ -165,6 +167,8 @@ public sealed partial class BattleSim : ICheatable
         q.Used += many; q.Able += many; q.Fit += many; q.Ammo = 1;
     }
 
+    private int ShellNamed(string name) { for (var k = 0; k < _d.Shells.Length; k++) if (_d.Shells[k].Name == name) return k; return 0; }
+
     private float BugsIn(Household h, int what, int used, int many, float x, float z, float near)
     {
         var fresh = used == 0; if (fresh)
@@ -175,7 +179,7 @@ public sealed partial class BattleSim : ICheatable
         for (var s = used; s < used + many; s++)
         {
             var i = h.First + s; var part = (s - used + 0.5f) / many; var hd = _d.Household; var role = what != MixedBugs ? PutRoles[what] : part < hd.Shovellers ? Role.Shield : part < hd.Shovellers + hd.Beadles ? Role.Beadle : part < hd.Shovellers + hd.Beadles + hd.Censers ? Role.Censer : Role.Swarm;
-            _b[i] = Insect(NewId(i), h, s, role, role == Role.Beadle ? 2 : 0, 0, 0); var r = _d.Kinds[_b[i].Kind].Radius * 1.2f; near += r * r; float a = s * 2.39996f, d = MathF.Sqrt(near) * 1.1f, px = x + d * MathF.Cos(a), pz = z + d * MathF.Sin(a); near += r * r;
+            _b[i] = Insect(NewId(i), h, s, role, role == Role.Beadle ? 2 : what == CrudeFed ? ShellNamed("crude") : 0, 0, 0); var r = _d.Kinds[_b[i].Kind].Radius * 1.2f; near += r * r; float a = s * 2.39996f, d = MathF.Sqrt(near) * 1.1f, px = x + d * MathF.Cos(a), pz = z + d * MathF.Sin(a); near += r * r;
             _b[i].Ahead = px - x; _b[i].Aside = pz - z; Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 };
         }
         h.Used += many; h.Start += many; h.Able += many; h.Fighters += many; h.AbleThen = h.Fighters; if (!fresh) return near;

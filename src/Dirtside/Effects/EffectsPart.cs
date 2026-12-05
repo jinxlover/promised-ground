@@ -78,6 +78,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 {
                     var black = h.Lift < 0; _volumes.Smoke(c.Place(h.X, h.Z, MathF.Abs(h.Lift)), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 20, black, at, h.Body, ref _d); break;
                 }
+                case HappeningKind.Gas: // Size = radius: a low pale haze, no neon (DOCTRINE 3d)
+                    _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
             }
         }
     }

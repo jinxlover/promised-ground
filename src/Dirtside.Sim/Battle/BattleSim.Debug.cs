@@ -19,7 +19,7 @@ public sealed partial class BattleSim
     /// <summary>All places for bodies, taken or not.</summary>
     public int Capacity => _b.Length;
     public int FlyingNow => _flyN;
-    public int SmokeNow { get { var n = 0; for (var i = 0; i < _cloudN; i++) if (_clouds[i].Until > _tick * Dt) n++; return n; } }
+    public int SmokeNow { get { var n = 0; for (var i = 0; i < _cloudN; i++) if (_clouds[i].Until > _tick * Dt && _clouds[i].Kind == 0) n++; return n; } }
 
     private bool Known(in Body b)
     {
@@ -75,7 +75,7 @@ public sealed partial class BattleSim
 
     public int CopyShells(Span<ShellView> into)
     {
-        var n = 0; for (var i = 0; i < _flyN && n < into.Length; i++) { ref var f = ref _fly[i]; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, Resin or SmokeShell => 0, _ => f.At }; into[n++] = new ShellView(f.X, f.Z, f.Due - _tick * Dt, f.What == SmokeShell ? "smoke" : f.What switch { Howitzer => "shell", Mortar => "mortar", Grenade => "grenade", Rocket => "rocket", Resin => "glue", _ => "bursting bug" }, kg); }
+        var n = 0; for (var i = 0; i < _flyN && n < into.Length; i++) { ref var f = ref _fly[i]; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, Resin or SmokeShell or BugSmoke or BugGas => 0, _ => f.At }; into[n++] = new ShellView(f.X, f.Z, f.Due - _tick * Dt, f.What switch { SmokeShell => "smoke", Howitzer => "shell", Mortar => "mortar", Grenade => "grenade", Rocket => "rocket", Resin => "glue", BugSmoke => "bug smoke", BugGas => "bug gas", BugHe => "bug grenade", _ => "bursting bug" }, kg); }
         return n;
     }
 
@@ -101,7 +101,7 @@ public sealed partial class BattleSim
         into.Clear(); body = SlotOf(body); if (body < 0) { into.Add("Nobody"); return; } ref var b = ref _b[body]; ref var t = ref _task[body]; var inv = System.Globalization.CultureInfo.InvariantCulture; string N(float v, string f = "0.#") => v.ToString(f, inv);
         into.Add($"Number {b.Id}, {TradeOf(b.Role)}, {(b.Side == Side.Bugs ? "nest " + (b.Group + 1) + ", shell: " + _d.Shells[b.Shell].Name : b.Group < Infantry ? "squad " + (b.Group + 1) : "gun crew")}"); if (b.Gone) { into.Add(b.Act == Act.Dead ? "No longer in the battle" : b.Under > 0 ? "In its burrow; may come out again" : "Gone home"); return; } if (b.Act == Act.Dead) { into.Add($"Dead for {N(b.ActTime)} s{(b.Carrier >= 0 ? ", being carried by " + _b[b.Carrier].Id : "")}"); return; }
         into.Add($"Now: {Spaced(b.Act.ToString())} for {N(b.ActTime)} s at {N(b.X)}, {N(b.Z)}, {N(MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ))} m/s{(b.InTrench ? ", in the trench" : "")}{(b.Riding ? ", riding on " + _b[b.Carrier].Id : "")}{(b.Climb > 0 ? ", climbing" : "")}");
-        into.Add($"Health {N(b.Hp, "0")} of {N(b.Full, "0")}{(b.Down ? b.Stable ? ", down, bandaged" : $", down, bleeding, {N(b.Bleed, "0")} s to live" : b.Bleed > 0 ? $", bleeding {N(b.Bleed)} a second" : "")}{(b.PartsLost != 0 ? $", {BitOperations.PopCount(b.PartsLost)} parts lost" : "")}");
+        into.Add($"Health {N(b.Hp, "0")} of {N(b.Full, "0")}{(b.Down ? b.Asleep ? ", asleep from gas (until carried)" : b.Stable ? ", down, bandaged" : $", down, bleeding, {N(b.Bleed, "0")} s to live" : b.Bleed > 0 ? $", bleeding {N(b.Bleed)} a second" : "")}{(b.PartsLost != 0 ? $", {BitOperations.PopCount(b.PartsLost)} parts lost" : "")}");
         var way = Vector2.Distance(new(b.X, b.Z), new(t.X, t.Z)); into.Add($"Asked to: {Duty_(t.Duty)}, at {N(t.X)}, {N(t.Z)} ({N(way, "0")} m away){(t.Why != Why.None ? ", because: " + Spaced(t.Why.ToString()) : "")}"); if (t.Other >= 0 && t.Other < _b.Length) into.Add($"To do with: number {_b[t.Other].Id}, {TradeOf(_b[t.Other].Role)}");
         if (b.Target >= 0) into.Add($"Aims at number {_b[b.Target].Id}, {TradeOf(_b[b.Target].Role)}, {N(Vector2.Distance(new(b.X, b.Z), new(_b[b.Target].X, _b[b.Target].Z)), "0")} m"); if (b.Threat >= 0) into.Add($"Danger close: number {_b[b.Threat].Id}, {TradeOf(_b[b.Threat].Role)}, {N(Distance(ref b, b.Threat))} m"); if (b.SinceMoved > 1) into.Add($"Hasn't got on for {N(b.Held)} s");
         if (b.Side == Side.Humans)
@@ -112,7 +112,7 @@ public sealed partial class BattleSim
         var h = _houses[b.Group]; into.Add($"Nest: {Doing(h).ToLowerInvariant()} for {N((_tick - h.Since) * Dt, "0")} s, {h.Fighters} fighters of {h.Start}, {h.Beadles} Psybugs, agreement {N(h.Accord, "0.00")} (attacks at {N(_d.Bugs.AccordForAttack, "0.00")}), gives up after losing {N(h.Nerve * 100, "0")} %{(h.Player ? ", yours" : "")}"); if (_tick < h.Shock) into.Add($"Stunned by a Psybug's death for {N((h.Shock - _tick) * Dt)} s"); if (h.Target >= 0) into.Add($"They want the place at {N(_g.Lookout[h.Target].X, "0")}, {N(_g.Lookout[h.Target].Z, "0")}, nearest of them {N(h.Front, "0")} m off"); into.Add($"{SeenFrom(b.X, b.Z)} lookouts see this place. {(b.Rushed ? "Rushing. " : "")}{(Known(b) ? "Our side sees it." : "Our side doesn't see it.")}");
     }
 
-    private static string TradeOf(Role r) => r switch { Role.Leader => "sergeant", Role.Gunner => "machine gunner", Role.Assistant => "gunner's mate", Role.Launcher => "rocket soldier", Role.Crew => "gun crew", Role.Hand => "worker", Role.Driver => "truck", Role.Swarm => "Blade bug", Role.Shield => "Shield bug", Role.Bier => "Truck bug", Role.Beadle => "Psybug", Role.Censer => "Glue bug", Role.Porter => "Basket bug", _ => r.ToString().ToLowerInvariant() };
+    private static string TradeOf(Role r) => r switch { Role.Leader => "sergeant", Role.Gunner => "machine gunner", Role.Assistant => "gunner's mate", Role.Launcher => "rocket soldier", Role.Crew => "gun crew", Role.Hand => "worker", Role.Driver => "truck", Role.Swarm => "Blade bug", Role.Shield => "Shield bug", Role.Bier => "Truck bug", Role.Beadle => "Psybug", Role.Censer => "Glue bug", Role.Porter => "Basket bug", Role.Taper => "Flame bug", _ => r.ToString().ToLowerInvariant() };
     private static string Duty_(Duty d) => d switch { Duty.Hold => "hold a place", Duty.Go => "go, fighting", Duty.Fast => "run", Duty.Help => "help somebody", Duty.Fetch => "fetch ammunition", Duty.Rest => "wait", Duty.Mass => "gather", Duty.Back => "fall back", Duty.Carry => "carry a body", Duty.Leave => "go home", _ => d.ToString().ToLowerInvariant() };
     /// <summary>"FriendsTooNear" to "friends too near".</summary>
     public static string Spaced(string name) { var s = new System.Text.StringBuilder(name.Length + 8); for (var i = 0; i < name.Length; i++) { if (i > 0 && char.IsUpper(name[i])) s.Append(' '); s.Append(char.ToLowerInvariant(name[i])); } return s.Replace("beadle", "Psybug").ToString(); }

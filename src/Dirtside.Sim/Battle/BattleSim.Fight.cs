@@ -18,7 +18,8 @@ public sealed partial class BattleSim
                 case FxKind.Strike: Struck(f); Fought(f.X, f.Z); break;
                 case FxKind.Throw: Launch(f.W, f.X, f.Z, f.P, f.A); break;
                 case FxKind.Burst: Blast(f.X, f.Z, f.Y, Rocket, f.A, f.B, f.At); break;
-                case FxKind.Spray: _h.Add(new Happening(HappeningKind.Spray, f.At, _b[f.A].Id, -1, Resin, _b[f.A].X, _b[f.A].Z, 1.2f, new Vector3(f.X - _b[f.A].X, 0, f.Z - _b[f.A].Z), 1)); Launch(Resin, f.X, f.Z, _d.Spray.Fly, f.A); break;
+                case FxKind.Spray: Lob(f); break;
+                case FxKind.Flame: Gout(f); break;
                 case FxKind.Pick: { ref var v = ref _b[f.B]; if (v.Carrier < 0 && !v.Gone && _b[f.A].Able && _b[f.A].Carries < 0) { v.Carrier = f.A; _b[f.A].Carries = f.B; v.InTrench = false; } break; }
                 case FxKind.Put: Put(f.A); break;
                 case FxKind.Heal: { ref var v = ref _b[f.B]; if (v.Down && !v.Stable) { v.Stable = true; v.Work = 0; v.Hp = 30; Tally.Bandaged++; Fear(v.Group, v.X, v.Z, -5); } break; }
@@ -79,7 +80,7 @@ public sealed partial class BattleSim
     private void Struck(in Fx f)
     {
         ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
-        if (v.Side == Side.Humans) { var dug = DugIn(v); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun)) { v.Climb = MathF.Max(v.Climb, 0.8f); } HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); }
+        if (v.Side == Side.Humans) { var dug = DugIn(v); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun)) { v.Climb = MathF.Max(v.Climb, 0.8f); } var was = v.Down; HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); if (a.Side == Side.Bugs && (v.Act == Act.Dead || v.Down && !was)) _hive.MeleeWon++; /* what the Hive learns from (hive.json lessons) */ }
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Kill(f.B, dir * 3, 0, f.At); } }
     }
 
@@ -116,9 +117,39 @@ public sealed partial class BattleSim
     {
         var now = _tick * Dt; var keep = 0; var n = _flyN; for (var i = 0; i < n; i++) { var f = _fly[i]; if (f.Due > now) { _fly[keep++] = f; continue; } _land[_landN++] = f; }
         _flyN = keep; var m = _landN; _landN = 0;
-        for (var i = 0; i < m; i++) { var f = _land[i]; var at = Math.Clamp((f.Due - (now - Dt)) / Dt, 0, 0.99f); if (f.What == SmokeShell) Puff(f, at); else if (f.What == Resin) Splash(f, at); else Blast(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At); }
+        for (var i = 0; i < m; i++) { var f = _land[i]; var at = Math.Clamp((f.Due - (now - Dt)) / Dt, 0, 0.99f); if (f.What == SmokeShell) Puff(f, at, _d.Smoke.Seconds); else if (f.What == BugSmoke) Puff(f, at, _d.Spray.SmokeSeconds); else if (f.What == BugGas) Puff(f, at, _d.Spray.GasSeconds, 1); else if (f.What == Resin) Splash(f, at); else Blast(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At); }
+        Airs();
     }
     private readonly Flying[] _land = new Flying[2048]; private int _landN;
+
+    /// <summary>A Glue bug's grenade leaves its mouth (a Shot from the bug, so the player sees who threw) and flies: W 0 smoke, 1 gas, 2 HE.</summary>
+    private void Lob(in Fx f)
+    {
+        ref var b = ref _b[f.A]; var s = _d.Spray; float dx = f.X - b.X, dz = f.Z - b.Z, d = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var dir = Vector3.Normalize(new Vector3(dx / d, 0.8f, dz / d));
+        _h.Add(new Happening(HappeningKind.Shot, f.At, b.Id, -1, 5, b.X + dir.X * 0.8f, b.Z + dir.Z * 0.8f, 1.2f, dir, 30));
+        var what = f.W switch { 1 => BugGas, 2 => BugHe, _ => BugSmoke }; Launch(what, f.X, f.Z, s.Fly, f.A, what == BugGas ? s.GasWide : what == BugHe ? s.HeKg : s.SmokeWide);
+    }
+
+    /// <summary>A Flame bug's gout: a Shot from its mouth, and fire where it lands (P: how hot its shell burns).</summary>
+    private void Gout(in Fx f)
+    {
+        ref var a = ref _b[f.A]; if (!a.Alive || a.Gone) return; float dx = f.X - a.X, dz = f.Z - a.Z, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz)); var dir = Vector3.Normalize(new Vector3(dx / d, 0.15f, dz / d));
+        _h.Add(new Happening(HappeningKind.Shot, f.At, a.Id, f.B < 0 ? -1 : _b[f.B].Id, 6, a.X + dir.X, a.Z + dir.Z, 1.0f, dir, 30)); Burn(f.X, f.Z, f.A, MathF.Max(0.1f, f.P), f.At);
+    }
+
+    /// <summary>Fire lands: hurts, presses and frightens men within flame.wide (times how hot), more if they are dug in (fire pours into trenches), and is left burning for flame.burn seconds.</summary>
+    private void Burn(float x, float z, int by, float hot, float at)
+    {
+        var fl = _d.Flame; var r = fl.Wide * hot; var now = _tick * Dt; _h.Add(new Happening(HappeningKind.Fire, at, -1, _b[by].Id, (ushort)Math.Clamp(fl.Burn, 1, 600), x, z, 0, default, r * 2)); var half = _g.Half; int x1 = HashAxis(x + r, half);
+        for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
+            for (var cx = HashAxis(x - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
+            {
+                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - x, dz = b.Z - z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
+                var dmg = fl.Damage * hot * (DugIn(b) || b.InTrench ? fl.DugIn : 1) * (1 - 0.4f * d / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
+                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f);
+            } }
+        Air(now); if (_fireN < _fires.Length) _fires[_fireN++] = new Blaze { X = x, Z = z, R = r, Until = now + fl.Burn, Hot = fl.Hot * hot };
+    }
 
     private void Splash(in Flying f, float at)
     {

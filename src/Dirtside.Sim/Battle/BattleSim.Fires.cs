@@ -6,7 +6,9 @@ namespace Dirtside.Sim.Battle;
 // The player's guns: a block drawn on the ground, the whole first salvo at once, the next ones better if somebody watches. docs/design/ARTILLERY.md 2, 6 and 8, step A.
 public sealed partial class BattleSim
 {
-    private const byte SmokeShell = 6; private readonly Battery[] _batteries; private readonly Cloud[] _clouds = new Cloud[128]; private int _cloudN;
+    private const byte SmokeShell = 6, BugHe = 9; /* BugHe: the Glue bug's HE grenade, a blast of its own number so that counts can tell it */ private readonly Battery[] _batteries; private readonly Cloud[] _clouds = new Cloud[128]; private int _cloudN;
+    /// <summary>Fires a Flame bug left: where, how far they reach, until when, and how hot (a second).</summary>
+    private readonly Blaze[] _fires = new Blaze[128]; private int _fireN;
 
     private Battery[] MakeBatteries()
     {
@@ -112,10 +114,64 @@ public sealed partial class BattleSim
         }
     }
 
-    private void Puff(in Flying f, float at)
+    /// <summary>A cloud where a smoke shell or a bug grenade landed (f.At: metres across). Kind 0 smoke, which blinds both sides; 1 gas, which doesn't blind but puts our men to sleep (<see cref="Gassing"/>).</summary>
+    private void Puff(in Flying f, float at, float seconds, byte kind = 0)
     {
-        var s = _d.Smoke; _h.Add(new Happening(HappeningKind.Smoke, at, -1, _b[f.By].Id, (ushort)Math.Clamp(s.Seconds, 1, 600), f.X, f.Z, 0.3f, default, f.At)); var now = _tick * Dt; var keep = 0; for (var i = 0; i < _cloudN; i++) if (_clouds[i].Until > now) _clouds[keep++] = _clouds[i]; _cloudN = keep;
-        if (_cloudN < _clouds.Length) _clouds[_cloudN++] = new Cloud { X = f.X, Z = f.Z, R = f.At * 0.6f, From = now, Until = now + s.Seconds };
+        var now = _tick * Dt; var wide = MathF.Max(0.5f, f.At); var last = (ushort)Math.Clamp(seconds, 1, 600);
+        if (kind == 0) _h.Add(new Happening(HappeningKind.Smoke, at, -1, _b[f.By].Id, last, f.X, f.Z, 0.3f, default, wide)); else _h.Add(new Happening(HappeningKind.Gas, at, -1, _b[f.By].Id, last, f.X, f.Z, 0.1f, default, wide * 0.5f));
+        Air(now); if (_cloudN < _clouds.Length) _clouds[_cloudN++] = new Cloud { X = f.X, Z = f.Z, R = kind == 0 ? wide * 0.6f : wide * 0.5f, From = now, Until = now + seconds, Kind = kind };
+    }
+
+    /// <summary>Spent clouds and burnt-out fires leave the lists.</summary>
+    private void Air(float now)
+    {
+        var keep = 0; for (var i = 0; i < _cloudN; i++) if (_clouds[i].Until > now) _clouds[keep++] = _clouds[i]; _cloudN = keep;
+        keep = 0; for (var i = 0; i < _fireN; i++) if (_fires[i].Until > now) _fires[keep++] = _fires[i]; _fireN = keep;
+    }
+
+    /// <summary>Once a second: gas on our men (bugs ignore it), and fires left by Flame bugs. Gas taken in fades outside; inside, nerve goes (gas means retreat) and after gas.dropAfter he falls asleep.</summary>
+    private void Airs()
+    {
+        if (_tick % ISimView.TicksPerSecond != 0) return; var now = _tick * Dt; Air(now); var gas = false; for (var c = 0; c < _cloudN; c++) gas |= _clouds[c].Kind == 1;
+        if (gas || _gassedAny) Gassing(); if (_fireN > 0) Burning();
+    }
+    private bool _gassedAny;
+
+    private void Gassing()
+    {
+        var g = _d.Gas; var any = false; var end = FirstBug; for (var i = 0; i < end; i++) { ref var b = ref _b[i]; if (b.Gassed <= 0 || b.Asleep) continue; b.Gassed = MathF.Max(0, b.Gassed - g.Fade); any |= b.Gassed > 0; }
+        var half = _g.Half; for (var c = 0; c < _cloudN; c++)
+        {
+            ref var k = ref _clouds[c]; if (k.Kind != 1) continue; var r = k.R; int x1 = HashAxis(k.X + r, half);
+            for (var cz = HashAxis(k.Z - r, half); cz <= HashAxis(k.Z + r, half); cz++)
+                for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
+                {
+                    var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding || b.Asleep) continue; float dx = b.X - k.X, dz = b.Z - k.Z; if (dx * dx + dz * dz > r * r) continue;
+                    b.Gassed += 1 + g.Fade; any = true; if (!b.Down) b.Nerve -= g.Nerve; if (b.Gassed >= g.DropAfter) Sleep(i, ref b);
+                } }
+        }
+        _gassedAny = any;
+    }
+
+    /// <summary>Down, alive and still: no bleeding, and he never wakes by himself. A medic carries him to a hospital, or the bugs take him.</summary>
+    private void Sleep(int i, ref Body b)
+    {
+        b.Asleep = b.Down = b.Stable = true; b.Bleed = 0; b.Broken = b.Up = false; b.VX = b.VZ = 0; b.Work = 0; b.Target = -1; if (b.Hp <= 0) b.Hp = 1; if (b.Carries >= 0) Put(i); b.Load = 0; Do(ref b, Act.Wounded);
+    }
+
+    /// <summary>Men standing in a fire a Flame bug left burn, and want out.</summary>
+    private void Burning()
+    {
+        var f = _d.Flame; var half = _g.Half; for (var c = 0; c < _fireN; c++)
+        {
+            var k = _fires[c]; var r = k.R; int x1 = HashAxis(k.X + r, half);
+            for (var cz = HashAxis(k.Z - r, half); cz <= HashAxis(k.Z + r, half); cz++)
+                for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
+                {
+                    var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - k.X, dz = b.Z - k.Z; if (dx * dx + dz * dz > r * r) continue;
+                    var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Nerve -= f.Nerve * 0.5f; HurtPerson(i, hot, new Vector3(0, 1, 0), 0, 0.5f, 0.6f);
+                } }
+        }
     }
 
     /// <summary>Whether too much smoke lies between two places.</summary>
@@ -124,9 +180,12 @@ public sealed partial class BattleSim
         var now = _tick * Dt; var through = 0f; float dx = bx - ax, dz = bz - az, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 0.5f) return false; dx /= len; dz /= len;
         for (var i = 0; i < _cloudN; i++)
         {
-            ref var c = ref _clouds[i]; if (c.Until <= now) continue; var r = c.R * Math.Clamp((now - c.From) / MathF.Max(0.1f, _d.Smoke.Thickens), 0.2f, 1); float ox = c.X - ax, oz = c.Z - az, along = ox * dx + oz * dz, off = ox * dz - oz * dx; if (MathF.Abs(off) >= r) continue;
+            ref var c = ref _clouds[i]; if (c.Until <= now || c.Kind != 0) continue; /* gas doesn't blind */ var r = c.R * Math.Clamp((now - c.From) / MathF.Max(0.1f, _d.Smoke.Thickens), 0.2f, 1); float ox = c.X - ax, oz = c.Z - az, along = ox * dx + oz * dz, off = ox * dz - oz * dx; if (MathF.Abs(off) >= r) continue;
             var half = MathF.Sqrt(r * r - off * off); through += MathF.Max(0, MathF.Min(len, along + half) - MathF.Max(0, along - half)); if (through > _d.Smoke.SeeThrough) return true;
         }
         return false;
     }
 }
+
+/// <summary>A fire on the ground left by a Flame bug.</summary>
+internal struct Blaze { public float X, Z, R, Until, Hot; }
