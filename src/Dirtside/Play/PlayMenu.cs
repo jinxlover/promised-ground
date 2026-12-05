@@ -48,7 +48,7 @@ public sealed class PlayMenu(PlayApp app)
                 case Page.Sound:
                     ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Volume", ref v, 0, 100, "0")) app.SetVolume(v / 100); ui.Space(); ui.Text("The bugs have no sounds yet.", Ui.Dim, 14); break;
                 case Page.Keys:
-                    ui.Text("How to play", null, 22); ui.Space(); ui.Text("People hold a trench. Households of bugs come at it from the west. Both sides think for themselves."); ui.Space();
+                    ui.Text("How to play", null, 22); ui.Space(); ui.Text("You command the people in the trench. Nests of bugs come at it from the west, the top of the screen. The computer runs every squad you don't take, so you can also just watch."); ui.Space();
                     foreach (var (name, keys) in app.AllKeys()) { if (name != "") { ui.Space(); ui.Text(name, Ui.Dim, 14); } foreach (var (k, what) in keys) ui.Pair(k, what, 190); } break;
             }
         ui.EndPanel();

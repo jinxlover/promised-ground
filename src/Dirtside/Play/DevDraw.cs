@@ -31,13 +31,13 @@ public sealed partial class DevPart
                 if (!it) continue; ui.Ring(at, m.Radius + 0.5f, Orange, 3); if (m.HasTarget) { ui.Line(at, new(m.TargetX, m.TargetZ), Red, 2); ui.Ring(new(m.TargetX, m.TargetZ), 1, Red, 2); } if (m.HasLeader) ui.Line(at, new(m.LeaderX, m.LeaderZ), Violet, 1.5f); Path(ui, s.CopyWay(m.Id, _way), Orange);
             }
         }
-        if (_groups || _going || _paths)
+        var told = _groups && _tab == 1; if (told || _going || _paths)
         {
             var n = ((ICommanded)s).CopyGroups(_g); for (var i = 0; i < n; i++)
             {
                 ref var g = ref _g[i]; if (g.Able == 0) continue; var ink = g.Side == Side.Humans ? Pale with { W = 0.95f } : Rust with { W = 1 }; var at = new Vector2(g.X, g.Z); if (_paths) Path(ui, s.CopyGroupWay(g.Number, _way), ink with { W = 0.5f });
                 if (_going && s.Wants(g.Number, out var from, out var to)) { ui.Line(from, to, ink with { W = 0.35f }, 1.5f); ui.Ring(to, 2.5f, ink, 2); ui.Word(to, 1, _feed!.Name(g.Number), ink, 12); }
-                if (!_groups || Vector2.Distance(at, f) > r * 2.2f) continue; ui.Word(at, 4.6f, $"{_feed!.Name(g.Number)}: {s.DoingOf(g.Number)} ({g.Able})", ink, 14); if (_feed.Last(g.Number, out var d)) ui.Word(at, 3.2f, FormattableString.Invariant($"{(s.Tick - d.Tick) / 20:0} s ago: {BattleSim.Spaced(d.What.ToString())}{(d.Why == Why.None ? "" : ", because: " + BattleSim.Spaced(d.Why.ToString()))}"), ink with { W = 0.75f }, 12);
+                if (!told || Vector2.Distance(at, f) > r * 2.2f) continue; ui.Word(at, 4.6f, $"{_feed!.Name(g.Number)}: {s.DoingOf(g.Number)} ({g.Able})", ink, 14); if (_feed.Last(g.Number, out var d)) ui.Word(at, 3.2f, FormattableString.Invariant($"{(s.Tick - d.Tick) / 20:0} s ago: {BattleSim.Spaced(d.What.ToString())}{(d.Why == Why.None ? "" : ", because: " + BattleSim.Spaced(d.Why.ToString()))}"), ink with { W = 0.75f }, 12);
             }
         }
         if (_shells) { var n = s.CopyShells(_falling); for (var i = 0; i < n; i++) { ref var b = ref _falling[i]; var at = new Vector2(b.X, b.Z); ui.Ring(at, MathF.Max(0.6f, 2.3f * MathF.Cbrt(b.Kg)), Red, 2); if (b.Seconds > 0.3f) ui.Word(at, 1, FormattableString.Invariant($"{b.What} {b.Seconds:0.0}"), Red, 12); } }

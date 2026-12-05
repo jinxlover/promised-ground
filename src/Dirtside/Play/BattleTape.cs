@@ -67,7 +67,7 @@ public sealed class BattleTape : IDoor
     }
 
     private string Name(int group) => Name(_sim, group);
-    public static string Name(BattleSim s, int group) => group < 0 ? "nobody" : group >= s.FirstHousehold ? $"Household {group - s.FirstHousehold + 1}" : group < s.Squads ? $"Squad {group + 1}" : group == s.Squads ? "Howitzers" : "Mortars";
+    public static string Name(BattleSim s, int group) => group < 0 ? "nobody" : group >= s.FirstHousehold ? $"Nest {group - s.FirstHousehold + 1}" : group < s.Squads ? $"Squad {group + 1}" : group == s.Squads ? "Howitzers" : "Mortars";
 
     // ---- Each step
 

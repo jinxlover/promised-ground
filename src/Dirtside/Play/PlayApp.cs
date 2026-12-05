@@ -151,7 +151,9 @@ public sealed class PlayApp
     public void Look(Vector2 at, float width, float yaw) => _camera?.GoTo(at, width, yaw, now: true);
     public void Quit() => _window.ShouldClose = true;
     public void Remember(PlaySettings s) { Settings = s; s.Save(_settingsFile); }
-    public void Continue() { if (_menu.Front) GoHome(); _menu.Close(); }
+    public void Continue() { if (_menu.Front) _camera?.GoTo(Line, LineWidth, 90); _menu.Close(); }
+    /// <summary>The trench in the lower half of the window, the ground the bugs come over above it.</summary>
+    private static readonly Vector2 Line = new(-28, 0); private const float LineWidth = 115;
     /// <summary>The same setup again plays the same recording again; any other is a battle of the player's own.</summary>
     public void Begin(PlaySetup setup) => _want = setup == Setup ? setup : setup with { Replay = null };
     /// <summary>Plays a problem report back.</summary>
@@ -168,8 +170,9 @@ public sealed class PlayApp
     /// <summary>The keys of the window itself, then of every part that says what it takes.</summary>
     public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
     {
-        yield return ("", [("W A S D, arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "nearer and further, towards the cursor"), ("Q, E", "turn"), ("Middle button", "drag the land along; with Alt, turn and tilt"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
-        foreach (var p in _parts) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
+        foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
+        yield return ("Looking", [("W A S D, arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "nearer and further, towards the cursor"), ("Q, E", "turn"), ("Middle button", "drag the land along; with Alt, turn and tilt"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
+        foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
     }
 
     // ---- A battle's beginning and end
@@ -190,7 +193,7 @@ public sealed class PlayApp
     {
         var watch = Stopwatch.StartNew(); _sim = sim; _tape = new BattleTape(sim, Setup, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
         var camera = new OrbitCamera { Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x, z) }; var view = _view = new PlayView(camera, sim.Ground);
-        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(new Vector2(-10, 0), _menu.Front ? 125 : 95, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
+        _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; _camera.GoTo(Line, _menu.Front ? 125 : LineWidth, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
         var c = new PlayContext
         {
             Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch,
@@ -230,13 +233,16 @@ public sealed class PlayApp
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; _view!.Set(ui.Size, _picture!.Aspect);
         _watch.Lap("window"); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
-        _effective = !_menu.Open ? c.Speed : _menu.Front ? 1 : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
+        _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
         _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
         if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } _script?.Draw(ui); TopLine(c, ui); Ending(ui); } ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; }
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
     }
+
+    /// <summary>The battle behind the first menu: it begins, then hardly moves, so that nobody who reads for some minutes has missed it.</summary>
+    private float Behind => _time < 6 ? 1 : _time < 20 ? 0.06f : 0;
 
     private BattleTape.Recording? _recording; private BattleEnd _endWas; private bool _over;
 
@@ -285,7 +291,7 @@ public sealed class PlayApp
     /// <summary>The line, or where most has happened in the last seconds.</summary>
     private void GoHome()
     {
-        var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(new Vector2(-10, 0), 95, 90); return; } var sum = Vector3.Zero;
+        var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(Line, LineWidth, 90); return; } var sum = Vector3.Zero;
         for (var z = -1; z <= 1; z++) for (var x = -1; x <= 1; x++) if (k % Side + x is >= 0 and < Side and var i && k / Side + z is >= 0 and < Side and var j) { var w = _heat[j * Side + i]; sum += new Vector3((i + 0.5f - Side / 2) * Cell, (j + 0.5f - Side / 2) * Cell, 1) * w; }
         _camera?.GoTo(new Vector2(sum.X, sum.Y) / sum.Z, 95, 90);
     }
@@ -315,7 +321,8 @@ public sealed class PlayApp
             for (var i = 0; i < Speeds.Length; i++) { ui.SameLine(); if (ui.Button(i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{Speeds[i]:0}x"), 42, c.Speed == Speeds[i])) c.Speed = Speeds[i]; }
             var t = _sim!.Tally; ui.SameLine(); ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
         }
-        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 124), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED", Ui.Bone, 20, middle: true);
+        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 124), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true);
+        if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The window has another shape now, so the picture is stretched.", Ui.Dim, 14); if (ui.Button("Make it fit (a few seconds, the blood goes)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 
     private void Ending(Ui ui)
@@ -324,7 +331,7 @@ public sealed class PlayApp
         if (ui.Panel("end", "", new Vector2((ui.Size.X - wide) / 2, ui.Size.Y * 0.16f), new Vector2(wide, 0), movable: false))
         {
             ui.Text(end switch { BattleEnd.NoPeople => "The trench has fallen", BattleEnd.NoBugs => "Every bug is dead", BattleEnd.Won => "You have won (you said so)", BattleEnd.Lost => "You have lost (you said so)", _ => "The bugs are going home" }, null, 24);
-            ui.Text($"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every household has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died.");
+            ui.Text($"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every nest has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died.");
             ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine(); if (ui.Button("Again", 136)) Begin(Setup); ui.SameLine(); if (ui.Button("New battle", 136)) { _endSeen = true; _menu.Show(PlayMenu.Page.NewBattle); }
         }
         ui.EndPanel();

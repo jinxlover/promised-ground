@@ -77,7 +77,7 @@ public sealed partial class DevPart : IPlayPart
         if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
         if (ui.Panel("developer", "Developer (F12)", new Vector2(8, 60), new Vector2(MathF.Min(540, ui.Size.X - 16), ui.Size.Y - 160)))
         {
-            ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem"); ui.Space(4); if (_saidFor > 0) ui.Text(_said, Orange, 15);
+            ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem"); ui.Space(4); ui.Text(_saidFor > 0 ? _said : " ", Orange, 15); // its line is always there, so that nothing moves away under the mouse
             switch (_tab) { case 0: Cheats(c, ui); break; case 1: Inside(c, ui); break; case 2: Happened(c, ui); break; case 3: Speed(c, ui); break; default: Problem(c, ui); break; }
         }
         ui.EndPanel(); if (_tab == 3) Graph(c, ui);

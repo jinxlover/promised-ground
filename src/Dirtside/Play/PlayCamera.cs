@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 /// <summary>The player's hand on the camera. Movement is in shares of what is seen, so it feels the same at every height; the ground under the cursor stays there while zooming.</summary>
 public sealed class PlayCamera(OrbitCamera camera, Func<float, float, float> ground, float half)
 {
-    public const float Least = 12, Most = 1100; private float _width = camera.ViewWidthMetres, _tilt; private Vector2? _grabbed, _go; private float _goWidth, _goYaw;
+    public const float Least = 12, Most = 1100; private float _width = camera.ViewWidthMetres, _tilt; private bool _deaf; private Vector2? _grabbed, _go; private float _goWidth, _goYaw;
     public OrbitCamera Camera => camera;
     /// <summary>The map point under a place on the window, through this camera as it stands now, panels or not.</summary>
     public required Func<Vector2, Vector2?> Under { get; init; }
@@ -16,14 +16,14 @@ public sealed class PlayCamera(OrbitCamera camera, Func<float, float, float> gro
 
     public void GoTo(Vector2 place, float width, float yaw, bool now = false)
     {
-        if (!now) { (_go, _goWidth, _goYaw) = (place, width, yaw); return; }
+        if (!now) { (_go, _goWidth, _goYaw) = (place, width, yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
         _go = null; _width = camera.ViewWidthMetres = width; camera.YawDeg = yaw; camera.PitchDeg = PitchFor(width) + _tilt; camera.Focus = new Vector3(place.X, ground(place.X, place.Y), place.Y);
     }
 
     public void Update(PlayInput input, Vector2 window, bool inside)
     {
         var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string a, string b, string c, string d) => (input.Held.Contains(a) || input.Held.Contains(b) ? 1 : 0) - (input.Held.Contains(c) || input.Held.Contains(d) ? 1 : 0);
-        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("D", "Right", "A", "Left"), Axis("W", "Up", "S", "Down")); if (inside && _grabbed is null) { var m = input.Mouse; pan += new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); } var turn = input.Ctrl ? 0 : Axis("E", "E", "Q", "Q");
+        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("D", "Right", "A", "Left"), Axis("W", "Up", "S", "Down")); if (inside && _grabbed is null) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; } var turn = input.Ctrl ? 0 : Axis("E", "E", "Q", "Q");
         if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown) _go = null;
         if (_go is { } to) { var k = 1 - MathF.Exp(-dt * 6); var f = new Vector2(camera.Focus.X, camera.Focus.Z); f = Vector2.Lerp(f, to, k); camera.Focus = camera.Focus with { X = f.X, Z = f.Y }; _width += (_goWidth - _width) * k; camera.YawDeg += MathF.IEEERemainder(_goYaw - camera.YawDeg, 360) * k; if (Vector2.Distance(f, to) < 0.5f && MathF.Abs(_goWidth - _width) < 0.5f) _go = null; }
         camera.YawDeg = (camera.YawDeg + turn * 75 * dt + 360) % 360;

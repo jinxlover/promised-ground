@@ -240,7 +240,7 @@ public sealed class Ui(UiPass pass) : IUi
         had = Project(at(0), 0.12f, out p); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
         bool Near(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
     }
-    public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { if (Project is not null && Project(map, lift, out var at)) TextAt(at, text, colour, size, middle: true); }
+    public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { if (Project is null || !Project(map, lift, out var at) || at.X < -300 || at.Y < -50 || at.X > Size.X + 300 || at.Y > Size.Y + 50) return; var w = Measure(text, size); Rect(at - new Vector2(w / 2 + 6, size * 0.6f + 3), new Vector2(w + 12, size * 1.2f + 6), new Vector4(0.003f, 0.003f, 0.0035f, 0.62f * colour.W), 3); TextAt(at, text, colour, size, middle: true); }
 
     // ---- Pieces
 

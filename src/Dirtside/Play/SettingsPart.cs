@@ -88,7 +88,7 @@ public sealed class SettingsPart : IPlayPart
             case Asking.ResetAll:
                 ui.Text("Everything back to the game's own? What you saved stays saved.", Orange, 14); if (ui.Button("Yes, reset all")) { s.Reset(); _asking = Asking.Nothing; } ui.SameLine(); if (ui.Button("No")) _asking = Asking.Nothing; break;
         }
-        if (_saidFor > 0) ui.Text(_said, _bad ? Orange : Bone, 14); ui.Space(6); ui.Toggle("Quick changes", ref _quick); ui.SameLine(); ui.Toggle("More", ref _more); ui.SameLine(); ui.Toggle("Counts", ref _counting);
+        ui.Text(_saidFor > 0 ? _said : " ", _bad ? Orange : Bone, 14); ui.Toggle("Quick changes", ref _quick); ui.SameLine(); ui.Toggle("More", ref _more); ui.SameLine(); ui.Toggle("Counts", ref _counting);
         if (_quick) foreach (var h in s.Numbers.Handles)
         {
             if (ui.Button(_handleOpen == h.Id ? "-" : "+", 24)) _handleOpen = _handleOpen == h.Id ? "" : h.Id; ui.SameLine(); var v = MathF.Round(s[h] * 100);
@@ -102,7 +102,7 @@ public sealed class SettingsPart : IPlayPart
 
     private IEnumerable<Row> Found(string words)
     {
-        var all = words.Split(' ', StringSplitOptions.RemoveEmptyEntries); return _rows.Where(r => all.All(w => r.Number.Name.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Group.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Means.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Tab.Contains(w, StringComparison.OrdinalIgnoreCase))).OrderBy(r => all.All(w => r.Number.Name.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 0 : 1);
+        var all = words.Split(' ', StringSplitOptions.RemoveEmptyEntries); return _rows.Where(r => all.All(w => r.Number.Name.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Group.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Means.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Tab.Contains(w, StringComparison.OrdinalIgnoreCase) || r.Number.Key.Contains(w, StringComparison.OrdinalIgnoreCase))).OrderBy(r => all.All(w => r.Number.Name.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 0 : 1);
     }
 
     private void List(IUi ui, IEnumerable<Row> rows, bool tabs)

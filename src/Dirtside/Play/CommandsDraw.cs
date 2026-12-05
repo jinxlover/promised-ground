@@ -12,7 +12,7 @@ public sealed partial class Commands
     public void Draw(PlayContext c, IUi ui)
     {
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); Chosen_(c, ui); Fires(c, ui);
-        if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1 + 4 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 0.8f - (_now - _sentAt) }, 2.5f);
+        if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(ui);
@@ -33,13 +33,13 @@ public sealed partial class Commands
     {
         if (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0) foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White with { W = 0.6f } : Quiet with { W = 0.28f }, 1.5f);
+            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
         }
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
-            if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.4f }, 1.5f); ui.Ring(to, 1.2f, (war ? Orange : White) with { W = 0.7f }, 2); }
-            ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 13);
+            if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, 1.6f, war ? Orange : White, 2.5f); }
+            ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
         }
     }
 
@@ -49,9 +49,9 @@ public sealed partial class Commands
         l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}. {g.Doing}{(g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
-    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Able} men, {g.Doing}"); return l.Text; }
+    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
     private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
-    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Household", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
     private static readonly string[] SquadNames = Enumerable.Range(1, 64).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
@@ -60,8 +60,8 @@ public sealed partial class Commands
     {
         for (var i = 0; i < _n; i++)
         {
-            if (!Mine(_g[i]) || !Guns(_g[i])) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Block(ui, f, colour with { W = 0.55f }, 1.5f, !f.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2; var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
-            ui.Ring(mid, 3.5f, colour with { W = 0.2f }, 2); ui.Ring(mid, 3.5f, colour, 3, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 18);
+            if (!Mine(_g[i]) || !Guns(_g[i])) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Block(ui, f, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2; var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
+            var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 26);
         }
     }
 
@@ -80,7 +80,7 @@ public sealed partial class Commands
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Block(ui, f, colour, 2.5f, !g.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
             for (var k = 0; k < n; k++) { ui.Ring(_stakes[k], MathF.Max(0.8f, g.Spread * 0.25f), colour with { W = 0.35f }, 1.2f); ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); }
             if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", Quiet, 13);
+            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
             if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
             foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) Halo(c, ui, b, 0.7f, Red, 2); }
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
@@ -91,8 +91,10 @@ public sealed partial class Commands
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans) _cellOf[_cells++] = i; _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
     }
+
+    private float Rank(int i) => _g[i].Kind switch { GroupKind.Howitzers => 2e6f, GroupKind.Mortars => 3e6f, _ => _rank[_g[i].Number] };
 
     /// <summary>The mouse on the strip. True when it was used up there.</summary>
     private bool Strip(PlayContext c, PlayInput input)
@@ -105,9 +107,9 @@ public sealed partial class Commands
     {
         Layout(); const float pad = 2; for (var k = 0; k < _cells; k++)
         {
-            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k * _cell.X + pad, 0); var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; ui.Box(at, size, mine ? new Vector4(0.16f, 0.15f, 0.13f, 0.9f) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
-            ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g)); if (mine) ui.Box(at + new Vector2(0, size.Y - 2), new Vector2(size.X, 2), White);
-            ui.TextAt(at + new Vector2(5, 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : Quiet, 12); if (!Guns(g) || _cell.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), 5), Num(g.Able), gone ? Grey : White, 15); if (gone) continue;
+            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k * _cell.X + pad, 0); var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
+            ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g));
+            ui.TextAt(at + new Vector2(5, 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if (!Guns(g) || _cell.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), 5), Num(g.Able), gone ? Grey : White, 15); if (gone) continue;
             Bar(27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
@@ -115,6 +117,8 @@ public sealed partial class Commands
     }
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };
+
+    private bool Waiting() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Player && _g[i].Doing == "Ready") return true; return false; }
 
     /// <summary>One line that says what the hands will do now.</summary>
     private string Help()
@@ -125,6 +129,6 @@ public sealed partial class Commands
             case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return "Click where they should go.  Esc: never mind"; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_chosen.Count == 0) return _over >= 0 ? "Click to select them.  Double click: all of that kind" : "Click a soldier or drag a box to take command.  G: draw artillery on the ground";
-        return HasWalkers() ? "Right click: attack there.  M: move  H: hold here  B: fall back  U: back to the computer  G: artillery  Shift+G: smoke" : "G: draw where the shells fall.  Shift+G: smoke  Right click: a short one there  H: stop firing  U: back to the computer";
+        if (!HasWalkers() && Waiting()) return "These guns wait for you.  G: draw where the shells fall  Right click: a short one there  U: let the computer fire them"; return HasWalkers() ? "Right click: attack there.  M: move  H: hold here  B: fall back  U: back to the computer  G: artillery  Shift+G: smoke" : "G: draw where the shells fall.  Shift+G: smoke  Right click: a short one there  H: stop firing  U: back to the computer";
     }
 }
