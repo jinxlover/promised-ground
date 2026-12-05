@@ -20,7 +20,8 @@ Copy: E:/Dirtside-data/wt/loop-hands, branch loop/hands, now on loop/base c704f6
 - Kept from the first run and passing: green opens fire at 92 m, veterans 56, green with an officer 71; broken men run from the bugs, not to the ship. 27 rule tests (Orders, Hands, Save with `EverythingIsSavedOrMarked`, Order, Armed, War) pass; window: CommandTests, Tape, Camera, Saves, Settings: 40 pass.
 - **Old battle unchanged:** `battle --hash --country` 7AF4A401445AFBE1 on 1, 3 and 10 threads after the rules changed.
 - **Hidden window, every key in both layouts** (`tools/hands.smoke.txt`): **81 checks, 0 wrong.** Pictures in `E:/Dirtside-data/out/loop-hands/keys1` (first_question, classic_ghosts_held, classic_ring_held, keys_page). Strip: `tools/strip.smoke.txt`, 11 checks, 0 wrong.
-- `planet --age`: AGE_LINE
+- `planet --age` (4 threads, while other runs shared the PC): **cut off at 20 minutes in hour 5 of 10.** Hour 1: 465 MB kept, 1.47 ms a tick, 34x; hour 3: 577 MB, 2.72 ms; the war was lost at 3:20 (nobody gave orders); hour 5: 581 MB kept, ground 2,751 pages and falling, save 10.5 MB (13 ms still). Memory flat from hour 2; the ground does not grow.
+- Also passing after the change: the generic hidden-window smoke (168 checks, 0 wrong, a recording replayed exactly) and the panels and tutorial smoke (55 checks, 0 wrong). A test that the same orders (ghosts, queue, patrol, face, stop) give the same war on 1 and 4 threads.
 
 ### For the joiner
 - **Contracts, only added:** `Orders.cs`: `GroupInfo` gains `Suspended`, `Queued` (at the end). `State.cs` Squad: the queue fields (marked hands). `BattleSim.cs` Step: one call `Queues()` before the commander. `BattleSim.Orders.cs`: `Give` hands squad orders to `GiveHands`; `Send` now places through `PostsFor` (same result for plain orders). `Fires.cs`: Stop for guns; Hold in a war lets the shoot finish. `Men.cs`: two lines (idle look, the riding gunner's eye and muzzle). `Squads.cs`: two (hold fire, the arc's "west" only in the old battle). `WarData.cs`/`war.json`/`settings.json`: steady gains loose, tight, wide, ring, eye. Window: `PlayApp.cs` one line (camera letters by layout) and the look keys' text; `PlayMenu.cs` two lines (first question, keys page); `Ui.cs` one getter (`Typed`); `WarMap.cs`, `WarSight.cs` keys through the map; `Tutorial.cs` two texts. View.cs untouched.
@@ -32,7 +33,6 @@ Copy: E:/Dirtside-data/wt/loop-hands, branch loop/hands, now on loop/base c704f6
 - Moving guns (pack, drag, set up), guns' hold fire, turning guns; minimap orders (A then left on the map); hold Alt to show orders and health; meeting points by right click on a building; the build bar's own rules beyond what panels built; aiming keys for guns (B smoke, N next shell). Ctrl+U does nothing in a war (the rules ignore Auto there).
 - Ghosts are rings and a tick for the way each man looks, not see-through soldiers (stand-ins, as CLAUDE.md asks). "Can't get there" is not shown red. Many squads: ghosts appear at once; nothing waits for a slow answer.
 - Formation "Auto" is a line. Troops keep no formation while walking; they go to their own ghost places.
-- Not run: the generic smoke and the panels smoke after the first-question change (see below if run).
 
 ## First run (kept for the record)
 ### What started the first run, and what I build
