@@ -30,6 +30,8 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     public CrowdCoat? Coat { get; init; }
     /// <summary>Clips loaded for no act, by name (a soldier's "kneel_aim", "prone_aim"): the idle poses use them (item 9).</summary>
     public Dictionary<string, int> Extra { get; init; } = [];
+    /// <summary>Parts always put away (body.json "stowed": the worker's rifle). Never a wound.</summary>
+    public string[] Stowed { get; init; } = [];
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -65,6 +67,11 @@ public sealed class CrowdKind
     /// <summary>Each joint's bind pose: joint frame to body frame.</summary>
     public Matrix4x4[] Bind { get; private set; } = [];
     public string[] PartNames { get; private set; } = [];
+    /// <summary>Build 4 (critic 3.5): the bit of the "rifle" part (one parts list for every soldier: rifle, arm_l, arm_r, leg_l, leg_r, head), -1 none. Hidden while
+    /// he digs or carries a tube: that is <see cref="StowedAlways"/> plus what CrowdPart adds, and is never counted as a wound.</summary>
+    public int RifleBit { get; private set; } = -1;
+    /// <summary>Parts this kind always has put away (body.json "stowed").</summary>
+    public ushort StowedAlways { get; private set; }
     /// <summary>First joint of each breakable part, by bit.</summary>
     public int[] PartJoint { get; private set; } = [];
     /// <summary>Where this kind's rows begin in the shared buffer (in frames' rows), set by the pass.</summary>
@@ -76,6 +83,9 @@ public sealed class CrowdKind
         var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
         if (info.Name == "plough" && !File.Exists(glb)) return Bake(info, Plough(), say);
+        // Build 4 stand-ins until their tracks wire models: the howitzer tank (steer-rules) and the battle tank, the Ox (ox track, from the tankmodel track's Blender model).
+        if (info.Name == "howitzer_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.2f, 3.4f, 2.4f, 1.3f, 6.5f, true), say);
+        if (info.Name == "battle_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.6f, 3.6f, 2.2f, 1.1f, 4.8f, false), say);
         if (File.Exists(glb))
         {
             try { return Bake(info, FromFiles(info, assets, glb), say); }
@@ -133,7 +143,8 @@ public sealed class CrowdKind
                 var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
                 coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default);
             }
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra };
+            string[] stowed = root.TryGetProperty("stowed"u8, out var st) ? [.. st.EnumerateArray().Select(j => j.GetString()!)] : [];
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -173,6 +184,25 @@ public sealed class CrowdKind
         {
             Path = "generated:plough", Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
             Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-5.1f, 0, -1.7f), BoundsMax = new Vector3(3.7f, 3.4f, 1.7f), Radius = 4.8f,
+        };
+        return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
+    }
+
+    /// <summary>A tank as plain boxes, facing +X like the Plough: a dark hull on two tracks, a turret box riding on it and its gun, an orange front plate so its front reads.
+    /// Long, wide, hull high, turret high, gun long (m). Howitzer: a long, thick barrel set high. Until the model tracks replace it.</summary>
+    private static CrowdSource Tank(string name, float length, float width, float hull, float turret, float gun, bool howitzer)
+    {
+        (string Material, Vector4 Tint)[] paints = [("metal", new(0.06f, 0.06f, 0.065f, 1)), ("metal", new(0.13f, 0.13f, 0.13f, 1)), ("paint", new(0.86f, 0.85f, 0.80f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1))];
+        float l = length / 2, w = width / 2, h = hull / 2, track = 0.45f;
+        var black = new List<(Vector3, Vector3)> { (new(0, track + h, 0), new(l * 0.92f, h, w * 0.8f)), (new(-l * 0.1f, hull + track + turret / 2, 0), new(l * 0.42f, turret / 2, w * 0.62f)) };
+        var soot = new List<(Vector3, Vector3)> { (new(0, track, w * 0.9f), new(l, track, w * 0.18f)), (new(0, track, -w * 0.9f), new(l, track, w * 0.18f)) };
+        var bore = howitzer ? 0.22f : 0.12f; var white = new List<(Vector3, Vector3)> { (new(l * 0.32f + gun / 2, hull + track + turret * (howitzer ? 0.75f : 0.5f), 0), new(gun / 2, bore, bore)) };
+        var orange = new List<(Vector3, Vector3)> { (new(l * 0.95f, track + h, 0), new(0.06f, h * 0.8f, w * 0.75f)), (new(-l * 0.1f, hull + track + turret + 0.02f, 0), new(l * 0.2f, 0.03f, w * 0.3f)) };
+        List<(Vector3, Vector3)>[] parts = [black, soot, white, orange]; var top = hull + track + turret; var front = l * 0.32f + gun;
+        var model = new Model
+        {
+            Path = "generated:" + name, Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
+            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-l, 0, -w), BoundsMax = new Vector3(MathF.Max(l, front), top, w), Radius = MathF.Max(l, front),
         };
         return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
     }
@@ -285,6 +315,7 @@ public sealed class CrowdKind
         }
         var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
+        kind.RifleBit = Array.IndexOf(partNames, "rifle"); foreach (var p in source.Stowed) if (Array.IndexOf(partNames, p) is var b and >= 0 and < 16) kind.StowedAlways |= (ushort)(1 << b);
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
         say($"{info.Name}: {(model.Path.StartsWith("generated") ? "stand-in" : Path.GetFileName(model.Path))}, {string.Join(" / ", lods.Select(l => l.Triangles))} triangles, {n} joints, {source.Clips.Length} clips, {rows.Length * 16 / 1024} KB of poses, reaches {kind.Radius:F1} m");
         return kind;

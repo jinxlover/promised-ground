@@ -167,13 +167,20 @@ def main():
     made["die"] = keyed(aim, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, 14)], "Head": [(Z, 14)]}, (-.05, 0, 0)), (12, give, (-.16, -.34, 0)), (25, back, (-.55, -.7, 0), rest), (31, flat, (-.6, -.72, 0), rest)], 36, ground=True)
     face = {"Head": [(Y, -60)], "LeftUpLeg": [(X, -16)], "LeftLeg": [(Z, -10)], "RightUpLeg": [(X, 20), (Z, 24)], "RightLeg": [(Z, -50)], "LeftArm": [(X, -70)], "LeftForeArm": [(X, -34)], "RightArm": [(X, 10)], "Hips": [(Y, -24), (Z, -86)], "Gun": -20}
     made["die_face"] = keyed(aim, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16)], "Head": [(Z, -20)]}, (0, -.03, 0)), (15, {**give, "Spine1": [(Z, -34)], "Head": [(Z, -26)]}, (.06, -.42, .03)), (26, {**face, "Hips": [(Y, -24), (Z, -76)]}, (.5, -.7, .05), rest), (32, face, (.54, -.74, .05), rest)], 38, ground=True)
+    # Build 4 (critic 3.5): one parts list for every soldier; the rifle is a part so it can be stowed, the limbs and head so they can be lost.
+    PARTS = [{"name": "rifle", "joints": ["Rifle"]},
+             {"name": "arm_l", "joints": ["LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2"]},
+             {"name": "arm_r", "joints": ["RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2"]},
+             {"name": "leg_l", "joints": ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]},
+             {"name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
+             {"name": "head", "joints": ["Head"]}]
     for kind in KINDS:
         names = [n for n in made if not (n == "burst" and kind == "soldier_rifle") and not (n == "fire" and kind == "soldier_gunner")]
         for n in names: write(os.path.join(ANIM, f"{kind}_{n}.wlanim"), made[n])
         acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "crouch_walk", "speed": round(speed["crouch_walk"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
                 "TakeCover": {"clip": "cover"}, "Aim": {"clip": "aim"}, "Fire": {"clip": "burst" if kind == "soldier_gunner" else "fire"}, "Reload": {"clip": "reload"}, "Throw": {"clip": "throw"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"},
                 "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}}
-        json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": [], "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
+        json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
                    "looks": {"standard": {}}, "glow": [0, 0, 0],
                    "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
     print({k: round(v, 2) for k, v in speed.items()}, {n: len(c["q"]) for n, c in made.items()})

@@ -19,6 +19,8 @@ public sealed unsafe class CrowdPart : ILivePart
     private struct Slot
     {
         public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High, Shown; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
+        /// <summary>Build 4 (critic 3.5): Lost is wounds and gore (what Sag, Shreds and Fallen read); Stowed is put away (the rifle while digging or carrying a tube). The picture hides both; a stowed rifle is never a wound.</summary>
+        public ushort Stowed;
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
@@ -258,7 +260,8 @@ public sealed unsafe class CrowdPart : ILivePart
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
-        s.Lost = (ushort)(b.PartsLost | (s.Torn && dead ? Shreds(b.Id, kind.PartNames.Length) : dead && !human ? Shed(b.Id, info) : 0));
+        s.Lost = (ushort)(b.PartsLost | (s.Torn && dead && !human ? Shreds(b.Id, kind.PartNames.Length) : dead && !human ? Shed(b.Id, info) : 0)); // the men's torn pieces are the gore part's
+        s.Stowed = kind.StowedAlways; // the workers-dig and rocket-look tracks add the rifle (kind.RifleBit) while he digs or carries a tube
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
@@ -386,10 +389,10 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
-        var hurt = kind.Source.Parts.Count > 0 ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
+        var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
