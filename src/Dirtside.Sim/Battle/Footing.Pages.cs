@@ -84,11 +84,20 @@ internal sealed partial class Footing
         lock (_gate[(px * 7 + pz) & 31])
         {
             if (r is { } there) return there; Page p; lock (_spare) p = _spare.Count > 0 ? _spare.Pop() : new Page(); p.X = px; p.Z = pz; p.Used = _now; var land = _f.Land!; double ox = px * PageSide - _h, oz = pz * PageSide - _h;
-            for (var z = 0; z < Row; z++) for (var x = 0; x < Row; x++) p.Walk[z * Row + x] = land.Land.Height(ox + x, oz + z);
+            p.Wet = false; for (var z = 0; z < Row; z += 2) for (var x = 0; x < Row; x += 2) if ((x & 3) == 2 && (z & 3) == 2) { p.Walk[z * Row + x] = land.Land.Sample(ox + x, oz + z, out var kind); p.Wet |= (p.Water[(z >> 2) * 8 + (x >> 2)] = Depth(kind)) > 0; } else p.Walk[z * Row + x] = land.Land.Height(ox + x, oz + z); Between(p.Walk);
             if (land.Changed(ox - 1, oz - 1, ox + Row, oz + Row)) for (var z = 0; z < Row; z++) for (var x = 0; x < Row; x++) if (land.Look(ox + x, oz + z, out var rise, out _)) p.Walk[z * Row + x] += rise;
-            p.Wet = false; for (var k = 0; k < 64; k++) { land.Land.Sample(ox + (k & 7) * 4 + 2, oz + (k >> 3) * 4 + 2, out var kind); p.Wet |= (p.Water[k] = Depth(kind)) > 0; } Wall(p); lock (_spare) { _live.Add(p); PagesMade++; } Volatile.Write(ref r, p); return p;
+            Wall(p); lock (_spare) { _live.Add(p); PagesMade++; } Volatile.Write(ref r, p); return p;
         }
     }
+
+    /// <summary>The land is asked at every second metre and is even between: a planet's ground costs half a millionth of a second each time, and feet don't feel the difference (a few centimetres).</summary>
+    private static void Between(float[] w)
+    {
+        for (var z = 0; z < Row; z += 2) for (var x = 1; x < Row; x += 2) w[z * Row + x] = (w[z * Row + x - 1] + w[z * Row + x + 1]) * 0.5f;
+        for (var z = 1; z < Row; z += 2) for (var x = 0; x < Row; x++) w[z * Row + x] = (w[(z - 1) * Row + x] + w[(z + 1) * Row + x]) * 0.5f;
+    }
+    /// <summary>One of those heights, to the bit, from what the Earth keeps.</summary>
+    private float BaseAt(int ix, int iz) { var e = _f.Land!; float On(int z) => (ix & 1) == 0 ? e.Base(ix - _h, z - _h) : (e.Base(ix - 1 - _h, z - _h) + e.Base(ix + 1 - _h, z - _h)) * 0.5f; return (iz & 1) == 0 ? On(iz) : (On(iz - 1) + On(iz + 1)) * 0.5f; }
 
     /// <summary>How deep, from what the land says: 0.5 is the water's edge, and it grows by 1 / <see cref="LandKind.WaterReach"/> a metre. Over 15 m from the edge (a lake, the sea) nobody gets through.</summary>
     public static byte Depth(in LandKind k) => k.Water <= 0.5f ? (byte)0 : k.Water >= 0.97f ? (byte)255 : (byte)Math.Clamp((k.Water - 0.5f) * 6 * 254, 1, 254);
@@ -117,7 +126,7 @@ internal sealed partial class Footing
         var e = _f.Land!; int x0 = Near(x - reach), x1 = Near(x + reach) + 1, z0 = Near(z - reach), z1 = Near(z + reach) + 1;
         for (var pz = Math.Max(0, z0 - 1 >> 5); pz <= Math.Min(_across - 1, z1 >> 5); pz++) for (var px = Math.Max(0, x0 - 1 >> 5); px <= Math.Min(_across - 1, x1 >> 5); px++)
         {
-            if (_page[pz * _across + px] is not { } p) continue; int ox = px * PageSide, oz = pz * PageSide; for (var iz = Math.Max(z0, oz); iz <= Math.Min(z1, oz + PageSide); iz++) for (var ix = Math.Max(x0, ox); ix <= Math.Min(x1, ox + PageSide); ix++) p.Walk[(iz - oz) * Row + ix - ox] = e.Base(ix - _h, iz - _h) + (e.Look(ix - _h, iz - _h, out var rise, out _) ? rise : 0);
+            if (_page[pz * _across + px] is not { } p) continue; int ox = px * PageSide, oz = pz * PageSide; for (var iz = Math.Max(z0, oz); iz <= Math.Min(z1, oz + PageSide); iz++) for (var ix = Math.Max(x0, ox); ix <= Math.Min(x1, ox + PageSide); ix++) p.Walk[(iz - oz) * Row + ix - ox] = BaseAt(ix, iz) + (e.Look(ix - _h, iz - _h, out var rise, out _) ? rise : 0);
             if (p.Walls is not null) Wall(p);
         }
     }
@@ -142,15 +151,25 @@ internal sealed partial class Footing
     {
         var bit = 1UL << k; var eye = Lookout[k]; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
         if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _page[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) for (var i = 0; i < 64; i++) if ((p.Seen[i] & bit) != 0) Interlocked.And(ref p.Seen[i], ~bit);
-        if (MathF.Abs(eye.X) > Half) return; for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++)
+        if (MathF.Abs(eye.X) > Half) return;
+        // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
+        const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
         {
-            if (!Touches(eye, x, z)) continue; var p = PageFor(x << 5, z << 5); float ox = x * PageSide - _h + 2, oz = z * PageSide - _h + 2; for (var i = 0; i < 64; i++)
+            float dx = Ray[a].X, dz = Ray[a].Y, most = -1e9f; Page? p = null; var at = -1; for (var r = 1.2f; r < 200; r += 1.5f)
             {
-                float mx = ox + (i & 7) * 4, mz = oz + (i >> 3) * 4, dx = mx - eye.X, dz = mz - eye.Z; var sees = dx * dx + dz * dz < 200 * 200 && Clear(eye.X, eye.Y, eye.Z, mx, p.Walk[((i >> 3) * 4 + 2) * Row + (i & 7) * 4 + 2] + 0.9f, mz, 2.5f); var had = (p.Seen[i] & bit) != 0;
-                if (sees && !had) Interlocked.Or(ref p.Seen[i], bit); else if (!sees && had) Interlocked.And(ref p.Seen[i], ~bit);
+                float fx = eye.X + dx * r, fz = eye.Z + dz * r; if (MathF.Abs(fx) >= Half - 1 || MathF.Abs(fz) >= Half - 1) break; int ix = Near(fx), iz = Near(fz), q = (iz >> 5) * _across + (ix >> 5); if (q != at) { at = q; p = PageFor(ix, iz); } var h = p!.Walk[(iz & 31) * Row + (ix & 31)];
+                if (h + 0.9f >= eye.Y + most * r) sees[((iz >> 2) - d0) * side + (ix >> 2) - c0] = true; var s = ((p.Walls is { } w ? w.Top[(iz & 31) << 5 | ix & 31] : h) - eye.Y) / r; if (s > most) most = s;
+            }
+        }
+        for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++)
+        {
+            if (!Touches(eye, x, z)) continue; var p = PageFor(x << 5, z << 5); for (var i = 0; i < 64; i++)
+            {
+                int sx = x * 8 + (i & 7) - c0, sz = z * 8 + (i >> 3) - d0; var see = (uint)sx < side && (uint)sz < side && sees[sz * side + sx]; var had = (p.Seen[i] & bit) != 0; if (see && !had) Interlocked.Or(ref p.Seen[i], bit); else if (!see && had) Interlocked.And(ref p.Seen[i], ~bit);
             }
         }
     }
+    private static readonly Vector2[] Ray = Enumerable.Range(0, 640).Select(a => new Vector2((float)Math.Cos(a * Math.Tau / 640), (float)Math.Sin(a * Math.Tau / 640))).ToArray();
 
     // ---- For a save: what can't be worked out again from the Earth and the buildings.
 

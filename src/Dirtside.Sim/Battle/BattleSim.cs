@@ -69,11 +69,11 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     public void Step()
     {
-        _tick++; _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
+        _tick++; if (!_keep) _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
         if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
-        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); _crew.Run(_prepare, _w is null ? 2 : 3 + _w.Ways.Pieces); Clock(0, ref t);
+        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Clock(0, ref t);
         _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { if (_tick % 20 == 0 && _w is null) Command(); Guns(); Batteries(); } if (_w is not null) StepWar(); Clock(1, ref t);
-        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); Show(); Clock(4, ref t);
+        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) Show(); Clock(4, ref t);
     }
 
     /// <summary>Feet press the grass down, a few bodies each tick.</summary>
@@ -87,13 +87,13 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>Where the time went, in milliseconds a tick since the start.</summary>
     public string Timings() { var f = 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _tick); return FormattableString.Invariant($"table {_clock[0] * f:F2}, groups {_clock[1] * f:F2}, bodies {_clock[2] * f:F2}, results {_clock[3] * f:F2}, view {_clock[4] * f:F2}"); }
 
-    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) LookWar(); else if (piece == 2) _w.Ways.Slice(); else _w.Ways.Piece(piece - 3); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
+    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 8) LookWar(piece - 2); else _w.Ways.Piece(piece - 8); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
     private void LookPiece(int k, int worker) => _g.Look(k);
     private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (Frozen(i < _squads.Length ? Side.Humans : Side.Bugs)) return; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>

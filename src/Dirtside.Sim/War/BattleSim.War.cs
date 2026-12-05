@@ -21,10 +21,12 @@ internal sealed class Structure
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 9, Most = 400; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land);
+    public const int Goods = 9, Most = 400; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land); public readonly Squares Squares = new(g.Half);
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
-    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; public int LookTurn, HotTurn;
+    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[64];
+    /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
+    public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
     public int WokenAt = -1;
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
@@ -35,7 +37,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
 public sealed partial class BattleSim
 {
-    private WarState? _w; private int _gangs; private ushort[] _gen = []; private const int SquadSlots = 64, TubeSlots = 12, TruckSlots = 48, WorkerSlots = 160, Gang = 40, SparePages = 5000, MostTrodden = 9000;
+    private WarState? _w; private int _gangs; private ushort[] _gen = []; private const int SquadSlots = 64, TubeSlots = 12, TruckSlots = 48, WorkerSlots = 160, Gang = 40, SparePages = 2500, MostTrodden = 5000;
 
     /// <summary>A war from its number: the same number, setup, numbers and orders give the same war.</summary>
     public static BattleSim NewWar(ulong seed, WarSetup war, BattleData? data = null, int threads = 0)
@@ -181,7 +183,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Ask(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick);
+        Survey(); Ask(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -199,19 +201,12 @@ public sealed partial class BattleSim
 
     private void Marks() { var w = _w!; w.Mark = (w.Mark + 1) % 12; for (var s = 0; s < 3; s++) for (var g = 0; g < WarState.Goods; g++) { w.InWas[w.Mark, s, g] = w.In[s, g]; w.OutWas[w.Mark, s, g] = w.Out[s, g]; } }
 
-    private void Tell(NewsKind kind, string words, float x, float z) { var w = _w!; w.News[w.NewsN++ % w.News.Length] = new News(_tick, kind, words, x, z); if (kind == NewsKind.Alarm) _h.Add(new Happening(HappeningKind.Alarm, 0, -1, -1, 0, x, z, 0, default, 1)); }
+    private void Tell(NewsKind kind, string words, float x, float z) { var w = _w!; w.News[w.NewsN++ % w.News.Length] = new News(_tick, kind, words, x, z); if (kind is NewsKind.Alarm or NewsKind.Bad) Lost(words); if (kind == NewsKind.Alarm) _h.Add(new Happening(HappeningKind.Alarm, 0, -1, -1, 0, x, z, 0, default, 1)); }
 
     // ---- Eyes and ways
 
-    /// <summary>While the table is made: one way map, and one squad looks about from where it stands. Those who fight or march come every other time.</summary>
-    private void LookWar()
-    {
-        var w = _w!; var hot = (_tick & 1) == 0; ref var turn = ref (hot ? ref w.HotTurn : ref w.LookTurn);
-        for (var n = 0; n < Infantry; n++)
-        {
-            turn = (turn + 1) % Infantry; var q = _squads[turn]; var gone = q.Able == 0; if (gone ? _g.Lookout[turn] == Nowhere : hot && q.Near + q.Crowd == 0 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) continue; if (gone) _g.Lookout[turn] = Nowhere; else See(turn); _g.Look(turn); return;
-        }
-    }
+    /// <summary>While the table is made: two squads look about from where they stand, and the ground for the next is made ready in four parts.</summary>
+    private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k >= 0) _g.Look(k); } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
     private void See(int squad) { var q = _squads[squad]; _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
 
     /// <summary>A person's way over a long distance: down his squad's map. 0: near enough for the fine way.</summary>
