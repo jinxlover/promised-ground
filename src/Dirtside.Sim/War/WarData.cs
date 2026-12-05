@@ -63,7 +63,9 @@ public sealed partial class BattleData
     /// <param name="Kills">Bugs a squad has to bring down before it counts as fully seasoned.</param>
     /// <param name="Landed">Officers who land with the ship, each with a squad of his own.</param>
     /// <param name="Flee">Metres broken men run, away from the bugs they know of.</param>
-    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills, int Landed = 2, float Flee = 150);
+    /// <param name="Loose">Metres between men in the loose formation. Tight, Wide: the least and most between men on a line drawn with the mouse.</param>
+    /// <param name="Ring">Least radius of a ring. Eye: how high the gunner of a gun truck looks and shoots from, over the ground.</param>
+    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills, int Landed = 2, float Flee = 150, float Loose = 7, float Tight = 1.5f, float Wide = 8, float Ring = 4, float Eye = 2.6f);
 
     /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
     public sealed record SightData(float Far, float Building, float Bugs, float Landed);

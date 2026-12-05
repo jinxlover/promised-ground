@@ -61,11 +61,11 @@ public sealed class WarSight : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         if (_war is null) return; _now += input.Dt; Copy(); if (c.Battle.Tick % 100 == 0 || Kinds.Count == 0) Look();
-        if (input.Take("Backspace") && _war.Building(_war.War.Ours, out var ship)) c.Go(new Vector2(ship.X, ship.Z), Math.Clamp(c.Camera.ViewWidthMetres, 150, 400));
+        if (input.Take(c.Map["ship"]) && _war.Building(_war.War.Ours, out var ship)) c.Go(new Vector2(ship.X, ship.Z), Math.Clamp(c.Camera.ViewWidthMetres, 150, 400));
         for (var k = 0; k < 4; k++) if (input.Take(Views[k])) { if (input.Ctrl) _views[k] = (c.At, c.Camera.ViewWidthMetres); else if (_views[k] is { } v) c.Go(v.At, v.Width); }
-        if (!input.Pressed.Contains("Home")) return; if (_now - _alarmAt > 6) _alarm = 0; _alarmAt = _now; var left = _alarm; var wide = Math.Clamp(c.Camera.ViewWidthMetres, 90, 220);
-        foreach (ref readonly var n in News) if (n.Kind is NewsKind.Alarm or NewsKind.Bad && (n.X != 0 || n.Z != 0) && left-- == 0) { _alarm++; input.Take("Home"); c.Go(new Vector2(n.X, n.Z), wide); return; }
-        _alarm = 0; var hot = -1; for (var i = 0; i < _fightsN; i++) if (hot < 0 || _fights[i].Heat > _fights[hot].Heat) hot = i; input.Take("Home"); if (hot >= 0) c.Go(new Vector2(_fights[hot].X, _fights[hot].Z), wide); else if (_war.Building(_war.War.Ours, out ship)) c.Go(new Vector2(ship.X, ship.Z), 220);
+        if (!input.Pressed.Contains(c.Map["alarm"])) return; if (_now - _alarmAt > 6) _alarm = 0; _alarmAt = _now; var left = _alarm; var wide = Math.Clamp(c.Camera.ViewWidthMetres, 90, 220);
+        foreach (ref readonly var n in News) if (n.Kind is NewsKind.Alarm or NewsKind.Bad && (n.X != 0 || n.Z != 0) && left-- == 0) { _alarm++; input.Take(c.Map["alarm"]); c.Go(new Vector2(n.X, n.Z), wide); return; }
+        _alarm = 0; var hot = -1; for (var i = 0; i < _fightsN; i++) if (hot < 0 || _fights[i].Heat > _fights[hot].Heat) hot = i; input.Take(c.Map["alarm"]); if (hot >= 0) c.Go(new Vector2(_fights[hot].X, _fights[hot].Z), wide); else if (_war.Building(_war.War.Ours, out ship)) c.Go(new Vector2(ship.X, ship.Z), 220);
     }
     private static readonly string[] Views = ["F5", "F6", "F7", "F8"];
 

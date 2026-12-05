@@ -26,7 +26,8 @@ public sealed partial class BattleSim
                 var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y); y.Plan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.Stake); y.Firing = true; y.Smoke = o.Kind == OrderKind.Smoke; y.Salvo = y.Watched = 0; y.Shot = false; y.Seen = Watched(plan.Mid.X, plan.Mid.Y);
                 y.Salvos = Salvos(o.What); y.From = _tick * Dt; y.Down = 0; y.Land = y.From + plan.Wait + plan.Flight; Array.Clear(y.Fired); Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns); break;
             }
-            case OrderKind.Cease or OrderKind.Hold: if (!y.Player) Take(y); y.Firing = false; break;
+            case OrderKind.Hold when _w is not null: if (!y.Player) Take(y); break; // in a war: this shoot is finished, then they start none by themselves (CONTROLS.md)
+            case OrderKind.Cease or OrderKind.Hold or OrderKind.Stop: if (!y.Player) Take(y); y.Firing = false; break;
             case OrderKind.Auto: y.Player = y.Firing = false; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } break;
         }
     }

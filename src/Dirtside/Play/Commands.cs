@@ -9,7 +9,13 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed partial class Commands : IPlayPart
 {
-    private enum Hand { Free, Box, Move, Aim, Draw, Sure }
+    private enum Hand { Free, Box, Move, Aim, Draw, Sure,
+        /// <summary>The right button is down on the ground: a click, or ghosts on a line (CommandsOrders.cs).</summary>
+        Right,
+        /// <summary>The left button is down after M, A or P.</summary>
+        Armed,
+        /// <summary>Before the war: the button held on the target for one second.</summary>
+        Hold }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
     private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
@@ -19,19 +25,17 @@ public sealed partial class Commands : IPlayPart
     public string Name => "Commanding";
     public int Order => 60;
     /// <summary>For the page of keys in the menu.</summary>
-    public IReadOnlyList<(string Key, string What)> Keys =>
-    [
-        ("Left click, or drag a box", "take command of squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "go there; towards bugs they fight their way, and go for the bug you click"), ("M, then click", "go there without stopping to fight"), ("H", "hold here; guns stop firing"), ("B", "fall back to the next trench behind"), ("U", "give them back to the computer"), ("Ctrl+A", "take every squad"),
-        ("G, then drag", "shells along that line. G again: more of them. Right click: never mind"), ("Shift+G, then drag", "a wall of smoke"), ("Ctrl+1 to 9, then 1 to 9", "remember a group and take it again; twice goes there"),
-    ];
+    public IReadOnlyList<(string Key, string What)> Keys => KeyList(_map);
+    private KeyMap _map = new();
+
     /// <summary>The numbers of the groups in hand.</summary>
     public IReadOnlyCollection<int> Chosen => _chosen;
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, Ahead(c, to) ? OrderKind.Attack : OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f);
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
-        for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z;
+        for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
 
     /// <summary>The developer panel can give the player the bugs too.</summary>
@@ -49,38 +53,50 @@ public sealed partial class Commands : IPlayPart
         switch (_hand)
         {
             case Hand.Aim or Hand.Draw or Hand.Sure: Artillery(c, input); break;
-            case Hand.Move: if ((input.LeftPressed || input.RightPressed) && _at is { } to) { Go(c, OrderKind.Move, to); _hand = Hand.Free; Take(input); } break;
+            case Hand.Move: ArmedPress(c, input); break;
+            case Hand.Armed: ArmedHeld(c, input); break;
+            case Hand.Right: RightHeld(c, input); break;
+            case Hand.Hold: HoldOn(c, input); break;
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
-                if (!input.OverPanel) { _over = Under(c, input.Mouse, out _); if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _chosen.Count > 0) { RightClick(c, input.Mouse); input.RightPressed = false; } else if (input.RightPressed) Say("Nobody is selected. Click a soldier or drag a box first"); } break;
+                if (!input.OverPanel) { _over = Under(c, input.Mouse, out _); if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _chosen.Count > 0) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed) Say("Nobody is selected. Click a soldier or drag a box first"); } break;
         }
+        Selected(c);
     }
 
     private static void Take(PlayInput i) => i.LeftPressed = i.LeftReleased = i.RightPressed = i.RightReleased = false;
 
     private void Press(PlayContext c, PlayInput input)
     {
-        if (input.Pressed.Contains("G"))
+        var m = c.Map; _map = m; Taps(c, input);
+        if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
-            input.Take("G"); _saidUntil = 0; if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
+            input.Take(m["artillery"]); _saidUntil = 0; if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
             else if (!AnyGuns()) Say("There are no guns left to fire"); else { _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
         }
-        if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); return; }
+        if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         for (var k = 1; k <= 9; k++)
         {
-            var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); if (input.Ctrl) { _saved[k] = [.. _chosen]; Say(_chosen.Count == 0 ? $"Number {k} is empty now" : $"{k} now brings these back"); continue; }
-            if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } if (!input.Shift) _chosen.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
+            var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name);
+            if (input.Ctrl) { _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); Say(_chosen.Count == 0 ? $"Number {k} is empty now" : $"{k} now brings these back"); continue; }
+            if (input.Shift) { _saved[k] = [.. (_saved[k] ?? []).Union(_chosen)]; c.Deeds.Did("group add"); Say($"Added to {k}"); continue; } // Shift+number: the selection is added to the group (CONTROLS.md)
+            if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } _chosen.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
         }
-        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; _chosen.Clear(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle, Able: > 0 }) _chosen.Add(_g[i].Number); }
-        if (_chosen.Count == 0) { if (input.Pressed.Contains("M") || input.Pressed.Contains("H") || input.Pressed.Contains("B") || input.Pressed.Contains("U")) Say("Nobody is selected. Click a soldier or drag a box first"); return; }
-        if (input.Take("M")) { if (HasWalkers()) _hand = Hand.Move; else Say("Guns stay where they are"); }
-        if (input.Take("H")) All(c, OrderKind.Hold); if (input.Take("B")) { if (HasWalkers()) All(c, OrderKind.Back); else Say("Guns stay where they are"); } if (input.Take("U")) { All(c, OrderKind.Auto); Say("The computer commands them again"); }
+        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; _chosen.Clear(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); c.Deeds.Did("select army"); }
+        if (input.Ctrl && input.Take("U")) { if (_chosen.Count == 0) Say("Nobody is selected. Click a soldier or drag a box first"); else { All(c, OrderKind.Auto); Say("The computer commands them again"); } }
+        if (input.Ctrl || input.Alt || c.BarOpen) return; // Ctrl or Alt held: plain letters do nothing; the build bar's letters are its own
+        if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
+        foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
+        foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
     }
+    /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>
+    private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back"];
+    private static readonly (string Deed, Sim.Formation? Shape)[] Shapes = [("line", Sim.Formation.Line), ("loose", Sim.Formation.Loose), ("column", Sim.Formation.Column), ("ring", Sim.Formation.Ring)];
     private static readonly string[] NumberNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
     private bool HasWalkers() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) return true; return false; }
     private bool AnyGuns() { for (var i = 0; i < _n; i++) if (Mine(_g[i]) && Guns(_g[i]) && _g[i].Able >= 2) return true; return false; }
-    private void All(PlayContext c, OrderKind kind) { _hand = Hand.Free; foreach (var k in _chosen) { if (kind == OrderKind.Back && Guns(_g[Find(k)])) continue; _chase.Remove(k); _lent.Remove(k); _next.RemoveAll(o => o.Group == k); c.Battle.Give(new Order(kind, k)); } }
+    private void All(PlayContext c, OrderKind kind, bool then = false) { _hand = Hand.Free; foreach (var k in _chosen) { if (Find(k) is not (>= 0 and var i) || kind == OrderKind.Back && Guns(_g[i])) continue; _chase.Remove(k); _lent.Remove(k); _next.RemoveAll(o => o.Group == k); c.Battle.Give(new Order(kind, k, Then: then && !Guns(_g[i]))); } }
 
     // ---- choosing ----
 
@@ -152,28 +168,15 @@ public sealed partial class Commands : IPlayPart
 
     // ---- sending ----
 
-    private void RightClick(PlayContext c, Vector2 mouse)
-    {
-        var body = c.Pick(mouse, 16); if (_at is not { } to) return; var bug = -1; if (body >= 0) foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body && b.Side == Side.Bugs && b.Act != Act.Dead) { bug = body; to = new Vector2((float)b.X, (float)b.Z); }
-        if (!HasWalkers()) { _smoke = false; _size = FireSize.Short; _from = to; Fire(c, to); return; } Go(c, bug >= 0 || Ahead(c, to) ? OrderKind.Attack : OrderKind.Move, to, bug);
-    }
-
-    /// <summary>Whether squads sent there go at the bugs: further out than they stand, or bugs are there. Back or along the line nobody should take turns creeping: they run.</summary>
-    private bool Ahead(PlayContext c, Vector2 to)
-    {
-        var x = 0f; var n = 0; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { if (_g[i].Side == Side.Bugs) return true; x += _g[i].X; n++; } if (n > 0 && to.X < x / n - 8) return true;
-        foreach (ref readonly var b in c.Battle.Bodies) if (b.Side == Side.Bugs && b.Act != Act.Dead && (b.X - to.X) * (b.X - to.X) + (b.Z - to.Y) * (b.Z - to.Y) < 20 * 20) return true; return false;
-    }
-
     /// <summary>Squads side by side across the way they go, many of them in several rows so that they stay together. Guns stay.</summary>
-    private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1)
+    private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
-        _walkers.Clear(); var mid = Vector2.Zero; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); mid += new Vector2(_g[i].X, _g[i].Z); } if (_walkers.Count == 0) return; mid /= _walkers.Count;
+        _walkers.Clear(); var mid = Vector2.Zero; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); mid += new Vector2(_g[i].X, _g[i].Z); } if (_walkers.Count == 0) return; mid /= _walkers.Count; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); _walkers.Sort((a, b) => Vector2.Dot(new(_g[a].X, _g[a].Z), side).CompareTo(Vector2.Dot(new(_g[b].X, _g[b].Z), side)));
         var many = _walkers.Count; var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         for (var n = 0; n < many; n += rows) _walkers.Sort(n, Math.Min(rows, many - n), Comparer<int>.Create((a, b) => Vector2.Dot(new(_g[b].X, _g[b].Z), on).CompareTo(Vector2.Dot(new(_g[a].X, _g[a].Z), on))));
-        for (var n = 0; n < many; n++) { var k = _g[_walkers[n]].Number; var p = to + side * ((n / rows - (wide - 1) / 2f) * 20) + on * (((rows - 1) / 2f - n % rows) * 14); _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, p - to); c.Battle.Give(new Order(kind, k, p.X, p.Y)); }
-        _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
+        _planN = 0; for (var n = 0; n < many; n++) { var k = _g[_walkers[n]].Number; var p = to + side * ((n / rows - (wide - 1) / 2f) * 20) + on * (((rows - 1) / 2f - n % rows) * 14); _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, p - to); if (_planN < _plan.Length) _plan[_planN++] = new Order(kind, k, p.X, p.Y, Shape: ShapeNow, Then: then); }
+        if (!send) return; Ghosts(c); SendPlan(c); _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
     }
     private Vector2 _sent; private float _sentAt = -9; private bool _sentWar;
 

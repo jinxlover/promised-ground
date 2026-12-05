@@ -49,9 +49,10 @@ public class CommandTests
     public void Selecting_sending_and_giving_back()
     {
         using var d = new Desk(); var man = d.Sim.Bodies.ToArray().First(b => d.Sim.GroupOf(b.Id) == 2); var at = Desk.Pixel((float)man.X, (float)man.Z); d.Click(at); Assert.Equal([2], d.Hands.Chosen); Assert.True(d.Paper.Strokes >= 10, "no ring under anybody"); Assert.Contains(d.Paper.Words, w => w.StartsWith("Squad 3"));
-        d.Right(Desk.Pixel(-40, 15)); var g = d.Group(2); Assert.True(g.Player); Assert.StartsWith("Attacking", g.Doing); Assert.InRange(Vector2.Distance(new(g.ToX, g.ToZ), new(-40, 15)), 0, 8);
+        d.Right(Desk.Pixel(-40, 15)); var g = d.Group(2); Assert.True(g.Player); Assert.StartsWith("Moving", g.Doing); Assert.InRange(Vector2.Distance(new(g.ToX, g.ToZ), new(-40, 15)), 0, 8); // a right click always moves (CONTROLS.md)
+        d.Frame(at, keys: "A"); d.Frame(at); d.Click(Desk.Pixel(-45, 15)); g = d.Group(2); Assert.StartsWith("Attacking", g.Doing); Assert.InRange(Vector2.Distance(new(g.ToX, g.ToZ), new(-45, 15)), 0, 8); // A tapped, then a click: attack-move
         d.Frame(at, ctrl: true, keys: "4"); d.Frame(at, keys: "H"); Assert.Equal("Holding", d.Group(2).Doing); d.Click(Desk.Pixel(100, -80)); Assert.Empty(d.Hands.Chosen); d.Frame(at, keys: "4"); Assert.Equal([2], d.Hands.Chosen);
-        d.Frame(at, keys: "M"); d.Click(Desk.Pixel(-20, 0)); Assert.Equal("Moving", d.Group(2).Doing); d.Frame(at, keys: "U"); Assert.False(d.Group(2).Player);
+        d.Frame(at, keys: "M"); d.Click(Desk.Pixel(-20, 0)); Assert.Equal("Moving", d.Group(2).Doing); d.Frame(at, ctrl: true, keys: "U"); Assert.False(d.Group(2).Player);
         d.Frame(at, true); d.Frame(at, false); d.Frame(at, true); d.Frame(at, false); Assert.True(d.Hands.Chosen.Count > 8, "a double click takes all squads"); d.Frame(Desk.Pixel(-15, -60), true); d.Frame(Desk.Pixel(20, 60), true); d.Frame(Desk.Pixel(20, 60)); Assert.InRange(d.Hands.Chosen.Count, 2, 12);
     }
 

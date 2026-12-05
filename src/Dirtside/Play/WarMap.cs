@@ -37,7 +37,7 @@ public sealed class WarMap : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        if (c.Sight is not { } s) return; _now += input.Dt; _mouse = input.Mouse; if (input.Take("L")) Open(c, s, !_open); if (_open && input.Pressed.Contains("Escape")) { input.Take("Escape"); _open = false; }
+        if (c.Sight is not { } s) return; _now += input.Dt; _mouse = input.Mouse; if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Take(c.Map["map"])) Open(c, s, !_open); if (_open && input.Pressed.Contains("Escape")) { input.Take("Escape"); _open = false; }
         _look = c.At; Lay(s); if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
         if (!over && !_looking && !_pan && !(_open && !input.OverPanel)) return;
         if (_open)

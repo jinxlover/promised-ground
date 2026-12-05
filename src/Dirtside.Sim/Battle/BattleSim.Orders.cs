@@ -16,37 +16,38 @@ public sealed partial class BattleSim
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWar(o); return; }
         if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
         var q = _squads[o.Group]; if (Standing(q) == 0) return; if (_w is not null && q.Trade == Trade.Engineers && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        if (o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: they go to its middle
+        if (GiveHands(q, o, x, z)) return; // Move, Attack, Hold, Back, Stop, Face, Post, Patrol, Follow, the queue: BattleSim.Hands.cs
         switch (o.Kind)
         {
-            case OrderKind.Move: Send(q, Order.Reinforce, x, z); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
-            case OrderKind.Attack: Send(q, Order.Counter, x, z); Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.Ordered, x, z, -1); break;
-            case OrderKind.HoldFire: q.HoldFire = o.What != 0; break;
-            case OrderKind.Hold: Send(q, Order.Hold, q.X, q.Z); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;
-            case OrderKind.Back: { var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); Log(q.I, true, Side.Humans, Choice.FallBack, Why.Ordered, to.X, to.Y, -1); break; }
+            case OrderKind.HoldFire: q.HoldFire = o.What != 0; if (!q.HoldFire) q.Suspended = false; break;
             case OrderKind.Auto: if (!q.Player || _w is not null) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeOn(q.X, q.Z); if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
         }
     }
 
     private int Standing(Squad q) { var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able) n++; return n; }
 
-    private void Send(Squad q, Order order, float x, float z)
+    private void Send(Squad q, Order order, float x, float z) => Send(q, order, x, z, default);
+    /// <summary>The squad goes: its posts from <see cref="PostsFor"/> (in a trench near there, else in cover), or the very places the player saw (Post, this tick).</summary>
+    private void Send(Squad q, Order order, float x, float z, in Told o)
     {
-        q.Player = true; q.Quick = order == Order.Reinforce; q.GoX = x; q.GoZ = z; q.Fetcher = -1; if (_w is null) q.Own ??= new bool[_g.C * _g.C]; else SetOut(q); var node = NodeNear(-1, x, z); var trench = node >= 0 && Vector2.Distance(_g.Node[node], new Vector2(x, z)) < _d.Commands.TrenchNear;
-        Give(q, order, trench ? node : -1); if (!trench) PostsInCover(q, x, z, order);
+        q.Player = true; q.Quick = order == Order.Reinforce; q.GoX = x; q.GoZ = z; q.Fetcher = -1; if (_w is null) q.Own ??= new bool[_g.C * _g.C]; else SetOut(q);
+        Give(q, order, -1); PostsFor(q, order, x, z, o);
+        for (var i = 0; i < q.Count; i++) if (q.PendAt[i] == _tick) { q.PostX[i] = q.PendX[i]; q.PostZ[i] = q.PendZ[i]; q.PostYaw[i] = q.PendYaw[i]; var n = _g.NodeOn(q.PendX[i], q.PendZ[i]); q.PostNode[i] = n == Footing.Nowhere ? -1 : n; q.Anchor = -1; }
     }
 
     /// <summary>The nearest trench line behind a squad; from the last one, the store.</summary>
     private Vector2 Behind(Squad q)
     {
-        if (_w is not null) return Rear(q); var at = new Vector2(q.X, q.Z); var here = _g.NodeOn(q.X, q.Z); var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
+        if (_w is not null) return BackTo(q); var at = new Vector2(q.X, q.Z); var here = _g.NodeOn(q.X, q.Z); var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
         for (var i = 0; i < _g.Nodes; i++) { if (_g.Line[i] > (HasSecondLine ? 1 : 0) || _g.Node[i].X < q.X + least) continue; var d = Vector2.DistanceSquared(_g.Node[i], at); if (d < bd) { bd = d; best = i; } }
         return best >= 0 ? _g.Node[best] : new Vector2(_dumpX + 4, _dumpZ + 5);
     }
 
     /// <summary>A line of men across the way they face, each in the best hole or behind the best bank near his place.</summary>
-    private void PostsInCover(Squad q, float x, float z, Order order)
+    private Vector2 PostsInCover(Squad q, float x, float z, Order order)
     {
-        var c = _d.Commands; float dx = x - q.X, dz = z - q.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = order == Order.Counter && d > 8 ? new Vector2(dx / d, dz / d) : q.SeenN > 0 ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : new Vector2(-1, 0); var side = new Vector2(-face.Y, face.X); q.Anchor = -1; var edge = _g.Half - 5;
+        var c = _d.Commands; float dx = x - q.X, dz = z - q.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = order == Order.Counter && d > 8 ? new Vector2(dx / d, dz / d) : q.SeenN > 0 ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : _w is null ? new Vector2(-1, 0) : d > 8 ? new Vector2(dx / d, dz / d) : FaceNow(q, x, z); var side = new Vector2(-face.Y, face.X); q.Anchor = -1; var edge = _g.Half - 5;
         for (var i = 0; i < q.Count; i++)
         {
             var r = i - (q.Count - 1) / 2f; var p = new Vector2(x, z) + side * (r * c.Space) - face * (MathF.Abs(r) * 0.4f + (i & 1) * 1.2f); var best = p; var bs = -1e9f;
@@ -54,10 +55,11 @@ public sealed partial class BattleSim
             {
                 var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
                 var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f;
-                for (var o = 0; o < i; o++) if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
+                for (var o = 0; o < i; o++) if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f; for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
             }
             var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node]; q.PostX[i] = best.X; q.PostZ[i] = best.Y;
         }
+        return face;
     }
 
     private bool[]? OwnEyes(Squad q) => q.Away && q.OwnAt >= 0 ? q.Own : null;
@@ -93,7 +95,7 @@ public sealed partial class BattleSim
         var n = 0; for (var k = 0; k < Infantry && n < into.Length; k++)
         {
             var q = _squads[k]; if (q.Spare && q.Used == 0) continue; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
-            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle };
+            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
         {

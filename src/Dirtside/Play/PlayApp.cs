@@ -180,7 +180,7 @@ public sealed partial class PlayApp
     public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
     {
         foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [("W A S D, arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
+        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
         foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
     }
 
@@ -242,6 +242,7 @@ public sealed partial class PlayApp
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; Follow(); _view!.Set(ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ);
         _watch.Lap("window"); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
+        _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");

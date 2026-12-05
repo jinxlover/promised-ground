@@ -34,10 +34,10 @@ public sealed class PlayMenu(PlayApp app)
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); ui.Call("menu.tutorial"); if (ui.Button("Tutorial", w)) Learn(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
-            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
+            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys, how to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
-        var offer = Front && !app.Settings.TutorialAsked && Shown == Page.None; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
+        var offer = Front && Shown == Page.None && !KeysPage.Ask(ui, app, new Vector2(left + 252, top)) && !app.Settings.TutorialAsked; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
         {
             ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
             finally { ui.Friendly = false; }
@@ -60,9 +60,7 @@ public sealed class PlayMenu(PlayApp app)
                     if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("The picture is made again, which takes a few seconds. Blood and scattered pieces on the ground are lost, the battle is not.", Ui.Dim, 14); break;
                 case Page.Sound:
                     ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Volume", ref v, 0, 100, "0")) app.SetVolume(v / 100); ui.Space(); ui.Text("The bugs have no sounds yet.", Ui.Dim, 14); break;
-                case Page.Keys:
-                    ui.Text("How to play", null, 22); ui.Space(); ui.Text("You command the people in the trench. Nests of bugs come at it from the west, the top of the screen. The computer runs every squad you don't take, so you can also just watch."); ui.Space();
-                    foreach (var (name, keys) in app.AllKeys()) { if (name != "") { ui.Space(); ui.Text(name, Ui.Dim, 14); } foreach (var (k, what) in keys) ui.Pair(k, what, 190); } break;
+                case Page.Keys: ui.Text("You command your people. The bugs leave you alone until your side shoots at them. Your squads shoot by themselves at any bug in range.", Ui.Dim, 14); ui.Space(); KeysPage.Draw(ui, app); break;
             }
         ui.EndPanel();
     }

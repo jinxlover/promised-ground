@@ -88,7 +88,12 @@ internal sealed class Squad
     // (HeapX, HeapZ), HeapWork: his work on the next, in men's ticks. JoinWay: 1 + the way for new men walking to it, or 0. Wall: an enemy building in reach of an attack, by its place, or -1.
     public int Hand, Heaped, JoinWay, Wall = -1, SiteAt = -1; /* SiteAt: the place of Site in the list, checked against its number */ public float HeapWork, HeapX, HeapZ;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
-    public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
+    // ---- hands (BattleSim.Hands.cs), the squad's order queue. Queue: what they do next, QueueN of them, oldest first; QX, QZ, QYaw: the places sent with each (Post), QHas: which men have one.
+    // PostYaw: where each man looks once there (NaN: towards what the squad sees). Pend*: places sent this tick for the order that follows (PendAt: that tick).
+    // Suspended: hold fire is off while an attack order lasts. Patrols: to and fro between A and B. Follows: the group they go with, or -1. Face: the way they look, NaN: none told.
+    public readonly Dirtside.Sim.Order[] Queue = new Dirtside.Sim.Order[BattleSim.QueueMost]; public int QueueN; public readonly float[] QX, QZ, QYaw; public readonly ulong[] QHas = new ulong[BattleSim.QueueMost];
+    public readonly float[] PostYaw, PendX, PendZ, PendYaw; public readonly int[] PendAt; public bool Suspended, Patrols; public float PatrolAX, PatrolAZ, PatrolBX, PatrolBZ, Face = float.NaN; public int Follows = -1, FollowAt;
+    public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
 /// <summary>A crowd of enemies in one 16 m square, as reported.</summary>

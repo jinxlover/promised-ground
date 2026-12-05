@@ -43,7 +43,7 @@ Defilade, from what is public: quick to order, the men do the fiddly part, you a
 | **Walk** | Drag the front, click where it ends | Steps away from you, 20 m every 21 s. Squads follow 40 m behind | Attacking |
 | **Hold** | Drag where the shells should fall | Laid and loaded. Falls when somebody crosses the trip line | Defending |
 
-- **More on the same hand.** G again: *Short, Full, Until I say.* T: next shell. Space: again. Shift while letting go: keep it as a numbered point. All keys are guesses until they meet the camera keys.
+- **More on the same hand.** G again: *Short, Full, Until I say.* Keys while aiming follow [CONTROLS.md](../CONTROLS.md) section 2: Z X C V the shape, B smoke, N the next shell; *again* and *keep this point* are small buttons by the cursor (T stays fall back, Space stays pause). Built so far: G, G again, Shift+G for smoke.
 - **It works from the first Pestle,** early in a colony. Four Pestles fill 16 by 12 m, with the same stakes, ring and shared salvo.
 
 **What the ground shows**

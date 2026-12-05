@@ -44,7 +44,7 @@ public sealed partial class BattleSim
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
         if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        b.Burst = 0; b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); b.Yaw = Turn(b.Yaw, q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
+        b.Burst = 0; b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
     }
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)
@@ -85,7 +85,7 @@ public sealed partial class BattleSim
         if (b.Grenades > 0 && b.Grenade <= 0 && q.Near > 2 && b.Dice.Chance(0.35f)) Grenades(i, ref b, q, fx);
     }
 
-    private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : 1.05f);
+    private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : b.Riding ? _d.Steady.Eye : 1.05f); // riding: only the gunner of a gun truck looks, from up on it
 
     private bool Sights(ref Body b, float eye, int t)
     {
@@ -104,7 +104,7 @@ public sealed partial class BattleSim
     /// <summary>One round: aimed ahead of a mover, thrown off by fear, distance and skill, stopped by earth, and through a soft body into the next. False: a friend is in the way.</summary>
     private bool Shot(int i, ref Body b, int target, BattleData.Weapon w, float at, FxList fx)
     {
-        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz)); var lead = d / 800; dx += s.VX * lead; dz += s.VZ * lead;
+        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz)); var lead = d / 800; dx += s.VX * lead; dz += s.VZ * lead;
         var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); var yaw = MathF.Atan2(dx, dz) + Bell(ref b.Dice) * spread; var pitch = MathF.Atan2(ty - y, d) + Bell(ref b.Dice) * spread * 0.8f;
         var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, b.X, y, b.Z, dir, most, ref far, -1); if (hit == target && trench) far = d;
         if (hit < 0 && _w is not null) WallHit(i, b.X + dir.X * most, b.Z + dir.Z * most, w.Damage, w.Pen, at, fx); if (hit >= 0 && _s[hit].Side == Side.Humans) { if (b.Dice.Chance(0.998f)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, _s[hit].X, _s[hit].Z, hit); } return false; } }
