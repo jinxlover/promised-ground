@@ -7,7 +7,7 @@ layout(push_constant) uniform Push
 {
     mat4 viewProj;
     vec4 origin; // xy picture origin wrapped to 512 m (detail textures), zw whole (large patterns)
-    vec4 misc;   // grass and stones: x instances a cell, y first cell, z radians a pixel, w 1 in a shadow map
+    vec4 misc;   // grass and stones: x instances a cell, y first cell. Land: x 1 / the map's width (0: no map), y how dark the unseen is. All: z radians a pixel, w 1 in a shadow map
 } pc;
 
 struct Patch
@@ -23,6 +23,8 @@ layout(set = 1, binding = 2) uniform sampler2DArray changeShape;  // rise (m), d
 layout(set = 1, binding = 3) uniform sampler2DArray changeSoil;   // bare earth, pressed flat, burnt, chalk
 layout(set = 1, binding = 4, std430) readonly buffer Patches { Patch patches[]; };
 layout(set = 1, binding = 5) uniform sampler2D groundTextures[11]; // grass, clods, chalk, mud, planks: colour + height, normal + rough + occlusion; noise
+layout(set = 1, binding = 6) uniform sampler2D landMap;  // the whole land, north up, as it is shown (Ground/LandMap.cs)
+layout(set = 1, binding = 7) uniform sampler2D landSeen;
 #define NOISE groundTextures[10]
 
 #define BASE_BORDER 3

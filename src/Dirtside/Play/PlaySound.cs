@@ -47,14 +47,14 @@ public sealed class PlaySound : IDisposable
 
     private void Offer((Cue? Cue, float Loud)[] best, LiveContext c, in Happening h, SoundDef def, float gain)
     {
-        var at = c.Place(h.X, h.Z, MathF.Max(h.Lift, 0.5f)); var loud = Spatial.Gain(def, gain, Vector3.Distance(at, _ears.Position), _ears.Zoom); if (loud < 0.0008f) return; var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Loud >= loud) return;
+        var at = new Vector3((float)h.X, c.Sim.Ground(h.X, h.Z) + MathF.Max(h.Lift, 0.5f), (float)h.Z); /* map metres: the picture's origin moves */ var loud = Spatial.Gain(def, gain, Vector3.Distance(at, _ears.Position), _ears.Zoom); if (loud < 0.0008f) return; var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Loud >= loud) return;
         best[k] = (new Cue(def, (float)c.TickTime + h.At / ISimView.TicksPerSecond, at, _seed++ & 0xFFFFFF, "battle") { GainDb = gain }, loud);
     }
 
     /// <summary>Once a frame: the clock as the battle really runs (a PC that can't keep up plays slower, the sound with it) and where the ears are.</summary>
-    public void Frame(double time, float dt, bool stands, OrbitCamera camera, float aspect)
+    public void Frame(double time, float dt, bool stands, OrbitCamera camera, float aspect, double originX = 0, double originZ = 0)
     {
-        _ears = Listener.From(camera, aspect); var now = dt > 0 ? (float)((time - _wasTime) / dt) : 0; if (time < _wasTime || time > _wasTime + 2) { _epoch++; now = _rate; } _wasTime = time; _rate = stands ? 0 : _rate <= 0 ? now : _rate + (Math.Clamp(now, 0, 6) - _rate) * Math.Clamp(dt * 4, 0, 1); _audio.Update((float)time, _rate, _epoch, _ears);
+        _ears = Listener.From(camera, aspect); _ears = _ears with { Position = _ears.Position + new Vector3((float)originX, 0, (float)originZ) }; var now = dt > 0 ? (float)((time - _wasTime) / dt) : 0; if (time < _wasTime || time > _wasTime + 2) { _epoch++; now = _rate; } _wasTime = time; _rate = stands ? 0 : _rate <= 0 ? now : _rate + (Math.Clamp(now, 0, 6) - _rate) * Math.Clamp(dt * 4, 0, 1); _audio.Update((float)time, _rate, _epoch, _ears);
     }
 
     public void Dispose() => _audio.Dispose();

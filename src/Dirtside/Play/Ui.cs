@@ -222,6 +222,8 @@ public sealed class Ui(UiPass pass) : IUi
         if (middle) at -= new Vector2(Measure(text, size) / 2, size * 0.6f); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Letters(at + new Vector2(o, o), text, dark, size); Letters(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Letters(at, text, colour, size);
     }
     public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) => Rect(at, size, colour, round);
+    public void SetLand(Ground.LandMap? map, byte[]? seen) { pass.Map.Set(map); if (seen is not null) pass.Map.SetSeen(seen); }
+    public void Land(Vector2 at, Vector2 size, Vector4 part, float unseen = 1) => Into.Add(new UiPiece { At = new Vector4(at * Scale, (at.X + size.X) * Scale, (at.Y + size.Y) * Scale), Uv = part, Colour = Vector4.One, Clip = _clip, Kind = new Vector4(3, unseen, 0, 0) });
     public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) => Stroke(a, b, colour, width);
 
     // ---- On the ground

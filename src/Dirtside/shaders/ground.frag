@@ -123,6 +123,11 @@ void main()
 
     if (rise < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, rise)); // dug earth is umber, not rust
 
+    // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
+    float away = pc.misc.x > 0.0 ? smoothstep(1.2, 9.0, footprint) : 0.0, seen = 1.0; vec2 onMap = whole * pc.misc.x + 0.5;
+    if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r * (1.0 - smoothstep(0.0, 300.0, max(over.x, over.y))) ; } }
+    if (away > 0.0) { vec3 far = pow(texture(landMap, onMap).rgb, vec3(2.2)) * 1.05; s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
     lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
@@ -146,5 +151,6 @@ void main()
     vec3 colour = shade(lit, worldPosition);
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
     float down = smoothstep(-0.05, -0.9, rise); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
+    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.30, 0.32, 0.36), (1.0 - seen) * pc.misc.y);
     outColour = vec4(colour, 1.0);
 }

@@ -1,0 +1,50 @@
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Ground;
+
+/// <summary>
+/// The whole land as one small picture, for the minimap, the map and the ground itself seen from very far (where its own patterns would repeat and a river falls between the
+/// grid points). Made from the land alone, beside the game, coarse at first.
+/// </summary>
+public sealed class LandMap
+{
+    public const int Side = 1024;
+    /// <summary>Colours as they are shown (sRGB), red lowest. Row 0 is the north edge.</summary>
+    public uint[] Pixels { get; } = new uint[Side * Side];
+    public double Half { get; }
+    /// <summary>Grows when the picture has become better.</summary>
+    public int Version { get; private set; }
+    private readonly CancellationTokenSource _stop = new(); private readonly Task _making;
+
+    /// <param name="half">Half the width of the land shown.</param>
+    public LandMap(ILand land, double half, int threads = 3)
+    {
+        Half = half; _making = Task.Run(() => { try { Make(land, 4, threads); Version++; Make(land, 1, threads); Version++; } catch (OperationCanceledException) { } });
+    }
+    /// <summary>Waits for the fine picture (captures).</summary>
+    public void Wait() => _making.Wait();
+    public void Stop() { _stop.Cancel(); _making.Wait(); _stop.Dispose(); }
+
+    private void Make(ILand land, int step, int threads)
+    {
+        var n = Side / step; var h = new float[(n + 2) * (n + 2)]; var kinds = new LandKind[(n + 2) * (n + 2)]; var metre = 2 * Half / n; var o = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = _stop.Token };
+        Parallel.For(0, n + 2, o, j => { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; try { for (var i = 0; i < n + 2; i++) h[j * (n + 2) + i] = land.Sample((i - 0.5) * metre - Half, (j - 0.5) * metre - Half, out kinds[j * (n + 2) + i]); } finally { Thread.CurrentThread.Priority = ThreadPriority.Normal; } });
+        Parallel.For(0, n, o, j =>
+        {
+            for (var i = 0; i < n; i++)
+            {
+                var at = (j + 1) * (n + 2) + i + 1; ref readonly var k = ref kinds[at]; float dx = (h[at + 1] - h[at - 1]) / (float)(2 * metre), dz = (h[at + n + 2] - h[at - n - 2]) / (float)(2 * metre);
+                // Damp valleys dark olive, dry ground straw, high ground pale and stony. Light from the north-west, steeper than it is: from up here real slopes hardly show.
+                var high = Math.Clamp((h[at] + 20) / 190, 0, 1); var c = Vector3.Lerp(new Vector3(0.250f, 0.262f, 0.165f), new Vector3(0.430f, 0.392f, 0.270f), MathF.Sqrt(high)); c = Vector3.Lerp(c, new Vector3(0.560f, 0.530f, 0.455f), Smooth(0.55f, 1, high));
+                c = Vector3.Lerp(c, new Vector3(0.215f, 0.225f, 0.140f), Math.Clamp(k.Wet, 0, 1) * 0.7f); c = Vector3.Lerp(c, new Vector3(0.455f, 0.395f, 0.300f), k.Bare * 0.35f); if (k.Road > 0.1f) c = Vector3.Lerp(c, new Vector3(0.50f, 0.43f, 0.33f), 0.6f);
+                var light = Math.Clamp(1 + (dx * 0.75f + dz * 0.95f) * 4.2f, 0.45f, 1.55f); c *= light;
+                // A river is narrower than a point: within 22 m of its middle the point has it, so it never breaks.
+                var water = Smooth(0.18f, 0.42f, k.Water); c = Vector3.Lerp(c, new Vector3(0.175f, 0.265f, 0.315f), water);
+                var p = B(c.X) | B(c.Y) << 8 | B(c.Z) << 16 | 255u << 24; for (var y = 0; y < step; y++) for (var x = 0; x < step; x++) Pixels[(j * step + y) * Side + i * step + x] = p;
+            }
+        });
+        static float Smooth(float a, float b, float v) { var t = Math.Clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+        static uint B(float v) => (uint)(Math.Clamp(v, 0, 1) * 255 + 0.5f);
+    }
+}

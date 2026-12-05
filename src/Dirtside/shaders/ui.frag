@@ -2,6 +2,8 @@
 struct Piece { vec4 at; vec4 uv; vec4 colour; vec4 clip; vec4 kind; };
 layout(std430, set = 0, binding = 0) readonly buffer Pieces { Piece pieces[]; };
 layout(set = 0, binding = 1) uniform sampler2D letters;
+layout(set = 0, binding = 2) uniform sampler2D landMap;
+layout(set = 0, binding = 3) uniform sampler2D landSeen;
 layout(location = 0) in vec2 pixel;
 layout(location = 1) in vec2 uv;
 layout(location = 2) flat in int piece;
@@ -12,6 +14,12 @@ void main()
     Piece p = pieces[piece];
     if (pixel.x < p.clip.x || pixel.y < p.clip.y || pixel.x > p.clip.z || pixel.y > p.clip.w) discard;
     float a;
+    if (p.kind.x > 2.5)
+    {
+        vec3 l = texture(landMap, uv).rgb; float inside = step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.5);
+        l = mix(l, (dot(l, vec3(0.3, 0.6, 0.1)) * 0.36 + 0.015) * vec3(0.90, 0.96, 1.08), (1.0 - texture(landSeen, uv).r) * p.kind.y) * inside;
+        outColour = vec4(l * p.colour.a, p.colour.a); return;
+    }
     if (p.kind.x > 1.5)
     {
         vec2 d = p.at.zw - p.at.xy; float t = clamp(dot(pixel - p.at.xy, d) / max(dot(d, d), 1e-4), 0.0, 1.0);

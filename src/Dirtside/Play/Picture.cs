@@ -26,14 +26,26 @@ public sealed class Picture : IDisposable
     }
 
     public void Tick(PlayWatch? w = null) { foreach (var p in _parts) { p.OnTick(Live); w?.Lap(p.Name + ", tick"); } }
+    /// <summary>The map point that is (0, 0) in the picture from now on: everything drawn moves the other way, so nothing seems to happen.</summary>
+    public void SetOrigin(double x, double z)
+    {
+        if (x == Live.OriginX && z == Live.OriginZ) return; var by = new System.Numerics.Vector3((float)(Live.OriginX - x), 0, (float)(Live.OriginZ - z)); (Live.OriginX, Live.OriginZ) = (x, z); _renderer.Ground!.Tiles.SetOrigin(x, z); _renderer.Moved(by); _meshes.Moved(by);
+    }
     public IEnumerable<(string Name, string Line)> Summaries() { foreach (var p in _parts) if (p.Summary is { } s) yield return (p.Name, s); }
 
     /// <summary>Before drawing, while the rules stand still: everything that reads the battle.</summary>
     public void Ready(double time, double previous, int index, PlayWatch? w = null)
     {
         var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); foreach (var p in _parts) { p.Frame(c); w?.Lap(p.Name); } _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
-        _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180));
+        Air(c.Camera); _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
     }
+
+    /// <summary>The shadows of clouds and the haze belong to somebody standing under them: from far up they would only hide the land.</summary>
+    private void Air(Scene.OrbitCamera camera)
+    {
+        var up = Math.Clamp(MathF.Log(camera.ViewWidthMetres / 900) / MathF.Log(6), 0, 1); up = up * up * (3 - 2 * up); var a = OpenAir.Clear; _renderer.Air = up == 0 ? _clear : a with { Clouds = a.Clouds * (1 - up), Haze = a.Haze * (1 - 0.65f * up) };
+    }
+    private readonly OpenAir _clear = OpenAir.Clear;
 
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {

@@ -41,6 +41,10 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public Vector3 Spent { get; private set; }
     private float _pixel = 3e-4f; private Vector3 _eye;
 
+    /// <summary>How the land looks from very far, and what of it has been seen. Without a map the ground is only its own patterns.</summary>
+    public LandMapGpu Map { get; } = null!;
+    /// <summary>0..1: how much darker the land is that nobody has seen.</summary>
+    public float Unseen { get; set; }
     public Earth Earth { get; } public GroundTiles Tiles { get; } public TrenchWorks Trenches { get; }
     /// <summary>1 = as made; less draws fewer blades.</summary>
     public float GrassDensity { get; set; } = 1f;
@@ -53,7 +57,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _gpu = gpu; _frame = frame; Earth = earth; var device = gpu.Device;
         try
         {
-            Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth);
+            Map = new LandMapGpu(gpu); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth);
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
             foreach (var m in Materials) { _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_a.png"), srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_n.png"), srgb: false)); }
             _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
@@ -66,11 +70,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             [
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages),
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.StorageBuffer, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, _textures.Count, Stages),
+                new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages),
             ]);
             const VkImageLayout read = VkImageLayout.ShaderReadOnlyOptimal;
             _set.WriteSampled(0, 0, Tiles.Heights.View, _nearest, read); _set.WriteSampled(0, 1, Tiles.Kinds.View, _linear, read); _set.WriteSampled(0, 2, Tiles.Shape.View, _linear, read); _set.WriteSampled(0, 3, Tiles.Soil.View, _linear, read);
             _set.WriteBuffer(0, 4, VkDescriptorType.StorageBuffer, _patches, new ByteSize64((ulong)MaxPatches * (ulong)sizeof(GroundPatch)));
             for (var i = 0; i < _textures.Count; i++) _set.WriteImage(0, 5, VkDescriptorType.CombinedImageSampler, _textures[i].View, Texture.Layout, i == _textures.Count - 1 ? _noiseSampler : _tileSampler, i);
+            _set.WriteSampled(0, 6, Map.Land.View, _linear, read); _set.WriteSampled(0, 7, Map.Seen.View, _linear, read);
             _layout = device.CreatePipelineLayout([frame.Layout, _set.Layout], [new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }], null);
 
             var trench = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<TrenchWorks.Vertex>(), VkVertexInputRate.Vertex)
@@ -128,14 +134,14 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     }
 
     /// <summary>How near and how far the camera sees ground, by feeling along fifteen of its rays; in coarse steps, so shadow maps keep
-    /// their size while the camera drifts. Sky counts as 8 km: beyond that shadows drown in the haze.</summary>
+    /// their size while the camera drifts. Sky counts as 8 km: beyond that shadows drown in the haze. From high up, as far as there is land below.</summary>
     public (float Near, float Far) Seen(OrbitCamera camera, float aspect)
     {
-        const float most = 8000; var eye = camera.Position(aspect); var forward = -camera.Backward; var right = camera.Right; var up = Vector3.Cross(right, forward); var t = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); float near = most, far = 1;
+        var most = MathF.Max(8000, camera.Distance(aspect) * 1.7f); var eye = camera.Position(aspect); var forward = -camera.Backward; var right = camera.Right; var up = Vector3.Cross(right, forward); var t = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); float near = most, far = 1;
         for (var y = -2; y <= 2; y++) for (var x = -1; x <= 1; x++)
         {
             var ray = forward + right * (x * t * aspect) + up * (y * 0.5f * t); var d = Math.Max(1, camera.Distance(aspect) * 0.15f);
-            for (; d < most; d *= 1.05f) { var p = eye + ray * d; if (p.Y < 400 && p.Y < Earth.Land.Height(p.X + Tiles.OriginX, p.Z + Tiles.OriginZ)) break; }
+            for (; d < most; d *= 1.05f) { var p = eye + ray * d; if (p.Y < 420 && p.Y < Earth.Land.Height(p.X + Tiles.OriginX, p.Z + Tiles.OriginZ)) break; }
             near = Math.Min(near, d); far = Math.Max(far, Math.Min(d, most));
         }
         static float Step(float v, float by) => MathF.Pow(1.18f, MathF.Floor(MathF.Log(v) / MathF.Log(1.18f)) + by);
@@ -182,13 +188,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     }
 
     /// <summary>First in the frame, outside any rendering scope.</summary>
-    public void Record(CommandBuffer commands) => Tiles.Record(commands);
+    public void Record(CommandBuffer commands) { Tiles.Record(commands); Map.Record(commands); }
 
     private void Bind(CommandBuffer commands, Matrix4x4 viewProj, float shadow, out Push push)
     {
         static float Wrap(double v) => (float)(v - Math.Floor(v / 512) * 512);
         commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _set[0]], []);
-        push = new Push { ViewProj = viewProj, Origin = new Vector4(Wrap(Tiles.OriginX), Wrap(Tiles.OriginZ), (float)Tiles.OriginX, (float)Tiles.OriginZ), Misc = new Vector4(0, 0, _pixel, shadow) };
+        push = new Push { ViewProj = viewProj, Origin = new Vector4(Wrap(Tiles.OriginX), Wrap(Tiles.OriginZ), (float)Tiles.OriginX, (float)Tiles.OriginZ), Misc = new Vector4(Map.Scale, Unseen, _pixel, shadow) };
         commands.PushConstants(_layout, Stages, ByteSize.Zero, push);
     }
 
@@ -242,6 +248,6 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _pipelines.Clear(); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null); if (!_linear.IsNull()) device.DestroySampler(_linear, null); if (!_tileSampler.IsNull()) device.DestroySampler(_tileSampler, null); if (!_noiseSampler.IsNull()) device.DestroySampler(_noiseSampler, null);
-        foreach (var t in _textures) t.Dispose(); _textures.Clear(); Trenches?.Dispose(); Tiles?.Dispose();
+        foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose();
     }
 }

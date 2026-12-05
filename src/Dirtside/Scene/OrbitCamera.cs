@@ -48,11 +48,14 @@ public sealed class OrbitCamera
     /// <summary>Film shots may look lower than a player (below 9 degrees the sky shows). Set it before <see cref="PitchDeg"/>.</summary>
     public float LowestPitch { get => _lowestPitch; init => _lowestPitch = Math.Clamp(value, 3f, MinPitch); }
 
-    /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, 1600] metres.</summary>
+    /// <summary>Furthest zoom for this camera. The game's goes out until the planet fits.</summary>
+    public float MaxWidth { get; init; } = MaxViewWidth;
+
+    /// <summary>Horizontal span of the view at the focus distance, clamped to [<see cref="MinWidth"/>, <see cref="MaxWidth"/>] metres.</summary>
     public float ViewWidthMetres
     {
         get => _viewWidth;
-        set => _viewWidth = Math.Clamp(value, _minWidth, MaxViewWidth);
+        set => _viewWidth = Math.Clamp(value, _minWidth, MaxWidth);
     }
 
     /// <summary>
