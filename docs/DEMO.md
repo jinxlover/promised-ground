@@ -58,6 +58,9 @@ Each one is in the user's hands before the next begins, and what they say change
 - **The player's units open fire by themselves on any bug in range** ✔. So the war usually begins because our own people shot at something walking by. Nobody says so in words.
 - **Green soldiers fire early, far and badly. Veterans, and squads with an officer in them or nearby, hold their fire, let them come closer and hit more** ✔. One rule for the range at which a squad opens up and its accuracy: experience plus officer. Soldiers earn experience by living through fights. Both show on the squad's label.
 - *Proposals, all settings on F1:* attacked means shot at, shelled, or a building of theirs damaged, by hand or by itself. The nest that was hit answers at once and the link wakes the rest of the hive within a minute; after that it is war for good. An order "hold fire" lets the player delay it.
+
+**Classic orders and hotkeys** ✔ (4 December 2026): *"troops need classic orders, hotkeys from other RTS games, search up those common commands and make sure ours has the same"*. Attack-move, stop, hold, patrol, queued orders with Shift, control groups, select all of a kind, rally points and the rest, on the keys RTS players already know. The list and the keys are in `docs/CONTROLS.md` (being written the same evening); it wins over older key lists.
+
 Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
 ## 5. Settings in the menu from build 2
