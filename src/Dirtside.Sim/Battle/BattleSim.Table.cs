@@ -9,13 +9,13 @@ public sealed partial class BattleSim
     /// Squares along one side of the table, a power of two. The table wraps round: squares this many apart share a place in it, and everybody who asks looks at distances anyway.
     /// So it is as large as a battle needs, however large the planet.
     /// </summary>
-    private readonly int HashSide; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private int _bigN; private readonly Rect[] _box;
+    private readonly int HashSide; private const float HashCell = 3; private readonly int[] _hashStart, _hashCell, _big; private readonly Near[] _hashAt; private readonly bool[] _rowUsed; private int HashRow => HashSide + 2; private int _bigN; private readonly Rect[] _box;
     /// <summary>The smallest rectangle round everybody of a household who lives.</summary>
     private struct Rect { public float X0, X1, Z0, Z1; public readonly bool Far(float x, float z, float r) => x < X0 - r || x > X1 + r || z < Z0 - r || z > Z1 + r; }
 
     private static int HashAxis(float v, float half) => (int)MathF.Floor((v + half) / HashCell);
     /// <summary>Squares cx to at most x1 of a row that lie one after another in the table: from where to where. Moves cx on; go on until it is past x1.</summary>
-    private int Along(int cz, ref int cx, int x1, out int to) { var m = HashSide - 1; var a = cx & m; var n = Math.Min(x1 - cx, m - a); var at = (cz & m) * HashSide + a; cx += n + 1; to = _hashStart[at + n + 1]; return _hashStart[at]; }
+    private int Along(int cz, ref int cx, int x1, out int to) { var m = HashSide - 1; var a = cx & m; var n = Math.Min(x1 - cx, m - a); var at = (cz & m) * HashRow + a; cx += n + 1; to = _hashStart[at + n + 1]; return _hashStart[at]; }
 
     private const int SnapPiece = 1024;
     /// <summary>Copies a thousand for the others to read, and finds each one's 3 m square.</summary>
@@ -23,18 +23,22 @@ public sealed partial class BattleSim
     {
         var half = _g.Half; var m = HashSide - 1; var end = Math.Min(_b.Length, (piece + 1) * SnapPiece); for (var i = piece * SnapPiece; i < end; i++)
         {
-            ref var b = ref _b[i]; ref var s = ref _s[i]; s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
+            if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
             s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; _hashCell[i] = -1; if (!s.Alive) continue;
             s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? b.Up ? 1.35f : _field.TrenchDepth : 0); s.Head = s.Foot + Tall(b); if (b.Riding) continue;
-            _hashCell[i] = (HashAxis(b.Z, half) & m) * HashSide + (HashAxis(b.X, half) & m);
+            _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
         }
     }
+
+    /// <summary>In a war: a place in a nest where nobody has ever been. Goes on to the nest's last one.</summary>
+    private bool NobodyYet(ref int i, int end) { var n = i - FirstBug; if (n < 0) return false; var h = _houses[n / _houses[0].Count]; if (h.Used > 0) return false; i = Math.Min(end, h.First + h.Count) - 1; return true; }
 
     /// <summary>Sorts the living by 3 m square.</summary>
     private void BuildTable()
     {
-        Array.Clear(_hashStart); _bigN = 0; for (var i = 0; i < _b.Length; i++) { var c = _hashCell[i]; if (c < 0) continue; _hashStart[c + 2]++; if (_d.Kinds[_s[i].Kind].Radius > 2) _big[_bigN++] = i; }
-        for (var c = 2; c < _hashStart.Length; c++) _hashStart[c] += _hashStart[c - 1];
+        // Only the rows with somebody in them are touched; in the others every square begins and ends at 0.
+        for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { _rowUsed[r] = false; Array.Clear(_hashStart, r * HashRow, HashRow); } _bigN = 0; for (var i = 0; i < _b.Length; i++) { var c = _hashCell[i]; if (c < 0) continue; _hashStart[c + 2]++; _rowUsed[c / HashRow] = true; if (_d.Kinds[_s[i].Kind].Radius > 2) _big[_bigN++] = i; }
+        var sum = 0; for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { var row = _hashStart.AsSpan(r * HashRow, HashRow); row[0] = row[1] = sum; for (var c = 2; c < row.Length; c++) row[c] = sum += row[c]; }
         for (var i = 0; i < _b.Length; i++)
         {
             var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];

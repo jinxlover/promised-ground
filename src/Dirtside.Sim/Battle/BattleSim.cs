@@ -44,7 +44,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = _w is null ? Muster(setup) : MusterWar(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
         (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = []; _batteries = MakeBatteries();
-        _hashStart = new int[HashSide * HashSide + 2]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n]; _box = new Rect[_houses.Length];
+        _hashStart = new int[HashSide * HashRow]; _rowUsed = new bool[HashSide]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n]; Array.Fill(_hashCell, -1); _box = new Rect[_houses.Length];
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_w is null ? _g.C * _g.C : 0);
         foreach (var h in _houses) { h.Heat = _w is null ? new float[HeatSide * HeatSide] : []; h.Field = _w is null ? new int[_g.C * _g.C] : []; }
@@ -93,7 +93,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -110,7 +110,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
         for (var i = 0; i < _b.Length; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
+            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);

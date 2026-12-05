@@ -89,7 +89,7 @@ public sealed partial class BattleSim
         // In a crowd nearly there is there.
         if (b.Held > 1.2f && d < 18) { b.State = 5; b.GoX = t.X; b.GoZ = t.Z; } if (b.State == 5 && (MathF.Abs(b.GoX - t.X) > 6 || MathF.Abs(b.GoZ - t.Z) > 6)) b.State = 0;
         if (d < 1.6f || d < 4 && b.Act == Act.Idle || b.State == 5) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } if (think) Way(ref b, h, t.X, t.Z, d < 22 || t.Duty == Duty.Rest && h.Plan is Plan.Rest or Plan.Scout);
-        var hurry = t.Duty == Duty.Back || b.Hurt > 0 || d > 25 && t.Duty == Duty.Mass || _g.Seen(b.X, b.Z) != 0 && t.Duty == Duty.Mass && d > 12; var v = (hurry ? t.Duty == Duty.Back || b.Hurt > 0 ? k.Run : MathF.Min(k.Run, MathF.Max(k.Walk, k.Run * 0.68f)) : k.Walk) * pace; v = MathF.Min(v, d * 2); float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, v > k.Walk * 1.3f ? Act.Run : Act.Walk);
+        var hurry = t.Duty == Duty.Back || b.Hurt > 0 || d > 25 && t.Duty == Duty.Mass || d > 60 && _w is not null || _g.Seen(b.X, b.Z) != 0 && t.Duty == Duty.Mass && d > 12; var v = (hurry ? t.Duty == Duty.Back || b.Hurt > 0 ? k.Run : MathF.Min(k.Run, MathF.Max(k.Walk, k.Run * 0.68f)) : k.Walk) * pace; v = MathF.Min(v, d * 2); float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, v > k.Walk * 1.3f ? Act.Run : Act.Walk);
     }
 
     private void Goes(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, bool think, FxList fx)

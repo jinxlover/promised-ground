@@ -81,4 +81,16 @@ public sealed partial class BattleSim
     }
     /// <summary>Hush: the list for the picture isn't made. Keep: what happened in the ticks before stays in the list, so that the picture misses nothing.</summary>
     private bool _hush, _keep;
+
+    // ---- For a save: all that this and the files Footing.Pages.cs, WayMaps.cs and BattleSim.War.Rides.cs keep besides the bodies (Body, Task), the groups, the buildings and the Earth.
+
+    /// <summary>Between steps. First what stands must be there (<see cref="Footing.Stand"/>) and the Earth, then this.</summary>
+    internal void WriteFar(BinaryWriter to)
+    {
+        var w = _w!; _g.Write(to); w.Ways.Write(to); w.Squares.Write(to); foreach (var r in w.Rides) { to.Write((byte)r.Lift); to.Write(r.Squad); to.Write(r.Since); } foreach (var t in w.Looked) to.Write(t); to.Write(w.Look0); to.Write(w.Look1); to.Write(w.Look2); to.Write(w.Clash); to.Write(w.FoughtAt); to.Write(w.LostAt); to.Write(w.LostWhat);
+    }
+    internal void ReadFar(BinaryReader from)
+    {
+        var w = _w!; _g.Read(from); w.Ways.Read(from); w.Squares.Read(from); for (var i = 0; i < w.Rides.Length; i++) w.Rides[i] = new Ride { Lift = (Lift)from.ReadByte(), Squad = from.ReadInt32(), Since = from.ReadInt32() }; for (var i = 0; i < w.Looked.Length; i++) w.Looked[i] = from.ReadInt32(); w.Look0 = from.ReadInt32(); w.Look1 = from.ReadInt32(); w.Look2 = from.ReadInt32(); w.Clash = from.ReadBoolean(); w.FoughtAt = from.ReadInt32(); w.LostAt = from.ReadInt32(); w.LostWhat = from.ReadString();
+    }
 }
