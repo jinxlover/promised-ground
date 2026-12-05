@@ -114,10 +114,12 @@ public sealed partial class BattleSim
     /// <summary>A new household waits where it is for the Hive's word.</summary>
     private void Settled(Household h, float x, float z) { h.Player = true; h.Awake = _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; Publish(h); }
 
-    /// <summary>The Hive digs a burrow at one of its new places: nests raised with it (<see cref="RaiseHouse"/>) come up there and go home there. Its number, or -1: no room for the building. One thread.</summary>
-    private int DigBurrow(float x, float z, float yaw)
+    /// <summary>The Hive digs a burrow at one of its new places: nests raised with it (<see cref="RaiseHouse"/>) come up there and go home there. Its number, or -1: no room for the building. One thread.
+    /// The building starts at built 0 and rises over its own time like every bug building (Build 3, item 4: no ready-made burrows).</summary>
+    private int DigBurrow(float x, float z, float yaw) => DigDen(x, z, yaw, out _);
+    private int DigDen(float x, float z, float yaw, out Structure? den)
     {
-        if (Place(BuildingKind("bug_burrow"), x, z, yaw, 1) is null) return -1; var b = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Array.Resize(ref _burrows, _burrows.Length + 1); _burrows[^1] = b; HeapBurrow(b); return _burrows.Length - 1;
+        den = Place(BuildingKind("bug_burrow"), x, z, yaw, 0); if (den is null) return -1; var b = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Array.Resize(ref _burrows, _burrows.Length + 1); _burrows[^1] = b; HeapBurrow(b); return _burrows.Length - 1;
     }
 
     /// <summary>New men fill the places of the dead in a squad that still stands. They are put down at x, z, armed, and go to their places in the squad (far away: give them a way, or a ride).
