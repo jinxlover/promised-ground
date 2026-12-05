@@ -75,6 +75,22 @@ public sealed partial class PlaySmoke
         Press("F12"); Click("The Hive thinks"); Picture("dev_thoughts.png", 10); Press("F12");
         Press("L"); Picture("map.png", 20); Press("L");
 
+        // ---- The armed vehicle (the owner, 4 December 2026): its recipe in the gun works' panel, the truck made, its label, chosen and sent like a squad.
+        // The script unlocks artillery and puts a finished gun works down itself, so as not to wait for research, iron and workers (the rules' own test makes one the long way).
+        object? gw = null; var made = Vector2.Zero; const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        Do(2, () =>
+        {
+            if (C.Battle is not BattleSim sim) { Check(false, "not a war"); return; } var w = typeof(BattleSim).GetField("_w", F)!.GetValue(sim)!; ((HashSet<string>)w.GetType().GetField("Known")!.GetValue(w)!).Add("artillery");
+            var s = Ship(); var k = KindNo("gun_works"); for (var r = 60f; r < 400 && gw is null; r += 8) for (var a = 0f; a < MathF.Tau && gw is null; a += 8 / r) { float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); if (W.CanBuild(new Order(OrderKind.Build, -1, x, z, x, z + 10, k)).Can) gw = typeof(BattleSim).GetMethod("Place", F)!.Invoke(sim, [k, x, z, 0f, 1f]); }
+            Check(gw is not null, "no place for a gun works");
+        });
+        ClickBuilding(() => gw is null ? null : Mine("gun_works")); ClickName("recipe.gun_truck"); Do(10, () => Check(Mine("gun_works") is { Recipe: >= 0 } m && W.Recipes.First(r => r.Number == m.Recipe).Shown == "Gun truck", "the gun works wasn't switched to the gun truck")); Picture("gun_works_panel.png", 10);
+        Do(2, () => { if (gw is not null) typeof(BattleSim).GetMethod("RaiseArmed", F)!.Invoke(C.Battle, [gw]); }); Do(60, () => { });
+        Do(2, () => { var v = Nearest(GroupKind.Vehicle); Check(v is { Able: 3 }, $"no gun truck with its crew of three: {v?.Able}"); if (v is { } g) { made = new(g.X, g.Z); Console.WriteLine($"  gun truck: {g.Doing}, {g.Able} of {g.Full}"); } });
+        Do(2, () => C.ChosenBuilding = -1); ClickGroup(GroupKind.Vehicle); Do(2, () => Check(Hand.Chosen.Count == 1 && Group(Hand.Chosen.First()).Kind == GroupKind.Vehicle, $"a click on the gun truck chose {Hand.Chosen.Count} groups")); Picture("gun_truck.png", 20);
+        var to = Vector2.Zero; Do(2, () => { var s = Ship(); to = made + 45 * Vector2.Normalize(made - new Vector2(s.X, s.Z)); See(to, 120); }); /* the camera on the place, so the click lands on the land and not on a panel */ Do(20, () => { }); Mouse(() => Seen(to), 4); Button(1); Do(3, () => { var v = Nearest(GroupKind.Vehicle); Console.WriteLine($"  right click at {Seen(to)} on a window of {_app.Ui.Size}; chosen {string.Join(",", Hand.Chosen)}; the truck goes to {v?.ToX:0},{v?.ToZ:0}, sent to {to.X:0},{to.Y:0}"); }); Do(500, () => { });
+        Do(2, () => { var v = Nearest(GroupKind.Vehicle); var gone = v is { } g ? Vector2.Distance(new(g.X, g.Z), made) : 0; Console.WriteLine($"  gun truck after a right click: {gone:0} m, {v?.Doing}, now {Vector2.Distance(new(v?.X ?? 0, v?.Z ?? 0), to):0} m from where it was sent"); Check(gone > 20, $"the gun truck moved {gone:0} m when told to go 45 m"); }); Picture("gun_truck_moved.png", 10);
+
         // ---- Fast time stops by itself when a fight begins.
         Do(2, () => C.Speed = 1); ClickName("time.64x"); Do(120, () => Console.WriteLine($"  at 64x: {C.Speed}x, {C.Time:0} s of war"));
         Do(2, () => { if (C.Battle is ICheatable k && Nearest(GroupKind.Squad) is { } g) { var bug = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Side == Side.Bugs) { bug = i; break; } Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, bug, 20, g.X + 25, g.Z))); C.Battle.Give(new Order(OrderKind.Attack, g.Number, g.X + 25, g.Z)); } });
