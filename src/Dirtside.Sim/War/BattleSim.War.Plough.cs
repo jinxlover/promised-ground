@@ -51,11 +51,12 @@ public sealed partial class BattleSim
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
         if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, PloughLost, lx, lz); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
 
-        // The rear only: bugs near, it drives back towards the ship and waits for quiet. Engineers on the same work keep at it.
-        if (BugsWithin(b.X, b.Z, p.KeepAway))
+        // The rear only: bugs near, it drives away from the nearest, keepAway beyond it (leaning towards the ship), and waits for quiet. Engineers on the same work keep at it.
+        if (BugsWithin(b.X, b.Z, p.KeepAway, out var bug))
         {
-            r.CrateAt = _tick + (int)(p.Calm * ISimView.TicksPerSecond); var ship = w.Ship; float dx = ship.X - b.X, dz = ship.Z - b.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 1) { dx = 1; l = 1; }
-            var back = MathF.Min(p.KeepAway, l); _task[truck] = new Task { Duty = Duty.Go, X = b.X + dx / l * back, Z = b.Z + dz / l * back, Node = -1, Other = -1 }; return;
+            r.CrateAt = _tick + (int)(p.Calm * ISimView.TicksPerSecond); var away = new Vector2(b.X, b.Z) - bug; if (away.LengthSquared() < 1) away = new Vector2(w.Ship.X - b.X, w.Ship.Z - b.Z); if (away.LengthSquared() < 1) away = Vector2.UnitX;
+            var home = new Vector2(w.Ship.X - b.X, w.Ship.Z - b.Z); var dir = Vector2.Normalize(away) + (home.LengthSquared() > 1 ? Vector2.Normalize(home) * 0.3f : Vector2.Zero); dir = dir.LengthSquared() < 1e-4f ? Vector2.Normalize(away) : Vector2.Normalize(dir);
+            var to = bug + dir * (p.KeepAway + 10); _task[truck] = new Task { Duty = Duty.Go, X = to.X, Z = to.Y, Node = -1, Other = -1 }; return;
         }
         if (_tick < r.CrateAt) { Stand(truck, ref b); return; } // CrateAt: for a Plough, the tick until which it waits for quiet
 
@@ -98,14 +99,14 @@ public sealed partial class BattleSim
         return best;
     }
 
-    private bool BugsWithin(Vector2 p, float within) => BugsWithin(p.X, p.Y, within);
-    /// <summary>True: a living bug, or a standing bug building, within so many metres (of its walls, for a building).</summary>
-    private bool BugsWithin(float x, float z, float within)
+    private bool BugsWithin(Vector2 p, float within) => BugsWithin(p.X, p.Y, within, out _);
+    /// <summary>True: a living bug, or a standing bug building, within so many metres (of its walls, for a building). Nearest: where the nearest of them is.</summary>
+    private bool BugsWithin(float x, float z, float within, out Vector2 nearest)
     {
-        if (within <= 0) return false; var w2 = within * within;
-        for (var i = FirstBug; i < _b.Length; i++) { ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; float dx = b.X - x, dz = b.Z - z; if (dx * dx + dz * dz <= w2) return true; }
-        foreach (var s in _w!.Buildings) { if (s.Side != Side.Bugs || s.Ruin) continue; if (Edge(s, x, z, out _) <= within) return true; }
-        return false;
+        nearest = default; if (within <= 0) return false; var best = within * within; var any = false;
+        for (var i = FirstBug; i < _b.Length; i++) { ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; float dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz; if (d <= best) { best = d; nearest = new(b.X, b.Z); any = true; } }
+        foreach (var s in _w!.Buildings) { if (s.Side != Side.Bugs || s.Ruin) continue; var e = Edge(s, x, z, out var at); if (e * e <= best) { best = e * e; nearest = at; any = true; } }
+        return any;
     }
 
     /// <summary>What a Plough is doing, for the strip of squads and its hover. Allocates nothing after the first time each percentage is asked.</summary>
