@@ -42,3 +42,10 @@ Branch `track/b3-aide`, worktree `E:/Dirtside-data/wt/b3-aide`, cut from build3 
 ## Questions for the owner
 - One commander for everything handed over; a new mode applies to all of it (plan I default 1). Fine, or one per group?
 - It never orders squads into bunkers or trucks; they walk into a line, and a bunker the player built only if it stands in their way. Should it fill the player's bunkers on its line?
+
+## Review (wave 3 reviewer, by reading)
+- **Fixed, could crash:** `Commander.Assign` could hand out more places than it had squads (4 squads with "Squads in its screen" 2 and reserve every 2; or only Engineers handed over with "Fewest squads" 1). It then read stale group slots and could index past its arrays (a crash), or order the wrong group. Now: with no soldiers it only places Engineers; the reserve never takes the last squad from the front; the front share is held within what is left.
+- **Fixed, logic:** after a broken line was retaken, the outline it had been digging ahead was forgotten and a second one planned on the same spot. Now the retake digs on with that outline.
+- **Left, minor (owner may want it):** squads handed over before the war are set to hold fire; if the player takes them back before the war, they keep holding fire (the red box shows it). One H press undoes it.
+- Checked and fine: the gate (free trench and bank lines only, no mending, no queue), the seat at the Hive's delay, take-back on any order incl. band orders, save marks (`_commander` is `Save.Made`, state on `WarState.Aide`), settings lines for all 22 numbers, trench lines cost 0, no per-tick allocation, renderer only draws and gives orders.
+- Ran: build, and `B3AideTests` once after the fixes (4 passed).

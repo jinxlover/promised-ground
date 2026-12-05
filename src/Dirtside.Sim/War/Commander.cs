@@ -203,7 +203,7 @@ internal sealed class Commander
         }
         if (stage == AideStage.Fall)
         {
-            if (s.QuietSince >= 0 && Since(s.QuietSince) >= _d.Retake && s.Lost >= 0 && Dug(s.Lost)) { s.Front = s.Lost; s.Lost = -1; Stage(AideStage.Man); } else { s.Why = Code(WhyFall, s.Lost); return; }
+            if (s.QuietSince >= 0 && Since(s.QuietSince) >= _d.Retake && s.Lost >= 0 && Dug(s.Lost)) { s.Front = s.Lost; s.Lost = -1; Stage(AideStage.Man); var last = s.LineN - 1; if (last > s.Front && s.State[last] != (byte)AideLine.Left) s.Next = last; } // the outline it was digging when the line broke is dug on, not planned twice else { s.Why = Code(WhyFall, s.Lost); return; }
         }
         if (s.State[front] is (byte)AideLine.Dug && Manned(front)) s.State[front] = (byte)AideLine.Manned;
         if (s.State[front] < (byte)AideLine.Dug) { Stage(AideStage.Gather); s.Why = Code(WhyGather, n); return; }
@@ -265,11 +265,11 @@ internal sealed class Commander
 
     private void Assign()
     {
-        var s = _s; Rank(); var n = _sn; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0;
+        var s = _s; Rank(); var n = _sn; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0; if (n == 0) { Workers(); return; } // only Engineers: nobody to place
         // Rear lines kept: keepPerLine squads on each of the keepLines lines behind the front that are dug.
         var keep = 0; Array.Clear(_perLine); if (s.Mode == 2) for (var i = front - 1; i >= 0 && i >= front - _d.KeepLines; i--) if (Dug(i) && s.State[i] != (byte)AideLine.Left) { _perLine[i] = _d.KeepPerLine; keep += _d.KeepPerLine; }
-        var reserve = n >= 3 ? n / Math.Max(2, _d.ReserveEvery) : 0; var screen = digging && n >= 3 ? Math.Min(_d.Screen, n - 2) : 0; if (keep > n - 1 - reserve - screen) { keep = 0; Array.Clear(_perLine); }
-        var rest = n - keep - reserve - screen; var onFront = digging ? Math.Max(1, (int)MathF.Ceiling(rest * _d.FrontShare)) : rest; var onNext = rest - onFront; if (digging && onNext == 0 && reserve > 0) { reserve--; onNext = 1; }
+        var reserve = n >= 3 ? n / Math.Max(2, _d.ReserveEvery) : 0; var screen = digging && n >= 3 ? Math.Clamp(_d.Screen, 0, n - 2) : 0; reserve = Math.Min(reserve, n - 1 - screen); /* at least one squad stays for the front, whatever the numbers (else places past the last squad are read) */ if (keep > n - 1 - reserve - screen) { keep = 0; Array.Clear(_perLine); }
+        var rest = n - keep - reserve - screen; var onFront = digging ? Math.Clamp((int)MathF.Ceiling(rest * _d.FrontShare), 1, rest) : rest; var onNext = rest - onFront; if (digging && onNext == 0 && reserve > 0) { reserve--; onNext = 1; }
         if (digging && onNext == 0 && onFront > 1) { onFront--; onNext = 1; }
         var k = 0; Array.Clear(_onLine);
         for (var j = 0; j < onFront; j++, k++) Line(_rank[k], AideRole.Front, front, j, onFront);
