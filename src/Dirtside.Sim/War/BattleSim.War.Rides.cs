@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     internal enum Lift : byte { None, Coming, Boarding, Driving }
-    /// <summary>What one truck does for a squad.</summary>
+    /// <summary>What one truck does for a squad. Holds: boarded by order (BattleSim.War.Garrison.cs): it waits for them, then goes where they are told.</summary>
     internal struct Ride
     {
         public Lift Lift; public int Squad, Since; /* Armed: a gun truck, never given up (BattleSim.War.Armed.cs); CrateAt: when it last took a crate */ public bool Armed; public int CrateAt;
@@ -23,12 +23,12 @@ public sealed partial class BattleSim
     private Lift LiftOf(Squad q) => q.Truck < 0 || _w is null ? Lift.None : _w.Rides[q.Truck - FirstTruck].Lift;
     private float Wheels(in Body b) => _d.Kinds[b.Kind].Run * (1 + _d.March.RoadFaster * _w!.Ways.Road(b.X, b.Z));
 
-    /// <summary>Twice a second, one thread.</summary>
+    /// <summary>Twice a second, one thread. Every tick first: bunkers and trucks entered by order (BattleSim.War.Garrison.cs).</summary>
     private void StepRides()
     {
-        if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        StepGarrison(); if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.Plough) { Plough(t, q); continue; }
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
             switch (r.Lift)
             {
@@ -49,19 +49,19 @@ public sealed partial class BattleSim
     {
         ref var r = ref _w!.Rides[t]; var truck = FirstTruck + t; var q = _squads[r.Squad]; r = new Ride(); if (q.Truck == truck) q.Truck = -1; ref var b = ref _b[truck]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) Down(i, b.X, b.Z, b.Yaw);
     }
-    private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
+    private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; if (m.Where == 4) { m.Where = 0; m.Within = -1; } m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
 
     /// <summary>A truck is destroyed: those on it are thrown out, and hurt.</summary>
     private void Thrown(int truck) { if (truck < FirstTruck || truck >= FirstTruck + TruckSlots || _w!.Rides[truck - FirstTruck].Lift == Lift.None) return; var q = _squads[_w.Rides[truck - FirstTruck].Squad]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); } Out(truck - FirstTruck); }
 
     /// <summary>A soldier on a truck. Writes only himself.</summary>
-    private void RidesAlong(ref Body b) { ref var s = ref _s[b.Carrier]; if (!s.Alive) { b.Riding = false; b.Carrier = -1; return; } float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), f = (b.Slot / 2 - 3) * 0.75f, r = (b.Slot & 1) == 0 ? -0.65f : 0.65f; b.X = b.LastX = s.X + n * f + c * r; b.Z = b.LastZ = s.Z + c * f - n * r; b.VX = s.VX; b.VZ = s.VZ; b.Yaw = b.AimYaw = s.Yaw; b.Press = 0; b.Up = false; Do(ref b, Act.Ride); }
+    private void RidesAlong(ref Body b) { ref var s = ref _s[b.Carrier]; if (!s.Alive) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } return; } float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), f = (b.Slot / 2 - 3) * 0.75f, r = (b.Slot & 1) == 0 ? -0.65f : 0.65f; b.X = b.LastX = s.X + n * f + c * r; b.Z = b.LastZ = s.Z + c * f - n * r; b.VX = s.VX; b.VZ = s.VZ; b.Yaw = b.AimYaw = s.Yaw; b.Press = 0; b.Up = false; Do(ref b, Act.Ride); }
 
     /// <summary>A soldier whose squad is being fetched: he waits, then gets in. Writes only himself. False: he does as ordinary.</summary>
     private bool Boards(int i, ref Body b, Squad q)
     {
         var lift = LiftOf(q); if (lift == Lift.Coming) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; } if (lift != Lift.Boarding) return false; ref var s = ref _s[q.Truck]; if (!s.Alive) return false; float dx = s.X - b.X, dz = s.Z - b.Z; if (dx * dx + dz * dz > 40 * 40) return false;
-        if (dx * dx + dz * dz < 3.6f * 3.6f) { b.Riding = true; b.Carrier = q.Truck; b.Act = Act.Ride; b.ActTime = 0; return true; } GoTo(i, ref b, s.X, s.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 3); Do(ref b, Act.Run); return true;
+        if (dx * dx + dz * dz < 3.6f * 3.6f) { if (Ordered(q)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; } b.Riding = true; b.Carrier = q.Truck; b.Act = Act.Ride; b.ActTime = 0; b.Where = 4; b.Within = q.Truck; return true; } /* boarded by order: he waits his turn (StepGarrison lets one in every board.each seconds) */ GoTo(i, ref b, s.X, s.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 3); Do(ref b, Act.Run); return true;
     }
 
     /// <summary>A truck with a squad to fetch or to bring. Writes only itself. False: it has other work.</summary>

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dirtside.Live;
+using Dirtside.Play;
 using Dirtside.Sim;
 
 namespace Dirtside.Places;
@@ -10,9 +11,9 @@ namespace Dirtside.Places;
 /// </summary>
 public sealed class WarYard : ILivePart
 {
-    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen; public required BoxLot Lot; }
+    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
     private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
-    private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d;
+    private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof; private int _inside;
 
     public string Name => "buildings";
     public int Order => 62;
@@ -26,17 +27,29 @@ public sealed class WarYard : ILivePart
 
     public void OnTick(LiveContext c)
     {
-        if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++;
+        if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
             if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does is Purpose.Bank or Purpose.Trench) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
-            if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good) continue;
-            if (fresh || s.Version != p.Version || s.Full != full) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good) = (p.Id, p.Version, full, busy, good); Build(c, s.Lot, p, k, full, busy);
+            // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
+            var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
+            if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;
+            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K) = (p.Id, p.Version, full, busy, good, roof, inside, p, k); _roof = roof; _inside = inside; Build(c, s.Lot, p, k, full, busy);
         }
         _gone.Clear(); foreach (var (id, s) in _sites) if (s.Seen != _round) _gone.Add(id); foreach (var id in _gone) { _pass.Lots.Remove(_sites[id].Lot); _sites.Remove(id); _pass.Changed(); }
     }
 
-    public void Frame(LiveContext c) => _pass?.SetOrigin(c.OriginX, c.OriginZ);
+    public void Frame(LiveContext c)
+    {
+        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); if (_sites.Count == 0) return;
+        // The cut-away follows the camera every frame, so zooming in while the game is paused still takes the roof off (OnTick runs only when the rules step).
+        var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
+        foreach (var s in _sites.Values)
+        {
+            if (s.K.Does != Purpose.Bunker) continue; var roof = Vector3.Distance(eye, new Vector3((float)(s.P.X - c.OriginX), c.Sim.Ground(s.P.X, s.P.Z) + s.K.Height, (float)(s.P.Z - c.OriginZ))) >= roofFrom; if (roof == s.Roof) continue;
+            s.Roof = _roof = roof; _inside = s.Inside; Build(c, s.Lot, s.P, s.K, s.Full, s.Busy); _pass.Changed();
+        }
+    }
 
     private void Put(float x, float y, float z, float hx, float h, float hz, Vector3 colour, float glow = 0, float dirt = 1, float turn = 0)
     {
@@ -58,7 +71,7 @@ public sealed class WarYard : ILivePart
         }
         Put(0, -deep, 0, w, deep + 0.12f, d, bugs ? earth : new Vector3(0.20f, 0.185f, 0.16f)); if (_built < 1) { Rails(w, d, h, _built); _high = MathF.Max(0.15f, _built * h); }
         // The front: a pale path to a dark door. Every building has it, whatever it is.
-        if (k.Does != Purpose.Gun) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
+        if (k.Does is not (Purpose.Gun or Purpose.Bunker)) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
         switch (k.Does)
         {
             case Purpose.Headquarters when !bugs: Ship(w, d, h, main, team, steel, busy); break;
@@ -69,6 +82,7 @@ public sealed class WarYard : ILivePart
             case Purpose.Depot:
                 Put(0, 0, -d * 0.92f, w, h * 0.55f, d * 0.08f, main); Put(-w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); Put(w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); for (var i = 0; i < 4; i++) Put((i & 1) == 0 ? -w * 0.94f : w * 0.94f, 0, i < 2 ? -d * 0.94f : d * 0.94f, 0.14f, h, 0.14f, steel); Put(0, h - 0.2f, -d * 0.45f, w, 0.2f, d * 0.55f, main * 1.3f); Put(0, h - 0.12f, d * 0.08f, w, 0.16f, 0.14f, team, 0, 0); break;
             case Purpose.Gun: Ring(w, d, h, new Vector3(0.20f, 0.15f, 0.09f)); break;
+            case Purpose.Bunker when !bugs: Bunker(w, d, h, deep, main, team, steel, pale); break;
             case Purpose.Mine: Ring(w, d, h * 0.5f, main); Put(-w * 0.4f, 0, -d * 0.4f, w * 0.35f, h, d * 0.3f, main * 0.8f, 0, 1, 0.5f); Put(0, h * 0.5f, -d * 0.86f, w * 0.5f, 0.2f, d * 0.08f, team, 0, 0); break;
             case Purpose.Farm: for (var i = 0; i < 7; i++) { var a = i * 0.9f; Put(MathF.Cos(a) * w * 0.58f, 0.1f, MathF.Sin(a) * d * 0.58f, w * 0.20f, 0.6f + h * 0.5f * _d.Unit(), d * 0.20f, i % 2 == 0 ? main : new Vector3(0.34f, 0.19f, 0.02f), 0, 1, a); } Put(0, 0.1f, 0, w * 0.2f, h, d * 0.2f, team * 0.7f, 0, 1, 0.78f); break;
             case Purpose.Tower: Put(0, 0, 0, w * 0.8f, h * 0.2f, d * 0.8f, main * 0.7f, 0, 1, 0.78f); for (var i = 0; i < 4; i++) { var a = i * MathF.PI / 2 + 0.4f; Put(MathF.Cos(a) * w * 0.35f, 0, MathF.Sin(a) * d * 0.35f, w * 0.10f, h * (0.75f + 0.25f * _d.Unit()), d * 0.10f, main * 1.4f, 0, 1, a); } Put(0, h * 0.7f, 0, w * 0.25f, h * 0.12f, d * 0.25f, team, 0.25f, 0, 0.4f); break;
@@ -86,6 +100,37 @@ public sealed class WarYard : ILivePart
     {
         var rail = new Vector3(0.85f, 0.45f, 0.04f); var t = Math.Clamp(MathF.Min(w, d) * 0.03f, 0.07f, 0.35f); for (var i = 0; i < 4; i++) Put((i & 1) == 0 ? -w : w, 0, i < 2 ? -d : d, t, h, t, rail, 0, 0);
         foreach (var y in (ReadOnlySpan<float>)[h - t, MathF.Max(0.2f, built * h)]) { Put(0, y, d, w, t, t * 0.7f, rail, 0, 0); Put(0, y, -d, w, t, t * 0.7f, rail, 0, 0); Put(w, y, 0, t * 0.7f, t, d, rail, 0, 0); Put(-w, y, 0, t * 0.7f, t, d, rail, 0, 0); }
+    }
+
+    /// <summary>
+    /// The bunker (item 7), a stand-in of plain boxes laid out as war.json's ports are: concrete walls 0.8 m thick, three rifle slits in front and two on each side (dark bands at 1.4 m),
+    /// a machine gun nest in each front corner (a dark recess, a black barrel, an orange tip), a steel door with a pale frame at the back and the path from it. Near the camera it is
+    /// cut away (no roof: the men show at their ports); further off the roof is on, with one orange pip on it for each man inside.
+    /// </summary>
+    private void Bunker(float w, float d, float h, float deep, Vector3 main, Vector3 team, Vector3 steel, Vector3 pale)
+    {
+        const float t = 0.4f, low = 1.4f, slit = 0.25f, gap = 0.3f; var wall = h - 0.35f; var dark = new Vector3(0.012f, 0.011f, 0.010f); var up = low + slit; var nest = 0.68f * w;
+        Put(0, -deep, -d - 1.6f, 1.4f, deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0.02f, 0, w - 2 * t, 0.05f, d - 2 * t, main * 0.55f); // the path to the back door; the floor
+        // Front: solid below and above the slits; between them, pieces of wall with gaps at -0.4w, 0, 0.4w; the corners open for the nests.
+        Put(0, 0, d - t, w, low, t, main); Put(0, up, d - t, w, wall - up, t, main);
+        foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-nest, -0.4f * w - gap), (-0.4f * w + gap, -gap), (gap, 0.4f * w - gap), (0.4f * w + gap, nest)]) Put((a + b) / 2, low, d - t, (b - a) / 2, slit, t, main);
+        foreach (var x in (ReadOnlySpan<float>)[-0.4f * w, 0, 0.4f * w]) Put(x, low, d - t, gap, slit, t * 0.6f, dark, 0, 0);
+        // Sides: the same, slits at +-0.34 of the depth.
+        for (var side = -1; side <= 1; side += 2)
+        {
+            var x = side * (w - t); Put(x, 0, 0, t, low, d, main * 0.95f); Put(x, up, 0, t, wall - up, d, main * 0.95f);
+            foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-d, -0.34f * d - gap), (-0.34f * d + gap, 0.34f * d - gap), (0.34f * d + gap, d - 2 * t)]) Put(x, low, (a + b) / 2, t, slit, (b - a) / 2, main * 0.95f);
+            foreach (var z in (ReadOnlySpan<float>)[-0.34f * d, 0.34f * d]) Put(x, low, z, t * 0.6f, slit, gap, dark, 0, 0);
+            // The nest in this front corner, angled out 45 degrees: a dark recess, the barrel, its orange tip.
+            float nx = side * 0.84f * w, nz = d - t, ox = side * 0.7071f, oz = 0.7071f; Put(nx, low - 0.1f, nz, 0.5f, slit + 0.25f, t * 0.7f, dark, 0, 0, -side * 0.785f);
+            Put(nx + ox * 0.55f, low + 0.08f, nz + oz * 0.55f, 0.06f, 0.12f, 0.5f, steel * 0.6f, 0, 1, -side * 0.785f); Put(nx + ox * 1.05f, low + 0.06f, nz + oz * 1.05f, 0.08f, 0.16f, 0.08f, WarLook.Ours, 0.3f, 0);
+        }
+        // Back: wall either side of the steel door, a lintel over it; the door shut, in a pale frame.
+        var side2 = (w - 1.2f) / 2; Put(-(1.2f + side2), 0, -d + t, side2, wall, t, main * 0.9f); Put(1.2f + side2, 0, -d + t, side2, wall, t, main * 0.9f); Put(0, 2.2f, -d + t, 1.2f, wall - 2.2f, t, main * 0.9f);
+        Put(0, 0, -d + 0.1f, 1.15f, 2.15f, 0.08f, steel * 1.4f); Put(-1.22f, 0, -d + 0.05f, 0.07f, 2.25f, 0.12f, pale); Put(1.22f, 0, -d + 0.05f, 0.07f, 2.25f, 0.12f, pale); Put(0, 2.2f, -d + 0.05f, 1.29f, 0.07f, 0.12f, pale);
+        if (!_roof) { Put(0, wall, d - t, w, 0.06f, 0.06f, team, 0, 0); return; } // cut away: an orange line along the front says it is ours
+        Put(0, wall, 0, w + 0.5f, 0.35f, d + 0.5f, main * 1.08f); Put(0, wall + 0.35f, d + 0.4f, w * 0.6f, 0.05f, 0.08f, team, 0, 0);
+        for (var i = 0; i < _inside; i++) Put((i % 6 - 2.5f) * 0.75f, wall + 0.35f, -d * 0.2f + i / 6 * 0.8f, 0.17f, 0.22f, 0.17f, WarLook.Ours, 0.4f, 0); // one pip a man inside
     }
 
     /// <summary>A bank all round, lower at the front.</summary>
