@@ -27,3 +27,9 @@ Left as they are, on purpose:
 - Whole Sim suite: 82 passed, including EverythingIsSavedOrMarked. Window tests: 468 passed.
 - Saves: no saved field was added or removed. Old saves still open: a squad's lookout is worked out again within 5 ticks.
 - No View.cs change.
+
+## Second look (review pass)
+- Found a gap: a nest woken after the table was made in a tick (the once-a-second count, when one of ours comes near) still had its bugs outside the table, but the blast check went by the Hive's "asleep" flag, so a shell in that tick missed them. Now the table notes which nests have bugs left out (`_asleep`, not saved, remade every tick) and blasts check exactly those. New test `ABlastFindsANestWokenSinceTheTable` failed before ("left its bug whole (2890 of 2890)") and passes now.
+- Checked and fine: a nest just falling asleep (its bugs are still in the table that tick, so the normal search finds them); bugs at the edge of a 3 m square (both searches measure the same distance); nests far from the table's pages (the sleeper check doesn't use the table). A hurt sleeper wakes the nest at once (`Stung`), when one of ours fired. Quiet ticks: one extra comparison per body while the table is made, nothing else.
+- One more 64 left: the commander's "spread the line" mask was 64 bits (battle only, at most 64 squads, so it never broke). Now 128 bits.
+- Tests: SleepAndSquad, Battle, WarHive and Save tests, 21 passed.
