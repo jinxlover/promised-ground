@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim;
 
@@ -47,7 +48,7 @@ public readonly record struct TrenchPiece(double X0, double Z0, double X1, doubl
 /// A cell holds how much the ground rose or sank, its distance to the nearest trench line (so trench edges stay ruler sharp
 /// at any angle), and what was done to the soil. The cost of a change depends only on its size, never on how many there were.
 /// </summary>
-public sealed class Earth
+public sealed class Earth : ILoaded
 {
     public const float Cell = 0.25f;
     public const int PageCells = 64, Levels = 12;
@@ -56,7 +57,7 @@ public sealed class Earth
     public const float FloorHalf = 0.62f, TopHalf = 0.86f, TrenchDepth = 1.7f, NoTrench = 4f;
 
     /// <summary>Shape: two half floats, rise in metres and distance to a trench line. Soil: bytes, bare earth, pressed flat, burnt, chalk.</summary>
-    public sealed class Page
+    public sealed class Page : SlowPage
     {
         public readonly uint[] Shape = new uint[PageCells * PageCells], Soil = new uint[PageCells * PageCells];
         public bool Trench;
@@ -352,11 +353,15 @@ public sealed class Earth
         }
     }
 
+    /// <summary>The page, for changing.</summary>
     private Page Make(int level, int x, int z)
     {
         if (!_pages[level].TryGetValue(Key(x, z), out var page)) { page = _spare.Count > 0 ? _spare.Pop() : new Page(); page.X = x; page.Z = z; _pages[level][Key(x, z)] = page; }
-        return page;
+        page.Touch(); return page;
     }
+
+    /// <summary>After loading: whoever draws the ground reads <see cref="Changes"/> from the beginning and finds every page once.</summary>
+    void ILoaded.Loaded() { _trodden.Clear(); foreach (var p in _pages[0].Values) { p.X1 = -1; _changes.Add(new EarthChange(p.X * PageMetres, p.Z * PageMetres, (p.X + 1) * PageMetres, (p.Z + 1) * PageMetres, true, p.Trench)); } }
 
     /// <summary>Feet make no new pages once there are this many (32 KB each): thousands walking all over a large map would fill the memory. Shells and spades always may.</summary>
     public int MostTrodden { get; set; } = int.MaxValue;
