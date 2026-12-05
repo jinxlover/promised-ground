@@ -43,9 +43,10 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Whole army, guns too, not Engineers | Ctrl+A | TW; AoE4 (on screen) | Change: no guns today |
 | Next idle Engineers / next idle squad | full stop / comma | AoE2, AoE4, DoW | New |
 | Next kind in a mixed selection | Tab | SC2, WC3, AoE4, CoH2 | New |
-| Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Change |
-| Headquarters | Backspace | SC2, WC3 | New |
-| Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | New, last |
+| Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Exists (war) |
+| Headquarters | Backspace | SC2, WC3 | Exists (war) |
+| **The whole map** | L, or Esc to close | Ours | Exists (war) |
+| Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | Exists (war) |
 | Save the war quickly / back to that save | Ctrl+S / F9 | Ctrl+S in most programs; F5 belongs to the views above | Exists |
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
 
@@ -94,7 +95,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Right-drag | Ground / a selected squad or gun | Ghosts, section 6 / turn on the spot |
 | Right click | While aiming or placing | Cancel |
 | Wheel / hold middle | Anywhere | Zoom out to the whole map ✔ / turn and tilt ✔ |
-| Minimap | Left / right / A then left | Look there / move there / attack-move there |
+| Minimap | Left / right / A then left | Look there / move there / attack-move there. Wheel: a smaller piece, larger. *(A then left: not yet)* |
 
 **Guns and right click.** Moving a gun means pack up, drag, set up, and no firing meanwhile. So in a **mixed selection, guns that already reach the new place stay and support.** They move only if out of range, if only guns are selected, or if you hold **Alt** while clicking. The ghosts show which guns will pack, and for how long.
 

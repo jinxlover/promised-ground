@@ -29,8 +29,8 @@ public struct GroundPatch
 /// </summary>
 public sealed unsafe class GroundTiles : IDisposable
 {
-    /// <summary>Quads along a square's side; its smallest width in metres; levels up to a 64 km root.</summary>
-    public const int Quads = 64, MinSize = 16, TopLevel = 12;
+    /// <summary>Quads along a square's side; its smallest width in metres; levels up to a 131 km root.</summary>
+    public const int Quads = 64, MinSize = 16, TopLevel = 13;
     public const int BaseTexels = 72, BaseBorder = 3;
     /// <summary>A change layer: 256 texels over a square of 64 m or more, and a border so filtering never sees its edge.</summary>
     public const int ChangeCells = 256, ChangeBorder = 4, ChangeTexels = ChangeCells + 2 * ChangeBorder, ChangeMinLevel = 2;
@@ -83,7 +83,7 @@ public sealed unsafe class GroundTiles : IDisposable
     }
 
     /// <summary>The map point that is (0, 0) in the picture.</summary>
-    public void SetOrigin(double x, double z) { OriginX = x; OriginZ = z; }
+    public void SetOrigin(double x, double z) { if (x != OriginX || z != OriginZ) HeightVersion++; OriginX = x; OriginZ = z; }
 
     /// <summary>New squares made in one frame, at most (about; stills take all they need).</summary>
     public int Budget { get; set; } = int.MaxValue;

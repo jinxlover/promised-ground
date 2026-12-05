@@ -31,7 +31,7 @@ public sealed partial class BattleSim : IWar
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
 
-    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why); }
+    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll); }
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
 
@@ -65,7 +65,7 @@ public sealed partial class BattleSim : IWar
         var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing) { _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
         foreach (var s in w.Buildings)
         {
-            var d = KindOf(s); var health = s.Ruin ? 0 : HealthOf(s); var most = 0; var good = 0; var full = 0; for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } }
+            if (!s.Known && !ShowAll) continue; var d = KindOf(s); var health = s.Ruin ? 0 : HealthOf(s); var most = 0; var good = 0; var full = 0; for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } }
             // The version changes when the shape does: in twentieths, so the shadows aren't drawn again for every scratch.
             w.Shown[n++] = new PlaceView
             {

@@ -114,7 +114,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
-            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b)) n--; } else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && Hidden(b)) n--; } else if (b.Down) down++; else men++;
         }
         if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
     }

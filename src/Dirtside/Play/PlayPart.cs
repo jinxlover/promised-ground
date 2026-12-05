@@ -51,10 +51,31 @@ public sealed class PlayContext
     public int ChosenBuilding { get; set; } = -1;
     /// <summary>What the player is about to build (<see cref="BuildingInfo.Number"/>), or -1. The build bar sets it; while it is set, the mouse on the ground belongs to the build bar.</summary>
     public int Planning { get; set; } = -1;
+    /// <summary>What our side knows of the planet. Null in a plain battle.</summary>
+    public WarSight? Sight { get; set; }
+    /// <summary>The signs that stand for bodies and buildings when the view is too wide to see them. Null in a plain battle.</summary>
+    public IMarks? Marks { get; set; }
+    /// <summary>Sends who is chosen to a place on the map, as a right click on the ground there would. False: nobody can be sent. Kept by the part that commands.</summary>
+    public Func<Vector2, PlayInput, bool>? Send { get; set; }
+    /// <summary>The whole map lies over the land: nothing that belongs to the ground is drawn.</summary>
+    public bool MapOpen { get; set; }
+    /// <summary>The map point in the middle of the view.</summary>
+    public Vector2 At => new((float)(Camera.Focus.X + Live.OriginX), (float)(Camera.Focus.Z + Live.OriginZ));
+    /// <summary>The corners of what is seen on the map, clockwise from the top left, no further out than so many metres.</summary>
+    public Action<Vector2[], float> Corners { get; init; } = (_, _) => { };
     /// <summary>The camera glides to a place; width 0: as far off as now.</summary>
     public Action<Vector2, float> Go { get; init; } = (_, _) => { };
     /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
     public PlayWatch Watch { get; init; } = new();
+}
+
+/// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>
+public interface IMarks
+{
+    /// <summary>The groups the sign under a place on the window stands for are added to the list; building: its <see cref="BuildingNow.Number"/> if it is one building of ours, else -1. False: there is no sign there.</summary>
+    bool Under(Vector2 at, List<int> groups, out int building);
+    /// <summary>All our groups whose signs lie in a box on the window.</summary>
+    void Within(Vector2 a, Vector2 b, List<int> groups);
 }
 
 /// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>
@@ -105,6 +126,10 @@ public interface IUi
     void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false);
     void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0);
     void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
+    /// <summary>A piece of the land's map (part: left, top, right, bottom of it, 0..1). unseen: how dark the land is that nobody has seen.</summary>
+    /// <summary>Every frame: the land that <see cref="Land"/> shows, and what of it has been seen if that changed.</summary>
+    void SetLand(Ground.LandMap? map, byte[]? seen) { }
+    void Land(Vector2 at, Vector2 size, Vector4 part, float unseen = 1) { }
     // On the ground, in map metres, following its shape and hidden by nothing.
     void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
     /// <summary>part 0..1 of a ring, for things that fill.</summary>

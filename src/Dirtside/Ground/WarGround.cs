@@ -13,22 +13,24 @@ namespace Dirtside.Ground;
 /// </summary>
 public sealed class WarGround : ILivePart
 {
-    private const double Cell = 2; private const int N = 384;
+    private const double Cell = 2; private const int N = 64, MostSquares = 3000;
+    /// <summary>How much was walked over each 2 m of a square of 128 m, and how worn it looks. Only where somebody has been: the planet is large.</summary>
+    private sealed class Trod { public readonly float[] Much = new float[N * N]; public readonly byte[] Stage = new byte[N * N]; }
     private readonly struct Thing(int model, double x, double z, Matrix4x4 turn, float size) { public readonly int Model = model; public readonly double X = x, Z = z; public readonly Matrix4x4 Turn = turn; public readonly float Size = size; }
 
     private readonly LiveContext _c; private readonly Earth? _earth; private readonly Model[] _models = []; private readonly List<Thing> _things = []; private readonly List<Matrix4x4>[] _at = [];
-    private readonly float[] _tread = new float[N * N]; private readonly byte[] _stage = new byte[N * N]; private readonly Queue<(double X, double Z, float R, float Amount)> _wear = new(); private bool _moved = true; private int _since = 1000, _first = -1; private double _ox, _oz; private Dice _d;
+    private readonly Dictionary<(int, int), Trod> _trod = []; private Trod? _near; private (int, int) _nearAt = (int.MinValue, 0); private readonly Queue<(double X, double Z, float R, float Amount)> _wear = new(); private bool _moved = true; private int _since = 1000, _first = -1; private double _ox, _oz; private Dice _d;
     private static readonly string[] Names = ["dead_tree_a", "dead_tree_b", "dead_tree_d", "dead_tree_c", "debris_log", "debris_planks", "debris_crate", "debris_scrap", "sandbag_a", "sandbag_b", "wire_coil", "tank_trap", "debris_clods", "duckboard"];
     private const int Bush = 0, Stump = 3, Log = 4, Planks = 5, Crate = 6, Scrap = 7, Bag = 8, Wire = 10, Trap = 11, Clods = 12, Board = 13;
 
     public string Name => "ground";
     public int Order => 10;
-    public string? Summary => _earth is null ? null : $"{_things.Count} things lie about, {_stage.Count(s => s > 0)} trodden squares";
+    public string? Summary => _earth is null ? null : $"{_things.Count} things lie about, {_trod.Count} trodden squares";
 
     public WarGround(LiveContext c)
     {
         _c = c; _d = new Dice(c.Sim.Seed ^ 0x6A0D); _earth = (c.Sim as IEarthed)?.Earth; if (_earth is null || c.Sim is not Sim.Battle.BattleSim) { _earth = null; return; }
-        var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); _models = [.. Names.Select(n => GlbLoader.Load(System.IO.Path.Combine(folder, n + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())]; Old(); Strew();
+        var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); _models = [.. Names.Select(n => GlbLoader.Load(System.IO.Path.Combine(folder, n + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())]; if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before
     }
 
     private float Bell() => _d.Unit() + _d.Unit() + _d.Unit() - 1.5f;
@@ -115,8 +117,8 @@ public sealed class WarGround : ILivePart
 
     private void Tread(double x, double z, float much)
     {
-        int i = (int)Math.Floor(x / Cell) + N / 2, j = (int)Math.Floor(z / Cell) + N / 2; if ((uint)i >= N || (uint)j >= N) return; var k = j * N + i; var t = _tread[k] += much; var stage = _stage[k]; if (stage >= 4 || t < (stage switch { 0 => 1.1f, 1 => 3f, 2 => 7f, _ => 15f })) return;
-        _stage[k] = (byte)(stage + 1); if (_wear.Count < 4000) _wear.Enqueue(((i - N / 2 + 0.5) * Cell + _d.Range(-0.8f, 0.8f), (j - N / 2 + 0.5) * Cell + _d.Range(-0.8f, 0.8f), _d.Range(1.3f, 2.5f), 0.34f + 0.19f * stage));
+        int i = (int)Math.Floor(x / Cell), j = (int)Math.Floor(z / Cell); var at = (i >> 6, j >> 6); if (at != _nearAt) { if (!_trod.TryGetValue(at, out var q)) { if (_trod.Count >= MostSquares) return; _trod[at] = q = new Trod(); } _near = q; _nearAt = at; } var k = (j & 63) * N + (i & 63); var t = _near!.Much[k] += much; var stage = _near.Stage[k]; if (stage >= 4 || t < (stage switch { 0 => 1.1f, 1 => 3f, 2 => 7f, _ => 15f })) return;
+        _near.Stage[k] = (byte)(stage + 1); if (_wear.Count < 4000) _wear.Enqueue(((i + 0.5) * Cell + _d.Range(-0.8f, 0.8f), (j + 0.5) * Cell + _d.Range(-0.8f, 0.8f), _d.Range(1.3f, 2.5f), 0.34f + 0.19f * stage));
     }
 
     /// <summary>Earth thrown out in rays of unequal length, further to one side, and what lay there broken or buried.</summary>

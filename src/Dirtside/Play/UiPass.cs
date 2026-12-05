@@ -8,7 +8,7 @@ using Dirtside.Gore;
 
 namespace Dirtside.Play;
 
-/// <summary>One box, letter or thick line, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line; y corner radius or half width.</summary>
+/// <summary>One box, letter or thick line, or a piece of the land's map, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line, 3 map (Uv: which part of it, 0..1; y how dark the unseen is); y corner radius or half width.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct UiPiece { public Vector4 At, Uv, Colour, Clip, Kind; }
 
@@ -18,15 +18,18 @@ public sealed unsafe class UiPass : IDisposable
     private const int Sheet = 2048, Most = 60000; private readonly GpuContext _gpu; private readonly DescriptorSets _sets; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _sampler;
     private readonly LiveBuffer<UiPiece> _pieces; private readonly LiveBuffer<byte> _staging; private readonly GpuImage _sheet; private readonly byte[] _letters = new byte[Sheet * Sheet]; private readonly Dictionary<(int, int), Letter> _made = []; private int _x = 1, _y = 1, _row, _dirtyFrom = int.MaxValue, _dirtyTo; private bool _full; private int _count;
     public Font Font { get; }
+    /// <summary>The land as the minimap shows it.</summary>
+    public Ground.LandMapGpu Map { get; } private readonly VkSampler _smooth;
 
     public readonly record struct Letter(int U, int V, int W, int H, int X, int Y, float Wide);
 
     public UiPass(GpuContext gpu, VkFormat window)
     {
         _gpu = gpu; Font = Font.Find(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
-        _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
-        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
+        _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest); Map = new Ground.LandMapGpu(gpu); _smooth = Sync.CreateSampler(gpu, VkFilter.Linear);
+        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
         _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _pieces.Buffer, _pieces.Bytes); _sets.WriteSampled(0, 1, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
+        _sets.WriteSampled(0, 2, Map.Land.View, _smooth, VkImageLayout.ShaderReadOnlyOptimal); _sets.WriteSampled(0, 3, Map.Seen.View, _smooth, VkImageLayout.ShaderReadOnlyOptimal);
         _layout = gpu.Device.CreatePipelineLayout([_sets.Layout], [new VkPushConstantRange { StageFlags = stages, Offset = ByteSize.Zero, Size = ByteSize.Of<Vector4>() }], null);
         _pipeline = Pipelines.CreateGraphics(gpu, _layout, "ui.vert", "ui.frag", null, window, VkFormat.Undefined, VkCullModeFlags.None, GraphicsOptions.Particles);
         gpu.SubmitAndWait(c => _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit));
@@ -50,7 +53,7 @@ public sealed unsafe class UiPass : IDisposable
     /// <summary>Into the window's image, which is a colour attachment now, over what is there.</summary>
     public void Record(CommandBuffer c, VkImageView window, int width, int height)
     {
-        if (_dirtyTo > _dirtyFrom)
+        Map.Record(c); if (_dirtyTo > _dirtyFrom)
         {
             _letters.AsSpan(_dirtyFrom * Sheet, (_dirtyTo - _dirtyFrom) * Sheet).CopyTo(_staging.Span[(_dirtyFrom * Sheet)..]); _staging.Flush();
             _sheet.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
@@ -66,6 +69,6 @@ public sealed unsafe class UiPass : IDisposable
 
     public void Dispose()
     {
-        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); d.DestroySampler(_sampler, null); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
+        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); d.DestroySampler(_sampler, null); d.DestroySampler(_smooth, null); Map.Dispose(); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
     }
 }

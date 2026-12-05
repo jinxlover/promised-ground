@@ -45,7 +45,7 @@ public sealed partial class PlayApp
     {
         var (a, s, c) = (_asked!, _sim!, _c!); _asked = null; _sinceSave = 0; try
         {
-            var t = Stopwatch.GetTimestamp(); var window = new Dictionary<string, JsonElement> { ["camera"] = JsonSerializer.SerializeToElement(new[] { _camera!.Camera.Focus.X, _camera.Camera.Focus.Z, _camera.Camera.ViewWidthMetres, _camera.Camera.YawDeg }) }; if (_parts.OfType<SettingsPart>().FirstOrDefault() is { } b) window["balance"] = JsonSerializer.SerializeToElement(b.State.ToJson()); Saves.Keep(_parts, window);
+            var t = Stopwatch.GetTimestamp(); var window = new Dictionary<string, JsonElement> { ["camera"] = JsonSerializer.SerializeToElement(new[] { c.At.X, c.At.Y, _camera!.Camera.ViewWidthMetres, _camera.Camera.YawDeg }) }; if (_parts.OfType<SettingsPart>().FirstOrDefault() is { } b) window["balance"] = JsonSerializer.SerializeToElement(b.State.ToJson()); Saves.Keep(_parts, window);
             var save = WarSave.Take(s, new SaveInfo(a.Name, a.Kind, DateTime.Now, s.Tick / 20.0, Saves.Line(s), BattleTape.GameVersion, _played, _warId, _shot is null ? 0 : Saves.Wide, _shot is null ? 0 : Saves.High), _shot, window); SaveStood = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
             _savingAt = s.Tick; _written = a; _writing = Task.Factory.StartNew(() =>
             {

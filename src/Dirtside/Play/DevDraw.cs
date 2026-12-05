@@ -22,7 +22,7 @@ public sealed partial class DevPart
 
     private void Ground(PlayContext c, IUi ui)
     {
-        var s = _sim!; var f = new Vector2(c.Camera.Focus.X, c.Camera.Focus.Z); var r = Math.Clamp(c.Camera.ViewWidthMetres * 0.6f, 12, 120); if (_danger) Danger(s, ui, f, MathF.Min(r, 70)); if (_sight) Sight(c, s, ui, f, MathF.Min(r, 90)); if (_net) Net(s, ui, f, r);
+        var s = _sim!; var f = new Vector2((float)(c.Camera.Focus.X + c.Live.OriginX), (float)(c.Camera.Focus.Z + c.Live.OriginZ)); var r = Math.Clamp(c.Camera.ViewWidthMetres * 0.6f, 12, 120); if (_danger) Danger(s, ui, f, MathF.Min(r, 70)); if (_sight) Sight(c, s, ui, f, MathF.Min(r, 90)); if (_net) Net(s, ui, f, r);
         if (_targets || _circles || _links || _body >= 0 && _tab == 1)
         {
             var n = s.CopyMinds(f.X, f.Y, r, _minds); for (var i = 0; i < n; i++)

@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 internal sealed class Structure
 {
     /// <summary>Slot: its place in <see cref="WarState.Buildings"/>. Number: what the player and the picture call it, never given twice. Kind: its place in <see cref="BattleData.Buildings"/>.</summary>
-    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, First;
+    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, First, Known;
     /// <summary>By <see cref="Good"/>: what is there, what carriers bring, what carriers will fetch.</summary>
     public readonly int[] Has = new int[WarState.Goods], Coming = new int[WarState.Goods], Going = new int[WarState.Goods]; public float Keep = -1;
     /// <summary>Patch: the ore it digs, or -1. Recipe: what it makes, or -1. Work: 0..1 of the next piece. Crew: workers there now. Tube: its gun, or -1.</summary>
@@ -21,7 +21,7 @@ internal sealed class Structure
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 9, Most = 1200; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map?.Overview); public readonly Squares Squares = new(g.Half);
+    public const int Goods = 9, Most = 1200; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map?.Overview); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[64]; public readonly BattleSim.Ride[] Rides = new BattleSim.Ride[BattleSim.TruckSlots];
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: too many, or the kind doesn't exist.</summary>
     private Structure? Place(int kind, float x, float z, float yaw, float built)
     {
-        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length || w.Buildings.Count >= WarState.Most) return null; var d = _d.Buildings[kind]; var s = new Structure { Slot = w.Buildings.Count, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z }; w.Buildings.Add(s);
+        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length || w.Buildings.Count >= WarState.Most) return null; var d = _d.Buildings[kind]; var s = new Structure { Slot = w.Buildings.Count, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; w.Buildings.Add(s);
         if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
     }
 
@@ -151,7 +151,7 @@ public sealed partial class BattleSim
     /// <summary>The ship has landed, the Hive has always been there. Everybody goes to his place.</summary>
     private void SettleWar()
     {
-        var w = _w!; var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
+        var w = _w!; w.Sight = new Sight(_g.Half, _houses.Length); w.Sight.See(w.Planet.ShipX, w.Planet.ShipZ, _d.Sight.Landed); var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
         w.Ship = Put("ship", sx, sz); w.Ship.RallyX = sx - 55; void Stock(Structure b, Good g, float n) { b.Has[(int)g] = (int)MathF.Round(n); } var k = MathF.Max(0, w.Setup.Stock);
         Stock(w.Ship, Good.Iron, s.Iron * k); Stock(w.Ship, Good.Copper, s.Copper * k); Stock(w.Ship, Good.Nitre, s.Nitre * k); Stock(w.Ship, Good.Food, s.Food * k); Stock(w.Ship, Good.Rounds, s.Rounds * k); Stock(w.Ship, Good.Shells, s.Shells * k);
         if (w.Setup.Works) { foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(sx, sz)) < 220) Put("mine", o.X, o.Z); Put("ammo_works", sx + 10, sz - 62); Put("farm", sx + 45, sz + 48); Put("depot", sx - 110, sz); }
@@ -183,7 +183,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
+        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -232,6 +232,6 @@ public sealed partial class BattleSim
 
     private ulong HashWar(ulong h)
     {
-        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } foreach (var p in w.Planet.Patches) h = Dice.Mix(h ^ (ulong)(uint)p.Left ^ (p.Found ? 1UL << 40 : 0)); foreach (var r in w.Rides) if (r.Lift != Lift.None) h = Dice.Mix(h ^ (ulong)r.Lift ^ (ulong)(uint)r.Squad << 8 ^ (ulong)(uint)r.Since << 32); return Dice.Mix(h ^ (ulong)(uint)w.WokenAt ^ w.Ways.Worn);
+        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } h = Dice.Mix(h ^ (ulong)(uint)w.Sight.Version); foreach (var p in w.Planet.Patches) h = Dice.Mix(h ^ (ulong)(uint)p.Left ^ (p.Found ? 1UL << 40 : 0)); foreach (var r in w.Rides) if (r.Lift != Lift.None) h = Dice.Mix(h ^ (ulong)r.Lift ^ (ulong)(uint)r.Squad << 8 ^ (ulong)(uint)r.Since << 32); return Dice.Mix(h ^ (ulong)(uint)w.WokenAt ^ w.Ways.Worn);
     }
 }

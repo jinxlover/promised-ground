@@ -265,7 +265,9 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
     {
         float texel = frame.cascadeInfo[c].x;
         // Normal offset: lift the lookup off the surface by about a texel so it does not shadow itself.
-        vec3 q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
+        // Where a texel is metres wide hills shade their own slopes in stripes: there by twice that.
+        float lift = 1.5 + 1.8 * smoothstep(1.0, 4.0, texel);
+        vec3 q = p + geometricNormal * (texel * lift) + l * (texel * 0.5);
         vec4 sc = frame.cascade[c] * vec4(q, 1.0);
         float edge = max(abs(sc.x), abs(sc.y));
         if (edge < CASCADE_USABLE_EDGE && sc.z >= 0.0 && sc.z <= 1.0)
@@ -274,7 +276,7 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
             {
                 // Only hand over when the next cascade can really take this point.
                 float nextTexel = frame.cascadeInfo[c + 1].x;
-                vec3 nq = p + geometricNormal * (nextTexel * 1.5) + l * (nextTexel * 0.5);
+                vec3 nq = p + geometricNormal * (nextTexel * (1.5 + 1.8 * smoothstep(1.0, 4.0, nextTexel))) + l * (nextTexel * 0.5);
                 vec4 nsc = frame.cascade[c + 1] * vec4(nq, 1.0);
                 if (max(abs(nsc.x), abs(nsc.y)) < CASCADE_USABLE_EDGE && nsc.z >= 0.0 && nsc.z <= 1.0)
                     return cascadeShadow(c + 1, nq, noise);

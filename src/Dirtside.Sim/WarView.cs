@@ -48,8 +48,8 @@ public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nes
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
 public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
 
-/// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many.</summary>
-public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why);
+/// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.</summary>
+public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true);
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
@@ -67,6 +67,9 @@ public readonly record struct LineNow(int From, int To, LineState State, int Tru
 
 /// <summary>Ore in the ground. Found: the player may know of it.</summary>
 public readonly record struct PatchNow(int Number, Good Good, float X, float Z, float Radius, int Left, int Full, bool Found);
+
+/// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now.</summary>
+public readonly record struct KnownBugs(int Group, int Able, float X, float Z, int Tick, bool Now);
 
 /// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.</summary>
 public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay);
@@ -104,6 +107,13 @@ public interface IWar : ICommanded
     int CopyPatches(Span<PatchNow> into);
     /// <summary>The planet as it was made: headquarters, every field (the hidden ones too), the ground and its coarse overview. Null: the war is on a small proving ground.</summary>
     PlanetMap? Map => null;
+    // What our side knows of the planet. The rules keep it, so it is saved with the war.
+    const int SeenSide = 256;
+    /// <summary>The whole map in <see cref="SeenSide"/> squared squares, rows from the lowest z: 0 nobody has been near .. 255 seen. Version: grows when it changed.</summary>
+    ReadOnlySpan<byte> Seen { get; } int SeenVersion { get; }
+    /// <summary>Somebody has been near once; somebody of ours watches the place now. Bugs where nobody watches aren't in <see cref="ISimView.Bodies"/>.</summary>
+    bool SeenAt(float x, float z); bool WatchedAt(float x, float z);
+    int CopyKnownBugs(Span<KnownBugs> into);
     /// <summary>The last things worth hearing, newest first.</summary>
     int CopyNews(Span<News> into);
 

@@ -88,7 +88,7 @@ public sealed class ProblemReport
     public static string State(Sim.Battle.BattleSim s, PlayContext c)
     {
         var b = new StringBuilder(); var i = CultureInfo.InvariantCulture; var t = s.Tally; b.Append(i, $"Tick {s.Tick} ({s.Tick / 20.0:0.0} s). People {t.Men}, down {t.Down}, bugs {t.Bugs}, in their burrows {t.Inside}. Died: {t.MenLost} people, {t.BugsLost} bugs. Shots {t.Shots}, blasts {t.Blasts}. Shells and deeds that found no room: {s.ShellsLost}, {s.DeedsLost}.\r\n");
-        b.Append(i, $"Looking at {c.Camera.Focus.X:0.0}, {c.Camera.Focus.Z:0.0}, {c.Camera.ViewWidthMetres:0} m wide, turned {c.Camera.YawDeg:0}. Speed {c.Speed}. In hand: {string.Join(", ", c.Chosen)}\r\nCheats on: {string.Join(", ", Enum.GetValues<CheatKind>().Where(s.On))}\r\n\r\n"); var g = new GroupInfo[1024]; var n = ((ICommanded)s).CopyGroups(g);
+        b.Append(i, $"Looking at {c.Camera.Focus.X + c.Live.OriginX:0.0}, {c.Camera.Focus.Z + c.Live.OriginZ:0.0}, {c.Camera.ViewWidthMetres:0} m wide, turned {c.Camera.YawDeg:0}. Speed {c.Speed}. In hand: {string.Join(", ", c.Chosen)}\r\nCheats on: {string.Join(", ", Enum.GetValues<CheatKind>().Where(s.On))}\r\n\r\n"); var g = new GroupInfo[1024]; var n = ((ICommanded)s).CopyGroups(g);
         for (var k = 0; k < n; k++) { var v = g[k]; b.Append(i, $"{v.Number,4} {v.Kind,-10} {v.Able,4} of {v.Full,-4} at {v.X,7:0.0} {v.Z,7:0.0}  ammunition {v.Ammo:0.00} courage {v.Nerve:0.00} {(v.Player ? "player's" : "computer's"),-10}  {s.DoingOf(v.Number)}{(s.Wants(v.Number, out _, out var to) ? string.Create(i, $", to {to.X:0.0} {to.Y:0.0}") : "")}\r\n"); } return b.ToString();
     }
 }

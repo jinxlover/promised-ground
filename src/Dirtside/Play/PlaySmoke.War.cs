@@ -1,0 +1,47 @@
+using System.Globalization;
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+// More words for the scripts of PlaySmoke.Script.cs, for looking at a whole planet:
+//   to KIND WIDTH [YAW] (looks at the first building of that kind) | film NAME PICTURES EVERY (a picture every so many frames, while the script goes on) | notches N EVERY (turns the wheel one notch at a time)
+//   keep on / keep off (from on to off: how far the land under the cursor strayed, and the longest jump of the width from one frame to the next) | measure FRAMES WORDS | clock on / clock off WORDS (the same for whatever happens in between, with the slowest frames) | all on / all off (the bugs nobody sees are shown too) | fast X Z WIDTH (glides there as a click on the map does)
+public sealed partial class PlaySmoke
+{
+    private string _film = ""; private int _filmLeft, _filmEvery, _filmFrame, _filmNo, _measureLeft; private string _measured = ""; private readonly List<(double Ms, float Width, string Part, double PartMs)> _slowest = []; private readonly List<double> _ms = [], _card = []; private readonly Dictionary<string, double> _passes = [];
+    private Vector2? _kept; private float _strayed, _jumped, _wasWidth; private bool _keeps;
+
+    private bool ForWar(string[] w)
+    {
+        float F(int i) => float.Parse(w[i], CultureInfo.InvariantCulture); int N(int i) => int.Parse(w[i], CultureInfo.InvariantCulture);
+        switch (w[0])
+        {
+            case "to": Do(2, () => { var s = C.War!; var all = new BuildingNow[512]; var n = s.CopyBuildings(all); var kinds = s.BuildingKinds; for (var i = 0; i < n; i++) if (kinds[all[i].Kind].Name == w[1]) { See(new(all[i].X, all[i].Z), F(2), w.Length > 3 ? F(3) : 90); return; } Check(false, $"there is no {w[1]}"); }); return true;
+            case "film": Do(1, () => { _film = w[1]; _filmLeft = N(2); _filmEvery = N(3); _filmFrame = _filmNo = 0; }); return true;
+            case "notches": for (var i = 0; i < Math.Abs(N(1)); i++) Do(N(2), () => _app.Hands.Wheel(Math.Sign(N(1)))); return true;
+            case "keep": Do(1, () => { _keeps = w[1] == "on"; if (_keeps) { _kept = null; _strayed = _jumped = 0; _wasWidth = C.Camera.ViewWidthMetres; } else { Console.WriteLine(FormattableString.Invariant($"  the land under the cursor strayed {_strayed:0.00} points at most; the width changed by {_jumped * 100:0.0}% at most from one frame to the next; now {C.Camera.ViewWidthMetres:0.0} m")); Check(_strayed < 3, $"the land under the cursor strayed {_strayed} points"); Check(_jumped < 0.12f, $"the zoom jumped {_jumped}"); } }); return true;
+            case "measure": Do(N(1), () => { _ms.Clear(); _card.Clear(); _passes.Clear(); _measureLeft = N(1); _measured = string.Join(' ', w[2..]); }); Do(1, Measured); return true;
+            case "all": Do(1, () => ((Dirtside.Sim.Battle.BattleSim)C.Battle).ShowAll = w[1] == "on"); return true;
+            case "clock": Do(1, () => { if (w[1] == "on") { _ms.Clear(); _card.Clear(); _passes.Clear(); _measureLeft = int.MaxValue; _slowest.Clear(); } else { _measureLeft = 0; _measured = string.Join(' ', w[2..]); Measured(); Console.WriteLine($"    slowest: {string.Join("; ", _slowest.OrderByDescending(x => x.Ms).Take(6).Select(x => FormattableString.Invariant($"{x.Ms:0} ms at {x.Width:0} m ({x.Part} {x.PartMs:0})")))}"); } }); return true;
+            case "fast": Do(2, () => C.Go(new Vector2(F(1), F(2)), F(3))); return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>After every frame.</summary>
+    private void Watch()
+    {
+        if (_app.Context is null) return; if (_filmLeft > 0 && _capture is null) { if (_filmFrame++ % _filmEvery == 0) { _filmLeft--; _capture = FormattableString.Invariant($"{_film}_{_filmNo++:000}.png"); _app.Window.RequestCapture(); } }
+        if (_measureLeft > 0) { _measureLeft--; var f = C.Watch.Frame(0); _ms.Add(f.Ms); if (f.Ms > 25) _slowest.Add((f.Ms, C.Camera.ViewWidthMetres, f.Part, f.PartMs)); var card = C.Watch.Card(); _card.Add(card.Sum(p => p.Ms)); foreach (var (n, v) in card) _passes[n] = _passes.GetValueOrDefault(n) + v; }
+        if (!_keeps) return; var width = C.Camera.ViewWidthMetres; _jumped = MathF.Max(_jumped, MathF.Abs(MathF.Log(width / _wasWidth))); var still = width == _wasWidth; _wasWidth = width; var m = _app.Hands.At / _app.Ui.Scale;
+        if (_kept is { } k && _app.Ui.Project!(k, 0, out var at)) { if (_kept is not null && !still) _strayed = MathF.Max(_strayed, Vector2.Distance(at, m)); } if (still || _kept is null) _kept = C.Ground(m);
+    }
+
+    private void Measured()
+    {
+        static double Worst(List<double> v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Count / 100)).Average(); if (_ms.Count == 0) return; var usual = C.Watch.Usual().Where(p => p.Ms > 0.15).OrderByDescending(p => p.Ms).ToArray(); var idle = usual.Where(p => p.Name is "waiting for the screen" or "the card" || p.Name.StartsWith("outside", StringComparison.Ordinal)).Sum(p => p.Ms);
+        Console.WriteLine(FormattableString.Invariant($"  {_measured}: {C.Battle.Bodies.Length} bodies; frame {_ms.Average():0.0} ms on average, worst 1% {Worst(_ms):0.0} (the window waits for the screen); card {_card.Average():0.0} ms, worst 1% {Worst(_card):0.0}; processor {usual.Sum(p => p.Ms) - idle:0.0} ms"));
+        Console.WriteLine($"    card: {string.Join(", ", _passes.Select(p => FormattableString.Invariant($"{p.Key} {p.Value / _ms.Count:0.00}")))}"); Console.WriteLine($"    frame: {string.Join(", ", usual.Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}");
+    }
+}

@@ -18,7 +18,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public string? Only { get; init; }
 
     private PlayContext C => _app.Context!;
-    private Vector2 Map => new(C.Camera.Focus.X, C.Camera.Focus.Z);
+    private Vector2 Map => new((float)(C.Camera.Focus.X + C.Live.OriginX), (float)(C.Camera.Focus.Z + C.Live.OriginZ));
     private void Do(int wait, Action what) => _steps.Enqueue((wait, what));
     private void Check(bool ok, string what) { _checks++; if (!ok) { _wrong.Add(what); Console.Error.WriteLine($"WRONG: {what}"); } }
     private void Picture(string name, int settle = 30) { Do(settle, () => { }); Do(2, () => { _capture = name; _app.Window.RequestCapture(); }); }
@@ -65,7 +65,8 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
         Do(1, () => { var now = C.Ground(Part(0.7f, 0.65f)); Check(C.Camera.ViewWidthMetres < n * 0.6f, "the wheel didn't go nearer"); Check(now is { } p && Vector2.Distance(p, g) < 4, $"the ground under the cursor moved while zooming ({g} to {now})"); });
         Do(60, () => _app.Hands.Wheel(60)); Do(1, () => { Check(MathF.Abs(C.Camera.ViewWidthMetres - 12) < 0.5f, $"nearest is {C.Camera.ViewWidthMetres}, not 12 m"); var e = C.Camera.Position(1.78f); Check(e.Y > C.Battle.Ground(e.X, e.Z) + 2, "the eye is in the ground"); });
         Do(60, () => _app.Hands.Wheel(-100)); Do(1, () => Check(C.Camera.ViewWidthMetres > 600, "the whole field can't be seen")); Picture("field.png"); Press("Home"); Do(70, () => { }); Do(1, () => { Check(C.Camera.ViewWidthMetres is > 80 and < 110, "Home didn't go to the battle"); f = Map; });
-        Do(2, () => _app.Hands.Button(2, true)); Mouse(() => Part(0.5f, 0.5f), 4); Do(2, () => _app.Hands.Button(2, false)); Do(1, () => { Check(Vector2.Distance(Map, f) > 5, "the middle button didn't drag the land"); f = Map; });
+        Do(2, () => { n = C.Camera.YawDeg; _app.Hands.Button(2, true); }); Mouse(() => Part(0.5f, 0.5f), 4); Do(2, () => _app.Hands.Button(2, false)); Do(1, () => { Check(MathF.Abs(MathF.IEEERemainder(C.Camera.YawDeg - n, 360)) > 5 && Vector2.Distance(Map, f) < 1, "the middle button didn't turn the view, or moved it"); f = Map; });
+        Mouse(() => Part(0.7f, 0.6f)); Do(2, () => { _app.Hands.Key("Alt", true); _app.Hands.Button(2, true); }); Mouse(() => Part(0.5f, 0.5f), 4); Do(2, () => { _app.Hands.Button(2, false); _app.Hands.Key("Alt", false); }); Do(1, () => { Check(Vector2.Distance(Map, f) > 5, "Alt and the middle button didn't drag the land"); f = Map; });
         Mouse(() => new Vector2(0, _app.Ui.Size.Y / 2), 20); Mouse(() => Part(0.5f, 0.5f)); Do(1, () => Check(Vector2.Distance(Map, f) > 8, "the edge of the screen didn't move the view")); Press("Home"); Do(70, () => { });
 
         // Pointing at somebody finds him, and the ground he stands on.
@@ -114,7 +115,8 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public void Skipped() => _skipped++;
     public void After()
     {
-        if (_capture is null || _app.Context is null) return; var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); PngWriter.Save(p, w, h, rgba); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null;
+        if (_capture is not null && _app.Context is not null) { var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); PngWriter.Save(p, w, h, rgba); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null; }
+        Watch();
     }
 
     public int Result(GpuContext gpu)

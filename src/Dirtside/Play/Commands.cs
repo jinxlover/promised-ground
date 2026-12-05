@@ -29,7 +29,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; Array.Fill(_rank, 1e6f);
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, Ahead(c, to) ? OrderKind.Attack : OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f);
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad) _rank[_g[i].Number] = (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z;
     }
@@ -106,9 +106,28 @@ public sealed partial class Commands : IPlayPart
 
     private void Choose(PlayContext c, PlayInput input)
     {
-        if (Vector2.Distance(_press, input.Mouse) < ClickPixels) { if (!input.OverPanel) Click(c, Under(c, input.Mouse, out _), input.Shift, false); return; }
-        if (!input.Shift) _chosen.Clear(); Span<Vector2> q = stackalloc Vector2[4]; if (!Corners(c, _press, input.Mouse, q)) return;
+        if (Vector2.Distance(_press, input.Mouse) < ClickPixels) { if (!input.OverPanel && !Sign(c, input)) { var who = Under(c, input.Mouse, out _); Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? House(c, at) : -1; } return; }
+        if (c.Marks is { } marks) { _marked.Clear(); marks.Within(_press, input.Mouse, _marked); }
+        if (!input.Shift) _chosen.Clear(); c.ChosenBuilding = -1; foreach (var g in _marked) _chosen.Add(g); Span<Vector2> q = stackalloc Vector2[4]; if (!Corners(c, _press, input.Mouse, q)) return;
         foreach (ref readonly var b in c.Battle.Bodies) if ((b.Side == Side.Humans || _bugs) && b.Act is not (Act.Dead or Act.Wounded) && Within(q, new Vector2((float)b.X, (float)b.Z)) && c.Battle.GroupOf(b.Id) is >= 0 and var g) _chosen.Add(g);
+    }
+
+    private readonly List<int> _marked = [];
+    /// <summary>A click on a sign takes all it stands for; a second one goes there.</summary>
+    private bool Sign(PlayContext c, PlayInput input)
+    {
+        _marked.Clear(); if (c.Marks is null || !c.Marks.Under(input.Mouse, _marked, out var house)) return false; var id = _marked.Count > 0 ? _marked[0] : house >= 0 ? -2 - house : -1; var twice = id != -1 && id == _clicked && _now - _lastClick < DoubleClick; _clicked = id; _lastClick = _now;
+        if (twice && _at is { } at) { c.Go(at, MathF.Min(c.Camera.ViewWidthMetres, 160)); return true; } if (_marked.Count == 0) { if (!input.Shift) { _chosen.Clear(); c.ChosenBuilding = house; } return true; }
+        c.ChosenBuilding = -1; var all = true; foreach (var g in _marked) all &= _chosen.Contains(g); if (!input.Shift) _chosen.Clear(); foreach (var g in _marked) if (input.Shift && all) _chosen.Remove(g); else _chosen.Add(g); return true;
+    }
+    /// <summary>Our building on this spot, or -1.</summary>
+    private static int House(PlayContext c, Vector2 at)
+    {
+        if (c.Sight is not { } s) return -1; foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
+        }
+        return -1;
     }
 
     private void Click(PlayContext c, int group, bool add, bool see)

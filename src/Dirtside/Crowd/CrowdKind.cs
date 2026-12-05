@@ -55,6 +55,8 @@ public sealed class CrowdKind
     public required CrowdLook[] Looks { get; init; }
     /// <summary>Joint and bind point of the "load" socket (-1: none, carried things go on top).</summary>
     public int LoadJoint { get; private set; } = -1;
+    /// <summary>A truck made of boxes: its load lies on the open bed behind the cab.</summary>
+    public bool Bed => Source.Model.Path == "generated:truck";
     public Vector3[] JointAt { get; private set; } = [];
     /// <summary>Each joint's bind pose: joint frame to body frame.</summary>
     public Matrix4x4[] Bind { get; private set; } = [];
@@ -68,6 +70,7 @@ public sealed class CrowdKind
     public static CrowdKind Load(KindInfo info, Action<string> say)
     {
         var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
+        if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
         if (File.Exists(glb))
         {
             try { return Bake(info, FromFiles(info, assets, glb), say); }
@@ -133,6 +136,12 @@ public sealed class CrowdKind
 
     /// <summary>STAND-IN for a vehicle without files: a riveted box of the right size.</summary>
     private static CrowdSource Crate(float height, float radius) => Still("crate", "metal", Boxes([(new Vector3(0, height * 0.45f, 0), new Vector3(radius * 0.9f, height * 0.35f, radius * 0.45f)), (new Vector3(-radius * 0.2f, height * 0.85f, 0), new Vector3(radius * 0.4f, height * 0.15f, radius * 0.35f))]));
+
+    /// <summary>STAND-IN: one sees which end is the front, and the bed is open for what it carries.</summary>
+    private static CrowdSource Truck(float h, float r) => Still("truck", "metal", Boxes([
+        (new Vector3(r * 1.05f, h * 0.58f, 0), new Vector3(r * 0.45f, h * 0.40f, r * 0.62f)), (new Vector3(r * 1.62f, h * 0.36f, 0), new Vector3(r * 0.16f, h * 0.16f, r * 0.55f)), (new Vector3(-r * 0.35f, h * 0.31f, 0), new Vector3(r * 1.35f, h * 0.06f, r * 0.66f)),
+        (new Vector3(-r * 0.55f, h * 0.45f, r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 0.55f, h * 0.45f, -r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 1.65f, h * 0.45f, 0), new Vector3(0.05f, h * 0.12f, r * 0.66f)),
+        .. new[] { 1.1f, -0.7f, -1.3f }.SelectMany(x => new[] { -1, 1 }.Select(s => (new Vector3(x * r, h * 0.17f, s * r * 0.60f), new Vector3(r * 0.24f, h * 0.17f, r * 0.12f))))]));
 
     /// <summary>A heap of lumps about a metre across, coloured by its look: the carried load.</summary>
     public static CrowdSource Heap()

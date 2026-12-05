@@ -19,7 +19,7 @@ internal static class PlanetTool
             --again N: the same fight N times, and for each tick the quickest, so that what else the PC does counts less
             """;
         var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--fight" or "--also" or "--march" or "--hour" or "--hash") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } } if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
-        double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 7); float half = (float)Num("--half", 16000), apart = (float)Num("--apart", 18000); var also = o.ContainsKey("--also"); var threads = (int)Num("--threads", 4);
+        double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 7); float half = (float)Num("--half", 16000), apart = (float)Num("--apart", half >= 8000 ? half >= 16000 ? half >= 24000 ? 27000 : 18000 : 9000 : 1600); var also = o.ContainsKey("--also"); var threads = (int)Num("--threads", 4);
         BattleSim Make(int squads, int bugs, int on) => BattleSim.NewWar(seed, new WarSetup(half, apart, squads, bugs), null, on);
         if (o.ContainsKey("--hash"))
         {
@@ -43,11 +43,13 @@ internal static class PlanetTool
     }
 
     /// <summary>Puts a great fight half way between the headquarters and to one side, and two smaller ones ten kilometres from it.</summary>
-    private static void Fights(BattleSim s, bool also)
+    internal static void Fights(BattleSim s, bool also)
     {
         s.Do(new Cheat(CheatKind.CommandBugs, 1)); var mixedBugs = Index(s, "Bugs, mixed"); var mixedMen = Index(s, "Soldiers, mixed"); Place(0, 3000, also ? 594 : 605, also ? 9950 : 10000); if (also) { Place(2000, -7000, 44, 960); Place(-9000, 9000, 33, 960); }
         void Place(float x, float z, int men, int bugs)
         {
+            // The open, level ground nearest to that place, with room for a great fight.
+            if (s.Map is { } map) { var o = map.Overview; var best = 1e18f; float gx = x, gz = z; for (var c = 0; c < o.Cost.Length; c++) { var p = o.Middle(c); var d = (p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z); if (d >= best || MathF.Abs(p.X) > o.Half - 1500 || MathF.Abs(p.Y) > o.Half - 1500) continue; var free = true; for (var j = -6; j <= 6 && free; j += 2) for (var i = -10; i <= 2 && free; i += 2) { var k = o.At(p.X + i * 64, p.Y + j * 64); free = o.Cost[k] > 0 && o.Ground[k] is GroundKind.Open or GroundKind.Wood; } if (free) { best = d; gx = p.X; gz = p.Y; } } x = gx; z = gz; Console.WriteLine($"a fight of {men} and {bugs} at {x:F0}, {z:F0}"); }
             var q = 0; for (var left = men; left > 0; left -= 11, q++) s.Do(new Cheat(CheatKind.Put, mixedMen, Math.Min(11, left), x + q / 14 * 16, z + (q % 14 - 6.5f) * 22)); var before = Houses(s); for (var left = bugs; left > 0; left -= 125, q++) { var k = (bugs - left) / 125; s.Do(new Cheat(CheatKind.Put, mixedBugs, Math.Min(125, left), x - 260 - k / 10 * 55, z + (k % 10 - 4.5f) * 62)); }
             foreach (var h in Houses(s)) if (!before.Contains(h)) s.Give(new Order(OrderKind.Attack, h, x + 12, z + (h % 10 - 4.5f) * 26));
         }

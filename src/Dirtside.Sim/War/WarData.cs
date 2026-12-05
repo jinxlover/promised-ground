@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Battle;
 /// <summary>The numbers of the war (data/battle/war.json, hive.json). They are part of the battle's numbers, so F1, the recording and live changes work for them too.</summary>
 public sealed partial class BattleData
 {
-    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required HiveData Hive;
+    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive;
 
     /// <param name="Holds">The most of each kind of goods in its store.</param>
     /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
@@ -45,6 +45,8 @@ public sealed partial class BattleData
     /// <param name="GetOut">They get out this far before the place.</param>
     /// <param name="RoadFaster">How much faster trucks are on a worn road.</param>
     /// <param name="Wading">How much of everybody's speed deep water takes.</param>
+    /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
+    public sealed record SightData(float Far, float Building, float Bugs, float Landed);
     public sealed record MarchData(float RideFrom, float RideReach, float Boarding, float GetOut, float RoadFaster, float Wading);
 
     /// <param name="Most">The most bugs alive at once.</param>

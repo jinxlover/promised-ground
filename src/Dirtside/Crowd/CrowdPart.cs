@@ -330,7 +330,7 @@ public sealed unsafe class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
-        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
 
     /// <summary>How far one of the dead has sunk together (each its own share, small ones most), and where the ground is above its place: crowdSunk in the shader.</summary>
@@ -393,7 +393,7 @@ public sealed unsafe class CrowdPart : ILivePart
         {
             var row = i / 2 % rows; var again = i / 2 / rows; var p = i == 64 ? centre : new Vector3(rows == 1 ? (rear + front) / 2 : rear + (front - rear) * (row * 2 % rows + (rows % 2 == 0 && row * 2 >= rows ? 1 : 0)) / (rows - 1) + again * gap * 0.4f, 0, ((i & 1) == 0 ? -1 : 1) * gap * 0.55f); var y = centre.Y; var near = i == 64 ? wide * 0.4f : gap * 0.6f;
             foreach (var v in back) if (Math.Abs(v.X - p.X) < near && Math.Abs(v.Z - p.Z) < near && v.Y > y) y = v.Y;
-            seats[i] = i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.05f };
+            seats[i] = i == 64 && kind.Bed ? new Vector3(-kind.Radius * 0.35f, kind.Centre.Y * 0.75f, 0) : i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.05f };
         }
         _seatAt[k] = seats; return seats[seat];
     }
@@ -401,7 +401,7 @@ public sealed unsafe class CrowdPart : ILivePart
     /// <summary>The heap a body carries, where it was and where it is.</summary>
     private void Carry(in Slot s, CrowdKind kind, in CrowdPass.Body on)
     {
-        var l = Interlocked.Increment(ref _loadCount) - 1; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * 0.42f * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
+        var l = Interlocked.Increment(ref _loadCount) - 1; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * (kind.Bed ? 0.8f : 0.42f) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
         Vector3 Spot(Vector4 place, Quaternion turn, float frame) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, at) * own, turn);
         _loads[l] = new CrowdPass.Body
         {

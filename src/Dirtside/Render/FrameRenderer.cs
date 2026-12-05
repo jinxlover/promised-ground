@@ -204,6 +204,9 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>The next frame starts TAA from scratch (a cut, or the first frame of a capture).</summary>
     public void ResetHistory() => _previousViewProj = null;
 
+    /// <summary>The picture's zero point moved: everything that stood at p stands at p + by now. The last frame is remembered accordingly.</summary>
+    public void Moved(Vector3 by) { if (_previousViewProj is { } p) _previousViewProj = Matrix4x4.CreateTranslation(-by) * p; }
+
     public static Vector2 Jitter(int frameIndex)
     {
         var i = frameIndex % TaaJitterPhases + 1;

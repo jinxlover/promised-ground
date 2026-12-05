@@ -57,7 +57,7 @@ public sealed partial class BattleData
             Fire = Get<FireData>(w, "fire"), Smoke = Get<SmokeData>(w, "smoke"), Commands = Get<CommandData>(w, "commands"),
             Spray = Get<SprayData>(w, "spray"), Bayonet = Get<BayonetData>(w, "bayonet"), Kinds = Get<KindData[]>(b, "kinds"), BugParts = Get<string[]>(b, "bugParts"), Shells = Get<Shell[]>(b, "shells"),
             Household = Get<HouseholdData>(t, "household"), Bugs = Get<BugTactics>(t, "bugs"), Squads = Get<SquadTactics>(t, "squads"), People = Get<PeopleData>(t, "people"),
-            Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), March = Get<MarchData>(r.TryGetProperty("march", out _) ? r : Read("war.json"), "march"), Hive = Get<HiveData>(v, "hive"), Planet = Get<PlanetData>(p, "planet"),
+            Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), March = Get<MarchData>(r.TryGetProperty("march", out _) ? r : Read("war.json"), "march"), Sight = Get<SightData>(r.TryGetProperty("sight", out _) ? r : Read("war.json"), "sight"), Hive = Get<HiveData>(v, "hive"), Planet = Get<PlanetData>(p, "planet"),
         };
     }
 }

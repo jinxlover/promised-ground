@@ -48,7 +48,7 @@ public sealed partial class DevPart : IPlayPart
             if (input.RightPressed || input.Take("Escape")) { _tool = Tool.None; input.RightPressed = false; } else if (input.LeftPressed && _at is { } at) { Use(c, at); input.LeftPressed = input.LeftReleased = false; }
         }
         else if (_open && _tab == 1 && _pick && input.LeftPressed && !input.OverPanel) { _body = c.Pick(input.Mouse, 18); input.LeftPressed = input.LeftReleased = false; }
-        if (_follow && (input.Held.Contains("W") || input.Held.Contains("A") || input.Held.Contains("S") || input.Held.Contains("D") || input.MiddleDown)) _follow = false; if (_follow && _body >= 0) { var d = Vector2.Zero; var found = false; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == _body) { d = new Vector2((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond); found = true; break; } if (found) c.Camera.Focus = c.Camera.Focus with { X = d.X, Z = d.Y }; else _follow = false; }
+        if (_follow && (input.Held.Contains("W") || input.Held.Contains("A") || input.Held.Contains("S") || input.Held.Contains("D") || input.MiddleDown && input.Alt)) _follow = false; if (_follow && _body >= 0) { var d = Vector2.Zero; var found = false; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == _body) { d = new Vector2((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond); found = true; break; } if (found) c.Camera.Focus = c.Camera.Focus with { X = (float)(d.X - c.Live.OriginX), Z = (float)(d.Y - c.Live.OriginZ) }; else _follow = false; }
     }
 
     /// <summary>Something for the rules. While the battle stands still it goes on by one tick, so that one sees what was done.</summary>
@@ -85,9 +85,9 @@ public sealed partial class DevPart : IPlayPart
 
     private void Cheats(PlayContext c, IUi ui)
     {
-        var s = _sim!; ui.Text(_on == "" ? "No cheats are on." : "The orange ones are on.", _on == "" ? Dim : Orange, 14); ui.SameLine(); if (ui.Button("All cheats off")) { Do(c, new Cheat(CheatKind.AllOff)); _onlyKnown = s.OnlyKnown = false; }
+        var s = _sim!; ui.Text(_on == "" ? "No cheats are on." : "The orange ones are on.", _on == "" ? Dim : Orange, 14); ui.SameLine(); if (ui.Button("All cheats off")) { Do(c, new Cheat(CheatKind.AllOff)); _onlyKnown = s.OnlyKnown = s.ShowAll = false; }
         for (var i = 0; i < Switches.Length; i++) { var (k, name) = Switches[i]; var on = s.On(k); if (ui.Cheat(name, ref on)) Do(c, new Cheat(k, on ? 1 : 0)); if (k == CheatKind.FreezeOurs) { var all = s.On(CheatKind.FreezeBugs) && s.On(CheatKind.FreezeOurs); ui.SameLine(); if (ui.Cheat("Freeze everybody", ref all)) { Do(c, new Cheat(CheatKind.FreezeBugs, all ? 1 : 0)); Do(c, new Cheat(CheatKind.FreezeOurs, all ? 1 : 0)); } } else if (i is 0 or 2 or 5 or 8) ui.SameLine(); }
-        if (ui.Cheat("Show only what our side sees", ref _onlyKnown)) { s.OnlyKnown = _onlyKnown; if (c.Speed == 0) c.Watch.Steps = 1; }
+        if (c.War is not null) { var all = s.ShowAll; if (ui.Cheat("Show all of the planet and every bug", ref all)) { s.ShowAll = all; if (c.Speed == 0) c.Watch.Steps = 1; } } else if (ui.Cheat("Show only what our side sees", ref _onlyKnown)) { s.OnlyKnown = _onlyKnown; if (c.Speed == 0) c.Watch.Steps = 1; }
         ui.Space(); ui.Text("Tools: choose one, then click on the ground. Right click or Esc puts it away.", Bone, 15);
         Pick(ui, "Put somebody here", Tool.Put); ui.SameLine(); Pick(ui, "Explosion here", Tool.Burst); ui.SameLine(); Pick(ui, "Move groups here", Tool.Bring); Pick(ui, "Kill", Tool.Kill); ui.SameLine(); Pick(ui, "Hurt", Tool.Hurt); ui.SameLine(); Pick(ui, "Heal", Tool.Heal); ui.SameLine(); if (ui.Button("Clear the dead")) Do(c, new Cheat(CheatKind.ClearDead));
         if (_tool == Tool.Put)

@@ -154,24 +154,26 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
 /// <summary>The still things that belong to the land: trench timber and dead trees, through the ordinary mesh pass.</summary>
 public sealed class GroundDressing
 {
-    private readonly MeshPass _meshes; private readonly GroundPass _ground; private readonly Model[] _walls, _trees; private readonly Model _board; private readonly List<Matrix4x4>[] _wallAt, _treeAt; private readonly List<Matrix4x4> _boardAt = [];
-    private long _timber = -1; private (int, int, int) _wood = (int.MinValue, 0, 0); private readonly List<LandTree> _found = [];
+    private readonly MeshPass _meshes; private readonly GroundPass _ground; private readonly Model[] _walls, _trees; private readonly Model _board; private readonly List<Matrix4x4>[] _wallAt; private readonly List<Matrix4x4> _boardAt = [];
+    private long _timber = -1; private (int, int, int) _wood = (int.MinValue, 0, 0);
 
     public GroundDressing(MeshPass meshes, GroundPass ground)
     {
         _meshes = meshes; _ground = ground; var folder = Path.Combine(AssetFolder.Find(), "models"); Model Load(string n) => GlbLoader.Load(Path.Combine(folder, n + ".glb"));
         _walls = [Load("revet_a"), Load("revet_b"), Load("revet_c")]; _board = Load("duckboard"); _trees = new[] { "dead_tree_a", "dead_tree_b", "dead_tree_c", "dead_tree_d" }.Where(n => File.Exists(Path.Combine(folder, n + ".glb"))).Select(Load).ToArray();
-        _wallAt = _walls.Select(_ => new List<Matrix4x4>()).ToArray(); _treeAt = _trees.Select(_ => new List<Matrix4x4>()).ToArray();
+        _wallAt = _walls.Select(_ => new List<Matrix4x4>()).ToArray();
     }
 
     /// <summary>Longest time a frame spent laying timber and trees since the count was reset.</summary>
     public double WorstMs { get; set; }
     private int _since;
-    public int Trees => _treeAt.Sum(t => t.Count);
+    public int Trees { get; private set; }
 
     /// <summary>Before each frame: lays timber again if a trench changed, and moves the wood along with the camera.</summary>
     /// <param name="reach">How far round the focus trees are wanted, in metres.</param>
-    public void Frame(Vector3 focus, float reach)
+    /// <param name="keep">0..1: how many of them. From far up trees are dots: they go one by one, not all at once.</param>
+    /// <param name="aside">The wood is looked up on another thread and planted a few frames later. False: now (captures).</param>
+    public void Frame(Vector3 focus, float reach, float keep = 1, bool aside = false)
     {
         var earth = _ground.Earth; var tiles = _ground.Tiles; var start = System.Diagnostics.Stopwatch.GetTimestamp(); _since++;
         // Broken timber disappears within half a second, not shell by shell: laying it all again costs more than a frame should.
@@ -181,10 +183,23 @@ public sealed class GroundDressing
             _meshes.Draw(_board, CollectionsMarshal.AsSpan(_boardAt)); WorstMs = Math.Max(WorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
         if (_trees.Length == 0) return;
-        var ring = (int)MathF.Ceiling(Math.Clamp(reach, 200, 2600) / (float)ILand.TreeCell / 4) * 4; var at = ((int)Math.Floor((focus.X + tiles.OriginX) / ILand.TreeCell / 4) * 4, (int)Math.Floor((focus.Z + tiles.OriginZ) / ILand.TreeCell / 4) * 4, ring); if (at == _wood) return;
-        _wood = at; _found.Clear(); foreach (var t in _treeAt) t.Clear();
-        for (var z = -ring; z < ring + 4; z++) for (var x = -ring; x < ring + 4; x++) earth.Land.Trees(at.Item1 + x, at.Item2 + z, _found);
-        foreach (var t in _found) _treeAt[t.Kind % _trees.Length].Add(Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateRotationY(t.Yaw) * Matrix4x4.CreateTranslation((float)(t.X - tiles.OriginX), earth.Roofed(t.X, t.Z) - 0.1f, (float)(t.Z - tiles.OriginZ)));
-        for (var i = 0; i < _trees.Length; i++) _meshes.Draw(_trees[i], CollectionsMarshal.AsSpan(_treeAt[i]), fadeNearCamera: true);
+        if (_planting is { IsCompleted: true } done) { _planting = null; Plant(done.GetAwaiter().GetResult()); } if (_planting is not null) return;
+        var eighths = (int)MathF.Ceiling(Math.Clamp(keep, 0, 1) * 8); var ring = eighths == 0 ? 0 : (int)MathF.Ceiling(Math.Clamp(reach, 200, 2600) / (float)ILand.TreeCell / 4) * 4; var at = ((int)Math.Floor((focus.X + tiles.OriginX) / ILand.TreeCell / 4) * 4, (int)Math.Floor((focus.Z + tiles.OriginZ) / ILand.TreeCell / 4) * 4, ring * 16 + eighths); if (ring == 0) at = (0, 0, 0); if (at == _wood) return;
+        _wood = at; double ox = tiles.OriginX, oz = tiles.OriginZ; if (aside) _planting = Task.Run(() => Wood(at.Item1, at.Item2, ring, eighths, ox, oz, false)); else Plant(Wood(at.Item1, at.Item2, ring, eighths, ox, oz, true));
+    }
+    private Task<(List<Matrix4x4>[] At, double X, double Z)>? _planting;
+
+    private void Plant((List<Matrix4x4>[] At, double X, double Z) wood)
+    {
+        // The origin may have moved on while they were looked up.
+        var by = new Vector3((float)(wood.X - _ground.Tiles.OriginX), 0, (float)(wood.Z - _ground.Tiles.OriginZ)); for (var i = 0; i < _trees.Length; i++) { var l = CollectionsMarshal.AsSpan(wood.At[i]); if (by != default) foreach (ref var m in l) m.Translation += by; _meshes.Draw(_trees[i], l, fadeNearCamera: true); } Trees = wood.At.Sum(t => t.Count);
+    }
+
+    /// <param name="now">The ground may be asked as it is now; otherwise, beside the rules, only the untouched land.</param>
+    private (List<Matrix4x4>[] At, double X, double Z) Wood(int cellX, int cellZ, int ring, int eighths, double ox, double oz, bool now)
+    {
+        var earth = _ground.Earth; var all = _trees.Select(_ => new List<Matrix4x4>()).ToArray(); var found = new List<LandTree>(); if (ring > 0) for (var z = -ring; z < ring + 4; z++) for (var x = -ring; x < ring + 4; x++) earth.Land.Trees(cellX + x, cellZ + z, found);
+        foreach (var t in found) if (eighths == 8 || ((int)(t.X * 7.3 + t.Z * 13.7) & 7) < eighths) all[t.Kind % all.Length].Add(Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateRotationY(t.Yaw) * Matrix4x4.CreateTranslation((float)(t.X - ox), (now ? earth.Roofed(t.X, t.Z) : earth.Land.Height(t.X, t.Z)) - 0.1f, (float)(t.Z - oz)));
+        return (all, ox, oz);
     }
 }
