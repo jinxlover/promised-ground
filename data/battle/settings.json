@@ -7,7 +7,7 @@
     "internal: shown by its raw name, only with 'More'. unused: never shown, because the rules don't read it, or not in the battles one can play now (those begin with the bugs gathered and the scouting done). Take it off this list when that changes.",
     "A test fails if a number in the files is in none of the lists, or if a key here fits nothing."
   ],
-  "tabs": [ "Soldiers", "Weapons", "Artillery", "Bugs", "How they behave", "Battle size", "War", "Prices", "The Hive" ],
+  "tabs": [ "Soldiers", "Weapons", "Artillery", "Bugs", "How they behave", "Battle size", "War", "Prices", "The Hive", "Planet" ],
   "who": {
     "bug_hurrier":    { "many": "Blade bugs",  "one": "Blade bug",  "tab": "Bugs" },
     "bug_shoveller":  { "many": "Shield bugs", "one": "Shield bug", "tab": "Bugs" },
@@ -48,7 +48,13 @@
     "refill": {"many": "one new soldier for a thin squad", "one": "one new soldier for a thin squad", "tab": "Prices"},
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
     "artillery": {"many": "research: artillery", "one": "research: artillery", "tab": "Prices"},
-    "nest": {"many": "a nest of bugs", "one": "a nest of bugs", "tab": "The Hive"}
+    "nest": {"many": "a nest of bugs", "one": "a nest of bugs", "tab": "The Hive"},
+    "small": {"many": "small planets", "one": "small planet", "tab": "Planet"},
+    "standard": {"many": "standard planets", "one": "standard planet", "tab": "Planet"},
+    "vast": {"many": "vast planets", "one": "vast planet", "tab": "Planet"},
+    "ore_iron": {"many": "iron", "one": "iron", "tab": "Planet"},
+    "ore_nitre": {"many": "nitre", "one": "nitre", "tab": "Planet"},
+    "ore_copper": {"many": "copper", "one": "copper", "tab": "Planet"}
   },
   "handles": [
     { "id": "guns", "name": "How deadly guns are", "means": "Rifles, machine guns and launchers.", "range": [0.25, 4],
@@ -138,6 +144,27 @@
       "howitzers": {"name": "Howitzers", "means": "Before \"starting stock\" in the menu.", "range": [0, 12], "acts": "new"},
       "patchNear": {"name": "Ore in a small field", "means": "Before \"starting stock\" in the menu.", "range": [0, 100000], "acts": "new"},
       "patchFar": {"name": "Ore in a rich field", "means": "Before \"starting stock\" in the menu.", "range": [0, 500000], "acts": "new"}
+    } },
+    { "tab": "Planet", "group": "{Many}", "at": "planet.planet", "numbers": {
+      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 4 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
+      "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
+      "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
+      "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},
+      "ores.*.clear": {"name": "No wild {one} nearer than (m)", "means": "To either start.", "range": [0, 20000], "acts": "new"},
+      "ores.*.within": {"name": "More {one} within (m)", "means": "Planets without it are thrown away.", "range": [2500, 40000], "acts": "new"}
+    } },
+    { "tab": "Planet", "group": "Fields", "at": "planet.planet.fields", "numbers": {
+      "richer": {"name": "Distance that makes fields twice as rich (m)", "means": "From both starts. Less: the far ones are far richer.", "range": [1000, 40000], "acts": "new"},
+      "finds": {"name": "Our people find ore within (m)", "means": "", "range": [50, 5000]}
+    } },
+    { "tab": "Planet", "group": "Mountains, rivers, woods", "at": "planet.planet.land", "numbers": {
+      "ranges": {"name": "Mountain ranges", "means": "On a planet of 32 km.", "range": [0, 40], "acts": "new"},
+      "rangeHeight": {"name": "How high they are (m)", "means": "", "range": [50, 600], "acts": "new"},
+      "passEvery": {"name": "A pass every (m)", "means": "", "range": [700, 8000], "acts": "new"},
+      "fordEvery": {"name": "A ford every (m)", "means": "Elsewhere nobody crosses a river.", "range": [800, 10000], "acts": "new"},
+      "lakes": {"name": "Lakes", "means": "On a planet of 32 km.", "range": [0, 40], "acts": "new"},
+      "steepCost": {"name": "Steep ground is slower (times)", "means": "When they choose a way.", "range": [1, 30], "acts": "new"},
+      "woodCost": {"name": "Woods are slower (times)", "means": "When they choose a way.", "range": [1, 10], "acts": "new"}
     } },
     { "tab": "War", "group": "Green soldiers and veterans", "at": "war.steady", "numbers": {
       "far": {"name": "Green soldiers open fire at", "means": "Times \"open fire from\" under How they behave.", "range": [0.3, 2.5]},
@@ -441,12 +468,14 @@
   "internal": [
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
     "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top",
-    "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy"
+    "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy",
+    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*"
   ],
   "unused": [
     "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
     "tactics.squads.frontShare", "tactics.squads.spacing", "tactics.squads.holdFire", "tactics.squads.quiet",
-    "bodies.kinds.bug_porter.strike", "bodies.kinds.bug_porter.pause", "bodies.kinds.bug_porter.reach"
+    "bodies.kinds.bug_porter.strike", "bodies.kinds.bug_porter.pause", "bodies.kinds.bug_porter.reach",
+    "planet.planet.ores.ore_coal.*", "planet.planet.ores.ore_stone.*", "planet.planet.ores.ore_crude.*", "planet.planet.ores.ore_heavy.*"
   ]
 }

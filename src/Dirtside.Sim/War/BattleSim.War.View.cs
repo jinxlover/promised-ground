@@ -55,7 +55,8 @@ public sealed partial class BattleSim : IWar
         return n;
     }
 
-    public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, true); return n; }
+    public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, p[i].Found); return n; }
+    public PlanetMap? Map => _w?.Planet.Map;
     public int CopyNews(Span<News> into) { if (_w is not { } w) return 0; var n = Math.Min(Math.Min(w.NewsN, w.News.Length), into.Length); for (var i = 0; i < n; i++) into[i] = w.News[(w.NewsN - 1 - i) % w.News.Length]; return n; }
 
     /// <summary>The list of places for the picture: the guns that are there, and every building.</summary>

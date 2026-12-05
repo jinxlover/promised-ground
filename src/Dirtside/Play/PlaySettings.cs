@@ -1,9 +1,10 @@
 using System.Text.Json;
+using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
 /// <summary>What the player chose, remembered in %LOCALAPPDATA%\Dirtside\play.json.</summary>
-public sealed record PlaySettings(string Quality = "normal", bool FullScreen = false, float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300)
+public sealed record PlaySettings(string Quality = "normal", bool FullScreen = false, float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300, string Planet = "1", WarSetup? War = null)
 {
     public static string Usual => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dirtside", "play.json");
 
@@ -12,7 +13,7 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         try
         {
             var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path)) ?? new();
-            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600) };
+            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Planet = s.Planet ?? "1" };
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }

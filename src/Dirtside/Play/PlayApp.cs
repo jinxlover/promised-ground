@@ -333,7 +333,7 @@ public sealed class PlayApp
         {
             ui.Text(end switch { BattleEnd.NoPeople => "The trench has fallen", BattleEnd.NoBugs => "Every bug is dead", BattleEnd.Won => "You have won (you said so)", BattleEnd.Lost => "You have lost (you said so)", _ => "The bugs are going home" }, null, 24);
             ui.Text($"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every nest has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died.");
-            ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine(); if (ui.Button("Again", 136)) Begin(Setup); ui.SameLine(); if (ui.Button("New battle", 136)) { _endSeen = true; _menu.Show(PlayMenu.Page.NewBattle); }
+            ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine(); if (ui.Button("Again", 136)) Begin(Setup); ui.SameLine(); if (ui.Button("New battle", 136)) { _endSeen = true; _menu.Show(Setup.War is null ? PlayMenu.Page.NewBattle : PlayMenu.Page.NewWar); }
         }
         ui.EndPanel();
     }

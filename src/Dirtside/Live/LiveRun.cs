@@ -18,7 +18,7 @@ namespace Dirtside.Live;
 public static class LiveRun
 {
     public const string Usage =
-        "usage: Dirtside --live battle|gate|standin|factory|range|yard|lineup --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
+        "usage: Dirtside --live battle|gate|standin|planet|factory|range|yard|lineup --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
         "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "                [--also \"name=X,Z,WIDTH,YAW,PITCH;...\"]   more stills of the same moment, beside the first\n" +
@@ -28,11 +28,18 @@ public static class LiveRun
     private sealed record Options(string Sim, string Out, double From, float X, float Z, float Width, float Yaw, float Pitch, float Seconds, int Fps, Vector4 Drift,
         int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1, string[]? Also = null);
 
+    /// <summary>The ground of a standard planet. Says where there is something to look at.</summary>
+    private static PlanetLand Planet(ulong seed)
+    {
+        var m = PlanetMap.Make(seed, WarSetup.Standard); static string At(Vector2 p) => FormattableString.Invariant($"{p.X:0},{p.Y:0}"); Console.WriteLine($"planet {seed}: ship {At(m.Ship)}; Hive {At(m.Hive)}; fords {string.Join(' ', m.Land.Fords.Take(4).Select(At))}; passes {string.Join(' ', m.Land.Passes.Where(p => m.Land.River(p.X, p.Y) > 900).Take(4).Select(At))}; lakes {string.Join(' ', m.Land.Lakes.Take(3).Select(l => At(new(l.X, l.Z))))}; fields {string.Join(' ', m.Fields.Where(f => !f.Start).Take(3).Select(f => At(new(f.X, f.Z))))}"); return m.Land;
+    }
+
     public static int Run(string[] args)
     {
-        var o = Parse(args); var earth = new Earth(new Land(o.Seed)); var quality = Quality.Parse(o.Quality);
+        var o = Parse(args); var earth = new Earth(o.Sim == "planet" ? Planet(o.Seed) : new Land(o.Seed)); var quality = Quality.Parse(o.Quality);
         ISim sim = o.Sim switch
         {
+            "planet" => new StandIn(o.Seed, 1, 1, earth.Height), // a war's planet, empty
             "standin" => new StandIn(o.Seed, o.Bugs, o.Men, earth.Height),
             "battle" => new Dirtside.Sim.Battle.BattleSim(new Dirtside.Sim.Battle.BattleSetup(o.Seed, o.Bugs, o.Men, Dirtside.Sim.Battle.BattleField.Country(earth, o.Seed, o.Men)) { Gathered = true }),
             "factory" => new Dirtside.Sim.Factory.FactorySim(o.Seed, earth.Height),

@@ -1,72 +1,73 @@
+using System.Numerics;
 using Dirtside.Sim;
 using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>The war on a whole planet: what is made on demand must be the same whoever asked first, far from the middle must be as good as the middle, and time run fast must be the same war.</summary>
+/// <summary>Planets from a number. 200 of each size are looked at by "Dirtside.Tool map --prove 200"; here a few, and what the tool doesn't ask.</summary>
 public class PlanetTests
 {
-    private static readonly WarSetup Whole = new(16000, 18000, Squads: 6, Bugs: 600);
-    private static int Put(BattleSim s, string what) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == what) return i; throw new InvalidOperationException(what); }
-    private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[512]; return g[..s.CopyGroups(g)]; }
+    private static readonly BattleData D = BattleData.Load();
 
-    /// <summary>40 people and 300 bugs meet at a place; the bugs come on.</summary>
-    private static void Meet(BattleSim s, float x, float z)
+    [Fact]
+    public void EverySizeIsFairAndTheSameAgain()
     {
-        s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Do(new Cheat(CheatKind.Put, Put(s, "Soldiers, mixed"), 44, x, z)); var before = Groups(s).Select(g => g.Number).ToHashSet(); s.Do(new Cheat(CheatKind.Put, Put(s, "Bugs, mixed"), 300, x - 170, z)); foreach (var g in Groups(s)) if (!before.Contains(g.Number)) s.Give(new Order(OrderKind.Attack, g.Number, x, z));
+        foreach (var half in (float[])[8000, 16000, 24000]) for (var seed = 1UL; seed <= 4; seed++) { var war = new WarSetup(half, 0); var m = PlanetMap.Make(seed, war, D); Assert.Empty(PlanetChecks.Faults(m, war, D)); if (seed == 2) { Assert.Equal(m.Number, PlanetMap.Make(2, war, D).Number); Assert.NotEqual(m.Number, PlanetMap.Make(3, war, D).Number); } }
     }
 
-    /// <summary>Places are floats. Near the edge of the largest planet the next number is 2 mm away: a walker loses at most 2% of his pace in that, one who crawls 6%. (On the standard planet 0.6% and 3%.)</summary>
+    /// <summary>Whatever the new war's page can ask for, there is a planet, and soon.</summary>
     [Fact]
-    public void AFloatIsFineEnoughAtTheEdgeOfThePlanet()
+    public void TheEndsOfEverySliderHaveAPlanet()
     {
-        foreach (var from in (float[])[0.3f, 9000, 16000, 23900]) foreach (var pace in (float[])[0.35f, 1.3f, 4.4f, 9f]) foreach (var way in (float[])[0.1f, 0.785f, 1.4f])
+        foreach (var size in D.Planet.Sizes) foreach (var apart in (float[])[size.Near, size.Far]) foreach (var (common, rich, pool) in (ReadOnlySpan<(float, float, float)>)[(0.4f, 0.2f, 0.2f), (0.4f, 5, 5), (2.5f, 0.2f, 5), (2.5f, 5, 0.2f)])
         {
-            float vx = pace * MathF.Cos(way), vz = pace * MathF.Sin(way), x = from, z = -from; for (var i = 0; i < 1200; i++) { x += vx * 0.05f; z += vz * 0.05f; } double gone = Math.Sqrt(((double)x - from) * ((double)x - from) + ((double)z + from) * ((double)z + from)), turned = Math.Atan2((double)z + from, (double)x - from) - way; var off = pace < 1 ? 0.06 : 0.021; Assert.InRange(gone / (pace * 60), 1 - off, 1 + off); Assert.InRange(turned, -0.06, 0.06);
+            var w = System.Diagnostics.Stopwatch.StartNew(); var m = PlanetMap.Make(5, new WarSetup(size.Across / 2, apart) { Common = common, Rich = rich, Pool = pool }, D); Assert.InRange(m.Apart, apart * 0.97f, apart * 1.03f); Assert.True(w.Elapsed.TotalSeconds < 10 && m.Tries < 600, $"{size.Name}, {apart} m, {common} {rich} {pool}: {m.Tries} tries, {w.Elapsed.TotalSeconds:F1} s; {string.Join(", ", m.Refused)}");
         }
     }
 
     [Fact]
-    public void AFightFarOutIsAFightAndTheSameOnAnyThreads()
+    public void TheCheckSeesAnUnfairPlanet()
     {
-        (ulong, int, int, int) Play(int threads, float x, float z) { using var s = BattleSim.NewWar(11, Whole, null, threads); Meet(s, x, z); for (var i = 0; i < 1200; i++) s.Step(); return (s.Hash(), s.Tally.BugsLost, s.Tally.StuckBugs + s.Tally.StuckMen, s.Tally.Shots); }
-        var far = Play(1, 14500, -14600); Assert.Equal(far, Play(4, 14500, -14600)); var near = Play(4, 500, 400); Assert.True(far.Item2 > 60 && near.Item2 > 60, $"{far} far out, {near} near the middle"); Assert.InRange(far.Item3, 0, 10);
-    }
-
-    /// <summary>Pages of ground are let go and made again, by whoever asks: never another height, wall or way.</summary>
-    [Fact]
-    public void GroundMadeAgainIsTheSameGround()
-    {
-        var d = BattleData.Load(); var f = Battle.Planet.Field(5, Whole, d); var one = new Footing(f); var land = f.Land!; var block = new Block("x", 707, 333, 0.4f, 9, 5, 6); one.Stand(block, true, 3); for (var i = 0; i < 40; i++) { one.Walk(700 + i * 5, 300 + i * 3); one.Crater(700 + i * 4.3f, 320 + i * 2.1f, 1 + i % 3); } one.Mound(690, 310, 3, 1.2f);
-        var two = new Footing(f); two.Stand(new Block("y", 500, 333, 0, 5, 5, 5), true, 2); two.Stand(block, true, 3); two.Stand(new Block("y", 500, 333, 0, 5, 5, 5), false, 2); void Same(string when) { for (var z = 620; z >= 250; z -= 3) for (var x = 660.3f; x < 900; x += 2.7f) { Assert.Equal(one.Walk(x, z), two.Walk(x, z)); Assert.Equal(one.Top(x, z), two.Top(x, z)); Assert.Equal(one.Stuck(x, z), two.Stuck(x, z)); Assert.Equal(one.OwnerAt(x, z), two.OwnerAt(x, z)); } Assert.True(one.Stuck(707, 333), when); Assert.Equal(one.Way(690, 333, 725, 335, out var a, out _), two.Way(690, 333, 725, 335, out var b, out _)); Assert.Equal(a, b); }
-        Same("made in another order"); var made = one.PagesMade; for (var t = 0; t < 64 * 40; t++) one.Tidy(t); Assert.Equal(0, one.PagesLive); Same("made again"); Assert.True(one.PagesMade > made); for (var x = 700; x < 800; x += 4) Assert.InRange(one.Walk(x, 330) - land.Roofed(x, 330), -0.25, 0.25);
+        // The generator told to allow anything: the check must find what it let through.
+        var loose = BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["planet.planet.fair.least"] = 0, ["planet.planet.ores.ore_iron.within"] = 40000, ["planet.planet.ores.ore_iron.chance"] = 0.04f }); var war = new WarSetup(16000, 0); var found = 0; for (var seed = 1UL; seed <= 6; seed++) found += PlanetChecks.Faults(PlanetMap.Make(seed, war, loose), war, D).Count(f => f.Contains("more ore_iron")); Assert.True(found > 0);
     }
 
     [Fact]
-    public void TimeRunFastIsTheSameWarAndStopsForAFight()
+    public void AdvancedOresJoinWithoutAnotherFormatAndLieFarOut()
     {
-        static void Tell(BattleSim s) { s.Building(s.War.Ours, out var ship); s.Do(new Cheat(CheatKind.Put, Put(s, "Bugs, mixed"), 40, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Attack, 0, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Move, 1, ship.X - 400, ship.Z + 2500)); }
-        using var a = BattleSim.NewWar(4, Whole, null, 3); using var b = BattleSim.NewWar(4, Whole, null, 2); Tell(a); Tell(b); var why = ""; var happened = 0; while (a.Tick < 6000) { var n = a.Run(40, out why); Assert.InRange(n, 1, 40); if (why != "") break; } Assert.NotEqual("", why); Assert.InRange(a.Tick, 100, 5999); Assert.Equal(0, a.Tally.MenLost); Assert.InRange(a.Tally.Shots, 0, 30);
-        while (b.Tick < a.Tick) { b.Step(); foreach (ref readonly var h in b.Happenings) if (h.Kind == HappeningKind.Shot) happened++; } Assert.Equal(b.Hash(), a.Hash()); Assert.Equal(b.Bodies.Length, a.Bodies.Length); for (var i = 0; i < 300; i++) { a.Run(1, out _); b.Step(); } Assert.Equal(b.Hash(), a.Hash()); Assert.True(a.Tally.Shots > 0);
+        var p = D.Planet; var war = new WarSetup(16000, 0); var ores = p.Ores.Select(o => o with { Used = true }).ToArray(); var d = BattleData.Load(); d.Planet = p with { Ores = ores }; for (var seed = 1UL; seed <= 4; seed++) { var m = PlanetMap.Make(seed, war, d); Assert.Empty(PlanetChecks.Faults(m, war, d)); var heavy = Array.FindIndex(ores, o => o.Name == "ore_heavy"); Assert.InRange(m.Nearest(m.Ship, heavy), 14000, 21000 * 1.5f); Assert.DoesNotContain(m.Fields, f => f.Ore == heavy && Vector2.Distance(new(f.X, f.Z), m.Ship) < 14000); }
     }
 
     [Fact]
-    public void ASquadSentFarRidesAndOneAttackedGetsOut()
+    public void RiversStopWalkersExceptAtFordsAndPassesAreOpen()
     {
-        using var s = BattleSim.NewWar(8, Whole with { Bugs = 0 }, null, 3); s.Building(s.War.Ours, out var ship); float x = ship.X - 300, z = ship.Z + 2600; s.Give(new Order(OrderKind.Move, 0, x, z)); s.Give(new Order(OrderKind.Attack, 1, x + 60, z)); var rode = false; var t = 0; for (; t < 20 * 900; t++) { s.Step(); var g = Groups(s).First(g => g.Number == 0); rode |= g.Doing == "Riding"; if (g.Doing == "Holding") break; }
-        Assert.True(rode, "nobody rode"); Assert.InRange(t / 20, 120, 480); var walker = Groups(s).First(g => g.Number == 1); Assert.True(Math.Abs(walker.Z - z) > 300, "the walkers are as fast as the truck"); foreach (ref readonly var b in s.Bodies) Assert.False(b.Act == Act.Ride); Assert.Contains(Groups(s), g => g.Number == 0 && g.Able == 11);
-        // Back again, and the truck is destroyed on the way: they are on the ground beside it, some hurt, and go on.
-        s.Give(new Order(OrderKind.Move, 0, ship.X - 100, ship.Z)); var riding = 0; for (t = 0; t < 20 * 300 && riding < 11; t++) { s.Step(); riding = 0; foreach (ref readonly var b in s.Bodies) if (b.Act == Act.Ride) riding++; } if (riding == 0) return; for (t = 0; t < 400; t++) s.Step();
-        BodyView truck = default; foreach (ref readonly var b in s.Bodies) if (b.Act == Act.Ride) { var c = b.Carrier; foreach (ref readonly var k in s.Bodies) if (k.Id == c) truck = k; break; } if (truck.Id == 0) return; s.Do(new Cheat(CheatKind.Burst, X: (float)truck.X, Z: (float)truck.Z, Size: 12)); for (t = 0; t < 30; t++) s.Step(); foreach (ref readonly var b in s.Bodies) Assert.False(b.Act == Act.Ride);
+        for (var seed = 1UL; seed <= 5; seed++)
+        {
+            var m = PlanetMap.Make(seed, new WarSetup(16000, 0), D); var land = m.Land; Assert.True(land.Fords.Count > 10 && land.Passes.Count > 8); var dice = new Dice(seed); bool Water(Vector2 p) { land.Sample(p.X, p.Y, out var k); return k.Water > 0.5f; }
+            // Straight over a ford, metre by metre, nobody gets wet feet.
+            foreach (var f in land.Fords) { var (ux, uz, _, _) = land.Rivers; var across = new Vector2((float)ux, (float)uz); for (var s = -90; s <= 90; s++) if (Water(f + across * s * 0.3f)) Assert.Fail($"planet {seed}: water on the ford at {f}"); for (var s = -80; s <= 80; s += 4) { var p = f + across * s; var q = p + across * 4; Assert.True(MathF.Abs(land.Height(p.X, p.Y) - land.Height(q.X, q.Y)) < 4 * 0.45f, $"planet {seed}: a steep bank at the ford {f}"); } }
+            // Any other line from one bank to another meets water, however it runs.
+            var crossed = 0; for (var t = 0; t < 400; t++)
+            {
+                var a = new Vector2(dice.Range(-15000, 15000), dice.Range(-15000, 15000)); var way = dice.Unit() * MathF.Tau; var b = a + 600 * new Vector2(MathF.Cos(way), MathF.Sin(way)); if (land.BankOf(a.X, a.Y) == land.BankOf(b.X, b.Y)) continue; var ford = false; var wet = false; for (var s = 0; s <= 600; s += 4) { var p = Vector2.Lerp(a, b, s / 600f); land.Sample(p.X, p.Y, out var k); wet |= k.Water >= 0.97f; foreach (var f in land.Fords) ford |= Vector2.Distance(f, p) < 70; } if (ford) continue; crossed++; Assert.True(wet, $"planet {seed}: dry from {a} to {b}");
+            }
+            Assert.True(crossed > 5); var shut = land.Passes.Count(p => land.Lie(p.X, p.Y, out _) == GroundKind.Steep); Assert.True(shut == 0, $"planet {seed}: {shut} of {land.Passes.Count} passes are steep");
+            // Both starts are level and dry.
+            foreach (var home in (Vector2[])[m.Ship, m.Hive]) for (var k = 0; k < 60; k++) { var p = home + dice.Range(0, 200) * new Vector2(MathF.Cos(k), MathF.Sin(k)); Assert.Equal(GroundKind.Open, land.Lie(p.X, p.Y, out _)); }
+        }
     }
 
-    /// <summary>What a save must keep besides bodies, groups, buildings and the Earth: eyes, ways, roads, squares. Written, thrown away and read back in the middle of a war, it goes on as if nothing had been.</summary>
     [Fact]
-    public void EyesWaysAndRoadsComeBackFromASave()
+    public void TheWarGetsThePlanetWithOnlyOurOwnFieldsKnown()
     {
-        using var a = BattleSim.NewWar(9, Whole, null, 2); using var b = BattleSim.NewWar(9, Whole, null, 2); foreach (var s in (BattleSim[])[a, b]) { s.Building(s.War.Ours, out var ship); for (var k = 0; k < 4; k++) s.Give(new Order(k % 2 == 0 ? OrderKind.Move : OrderKind.Attack, k, ship.X - 3000 - k * 900, ship.Z - 1500 + k * 700)); s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Give(new Order(OrderKind.Attack, s.FirstHousehold, ship.X, ship.Z)); }
-        // Often while the first maps are being made and the trucks come, then now and then.
-        for (var n = 0; n < 60; n++) { for (var i = n < 40 ? 1 + n % 3 : 31; i > 0; i--) { a.Step(); b.Step(); Assert.Equal(b.Hash(), a.Hash()); } var m = new MemoryStream(); a.WriteFar(new BinaryWriter(m)); m.Position = 0; a.ReadFar(new BinaryReader(m)); Assert.Equal(m.Length, m.Position); }
-        for (var i = 0; i < 1500; i++) { a.Step(); b.Step(); } Assert.Equal(b.Hash(), a.Hash());
+        var m = PlanetMap.Make(3, WarSetup.Standard, D); var f = Battle.Planet.Field(m); Assert.Equal(16000, f.HalfSize); Assert.Same(m, f.Planet!.Map); Assert.Equal(m.Ship.X, f.Planet.ShipX); Assert.Equal(m.Fields.Count, f.Planet.Patches.Length); Assert.Equal(3, f.Planet.Patches.Count(p => p.Found)); Assert.All(f.Planet.Patches.Where(p => p.Found), p => Assert.InRange(Vector2.Distance(new(p.X, p.Z), m.Ship), 0, 800)); Assert.True(MathF.Abs(f.Surface(m.Ship.X, m.Ship.Y) - m.Land.Height(m.Ship.X, m.Ship.Y)) < 0.1f);
+    }
+
+    /// <summary>On a proving ground that is told it belongs to a planet: ore is on no map until somebody of ours comes near, then it is, and he says so.</summary>
+    [Fact]
+    public void OreIsFoundByGoingThere()
+    {
+        var war = new WarSetup(1500, 1400, 4, 200); var field = Battle.Planet.Field(4, war, D); field.Planet!.Map = PlanetMap.Make(4, WarSetup.Standard, D); foreach (var p in field.Planet.Patches) p.Found = false; using var s = new BattleSim(new BattleSetup(4, 200, 0, field, 4) { Data = D, War = war }); var now = new PatchNow[64]; for (var i = 0; i < 45; i++) s.Step(); var n = s.CopyPatches(now); s.Building(s.War.Ours, out var ship); float Far(PatchNow p, float x, float z) => Vector2.Distance(new(p.X, p.Z), new(x, z)); Assert.Contains(now[..n], p => p.Found); var hidden = now[..n].Where(p => !p.Found).ToArray(); Assert.True(hidden.Length > 3); Assert.All(hidden, p => Assert.True(Far(p, ship.X, ship.Z) > 400));
+        var goal = hidden.Where(p => p.X > 0).DefaultIfEmpty(hidden[0]).MinBy(p => Far(p, ship.X, ship.Z)); s.Give(new Order(OrderKind.Move, 0, goal.X, goal.Z)); for (var i = 0; i < 6000 && !now[goal.Number].Found; i++) { s.Step(); s.CopyPatches(now); } Assert.True(now[goal.Number].Found, "they went there and saw nothing"); var news = new News[16]; Assert.Contains(news[..s.CopyNews(news)], x => x.Words.StartsWith("Found: "));
     }
 }

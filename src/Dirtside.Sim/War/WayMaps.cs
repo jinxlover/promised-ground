@@ -11,6 +11,8 @@ namespace Dirtside.Sim.Battle;
 internal sealed class WayMaps
 {
     public const float Cell = 8; private const int Big = 64, Tile = 256, In = 32, Wide = 64, Flat = 10, Maps = 192, Ring = 4096, None = int.MaxValue / 2, Pops = 16000, Batch = 8, MostNeeds = 48, KeepMap = 1200, KeepPiece = 1200, Again2 = 2400;
+    /// <summary>An 8 m square of water nobody gets through. 250: something stands there, which is only very dear.</summary>
+    private const byte Deep = 251;
     private sealed class Fine { public int Used; public readonly int[] Cost = new int[Wide * Wide]; }
     private sealed class Map
     {
@@ -20,7 +22,7 @@ internal sealed class WayMaps
     }
     private struct Job { public int Map, Tile, Born; public Fine Fine; public bool Done; }
 
-    private readonly Footing _g; private readonly ILand _land; private readonly float _half; private readonly int _c, _t; private readonly Map[] _map = new Map[Maps]; private readonly Queue<int> _todo = new(Maps);
+    private readonly Footing _g; private readonly ILand _land; /* a real planet knows its own coarse ground and on which bank of the rivers a place lies */ private readonly Overview? _o; private readonly PlanetLand? _planet; private readonly float _half; private readonly int _c, _t; private readonly Map[] _map = new Map[Maps]; private readonly Queue<int> _todo = new(Maps);
     private readonly ushort[] _step; private readonly byte[] _paved; private readonly byte[]?[] _road, _soil; private readonly int[] _soilUsed; private readonly object[] _gate = new object[16];
     private readonly Stack<Fine> _spareFine = new(); private readonly Stack<int[]> _spareCost = new(); private readonly Stack<byte[]> _spareSoil = new();
     private readonly int[] _want = new int[1 << 16]; private int _wantN; private readonly Queue<(int, int)> _pieces = new(1024); private readonly HashSet<long> _waiting = new(1024); private readonly Job[] _batch = new Job[Batch]; private int _batchN; private int _tick;
@@ -29,9 +31,9 @@ internal sealed class WayMaps
 
     public int PiecesLive { get; private set; } public int PiecesMade { get; private set; } public int MapsMade { get; private set; }
 
-    public WayMaps(Footing g, ILand land)
+    public WayMaps(Footing g, ILand land, Overview? overview = null)
     {
-        _g = g; _land = land; _half = g.Half; _c = (int)MathF.Ceiling(2 * g.Half / Big); _t = (int)MathF.Ceiling(2 * g.Half / Tile); _step = new ushort[_c * _c]; _paved = new byte[_c * _c]; _road = new byte[]?[_t * _t]; _soil = new byte[]?[_t * _t]; _soilUsed = new int[_t * _t]; for (var i = 0; i < Maps; i++) _map[i] = new Map(); for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); Parallel.For(0, _c, Ground);
+        _o = overview; _planet = land as PlanetLand; _g = g; _land = land; _half = g.Half; _c = (int)MathF.Ceiling(2 * g.Half / Big); _t = (int)MathF.Ceiling(2 * g.Half / Tile); _step = new ushort[_c * _c]; _paved = new byte[_c * _c]; _road = new byte[]?[_t * _t]; _soil = new byte[]?[_t * _t]; _soilUsed = new int[_t * _t]; for (var i = 0; i < Maps; i++) _map[i] = new Map(); for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); Parallel.For(0, _c, Ground);
     }
 
     // ---- The ground. Only from the land, what stands and what trucks have worn, so it can be forgotten and worked out again.
@@ -39,6 +41,8 @@ internal sealed class WayMaps
     /// <summary>What crossing one row of 64 m squares costs: 80 on level ground, more where it is steep or wet, 0 where nobody gets through.</summary>
     private void Ground(int cz)
     {
+        // A river is narrower than a square: nine looks can miss it, the planet's own overview never does.
+        if (_o is { } o) { for (var c = cz * _c; c < (cz + 1) * _c; c++) _step[c] = o.Cost[c] <= 0 ? (ushort)0 : (ushort)Math.Clamp(8 * Flat * o.Cost[c], 8 * Flat, 2800); return; }
         Span<float> h = stackalloc float[9]; for (var cx = 0; cx < _c; cx++)
         {
             int wet = 0, deep = 0; for (var k = 0; k < 9; k++) { h[k] = _land.Sample(cx * Big - _half + 10.7 + k % 3 * 21.3, cz * Big - _half + 10.7 + k / 3 * 21.3, out var kind); var d = Footing.Depth(kind); if (d == 255) deep++; else if (d > 0) wet++; }
@@ -57,7 +61,7 @@ internal sealed class WayMaps
             if (r is { } now) return now; byte[] s; lock (_spareSoil) s = _spareSoil.Count > 0 ? _spareSoil.Pop() : new byte[In * In]; float x0 = tile % _t * Tile - _half, z0 = tile / _t * Tile - _half; Span<float> h = stackalloc float[(In + 1) * (In + 1)]; for (var z = 0; z <= In; z++) for (var x = 0; x <= In; x++) h[z * (In + 1) + x] = _land.Height(x0 + x * Cell, z0 + z * Cell);
             for (var z = 0; z < In; z++) for (var x = 0; x < In; x++)
             {
-                var i = z * (In + 1) + x; float a = h[i], b = h[i + 1], c = h[i + In + 1], d = h[i + In + 2], gx = (b + d - a - c) / 16, gz = (c + d - a - b) / 16; _land.Sample(x0 + x * Cell + 4, z0 + z * Cell + 4, out var kind); var w = Footing.Depth(kind); s[z * In + x] = w == 255 ? (byte)250 : (byte)MathF.Min(200, Flat * Steep(MathF.Sqrt(gx * gx + gz * gz)) / (1 - 0.65f * w / 255));
+                var i = z * (In + 1) + x; float a = h[i], b = h[i + 1], c = h[i + In + 1], d = h[i + In + 2], gx = (b + d - a - c) / 16, gz = (c + d - a - b) / 16; _land.Sample(x0 + x * Cell + 4, z0 + z * Cell + 4, out var kind); var w = Footing.Depth(kind); s[z * In + x] = w == 255 ? Deep : (byte)MathF.Min(200, Flat * Steep(MathF.Sqrt(gx * gx + gz * gz)) / (1 - 0.65f * w / 255));
             }
             _g.Shut(x0, z0, In, Cell, s); Volatile.Write(ref r, s); return s;
         }
@@ -91,10 +95,16 @@ internal sealed class WayMaps
     /// <summary>The number of the map to a place, for somebody at fromX, fromZ (left out: for everybody, anywhere). Ask again at least every half minute as long as it is used, or it is given up. One thread.</summary>
     public int Ask(float x, float z, int tick, float fromX = float.NaN, float fromZ = float.NaN)
     {
-        var goal = BigAt(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; }
+        var goal = Dry(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; }
         if (at < 0) { at = old; LetGo(at); _map[at].Goal = goal; if (_map[at].At.Length == 0) { _map[at].At = new Fine?[_t * _t]; _map[at].Asked = new int[_t * _t]; } }
         var m = _map[at]; m.Used = tick; if (float.IsNaN(fromX)) { if (!m.Whole) { m.Whole = true; if (m.Reach != None) Solve(at); } return at; }
         var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost[from] <= m.Reach)) return at; if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return at; } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return at;
+    }
+
+    /// <summary>The square of a place. Where a river runs through it: the nearest square that can be walked on the same bank, so that nobody is sent to the wrong side.</summary>
+    private int Dry(float x, float z)
+    {
+        var c = BigAt(x, z); if (_step[c] != 0 || _planet is null || _o is null) return c; var bank = _planet.BankOf(x, z); var best = c; var bd = 1e9f; for (var oz = -2; oz <= 2; oz++) for (var ox = -2; ox <= 2; ox++) { int qx = c % _c + ox, qz = c / _c + oz; if ((uint)qx >= _c || (uint)qz >= _c) continue; var q = qz * _c + qx; if (_step[q] == 0 || _o.Bank[q] != bank) continue; var d = Vector2.DistanceSquared(Middle(q), new(x, z)); if (d < bd) { bd = d; best = q; } } return best;
     }
 
     private void Solve(int map) { var m = _map[map]; if (map == _now) { m.Again = 1; return; } if (m.Queued) return; m.Queued = true; _todo.Enqueue(map); }
@@ -182,7 +192,7 @@ internal sealed class WayMaps
     {
         ref var j = ref _batch[number]; var m = _map[j.Map]; if (m.Born != j.Born || !m.Made) return; var d = j.Fine.Cost; Array.Fill(d, None); int tx = j.Tile % _t, tz = j.Tile / _t; Span<int> step = stackalloc int[Wide * Wide]; step.Clear(); for (var qz = tz - 1; qz <= tz + 1; qz++) for (var qx = tx - 1; qx <= tx + 1; qx++)
         {
-            if ((uint)qx >= _t || (uint)qz >= _t) continue; var s = SoilOf(qz * _t + qx); var r = _road[qz * _t + qx]; int bx = (qx - tx) * In + In / 2, bz = (qz - tz) * In + In / 2; for (var z = Math.Max(0, -bz); z < Math.Min(In, Wide - bz); z++) for (var x = Math.Max(0, -bx); x < Math.Min(In, Wide - bx); x++) { int v = s[z * In + x]; if (v == 250) v = 400; else if (r is not null) v -= v * r[z * In + x] * 3 / 2040; step[(bz + z) * Wide + bx + x] = v; }
+            if ((uint)qx >= _t || (uint)qz >= _t) continue; var s = SoilOf(qz * _t + qx); var r = _road[qz * _t + qx]; int bx = (qx - tx) * In + In / 2, bz = (qz - tz) * In + In / 2; for (var z = Math.Max(0, -bz); z < Math.Min(In, Wide - bz); z++) for (var x = Math.Max(0, -bx); x < Math.Min(In, Wide - bx); x++) { int v = s[z * In + x]; if (v == Deep) v = 0; else if (v == 250) v = 400; else if (r is not null) v -= v * r[z * In + x] * 3 / 2040; step[(bz + z) * Wide + bx + x] = v; }
         }
         var heap = Heap ??= new long[Wide * Wide * 4]; var n = 0; void Push(int c, int v) { if (n == heap.Length) return; var k = (long)v << 12 | (uint)c; var i = n++; while (i > 0) { var up = (i - 1) / 2; if (heap[up] <= k) break; heap[i] = heap[up]; i = up; } heap[i] = k; }
         float x0 = tx * Tile - _half - Tile / 2, z0 = tz * Tile - _half - Tile / 2; for (var i = 0; i < Wide; i++) foreach (var c in (ReadOnlySpan<int>)[i, (Wide - 1) * Wide + i, i * Wide, i * Wide + Wide - 1])
@@ -201,7 +211,7 @@ internal sealed class WayMaps
     /// <summary>What the coarse map says of a point between its squares.</summary>
     private int Guess(Map m, float x, float z)
     {
-        var at = BigAt(x, z); var best = None; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = at % _c + ox, qz = at / _c + oz; if ((uint)qx >= _c || (uint)qz >= _c) continue; var c = qz * _c + qx; var v = m.Cost[c]; if (v >= None || v > m.Reach) continue; var p = Middle(c); var w = v + (int)(MathF.Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z)) * StepOf(at == c || _step[at] == 0 ? c : at) / Big); if (w < best) best = w; } return best;
+        var at = BigAt(x, z); var best = None; var bank = _o is null ? 0 : _planet!.BankOf(x, z); for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = at % _c + ox, qz = at / _c + oz; if ((uint)qx >= _c || (uint)qz >= _c) continue; var c = qz * _c + qx; var v = m.Cost[c]; if (v >= None || v > m.Reach) continue; if (_o is not null && _o.Bank[c] != bank && _o.Ground[c] != GroundKind.Ford && _o.Ground[at] != GroundKind.Ford) continue; var p = Middle(c); var w = v + (int)(MathF.Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z)) * StepOf(at == c || _step[at] == 0 ? c : at) / Big); if (w < best) best = w; } return best;
     }
 
     // ---- For a save. The roads can't be worked out again; the maps could, but not at the same moment, and then the war would go on a little differently.

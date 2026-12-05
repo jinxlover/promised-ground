@@ -1,0 +1,23 @@
+{
+  "_": "How a planet is made from its number (docs/design/PLANET.md 1 and 4). First guesses; balance is the owner's. Distances in metres. Every number needs a line in settings.json, and is felt in a new war only",
+  "planet": {
+    "sizes": [
+      { "name": "small",    "shown": "Small",    "across": 16000, "near": 7500,  "far": 11000, "scale": 0.5, "district": 2000, "riverEvery": 6000 },
+      { "name": "standard", "shown": "Standard", "across": 32000, "near": 15000, "far": 22000, "scale": 1,   "district": 4000, "riverEvery": 9500 },
+      { "name": "vast",     "shown": "Vast",     "across": 48000, "near": 22000, "far": 33000, "scale": 1,   "district": 4000, "riverEvery": 11000 }
+    ],
+    "_": "ores: good: what it is dug as (Good in WarView.cs), or none. used: false = known to the format, not in this demo. chance: in each district. amount: a field beside a start, before luck and distance. clear: no wild field nearer to a start. within: the nearest wild one is no further. fromUs: clear and within count from our ship only (the advanced things). pool, poolFrom, poolTo: the field beside each headquarters. first: one more field in the first hills",
+    "ores": [
+      { "name": "ore_iron",   "shown": "Iron",      "good": "iron",   "used": true,  "fromUs": false, "colour": "#2f6fd0", "chance": 0.45, "amount": 30000, "clear": 2500,  "within": 8000,  "pool": 90000, "poolFrom": 140, "poolTo": 165, "first": 0 },
+      { "name": "ore_nitre",  "shown": "Nitre",     "good": "nitre",  "used": true,  "fromUs": false, "colour": "#e8e2c8", "chance": 0.36, "amount": 30000, "clear": 2500,  "within": 12000, "pool": 50000, "poolFrom": 140, "poolTo": 165, "first": 0 },
+      { "name": "ore_copper", "shown": "Copper",    "good": "copper", "used": true,  "fromUs": false, "colour": "#e06a1c", "chance": 0.36, "amount": 30000, "clear": 2500,  "within": 12000, "pool": 50000, "poolFrom": 320, "poolTo": 460, "first": 30000 },
+      { "name": "ore_coal",   "shown": "Coal",      "good": "none",   "used": false, "fromUs": false, "colour": "#161616", "chance": 0.20, "amount": 30000, "clear": 2500,  "within": 12000, "pool": 50000, "poolFrom": 300, "poolTo": 750, "first": 0 },
+      { "name": "ore_stone",  "shown": "Stone",     "good": "none",   "used": false, "fromUs": false, "colour": "#9c9c9c", "chance": 0.17, "amount": 28000, "clear": 2500,  "within": 12000, "pool": 50000, "poolFrom": 300, "poolTo": 750, "first": 0 },
+      { "name": "ore_crude",  "shown": "Crude",     "good": "none",   "used": false, "fromUs": true,  "colour": "#00c2b8", "chance": 0.17, "amount": 90000, "clear": 9000,  "within": 15000, "pool": 0,     "poolFrom": 0,   "poolTo": 0,   "first": 0 },
+      { "name": "ore_heavy",  "shown": "Heavy ore", "good": "none",   "used": false, "fromUs": true,  "colour": "#b0179a", "chance": 0.16, "amount": 30000, "clear": 14000, "within": 21000, "pool": 0,     "poolFrom": 0,   "poolTo": 0,   "first": 0 }
+    ],
+    "fields": { "least": 0.6, "most": 1.5, "richer": 6000, "power": 1.2, "poolLuck": 0.1, "firstFrom": 1200, "firstTo": 2000, "radius": 8, "radiusRoot": 9, "finds": 400 },
+    "fair": { "reach": 9000, "least": 300000, "even": 1.5, "walk": 1.8, "patience": 300 },
+    "land": { "riverHalf": 16, "fordEvery": 3000, "fordHalf": 45, "ranges": 13, "between": 3, "rangeLength": 8000, "rangeHeight": 310, "rangeHalf": 430, "passEvery": 1900, "lakes": 8, "lakeHalf": 330, "steep": 0.5, "steepCost": 7, "woodCost": 1.6, "fordCost": 2, "slopeCost": 2.5 }
+  }
+}

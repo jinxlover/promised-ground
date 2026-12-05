@@ -46,10 +46,12 @@ internal sealed class BattleMap(BattleSim sim, float fx, float fz, float width)
         foreach (var ch in s.ToUpperInvariant()) { var k = ch is >= 'A' and <= 'Z' ? ch - 'A' : ch is >= '0' and <= '9' ? ch - '0' + 26 : -1; if (k >= 0) for (var v = 0; v < 5; v++) for (var u = 0; u < 3; u++) if ((Font[k] >> (14 - v * 3 - u) & 1) != 0) for (var q = 0; q < 4; q++) Dot(x + u * 2 + (q & 1), y + v * 2 + (q >> 1), r, g, b); else for (var q = 0; q < 4; q++) Dot(x + u * 2 + (q & 1), y + v * 2 + (q >> 1), 0, 0, 0, 0.35f); x += 8; }
     }
 
-    private void Write(string path)
+    private void Write(string path) => Png(path, W, H, _p);
+    /// <summary>Three bytes a pixel.</summary>
+    internal static void Png(string path, int w, int h, byte[] rgb)
     {
-        using var f = File.Create(path); f.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]); Span<byte> head = stackalloc byte[13]; BinaryPrimitives.WriteInt32BigEndian(head, W); BinaryPrimitives.WriteInt32BigEndian(head[4..], H); head[8] = 8; head[9] = 2; Chunk(f, "IHDR"u8, head);
-        using var m = new MemoryStream(); using (var z = new ZLibStream(m, CompressionLevel.Fastest, true)) for (var y = 0; y < H; y++) { z.WriteByte(0); z.Write(_p, y * W * 3, W * 3); } Chunk(f, "IDAT"u8, m.ToArray()); Chunk(f, "IEND"u8, []);
+        using var f = File.Create(path); f.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]); Span<byte> head = stackalloc byte[13]; BinaryPrimitives.WriteInt32BigEndian(head, w); BinaryPrimitives.WriteInt32BigEndian(head[4..], h); head[8] = 8; head[9] = 2; Chunk(f, "IHDR"u8, head);
+        using var m = new MemoryStream(); using (var z = new ZLibStream(m, CompressionLevel.Fastest, true)) for (var y = 0; y < h; y++) { z.WriteByte(0); z.Write(rgb, y * w * 3, w * 3); } Chunk(f, "IDAT"u8, m.ToArray()); Chunk(f, "IEND"u8, []);
         static void Chunk(Stream f, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data) { Span<byte> n = stackalloc byte[4]; BinaryPrimitives.WriteInt32BigEndian(n, data.Length); f.Write(n); f.Write(type); f.Write(data); var crc = 0xFFFFFFFFu; Add(type, ref crc); Add(data, ref crc); BinaryPrimitives.WriteUInt32BigEndian(n, ~crc); f.Write(n); }
         static void Add(ReadOnlySpan<byte> d, ref uint crc) { foreach (var b in d) { crc ^= b; for (var k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1; } }
     }

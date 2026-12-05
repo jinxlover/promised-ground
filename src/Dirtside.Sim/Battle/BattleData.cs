@@ -49,7 +49,7 @@ public sealed partial class BattleData
     /// <summary>The same, from wherever the files come.</summary>
     public static BattleData Load(Func<string, JsonElement> read)
     {
-        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json");
+        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json");
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         return new BattleData
         {
@@ -57,7 +57,7 @@ public sealed partial class BattleData
             Fire = Get<FireData>(w, "fire"), Smoke = Get<SmokeData>(w, "smoke"), Commands = Get<CommandData>(w, "commands"),
             Spray = Get<SprayData>(w, "spray"), Bayonet = Get<BayonetData>(w, "bayonet"), Kinds = Get<KindData[]>(b, "kinds"), BugParts = Get<string[]>(b, "bugParts"), Shells = Get<Shell[]>(b, "shells"),
             Household = Get<HouseholdData>(t, "household"), Bugs = Get<BugTactics>(t, "bugs"), Squads = Get<SquadTactics>(t, "squads"), People = Get<PeopleData>(t, "people"),
-            Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), March = Get<MarchData>(r.TryGetProperty("march", out _) ? r : Read("war.json"), "march"), Hive = Get<HiveData>(v, "hive"),
+            Buildings = Get<BuildingData[]>(r, "buildings"), Recipes = Get<RecipeData[]>(r, "recipes"), Makes = Get<MakeData[]>(r, "makes"), Supply = Get<SupplyData>(r, "supply"), Builders = Get<BuilderData>(r, "builders"), Start = Get<StartData>(r, "start"), Steady = Get<SteadyData>(r, "steady"), March = Get<MarchData>(r.TryGetProperty("march", out _) ? r : Read("war.json"), "march"), Hive = Get<HiveData>(v, "hive"), Planet = Get<PlanetData>(p, "planet"),
         };
     }
 }
