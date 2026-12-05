@@ -37,7 +37,9 @@ public sealed partial class BattleData
     /// <param name="Aim">How much better veterans hit: this share less spread.</param>
     /// <param name="Officer">How much of that an officer gives to green ones near him.</param>
     /// <param name="Kills">Bugs a squad has to bring down before it counts as fully seasoned.</param>
-    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills);
+    /// <param name="Landed">Officers who land with the ship, each with a squad of his own.</param>
+    /// <param name="Flee">Metres broken men run, away from the bugs they know of.</param>
+    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills, int Landed = 2, float Flee = 150);
 
     /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
     public sealed record SightData(float Far, float Building, float Bugs, float Landed);
