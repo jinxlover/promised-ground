@@ -41,13 +41,13 @@ Each one is in the user's hands before the next begins, and what they say change
 
 | Build | You can | New underneath |
 |---|---|---|
-| **1. The battle** *(being built)* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier, **the F12 developer panel: cheats, debugging and full logs** ✔ |
-| **2. Two headquarters** | **Win and lose.** Both stand on one map a few kilometres wide. You order people and Engineers for a price, build defences and buildings, and besiege the Hive | Battle and factory rules become one world. Both headquarters. The computer's bugs grow, spread towers and attack by themselves |
-| **3. The works** | Run the factory by hand: drills, belts, machines, ammunition. Nothing is fired that wasn't made. First tank and truck | Player building, supply, the bugs' own industry answering |
+| **1. The battle** *(done; the user: "this is a good little example")* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier, **the F12 developer panel: cheats, debugging and full logs** ✔ |
+| **2. The real game loop** ✔ *(next: "get a demo of the real game loop in to my hands next")* | **Win and lose, headquarters against headquarters,** on one large map. Dig resources, make ammunition and guns, carry them to the front, and go short when you don't. Order people and Engineers for a price, build defences and works. The Hive does the same its own way, spreads and attacks. Besiege it | Battle and factory rules become one world. Both headquarters. Supply. Engineers and building. The computer's bugs grow and attack by themselves. Plain stand-ins for everything new |
+| **3. More of it** | Whatever playing build 2 shows is missing: deeper works by hand, tanks, save and load | Vehicles, saving |
 | **4. The long war** | Cross the planet: second towns, railway, research, bugs that come back changed. Save and load | Whole planet, both computers' strategy |
 | **5. The demo** | All of it, start to finish, playing the way the user wants | **Now the looks:** models, effects, sound, then the film |
 
-Build 2 comes as early as possible, even with simple stand-ins for the factory, because it is the first time the whole game can be judged.
+Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
 ## 5. Settings in the menu from build 2
 Planet size · distance between headquarters · each side's starting stock · each headquarters' health, armour and what it costs to make somebody · the Hive's link range · how boldly the bugs expand and attack · how fast they change.
