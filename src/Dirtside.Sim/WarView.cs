@@ -6,7 +6,7 @@ namespace Dirtside.Sim;
 // Buildings are PlaceViews too (PlaceView.Id = BuildingNow.Number), so the picture draws them without reading this file.
 
 /// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.</summary>
-public enum Good : byte { None, Rounds, Shells, Iron, Copper, Nitre, Food, Howitzer, Mortar }
+public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -38,9 +38,9 @@ public enum Purpose : byte
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
-public readonly record struct Cost(int Iron, int Copper, int Nitre, int Food, int Howitzer = 0, int Mortar = 0)
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0)
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Nitre => Nitre, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>.</summary>
@@ -155,7 +155,7 @@ public interface IWar : ICommanded
 /// <param name="Squads">Rifle squads that land with the ship.</param>
 /// <param name="Bugs">Bugs of the Hive's fighting nests at the start.</param>
 /// <param name="Stock">Times the ordinary starting stock.</param>
-/// <param name="Works">A small base is unpacked already: a mine, a nitre pit, a farm, an ammunition works, a depot. False: only the ship and its crates.</param>
+/// <param name="Works">A small base is unpacked already: a mine, a coal pit, a farm, an ammunition works, a depot. False: only the ship and its crates.</param>
 public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads = 10, int Bugs = 4000, float Stock = 1, bool Works = true)
 {
     /// <summary>Times the ordinary number of wild fields; times what is in each; times what lies beside each headquarters at the start.</summary>

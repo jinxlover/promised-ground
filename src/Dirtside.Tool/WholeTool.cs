@@ -104,9 +104,9 @@ internal static class WholeTool
             if (_lose) { if (!war.Awake && t % 1200 == 0) WakeAtOnce(); return; }
             var squads = Groups(GroupKind.Squad).OrderBy(x => x.Number).ToList(); var eg = Groups(GroupKind.Engineers).FirstOrDefault(); var engineers = eg with { Number = -1 }; var engineersAll = Groups(GroupKind.Engineers).Count(); // outlines are for whoever is free: idle teams take the first, else the nearest
 
-            // 1. The base by the ship: mines on the nearest found iron and nitre, a works, a farm, a depot, a bank line where the bugs would come.
+            // 1. The base by the ship: mines on the nearest found iron and coal, a works, a farm, a depot, a bank line where the bugs would come.
             if (MinesOn(Good.Iron) == 0 && Field(Good.Iron) is { } fe) Put("mine", new(fe.X, fe.Z), engineers.Number);
-            if (MinesOn(Good.Nitre) == 0 && Field(Good.Nitre) is { } fn) Put("mine", new(fn.X, fn.Z), engineers.Number);
+            if (MinesOn(Good.Coal) == 0 && Field(Good.Coal) is { } fn) Put("mine", new(fn.X, fn.Z), engineers.Number);
             if (!Ours("ammo_works").Any()) Put("ammo_works", _ship - _side * 80, engineers.Number);
             if (!Ours("farm").Any()) Put("farm", _ship + _side * 90 - _out * 40, engineers.Number);
             if (!Ours("depot").Any(d => Along(new(d.X, d.Z)) < 600)) Put("depot", _ship + _out * 220, engineers.Number);
@@ -146,9 +146,9 @@ internal static class WholeTool
             foreach (var gw in Ours("gun_works")) { var how = _s.Recipes.First(r => r.Makes == Good.Howitzer).Number; var truck = _s.Recipes.First(r => r.Shown == "Gun truck").Number; var want = Groups(GroupKind.Vehicle).Count() < 2 && Stock(Good.Howitzer) >= 2 ? truck : Stock(Good.Howitzer) + Ours("howitzer_pit").Count() < 10 ? how : -1; if (gw.Recipe != want && (want != truck || gw.Busy == 0)) _s.Give(new Order(OrderKind.Switch, gw.Number, What: want)); }
             if (Stock(Good.Howitzer) > 0) Step("howitzer", $"{Stock(Good.Howitzer)} howitzer(s) made and in store");
             if (Groups(GroupKind.Vehicle).Any()) Step("gun truck", "a gun truck made at the gun works");
-            // Iron is what everything costs: a mine on every free place of the found iron fields within 6 km, up to 8; nitre up to 3.
+            // Iron is what everything costs: a mine on every free place of the found iron fields within 6 km, up to 8; coal up to 3.
             if (known && MinesOn(Good.Iron) < 8 && Ours("mine").All(x => x.Built >= 1)) MoreMines(Good.Iron);
-            if (known && MinesOn(Good.Nitre) < 3 && Ours("mine").All(x => x.Built >= 1)) MoreMines(Good.Nitre);
+            if (known && MinesOn(Good.Coal) < 3 && Ours("mine").All(x => x.Built >= 1)) MoreMines(Good.Coal);
             if (known && works < 3 && Ours("ammo_works").All(x => x.Built >= 1)) Put("ammo_works", _ship - _side * (80 + 40 * works), engineers.Number);
             // Shells and rounds only up to a store's worth: iron spent on 8,000 shells (first try of this run) builds nothing.
             var shells = _s.Recipes.First(r => r.Makes == Good.Shells).Number; var rounds = _s.Recipes.First(r => r.Makes == Good.Rounds).Number; var ws = Ours("ammo_works").OrderBy(x => x.Number).ToList();
@@ -241,7 +241,7 @@ internal static class WholeTool
         {
             var war = _s.War; _gn = _s.CopyGroups(_g); _kn = _s.CopyKnownBugs(_k); var sq = Groups(GroupKind.Squad).OrderBy(x => x.Number).ToList(); var wk = sq.Count > 3 ? sq[3] : default; var waker = $"waker {wk.Number} {Vector2.Distance(new(wk.X, wk.Z), _hive) / 1000:F1} km from the Hive, going {Vector2.Distance(new(wk.ToX, wk.ToZ), _hive) / 1000:F1}, '{wk.Doing}', able {wk.Able}; known nests {_kn}"; _bn = _s.CopyBuildings(_b); var ln = new LineNow[512]; var lc = _s.CopyLines(ln); var dep = string.Join(" ", Ours("depot").OrderBy(d => Along(new(d.X, d.Z))).Select(d => { var n = _s.CopyStore(d.Number, _st); var r = _st[..n].FirstOrDefault(x => x.Good == Good.Rounds); var sh = _st[..n].FirstOrDefault(x => x.Good == Good.Shells); return $"{Along(new(d.X, d.Z)) / 1000:F1}km:{r.Has}+{r.Coming}/{sh.Has}+{sh.Coming}w{sh.Want}"; }));
             var lines = string.Join(" ", ln[..lc].Where(l => l.State != LineState.Quiet).Select(l => $"{l.From}>{l.To}:{l.State}{l.Trucks}{(l.Why == "" ? "" : "(" + l.Why + ")")}"));
-            return $"{waker}; depots {dep}; lines {lines}; ship {war.OursHealth:F3}, Hive {war.TheirsHealth:F4}, awake {war.Awake}; soldiers {war.Soldiers}, engineers {war.Engineers}, workers {war.Workers}, trucks {war.Trucks} ({war.TrucksIdle} idle), bugs {war.Bugs}; iron {Stock(Good.Iron)}, copper {Stock(Good.Copper)}, nitre {Stock(Good.Nitre)}, food {Stock(Good.Food)}, rounds {Stock(Good.Rounds)}, shells {Stock(Good.Shells)}, howitzers {Stock(Good.Howitzer)}; buildings {_bn}; last: {_lastWhy}";
+            return $"{waker}; depots {dep}; lines {lines}; ship {war.OursHealth:F3}, Hive {war.TheirsHealth:F4}, awake {war.Awake}; soldiers {war.Soldiers}, engineers {war.Engineers}, workers {war.Workers}, trucks {war.Trucks} ({war.TrucksIdle} idle), bugs {war.Bugs}; iron {Stock(Good.Iron)}, copper {Stock(Good.Copper)}, coal {Stock(Good.Coal)}, food {Stock(Good.Food)}, rounds {Stock(Good.Rounds)}, shells {Stock(Good.Shells)}, howitzers {Stock(Good.Howitzer)}; buildings {_bn}; last: {_lastWhy}";
         }
     }
 }

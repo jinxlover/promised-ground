@@ -53,9 +53,9 @@ public sealed class Tutorial : IPlayPart
             new("mine", "Click Mine.", "The bar is open at the bottom. Click the button that says Mine.", c => Bar(c) ? "build.mine" : "build", c => Planning(c, "mine") || Stands(c, "mine")),
             new("place mine", "A mine digs the ore under it. Ore shows as coloured ground. Click on the lit iron. Green means it can stand there.", "Move the mouse over the lit place. Where the outline is green, click. Red says why not.", c => Planning(c, "mine") ? "land:iron" : Bar(c) ? "build.mine" : "build", c => Stands(c, "mine")),
             new("works", "Now an ammunition works. Press Build, click Ammunition works, and put it on open ground near the ship.", "Build, then Ammunition works, then a click where the outline is green.", c => Planning(c, "ammo_works") ? "" : Bar(c) ? "build.ammo_works" : "build", c => Stands(c, "ammo_works")),
-            new("nitre", "Ammunition is made from iron and nitre. You need a mine on nitre too. Press Build, click Mine, and click on the lit nitre.", "Build, then Mine, then a click on the lit nitre, where the outline is green.", c => Planning(c, "mine") ? "land:nitre" : Bar(c) ? "build.mine" : "build", c => MineOn(c, Good.Nitre)),
+            new("coal", "Ammunition is made from iron and coal. You need a mine on coal too. Press Build, click Mine, and click on the lit coal.", "Build, then Mine, then a click on the lit coal, where the outline is green.", c => Planning(c, "mine") ? "land:coal" : Bar(c) ? "build.mine" : "build", c => MineOn(c, Good.Coal)),
             new("farm", "New people cost food. Build a farm: Build, Farm, then a click on open ground near the ship. Workers from the ship work the mines, the farm and the works.", "Build, then Farm, then a click where the outline is green.", c => Planning(c, "farm") ? "" : Bar(c) ? "build.farm" : "build", c => Stands(c, "farm")),
-            new("wait", "The Engineers walk there and build, one outline after another. When nothing is left to build, they mend. Make time go faster: click 16x at the top. It slows down by itself when something happens.", "Wait until all four are built. 16x at the top makes it quicker.", _ => "time.16x", c => Finished(c, "ammo_works") && Finished(c, "farm") && MineOn(c, Good.Iron, true) && MineOn(c, Good.Nitre, true)),
+            new("wait", "The Engineers walk there and build, one outline after another. When nothing is left to build, they mend. Make time go faster: click 16x at the top. It slows down by itself when something happens.", "Wait until all four are built. 16x at the top makes it quicker.", _ => "time.16x", c => Finished(c, "ammo_works") && Finished(c, "farm") && MineOn(c, Good.Iron, true) && MineOn(c, Good.Coal, true)),
             new("recipe", "Click your ammunition works. Then click Rounds. Rounds are ammunition for rifles.", "First click the ammunition works on the ground. Its panel opens. Then click Rounds.", c => Chosen(c, "ammo_works") ? "recipe.rounds" : "land:ammo_works", c => Makes(c, "ammo_works", "Rounds")),
             new("ship", "Now order new people. Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
             new("squad", "Click Rifle squad. It costs food. Several orders can wait in line. Fill a squad sends one new man to a squad that has lost men.", "In the ship's panel, click the button that says Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? "make.squad" : "land:ship", c => c.Deeds.Times("make squad") > 0 || c.Deeds.Times("press make.squad") > 0),
@@ -91,7 +91,7 @@ public sealed class Tutorial : IPlayPart
     /// <summary>One of our mines stands on (finished: and is built on) the nearest found field of this ore to the ship.</summary>
     private static bool MineOn(PlayContext c, Good good, bool finished = false)
     {
-        if (c.Sight is not { } s || Land(c, good == Good.Nitre ? "nitre" : "iron") is not { } f) return false; var k = KindNumber(c, "mine"); if (k < 0) return false;
+        if (c.Sight is not { } s || Land(c, good == Good.Coal ? "coal" : "iron") is not { } f) return false; var k = KindNumber(c, "mine"); if (k < 0) return false;
         foreach (ref readonly var b in s.Buildings) if (b.Side == Side.Humans && b.Kind == k && !b.Ruin && (!finished || b.Built >= 1) && Vector2.Distance(new(b.X, b.Z), f.At) < f.Radius + 12) return true; return false;
     }
     private static bool Sent(PlayContext c)
@@ -189,7 +189,7 @@ public sealed class Tutorial : IPlayPart
         var r = Math.Clamp(m.Radius / MathF.Max(1, c.Camera.ViewWidthMetres) * ui.Size.X, 40, 220); hole = new Vector4(q - new Vector2(r), q.X + r, q.Y + r); _pointAt = q; return true;
     }
 
-    /// <summary>What on the land: our first squad, our Engineers, the ship, a building, the iron or nitre nearest the ship.</summary>
+    /// <summary>What on the land: our first squad, our Engineers, the ship, a building, the iron or coal nearest the ship.</summary>
     private static (Vector2 At, float Radius)? Land(PlayContext c, string what)
     {
         if (c.Sight is not { } s || c.War is not { } war) return null; war.Building(war.War.Ours, out var ship); var home = new Vector2(ship.X, ship.Z);
@@ -198,9 +198,9 @@ public sealed class Tutorial : IPlayPart
             case "ship": return (home, 40);
             case "squad" or "engineers":
                 { var kind = what == "squad" ? GroupKind.Squad : GroupKind.Engineers; (Vector2, float)? best = null; var least = float.MaxValue; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), home) is var d && d < least) { least = d; best = (new(g.X, g.Z), 12); } return best; }
-            case "iron" or "nitre":
+            case "iron" or "coal":
                 {
-                    var good = what == "iron" ? Good.Iron : Good.Nitre; Span<PatchNow> p = stackalloc PatchNow[256]; var n = war.CopyPatches(p); (Vector2, float)? best = null; var least = float.MaxValue; for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && p[i].Left > 0 && Vector2.Distance(new(p[i].X, p[i].Z), home) is var d && d < least) { least = d; best = (new(p[i].X, p[i].Z), MathF.Max(15, p[i].Radius)); }
+                    var good = what == "iron" ? Good.Iron : Good.Coal; Span<PatchNow> p = stackalloc PatchNow[256]; var n = war.CopyPatches(p); (Vector2, float)? best = null; var least = float.MaxValue; for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && p[i].Left > 0 && Vector2.Distance(new(p[i].X, p[i].Z), home) is var d && d < least) { least = d; best = (new(p[i].X, p[i].Z), MathF.Max(15, p[i].Radius)); }
                     return best;
                 }
             default: return Ours(c, what) is { } b ? (new Vector2(b.X, b.Z), 20) : null;

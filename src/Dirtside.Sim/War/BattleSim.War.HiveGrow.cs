@@ -102,23 +102,23 @@ public sealed partial class BattleSim
     /// <summary>An ore its nests need that no place of it digs, while it has too little for three nests; None: there is none.</summary>
     private Good Starved()
     {
-        if (NestMake() is not { } nest) return Good.None; foreach (var g in (ReadOnlySpan<Good>)[Good.Nitre, Good.Copper, Good.Iron]) { if (nest.Cost[g] <= 0 || Stored(Side.Bugs, g) >= nest.Cost[g] * 3) continue; if (!Digs(g)) return g; } return Good.None;
+        if (NestMake() is not { } nest) return Good.None; foreach (var g in (ReadOnlySpan<Good>)[Good.Coal, Good.Copper, Good.Iron]) { if (nest.Cost[g] <= 0 || Stored(Side.Bugs, g) >= nest.Cost[g] * 3) continue; if (!Digs(g)) return g; } return Good.None;
     }
     private bool Digs(Good g) { foreach (var p in _hive.Places) if (p.State == HivePlace.Standing && p.Pit is { Ruin: false } pit && pit.Patch >= 0 && _w!.Planet.Patches[pit.Patch] is { Left: > 0 } o && o.Good == g) return true; return false; }
 
-    private Cost PlaceCost() { var c = new Cost(); foreach (var name in (ReadOnlySpan<string>)["psy_tower", "hive_pit", "hive_garden", "hive_garden", "bug_burrow"]) { var k = BuildingKind(name); if (k >= 0) { var d = _d.Buildings[k].Cost; c = new Cost(c.Iron + d.Iron, c.Copper + d.Copper, c.Nitre + d.Nitre, c.Food + d.Food); } } return c; }
+    private Cost PlaceCost() { var c = new Cost(); foreach (var name in (ReadOnlySpan<string>)["psy_tower", "hive_pit", "hive_garden", "hive_garden", "bug_burrow"]) { var k = BuildingKind(name); if (k >= 0) { var d = _d.Buildings[k].Cost; c = new Cost(c.Iron + d.Iron, c.Copper + d.Copper, c.Coal + d.Coal, c.Food + d.Food); } } return c; }
 
     /// <summary>The richest free field its places can reach, weighed by what it is short of. Not one we hold, and in the calm at the start, not near us at all. Parent: the place nearest to it.</summary>
     private int ChooseField(out int parent)
     {
         var w = _w!; var m = _hive; var hd = _d.Hive; parent = -1; var best = -1; var bs = 0f; var calm = _tick * Dt < hd.Grace * 60; var keepOff = calm ? hd.Spare : 400;
-        float iron = Stored(Side.Bugs, Good.Iron), copper = Stored(Side.Bugs, Good.Copper), nitre = Stored(Side.Bugs, Good.Nitre); var lacks = Starved();
+        float iron = Stored(Side.Bugs, Good.Iron), copper = Stored(Side.Bugs, Good.Copper), coal = Stored(Side.Bugs, Good.Coal); var lacks = Starved();
         for (var f = 0; f < w.Planet.Patches.Length; f++)
         {
             var o = w.Planet.Patches[f]; if (o.Left <= 0 || m.Refused.Contains(f)) continue; var taken = false; foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 600 * 600)) { taken = true; break; } if (taken) continue;
             foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z) < keepOff * keepOff) { taken = true; break; } if (taken) continue;
             var near = -1; var nd = float.MaxValue; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var d = Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)); if (d < nd) { nd = d; near = k; } } if (near < 0 || nd > hd.Reach) continue;
-            var short_ = o.Good switch { Good.Iron => 1 - iron / 400, Good.Copper => 1 - copper / 150, Good.Nitre => 1 - nitre / 150, _ => 0 }; var score = o.Left * (1 + 2 * MathF.Max(0, short_)) * (o.Good == lacks ? 10 : Digs(o.Good) ? 0.7f : 1.3f) / (1 + nd / 2000);
+            var short_ = o.Good switch { Good.Iron => 1 - iron / 400, Good.Copper => 1 - copper / 150, Good.Coal => 1 - coal / 150, _ => 0 }; var score = o.Left * (1 + 2 * MathF.Max(0, short_)) * (o.Good == lacks ? 10 : Digs(o.Good) ? 0.7f : 1.3f) / (1 + nd / 2000);
             if (score > bs) { bs = score; best = f; parent = near; }
         }
         return best;
@@ -132,7 +132,7 @@ public sealed partial class BattleSim
         if ((h.X - p.PartyX) * (h.X - p.PartyX) + (h.Z - p.PartyZ) * (h.Z - p.PartyZ) > 30 * 30 || p.PartyAt == 0) { p.PartyX = h.X; p.PartyZ = h.Z; p.PartyAt = _tick; }
         var far = Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)); var still = (_tick - p.PartyAt) * Dt > 120;
         if (far > 90 && !(still && far < 400)) { if (still && (_tick - p.PartyAt) * Dt > 600 || (_tick - p.Founded) * Dt > 3 * 3600) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h); Think("The nest sent to a new field could not get there: it comes home", h.X, h.Z); } return; }
-        int burrowKind = BuildingKind("bug_burrow"), pitKind = BuildingKind("hive_pit"); if (burrowKind < 0 || pitKind < 0) return; var bc = _d.Buildings[burrowKind].Cost; var pc = _d.Buildings[pitKind].Cost; if (!CanPay(Side.Bugs, new Cost(bc.Iron + pc.Iron, bc.Copper + pc.Copper, bc.Nitre + pc.Nitre, bc.Food + pc.Food))) return;
+        int burrowKind = BuildingKind("bug_burrow"), pitKind = BuildingKind("hive_pit"); if (burrowKind < 0 || pitKind < 0) return; var bc = _d.Buildings[burrowKind].Cost; var pc = _d.Buildings[pitKind].Cost; if (!CanPay(Side.Bugs, new Cost(bc.Iron + pc.Iron, bc.Copper + pc.Copper, bc.Coal + pc.Coal, bc.Food + pc.Food))) return;
         var o = w.Planet.Patches[p.Field]; var parent = m.Places[NearestPlace(o.X, o.Z) is >= 0 and var q ? q : 0]; var back = MathF.Atan2(parent.X - o.X, parent.Z - o.Z);
         if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz) && !Spot(burrowKind, h.X, h.Z, back, 10, 80, out bx, out bz)) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
         Pay(Side.Bugs, bc); var yaw = MathF.Atan2(bx - o.X, bz - o.Z); var burrow = DigBurrow(bx, bz, yaw); if (burrow < 0) { PayBack(Side.Bugs, bc); return; } m.PaidPlaces++;

@@ -10,7 +10,7 @@ public static class WarLook
 
     public static Vector3 Of(Good g) => g switch
     {
-        Good.Rounds => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Nitre => new(0.72f, 0.66f, 0.34f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), _ => new(0.3f, 0.28f, 0.25f),
+        Good.Rounds => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Coal => new(0.72f, 0.66f, 0.34f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), _ => new(0.3f, 0.28f, 0.25f),
     };
 
     public static Vector3 Of(string kind, Purpose does, Side side) => kind switch

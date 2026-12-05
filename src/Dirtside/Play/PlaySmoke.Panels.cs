@@ -57,7 +57,7 @@ public sealed partial class PlaySmoke
         ClickName("build"); Step("bar", 120); ClickName("build.mine"); Step("mine", 120); Picture("tutorial_mine.png", 5);
         PutDown(() => Spot("mine", Field(Good.Iron))); Step("place mine", 300);
         ClickName("build"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
-        ClickName("build"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Nitre))); Step("nitre", 300);
+        ClickName("build"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Coal))); Step("coal", 300);
         ClickName("build"); ClickName("build.farm"); PutDown(() => { var s = Ship(); return Spot("farm", new Vector2(s.X - 60, s.Z + 50)); }); Step("farm", 300);
         ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => C.Speed = 1);
         ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300);

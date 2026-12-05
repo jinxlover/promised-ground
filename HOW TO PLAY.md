@@ -11,8 +11,8 @@ The bugs leave you alone until your side shoots at one of them. Your soldiers sh
 
 ## What keeps the war going
 - **Engineers build everything.** You put down an outline (B, then a building); they walk there and build it. Idle Engineers mend.
-- **Mines** dig the ore they stand on: iron, copper, nitre. **Farms** grow food. **Workers** from the ship work in them.
-- **Ammunition works** turn iron and nitre into rounds or shells. Click the works to choose which.
+- **Mines** dig the ore they stand on: iron, copper, coal. **Farms** grow food. **Workers** from the ship work in them.
+- **Ammunition works** turn iron and coal into rounds or shells. Click the works to choose which.
 - **Trucks** carry everything by themselves to **depots**. Squads near a depot fill up by themselves. An empty box over a squad means nothing reaches it; the **Supply** panel says why.
 - **The ship** makes new squads, Engineers, workers, trucks and officers (they cost food), and does research. **Fill a squad** sends one new man to the squad you have selected, or else to the thinnest.
 - **Research** opens the gun works (howitzers, mortars, the gun truck).

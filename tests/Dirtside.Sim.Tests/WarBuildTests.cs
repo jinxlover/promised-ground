@@ -39,7 +39,7 @@ public class WarBuildTests(ITestOutputHelper said)
     public void TwoTeamsBuildNearAndSixKilometresOutAndNothingRisesWithNobodyThere()
     {
         using var s = BattleSim.NewWar(3, WarSetup.Standard with { Squads = 0, Bugs = 600, Stock = 4 }, null, 4); var n = s.War; var ship = B(s, n.Ours); var hive = B(s, n.Theirs); var home = new Vector2(ship.X, ship.Z);
-        Assert.Equal(2, Groups(s, GroupKind.Engineers).Count); var p = new PatchNow[512]; var pn = s.CopyPatches(p); var patches = p[..pn].Where(x => x.Left > 0 && x.Good is Good.Iron or Good.Nitre or Good.Copper).ToList();
+        Assert.Equal(2, Groups(s, GroupKind.Engineers).Count); var p = new PatchNow[512]; var pn = s.CopyPatches(p); var patches = p[..pn].Where(x => x.Left > 0 && x.Good is Good.Iron or Good.Coal or Good.Copper).ToList();
         var near = patches.MinBy(x => Vector2.Distance(new(x.X, x.Z), home)); var side = Vector2.Normalize(new Vector2(hive.X, hive.Z) - home);
 
         int[] Base(Vector2 field, Vector2 at)

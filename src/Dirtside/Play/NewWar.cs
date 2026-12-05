@@ -49,7 +49,7 @@ public sealed class NewWar(PlayApp app)
     private static readonly string[] People = ["squad", "refill", "engineers", "worker", "officer"];
     private readonly Setting[] _sides =
     [
-        new("hive stock", "Hive's stock (%)", "Iron, copper, nitre and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.nitre", "hive.hive.food"], true, 0, 1000),
+        new("hive stock", "Hive's stock (%)", "Iron, copper, coal and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
         new("ship health", "Ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),

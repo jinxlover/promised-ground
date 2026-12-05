@@ -31,7 +31,7 @@ internal static class SupplyTool
     private static BattleSim War(ulong seed, int threads) => BattleSim.NewWar(seed, WarSetup.Standard, null, threads);
     private static int Kind(BattleSim s, string name) => s.BuildingKinds.First(b => b.Name == name).Number;
 
-    /// <summary>What the player does: mines on the iron and nitre by the ship, an ammunition works, depots every few kilometres towards the Hive, a squad sent to the last one, more trucks.</summary>
+    /// <summary>What the player does: mines on the iron and coal by the ship, an ammunition works, depots every few kilometres towards the Hive, a squad sent to the last one, more trucks.</summary>
     private sealed class Base
     {
         private readonly BattleSim _s; private readonly Vector2 _ship, _out; private readonly List<(string Kind, Vector2 At)> _todo = []; public readonly List<int> Depots = []; private readonly int _squad; private bool _sent; private int _trucks;
@@ -39,7 +39,7 @@ internal static class SupplyTool
         public Base(BattleSim s, float km)
         {
             _s = s; s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); _ship = new(ship.X, ship.Z); _out = Vector2.Normalize(new Vector2(hive.X, hive.Z) - _ship);
-            var p = new PatchNow[4096]; var n = s.CopyPatches(p); foreach (var g in (Good[])[Good.Iron, Good.Nitre]) { var near = p[..n].Where(x => x.Good == g).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).First(); _todo.Add(("mine", new(near.X, near.Z))); }
+            var p = new PatchNow[4096]; var n = s.CopyPatches(p); foreach (var g in (Good[])[Good.Iron, Good.Coal]) { var near = p[..n].Where(x => x.Good == g).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).First(); _todo.Add(("mine", new(near.X, near.Z))); }
             _todo.Add(("ammo_works", _ship + new Vector2(0, -70))); var steps = Math.Max(1, (int)MathF.Ceiling(km / 2.7f)); for (var k = 1; k <= steps; k++) _todo.Add(("depot", _ship + _out * (km * 1000 * k / steps)));
             var groups = new GroupInfo[512]; var gn = s.CopyGroups(groups); _squad = groups[..gn].First(g => g.Kind == GroupKind.Squad && g.Able >= 10).Number;
         }
@@ -70,7 +70,7 @@ internal static class SupplyTool
             string Of(BuildingNow d) { var k = _s.CopyStore(d.Number, st); var r = st[..k].FirstOrDefault(x => x.Good == Good.Rounds).Has; var sh = st[..k].FirstOrDefault(x => x.Good == Good.Shells).Has; return d.Built < 1 ? "outline" : $"{r}/{sh}"; }
             var l = new LineNow[512]; var ln = _s.CopyLines(l); var w = _s.War; var groups = new GroupInfo[512]; var gn = _s.CopyGroups(groups); var q = groups[..gn].First(g => g.Number == _squad);
             var stock = new StockNow[16]; var sn = _s.CopyStocks(Side.Humans, stock); string Has(Good g) => stock[..sn].First(x => x.Good == g).Has.ToString();
-            return $"iron {Has(Good.Iron)}, nitre {Has(Good.Nitre)}, rounds {Has(Good.Rounds)}; depots (rounds/shells) {string.Join(" ", depots.Select(Of))}; trucks {w.Trucks} ({w.TrucksIdle} idle); lines {l[..ln].Count(x => x.State == LineState.Moving)} moving, {l[..ln].Count(x => x.State == LineState.Waiting)} waiting, {l[..ln].Count(x => x.State == LineState.Cut)} cut; squad {Vector2.Distance(new(q.X, q.Z), Last) / 1000:F1} km from the last depot, ammunition {q.Ammo:P0}";
+            return $"iron {Has(Good.Iron)}, coal {Has(Good.Coal)}, rounds {Has(Good.Rounds)}; depots (rounds/shells) {string.Join(" ", depots.Select(Of))}; trucks {w.Trucks} ({w.TrucksIdle} idle); lines {l[..ln].Count(x => x.State == LineState.Moving)} moving, {l[..ln].Count(x => x.State == LineState.Waiting)} waiting, {l[..ln].Count(x => x.State == LineState.Cut)} cut; squad {Vector2.Distance(new(q.X, q.Z), Last) / 1000:F1} km from the last depot, ammunition {q.Ammo:P0}";
         }
         /// <summary>Every building of ours but the depots: what it says, its crew, its store.</summary>
         public string Works()

@@ -1,6 +1,8 @@
 # SUPPLY: from the ground to the gun
 4 December 2026. Ammunition, and everything else a fighting army eats. Its other half is [VEHICLES.md](VEHICLES.md): **the two now agree in every number.** ✔ is the user's decision. **Everything else is a proposal, and every number is a first guess.** Nothing here has been built or played. *(new)* marks what this file adds. *LATER* means kept, but not in the first version.
 
+**Coal (was Nitre) is the powder for ammunition (owner, 5 Dec 2026).**
+
 **In ten lines**
 1. Every round fired was dug, made, carried and handed over. Nothing appears.
 2. The player places a dump, says how much to keep, and says who comes first. **People do the rest.** Never a click on a truck.

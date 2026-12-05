@@ -12,11 +12,11 @@ public sealed partial class BattleData
     /// <param name="Seconds">Building time with one team of Engineers at work. A bank: for each metre. A trench line: for each metre too; its price is for each LineStep metres.</param>
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0)
-    { public Cost Cost => new(Iron, Copper, Nitre, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0)
+    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre, string? Raises = null) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null) { public Cost Cost => new(Iron, Copper, Coal, 0); }
 
     /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
     /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
@@ -28,7 +28,7 @@ public sealed partial class BattleData
     /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name, or raises one number by a share.</summary>
     /// <param name="Needs">Research that must be known before it can be ordered.</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food, string? Needs = null, string? Raises = null, float By = 0) { public Cost Cost => new(Iron, Copper, Nitre, Food); }
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string? Needs = null, string? Raises = null, float By = 0) { public Cost Cost => new(Iron, Copper, Coal, Food); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
@@ -57,7 +57,7 @@ public sealed partial class BattleData
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
         float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f);
 
-    public sealed record StartData(int Iron, int Copper, int Nitre, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
+    public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
     /// <param name="Far">Times the ordinary range at which green soldiers open fire; Near: the same for veterans.</param>
     /// <param name="Aim">How much better veterans hit: this share less spread.</param>
@@ -96,7 +96,7 @@ public sealed partial class BattleData
     /// <param name="Gather">Metres from its aim at which an attack gathers. Long: seconds an attack may last. Strong: fighters it must have before it goes for the ship. Scout: seconds between scouting parties.</param>
     /// <param name="Guess">Metres: the circle in which orbit saw the Hive at the landing, shown on the map until the Hive is found. 0: none.</param>
     /// <param name="Change">How fast it changes: the share of new nests that take the shell that did best against what killed most of them. 0: never.</param>
-    public sealed record HiveData(int Most, int Iron, int Copper, int Nitre, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
+    public sealed record HiveData(int Most, int Iron, int Copper, int Coal, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500);

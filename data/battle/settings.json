@@ -62,7 +62,7 @@
     "standard": {"many": "standard planets", "one": "standard planet", "tab": "Planet"},
     "vast": {"many": "vast planets", "one": "vast planet", "tab": "Planet"},
     "ore_iron": {"many": "iron", "one": "iron", "tab": "Planet"},
-    "ore_nitre": {"many": "nitre", "one": "nitre", "tab": "Planet"},
+    "ore_coal": {"many": "coal", "one": "coal", "tab": "Planet"},
     "ore_copper": {"many": "copper", "one": "copper", "tab": "Planet"}
   },
   "handles": [
@@ -88,7 +88,7 @@
     { "tab": "Prices", "group": "{Many}", "at": "war.buildings", "numbers": {
       "*.iron": {"name": "{Many}: iron", "means": "What it costs to build.", "range": [0, 500]},
       "*.copper": {"name": "{Many}: copper", "means": "What it costs to build.", "range": [0, 500]},
-      "*.nitre": {"name": "{Many}: nitre", "means": "What it costs to build.", "range": [0, 500]},
+      "*.coal": {"name": "{Many}: coal", "means": "What it costs to build.", "range": [0, 500]},
       "*.food": {"name": "{Many}: food", "means": "What it costs to build.", "range": [0, 500]},
       "*.howitzer": {"name": "{Many}: finished howitzers", "means": "What it costs to build.", "range": [0, 4]},
       "*.mortar": {"name": "{Many}: finished mortars", "means": "What it costs to build.", "range": [0, 4]},
@@ -104,14 +104,14 @@
     { "tab": "Prices", "group": "{Many}", "at": "war.recipes", "numbers": {
       "*.iron": {"name": "For {many}: iron", "means": "What the works needs each time.", "range": [0, 200]},
       "*.copper": {"name": "For {many}: copper", "means": "What the works needs each time.", "range": [0, 200]},
-      "*.nitre": {"name": "For {many}: nitre", "means": "What the works needs each time.", "range": [0, 200]},
+      "*.coal": {"name": "For {many}: coal", "means": "What the works needs each time.", "range": [0, 200]},
       "*.seconds": {"name": "Seconds to make {many}", "means": "With all its workers.", "range": [0.5, 600]},
       "*.many": {"name": "How many come out: {many}", "means": "Each time.", "range": [1, 50]}
     } },
     { "tab": "Prices", "group": "{Many}", "at": "war.makes", "numbers": {
       "*.iron": {"name": "For {many}: iron", "means": "Taken when it is begun.", "range": [0, 500]},
       "*.copper": {"name": "For {many}: copper", "means": "Taken when it is begun.", "range": [0, 500]},
-      "*.nitre": {"name": "For {many}: nitre", "means": "Taken when it is begun.", "range": [0, 500]},
+      "*.coal": {"name": "For {many}: coal", "means": "Taken when it is begun.", "range": [0, 500]},
       "*.food": {"name": "For {many}: food", "means": "Taken when it is begun.", "range": [0, 500]},
       "*.seconds": {"name": "Seconds for {many}", "means": "One thing at a time in each line: research, and everything else.", "range": [0.5, 900]},
       "*.by": {"name": "{Many} raises its number by", "means": "Research: half as much again is 50%.", "range": [0, 5], "unit": "%"}
@@ -156,7 +156,7 @@
     { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
       "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
       "copper": {"name": "Copper", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
-      "nitre": {"name": "Nitre", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
+      "coal": {"name": "Coal", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
       "food": {"name": "Food", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
       "rounds": {"name": "Crates of rounds", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
       "shells": {"name": "Shells", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
@@ -252,7 +252,7 @@
       "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 40000], "acts": "new"},
       "iron": {"name": "Iron it begins with", "means": "", "range": [0, 10000], "acts": "new"},
       "copper": {"name": "Copper it begins with", "means": "", "range": [0, 10000], "acts": "new"},
-      "nitre": {"name": "Nitre it begins with", "means": "", "range": [0, 10000], "acts": "new"},
+      "coal": {"name": "Coal it begins with", "means": "", "range": [0, 10000], "acts": "new"},
       "food": {"name": "Sap it begins with", "means": "", "range": [0, 10000], "acts": "new"},
       "pits": {"name": "Digs it begins with", "means": "", "range": [0, 4], "acts": "new"},
       "gardens": {"name": "Gardens it begins with", "means": "", "range": [0, 12], "acts": "new"},
@@ -535,6 +535,6 @@
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
     "tactics.squads.frontShare", "tactics.squads.spacing", "tactics.squads.holdFire", "tactics.squads.quiet",
     "bodies.kinds.bug_porter.strike", "bodies.kinds.bug_porter.pause", "bodies.kinds.bug_porter.reach",
-    "planet.planet.ores.ore_coal.*", "planet.planet.ores.ore_stone.*", "planet.planet.ores.ore_crude.*", "planet.planet.ores.ore_heavy.*"
+    "planet.planet.ores.ore_stone.*", "planet.planet.ores.ore_crude.*", "planet.planet.ores.ore_heavy.*"
   ]
 }

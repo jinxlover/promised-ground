@@ -37,7 +37,7 @@ public sealed class WarPanels : IPlayPart
     private BuildingInfo? KindOf(in BuildingNow b) => b.Kind >= 0 && b.Kind < _kinds.Count ? _kinds[b.Kind] : null;
     private string Price(Cost cost)
     {
-        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Nitre, Good.Food, Good.Howitzer, Good.Mortar]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "free" : s;
+        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "free" : s;
     }
 
     public void Draw(PlayContext c, IUi ui)
