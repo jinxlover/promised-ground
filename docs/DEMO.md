@@ -42,10 +42,12 @@ Each one is in the user's hands before the next begins, and what they say change
 | Build | You can | New underneath |
 |---|---|---|
 | **1. The battle** *(done; the user: "this is a good little example")* | Command squads, drag artillery, change every number while it runs | Window, orders, settings, the new soldier, **the F12 developer panel: cheats, debugging and full logs** ✔ |
-| **2. The real game loop** ✔ *(next: "get a demo of the real game loop in to my hands next")* | **Win and lose, headquarters against headquarters,** on one large map. Dig resources, make ammunition and guns, carry them to the front, and go short when you don't. Order people and Engineers for a price, build defences and works. The Hive does the same its own way, spreads and attacks. Besiege it | Battle and factory rules become one world. Both headquarters. Supply. Engineers and building. The computer's bugs grow and attack by themselves. Plain stand-ins for everything new |
+| **2. The real game loop** ✔ *(next: "get a demo of the real game loop in to my hands next")* | **Win and lose, headquarters against headquarters,** on one large map. Dig resources, **make ammunition (only ammunition ✔)**, carry it to the front, and go short when you don't. Order people and Engineers for a price, build defences and works. The Hive does the same its own way, spreads and attacks. Besiege it | Battle and factory rules become one world. Both headquarters. Supply. Engineers and building. The computer's bugs grow and attack by themselves. Plain stand-ins for everything new |
 | **3. More of it** | Whatever playing build 2 shows is missing: deeper works by hand, tanks, save and load | Vehicles, saving |
 | **4. The long war** | Cross the planet: second towns, railway, research, bugs that come back changed. Save and load | Whole planet, both computers' strategy |
 | **5. The demo** | All of it, start to finish, playing the way the user wants | **Now the looks:** models, effects, sound, then the film |
+
+**Keep it simple** ✔ (4 December 2026): *"dont have to make guns, just ammo lets not over complicate"*. People arrive from the headquarters already armed; rifles, machine guns and artillery pieces are never made in the works. The works make ammunition: few kinds, short chains a newcomer understands at a glance. When in doubt, leave it out. This wins over every longer chain in `docs/design`, the soldier's rifle and kit in PEOPLE.md included.
 
 Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
