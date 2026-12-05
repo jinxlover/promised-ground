@@ -1,0 +1,67 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Dirtside.Play;
+
+/// <summary>One line of a label.</summary>
+public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14);
+
+/// <summary>
+/// The one place that decides where words stand on the battlefield. Parts say what they want written over what, each frame, in any order; nothing is drawn until all have spoken.
+/// Then: one label for each thing (the same key twice gives one label with both's lines), a dark plate behind it, nothing over another label or under a panel. Who finds no room moves
+/// aside; who still finds none goes, the least important first.
+/// </summary>
+public sealed class Labels
+{
+    /// <summary>How important a label is. Within the same, the nearer to the cursor the more.</summary>
+    public const int Chosen = 400, Trouble = 300, Mission = 200, Plain = 100, Debug = 50;
+    private sealed class One { public string Key = ""; public Vector2 At; public int Weight, Frame = -9, Try; public float Bar, Fade, Wide, High; public Vector4 Edge; public readonly List<LabelLine> Lines = new(4); }
+    private readonly Dictionary<string, One> _by = []; private readonly List<One> _now = new(256); private readonly List<Vector4> _taken = new(256), _shut = new(32); private int _frame;
+    private static readonly Vector4 Plate = new(0.006f, 0.006f, 0.007f, 0.78f);
+
+    /// <summary>How many were asked for and how many found room, for tests and the developer panel.</summary>
+    public int Asked { get; private set; } public int Shown { get; private set; }
+    /// <summary>What was drawn in the last frame: left, top, right, bottom.</summary>
+    public ReadOnlySpan<Vector4> Drawn => CollectionsMarshal.AsSpan(_taken);
+
+    private static readonly List<string> Groups = [], Buildings = []; private static string Of(List<string> kept, string what, int n) { while (kept.Count <= n) kept.Add(what + kept.Count); return kept[n]; }
+    /// <summary>The key of a group's label, of a building's. Whoever writes over them uses these, so that there is one label and not two.</summary>
+    public static string Group(int number) => Of(Groups, "group ", number); public static string Building(int number) => Of(Buildings, "building ", number);
+
+    /// <param name="key">What it belongs to: "group 12", "building 1003". Build the text once and keep it, not every frame.</param>
+    /// <param name="at">On the window, in points: the label stands above this.</param>
+    /// <param name="edge">A coloured edge on the left, for whose it is. Nothing: none.</param>
+    /// <param name="bar">0..1: a bar of health under the words. Below 0: none.</param>
+    public void Say(string key, Vector2 at, int weight, ReadOnlySpan<LabelLine> lines, Vector4 edge = default, float bar = -1, float fade = 1)
+    {
+        if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "") o.Lines.Add(l);
+    }
+    /// <summary>One line over a place on the land, if it is on the window.</summary>
+    public void Say(IUi paper, string key, Vector2 map, float lift, int weight, string text, Vector4 ink, float size = 14) { if (paper is not Ui ui) { paper.Word(map, lift, text, ink, size); return; } if (ui.Project is { } p && p(map, lift, out var at) && at.X > -50 && at.Y > -20 && at.X < ui.Size.X + 50 && at.Y < ui.Size.Y + 50) Say(key, at, weight, [new LabelLine(text, ink, size)]); }
+
+    /// <summary>Nothing is written here in this frame: a strip, a map in the corner.</summary>
+    public void Keep(Vector2 at, Vector2 size) => _shut.Add(new Vector4(at, at.X + size.X, at.Y + size.Y));
+
+    private static readonly Vector2[] Ways = [new(0, 0), new(0, -1), new(0.55f, -0.5f), new(-0.55f, -0.5f), new(0, 1), new(1.05f, 0), new(-1.05f, 0), new(0, -2), new(0.55f, -1.5f), new(-0.55f, -1.5f)];
+
+    /// <summary>The window calls this once a frame, after all parts.</summary>
+    public void Draw(Ui ui, Vector2 mouse)
+    {
+        ui.Panels(_shut); _taken.Clear(); Asked = _now.Count; Shown = 0; foreach (var o in _now) { o.Wide = 0; o.High = o.Bar >= 0 ? 12 : 5; foreach (var l in o.Lines) { o.Wide = MathF.Max(o.Wide, ui.Measure(l.Text, l.Size)); o.High += l.Size * 1.2f; } o.Wide += 16; }
+        _now.Sort((a, b) => a.Weight != b.Weight ? b.Weight - a.Weight : Vector2.DistanceSquared(a.At, mouse).CompareTo(Vector2.DistanceSquared(b.At, mouse)) is var d and not 0 ? d : string.CompareOrdinal(a.Key, b.Key));
+        foreach (var o in _now)
+        {
+            if (o.Lines.Count == 0) continue; var size = new Vector2(o.Wide, o.High); Vector4 box = default; var found = false; for (var n = 0; n < Ways.Length && !found; n++)
+            {
+                // Where it stood in the last frame first, so that labels don't jump about.
+                var k = n == 0 ? o.Try : n <= o.Try ? n - 1 : n; var at = o.At + new Vector2(-o.Wide / 2, -o.High) + Ways[k] * (size + new Vector2(4)); if (at.X < 2 || at.Y < 2 || at.X + size.X > ui.Size.X - 2 || at.Y + size.Y > ui.Size.Y - 2) continue;
+                box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box)) continue; found = true; o.Try = k;
+            }
+            if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Plate with { W = Plate.W * o.Fade }, 1.5f);
+            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, 3); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { ui.TextAt(corner + new Vector2(9, y), l.Text, l.Ink with { W = l.Ink.W * o.Fade }, l.Size); y += l.Size * 1.2f; }
+            if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), (o.Bar > 0.6f ? new Vector4(0.42f, 0.66f, 0.26f, 1) : o.Bar > 0.3f ? new Vector4(0.95f, 0.52f, 0.07f, 1) : new Vector4(0.95f, 0.10f, 0.05f, 1)) with { W = o.Fade });
+        }
+        _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
+    }
+    private static bool Over(List<Vector4> l, in Vector4 b) { foreach (var o in l) if (b.X < o.Z && b.Z > o.X && b.Y < o.W && b.W > o.Y) return true; return false; }
+}

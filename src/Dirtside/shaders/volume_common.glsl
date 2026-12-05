@@ -12,6 +12,8 @@ struct Volume
     vec4 box;     // xyz world box size (scaled), w world voxel size (m)
     vec4 look;    // x kind (0 blast, 1 white smoke), y life share (0..1), z glow flicker, w 1/scale
     vec4 tint;    // rgb albedo multiplier (surface, soot), w glow multiplier (muffled or bright flash)
+    vec4 lo;      // xyz unit-box corner round all there is, w seconds the detail noise has moved
+    vec4 hi;      // xyz the other corner, w step multiplier
 };
 
 layout(set = 1, binding = 0) uniform VolumeTable { Volume v[MAX_VOLUMES]; } vols;
@@ -56,6 +58,10 @@ vec2 assetFetch(int slot, vec3 c, float lod)
     return textureLod(asset15, c, lod).rg;
 }
 
+#ifdef PICK_ONE_FRAME
+float framePick = -1.0;
+#endif
+
 // (density in material units, temperature in K) at unit box point u, blended between the two frames, at a mip.
 vec2 volumeRaw(int i, vec3 u, float lod)
 {
@@ -64,6 +70,15 @@ vec2 volumeRaw(int i, vec3 u, float lod)
     float h = 0.5 * exp2(ceil(lod)) / dimZ; // half a texel at this mip, so filtering never reaches the next frame
     float z = clamp(u.z, h, 1.0 - h);
     int slot = int(vols.v[i].asset.x);
+#ifdef PICK_ONE_FRAME
+    // The march takes one of the two frames at each step, at random in proportion: half the reads, and the steps of a ray
+    // and TAA mix them.
+    if (framePick >= 0.0)
+    {
+        vec2 one = assetFetch(slot, vec3(u.xy, ((framePick < vols.v[i].frames.z ? vols.v[i].frames.y : vols.v[i].frames.x) + z) / frames), lod);
+        return vec2(one.x * vols.v[i].asset.w, one.y * vols.v[i].params.x);
+    }
+#endif
     vec2 a = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.x + z) / frames), lod);
     vec2 b = assetFetch(slot, vec3(u.xy, (vols.v[i].frames.y + z) / frames), lod);
     vec2 r = mix(a, b, vols.v[i].frames.z);
@@ -86,11 +101,16 @@ float volumeEdgeFade(int i, vec3 u, bool fine)
     float lumpy = big * 0.6 + small * 0.4;
     // Ellipsoid centred 30% up, reaching the side faces' centres and 105% of the box height above its centre.
     vec3 q = (u - vec3(0.5, 0.3, 0.5)) / vec3(0.5, 0.75, 0.5);
-    float r = length(q) + 0.24 * (0.5 - lumpy);
+    float r = length(q) + (abs(vols.v[i].look.x - 0.25) < 0.01 ? 0.42 : 0.24) * (0.5 - lumpy); // bursts: deeper bays and capes, so nothing shows of the box
     float fade = 1.0 - smoothstep(0.56, 0.86, r);
     vec3 face = smoothstep(vec3(0.0), vec3(0.03), min(u, 1.0 - u));
     return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
 }
+
+// Kind 0.25 live bursts, 0.28 fires and black smoke, 0.22 white smoke that goes on.
+bool volumeCarved(int i) { return abs(vols.v[i].look.x - 0.25) < 0.05; }
+// Kind 0.28: fires and columns that go on.
+bool volumeLasting(int i) { return abs(vols.v[i].look.x - 0.28) < 0.01; }
 
 // Fade-out: edges eat in and the rest thins, reaching nothing at fade 0.
 float volumeFadeDensity(float d, float fade)
@@ -104,9 +124,20 @@ float volumeFadeDensity(float d, float fade)
 // mean, since its 0.35 m cells cannot hold the noise). Edge fade both scales the density and raises the erosion
 // threshold, so toward the edge lumps are eaten through the noise rather than thinned into a soft wall. Then a
 // softer falloff and the fade-out.
-float volumeShapeDensity(int i, float d, float edge, float detail)
+float volumeShapeDensity(int i, float d, float edge, float detail, float up)
 {
     float age = vols.v[i].params.y;
+    if (volumeCarved(i))
+    {
+        // Live bursts: billows are carved out of a softened density, so the lumps the voxels hold (half a metre at best) get
+        // crisp cauliflower skins and creases at every size. With age the skin softens and the creases open into wisps.
+        float old = smoothstep(0.7, 2.8, age);
+        float cut = mix(1.25, 1.75, old) * (1.0 - detail) + 0.5 * (1.0 - edge);
+        d *= edge;
+        if (volumeLasting(i))
+            cut = cut * mix(0.15, 1.0, smoothstep(0.04, 0.25, up)) + 0.7 * smoothstep(0.3, 1.0, up); // whole flames at its foot, torn to wisps as it climbs
+        return volumeFadeDensity(clamp((d - cut) / mix(0.14, 0.6, old), 0.0, 1.0), vols.v[i].frames.w);
+    }
     bool blast = vols.v[i].look.x < 0.5;
     // White smoke is eaten deeper by the noise than before (it read as smooth cotton-wool spheres).
     float erode = (blast ? 0.5 : 0.56) + (blast ? 0.4 : 0.22) * smoothstep(1.0, 3.2, age);
@@ -126,11 +157,24 @@ float volumeGlow(float kelvin)
     return kelvin <= 0.0 ? 0.0 : pow(clamp((kelvin - 900.0) / 2200.0, 0.0, 1.0), 1.4);
 }
 
+// Where in the tiling detail noise a point is: rising with the cloud, another place for every copy.
+vec3 volumeNoisePoint(int i, vec3 u)
+{
+    Volume V = vols.v[i];
+    vec3 seedOff = vec3(fract(V.params.z * 0.1031), fract(V.params.z * 0.1301), fract(V.params.z * 0.0973)) * 17.0;
+    float kind = V.look.x;
+    // White smoke takes finer noise (wisps a metre or two across); live bursts coarser, for big lumps with small ones on them.
+    return (u * V.box.xyz / V.params.w - vec3(0.0, V.lo.w * (kind < 0.5 ? 0.9 : 0.5), 0.0)) / (volumeCarved(i) ? 0.29 * V.box.y / V.params.w : kind < 0.5 ? 6.0 : 3.6) + seedOff;
+}
+
 // Old smoke thins (so the late cloud is never a solid rock) ; fresh hot gas is thin too.
 float volumeExtinctionScale(int i, float glow)
 {
     float age = vols.v[i].params.y;
     float kind = vols.v[i].look.x;
+    // Live bursts: solid while they boil, then ever thinner, so what hangs is a veil and not a wall.
+    if (volumeCarved(i))
+        return (volumeLasting(i) ? 0.5 : mix(1.0, 0.085, smoothstep(0.75, 2.2, age)) * mix(1.0, 0.16, smoothstep(1.35, 2.2, age))) * mix(1.0, 0.6, glow);
     // White smoke is thinner throughout so light passes into it and its edges read as translucent wisps.
     float old = kind < 0.5 ? mix(1.0, 0.3, smoothstep(0.8, 3.0, age)) : 0.38 * mix(1.0, 0.7, smoothstep(2.0, 3.7, age));
     return old * mix(1.0, 0.6, glow);

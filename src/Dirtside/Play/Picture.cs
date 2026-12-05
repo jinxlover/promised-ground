@@ -1,0 +1,57 @@
+using System.Numerics;
+using Dirtside.Gfx;
+using Dirtside.Ground;
+using Dirtside.Live;
+using Dirtside.Render;
+using Dirtside.Scene;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>The battle's picture for the window: the renderer and every <see cref="ILivePart"/>, as <see cref="LiveRun"/> puts them together. Can be thrown away and made again while the battle stands still.</summary>
+public sealed class Picture : IDisposable
+{
+    private readonly FrameRenderer _renderer; private readonly MeshPass _meshes; private readonly GroundDressing _dressing; private readonly List<ILivePart> _parts; private int _frames;
+    public LiveContext Live { get; }
+    public FrameRenderer Renderer => _renderer;
+    public int Width => Live.Width; public int Height => Live.Height;
+    public float Aspect => Live.Aspect;
+
+    public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null)
+    {
+        _renderer = new FrameRenderer(gpu, width, height, earth, quality);
+        step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
+        Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height };
+        step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); _parts = LiveRun.Make(Live, null, step);
+    }
+
+    public void Tick(PlayWatch? w = null) { foreach (var p in _parts) { p.OnTick(Live); w?.Lap(p.Name + ", tick"); } }
+    /// <summary>The map point that is (0, 0) in the picture from now on: everything drawn moves the other way, so nothing seems to happen.</summary>
+    public void SetOrigin(double x, double z)
+    {
+        if (x == Live.OriginX && z == Live.OriginZ) return; var by = new System.Numerics.Vector3((float)(Live.OriginX - x), 0, (float)(Live.OriginZ - z)); (Live.OriginX, Live.OriginZ) = (x, z); _renderer.Ground!.Tiles.SetOrigin(x, z); _renderer.Moved(by); _meshes.Moved(by);
+    }
+    public IEnumerable<(string Name, string Line)> Summaries() { foreach (var p in _parts) if (p.Summary is { } s) yield return (p.Name, s); }
+
+    /// <summary>Before drawing, while the rules stand still: everything that reads the battle.</summary>
+    public void Ready(double time, double previous, int index, PlayWatch? w = null)
+    {
+        var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); foreach (var p in _parts) { p.Frame(c); w?.Lap(p.Name); } _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
+        Air(c.Camera); _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
+    }
+
+    /// <summary>The shadows of clouds and the haze belong to somebody standing under them: from far up they would only hide the land.</summary>
+    private void Air(Scene.OrbitCamera camera)
+    {
+        var up = Math.Clamp(MathF.Log(camera.ViewWidthMetres / 900) / MathF.Log(6), 0, 1); up = up * up * (3 - 2 * up); var a = OpenAir.Clear; _renderer.Air = up == 0 ? _clear : a with { Clouds = a.Clouds * (1 - up), Haze = a.Haze * (1 - 0.65f * up) };
+    }
+    private readonly OpenAir _clear = OpenAir.Clear;
+
+    public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
+    {
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
+    }
+
+    public void Dispose() { for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _meshes.Dispose(); _renderer.Dispose(); }
+}

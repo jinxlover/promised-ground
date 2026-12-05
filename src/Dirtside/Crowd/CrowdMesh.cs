@@ -1,0 +1,154 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Dirtside.Assets;
+
+namespace Dirtside.Crowd;
+
+/// <summary>What every pass reads of a crowd vertex (24 bytes): place, joints and weights, and which breakable part it belongs to.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct CrowdPoint
+{
+    public Vector3 Position;
+    /// <summary>Four joint numbers, one byte each.</summary>
+    public uint Joints;
+    /// <summary>Four weights as bytes that sum to 255.</summary>
+    public uint Weights;
+    /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none.</summary>
+    public uint Part;
+}
+
+/// <summary>What only the colour pass reads (24 bytes).</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct CrowdSkin
+{
+    /// <summary>Normal and tangent as signed bytes; the tangent's w is its handedness.</summary>
+    public uint Normal, Tangent;
+    public Vector2 Uv;
+    public uint Colour;
+    public uint Spare;
+}
+
+/// <summary>One run of indices with one material.</summary>
+public sealed record CrowdRun(int Material, int First, int Count);
+
+/// <summary>One level of detail, ready for the graphics card. Runs of double-sided materials come last.</summary>
+public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Indices, CrowdRun[] Runs)
+{
+    public int Triangles => Indices.Length / 3;
+
+    /// <summary>Packs a model level. <paramref name="partOfJoint"/>: breakable part of each joint, 255 none.</summary>
+    public static CrowdLod Pack(Model model, IReadOnlyList<ModelPart> parts, byte[] partOfJoint)
+    {
+        var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var runs = new List<CrowdRun>();
+        foreach (var part in parts.OrderBy(p => model.Materials[p.Material].DoubleSided))
+        {
+            var start = (uint)points.Count; runs.Add(new CrowdRun(part.Material, indices.Count, part.Indices.Length));
+            indices.AddRange(Reorder(part.Indices, part.Vertices.Length).Select(i => i + start));
+            for (var i = 0; i < part.Vertices.Length; i++)
+            {
+                ref var v = ref part.Vertices[i]; var s = part.Skin is { } skin ? skin[i] : new SkinVertex { Weights = Vector4.UnitX };
+                var (joints, weights) = PackWeights(s); points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOfJoint[MainJoint(s)] });
+                skins.Add(new CrowdSkin { Normal = Signed(new Vector4(v.Normal, 0)), Tangent = Signed(v.Tangent), Uv = v.Uv, Colour = Unsigned(v.Color) });
+            }
+        }
+        return new CrowdLod([.. points], [.. skins], [.. indices], [.. runs]);
+    }
+
+    public static int MainJoint(in SkinVertex s)
+    {
+        var (best, joint) = (s.Weights.X, s.Joint0);
+        if (s.Weights.Y > best) (best, joint) = (s.Weights.Y, s.Joint1);
+        if (s.Weights.Z > best) (best, joint) = (s.Weights.Z, s.Joint2);
+        return s.Weights.W > best ? s.Joint3 : joint;
+    }
+
+    /// <summary>Heaviest first (the shader stops at the first empty one), as bytes that sum to 255.</summary>
+    private static (uint Joints, uint Weights) PackWeights(in SkinVertex s)
+    {
+        Span<(int W, int J)> b = [((int)MathF.Round(s.Weights.X * 255), s.Joint0), ((int)MathF.Round(s.Weights.Y * 255), s.Joint1), ((int)MathF.Round(s.Weights.Z * 255), s.Joint2), ((int)MathF.Round(s.Weights.W * 255), s.Joint3)];
+        b.Sort((x, y) => y.W.CompareTo(x.W)); b[0].W += 255 - b[0].W - b[1].W - b[2].W - b[3].W; uint joints = 0, weights = 0;
+        for (var i = 0; i < 4; i++) { joints |= (uint)b[i].J << i * 8; weights |= (uint)b[i].W << i * 8; }
+        return (joints, weights);
+    }
+
+    private static uint Signed(Vector4 v) => (uint)((byte)(sbyte)MathF.Round(Math.Clamp(v.X, -1, 1) * 127) | (byte)(sbyte)MathF.Round(Math.Clamp(v.Y, -1, 1) * 127) << 8
+        | (byte)(sbyte)MathF.Round(Math.Clamp(v.Z, -1, 1) * 127) << 16 | (byte)(sbyte)MathF.Round(Math.Clamp(v.W, -1, 1) * 127) << 24);
+    private static uint Unsigned(Vector4 v) => (uint)((byte)MathF.Round(Math.Clamp(v.X, 0, 1) * 255) | (byte)MathF.Round(Math.Clamp(v.Y, 0, 1) * 255) << 8
+        | (byte)MathF.Round(Math.Clamp(v.Z, 0, 1) * 255) << 16 | (byte)MathF.Round(Math.Clamp(v.W, 0, 1) * 255) << 24);
+
+    /// <summary>Triangles in an order that reuses vertices the card has just worked out (Sander's "tipsify"), so each vertex is skinned about once.</summary>
+    public static uint[] Reorder(uint[] indices, int vertices, int cache = 24)
+    {
+        var live = new int[vertices]; foreach (var i in indices) live[i]++;
+        var first = new int[vertices + 1]; for (var v = 0; v < vertices; v++) first[v + 1] = first[v] + live[v];
+        var fill = (int[])first.Clone(); var around = new int[indices.Length];
+        for (var i = 0; i < indices.Length; i++) around[fill[indices[i]]++] = i / 3;
+        var stamp = new int[vertices]; var done = new bool[indices.Length / 3]; var result = new uint[indices.Length]; var at = 0; var time = cache + 1; var next = 0;
+        var dead = new Stack<int>(); var near = new List<int>(); var fan = 0;
+        while (fan >= 0 && fan < vertices)
+        {
+            near.Clear();
+            for (var k = first[fan]; k < first[fan + 1]; k++)
+            {
+                var t = around[k]; if (done[t]) continue;
+                done[t] = true;
+                for (var c = 0; c < 3; c++)
+                {
+                    var v = (int)indices[t * 3 + c]; result[at++] = (uint)v; dead.Push(v); near.Add(v); live[v]--;
+                    if (time - stamp[v] > cache) stamp[v] = time++;
+                }
+            }
+            var best = -1; var score = -1;
+            foreach (var v in near)
+            {
+                if (live[v] <= 0) continue;
+                var p = time - stamp[v] + 2 * live[v] <= cache ? time - stamp[v] : 0;
+                if (p > score) { score = p; best = v; }
+            }
+            while (best < 0 && dead.Count > 0) { var v = dead.Pop(); if (live[v] > 0) best = v; }
+            while (best < 0 && next < vertices) { if (live[next] > 0) best = next; next++; }
+            fan = best;
+        }
+        return result;
+    }
+
+    /// <summary>A rough lower level of detail for a model that came with one level only: vertices in the same small box and
+    /// on the same joint become one. Good enough below about 60 pixels; real models bring their own levels.</summary>
+    public static List<ModelPart> Coarser(IReadOnlyList<ModelPart> parts, int triangles)
+    {
+        List<ModelPart>? best = null; float small = 0.002f, large = 0.6f;
+        for (var step = 0; step < 14; step++)
+        {
+            var cell = MathF.Sqrt(small * large); var tried = parts.Select(p => Cluster(p, cell)).Where(p => p.Indices.Length > 0).ToList(); var count = tried.Sum(p => p.Indices.Length / 3);
+            if (count > triangles) small = cell; else { large = cell; best = tried; }
+        }
+        return best is { Count: > 0 } ? best : [.. parts];
+    }
+
+    private static ModelPart Cluster(ModelPart part, float cell)
+    {
+        var map = new Dictionary<(int, int, int, int), int>(); var to = new int[part.Vertices.Length]; var sum = new List<(Vector3 P, Vector3 N, int Count, int Kept)>();
+        for (var i = 0; i < part.Vertices.Length; i++)
+        {
+            ref var v = ref part.Vertices[i]; var p = v.Position / cell; var key = ((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y), (int)MathF.Floor(p.Z), part.Skin is { } s ? MainJoint(s[i]) : 0);
+            if (!map.TryGetValue(key, out var k)) { map[key] = k = sum.Count; sum.Add((default, default, 0, i)); }
+            var a = sum[k]; sum[k] = (a.P + v.Position, a.N + v.Normal, a.Count + 1, a.Kept); to[i] = k;
+        }
+        var vertices = new MeshVertex[sum.Count]; var skin = part.Skin is null ? null : new SkinVertex[sum.Count];
+        for (var k = 0; k < sum.Count; k++)
+        {
+            var (p, n, count, kept) = sum[k]; vertices[k] = part.Vertices[kept]; vertices[k].Position = p / count;
+            if (n.LengthSquared() > 1e-6f) vertices[k].Normal = Vector3.Normalize(n);
+            if (skin is not null) skin[k] = part.Skin![kept];
+        }
+        var indices = new List<uint>(); var seen = new HashSet<(int, int, int)>();
+        for (var t = 0; t < part.Indices.Length; t += 3)
+        {
+            int a = to[part.Indices[t]], b = to[part.Indices[t + 1]], c = to[part.Indices[t + 2]];
+            if (a == b || b == c || a == c) continue;
+            var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
+            if (seen.Add(turned)) { indices.Add((uint)a); indices.Add((uint)b); indices.Add((uint)c); }
+        }
+        return new ModelPart(part.Material, vertices, [.. indices], skin);
+    }
+}

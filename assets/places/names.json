@@ -1,0 +1,185 @@
+{
+ "about": "Stand-ins: which model is drawn for a kind that has no model of its own yet, and how many metres across (0: as built). A model with the kind's own name wins when this line is deleted. The bugs' chambers are mounds the live run heaps up in the ground until they have models (W3); pipes, fields, trees, streams, trails, cocoons and marks are not drawn.",
+ "stands": {
+  "belt": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_works": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_line": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_splitter": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_bridge_up": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_bridge_down": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_buried_down": [
+   "machine_belt",
+   1.5
+  ],
+  "belt_buried_up": [
+   "machine_belt",
+   1.5
+  ],
+  "arm": [
+   "machine_arm",
+   0
+  ],
+  "arm_long": [
+   "machine_arm",
+   0
+  ],
+  "post": [
+   "machine_post",
+   0
+  ],
+  "tank": [
+   "machine_tank",
+   4.4
+  ],
+  "still": [
+   "machine_tank",
+   4.4
+  ],
+  "evaporator": [
+   "machine_tank",
+   4.4
+  ],
+  "pump": [
+   "machine_tank",
+   2.8
+  ],
+  "chest": [
+   "store_crates",
+   1.4
+  ],
+  "shed": [
+   "store_shed",
+   4.5
+  ],
+  "heap": [
+   "store_heap",
+   3
+  ],
+  "drill": [
+   "machine_drill",
+   4.6
+  ],
+  "scraper": [
+   "machine_drill",
+   4.6
+  ],
+  "cutter": [
+   "machine_drill",
+   4.6
+  ],
+  "well": [
+   "machine_drill",
+   4.6
+  ],
+  "furnace": [
+   "machine_smelter",
+   4.9
+  ],
+  "kiln": [
+   "machine_smelter",
+   4.9
+  ],
+  "oven": [
+   "machine_smelter",
+   4.9
+  ],
+  "press": [
+   "machine_works",
+   4.9
+  ],
+  "crusher": [
+   "machine_works",
+   4.9
+  ],
+  "washer": [
+   "machine_works",
+   4.9
+  ],
+  "mill": [
+   "machine_works",
+   4.9
+  ],
+  "saw": [
+   "machine_works",
+   4.9
+  ],
+  "loom": [
+   "machine_works",
+   4.9
+  ],
+  "mixer": [
+   "machine_works",
+   4.9
+  ],
+  "grower": [
+   "machine_works",
+   4.9
+  ],
+  "assembler": [
+   "machine_works",
+   4.9
+  ],
+  "steam_engine": [
+   "machine_works",
+   4.9
+  ],
+  "heavy_works": [
+   "machine_works",
+   13
+  ],
+  "house": [
+   "house",
+   7.4
+  ],
+  "aid_post": [
+   "house",
+   7.4
+  ],
+  "mess_hall": [
+   "house",
+   10.5
+  ],
+  "study_house": [
+   "house",
+   10.5
+  ],
+  "armoury": [
+   "house",
+   10.5
+  ],
+  "lander": [
+   "store_shed",
+   13
+  ],
+  "bug_pile": [
+   "bastion_rubble",
+   2.6
+  ],
+  "ore_patch": [
+   "bastion_rubble",
+   2.4
+  ],
+  "grave": [
+   "trench_boards",
+   2
+  ]
+ }
+}

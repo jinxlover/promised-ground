@@ -1,0 +1,269 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Brutal.VulkanApi.Vma;
+using Dirtside.Assets;
+using Dirtside.Gfx;
+using Dirtside.Render;
+using Dirtside.Scene;
+
+namespace Dirtside.Crowd;
+
+/// <summary>
+/// The graphics-card half of the crowd. Every kind's meshes and baked clips are uploaded once into shared buffers; each frame holds one
+/// <see cref="Body"/> per body and, for the camera and each shadow cascade, a list of who is seen at which level of detail.
+/// <see cref="Place"/> is called from many threads, then <see cref="Finish"/> makes the lists; each pass is a handful of instanced draws.
+/// </summary>
+public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
+{
+    /// <summary>One body this frame (crowd_common.glsl's CrowdBody).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Body
+    {
+        public Vector4 Place; public Quaternion Turn; public Vector4 OldPlace; public Quaternion OldTurn;
+        /// <summary>Frame, frame of the clip being left, how much of that one is left, mud.</summary>
+        public Vector4 Pose;
+        /// <summary>Last frame's, and blood.</summary>
+        public Vector4 OldPose;
+        public uint Lost, Look, Glow, Age;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Push { public Matrix4x4 ViewProj; public Vector4 Material, Tint; public int FirstRow, Joints, Between, Mask; public Vector4 Glow; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FrameData { public Matrix4x4 ViewProjNoJitter, PrevViewProj; public Vector4 Screen; }
+
+    private sealed record Run(int First, int Count, int Set, bool DoubleSided, Vector4 Material, Vector4 Tint);
+    private sealed record Level(int Vertex, int First, int SingleSided, int Count, int Triangles, Run[] Runs);
+
+    /// <summary>A buffer the processor writes every frame, in the card's own memory where the card lets us.</summary>
+    private sealed class Mapped(GpuContext gpu, VkBufferUsageFlags usage) : IDisposable
+    {
+        public VkBuffer Buffer; private VmaAllocation _allocation; public byte* Data; public long Capacity;
+        public bool Ensure(long bytes)
+        {
+            if (bytes <= Capacity && Data != null) return false;
+            Dispose(); var size = Math.Max(4096L, (long)BitOperations.RoundUpToPowerOf2((ulong)bytes));
+            var result = gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)size, Usage = usage },
+                new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit }, out Buffer, out _allocation, out var info);
+            if (result != VkResult.Success) throw new InvalidOperationException($"Could not create a crowd buffer of {size} bytes: {result}");
+            Data = (byte*)info.PMappedData; Capacity = size; return true;
+        }
+        public void Flush(long bytes) { if (bytes > 0) gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, (ByteSize)bytes); }
+        public void Dispose() { if (Data == null) return; gpu.Allocator.DestroyBuffer(Buffer, _allocation); Data = null; Capacity = 0; }
+    }
+
+    private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
+    private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
+    private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
+
+    // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
+    private ushort[] _seen = []; private int _room, _count; private readonly int[,] _first, _many; private readonly Vector4[] _planes = new Vector4[6 * Views]; private Vector3 _eye; private float _pixelsPerRadian; private readonly float[] _texel = new float[ShadowPass.CascadeCount];
+    private readonly float[] _cameraMost, _shadowMost; private readonly Action<int> _list; private CascadeSet? _cascades; private Matrix4x4 _viewProj;
+
+    public long ShadowVersion { get; set; }
+    public bool HasContent { get; private set; }
+    /// <summary>Called first thing in <see cref="Prepare"/>: the crowd places its bodies here, knowing where the camera is.</summary>
+    public Action<FrameInfo>? Fill { get; set; }
+    /// <summary>Triangles a level of detail must still have per square pixel the body covers (Across); twice this for soldiers, who are few and looked at.</summary>
+    public float Detail { get; }
+    /// <summary>Last frame, per view (0 camera, 1.. cascades): bodies and triangles.</summary>
+    public readonly (int Bodies, long Triangles)[] Drawn = new (int, long)[Views];
+
+    public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
+    {
+        _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
+        _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
+        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _levels = new Level[kinds.Length][];
+        try
+        {
+            var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
+            for (var k = 0; k < kinds.Length; k++)
+            {
+                var kind = kinds[k]; kind.FirstRow = rows.Count; rows.AddRange(kind.Rows); kind.FirstLook = looks.Count / 2; foreach (var l in kind.Looks) { looks.Add(new Vector4(l.Shell, l.Rough)); looks.Add(new Vector4(l.Wear, l.Metal)); }
+                _levels[k] = new Level[kind.Lods.Length];
+                for (var d = 0; d < kind.Lods.Length; d++)
+                {
+                    var lod = kind.Lods[d]; var runs = lod.Runs.Select(r => Material(kind, r, indices.Count)).ToArray(); var one = runs.Where(r => !r.DoubleSided).Sum(r => r.Count);
+                    _levels[k][d] = new Level(points.Count, indices.Count, one, lod.Indices.Length, lod.Triangles, runs); points.AddRange(lod.Points); skins.AddRange(lod.Skins); indices.AddRange(lod.Indices);
+                    // Level d is enough for circles up to this many pixels across; the best one has no upper limit.
+                    _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / (Detail * (kind.Source.Parts.Count == 0 ? 2 : 1))); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.07f);
+                }
+            }
+            for (var i = 0; i < 1024; i++) rows.Add(default); // the frame after the last one is read with weight 0
+            _points = GpuBuffer.CreateStatic<CrowdPoint>(gpu, points.ToArray(), VkBufferUsageFlags.VertexBufferBit); _skins = GpuBuffer.CreateStatic<CrowdSkin>(gpu, skins.ToArray(), VkBufferUsageFlags.VertexBufferBit); _indices = GpuBuffer.CreateStatic<uint>(gpu, indices.ToArray(), VkBufferUsageFlags.IndexBufferBit);
+            _rows = GpuBuffer.CreateStatic<Vector4>(gpu, rows.ToArray(), VkBufferUsageFlags.StorageBufferBit); _looks = GpuBuffer.CreateStatic<Vector4>(gpu, looks.ToArray(), VkBufferUsageFlags.StorageBufferBit);
+            gpu.SubmitAndWait(c => c.PipelineBarrier(VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit, VkDependencyFlags.None, [new VkMemoryBarrier { SrcAccessMask = VkAccessFlags.TransferWriteBit, DstAccessMask = VkAccessFlags.ShaderReadBit }], [], []));
+            say($"{kinds.Length} kinds in {((long)points.Count * (sizeof(CrowdPoint) + sizeof(CrowdSkin)) + indices.Count * 4L + rows.Count * 16L) / 1048576.0:F1} MB");
+
+            // Paint: four rows for each painted kind (bare, rim, number), then the schemes.
+            var painted = new List<CrowdCoat>(); for (var k = 0; k < kinds.Length; k++) if (kinds[k].Source.Coat is { } coat) { var at = painted.FindIndex(p => p.Masks == coat.Masks); if (at < 0) { at = painted.Count; painted.Add(coat); } _maskOf[k] = at; }
+            if (painted.Count > PaintSchemes.MostKinds) throw new InvalidOperationException($"more than {PaintSchemes.MostKinds} kinds wear paint"); var table = new Vector4[PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length]; PaintSchemes.Table.CopyTo(table, PaintSchemes.MostKinds * 4);
+            for (var k = 0; k < painted.Count; k++) { table[k * 4] = new Vector4(painted[k].Bare, 0); table[k * 4 + 1] = new Vector4(painted[k].Rim, 0); table[k * 4 + 2] = painted[k].Number; }
+            _masks = new PaintMasks(gpu, [.. painted.Select(p => p.Masks)]); _paint = GpuBuffer.CreateStatic<Vector4>(gpu, table, VkBufferUsageFlags.StorageBufferBit);
+
+            const VkShaderStageFlags both = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
+            _set = new DescriptorSets(gpu, [new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.UniformBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.CombinedImageSampler, 1, both)]);
+            _set.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, _paint.Buffer, new ByteSize64((ulong)(table.Length * 16L))); _set.WriteSampled(0, 6, _masks.View, _masks.Sampler, Texture.Layout);
+            _set.WriteBuffer(0, 2, VkDescriptorType.StorageBuffer, _rows.Buffer, new ByteSize64((ulong)(rows.Count * 16L))); _set.WriteBuffer(0, 3, VkDescriptorType.StorageBuffer, _looks.Buffer, new ByteSize64((ulong)(looks.Count * 16L)));
+            _uniform.Ensure(sizeof(FrameData)); _set.WriteUniform(0, 4, _uniform.Buffer, new ByteSize64((ulong)sizeof(FrameData))); Room(4096);
+            var push = new VkPushConstantRange { StageFlags = both, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }; var device = gpu.Device;
+            _colourLayout = device.CreatePipelineLayout([frame.Layout, materials.MaterialSets.Layout, _set.Layout], [push], null); _depthLayout = device.CreatePipelineLayout([_set.Layout], [push], null);
+            VkPipeline Colour(VkCullModeFlags cull) => Pipelines.CreateGraphics(gpu, _colourLayout, "crowd.vert", "crowd.frag", Input(false), SceneTargets.ColorFormat, SceneTargets.DepthFormat, cull, GraphicsOptions.TestOnly);
+            VkPipeline Moving(VkCullModeFlags cull) => Pipelines.CreateGraphics(gpu, _depthLayout, "crowd_velocity.vert", "crowd_velocity.frag", Input(true), SceneTargets.VelocityFormat, SceneTargets.DepthFormat, cull);
+            _colour = Colour(VkCullModeFlags.BackBit); _colourTwoSided = Colour(VkCullModeFlags.None); _velocity = Moving(VkCullModeFlags.BackBit); _velocityTwoSided = Moving(VkCullModeFlags.None);
+            _shadow = Pipelines.CreateGraphics(gpu, _depthLayout, "crowd_depth.vert", "crowd_depth.frag", Input(true), VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
+        }
+        catch { Dispose(); throw; }
+    }
+
+    private static VertexInput Input(bool depthOnly)
+    {
+        var input = new VertexInput(depthOnly ? 1 : 2, depthOnly ? 4 : 8).AddBinding(0, ByteSize.Of<CrowdPoint>(), VkVertexInputRate.Vertex);
+        if (!depthOnly) input = input.AddBinding(1, ByteSize.Of<CrowdSkin>(), VkVertexInputRate.Vertex);
+        input = input.AddAttribute(0, 0, VkFormat.R32G32B32SFloat, (ByteSize)0).AddAttribute(1, 0, VkFormat.R8G8B8A8UInt, (ByteSize)12).AddAttribute(2, 0, VkFormat.R8G8B8A8UNorm, (ByteSize)16).AddAttribute(3, 0, VkFormat.R32UInt, (ByteSize)20);
+        return depthOnly ? input : input.AddAttribute(4, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)0).AddAttribute(5, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)4).AddAttribute(6, 1, VkFormat.R32G32SFloat, (ByteSize)8).AddAttribute(7, 1, VkFormat.R8G8B8A8UNorm, (ByteSize)16);
+    }
+
+    private Run Material(CrowdKind kind, CrowdRun run, int indexBase)
+    {
+        var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted; var tone = 0.2f;
+        var name = kind.Source.Model.Materials[run.Material].Name; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
+        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0) + (kind.Source.Coat is null ? 0 : 16), tone, push.Material.Z, push.Material.W), push.Tint);
+    }
+
+    /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given.</summary>
+    private static float Tone(string path)
+    {
+        var image = TextureLoad.Decode(path); double sum = 0; long n = 0; static double Linear(byte b) => Math.Pow(b / 255.0, 2.2);
+        for (var y = 0; y < image.Height; y += 8) for (var x = 0; x < image.Width; x += 8) { var o = (y * image.Width + x) * 4; if (image.Rgba[o + 3] < 128) continue; sum += 0.2126 * Linear(image.Rgba[o]) + 0.7152 * Linear(image.Rgba[o + 1]) + 0.0722 * Linear(image.Rgba[o + 2]); n++; }
+        return n == 0 ? 0.2f : Math.Clamp((float)(sum / n), 0.01f, 1);
+    }
+
+    /// <summary>Makes room for this many bodies (only between frames).</summary>
+    public void Room(int bodies)
+    {
+        if (bodies <= _room) return;
+        _room = (int)BitOperations.RoundUpToPowerOf2((uint)bodies); _bodies.Ensure((long)_room * sizeof(Body)); _visible.Ensure((long)_room * Views * 4); _seen = new ushort[_room * Views];
+        _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
+    }
+
+    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it (the answer). Safe from many threads for different i.</summary>
+    public bool Place(int i, int kind, in Body body, bool airborne = false)
+    {
+        var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
+        for (var v = 0; v < Views; v++)
+        {
+            _seen[seen + v] = ushort.MaxValue; var inside = true; ref var plane = ref _planes[v * 6];
+            for (var p = 0; p < 6 && inside; p++) inside = Vector4.Dot(System.Runtime.CompilerServices.Unsafe.Add(ref plane, p), c) >= -radius;
+            if (!inside) continue;
+            // What a smaller cascade holds whole, with its shadow, no pixel looks up in this one (lighting.glsl takes the first that fits).
+            if (v > 1 && !airborne && Covered(v - 2, centre, radius)) continue;
+            float across; float[] most;
+            if (v == 0) { across = k.Across * body.Place.W / MathF.Max(Vector3.Distance(_eye, centre), 0.1f) * _pixelsPerRadian; most = _cameraMost; }
+            else { across = k.Across * body.Place.W / _texel[v - 1]; most = _shadowMost; if (across < 2) continue; }
+            var lod = last; while (lod > 0 && across > most[kind * MaxLods + lod]) lod--;
+            _seen[seen + v] = (ushort)(kind * MaxLods + lod); any = true;
+        }
+        if (any) ((Body*)_bodies.Data)[i] = body;
+        return any;
+    }
+
+    /// <summary>Whether cascade <paramref name="c"/> alone serves everything a body standing on the ground can shade: well inside its square (clear of
+    /// the band where lighting.glsl hands over, and of its blocker search), and with room behind for the ground the shadow falls on.</summary>
+    private bool Covered(int c, Vector3 centre, float radius)
+    {
+        var p = Vector3.Transform(centre, _cascades!.ViewProj[c]); var r = radius / _cascades.Radius[c]; const float edge = ShadowCascades.UsableEdge - 0.14f - 0.03f;
+        return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1 && CoveredOn;
+    }
+    /// <summary>Off only to prove it changes no pixel.</summary>
+    public static bool CoveredOn { get; set; } = Environment.GetEnvironmentVariable("DIRTSIDE_CROWD_ALL_CASCADES") is null;
+
+    public void Skip(int i) => _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue);
+
+    public void Prepare(in FrameInfo frame)
+    {
+        for (var v = 0; v < Views; v++)
+        {
+            var planes = _planes.AsSpan(v * 6, 6); MeshPass.FrustumPlanes(v == 0 ? frame.ViewProj : frame.Cascades.ViewProj[v - 1], planes);
+            for (var p = 0; p < 6; p++) { var length = new Vector3(planes[p].X, planes[p].Y, planes[p].Z).Length(); planes[p] = length > 1e-9f ? planes[p] / length : new Vector4(0, 0, 0, 1e9f); } // the far plane at infinity has no direction: always inside
+            if (v > 0) _texel[v - 1] = frame.Cascades.TexelSize(v - 1);
+        }
+        _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        Fill?.Invoke(frame);
+        *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight) }; _uniform.Flush(sizeof(FrameData));
+    }
+
+    /// <summary>Sorts who is seen into one run per kind and level for each view. Bodies 0 .. count-1 have been placed or skipped.</summary>
+    public void Finish(int count)
+    {
+        _count = count; Parallel.For(0, Views, _list); _bodies.Flush((long)count * sizeof(Body)); _visible.Flush((long)_room * Views * 4); HasContent = Drawn.Any(d => d.Bodies > 0);
+    }
+
+    private void List(int v)
+    {
+        Span<int> many = stackalloc int[_kinds.Length * MaxLods]; Span<int> at = stackalloc int[many.Length]; many.Clear(); long triangles = 0;
+        for (int i = 0, o = v; i < _count; i++, o += Views) if (_seen[o] != ushort.MaxValue) many[_seen[o]]++;
+        var next = v * _room; for (var k = 0; k < many.Length; k++) { _first[v, k] = at[k] = next; _many[v, k] = many[k]; next += many[k]; if (many[k] > 0) triangles += (long)many[k] * _levels[k / MaxLods][k % MaxLods].Triangles; }
+        var visible = (uint*)_visible.Data; for (int i = 0, o = v; i < _count; i++, o += Views) if (_seen[o] != ushort.MaxValue) visible[at[_seen[o]]++] = (uint)i;
+        Drawn[v] = (next - v * _room, triangles);
+    }
+
+    // ---- Drawing ----------------------------------------------------------------------------------------------------------
+
+    private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
+
+    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, 0), Mask = _maskOf[kind] };
+
+    public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
+    {
+        if (kind != DepthPassKind.Shadow || _cascades is null) return; // the camera's depth is DrawVelocityPrepass
+        var v = Array.IndexOf(_cascades.ViewProj, viewProj) + 1; if (v < 1 || Drawn[v].Bodies == 0) return;
+        Depth(commands, v, viewProj, _shadow, _shadow);
+    }
+
+    public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame) { if (Drawn[0].Bodies > 0) Depth(commands, 0, frame.ViewProj, _velocity, _velocityTwoSided); }
+
+    private void Depth(CommandBuffer commands, int v, Matrix4x4 viewProj, VkPipeline one, VkPipeline two)
+    {
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _depthLayout, 0, [_set![0]], []); commands.BindVertexBuffers(0, [_points!.Buffer], [new ByteSize64(0)]); commands.BindIndexBuffer(_indices!.Buffer, new ByteSize64(0), VkIndexType.UInt32); var bound = 0;
+        for (var key = 0; key < _kinds.Length * MaxLods; key++)
+        {
+            var many = _many[v, key]; if (many == 0) continue;
+            var level = _levels[key / MaxLods][key % MaxLods]; commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, PushFor(key / MaxLods, key % MaxLods, viewProj, v > 0));
+            if (v > 0) { Bind(1); commands.DrawIndexed(level.Count, many, level.First, level.Vertex, _first[v, key]); continue; }
+            if (level.SingleSided > 0) { Bind(1); commands.DrawIndexed(level.SingleSided, many, level.First, level.Vertex, _first[v, key]); }
+            if (level.Count > level.SingleSided) { Bind(2); commands.DrawIndexed(level.Count - level.SingleSided, many, level.First + level.SingleSided, level.Vertex, _first[v, key]); }
+        }
+        void Bind(int which) { if (bound != which) commands.BindPipeline(VkPipelineBindPoint.Graphics, which == 1 ? one : two); bound = which; }
+    }
+
+    public void Draw(CommandBuffer commands, in FrameInfo frame)
+    {
+        if (Drawn[0].Bodies == 0) return;
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 0, [_frame.Set], []); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 2, [_set![0]], []);
+        commands.BindVertexBuffers(0, [_points!.Buffer, _skins!.Buffer], [new ByteSize64(0), new ByteSize64(0)]); commands.BindIndexBuffer(_indices!.Buffer, new ByteSize64(0), VkIndexType.UInt32); var bound = 0;
+        for (var key = 0; key < _kinds.Length * MaxLods; key++)
+        {
+            var many = _many[0, key]; if (many == 0) continue;
+            var level = _levels[key / MaxLods][key % MaxLods]; var push = PushFor(key / MaxLods, key % MaxLods, frame.ViewProj, false);
+            foreach (var run in level.Runs)
+            {
+                var which = run.DoubleSided ? 2 : 1; if (bound != which) { commands.BindPipeline(VkPipelineBindPoint.Graphics, which == 1 ? _colour : _colourTwoSided); bound = which; }
+                push.Material = run.Material; push.Tint = run.Tint; commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 1, [_materials.MaterialSets[run.Set]], []); commands.PushConstants(_colourLayout, Stages, ByteSize.Zero, push);
+                commands.DrawIndexed(run.Count, many, run.First, level.Vertex, _first[0, key]);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var p in new[] { _shadow, _velocityTwoSided, _velocity, _colourTwoSided, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
+        if (!_depthLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_depthLayout, null);
+        if (!_colourLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_colourLayout, null);
+        _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
+    }
+}

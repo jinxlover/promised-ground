@@ -1,0 +1,127 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// Ways round things that stand. In a battle nothing that stands moves, so the outer corners of everything solid are found once, with the
+// shortest way between any two of them; a way is then: straight to a corner that can be seen, round corners, straight on.
+// In a war buildings rise and fall, anywhere on the planet: each district of 128 m has its own corners, found when somebody first needs them there.
+internal sealed partial class Footing
+{
+    /// <summary>Corners, the shortest way between any two, and the first corner on it.</summary>
+    private sealed class CornerSet(Vector2[] at, float[] between, ushort[] via) { public readonly Vector2[] At = at; public readonly float[] Between = between; public readonly ushort[] Via = via; public static readonly CornerSet None = new([], [], []); }
+    private CornerSet _corners = CornerSet.None; private const float Link = 150;
+    public int Corners => _corners.At.Length;
+
+    private bool Stands(int x, int z) => (uint)x < (uint)N && (uint)z < (uint)N && SolidAt(x, z);
+
+    /// <summary>All corners among these squares, which must come in order and once each.</summary>
+    private CornerSet FindCorners(IEnumerable<long> cells, bool together)
+    {
+        var found = new List<Vector2>(); foreach (var i in cells)
+        {
+            int x = (int)(i % N), z = (int)(i / N); if (x < 2 || z < 2 || x >= N - 2 || z >= N - 2 || SolidAt(x, z)) continue; var outer = false; for (var k = 0; k < 4 && !outer; k++) { int dx = (k & 1) * 2 - 1, dz = (k >> 1) * 2 - 1; outer = Stands(x + dx, z + dz) && !Stands(x + dx, z) && !Stands(x, z + dz); }
+            if (outer) found.Add(new Vector2(x - Half, z - Half));
+        }
+        if (found.Count == 0) return CornerSet.None; var corner = found.ToArray(); var n = corner.Length; var between = new float[n * n]; var via = new ushort[n * n]; Array.Fill(between, 1e9f);
+        void Row(int a) { for (var b = 0; b < n; b++) { via[a * n + b] = (ushort)b; if (a == b) between[a * n + b] = 0; else if ((!_war || Vector2.DistanceSquared(corner[a], corner[b]) < Link * Link) && Open(corner[a].X, corner[a].Y, corner[b].X, corner[b].Y)) between[a * n + b] = Vector2.Distance(corner[a], corner[b]); } }
+        if (together) Parallel.For(0, n, Row); else for (var a = 0; a < n; a++) Row(a);
+        for (var k = 0; k < n; k++) for (var a = 0; a < n; a++) { var ak = between[a * n + k]; if (ak > 1e8f) continue; for (var b = 0; b < n; b++) if (ak + between[k * n + b] < between[a * n + b] - 1e-3f) { between[a * n + b] = ak + between[k * n + b]; via[a * n + b] = via[a * n + k]; } }
+        return new CornerSet(corner, between, via);
+    }
+
+    private IEnumerable<long> Everywhere() { for (var i = 0L; i < (long)N * N; i++) yield return i; }
+
+    // ---- A war's buildings
+
+    private const int District = 128, Beyond = 48; [Save.Made("from what stands")] private CornerSet?[] _sets = []; private int _districts; private ulong _sum;
+    /// <summary>What stands, by its number: the one list from which every page's walls are made, so the order in which pages are made doesn't matter.</summary>
+    private readonly List<(int Number, Block Block)> _standing = [];
+
+    private static float Round(in Block b) => b.HalfWide + b.HalfThick + 1;
+
+    /// <summary>The corners round a place. Found by whoever asks first; the answer depends only on what stands.</summary>
+    private CornerSet CornersAt(float x, float z)
+    {
+        if (!_war) return _corners; int dx = Math.Clamp((int)(x + Half) / District, 0, _districts - 1), dz = Math.Clamp((int)(z + Half) / District, 0, _districts - 1); ref var r = ref _sets[dz * _districts + dx]; return Volatile.Read(ref r) ?? MakeCorners(ref r, dx, dz);
+    }
+
+    private CornerSet MakeCorners(ref CornerSet? r, int dx, int dz)
+    {
+        lock (_sets)
+        {
+            if (r is { } there) return there; float x0 = dx * District - Half - Beyond, z0 = dz * District - Half - Beyond, size = District + 2 * Beyond; var cells = new SortedSet<long>();
+            foreach (var (_, b) in _standing) { var e = Round(b); if (b.X + e < x0 || b.X - e > x0 + size || b.Z + e < z0 || b.Z - e > z0 + size) continue; for (var z = (int)(b.Z - e + Half); z <= b.Z + e + Half; z++) for (var x = (int)(b.X - e + Half); x <= b.X + e + Half; x++) if ((uint)x < N && (uint)z < N) cells.Add((long)z * N + x); }
+            var made = cells.Count == 0 ? CornerSet.None : FindCorners(cells, false); Volatile.Write(ref r, made); return made;
+        }
+    }
+
+    /// <summary>The squares under a block become solid (a battle, once, before it begins).</summary>
+    private void Fill(in Block block)
+    {
+        float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b);
+        for (var z = (int)(b.Z - r + Half); z <= b.Z + r + Half; z++) for (var x = (int)(b.X - r + Half); x <= b.X + r + Half; x++)
+        {
+            if ((uint)x >= N || (uint)z >= N) continue; float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c;
+            if (MathF.Abs(u) > b.HalfWide + 0.35f || MathF.Abs(v) > b.HalfThick + 0.35f) continue; var i = z * N + x; _solid[i] = true; _top[i] = MathF.Max(_top[i], _base[i] + b.Height);
+        }
+    }
+
+    private void Reach(in Block b, int by) { var r = Round(b); for (var z = Near(b.Z - r) >> 5; z <= Near(b.Z + r) >> 5; z++) for (var x = Near(b.X - r) >> 5; x <= Near(b.X + r) >> 5; x++) { ref var n = ref _built[z * _across + x]; n = (byte)Math.Clamp(n + by, 0, 250); } }
+
+    /// <summary>A building of a war stands from now on, or no longer does. Between steps or where one thread works alone.</summary>
+    public void Stand(in Block block, bool on, int number)
+    {
+        var at = _standing.FindIndex(s => s.Number == number); if (at >= 0) { Reach(_standing[at].Block, -1); _standing.RemoveAt(at); } if (on) Reach(block, 1); if (on) { at = _standing.FindIndex(s => s.Number > number); _standing.Insert(at < 0 ? _standing.Count : at, (number, block)); }
+        var r = Round(block); foreach (var p in PagesIn(block.X - r, block.Z - r, block.X + r, block.Z + r)) Wall(p); var e = r + Beyond; int x0 = Math.Max(0, (int)((block.X - e + Half) / District)), x1 = Math.Min(_districts - 1, (int)((block.X + e + Half) / District)), z0 = Math.Max(0, (int)((block.Z - e + Half) / District)), z1 = Math.Min(_districts - 1, (int)((block.Z + e + Half) / District));
+        for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) _sets[z * _districts + x] = null; _sum = Dice.Mix(_sum ^ (ulong)(number + 1) << 1 ^ (on ? 1UL : 0));
+    }
+
+    /// <summary>For the way maps: squares of a grid from x0, z0 in which something stands become 250.</summary>
+    public void Shut(float x0, float z0, int side, float cell, byte[] squares)
+    {
+        foreach (var (_, b) in _standing)
+        {
+            var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
+            for (var z = 0; z < side; z++) for (var x = 0; x < side; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
+        }
+    }
+
+    /// <summary>Whether a block would stand on free, fairly level ground. Why: what is wrong, in plain words.</summary>
+    public bool Fits(in Block b, float steep, out string why)
+    {
+        why = ""; var r = Round(b); if (MathF.Abs(b.X) + r > Half - 6 || MathF.Abs(b.Z) + r > Half - 6) { why = "Too near the edge of the map"; return false; }
+        float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw), lo = 1e9f, hi = -1e9f; for (var z = (int)(b.Z - r + Half); z <= b.Z + r + Half; z++) for (var x = (int)(b.X - r + Half); x <= b.X + r + Half; x++)
+        {
+            float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > b.HalfWide + 1.5f || MathF.Abs(v) > b.HalfThick + 1.5f) continue; if (WaterAt(x, z) > 0) { why = "In the water"; return false; } if (SolidAt(x, z)) { why = "Something stands there"; return false; } var h = WalkAt(x, z); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h);
+        }
+        if (hi - lo > steep * 2 * MathF.Max(b.HalfWide, b.HalfThick) + 0.6f) { why = "Too steep"; return false; } return true;
+    }
+
+    /// <summary>Whether a person can walk straight from one place to the other.</summary>
+    public bool Open(float ax, float az, float bx, float bz)
+    {
+        float dx = bx - ax, dz = bz - az, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 0.5f) return true; if (_war && !Walled(ax, az, bx, bz)) return true; var n = (int)(len / 0.45f) + 1; dx /= n; dz /= n; var inside = Stuck(ax, az);
+        for (var i = 1; i <= n; i++) { if (!Stuck(ax + dx * i, az + dz * i)) { inside = false; continue; } if (!inside) return false; } return true;
+    }
+
+    /// <summary>The same, and no deep water between. For the long ways of a war, which keep near rivers.</summary>
+    public bool Clear(float ax, float az, float bx, float bz)
+    {
+        if (!Open(ax, az, bx, bz)) return false; float dx = bx - ax, dz = bz - az; var n = (int)(MathF.Sqrt(dx * dx + dz * dz) / 3) + 1; for (var i = 1; i <= n; i++) if (WaterAt(Near(ax + dx * i / n), Near(az + dz * i / n)) == 255) return false; return true;
+    }
+
+    /// <summary>Metres to walk from a to b round everything that stands, and where to walk to first. 1e9 when there is no way.</summary>
+    public float Way(float ax, float az, float bx, float bz, out float x, out float z)
+    {
+        x = bx; z = bz; float dx = bx - ax, dz = bz - az; if (Open(ax, az, bx, bz)) return MathF.Sqrt(dx * dx + dz * dz); var s = CornersAt(ax, az); var n = s.At.Length;
+        // A goal inside something is reached beside it.
+        if (Stuck(bx, bz)) { var found = false; for (var r = 1; r <= 8 && !found; r++) for (var k = 0; k < 8 * r && !found; k++) { var t = k * MathF.Tau / (8 * r); float px = bx + MathF.Cos(t) * r, pz = bz + MathF.Sin(t) * r; if (!Stuck(px, pz)) { bx = px; bz = pz; found = true; } } if (!found) return 1e9f; x = bx; z = bz; if (Open(ax, az, bx, bz)) return MathF.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)); }
+        var link = _war ? Link : 1e9f; Span<int> last = stackalloc int[n]; var lasts = 0; for (var k = 0; k < n; k++) if (Vector2.DistanceSquared(s.At[k], new Vector2(bx, bz)) < link * link && Open(s.At[k].X, s.At[k].Y, bx, bz)) last[lasts++] = k; var to = new Vector2(bx, bz); var from = new Vector2(ax, az); var best = 1e9f;
+        for (var k = 0; k < n; k++)
+        {
+            var d = Vector2.Distance(from, s.At[k]); if (d >= best || d > link) continue; var rest = 1e9f; var end = -1; for (var e = 0; e < lasts; e++) { var r = s.Between[k * n + last[e]] + Vector2.Distance(s.At[last[e]], to); if (r < rest) { rest = r; end = last[e]; } }
+            if (end < 0 || d + rest >= best || !Open(ax, az, s.At[k].X, s.At[k].Y)) continue; best = d + rest; var at = s.At[k]; if (d < 0.8f) at = k == end ? to : s.At[s.Via[k * n + end]]; x = at.X; z = at.Y;
+        }
+        return best;
+    }
+}

@@ -13,12 +13,13 @@
 #define CASCADE_COUNT 4
 // A cascade is used only where max(|x|, |y|) is below this; ShadowCascades.UsableEdge must match (tested).
 #define CASCADE_USABLE_EDGE 0.96
-#define MAX_POINT_LIGHTS 8
+#define MAX_POINT_LIGHTS 16
 // FrameLighting.MaxVolumes and LightX/Y/Z must match (tested).
-#define MAX_VOLUMES 16
+#define MAX_VOLUMES 32
 #define LIGHT_X 48
 #define LIGHT_Y 64
 #define LIGHT_Z 48
+#define SUN_TILE 7.0
 #define PI 3.14159265
 
 layout(set = 0, binding = 0) uniform FrameUniforms
@@ -38,8 +39,15 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 screen;              // w, h, 1/w, 1/h
     vec4 jitter;              // xy jitter (px), z frame index, w point light count
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
-    vec4 volumeInfo;          // x volume count
+    // Seen from the sun the world is cut into 32 x 32 squares of SUN_TILE metres, over and over; each lists the volumes that can
+    // shade anything in it (a bit each), so a lit point only asks those (VolumePass.FinishPrepare).
+    uvec4 sunTiles[256];
+    vec4 volumeInfo;          // x 1 + highest volume slot in use, y floatBitsToUint = bit per slot in use
     mat4 volumeToUnit[MAX_VOLUMES]; // world -> unit box (0..1, y 0 = ground face)
+    // Open air (all 0 in the old snow scene, which then looks exactly as before):
+    vec4 horizon;             // rgb sky just above the horizon, w haze density at height 0 (1/m)
+    vec4 zenith;              // rgb sky overhead, w height (m) in which the haze thins to a third
+    vec4 world;               // xy map position of the picture's origin, z how dark cloud shadows are (0..1), w snow lying on things (0..1)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
@@ -103,7 +111,13 @@ float volumeSunTransmittance(vec3 p)
     // cloud's outline (shown in task 8 fix round 3: unchanged with the edge mask off and with the asset's billow ring
     // removed). The lookup is shifted sideways (across the sun) by up to 1.1 m with fixed 2D noise on the ground, so
     // the shadow outline wanders in and out at the size of a smoke lump; deep inside the shadow nothing changes.
-    if (int(frame.volumeInfo.x) > 0)
+    if (int(frame.volumeInfo.x) == 0)
+        return 1.0;
+    vec3 sunA = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0)), sunB = cross(frame.sunDirection.xyz, sunA);
+    uvec2 tile = uvec2(ivec2(floor(vec2(dot(p, sunA), dot(p, sunB)) / SUN_TILE)) & 31);
+    uint tileAt = tile.y * 32u + tile.x, inUse = frame.sunTiles[tileAt >> 2][tileAt & 3u];
+    if (inUse == 0u)
+        return 1.0;
     {
         vec3 across = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0));
         // Two octaves on rotated grids (no square-cell pattern), lump-sized.
@@ -115,9 +129,10 @@ float volumeSunTransmittance(vec3 p)
         p += across * (n - 0.5) * 2.2;
     }
     float t = 1.0;
-    int n = int(frame.volumeInfo.x);
-    for (int i = 0; i < n && i < MAX_VOLUMES; i++)
+    while (inUse != 0u)
     {
+        int i = findLSB(inUse);
+        inUse &= inUse - 1u;
         vec3 u = (frame.volumeToUnit[i] * vec4(p, 1.0)).xyz;
         vec3 d = mat3(frame.volumeToUnit[i]) * frame.sunDirection.xyz;
         d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
@@ -133,6 +148,38 @@ float volumeSunTransmittance(vec3 p)
         t *= mix(1.0, textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r, smoothstep(0.0, 2.5, path));
     }
     return t;
+}
+
+// The sky's light from a direction (no sun disc).
+vec3 skyRadiance(vec3 d)
+{
+    float up = max(d.y, 0.0), toSun = max(dot(d, frame.sunDirection.xyz), 0.0);
+    vec3 c = mix(frame.horizon.rgb, frame.zenith.rgb, 1.0 - exp(-up * 3.4));
+    float glow = toSun * toSun; glow *= glow;
+    return c + frame.sunColour.rgb * (0.035 * glow + 0.10 * pow(toSun, 48.0)) * (1.0 - 0.6 * up);
+}
+
+// What the air between the camera and p does to a colour: far things fade towards the sky behind them, blue first.
+vec3 hazed(vec3 colour, vec3 p)
+{
+    if (frame.horizon.w <= 0.0)
+        return colour;
+    vec3 to = p - frame.camera.xyz;
+    float far = length(to), h = frame.zenith.w, a = max(frame.camera.y, -50.0) / h, b = max(p.y, -50.0) / h;
+    float mean = abs(a - b) > 0.01 ? (exp(-b) - exp(-a)) / (a - b) : exp(-a);
+    vec3 clear = exp(-frame.horizon.w * far * mean * vec3(0.82, 1.0, 1.30));
+    vec3 d = to / max(far, 1e-3);
+    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear);
+}
+
+// Shadows of slow fair-weather clouds over the land.
+float cloudShade(vec3 p)
+{
+    if (frame.world.z <= 0.0)
+        return 1.0;
+    vec2 q = (p.xz + frame.world.xy - frame.sunDirection.xz / max(frame.sunDirection.y, 0.2) * p.y) + vec2(6.0, 2.5) * frame.camera.w;
+    float n = volumeGradientNoise(q / 1150.0 + 3.7) * 0.72 + volumeGradientNoise(q / 390.0) * 0.28;
+    return 1.0 - frame.world.z * smoothstep(0.56, 0.70, n);
 }
 
 struct Surface
@@ -163,6 +210,9 @@ vec2 vogelDisk(int i, int count, float phi)
     return r * vec2(cos(theta), sin(theta));
 }
 
+// Samples of one shadow look-up; a shader with many thin surfaces (grass) lowers them.
+int shadowBlockers = 8, shadowTaps = 12;
+
 // Percentage-closer soft shadows in one cascade: blocker search, then a filter as wide as the penumbra.
 float cascadeShadow(int c, vec3 p, float noise)
 {
@@ -180,9 +230,9 @@ float cascadeShadow(int c, vec3 p, float noise)
     float searchTexels = clamp(15.0 * tanPenumbra / texel, 2.0, 28.0);
     float blockerSum = 0.0;
     float blockers = 0.0;
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < shadowBlockers; i++)
     {
-        vec2 o = vogelDisk(i, 12, phi) * searchTexels * invRes;
+        vec2 o = vogelDisk(i, shadowBlockers, phi) * searchTexels * invRes;
         float zb = textureLod(shadowMapRaw, vec3(uv + o, float(c)), 0.0).r;
         if (zb > zr + eps)
         {
@@ -192,16 +242,18 @@ float cascadeShadow(int c, vec3 p, float noise)
     }
     if (blockers < 0.5)
         return 1.0;
+    if (blockers > float(shadowBlockers) - 0.5 && frame.horizon.w > 0.0)
+        return 0.0; // nothing but shade all round
 
     float distance = (blockerSum / blockers - zr) * range; // metres from occluder to receiver along the light
     float radius = clamp(distance * tanPenumbra / texel + 1.0, 1.0, 32.0);
     float lit = 0.0;
-    for (int i = 0; i < 20; i++)
+    for (int i = 0; i < shadowTaps; i++)
     {
-        vec2 o = vogelDisk(i, 20, phi + 1.7) * radius * invRes;
+        vec2 o = vogelDisk(i, shadowTaps, phi + 1.7) * radius * invRes;
         lit += texture(shadowMapCompare, vec4(uv + o, float(c), zr + eps * 0.25));
     }
-    return lit / 20.0;
+    return lit / float(shadowTaps);
 }
 
 // Sun visibility at p from the shadow cascades only. The first cascade whose square holds p is used; near its edge
@@ -213,7 +265,9 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
     {
         float texel = frame.cascadeInfo[c].x;
         // Normal offset: lift the lookup off the surface by about a texel so it does not shadow itself.
-        vec3 q = p + geometricNormal * (texel * 1.5) + l * (texel * 0.5);
+        // Where a texel is metres wide hills shade their own slopes in stripes: there by twice that.
+        float lift = 1.5 + 1.8 * smoothstep(1.0, 4.0, texel);
+        vec3 q = p + geometricNormal * (texel * lift) + l * (texel * 0.5);
         vec4 sc = frame.cascade[c] * vec4(q, 1.0);
         float edge = max(abs(sc.x), abs(sc.y));
         if (edge < CASCADE_USABLE_EDGE && sc.z >= 0.0 && sc.z <= 1.0)
@@ -222,7 +276,7 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
             {
                 // Only hand over when the next cascade can really take this point.
                 float nextTexel = frame.cascadeInfo[c + 1].x;
-                vec3 nq = p + geometricNormal * (nextTexel * 1.5) + l * (nextTexel * 0.5);
+                vec3 nq = p + geometricNormal * (nextTexel * (1.5 + 1.8 * smoothstep(1.0, 4.0, nextTexel))) + l * (nextTexel * 0.5);
                 vec4 nsc = frame.cascade[c + 1] * vec4(nq, 1.0);
                 if (max(abs(nsc.x), abs(nsc.y)) < CASCADE_USABLE_EDGE && nsc.z >= 0.0 && nsc.z <= 1.0)
                     return cascadeShadow(c + 1, nq, noise);
@@ -236,7 +290,7 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
 // Sun visibility at p: shadow cascades times the light let through by explosion and smoke volumes.
 float sunShadow(vec3 p, vec3 geometricNormal, float noise)
 {
-    return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p);
+    return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p) * cloudShade(p);
 }
 
 // GGX / Smith / Schlick, in the renderer's convention where diffuse is albedo * E * cos (no 1/pi).
@@ -291,7 +345,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     float nh = max(dot(n, h), 0.0);
     vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
     vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
-    vec3 colour = (diffuseColour * (1.0 - f) * diffuse + specular * nl) * frame.sunColour.rgb * shadow;
+    // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
+    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.97 * smoothstep(0.30, 0.58, roughness) : 1.0;
+    vec3 colour = (diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen) * frame.sunColour.rgb * shadow;
 
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
     float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
@@ -299,8 +355,10 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     colour += diffuseColour * irradiance * occlusion;
     vec3 r = reflect(-v, n);
     vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
+    if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
+        environment = mix(environment, mix(frame.groundColour.rgb, skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z))), smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
     float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
-    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion;
+    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen;
 
     // Point lights (no shadows): inverse square with a smooth cut at the radius.
     int lights = int(frame.jitter.w);
@@ -310,6 +368,8 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 lc = frame.pointLights[i * 2 + 1].rgb;
         vec3 d = lp.xyz - p;
         float dist2 = dot(d, d);
+        if (dist2 >= lp.w * lp.w)
+            continue;
         vec3 pl = d * inversesqrt(max(dist2, 1e-4));
         float window = clamp(1.0 - pow(dist2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
         float atten = window * window / (dist2 + 1.0);
@@ -319,7 +379,7 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
         colour += (diffuseColour * (1.0 - pf) + ps) * pnl * lc * atten;
     }
-    return colour;
+    return hazed(colour, p);
 }
 
 #ifdef STAGE_FRAGMENT

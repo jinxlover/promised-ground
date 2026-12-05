@@ -1,0 +1,77 @@
+{
+ "size": 1024,
+ "layers": [
+  {
+   "name": "concrete",
+   "tile": 4.0
+  },
+  {
+   "name": "plate",
+   "tile": 4.0
+  },
+  {
+   "name": "iron",
+   "tile": 2.0
+  },
+  {
+   "name": "steel",
+   "tile": 2.0
+  },
+  {
+   "name": "rust",
+   "tile": 2.0
+  },
+  {
+   "name": "brass",
+   "tile": 1.0
+  },
+  {
+   "name": "brick",
+   "tile": 2.0
+  },
+  {
+   "name": "sheet",
+   "tile": 2.0
+  },
+  {
+   "name": "timber",
+   "tile": 2.0
+  },
+  {
+   "name": "burlap",
+   "tile": 1.0
+  },
+  {
+   "name": "lumps",
+   "tile": 1.5
+  },
+  {
+   "name": "orange",
+   "tile": 2.0
+  },
+  {
+   "name": "bone",
+   "tile": 2.0
+  },
+  {
+   "name": "belt",
+   "tile": 1.0
+  },
+  {
+   "name": "grate",
+   "tile": 1.0
+  },
+  {
+   "name": "glow",
+   "tile": 1.0
+  },
+  {
+   "name": "fire",
+   "tile": 2.0
+  },
+  {
+   "name": "earth",
+   "tile": 2.0
+  }
+ ]
+}

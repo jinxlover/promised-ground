@@ -7,4 +7,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dirtside.Sim.Tests" />
+    <!-- The numbers of the battle travel inside the rules, so every program that uses them has them. -->
+    <EmbeddedResource Include="..\..\data\battle\*.json" LogicalName="battle.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

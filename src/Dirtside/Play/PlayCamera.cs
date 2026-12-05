@@ -1,0 +1,129 @@
+using System.Numerics;
+using Dirtside.Scene;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// The player's hand on the camera, from a soldier to the whole planet. Movement is in shares of what is seen, so it feels the same at every height; the ground under the
+/// cursor stays there while zooming. It thinks in map metres; the picture is drawn round an origin that comes along (<see cref="Origin"/>), so nothing shakes 16 km out.
+/// </summary>
+/// <param name="ground">Height at a map point.</param>
+/// <param name="half">Half the width of the land the player may look at.</param>
+public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> ground, double half)
+{
+    public const float Least = 12, OldMost = 1100; private const double Grid = 1024; // the ground's patterns repeat every 512 m: whole steps keep them in place
+    private float _width = camera.ViewWidthMetres, _tilt; private bool _deaf, _zooming; private Vector2? _grabbed, _hold, _go; private Vector2 _holdMouse; private float _goWidth, _goYaw; private Vector3 _set;
+    public OrbitCamera Camera => camera;
+    /// <summary>The map point under a place on the window, through this camera as it stands now, panels or not.</summary>
+    public required Func<Vector2, Vector2?> Under { get; init; }
+    /// <summary>W A S D move the view too. The other layout of CONTROLS.md gives those letters to the orders.</summary>
+    public bool Letters { get; set; } = true;
+    /// <summary>The map point that is (0, 0) in the picture.</summary>
+    public double OriginX { get; private set; }
+    public double OriginZ { get; private set; }
+    /// <summary>The map point looked at.</summary>
+    public double X { get; private set; } = camera.Focus.X;
+    public double Z { get; private set; } = camera.Focus.Z;
+    /// <summary>So wide that the whole land fits on the window.</summary>
+    public float Most { get; } = MathF.Max(OldMost, (float)half * 4.1f);
+
+    /// <summary>Lower when near, steeper from far away, nearly a map at the end.</summary>
+    private static float PitchFor(float width) => width < 70 ? 33 + (width - 12) / 58 * 9 : width < OldMost ? 42 + MathF.Log(width / 70) / MathF.Log(OldMost / 70) * 22 : MathF.Min(OrbitCamera.MaxPitch, 64 + MathF.Log(width / OldMost) / MathF.Log(20) * 11);
+
+    public void GoTo(Vector2 place, float width, float yaw, bool now = false)
+    {
+        _hold = null; if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
+        _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
+    }
+
+    public void Update(PlayInput input, Vector2 window, bool inside)
+    {
+        if (camera.Focus != _set) { X = OriginX + camera.Focus.X; Z = OriginZ + camera.Focus.Z; } // somebody else looked elsewhere: a followed body, a chosen squad
+        var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string key, string letter) => input.Held.Contains(key) || Letters && input.Held.Contains(letter) ? 1 : 0;
+        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") ? 1 : 0) - (input.Held.Contains("Q") ? 1 : 0);
+        if (inside && !input.MiddleDown) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
+        if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown) _go = null;
+        if (_go is { } to)
+        {
+            // Far and wide at once: the width goes by its logarithm, the place as fast as the width lets it be seen.
+            var k = 1 - MathF.Exp(-dt * 6); X += (to.X - X) * k; Z += (to.Y - Z) * k; _width *= MathF.Exp(MathF.Log(_goWidth / _width) * k); camera.YawDeg += MathF.IEEERemainder(_goYaw - camera.YawDeg, 360) * k;
+            if (Math.Abs(to.X - X) + Math.Abs(to.Y - Z) < _width * 0.003f && MathF.Abs(MathF.Log(_goWidth / _width)) < 0.004f) _go = null;
+        }
+        camera.YawDeg = (camera.YawDeg + turn * 75 * dt + 360) % 360;
+        if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? 1.3f : 0.65f) * dt); _hold = null; }
+        // The middle button turns and tilts; with Alt the ground comes along.
+        if (input.MiddleDown && input.Alt) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
+        else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f, -34, 34); } }
+        if (input.Wheel != 0)
+        {
+            // Small steps near the ground, larger ones far out: some thirty notches from a soldier to the planet.
+            for (var left = input.Wheel; left != 0;) { var one = Math.Clamp(left, -1, 1); left -= one; _width = Math.Clamp(_width * MathF.Pow(_width < 100 ? 1.18f : _width < 1000 ? 1.25f : 1.34f, -one), Least, Most); } _zooming = true;
+        }
+        // The point under the cursor is taken once and kept until the hand moves, so it stands still through the whole glide even where the edge of the land held the view back.
+        if (_hold is not null && Vector2.Distance(_holdMouse, input.Mouse) > 1.5f) _hold = null;
+        if (MathF.Abs(MathF.Log(_width / camera.ViewWidthMetres)) > 0.002f)
+        {
+            if (_zooming && _go is null && _hold is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; }
+            camera.ViewWidthMetres *= MathF.Exp(MathF.Log(_width / camera.ViewWidthMetres) * (1 - MathF.Exp(-dt * 12))); Tilt(); Keep();
+            Follow(dt); if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
+        }
+        else { _zooming = false; _hold = null; }
+        Tilt(); Keep();
+        // The height it looks at follows the ground softly, so trenches and craters don't shake the picture.
+        Origin(MathF.Max(1200, camera.ViewWidthMetres * 0.4f)); if (!_zooming) Follow(dt); Put(camera.Focus.Y);
+    }
+    private void Follow(float dt) => Put(camera.Focus.Y + (ground(X, Z) - camera.Focus.Y) * (1 - MathF.Exp(-dt * 7)));
+
+    private void Tilt() => camera.PitchDeg = PitchFor(camera.ViewWidthMetres) + _tilt;
+    private void Put(float y) => camera.Focus = _set = new Vector3((float)(X - OriginX), y, (float)(Z - OriginZ));
+    private void Shift(Vector2 screen) { var r = camera.Right; var b = camera.Backward; var up = Vector2.Normalize(new Vector2(-b.X, -b.Z)); Move(new Vector2(r.X, r.Z) * screen.X + up * screen.Y); }
+    private void Move(Vector2 by) { X += by.X; Z += by.Y; Keep(); Put(camera.Focus.Y); }
+    /// <summary>Near the edge of the land when close, only the middle when the whole of it is seen.</summary>
+    private void Keep() { var most = half * Math.Clamp(1.15 - camera.ViewWidthMetres / Most, 0.02, 1); X = Math.Clamp(X, -most, most); Z = Math.Clamp(Z, -most, most); }
+
+    /// <summary>Takes the picture's origin along once the view is further than this from it.</summary>
+    private void Origin(double far)
+    {
+        if (Math.Max(Math.Abs(X - OriginX), Math.Abs(Z - OriginZ)) <= far) return; OriginX = Math.Round(X / Grid) * Grid; OriginZ = Math.Round(Z / Grid) * Grid; Put(camera.Focus.Y);
+    }
+}
+
+/// <summary>From the window to the battle and back, in map metres. The picture fills the window; what doesn't fit its shape is cut off evenly.</summary>
+public sealed class PlayView(OrbitCamera camera, Func<double, double, float> ground)
+{
+    private Matrix4x4 _there = Matrix4x4.Identity; private Vector3 _eye, _ahead, _right, _up; private Vector2 _window = Vector2.One, _share = Vector2.One; private double _ox, _oz;
+
+    /// <param name="window">The window's size in points.</param>
+    public void Set(Vector2 window, float aspect, double originX, double originZ)
+    {
+        _window = window; (_ox, _oz) = (originX, originZ); var a = window.X / MathF.Max(window.Y, 1); _share = a > aspect ? new Vector2(1, aspect / a) : new Vector2(a / aspect, 1); _there = camera.ViewProj(aspect); _eye = camera.Position(aspect);
+        // From the lens itself: the way back through the matrix would lose a kilometre from a hundred kilometres up.
+        var tall = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360); _ahead = -camera.Backward; _right = camera.Right * (tall * aspect); _up = Vector3.Cross(camera.Right, _ahead) * tall;
+    }
+
+    /// <summary>A point of the picture (metres from its origin).</summary>
+    public bool Project(Vector3 p, out Vector2 at)
+    {
+        var v = Vector4.Transform(p, _there); at = default; if (v.W < 0.3f) return false; at = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _window; return true;
+    }
+    public bool Project(Vector2 map, float lift, out Vector2 at) => Project(new Vector3((float)(map.X - _ox), ground(map.X, map.Y) + lift, (float)(map.Y - _oz)), out at);
+
+    private Vector3 Ray(Vector2 at) { var n = (at / _window * 2 - Vector2.One) * _share; return Vector3.Normalize(_ahead + _right * n.X - _up * n.Y); }
+
+    /// <summary>Walks along the line of sight until it is under the ground, then halves the last step.</summary>
+    public Vector2? Under(Vector2 at)
+    {
+        var dir = Ray(at); if (dir.Y > -0.01f) return null; var tall = Math.Clamp(40 + camera.ViewWidthMetres * 0.12f, 40, 420); // how high hills may stand over what is looked at
+        float from = MathF.Max(0, (_eye.Y - camera.Focus.Y - tall) / -dir.Y), step = MathF.Max(0.25f, (tall + 30) / -dir.Y / 90), a = from, b = from; float Over(float t) { var p = _eye + dir * t; return p.Y - ground(p.X + _ox, p.Z + _oz); }
+        for (var i = 0; i < 400; i++) { b = a + step; if (Over(b) <= 0) { for (var k = 0; k < 12; k++) { var m = (a + b) / 2; if (Over(m) > 0) a = m; else b = m; } var p = _eye + dir * b; return new Vector2((float)(p.X + _ox), (float)(p.Z + _oz)); } a = b; } return null;
+    }
+
+    /// <summary>The corners of what is seen, clockwise from the top left, on a flat land as high as what is looked at; never further than so many metres.</summary>
+    public void Corners(Span<Vector2> four, float most)
+    {
+        for (var k = 0; k < 4; k++)
+        {
+            var dir = Ray(_window * new Vector2(k is 1 or 2 ? 1 : 0, k > 1 ? 1 : 0)); var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); var t = dir.Y < -1e-4f ? (_eye.Y - camera.Focus.Y) / -dir.Y : 1e9f; if (t * flat > most) t = most / flat; four[k] = new Vector2((float)(_eye.X + dir.X * t + _ox), (float)(_eye.Z + dir.Z * t + _oz));
+        }
+    }
+}

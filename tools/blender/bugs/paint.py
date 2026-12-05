@@ -1,0 +1,120 @@
+"""Relief and colour of every material on a bug, one value per texel, from 3D noise and the piece's own coordinates.
+
+relief(kind, P, at, S) -> (height in metres, masks)      before occlusion is measured
+colour(kind, P, at, m, S, curve, ao) -> albedo (linear), roughness, shell mask
+S = size of the bug against the Hurrier. Colours are linear. Shell is a neutral grey-brown so a look can tint it.
+"""
+import numpy as np
+from kit import noise, fbm, ridged, cells, ss, mix, bump, F
+
+def C(*v): return np.array(v, F)
+SLATE, UMBER, SOOT, BONE, BONE2, EARTH, DUST = C(.058, .053, .055), C(.082, .054, .037), C(.017, .015, .015), C(.43, .34, .235), C(.20, .140, .090), C(.078, .050, .030), C(.165, .115, .072)
+WINE, DEEP, PINK, FAT, VIOLET = C(.160, .012, .022), C(.030, .003, .008), C(.36, .070, .070), C(.50, .27, .17), C(.10, .016, .07)
+HORN, HORN2 = C(.088, .058, .044), C(.034, .023, .020)
+def lerp(a, b, t): return a + (b - a) * t[..., None]
+def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] * z], -1).astype(F) / F(s)
+def flow(at, along, round_, seed, s): return np.stack([at["fv"] * along / s, at["fu"] * round_ / s, np.full_like(at["fv"], seed * 7.7)], -1).astype(F)
+
+def relief(kind, P, at, S):
+    P = P.astype(F); q = P / F(S); m = {}
+    if kind == "plate":
+        d = at["rim"] / S / at.get("band", 1.0); n = fbm(q * 9, 4, 1); n2 = fbm(q * 34, 3, 2)
+        edge = ss(.034, .003, d + n * .030 + n2 * .010); m["edge"] = edge                                   # worn pale band, ragged
+        f1, _ = cells(q * 30, 3); chip = ss(.50, .16, f1 + d * 14 + n2 * .3) * ss(.035, .0, d + n * .012); m["chip"] = chip       # bites out of the rim
+        m['dent'] = fbm(flow(at, 5.5, 9, 7, S) + n[..., None] * .3, 2, 61)
+        grow = np.sin(at["a"] * 46 + n * 5 + np.abs(at["u"] - .5) * 9) * ss(.95, .55, at["a"])                 # growth lines
+        ribs = np.sin(at["fu"] / S * 135 + fbm(q * 6, 2, 9) * 4) * ss(.02, .30, at["a"]) * ss(.80, .45, at["a"]) * .5 + .5; m["ribs"] = ribs
+        p1, _ = cells(q * 22, 7); sparse = ss(.15, .35, noise(q * 5, 8)); pit = ss(.30, .10, p1) * sparse; m["pit"] = pit
+        s1 = ridged(flow(at, 1.6, 70, 1, S) + n[..., None] * .12, 1, 4); s2 = ridged(flow(at, 26, 6, 2, S) + n[..., None] * .10, 1, 5)
+        scr = ss(.955, .995, s1) * ss(-.05, .35, noise(q * 7, 11)) + ss(.965, .995, s2) * ss(.05, .4, noise(q * 6, 12)); m["scr"] = np.clip(scr, 0, 1)
+        ck = ridged(np.stack([at["fu"] * 13 / S + n * .9, at["fv"] * 4.5 / S + n2 * .25, np.zeros_like(d)], -1), 1, 21); crack = ss(.978, .998, ck) * ss(.10, .02, d + n * .05) * ss(-.1, .25, noise(q * 8, 23)); m["crack"] = crack
+        mud = ss(.02, .42, fbm(q * 5.5, 4, 31) + ss(.45, .0, at["a"]) * .50 + ss(.55, 1., at["ab"]) * .38 - ss(.5, 1, at["a"]) * .22); m["mud"] = mud * (1 - edge * .6) * (1 - at["under"])
+        crust = fbm(q * 48, 3, 33); m["crust"] = crust
+        go = ridged(np.stack([at['fu'] * 3.1 / S + n * .5, at['fv'] * 1.3 / S + n2 * .1, np.full_like(d, 4.)], -1), 1, 71); gouge = ss(.972, .998, go) * ss(.10, .30, noise(q * 3.5, 72)); m['gouge'] = gouge
+        h = -.0055 * gouge + .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
+        rough_in = at["under"] * (.0035 * ridged(flow(at, 5, 26, 5, S), 2, 41)); h = h * (1 - .5 * at["under"]) + rough_in
+        return h * S, m
+    if kind in ("horn", "head"):
+        n = fbm(q * 14, 4, 1); n2 = fbm(q * 60, 3, 2)
+        fib = fbm(flow(at, 5, 60, 3, S) + n[..., None] * .5, 3, 6); m["fib"] = fib
+        p1, _ = cells(q * 34, 7); pit = ss(.28, .10, p1) * ss(.10, .35, noise(q * 9, 8)); m["pit"] = pit
+        scr = ss(.95, .99, ridged(flow(at, 4, 60, 2, S) + n[..., None] * .15, 1, 5)) * ss(.05, .35, noise(q * 11, 12)); m["scr"] = scr
+        mud = ss(.05, .45, fbm(q * 9, 4, 31) + (ss(.30, .0, P[..., 2] / S) * .75 if at.get("ground", True) else 0)); m["mud"] = mud; crust = fbm(q * 70, 3, 33); m["crust"] = crust
+        wart = ss(.45, .12, cells(q * 46, 17)[0]) * ss(.0, .3, noise(q * 8, 18)); m["wart"] = wart
+        k = 1.0 if kind == "horn" else 1.2
+        sut = at.get('suture', 0); return (-.0045 * sut + .0018 * n + .0005 * n2 + .0012 * fib - .0016 * pit - .0009 * scr + .0013 * wart + mud * (.0008 + .0013 * crust)) * S * k, m
+    if kind == "bone":
+        n = fbm(q * 20, 4, 1); fib = fbm(flow(at, 6, 75, 3, S) + n[..., None] * .4, 3, 6); m["fib"] = fib
+        p1, _ = cells(q * 70, 7); pit = ss(.30, .1, p1) * ss(.0, .3, noise(q * 13, 8)); m["pit"] = pit
+        scr = ss(.94, .99, ridged(flow(at, 5, 55, 2, S) + n[..., None] * .15, 1, 5)) * ss(-.1, .3, noise(q * 16, 12)); m["scr"] = scr
+        return (.0014 * n + .0012 * fib - .0011 * pit - .0008 * scr) * S, m
+    if kind == "flesh":
+        w = fbm(q * 5, 3, 1); w2 = fbm(q * 12, 3, 5); side = at.get("belly", 0)
+        L, R = at["fv"] / S, at["fu"] / S
+        # bands of muscle: long bundles running back and down, split into strands
+        a = np.stack([L * 5.0 + np.abs(R) * 5.5 + w * 1.3, R * 1.2 + w2 * .5, np.full_like(L, 3.)], -1); band = ridged(a, 2, 7); band = ss(.45, .98, band)
+        s = np.stack([L * 34 + np.abs(R) * 37 + w * 8 + w2 * 3, R * 5 + w * 2, np.full_like(L, 9.)], -1); strand = ridged(s, 2, 8)
+        fold = ridged(np.stack([L * 11 + w * 1.4, R * 1.5 + w2, np.full_like(L, 5.)], -1), 1, 15); fold = ss(.80, .99, fold)
+        vein = ss(.94, .995, ridged(q * 16 + w2[..., None] * .8, 1, 19)); m.update(band=band, strand=strand, fold=fold, vein=vein)
+        blob = ss(.6, .1, cells(q * 26 + w2[..., None], 23)[0]); m["blob"] = blob
+        h = .013 * band + .0034 * strand - .010 * fold + .0018 * vein + .0022 * blob * (1 - band) + .003 * w2
+        if "slit" in at:
+            sl = at["slit"]; m["slit"] = sl; m["lip"] = at["lip"]; h = h * (1 - .75 * np.clip(sl + at["lip"], 0, 1)) + .011 * at["lip"] - .020 * sl
+        if "sclerite" in at: k = at["sclerite"]; k = ss(.35, .6, k + w2 * .35); m["scl"] = k; h = mix(h, .009 + .0012 * fbm(q * 40, 3, 4), k)
+        return h * S, m
+    if kind == "gore":
+        w = fbm(q * 9, 4, 1); s = ridged(q * 22 + w[..., None] * 1.5, 3, 4); b = ss(.6, .12, cells(q * 19 + w[..., None] * .6, 9)[0]); m.update(strand=s, blob=b, w=w)
+        return (.014 * w + .009 * s + .010 * b) * S, m
+    if kind == "joint":
+        w = fbm(q * 12, 3, 1); ring = np.sin(at["t"] * 44 + w * 4) * .5 + .5; m["ring"] = ring; m["w"] = w; s = ridged(flow(at, 8, 70, 4, S) + w[..., None], 2, 5); m["strand"] = s
+        return (.0035 * ring + .0016 * s + .002 * w) * S, m
+    if kind == "eye": return np.zeros(P.shape[:2], F), m
+    raise KeyError(kind)
+
+def colour(kind, P, at, m, S, cv, ao):
+    """cv: how convex the fine surface is (-1 groove .. 1 ridge), ao 0..1."""
+    q = P.astype(F) / F(S); one = np.ones(P.shape[:2], F); wear = np.clip(cv, 0, 1); pit_ = np.clip(-cv, 0, 1); occ = 1 - ao
+    if kind == "plate":
+        n = fbm(q * 4.2, 4, 51); n2 = fbm(q * 19, 4, 52); streak = fbm(flow(at, 2.0, 34, 5, S) + n[..., None], 4, 53); fine = fbm(flow(at, 8, 160, 5, S), 2, 54)
+        c = lerp(SLATE * one[..., None], UMBER * one[..., None], ss(-.25, .35, n + streak * .35)); c = lerp(c, SOOT * one[..., None], ss(.02, .45, fbm(q * 7, 3, 55) + streak * .5) * .75)
+        c = c * (1 + .55 * streak + .28 * fine + .22 * n2)[..., None]; c = lerp(c, SOOT * one[..., None], ss(.0, .7, 1 - m["ribs"]) * .30 * ss(.75, .4, at["a"]))
+        bone = lerp(BONE2 * one[..., None], BONE * one[..., None], ss(-.3, .35, n2 + fine * .6)) * (1 + .25 * fine)[..., None]
+        e = np.clip(ss(.10, .62, m["edge"]) * .97, 0, 1); c = lerp(c, HORN2 * one[..., None], ss(.0, .25, m["edge"]) * .55); c = lerp(c, bone, e)
+        c = lerp(c, BONE2 * one[..., None], np.clip(m["scr"] * .65 + ss(.35, .9, wear) * .55, 0, 1) * (1 - e)); c = lerp(c, BONE * 1.1 * one[..., None], m["chip"] * .7)
+        c = lerp(c, SOOT * .6 * one[..., None], np.clip(m["gouge"] * .8 + m["crack"] * .95 + m["pit"] * .75 + pit_ * .5, 0, 1))
+        stain = ss(.1, .5, fbm(q * 13, 3, 57)) * e; c = lerp(c, HORN * one[..., None], stain * .55)
+        mud = np.clip(m["mud"] * ss(-.45, .25, m["crust"] + m["mud"] * .6) + occ * .55 * (1 - at["under"]), 0, 1); dirt = lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"] + n2 * .5) * .65)
+        c = lerp(c, dirt, mud * .86); u = at["under"]
+        inner = lerp(DEEP * 1.6 * one[..., None], C(.20, .075, .060) * one[..., None], ss(-.3, .5, fbm(flow(at, 4, 25, 5, S), 3, 41))); c = lerp(c, inner, ss(.3, .9, u) * ss(.02, .10, at["rim"] / S + n2 * .02))
+        r = .44 + .10 * n2 + .13 * streak - .06 * wear; r = mix(r, .62, e); r = mix(r, .50, m["scr"]); r = mix(r, .93, mud); r = mix(r, .38, ss(.3, .9, u))
+        return c, r, np.clip((1 - e * .80) * (1 - mud * .35) * (1 - ss(.3, .9, u) * ss(.02, .10, at["rim"] / S)), 0, 1)
+    if kind in ("horn", "head"):
+        n = fbm(q * 8, 4, 51); n2 = fbm(q * 40, 3, 52); red = at.get("red", .25)
+        if kind == "head": c = lerp(SLATE * 1.05 * one[..., None], UMBER * 1.05 * one[..., None], ss(-.3, .35, n))
+        else: c = lerp(HORN2 * one[..., None], HORN * one[..., None], ss(-.35, .4, n + m["fib"] * .5)); c = lerp(c, C(.085, .018, .016) * one[..., None], np.clip(red + n * .4, 0, 1) * one)
+        c = c * (1 + .45 * m["fib"] + .25 * n2)[..., None]; tip = np.clip(at.get("pale", 0) * one + n * .25 * (at.get("pale", 0) > .02), 0, 1)
+        c = lerp(c, lerp(BONE2 * one[..., None], BONE * one[..., None], ss(-.3, .3, n2)), tip); c = lerp(c, BONE2 * 1.15 * one[..., None], np.clip(ss(.25, .9, wear) * .75 + m["scr"] * .6 + m["wart"] * .18, 0, 1))
+        c = lerp(c, SOOT * .5 * one[..., None], np.clip(m["pit"] * .7 + pit_ * .6 + at.get('suture', 0) * .8, 0, 1)); mud = np.clip(m["mud"] * ss(-.5, .2, m["crust"] + m["mud"] * .4) * .8 + occ * .45, 0, 1)
+        c = lerp(c, lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"]) * .6), mud * .85); r = mix(.46 + .1 * n2 + .12 * m["fib"], .93, mud); r = mix(r, .55, tip)
+        return c, r, np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1)
+    if kind == "bone":
+        n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))
+        c = c * (1 + .26 * m["fib"])[..., None]; c = lerp(c, HORN2 * one[..., None], np.clip(m["pit"] * .7 + m["scr"] * .5 + pit_ * .5, 0, 1)); c = lerp(c, BONE * one[..., None], ss(.3, .9, wear) * .5)
+        st_ = at.get("steel", 0); c = lerp(c, C(.47, .46, .44) * (1 + .5 * m["fib"] - .5 * m["scr"])[..., None], np.clip(st_ * ss(-.45, .0, n + m["fib"] * .4 + st_ * .4), 0, 1) if np.ndim(st_) else np.zeros_like(one))
+        blood = ss(.10, .45, fbm(flow(at, 9, 50, 8, S), 3, 58) + at.get("bloody", -.35)); c = lerp(c, C(.10, .012, .02) * one[..., None], blood * .6); c = lerp(c, EARTH * one[..., None], np.clip(occ * .7, 0, 1) * .8)
+        return c, mix(mix(.33 + .10 * m["fib"], .24 + .25 * m["scr"], st_), .22, blood), .25 * (1 - t)
+    if kind in ("flesh", "gore"):
+        n = fbm(q * 8, 4, 51); s = m["strand"]; ridge = m.get("band", ss(-.3, .5, m.get("w", n)))
+        c = lerp(DEEP * one[..., None], WINE * one[..., None], ss(.15, .75, ridge * .65 + s * .45)); c = lerp(c, PINK * one[..., None], ss(.72, 1.0, s) * ss(.35, .9, ridge) * .50 + wear * .30); c = lerp(c, FAT * one[..., None], ss(.30, .65, n + m["blob"] * .2) * .22)
+        c = lerp(c, VIOLET * one[..., None], ss(.05, .5, fbm(q * 6, 3, 59)) * .45); c = lerp(c, DEEP * one[..., None], np.clip(pit_ * .9 + occ * .75, 0, 1))
+        if "vein" in m: c = lerp(c, VIOLET * .6 * one[..., None], m["vein"] * .6); c = lerp(c, DEEP * .5 * one[..., None], m["fold"] * .75)
+        r = .27 + .12 * n + .20 * (1 - s); mask = np.zeros_like(one)
+        if "slit" in m: c = lerp(c, HORN * 1.5 * one[..., None], np.clip(m["lip"], 0, 1) * .85); c = lerp(c, DEEP * .25 * one[..., None], m["slit"]); r = mix(r, .45, np.clip(m["lip"], 0, 1))
+        if "scl" in m:
+            h = lerp(HORN2 * 1.1 * one[..., None], HORN * 1.15 * one[..., None], ss(-.3, .4, n)) * (1 + .4 * fbm(q * 45, 3, 4))[..., None]; h = lerp(h, EARTH * one[..., None], ss(-.1, .4, n) * .6); c = lerp(c, h, m["scl"]); r = mix(r, .62, m["scl"]); mask = m["scl"] * .7
+        d = ss(.15, .5, fbm(q * 10, 4, 60)) * (.22 if kind == "flesh" else 0); c = lerp(c, EARTH * .8 * one[..., None], d); r = mix(r, .75, d)
+        return c, r, mask
+    if kind == "joint":
+        c = lerp(DEEP * one[..., None], WINE * .55 * one[..., None], ss(.2, 1, m["ring"] * .6 + m["strand"] * .4)); c = lerp(c, PINK * .6 * one[..., None], ss(.8, 1, m["strand"]) * .25 + wear * .15); c = lerp(c, DEEP * one[..., None], np.clip(pit_ + occ * .8, 0, 1)); return c, .33 + .2 * (1 - m["ring"]), np.zeros_like(one)
+    if kind == "eye":
+        d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)

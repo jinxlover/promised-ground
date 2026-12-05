@@ -33,6 +33,11 @@ public static unsafe partial class ShaderLoader
 
         var source = Preprocess(path, stageDefine);
 
+        // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{typeof(ShaderC).Assembly.FullName} {kind} {source}")))[..40];
+        if (Kept(key) is { } ready)
+            return Module(gpu, ready, fileName);
+
         using var compiler = ShaderC.CreateCompiler();
         using var options = ShaderC.CreateCompilerOptions();
         options.SetOptimizationLevel(OptimizationLevel.Performance);
@@ -47,20 +52,68 @@ public static unsafe partial class ShaderLoader
         }
 
         using (spirv)
-            return ShaderModuleExtensions.FromSpirv(
-                gpu.Device,
-                new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()),
-                null);
+        {
+            var bytes = new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()).ToArray();
+            Keep(key, bytes);
+            return Module(gpu, bytes, fileName);
+        }
     }
 
-    /// <summary>Expands includes and adds the stage define after the #version line. Public for tests.</summary>
+    private static VkShaderModule Module(GpuContext gpu, byte[] spirv, string fileName)
+    {
+        var errors = gpu.ValidationErrorCount;
+        var module = ShaderModuleExtensions.FromSpirv(gpu.Device, spirv, null);
+        if (gpu.ValidationErrorCount != errors)
+            Console.Error.WriteLine($"That error is about {fileName}.");
+        return module;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Memory = new();
+    private static string KeptFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dirtside", "shaders");
+
+    /// <summary>Something has been compiled on this PC before.</summary>
+    public static bool AnyKept => Directory.Exists(KeptFolder) && Directory.EnumerateFiles(KeptFolder, "*.spv").Any();
+
+    private static byte[]? Kept(string key)
+    {
+        if (Memory.TryGetValue(key, out var bytes))
+            return bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(Path.Combine(KeptFolder, key + ".spv"));
+            // Whole: the first word says it is SPIR-V.
+            return bytes.Length > 20 && bytes.Length % 4 == 0 && BitConverter.ToUInt32(bytes) == 0x07230203 ? Memory[key] = bytes : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void Keep(string key, byte[] bytes)
+    {
+        Memory[key] = bytes;
+        try
+        {
+            Directory.CreateDirectory(KeptFolder);
+            var part = Path.Combine(KeptFolder, $"{key}.{Environment.ProcessId}.part");
+            File.WriteAllBytes(part, bytes);
+            File.Move(part, Path.Combine(KeptFolder, key + ".spv"), overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Only slower next time.
+        }
+    }
+
+    /// <summary>Expands includes and adds the stage define and the planet's GRAVITY after the #version line. Public for tests.</summary>
     public static string Preprocess(string path, string stageDefine)
     {
         var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var body = Expand(path, included, 0);
         var lines = body.Split('\n').ToList();
         var versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("#version", StringComparison.Ordinal));
-        lines.Insert(versionLine + 1, $"#define {stageDefine} 1");
+        lines.Insert(versionLine + 1, $"#define {stageDefine} 1"); lines.Insert(versionLine + 2, FormattableString.Invariant($"#define GRAVITY {Dirtside.Sim.Planet.Gravity:0.0###}"));
         return string.Join('\n', lines);
     }
 

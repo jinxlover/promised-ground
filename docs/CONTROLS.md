@@ -2,6 +2,8 @@
 
 **The user's direction (4 December 2026)** ✔: *"troops need classic orders, hotkeys from other RTS games, search up those common commands and make sure ours has the same"*. And: *"The way call to arms has you drag and each troop shows a ghost of itself taking cover or wherever they will be whne you release the click is a good way to do things ... as well as having a formations button a-la Total War Warhammer"*.
 
+**Built (loop/hands, 5 December 2026):** sections 1 to 4 and 6 for squads, Engineers and the gun truck: every key through the key map in both layouts, A and S tapped in Classic, Shift queue of 8, Stop, Hold, Hold fire with suspend, Patrol, Fall back away from the bugs, Face, Follow, formations (keys and buttons), ghosts from the rules sent as each man's place, right button on release, the one-second hold, red and yellow marks, Ctrl+A, idle keys, Tab, Shift+number, Ctrl+U, the keys page and the first question. **Not yet:** moving guns (5.7), meeting points, minimap orders, Alt for orders and health, guns' Hold fire, the build bar's own rules, aiming keys for guns. Report: `reports/loop-hands.md`.
+
 ✔ is the user's. The rest is a proposal, and every number is a first guess and a setting. **This is a plan: "exists" means in the battle build today, "change" and "new" are still to be built.** It wins over older key lists. **A newcomer needs only left click, right click and Space.**
 
 Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empires, **RA2 / CCR** Red Alert 2 and C&C Remastered, **CoH** Company of Heroes, **DoW** Dawn of War, **GoH** Call to Arms: Gates of Hell, **BAR** Beyond All Reason, **TW** Total War: Warhammer. A game is named only where the key or action was looked up (section 7).
@@ -43,9 +45,11 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Whole army, guns too, not Engineers | Ctrl+A | TW; AoE4 (on screen) | Change: no guns today |
 | Next idle Engineers / next idle squad | full stop / comma | AoE2, AoE4, DoW | New |
 | Next kind in a mixed selection | Tab | SC2, WC3, AoE4, CoH2 | New |
-| Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Change |
-| Headquarters | Backspace | SC2, WC3 | New |
-| Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | New, last |
+| Last alert, again for the one before | Home. With no alert: the fighting | AoE2 | Exists (war) |
+| Headquarters | Backspace | SC2, WC3 | Exists (war) |
+| **The whole map** | L, or Esc to close | Ours | Exists (war) |
+| Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | Exists (war) |
+| Save the war quickly / back to that save | Ctrl+S / F9 | Ctrl+S in most programs; F5 belongs to the views above | Exists |
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
 
 **Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce, taking a squad out of other groups. Our people do most of it themselves.
@@ -75,7 +79,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
 - **Space** stays pause (exists; CoH3). In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
 - **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
-- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A and Ctrl+U are used.
+- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used.
 - **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
 
 ## 3. Mouse
@@ -93,7 +97,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Right-drag | Ground / a selected squad or gun | Ghosts, section 6 / turn on the spot |
 | Right click | While aiming or placing | Cancel |
 | Wheel / hold middle | Anywhere | Zoom out to the whole map ✔ / turn and tilt ✔ |
-| Minimap | Left / right / A then left | Look there / move there / attack-move there |
+| Minimap | Left / right / A then left | Look there / move there / attack-move there. Wheel: a smaller piece, larger. *(A then left: not yet)* |
 
 **Guns and right click.** Moving a gun means pack up, drag, set up, and no firing meanwhile. So in a **mixed selection, guns that already reach the new place stay and support.** They move only if out of range, if only guns are selected, or if you hold **Alt** while clicking. The ghosts show which guns will pack, and for how long.
 

@@ -1,0 +1,27 @@
+{
+  "_": "How each side behaves. Distances in metres, times in seconds, shares 0..1. First guesses, then changed by watching battles",
+  "household": { "size": 125, "shovellers": 0.085, "biers": 0.008, "beadles": 0.03, "censers": 0.035, "porters": 0.05, "scouts": 5, "burrows": 26, "seamShare": 0.3, "seams": [ "iron", "coal", "iron", "stone", "iron", "crude", "copper", "heavy" ] },
+  "bugs": {
+    "scoutPatience": 70, "scoutNear": 62, "reportReach": 22, "signal": 130,
+    "accordRise": 0.035, "accordForAttack": 1.0, "accordLost": 0.3, "partners": 4,
+    "massLeast": 34, "massMost": 150, "readyShare": 0.72, "readyPatience": 50,
+    "probeShare": 0.14, "probeFrom": 0.45,
+    "rush": 42, "nerveLeast": 0.34, "nerveMost": 0.62, "regroup": 45, "secondFrom": 95, "spent": 0.28, "shelledMove": 3,
+    "exposedCost": 0.6, "heatCost": 1.2, "flankOffset": 62, "breachCall": 130,
+    "mound": 1.0, "moundRadius": 2.6, "moundPause": 9, "moundsEach": 1, "gunFade": 0.004, "costFade": 0.0025,
+    "carryQuiet": 12, "shock": 4.0, "noReturn": 45
+  },
+  "squads": {
+    "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 6, "mortars": 4, "crew": 4,
+    "spacing": 3.0, "outpostAhead": 68, "outpostLeave": 62, "outpostCrowd": 9,
+    "fireFrom": 85, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
+    "grenadeCrowd": 4, "grenadeSafe": 9, "arc": 0.75,
+    "lowAmmo": 0.3, "boxRounds": 3, "dumpLoads": 90,
+    "breach": 3, "pressed": 1.6, "fallShare": 0.34, "quiet": 25, "retake": 30
+  },
+  "people": {
+    "nerve": 72, "shaken": 50, "broken": 20, "mend": 35, "nerveBack": 1.6, "leaderBack": 1.0, "mateDown": 7, "leaderDown": 16, "near": 2.2, "shellNear": 12,
+    "pressFade": 0.55, "pinned": 0.75, "down": 0.65, "downBlast": 0.5, "bleed": 90, "treat": 8, "treatMedic": 4, "back": 60, "backHealth": 0.6, "drag": 1.1, "rescueReach": 28,
+    "climb": 0.9, "drop": 0.35, "skillLeast": 0.75, "skillMost": 1.35
+  }
+}

@@ -17,12 +17,12 @@ public class CameraTests
     };
 
     [Fact]
-    public void Zoom_clamps_to_12_and_150_metres()
+    public void Zoom_clamps_to_12_and_1600_metres()
     {
         var camera = OrbitCamera.Preset("wide");
 
         camera.Zoom(1000f);
-        Assert.Equal(150f, camera.ViewWidthMetres);
+        Assert.Equal(1600f, camera.ViewWidthMetres);
 
         camera.Zoom(0.0001f);
         Assert.Equal(12f, camera.ViewWidthMetres);
@@ -40,15 +40,15 @@ public class CameraTests
     }
 
     [Fact]
-    public void Pitch_clamps_to_25_and_65_degrees()
+    public void Pitch_clamps_to_12_and_75_degrees()
     {
         var camera = OrbitCamera.Preset("wide");
 
         camera.PitchDeg = 10f;
-        Assert.Equal(25f, camera.PitchDeg);
+        Assert.Equal(12f, camera.PitchDeg);
 
         camera.PitchDeg = 89f;
-        Assert.Equal(65f, camera.PitchDeg);
+        Assert.Equal(75f, camera.PitchDeg);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class CameraTests
         foreach (var focus in Foci())
         foreach (var yaw in Yaws())
         {
-            var camera = new OrbitCamera { Focus = focus, YawDeg = yaw, PitchDeg = pitch, ViewWidthMetres = width };
+            var camera = new OrbitCamera { Focus = focus, YawDeg = yaw, PitchDeg = pitch, ViewWidthMetres = width, Ground = Ground.Height };
             var position = camera.Position(Wide);
             Assert.True(position.Y >= Ground.Height(position.X, position.Z) + 3f,
                 $"camera at {position} is below 3 m clearance (focus {focus}, yaw {yaw})");

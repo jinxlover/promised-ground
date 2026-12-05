@@ -227,6 +227,12 @@ public sealed unsafe class GpuContext : IDisposable
     }
 
     /// <summary>Records commands, submits them and blocks until the GPU has finished them.</summary>
+    /// <summary>Called when the card has been given its work and the processor would only wait: the moment to step the simulation.</summary>
+    public Action? WhileWaiting { get; set; }
+    /// <summary>Milliseconds spent so far writing commands, and waiting for the card to finish them.</summary>
+    public double RecordMs { get; private set; }
+    public double WaitMs { get; private set; }
+
     public void SubmitAndWait(Action<CommandBuffer> record) => SubmitAndWait(record, null);
 
     /// <summary>
@@ -237,6 +243,7 @@ public sealed unsafe class GpuContext : IDisposable
     /// </summary>
     public void SubmitAndWait(Action<CommandBuffer> record, PresentSync? sync)
     {
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
         _commandBuffer.Reset();
         _commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
         record(_commandBuffer);
@@ -247,9 +254,12 @@ public sealed unsafe class GpuContext : IDisposable
             Queue.Submit([s.Wait], [s.WaitStage], [_commandBuffer], [s.Signal], _fence);
         else
             Queue.Submit([], [], [_commandBuffer], [], _fence);
+        RecordMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; began = System.Diagnostics.Stopwatch.GetTimestamp();
+        WhileWaiting?.Invoke();
         var result = Device.WaitForFence(_fence, checked((nint)SubmitTimeoutNanoseconds));
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
+        WaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }
 
     public void Dispose()

@@ -1,0 +1,97 @@
+using System.Numerics;
+using Told = Dirtside.Sim.Order;
+
+namespace Dirtside.Sim.Battle;
+
+// The Hive: what it digs, grows and wants. It speaks to its households only through orders they obey anywhere on the map (GiveHouse: Move, Attack, Back). TRACK "hive" OWNS THIS FILE AND MAY SPLIT IT.
+// Here: waking, the link and going wild, its thoughts, and the hooks the joint calls. Growing, places, workers and the dead: .HiveGrow.cs. Its eyes and its war: .HiveWar.cs. Its memory: HiveState.cs.
+// Every second (StepHive, one thread): count, link, grow, work; every two: what its bodies see; every hive.think seconds, once awake: its war.
+public sealed partial class BattleSim
+{
+    private readonly HiveMind _hive = new();
+
+    /// <summary>One of ours hurt one of this household. They answer at once, whoever they are. One thread.</summary>
+    private void Stung(Household h, int by)
+    {
+        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < _hive.Deep.Length) _hive.Deep[h.I] = false; Woken(h.X, h.Z); if ((uint)by >= (uint)_b.Length || _hive.PlaceOf.Length == 0) return;
+        // It knows where that came from: the nest's place is threatened there.
+        ref var o = ref _b[by]; var p = HomePlace(h); if (p is not null && (o.X - p.X) * (o.X - p.X) + (o.Z - p.Z) * (o.Z - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = o.X; p.ThreatZ = o.Z; } Spotted(o.X, o.Z, 1, false);
+        var near = (o.X - h.X) * (o.X - h.X) + (o.Z - h.Z) * (o.Z - h.Z) < _d.Hive.Hear * _d.Hive.Hear; // one who hurt it from within hive.hear is found and answered
+        if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) GiveHouse(h, new Told(OrderKind.Attack, 0, o.X, o.Z));
+    }
+
+    /// <summary>The first blood, or the first damage to a building of theirs. From here on it is war for good.</summary>
+    private void Woken(float x, float z) { var w = _w!; if (w.WokenAt >= 0) return; w.WokenAt = _tick; Tell(NewsKind.Alarm, "The Hive is awake", x, z); Think("Hurt here. Waking every nest", x, z); }
+
+    private void StepHive()
+    {
+        var w = _w!; if (_hive.PlaceOf.Length == 0) BeginHive();
+        var second = _tick % 20;
+        if (second == 3) { CountHive(); LinkHive(); }
+        else if (second == 9) GrowHive();
+        else if (second == 15) WorkHive();
+        else if (second == 17) WildHive();
+        if (_tick % 40 == 13) HiveEyes();
+        if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
+        if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
+        if (w.WokenAt >= 0 && !On(CheatKind.CommandBugs) && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
+    }
+
+    // ---- The link. Inside any circle a bug is linked to the whole hive: 2 km round the Hive, a psy tower's reach, a little round a Psybug. Outside every circle: they waver, turn back, and go wild.
+
+    private readonly float[] _towerX = new float[256], _towerZ = new float[256], _towerR = new float[256]; private int _towerN;
+
+    private bool Linked(Household h)
+    {
+        var w = _w!; if (w.Hive.Ruin) return false; float dx = h.X - w.Hive.X, dz = h.Z - w.Hive.Z, l = _d.Hive.Link; if (dx * dx + dz * dz < l * l) return true;
+        for (var k = 0; k < _towerN; k++) { dx = h.X - _towerX[k]; dz = h.Z - _towerZ[k]; if (dx * dx + dz * dz < _towerR[k] * _towerR[k]) return true; }
+        return h.Beadles > 0 && _d.Hive.LinkPsybug > 0; // its Psybugs walk with it and carry the link
+    }
+
+    private void Towers() { _towerN = 0; foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.Tower && _towerN < _towerX.Length) { _towerX[_towerN] = s.X; _towerZ[_towerN] = s.Z; _towerR[_towerN++] = KindOf(s).Reach; } }
+
+    /// <summary>Once a second: who is linked. The cut off waver for hive.waver seconds, turning back towards the last circle; then they are wild. A link calms them again.</summary>
+    private void LinkHive()
+    {
+        var w = _w!; Towers(); var fallen = w.Hive.Ruin; foreach (var h in _houses)
+        {
+            if (h.Used == 0 || h.Able == 0 || _hive.PlaceOf[h.I] < 0) continue; var i = h.I; if (Linked(h)) { if (_hive.Wild[i]) { _hive.Wild[i] = false; Think("A wild nest is linked again and calms", h.X, h.Z); GoHome(h); } _hive.Cut[i] = -1; continue; }
+            if (_hive.Wild[i]) continue; if (_hive.Cut[i] < 0) { _hive.Cut[i] = _tick; if (!fallen) { var (x, z) = NearestCircle(h.X, h.Z); GiveHouse(h, new Told(OrderKind.Move, 0, x, z)); } }
+            if (fallen || (_tick - _hive.Cut[i]) * Dt >= _d.Hive.Waver) { _hive.Wild[i] = true; h.Awake = true; LeaveAttack(h.I); _hive.Doing[i] = HiveMind.Home; if (!fallen) Think("A nest lost every link and has gone wild", h.X, h.Z); }
+        }
+        if (fallen && !_hive.FallSaid) { _hive.FallSaid = true; Think("The Hive has fallen. Every link is gone: what is left runs wild", w.Hive.X, w.Hive.Z); }
+    }
+
+    private (float, float) NearestCircle(float x, float z)
+    {
+        var w = _w!; float bx = w.Hive.X, bz = w.Hive.Z, bd = (x - bx) * (x - bx) + (z - bz) * (z - bz); for (var k = 0; k < _towerN; k++) { var d = (x - _towerX[k]) * (x - _towerX[k]) + (z - _towerZ[k]) * (z - _towerZ[k]); if (d < bd) { bd = d; bx = _towerX[k]; bz = _towerZ[k]; } } return (bx, bz);
+    }
+
+    /// <summary>Gone wild: no link holds it. It fights any bug of another nest it meets (BattleSim.Bugs.cs, Sense). Any thread, reads only.</summary>
+    private bool Wild(Household h) => (uint)h.I < (uint)_hive.Wild.Length && _hive.Wild[h.I];
+
+    /// <summary>Every five seconds: wild nests go for whatever of ours is nearest, else the nearest other nest, or anywhere. Nobody looks after anything; loads are dropped. One thread.</summary>
+    private void WildHive()
+    {
+        if ((_tick / 20) % 5 != 0 || On(CheatKind.CommandBugs)) return; foreach (var h in _houses)
+        {
+            if (h.Used == 0 || h.Able == 0 || !_hive.Wild[h.I]) continue; var best = -1; var bd = 600f * 600; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d < bd) { bd = d; best = i; } }
+            if (best < 0) for (var o = 0; o < _houses.Length; o++) { var e = _houses[o]; if (e == h || e.Used == 0 || e.Able == 0) continue; var d = (e.X - h.X) * (e.X - h.X) + (e.Z - h.Z) * (e.Z - h.Z); if (d < bd) { bd = d; best = e.First; for (var i = e.First; i < e.First + e.Count; i++) if (_b[i].Able) { best = i; break; } } } // no people near: the nearest other nest, wild or not
+            float x, z; if (best >= 0) { x = _b[best].X; z = _b[best].Z; } else { var a = _dice.Range(0, MathF.Tau); x = h.X + 250 * MathF.Cos(a); z = h.Z + 250 * MathF.Sin(a); }
+            var edge = _g.Half - 50; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; b.Load = 0; b.Many = 0; ref var t = ref _task[i]; if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Attack; t.Other = -1; } }
+            GiveHouse(h, new Told(OrderKind.Attack, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge)));
+        }
+    }
+
+    // ---- Thoughts: for the developer panel (F12), plain words with a place, newest first. They tell what our side can't know.
+
+    private void Think(string words, float x, float z) { var m = _hive; m.Thoughts[m.ThoughtN++ % m.Thoughts.Length] = new News(_tick, NewsKind.Told, words, x, z); }
+    public int CopyThoughts(Span<News> into) { var m = _hive; var n = Math.Min(Math.Min(m.ThoughtN, m.Thoughts.Length), into.Length); for (var k = 0; k < n; k++) into[k] = m.Thoughts[(m.ThoughtN - 1 - k) % m.Thoughts.Length]; return n; }
+
+    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !s.Stands || !s.Known && !ShowAll) continue; var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
+
+    /// <summary>Which way a waiting household looks: away from its home, the way trouble comes from.</summary>
+    private Vector3 Facing(Household h) { var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }
+    /// <summary>Where a household goes that is called back: home, to its own spot at its own place.</summary>
+    private void RetreatWar(Household h) { var (x, z) = HomeSpot(h); h.GoX = x; h.GoZ = z; NewGoal(h, _g.CellAt(h.GoX, h.GoZ)); }
+}

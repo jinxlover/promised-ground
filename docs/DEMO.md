@@ -98,6 +98,7 @@ Each one is in the user's hands before the next begins, and what they say change
 - **A formations button** with a short row of formations for what is selected ✔. The ghosts change at once when you pick another.
 - **Camera, the same evening** ✔: *"middle mouse hold lets you rotate the camera, allow for large zoom outs as well"*. Holding the middle button turns and tilts the view (it does **not** drag the land; that moves to the edges, arrow keys, minimap and Alt+middle). The wheel zooms out until the whole map fits on the screen, and bodies become clear markers when they are too small to see.
 - *Proposal:* troops keep their formation while they walk and drop it for cover when shot at. Ghosts are the soldier's own model, see-through, one colour in cover and another in the open.
+**How build 2 is made, its map, numbers and stages: `docs/LOOP.md`.**
 Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
 ## 5. Settings in the menu from build 2

@@ -15,6 +15,9 @@ public sealed unsafe class GpuTimer : IDisposable
     private readonly VkQueryPool _pool;
     private readonly double _nanosecondsPerTick;
     private readonly List<string> _names = [];
+    private long _last;
+    /// <summary>Milliseconds the processor has spent writing each pass's commands, since the start.</summary>
+    public Dictionary<string, double> Writing { get; } = [];
 
     public GpuTimer(GpuContext gpu)
     {
@@ -26,7 +29,7 @@ public sealed unsafe class GpuTimer : IDisposable
 
     public void Begin(CommandBuffer commands)
     {
-        _names.Clear();
+        _names.Clear(); _last = System.Diagnostics.Stopwatch.GetTimestamp();
         commands.ResetQueryPool(_pool, 0, MaxMarks + 1);
         commands.WriteTimestamp(VkPipelineStageFlags.TopOfPipeBit, _pool, 0);
     }
@@ -35,7 +38,7 @@ public sealed unsafe class GpuTimer : IDisposable
     {
         if (_names.Count >= MaxMarks)
             return;
-        _names.Add(name);
+        _names.Add(name); Writing[name] = Writing.GetValueOrDefault(name) + System.Diagnostics.Stopwatch.GetElapsedTime(_last).TotalMilliseconds; _last = System.Diagnostics.Stopwatch.GetTimestamp();
         commands.WriteTimestamp(VkPipelineStageFlags.BottomOfPipeBit, _pool, _names.Count);
     }
 

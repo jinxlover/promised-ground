@@ -1,0 +1,156 @@
+using System.Numerics;
+using Dirtside.Live;
+using Dirtside.Scene;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// One share of the playable game: the menu, the commands, the settings... Every non-abstract class with a public constructor
+/// taking a <see cref="PlayContext"/> is found and made by itself: nobody edits a shared list. Made anew with every battle.
+/// </summary>
+public interface IPlayPart : IDisposable
+{
+    string Name { get; }
+    /// <summary>Lower goes first (default 100), for input and for drawing.</summary>
+    int Order => 100;
+    /// <summary>Once a frame, before the picture, between steps of the rules. Take what you use out of the input.</summary>
+    void Update(PlayContext c, PlayInput input);
+    /// <summary>Once a frame, after the picture: panels, words, lines on the ground.</summary>
+    void Draw(PlayContext c, IUi ui);
+    /// <summary>After each step of the rules, like <see cref="ILivePart.OnTick"/>.</summary>
+    void OnTick(PlayContext c) { }
+    /// <summary>What its keys do, for the menu's page "How to play": ("G", "shells on a line you draw"). Only the keys this part takes.</summary>
+    IReadOnlyList<(string Key, string What)> Keys => [];
+}
+
+public sealed class PlayContext
+{
+    /// <summary>The picture. It is made anew when the player changes the graphics: ask for it here each time, don't keep it.</summary>
+    public required LiveContext Live { get; set; }
+    public required ICommanded Battle { get; init; }
+    /// <summary>The war, or null in a plain battle. A part that is only for wars does nothing when this is null.</summary>
+    public IWar? War => Battle is IWar { AtWar: true } w ? w : null;
+    public required OrbitCamera Camera { get; init; }
+    /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
+    public float Speed { get; set; } = 1;
+    /// <summary>Seconds of battle so far.</summary>
+    public double Time { get; set; }
+    // Places on the window are in points everywhere: PlayInput.Mouse, Ground, Pick and IUi all mean the same by (x, y).
+    /// <summary>The map point under a place on the window, or null (sky, or over a panel).</summary>
+    public required Func<Vector2, Vector2?> Ground { get; init; }
+    /// <summary>The living body nearest to a place on the window within that many points: its <see cref="BodyView.Id"/>, or -1.</summary>
+    public required Func<Vector2, float, int> Pick { get; init; }
+    /// <summary>Ends this battle and begins another at the end of the frame.</summary>
+    public required Action<PlaySetup> Begin { get; init; }
+    public required PlaySetup Setup { get; init; }
+    public required Action Quit { get; init; }
+    /// <summary>The groups the player has in hand, kept by the part that selects them.</summary>
+    public IReadOnlyCollection<int> Chosen { get; set; } = [];
+    /// <summary>The building the player has in hand (<see cref="BuildingNow.Number"/>), or -1. Choosing groups lets go of it, choosing it lets go of the groups. Whoever selects keeps it.</summary>
+    public int ChosenBuilding { get; set; } = -1;
+    /// <summary>What the player is about to build (<see cref="BuildingInfo.Number"/>), or -1. The build bar sets it; while it is set, the mouse on the ground belongs to the build bar.</summary>
+    public int Planning { get; set; } = -1;
+    /// <summary>The build bar, or a headquarters' bar, has its letters on the keys: whoever commands troops takes no letters now. The bar sets it, every frame.</summary>
+    public bool BarOpen { get; set; }
+    /// <summary>Words over things on the land: say them here, never with IUi.Word, and no two ever overlap.</summary>
+    public Labels Labels { get; init; } = new();
+    /// <summary>What the player has done, by name. Whoever carries out something the player did says so.</summary>
+    public Deeds Deeds { get; init; } = new();
+    /// <summary>Which key does what.</summary>
+    public KeyMap Map { get; init; } = new();
+    /// <summary>What our side knows of the planet. Null in a plain battle.</summary>
+    public WarSight? Sight { get; set; }
+    /// <summary>The signs that stand for bodies and buildings when the view is too wide to see them. Null in a plain battle.</summary>
+    public IMarks? Marks { get; set; }
+    /// <summary>Sends who is chosen to a place on the map, as a right click on the ground there would. False: nobody can be sent. Kept by the part that commands.</summary>
+    public Func<Vector2, PlayInput, bool>? Send { get; set; }
+    /// <summary>The whole map lies over the land: nothing that belongs to the ground is drawn.</summary>
+    public bool MapOpen { get; set; }
+    /// <summary>The map point in the middle of the view.</summary>
+    public Vector2 At => new((float)(Camera.Focus.X + Live.OriginX), (float)(Camera.Focus.Z + Live.OriginZ));
+    /// <summary>The corners of what is seen on the map, clockwise from the top left, no further out than so many metres.</summary>
+    public Action<Vector2[], float> Corners { get; init; } = (_, _) => { };
+    /// <summary>The camera glides to a place; width 0: as far off as now.</summary>
+    public Action<Vector2, float> Go { get; init; } = (_, _) => { };
+    /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
+    public PlayWatch Watch { get; init; } = new();
+}
+
+/// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>
+public interface IMarks
+{
+    /// <summary>The groups the sign under a place on the window stands for are added to the list; building: its <see cref="BuildingNow.Number"/> if it is one building of ours, else -1. False: there is no sign there.</summary>
+    bool Under(Vector2 at, List<int> groups, out int building);
+    /// <summary>All our groups whose signs lie in a box on the window.</summary>
+    void Within(Vector2 a, Vector2 b, List<int> groups);
+}
+
+/// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>
+public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, string? Data = null)
+{
+    /// <summary>A problem report (or recording) to play instead of a battle of one's own.</summary>
+    public string? Replay { get; init; }
+    /// <summary>A war instead of a battle: then Bugs and Men above don't count.</summary>
+    public WarSetup? War { get; init; }
+    /// <summary>A save to go on with instead of a new war. The running war's own setup doesn't have it: "Again" means from the beginning.</summary>
+    public string? Save { get; init; }
+    /// <summary>The war begins with the tutorial (Tutorial.cs).</summary>
+    public bool Tutorial { get; init; }
+}
+
+/// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>
+public sealed class PlayInput
+{
+    public Vector2 Mouse, MouseMoved; public float Wheel, Dt; public bool Shift, Ctrl, Alt;
+    public bool LeftDown, LeftPressed, LeftReleased, RightDown, RightPressed, RightReleased, MiddleDown;
+    public readonly List<string> Pressed = []; public readonly HashSet<string> Held = [];
+    /// <summary>The mouse is over a panel: nothing on the ground should answer.</summary>
+    public bool OverPanel;
+    public bool Take(string key) => Pressed.Remove(key);
+}
+
+/// <summary>Words, buttons, sliders and lines, asked for anew each frame. Sizes in points that grow with the window. Colours: linear RGB and alpha.</summary>
+public interface IUi
+{
+    Vector2 Size { get; }
+    /// <summary>A panel that can be dragged by its title, folded and scrolled. Everything until EndPanel goes in it, top to bottom. Returns false when folded.</summary>
+    bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true);
+    void EndPanel();
+    void Text(string text, Vector4? colour = null, float size = 15);
+    /// <summary>The next button, toggle, row of tabs or slider has this name, for the tutorial (docs/CONTRACTS.md).</summary>
+    void Call(string name) { }
+    /// <summary>The same for something that isn't a button.</summary>
+    void Call(string name, Vector2 at, Vector2 size) { }
+    bool Button(string text, float width = 0);
+    /// <summary>Off: why it can't be pressed now (it is grey and says so under the mouse), or null for an ordinary button.</summary>
+    bool Button(string text, float width, string? off) { if (off is null) return Button(text, width); Text(text, new Vector4(0.36f, 0.34f, 0.30f, 1), 15); return false; }
+    bool Toggle(string text, ref bool on);
+    /// <summary>A toggle whose words are orange while it is on: for things that change the game.</summary>
+    bool Cheat(string text, ref bool on) => Toggle(text, ref on);
+    /// <summary>Drag, or click the number and type it. True when changed.</summary>
+    bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null);
+    /// <summary>A slider for a number that has a usual value: a mark shows it, a changed one is orange with a small arrow back. True when changed.</summary>
+    bool SliderOwn(string id, string text, ref float value, float own, float least, float most, string format = "0.##", string? tip = null)
+    {
+        var back = false; if (value != own) { back = Button("<", 24); SameLine(); } var moved = Slider(id, text, ref value, least, most, format, tip); if (back) value = own; return moved || back;
+    }
+    bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names);
+    bool TextBox(string id, ref string text, float width = 0);
+    void SameLine(); void Space(float points = 8);
+    // Anywhere on the window, not in a panel.
+    void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false);
+    void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0);
+    void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
+    /// <summary>A piece of the land's map (part: left, top, right, bottom of it, 0..1). unseen: how dark the land is that nobody has seen.</summary>
+    /// <summary>Every frame: the land that <see cref="Land"/> shows, and what of it has been seen if that changed.</summary>
+    void SetLand(Ground.LandMap? map, byte[]? seen) { }
+    void Land(Vector2 at, Vector2 size, Vector4 part, float unseen = 1) { }
+    // On the ground, in map metres, following its shape and hidden by nothing.
+    void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
+    /// <summary>part 0..1 of a ring, for things that fill.</summary>
+    void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1);
+    void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14);
+    /// <summary>A plain stand-in of a man standing there: a see-through upright block this tall (metres), with a nose the way he faces. For the ghosts.</summary>
+    void Figure(Vector2 at, float yaw, float tall, Vector4 colour) { }
+}

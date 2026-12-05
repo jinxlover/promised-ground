@@ -1,0 +1,65 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// Squads ride in trucks. The player orders nothing: a squad told to move far, with no enemy near, is fetched by the nearest empty truck, one truck for a squad. They get out near the
+// place, when an enemy is near, when they are told something else, and when the truck is destroyed. Who finds no truck walks. Wheels wear roads, and on a road everybody's trucks are faster.
+public sealed partial class BattleSim
+{
+    internal enum Lift : byte { None, Coming, Boarding, Driving }
+    /// <summary>What one truck does for a squad.</summary>
+    internal struct Ride { public Lift Lift; public int Squad, Since; /* Armed: a gun truck, never given up (BattleSim.War.Armed.cs); CrateAt: when it last took a crate */ public bool Armed; public int CrateAt; }
+
+    private int FirstTruck => _squads[Infantry + _tubes.Length].First;
+    /// <summary>A truck that may be taken for a squad: there, whole and empty. (Whoever gives trucks work may be stricter.)</summary>
+    private bool CanLift(int truck) => _b[truck].Able && _b[truck].Role == Role.Driver && _b[truck].Load == 0 && _w!.Rides[truck - FirstTruck].Lift == Lift.None;
+    private Lift LiftOf(Squad q) => q.Truck < 0 || _w is null ? Lift.None : _w.Rides[q.Truck - FirstTruck].Lift;
+    private float Wheels(in Body b) => _d.Kinds[b.Kind].Run * (1 + _d.March.RoadFaster * _w!.Ways.Road(b.X, b.Z));
+
+    /// <summary>Twice a second, one thread.</summary>
+    private void StepRides()
+    {
+        if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        {
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; }
+            float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
+            switch (r.Lift)
+            {
+                case Lift.Coming: _task[first + t] = new Task { Duty = Duty.Go, X = q.X, Z = q.Z, Node = -1, Other = -1, Way = off < 60 ? 0 : 1 + w.Ways.Ask(q.X, q.Z, _tick, b.X, b.Z) }; if (off < 14) { r.Lift = Lift.Boarding; r.Since = _tick; } else if (_tick - r.Since > 2400) Out(t); break;
+                case Lift.Boarding: { var aboard = 0; var fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { if (!_b[i].Able || _b[i].Broken) continue; fit++; if (_b[i].Riding) aboard++; } if (aboard < fit && _tick - r.Since < m.Boarding * ISimView.TicksPerSecond) break; if (aboard == 0) { Out(t); break; } r.Lift = Lift.Driving; r.Since = _tick; goto case Lift.Driving; }
+                case Lift.Driving: if (left < m.GetOut || left < m.GetOut * 4 && b.Held > 3) { Out(t); break; } _task[first + t] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) }; break;
+            }
+        }
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Able == 0 || q.Truck >= 0 || q.Order != Order.Reinforce || q.Near + q.Crowd > 0 || (q.GoX - q.X) * (q.GoX - q.X) + (q.GoZ - q.Z) * (q.GoZ - q.Z) < m.RideFrom * m.RideFrom || !CalmAt(q.X, q.Z, Side.Humans)) continue;
+            var best = -1; var bd = m.RideReach * m.RideReach; for (var t = 0; t < TruckSlots; t++) { if (!CanLift(first + t)) continue; ref var b = ref _b[first + t]; var d = (b.X - q.X) * (b.X - q.X) + (b.Z - q.Z) * (b.Z - q.Z); if (d < bd) { bd = d; best = t; } } if (best < 0) continue; w.Rides[best] = new Ride { Lift = Lift.Coming, Squad = k, Since = _tick }; q.Truck = first + best;
+        }
+    }
+
+    /// <summary>Everybody gets down beside the truck, and it is free again.</summary>
+    private void Out(int t)
+    {
+        ref var r = ref _w!.Rides[t]; var truck = FirstTruck + t; var q = _squads[r.Squad]; r = default; if (q.Truck == truck) q.Truck = -1; ref var b = ref _b[truck]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) Down(i, b.X, b.Z, b.Yaw);
+    }
+    private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
+
+    /// <summary>A truck is destroyed: those on it are thrown out, and hurt.</summary>
+    private void Thrown(int truck) { if (truck < FirstTruck || truck >= FirstTruck + TruckSlots || _w!.Rides[truck - FirstTruck].Lift == Lift.None) return; var q = _squads[_w.Rides[truck - FirstTruck].Squad]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); } Out(truck - FirstTruck); }
+
+    /// <summary>A soldier on a truck. Writes only himself.</summary>
+    private void RidesAlong(ref Body b) { ref var s = ref _s[b.Carrier]; if (!s.Alive) { b.Riding = false; b.Carrier = -1; return; } float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), f = (b.Slot / 2 - 3) * 0.75f, r = (b.Slot & 1) == 0 ? -0.65f : 0.65f; b.X = b.LastX = s.X + n * f + c * r; b.Z = b.LastZ = s.Z + c * f - n * r; b.VX = s.VX; b.VZ = s.VZ; b.Yaw = b.AimYaw = s.Yaw; b.Press = 0; b.Up = false; Do(ref b, Act.Ride); }
+
+    /// <summary>A soldier whose squad is being fetched: he waits, then gets in. Writes only himself. False: he does as ordinary.</summary>
+    private bool Boards(int i, ref Body b, Squad q)
+    {
+        var lift = LiftOf(q); if (lift == Lift.Coming) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; } if (lift != Lift.Boarding) return false; ref var s = ref _s[q.Truck]; if (!s.Alive) return false; float dx = s.X - b.X, dz = s.Z - b.Z; if (dx * dx + dz * dz > 40 * 40) return false;
+        if (dx * dx + dz * dz < 3.6f * 3.6f) { b.Riding = true; b.Carrier = q.Truck; b.Act = Act.Ride; b.ActTime = 0; return true; } GoTo(i, ref b, s.X, s.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 3); Do(ref b, Act.Run); return true;
+    }
+
+    /// <summary>A truck with a squad to fetch or to bring. Writes only itself. False: it has other work.</summary>
+    private bool Drives(int i, ref Body b)
+    {
+        var lift = _w!.Rides[i - FirstTruck].Lift; if (lift == Lift.None) return false; ref var t = ref _task[i]; if (lift == Lift.Boarding || GoTo(i, ref b, t.X, t.Z, -1, Wheels(b), lift == Lift.Coming ? 8 : 5)) { if (lift == Lift.Boarding) Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return true;
+    }
+}

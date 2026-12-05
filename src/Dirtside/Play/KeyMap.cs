@@ -1,0 +1,34 @@
+namespace Dirtside.Play;
+
+/// <summary>
+/// Which key does what (docs/CONTROLS.md 1 and 2). Parts ask for the deed, never for a letter: input.Take(c.Map["attack"]). Two layouts; what the player changed is kept in the settings.
+/// The build bar's letters win while <see cref="PlayContext.BarOpen"/> is set: the part that commands then takes no letters.
+/// </summary>
+public sealed class KeyMap
+{
+    /// <summary>The deed, what it says in the menu, its key in Classic, its key with the WASD camera.</summary>
+    public static readonly (string Deed, string Says, string Classic, string Wasd)[] All =
+    [
+        ("move", "Move there", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold here", "H", "H"), ("holdfire", "Hold fire, on or off", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "T", "T"),
+        ("artillery", "Artillery", "G", "G"), ("build", "Build, or make", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
+        ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next kind in the selection", "Tab", "Tab"), ("map", "The whole map", "L", "L"), ("alarm", "Last alarm", "Home", "Home"), ("ship", "Headquarters", "Backspace", "Backspace"),
+    ];
+    private readonly Dictionary<string, string> _now = [];
+    public bool Wasd { get; private set; }
+    /// <summary>The deeds the player has given another key.</summary>
+    public Dictionary<string, string> Changed { get; } = [];
+    public KeyMap(bool wasd = false, Dictionary<string, string>? changed = null) => Use(wasd, changed);
+
+    public void Use(bool wasd, Dictionary<string, string>? changed = null) { Wasd = wasd; if (changed is not null && !ReferenceEquals(changed, Changed)) { Changed.Clear(); foreach (var (d, k) in changed) Changed[d] = k; } foreach (var a in All) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic; }
+    public string this[string deed] => _now[deed];
+    /// <summary>Who has a key already, or null.</summary>
+    public string? TakenBy(string key) { foreach (var (d, k) in _now) if (k == key) return d; return null; }
+    /// <summary>Before the war has begun, an order that would begin it needs the button held for one second. Kept with the keys ("option.hold": "off").</summary>
+    public bool HoldToStart => !Changed.TryGetValue("option.hold", out var v) || v != "off";
+    /// <summary>A right-drag with one squad always points the way they look (Company of Heroes), never draws a line ("option.drag": "points").</summary>
+    public bool DragPoints => Changed.TryGetValue("option.drag", out var v) && v == "points";
+    /// <summary>How a key is written for the player: "." for Period.</summary>
+    public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", _ => key };
+    /// <summary>The key's name from a typed letter, or null.</summary>
+    public static string? FromTyped(string typed) { if (typed.Length != 1) return null; var c = char.ToUpperInvariant(typed[0]); if (c is >= 'A' and <= 'Z' or >= '0' and <= '9') return c.ToString(); return c switch { '.' => "Period", ',' => "Comma", ';' => "Semicolon", '/' => "Slash", '\'' => "Apostrophe", '[' => "LeftBracket", ']' => "RightBracket", '`' => "GraveAccent", _ => null }; }
+}

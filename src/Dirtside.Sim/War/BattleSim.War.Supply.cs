@@ -1,0 +1,182 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// Digging, making, sharing out. TRACK "works" OWNS THIS FILE AND .Haul.cs.
+// Every building keeps its own store. Mines and farms dig into theirs, works make from what is brought to theirs and into it, trucks carry between stores (.Haul.cs), squads and guns draw from depots.
+// Humans burn: a mine or works at work scorches a little more of its ground now and then. The Hive's digs and gardens still put what they get straight into the Hive (its track's).
+public sealed partial class BattleSim
+{
+    /// <summary>The most of a kind of goods a building has room for (0: it doesn't keep that). A depot's room is shared: ammunition first, ore and food in what is left over.</summary>
+    private int MostOf(Structure s, Good g)
+    {
+        var d = KindOf(s); return d.Does switch
+        {
+            Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && _w!.Planet.Patches[s.Patch].Good == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
+            Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, _ => 0,
+        };
+    }
+    private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells;
+
+    /// <summary>What carriers try to keep there: a depot its share of ammunition (half of it rounds, half shells), a works what it needs for its recipe.</summary>
+    private int WantOf(Structure s, Good g)
+    {
+        var d = KindOf(s); if (!s.Stands) return 0; if (d.Does == Purpose.Depot) return Ammo(g) ? (int)(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / 2) : 0;
+        if (d.Does != Purpose.Works || s.Recipe < 0) return 0; var r = _d.Recipes[s.Recipe]; if (r.Cost[g] <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (r.Cost[(Good)k] > 0) inputs++; return Math.Max(r.Cost[g], d.Holds / Math.Max(1, inputs));
+    }
+
+    /// <summary>Ammunition in a depot and on its way there.</summary>
+    private static int AmmoIn(Structure s) => s.Has[(int)Good.Rounds] + s.Coming[(int)Good.Rounds] + s.Has[(int)Good.Shells] + s.Coming[(int)Good.Shells];
+    private static int OreIn(Structure s) { var n = 0; for (var g = (int)Good.Iron; g <= (int)Good.Food; g++) n += s.Has[g] + s.Coming[g]; return n; }
+    /// <summary>Room for more ore and food in a depot: what ammunition doesn't have or keep. Below 0: ore lies where shells should, and is carried on first.</summary>
+    private int OreRoom(Structure s) { var keep = WantOf(s, Good.Rounds) + WantOf(s, Good.Shells) + _haul.ExtraOf(s.Slot); return KindOf(s).Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
+
+    private bool CanPay(Side side, in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0 && Stored(side, (Good)g) < c[(Good)g]) return false; return true; }
+
+    /// <summary>What a side has in its headquarters and depots and nobody has been promised.</summary>
+    private int Stored(Side side, Good g) { var n = 0; foreach (var s in _w!.Buildings) if (s.Side == side && s.Stands && KindOf(s).Does is Purpose.Headquarters or Purpose.Depot) n += s.Has[(int)g] - s.Going[(int)g]; return n; }
+
+    /// <summary>Takes a price out of a side's stores, its headquarters first. False, and nothing is taken: there isn't enough.</summary>
+    private bool Pay(Side side, in Cost c)
+    {
+        if (!CanPay(side, c)) return false; for (var g = 1; g < WarState.Goods; g++)
+        {
+            var left = c[(Good)g]; if (left <= 0) continue; _w!.Out[(int)side, g] += left; for (var pass = 0; pass < 2 && left > 0; pass++) foreach (var s in _w.Buildings)
+            {
+                if (s.Side != side || !s.Stands || KindOf(s).Does != (pass == 0 ? Purpose.Headquarters : Purpose.Depot)) continue; var take = Math.Clamp(s.Has[g] - s.Going[g], 0, left); s.Has[g] -= take; left -= take;
+            }
+        }
+        return true;
+    }
+
+    private void PayBack(Side side, in Cost c, float share = 1) { var home = side == Side.Bugs ? _w!.Hive : _w!.Ship; for (var g = 1; g < WarState.Goods; g++) { var n = (int)(c[(Good)g] * share); home.Has[g] += n; _w.Out[(int)side, g] -= n; } }
+
+    private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for nitre", "Waiting for food", "Waiting for howitzers", "Waiting for mortars"];
+
+    /// <summary>Once a second: digging and making, each into its own store. Every tick: the trucks (.Haul.cs).</summary>
+    private void StepSupply()
+    {
+        var w = _w!; StepTrucks(); if (_tick % 20 == 7) { Workers(); PlanHauls(); } if (_tick % 20 != 0) return; var su = _d.Supply; foreach (var s in w.Buildings)
+        {
+            if (!s.Stands) continue; var d = KindOf(s); var home = s.Side == Side.Bugs ? w.Hive : w.Ship; if (s.Side == Side.Bugs || d.Does is not (Purpose.Mine or Purpose.Farm or Purpose.Works)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; switch (d.Does)
+            {
+                case Purpose.Mine or Purpose.Farm:
+                {
+                    var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (d.Does == Purpose.Mine && patch is not { Left: > 0 }) { s.Busy = 0; s.Why = "The ore is gone"; break; } var g = (int)(patch?.Good ?? Good.Food);
+                    if (s.Side == Side.Bugs) { if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Full: waiting for carriers"; break; } s.Busy = 1; s.Why = ""; s.Work += d.Rate / 60; var b = Math.Min((int)s.Work, d.Holds - s.Has[g]); s.Work -= (int)s.Work; if (b <= 0) break; if (patch is not null) { b = Math.Min(b, patch.Left); patch.Left -= b; } s.Has[g] += b; w.In[(int)s.Side, g] += b; break; } // the Hive's: into its own store, and its carriers take it home (hive)
+                    if (share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; } if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; }
+                    var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
+                    if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine) Burns(s, share); break;
+                }
+                case Purpose.Works:
+                {
+                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && ArmedWhyNot() is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
+                    if (s.Work <= 0)
+                    {
+                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ = g; break; }
+                        if (short_ > 0) { s.Busy = 0; s.Why = WaitingFor[short_]; break; } for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
+                    }
+                    s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseArmed(s); break; } s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
+                }
+                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this depot" : ""; break;
+                case Purpose.Gun when s.Tube >= 0:
+                {
+                    var t = _tubes[s.Tube]; var one = t.Mortar ? _d.Supply.BombsPerShell : 1; if (t.Rounds + one > (t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) || Draw(s.X, s.Z, _d.Supply.Fetch, Good.Shells) is not { } from) { s.Why = t.Rounds == 0 ? NoShells(s.X, s.Z) : ""; break; } s.Why = ""; /* build: says why in plain words */ from.Has[(int)Good.Shells]--; w.Out[1, (int)Good.Shells]++; t.Rounds += one; break;
+                }
+            }
+        }
+    }
+
+    /// <summary>Humans burn: every so many seconds of work a mine or works scorches and wears another patch of its yard, and that stays.</summary>
+    private void Burns(Structure s, float share)
+    {
+        var h = _haul; if ((uint)s.Slot >= (uint)h.Burnt.Length) return; h.Burnt[s.Slot] += share; if (h.Burnt[s.Slot] < MathF.Max(1, _d.Supply.ScorchEvery)) return; h.Burnt[s.Slot] = 0; var n = ++h.Scorched[s.Slot]; var d = KindOf(s);
+        var a = n * 2.39996f + s.Number; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3 + n % 6 * 2.5f; float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); _field.Land!.Scorch(x, z, 2.4f); _field.Land.Wear(x, z, 3.5f, 0.6f);
+    }
+
+    // ---- Squads
+
+    /// <summary>The nearest standing store with something of these goods within reach, or null. Any thread.</summary>
+    private Structure? Draw(float x, float z, float reach, Good g)
+    {
+        Structure? best = null; var bd = reach * reach; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Has[(int)g] - s.Going[(int)g] <= 0 || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
+    }
+    private bool CanFetch(Squad q) => Draw(q.X, q.Z, _d.Supply.Fetch, Good.Rounds) is not null;
+
+    /// <summary>The runner: to the store, and back with a crate.</summary>
+    private void FetchWar(int i, ref Body b, Squad q, FxList fx)
+    {
+        b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace; if (b.Load == 0)
+        {
+            if (Draw(q.X, q.Z, _d.Supply.Fetch, Good.Rounds) is not { } s) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
+            var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 2.5f; if (GoTo(i, ref b, s.X, s.Z, -1, run, r)) { Do(ref b, Act.Lift); fx.Add(FxKind.Box, i); } else Do(ref b, Act.Run); return;
+        }
+        if (GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, run * 0.75f, 1.6f)) { fx.Add(FxKind.Deal, i); fx.Decide(i, false, Choice.HandOut, Why.LowAmmunition, b.X, b.Z); } else Do(ref b, Act.Carry);
+    }
+
+    private void TakeBox(int i) { ref var b = ref _b[i]; if (b.Load != 0 || Draw(b.X, b.Z, 45, Good.Rounds) is not { } s) return; s.Has[(int)Good.Rounds]--; _w!.Out[1, (int)Good.Rounds]++; b.Load = (byte)Good.Rounds; b.Many = 1; }
+
+    /// <summary>One crate is a real amount: magazines go round, the emptiest man first, until it is used up or everybody has enough.</summary>
+    private void DealOut(int i)
+    {
+        ref var c = ref _b[i]; if (c.Load != (byte)Good.Rounds) return; c.Load = 0; c.Many = 0; var q = _squads[c.Group]; var left = _d.Supply.RoundsPerCrate; q.Fetcher = -1; while (left > 0)
+        {
+            var best = -1; var least = 1f; for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; var has = b.Mags / (float)Math.Max(1, WeaponOf(b).Magazines); if (has < least) { least = has; best = m; } }
+            if (best < 0) break; ref var o = ref _b[best]; o.Mags++; left -= Math.Max(1, WeaponOf(o).Magazine);
+        }
+        for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; b.Grenades = Math.Min(b.Grenades + 1, _d.Grenade.Each); if (b.Role == Role.Launcher) b.Mounds = Math.Min(b.Mounds + _d.Supply.RocketsPerCrate, _d.Launcher.Magazines); }
+    }
+
+    /// <summary>
+    /// The armed vehicle (or anybody who isn't a squad and carries his own gun) takes ammunition like a squad: short of magazines, with a store of rounds within <c>supply.fetch</c>,
+    /// it drives there and takes one crate, which fills its magazines as far as the crate goes. Call it from the vehicle's own tick; any thread, writes only the body and leaves a deed.
+    /// Magazine, Magazines: its gun's. True: that was its tick (it drives or loads); false: it needs nothing, or nothing is near.
+    /// </summary>
+    private bool Rearms(int i, ref Body b, int magazine, int magazines, float speed, FxList fx)
+    {
+        if (_w is null || b.Mags >= magazines || Draw(b.X, b.Z, _d.Supply.Fetch, Good.Rounds) is not { } s) return false; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 4;
+        if (!GoTo(i, ref b, s.X, s.Z, -1, speed, r)) { Do(ref b, Act.Run); return true; } Do(ref b, Act.Lift); ref var f = ref fx.Add(FxKind.Goods, i, s.Slot); f.W = (ushort)Good.Rounds; f.P = -1; f.Q = Math.Max(1, magazine); f.DX = magazines; return true;
+    }
+
+    /// <summary>A crate taken by one who fights with it: magazines until the crate's rounds are used or it has all it can carry. One thread.</summary>
+    private void Rearmed(ref Body b, Structure s, in Fx f)
+    {
+        if (!b.Able || !s.Stands || s.Has[(int)Good.Rounds] - s.Going[(int)Good.Rounds] <= 0 || b.Mags >= (int)f.DX) return; s.Has[(int)Good.Rounds]--; _w!.Out[1, (int)Good.Rounds]++; var left = _d.Supply.RoundsPerCrate; while (left > 0 && b.Mags < (int)f.DX) { b.Mags++; left -= (int)f.Q; }
+    }
+
+    // ---- Shown
+
+    public string WhyShort(int group, out bool cut)
+    {
+        cut = false; if (_w is not { } w || (uint)group >= (uint)Infantry || _squads[group].Ammo >= _d.Squads.LowAmmo || Standing(_squads[group]) == 0) return ""; var q = _squads[group]; if (CanFetch(q)) return "Somebody is fetching ammunition.";
+        Structure? near = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var d = Vector2.Distance(new(s.X, s.Z), new(q.X, q.Z)); if (d < bd) { bd = d; near = s; } }
+        if (near is null || bd > _d.Supply.Fetch) { cut = true; return $"No depot within {_d.Supply.Fetch:F0} m. Build one near the squad."; }
+        return WhyEmpty(near, out cut);
+    }
+
+    /// <summary>Why a store near somebody has no ammunition, in one sentence.</summary>
+    private string WhyEmpty(Structure s, out bool cut)
+    {
+        cut = false; var h = _haul; for (var k = 0; k < h.LinesN; k++)
+        {
+            ref var l = ref h.Lines[k]; if (l.To != s.Number) continue; var from = Find(l.From); var name = from is null ? "the store before it" : from == _w!.Ship ? "the ship" : "the " + KindOf(from).Shown.ToLowerInvariant() + " before it";
+            if (l.State == LineState.Cut) { cut = true; return $"A truck was lost on the way from {name}. Trucks try again in {Math.Max(1, (CutUntil(l.From, l.To) - _tick) / 20)} s."; }
+            if (l.State == LineState.Moving) return "A truck is on its way."; if (l.Why == Haulage.NoTruck) return "Every truck is busy. Make more trucks, or put this depot first."; if (l.Why == Haulage.Empty) { cut = true; return $"There is no ammunition at {name} either."; }
+        }
+        if (KindOf(s).Does == Purpose.Depot && OreRoom(s) < 0) return "Ore fills this depot. It is carried away first.";
+        cut = true; return "No ammunition is left, and none is on its way.";
+    }
+
+    public int DepotFor(float x, float z)
+    {
+        if (_w is null) return -1; Structure? best = null; var bd = 1e9f; foreach (var s in _w.Buildings) { var d = KindOf(s); if (s.Side != Side.Humans || !s.Stands || d.Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var far = Vector2.Distance(new(s.X, s.Z), new(x, z)); if (far < d.Reach && far < bd) { bd = far; best = s; } } return best?.Number ?? -1;
+    }
+
+    /// <summary>Minutes of fighting the squads round a depot have in it: its crates of rounds, by how many squads it serves and what a squad uses in a minute of fighting. -1: not a depot of ours.</summary>
+    public float FightLeft(int depot)
+    {
+        if (_w is null || Find(depot) is not { } s || s.Side != Side.Humans || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) return -1; var reach = KindOf(s).Reach; var squads = 0;
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0 || q.Trade != Trade.Soldiers) continue; float dx = q.X - s.X, dz = q.Z - s.Z; if (dx * dx + dz * dz < reach * reach) squads++; }
+        return s.Has[(int)Good.Rounds] / (Math.Max(1, squads) * MathF.Max(0.01f, _d.Supply.CratesPerMinute));
+    }
+}

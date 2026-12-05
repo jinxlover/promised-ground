@@ -1,0 +1,34 @@
+using System.Text.Json;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>What the player chose, remembered in %LOCALAPPDATA%\Dirtside\play.json.</summary>
+public sealed record PlaySettings(string Quality = "normal", bool FullScreen = false, float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300, string Planet = "1", WarSetup? War = null)
+{
+    /// <summary>The second key layout (W A S D move the view), and keys the player changed: deed and key (<see cref="KeyMap"/>). Asked: the first question has been answered.</summary>
+    public bool Wasd { get; init; } public Dictionary<string, string>? Keys { get; init; } public bool KeysAsked { get; init; }
+    /// <summary>The tutorial has been offered once (on the first start).</summary>
+    public bool TutorialAsked { get; init; }
+
+    /// <summary>Minutes between automatic saves; 0: only when the player leaves.</summary>
+    public float Autosave { get; init; } = 5;
+
+    public static string Usual => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dirtside", "play.json");
+
+    public static PlaySettings Load(string path)
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path)) ?? new();
+            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Planet = s.Planet ?? "1" };
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
+    }
+
+    public void Save(string path)
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, JsonSerializer.Serialize(this)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Could not save the settings: {e.Message}"); }
+    }
+}

@@ -1,0 +1,127 @@
+using System.Numerics;
+using Dirtside.Live;
+using Dirtside.Sim;
+
+namespace Dirtside.Places;
+
+/// <summary>
+/// The war's buildings as plain boxes of the right size, anywhere on the planet: a front with a door and a pale path, a colour for what it is, an orange edge for ours and a green
+/// one for theirs, a light while it works, its goods piled beside it, an outline of rails while it is being built, rubble when it has fallen. Until there are models.
+/// </summary>
+public sealed class WarYard : ILivePart
+{
+    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen; public required BoxLot Lot; }
+    private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
+    private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d;
+
+    public string Name => "buildings";
+    public int Order => 62;
+    public string? Summary => _pass is null ? null : $"{_sites.Count} buildings, {_pass.LastBoxes} boxes in view";
+
+    public WarYard(LiveContext c)
+    {
+        if (c.Sim is not IWar { AtWar: true } war) return; _war = war; _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
+        var kinds = war.BuildingKinds; _info = [.. c.Sim.Kinds.Select(k => { foreach (var b in kinds) if (k.IsPlace && b.Name == k.Name) return (BuildingInfo?)b; return null; })];
+    }
+
+    public void OnTick(LiveContext c)
+    {
+        if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++;
+        foreach (ref readonly var p in c.Sim.Places)
+        {
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does is Purpose.Bank or Purpose.Trench) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good) continue;
+            if (fresh || s.Version != p.Version || s.Full != full) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good) = (p.Id, p.Version, full, busy, good); Build(c, s.Lot, p, k, full, busy);
+        }
+        _gone.Clear(); foreach (var (id, s) in _sites) if (s.Seen != _round) _gone.Add(id); foreach (var id in _gone) { _pass.Lots.Remove(_sites[id].Lot); _sites.Remove(id); _pass.Changed(); }
+    }
+
+    public void Frame(LiveContext c) => _pass?.SetOrigin(c.OriginX, c.OriginZ);
+
+    private void Put(float x, float y, float z, float hx, float h, float hz, Vector3 colour, float glow = 0, float dirt = 1, float turn = 0)
+    {
+        if (y >= _high) return; h = MathF.Min(h, _high - y); var (s, c) = MathF.SinCos(_yaw); if (glow == 0) colour *= 1 - 0.7f * _hurt; else if (_built < 1) glow = 0;
+        _l.Boxes.Add(new Box { At = new Vector4(x * c + z * s, y, -x * s + z * c, _yaw + turn), Half = new Vector4(hx, h, hz, glow), Colour = new Vector4(colour, dirt) });
+    }
+    private float _yaw;
+
+    private void Build(LiveContext c, BoxLot lot, in PlaceView p, in BuildingInfo k, int full, int busy)
+    {
+        float w = k.HalfWide > 0 ? k.HalfWide : MathF.Max(1.5f, c.Sim.Kinds[p.Kind].Radius), d = k.HalfDeep > 0 ? k.HalfDeep : w, h = k.Height; _l = lot; lot.Boxes.Clear(); lot.X = p.X; lot.Z = p.Z; lot.Radius = MathF.Sqrt(w * w + d * d + h * h / 4) + 3; lot.Height = h; _yaw = p.Yaw; _d = new Dice((ulong)(uint)p.Id * 977);
+        // The floor lies on the middle of its ground; its foot goes down to the lowest corner.
+        var (s, co) = MathF.SinCos(p.Yaw); float lo = 1e9f, hi = -1e9f, mid = c.Sim.Ground(p.X, p.Z); for (var i = 0; i < 4; i++) { float x = (i & 1) == 0 ? -w : w, z = i < 2 ? -d : d; var g = c.Sim.Ground(p.X + x * co + z * s, p.Z - x * s + z * co); lo = MathF.Min(lo, g); hi = MathF.Max(hi, g); } lo = MathF.Min(lo, mid); hi = MathF.Max(hi, mid); lot.Y = lo + (hi - lo) * 0.6f;
+        _built = p.Built; _hurt = 1 - p.Health; _high = 1e9f; var bugs = p.Side == Side.Bugs; var main = WarLook.Of(k.Name, k.Does, k.Side); var team = bugs ? WarLook.Theirs : WarLook.Ours; var deep = lot.Y - lo + 0.6f; var earth = new Vector3(0.12f, 0.09f, 0.06f); var steel = new Vector3(0.10f, 0.105f, 0.11f); var pale = new Vector3(0.42f, 0.39f, 0.33f);
+        if (p.Health <= 0.001f && p.Built >= 1)
+        {
+            // Fallen: broken pieces of its own colour, black with soot, no higher than a man.
+            _hurt = 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, earth * 0.7f); for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), i % 3 == 0 ? steel : main, 0, 1, _d.Range(0, 3)); } lot.Big = 5; return;
+        }
+        Put(0, -deep, 0, w, deep + 0.12f, d, bugs ? earth : new Vector3(0.20f, 0.185f, 0.16f)); if (_built < 1) { Rails(w, d, h, _built); _high = MathF.Max(0.15f, _built * h); }
+        // The front: a pale path to a dark door. Every building has it, whatever it is.
+        if (k.Does != Purpose.Gun) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
+        switch (k.Does)
+        {
+            case Purpose.Headquarters when !bugs: Ship(w, d, h, main, team, steel, busy); break;
+            case Purpose.Headquarters: Hive(w, d, h, main, team); break;
+            case Purpose.Mine when !bugs: Mine(w, d, h, main, team, steel, busy); break;
+            case Purpose.Farm when !bugs: for (var i = 0; i < 5; i++) Put((i - 2) * w * 0.38f, 0.1f, -d * 0.12f, w * 0.13f, 0.35f + 0.5f * _d.Unit(), d * 0.80f, i % 2 == 0 ? main : new Vector3(0.30f, 0.27f, 0.06f), 0, 1); Put(w * 0.62f, 0, d * 0.72f, w * 0.28f, MathF.Max(2.2f, h), d * 0.2f, pale * 0.6f); Put(w * 0.62f, MathF.Max(2.2f, h), d * 0.72f, w * 0.32f, 0.2f, d * 0.24f, team, 0, 0); break;
+            case Purpose.Works: Works(w, d, h, main, team, steel, busy, k.Name.StartsWith("gun", StringComparison.Ordinal)); break;
+            case Purpose.Depot:
+                Put(0, 0, -d * 0.92f, w, h * 0.55f, d * 0.08f, main); Put(-w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); Put(w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); for (var i = 0; i < 4; i++) Put((i & 1) == 0 ? -w * 0.94f : w * 0.94f, 0, i < 2 ? -d * 0.94f : d * 0.94f, 0.14f, h, 0.14f, steel); Put(0, h - 0.2f, -d * 0.45f, w, 0.2f, d * 0.55f, main * 1.3f); Put(0, h - 0.12f, d * 0.08f, w, 0.16f, 0.14f, team, 0, 0); break;
+            case Purpose.Gun: Ring(w, d, h, new Vector3(0.20f, 0.15f, 0.09f)); break;
+            case Purpose.Mine: Ring(w, d, h * 0.5f, main); Put(-w * 0.4f, 0, -d * 0.4f, w * 0.35f, h, d * 0.3f, main * 0.8f, 0, 1, 0.5f); Put(0, h * 0.5f, -d * 0.86f, w * 0.5f, 0.2f, d * 0.08f, team, 0, 0); break;
+            case Purpose.Farm: for (var i = 0; i < 7; i++) { var a = i * 0.9f; Put(MathF.Cos(a) * w * 0.58f, 0.1f, MathF.Sin(a) * d * 0.58f, w * 0.20f, 0.6f + h * 0.5f * _d.Unit(), d * 0.20f, i % 2 == 0 ? main : new Vector3(0.34f, 0.19f, 0.02f), 0, 1, a); } Put(0, 0.1f, 0, w * 0.2f, h, d * 0.2f, team * 0.7f, 0, 1, 0.78f); break;
+            case Purpose.Tower: Put(0, 0, 0, w * 0.8f, h * 0.2f, d * 0.8f, main * 0.7f, 0, 1, 0.78f); for (var i = 0; i < 4; i++) { var a = i * MathF.PI / 2 + 0.4f; Put(MathF.Cos(a) * w * 0.35f, 0, MathF.Sin(a) * d * 0.35f, w * 0.10f, h * (0.75f + 0.25f * _d.Unit()), d * 0.10f, main * 1.4f, 0, 1, a); } Put(0, h * 0.7f, 0, w * 0.25f, h * 0.12f, d * 0.25f, team, 0.25f, 0, 0.4f); break;
+            case Purpose.Burrow: Put(0, 0, -d * 0.2f, w, h * 0.5f, d * 0.7f, main); Put(0, h * 0.5f, -d * 0.3f, w * 0.65f, h * 0.5f, d * 0.45f, main * 0.85f, 0, 1, 0.3f); Put(0, 0, d * 0.5f, w * 0.45f, h * 0.45f, 0.15f, new Vector3(0.008f, 0.006f, 0.008f), 0, 0); break;
+            default: Put(0, 0, 0, w * 0.95f, h, d * 0.95f, main); break;
+        }
+        lot.Big = Math.Min(lot.Boxes.Count, k.Does == Purpose.Headquarters ? 12 : 9); if (_built < 1) return;
+        // What it holds, piled where one sees it: one pile for every eighth of its room.
+        if (full > 0 && p.Holds.Any) { var good = WarLook.Of((Good)p.Holds.Item); var inside = k.Does == Purpose.Depot; for (var i = 0; i < full; i++) Put(inside ? ((i & 3) - 1.5f) * w * 0.42f : w + 1.2f, 0.12f, inside ? (i < 4 ? -0.45f : 0.2f) * d : (i - 3.5f) * MathF.Min(1.7f, d * 0.22f), inside ? w * 0.17f : 0.75f, 0.9f + 0.5f * _d.Unit(), inside ? d * 0.25f : 0.65f, good * _d.Range(0.8f, 1.2f), 0, 1, _d.Range(-0.1f, 0.1f)); }
+        if (_hurt > 0.5f) for (var i = 0; i < 4; i++) Put(_d.Range(-1.1f, 1.1f) * w, 0, d * _d.Range(1.05f, 1.2f), _d.Range(0.4f, 1.1f), _d.Range(0.2f, 0.7f), _d.Range(0.3f, 0.8f), main * 0.6f, 0, 1, _d.Range(0, 3));
+    }
+
+    /// <summary>The whole size of what is being built, in bright rails, and a mark on each corner post for how far it is.</summary>
+    private void Rails(float w, float d, float h, float built)
+    {
+        var rail = new Vector3(0.85f, 0.45f, 0.04f); var t = Math.Clamp(MathF.Min(w, d) * 0.03f, 0.07f, 0.35f); for (var i = 0; i < 4; i++) Put((i & 1) == 0 ? -w : w, 0, i < 2 ? -d : d, t, h, t, rail, 0, 0);
+        foreach (var y in (ReadOnlySpan<float>)[h - t, MathF.Max(0.2f, built * h)]) { Put(0, y, d, w, t, t * 0.7f, rail, 0, 0); Put(0, y, -d, w, t, t * 0.7f, rail, 0, 0); Put(w, y, 0, t * 0.7f, t, d, rail, 0, 0); Put(-w, y, 0, t * 0.7f, t, d, rail, 0, 0); }
+    }
+
+    /// <summary>A bank all round, lower at the front.</summary>
+    private void Ring(float w, float d, float h, Vector3 c) { var t = MathF.Min(w, d) * 0.16f; Put(0, 0, -d, w + t, h, t, c); Put(-w, 0, 0, t, h, d, c * 0.92f); Put(w, 0, 0, t, h, d, c * 1.05f); Put(0, 0, d, w * 0.55f, h * 0.5f, t, c * 0.9f); }
+
+    private void Mine(float w, float d, float h, Vector3 main, Vector3 team, Vector3 steel, int busy)
+    {
+        h = MathF.Max(h, 3); Put(-w * 0.35f, 0, -d * 0.35f, w * 0.55f, h * 0.55f, d * 0.5f, main); Put(-w * 0.35f, h * 0.55f, -d * 0.35f, w * 0.60f, 0.2f, d * 0.55f, main * 0.45f); Put(-w * 0.35f, h * 0.50f, d * 0.21f, w * 0.60f, 0.3f, 0.1f, team, 0, 0); foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(0.15f, -0.15f), (0.75f, -0.15f), (0.15f, 0.45f), (0.75f, 0.45f)]) Put(x * w, 0, z * d, 0.17f, h * 1.25f, 0.17f, steel);
+        Put(w * 0.45f, h * 1.25f, d * 0.15f, w * 0.38f, 0.25f, d * 0.38f, steel * 1.5f); Put(w * 0.45f, h * 1.25f + 0.25f, d * 0.15f, 0.2f, 0.9f, d * 0.22f, main * 1.3f); Put(w * 0.45f, 0.12f, d * 0.15f, w * 0.26f, 0.35f, d * 0.26f, new Vector3(0.02f, 0.016f, 0.012f), 0, 0); Put(-w * 0.35f, 0, d * 0.16f, w * 0.2f, h * 0.36f, 0.08f, new Vector3(0.015f, 0.013f, 0.012f), 0, 0); Lamp(-w * 0.35f, h * 0.42f, d * 0.2f, busy);
+    }
+
+    private void Works(float w, float d, float h, Vector3 main, Vector3 team, Vector3 steel, int busy, bool guns)
+    {
+        Put(0, 0, -d * 0.06f, w * 0.96f, h * 0.68f, d * 0.88f, main); Put(0, h * 0.68f, -d * 0.06f, w, h * 0.05f, d * 0.94f, main * 0.6f); if (guns) Put(0, h * 0.73f, -d * 0.06f, w * 0.35f, h * 0.22f, d * 0.94f, main * 1.5f); else for (var i = 0; i < 3; i++) Put((i - 1) * w * 0.6f, h * 0.73f, -d * 0.1f, w * 0.18f, h * 0.17f, d * 0.75f, main * 1.35f);
+        Put(0, h * 0.62f, d * 0.85f, w * 0.97f, h * 0.07f, 0.12f, team, 0, 0); Put(-w * 0.68f, 0, -d * 0.72f, w * 0.10f, h * 1.45f, w * 0.10f, steel * 1.2f); if (!guns) Put(-w * 0.36f, 0, -d * 0.72f, w * 0.10f, h * 1.3f, w * 0.10f, steel * 1.2f);
+        Put(0, 0, d * 0.84f, w * 0.32f, h * 0.46f, 0.1f, new Vector3(0.015f, 0.013f, 0.012f), 0, 0); if (guns) { Put(-w * 0.45f, 0, d * 1.0f, 0.2f, h * 0.8f, 0.2f, steel); Put(w * 0.45f, 0, d * 1.0f, 0.2f, h * 0.8f, 0.2f, steel); Put(0, h * 0.8f, d * 1.0f, w * 0.52f, 0.35f, 0.25f, WarLook.Ours * 0.8f); }
+        for (var i = -1; i <= 1; i += 2) Lamp(i * w * 0.62f, h * 0.3f, d * 0.84f, busy); Lamp(0, h * 0.50f, d * 0.86f, busy);
+    }
+    private void Lamp(float x, float y, float z, int busy) => Put(x, y, z, 0.45f, 0.35f, 0.08f, busy > 0 ? new Vector3(1, 0.55f, 0.18f) : new Vector3(0.05f, 0.05f, 0.05f), busy > 0 ? 0.5f : 0, 0);
+
+    /// <summary>The ship lies where it came down: hull, bridge over the front, four engines behind, its ramp open.</summary>
+    private void Ship(float w, float d, float h, Vector3 main, Vector3 team, Vector3 steel, int busy)
+    {
+        Put(0, h * 0.10f, -d * 0.04f, w * 0.62f, h * 0.46f, d * 0.90f, main); Put(0, h * 0.56f, -d * 0.12f, w * 0.46f, h * 0.18f, d * 0.72f, main * 1.12f); Put(0, h * 0.74f, d * 0.30f, w * 0.30f, h * 0.26f, d * 0.16f, main * 0.8f); Put(0, h * 0.84f, d * 0.465f, w * 0.27f, h * 0.09f, 0.12f, new Vector3(1, 0.62f, 0.25f), 0.35f, 0);
+        for (var i = -1; i <= 1; i += 2) { Put(i * w * 0.80f, 0, -d * 0.58f, w * 0.18f, h * 0.50f, d * 0.36f, steel * 1.6f); Put(i * w * 0.80f, 0, d * 0.42f, w * 0.14f, h * 0.30f, d * 0.26f, steel * 1.6f); Put(i * w * 0.62f, h * 0.44f, -d * 0.04f, w * 0.015f, h * 0.06f, d * 0.88f, team, 0, 0); }
+        for (var i = 0; i < 4; i++) Put((i - 1.5f) * w * 0.28f, h * 0.2f, -d * 0.97f, w * 0.10f, h * 0.2f, d * 0.05f, new Vector3(0.02f, 0.02f, 0.022f), 0, 0);
+        Put(0, h * 0.10f, d * 0.865f, w * 0.30f, h * 0.30f, 0.12f, new Vector3(0.012f, 0.011f, 0.010f), 0, 0); Put(0, 0, d * 0.95f, w * 0.28f, 0.45f, d * 0.10f, steel * 1.8f); Put(-w * 0.38f, h * 0.74f, -d * 0.30f, 0.3f, h * 0.7f, 0.3f, steel); Put(-w * 0.38f, h * 1.40f, -d * 0.30f, 1.6f, 0.2f, 0.2f, steel); for (var i = -1; i <= 1; i += 2) Lamp(i * w * 0.4f, h * 0.36f, d * 0.87f, 1 + busy);
+    }
+
+    /// <summary>Theirs: tall copper ribs standing in the wind round a dark heap, nurseries at its foot.</summary>
+    private void Hive(float w, float d, float h, Vector3 main, Vector3 team)
+    {
+        Put(0, 0, 0, w * 0.78f, h * 0.22f, d * 0.78f, main); Put(0, h * 0.22f, 0, w * 0.55f, h * 0.22f, d * 0.55f, main * 0.85f, 0, 1, 0.5f); Put(0, h * 0.44f, 0, w * 0.34f, h * 0.24f, d * 0.34f, main * 0.75f, 0, 1, 0.2f);
+        for (var i = 0; i < 9; i++) { var a = i * MathF.Tau / 9 + 0.2f; var r = i % 2 == 0 ? 0.50f : 0.72f; Put(MathF.Cos(a) * w * r, 0, MathF.Sin(a) * d * r, w * 0.035f, h * (i % 2 == 0 ? 1.15f : 0.80f), d * 0.11f, new Vector3(0.10f, 0.26f, 0.19f), 0, 1, -a); }
+        for (var i = 0; i < 6; i++) { var a = i * MathF.Tau / 6 + 0.5f; Put(MathF.Cos(a) * w * 0.88f, 0, MathF.Sin(a) * d * 0.88f, w * 0.13f, h * 0.13f, d * 0.13f, new Vector3(0.30f, 0.17f, 0.06f), 0, 1, a); } Put(0, h * 0.68f, 0, w * 0.12f, h * 0.08f, d * 0.12f, team, 0.3f, 0); Put(0, 0, d * 0.80f, w * 0.16f, h * 0.11f, 0.3f, new Vector3(0.008f, 0.006f, 0.008f), 0, 0);
+    }
+
+    public void Dispose() => _pass?.Dispose();
+}

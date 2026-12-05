@@ -255,8 +255,15 @@ public static class Inspect
         if (model.Skeleton is { } bodySkeleton)
         {
             if (bodySkeleton.Names.Length != skeleton.Names.Length || !bodySkeleton.Names.SequenceEqual(skeleton.Names))
-                throw new AssetException(path, "its skeleton is not the shipped soldier's, so the clips cannot pose it");
-            bodyPalette = Palette(bodySkeleton, poseClip);
+            {
+                // Any other body (docs/BODIES.md) stands in its own clip: <kind>_idle, or <kind>_<pose>.
+                var ownPath = Path.Combine(AssetFolder.Find(), "anim", $"{model.Name}_{(o.Pose == "idle_ready" ? "idle" : o.Pose)}.wlanim");
+                var own = AnimClip.Load(ownPath);
+                bodySkeleton.Require(own, ownPath);
+                bodyPalette = Palette(bodySkeleton, own);
+            }
+            else
+                bodyPalette = Palette(bodySkeleton, poseClip);
         }
         var seatModel = seat is null ? null : SeatBox(seat);
 

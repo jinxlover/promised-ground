@@ -1,0 +1,175 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Dirtside.Sim.Battle;
+
+/// <summary>How big a battle, on what ground, with how many threads (0: as many as suit the machine, at most ten).</summary>
+public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Field, int Threads = 0)
+{
+    public BattleData? Data { get; init; }
+    /// <summary>True: the households lie gathered in the nearest dead ground and have scouted on days before, so the first attack comes within half a minute. False: they begin at home and know nothing.</summary>
+    public bool Gathered { get; init; }
+    /// <summary>Places kept free for people and bugs that come later (<see cref="CheatKind.Put"/>). None: the battle can't grow.</summary>
+    public int SpareMen { get; init; }
+    public int SpareBugs { get; init; }
+    /// <summary>A war on a large map (the field must come from <see cref="Planet"/>; use <see cref="BattleSim.NewWar"/>). Null: a battle.</summary>
+    public WarSetup? War { get; init; }
+}
+
+/// <summary>
+/// The battle: people in a trench against households of bugs, both played by the computer, each from what it has seen, heard or been told.
+/// Each tick: everybody is copied into a table (so all can be read while all move); groups think; bodies think and move, many at once, writing
+/// only themselves; then what they did to each other is carried out in a fixed order. So the number of threads changes nothing but the time.
+/// </summary>
+public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
+{
+    internal const float Dt = 1f / ISimView.TicksPerSecond; internal const int Hurrier = 0, Shoveller = 1, BierKind = 2, Rifleman = 3, GunnerKind = 4, BeadleKind = 5, CenserKind = 6, PorterKind = 7; private const int Piece = 64;
+    /// <summary>What <see cref="Happening.What"/> of a <see cref="HappeningKind.Blast"/> means.</summary>
+    public static readonly string[] Munitions = ["howitzer_155_he", "mortar_81_he", "grenade_m67", "rpg_pg7", "fuel_fire", "resin"];
+    private const byte Howitzer = 0, Mortar = 1, Grenade = 2, Rocket = 3, CrudeBurst = 4, Resin = 5;
+
+    private BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
+    private readonly Body[] _b; private readonly Snap[] _s; private readonly Task[] _task; private readonly BodyView[] _out; private int _outN; private readonly PlaceView[] _places; private readonly List<Happening> _h = new(8192);
+    private readonly Squad[] _squads; private readonly Household[] _houses; private readonly Tube[] _tubes; private readonly FxList[] _bodyFx, _groupFx; private readonly Finder[] _finders; private readonly Action<int, int> _snap, _prepare, _groups, _bodies, _look;
+    private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[MostEyes]; private UInt128 _firedNow, _firedLast;
+    /// <summary>The most squads that can look about at once: one bit for each, in what every 4 m square says of who sees it.</summary>
+    internal const int MostEyes = 128; private static int First(UInt128 eyes) => (int)UInt128.TrailingZeroCount(eyes); private static int Many(UInt128 eyes) => (int)UInt128.PopCount(eyes);
+    private int _tick; private readonly float _dumpX, _dumpZ; private int _dump; private readonly int _dumpNode;
+    private readonly Decision[] _log = new Decision[1 << 16]; private long _logN; private long _logTick; private Dice _dice; private bool _first = true; private readonly KindInfo[] _kinds;
+
+    /// <summary>Counts of what happened so far, for curves and checks.</summary>
+    public readonly BattleTally Tally = new();
+
+    public BattleSim(BattleSetup setup)
+    {
+        Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Footing(setup.Field); HashSide = setup.War is null ? (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(256, (int)(2 * setup.Field.HalfSize / HashCell) + 2)) : 512; if (setup.War is null) setup.Field.Land?.Reserve(setup.Field.HalfSize); else BeginWar(setup);
+        _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _snap = SnapBodies; _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
+        _kinds = MakeKinds();
+        (_squads, _tubes, _houses, _b) = _w is null ? Muster(setup) : MusterWar(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
+        (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = []; _batteries = MakeBatteries();
+        _hashStart = new int[HashSide * HashRow]; _rowUsed = new bool[HashSide]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n]; Array.Fill(_hashCell, -1); _box = new Rect[_houses.Length];
+        _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
+        _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_w is null ? _g.C * _g.C : 0);
+        foreach (var h in _houses) { h.Heat = _w is null ? new float[HeatSide * HeatSide] : []; h.Field = _w is null ? new int[_g.C * _g.C] : []; }
+        foreach (var c in setup.Field.OldCraters) _g.Crater(c.X, c.Y, c.Z, 0.5f + 0.5f * _dice.Unit());
+        if (_w is null && _field.Land is { } land) foreach (var t in _tubes) // gun pits: trodden earth behind a low bank
+        {
+            land.Wear(t.X + 1, t.Z, t.Mortar ? 3.5f : 6.5f, 0.85f); var out_ = t.Mortar ? 1.9f : 3.4f; for (var i = -2; i <= 2; i++) { var a = i * 0.42f; _g.Mound(t.X - MathF.Cos(a) * out_, t.Z + MathF.Sin(a) * out_ * 1.15f, t.Mortar ? 0.8f : 1.35f, t.Mortar ? 0.5f : 0.85f); }
+        }
+        _g.Lookout = _w is null ? MakeLookouts() : WarLookouts(); Array.Fill(_fired, -100000); if (_w is null) _crew.Run(_look, _g.Lookout.Length); _dead = _w is null ? DeadGround() : new float[MostEyes]; if (_w is null) Settle(setup.Gathered); else SettleWar(); _places = _w is null ? MakePlaces() : WarPlaces(); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i); for (var i = 0; i < _squads.Length; i++) Count(_squads[i], _groupFx[i]);
+        Show();
+    }
+
+    /// <summary>The shared ground (only on a field that has one).</summary>
+    public Earth Earth => _field.Land ?? throw new InvalidOperationException("This battle's field has no Earth.");
+    public long Tick => _tick; public ulong Seed { get; } public double HalfSize => _field.HalfSize; public IReadOnlyList<string> Items => _field.Items;
+    public IReadOnlyList<KindInfo> Kinds => _kinds; public ReadOnlySpan<BodyView> Bodies => _out.AsSpan(0, _outN); public ReadOnlySpan<PlaceView> Places => _w is null ? _places : _w.Shown.AsSpan(0, _w.ShownN); public ReadOnlySpan<Happening> Happenings => CollectionsMarshal.AsSpan(_h);
+    public float Ground(double x, double z) => _g.Drawn((float)x, (float)z);
+    public int Threads => _crew.Workers;
+
+    /// <summary>The choices made during the last tick, oldest first.</summary>
+    public int CopyDecisions(Span<Decision> into) { var n = (int)Math.Min(Math.Min(_logN - _logTick, _log.Length), into.Length); for (var i = 0; i < n; i++) into[i] = _log[(_logTick + i) & (_log.Length - 1)]; return n; }
+
+    public void Step()
+    {
+        _tick++; if (!_keep) _h.Clear(); _logTick = _logN; if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
+        if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
+        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Clock(0, ref t);
+        _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { Queues(); if (_tick % 20 == 0 && _w is null) Command(); Guns(); Batteries(); } if (_w is not null) StepWar(); Clock(1, ref t);
+        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); _w?.Ways.Gather(); Land(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) Show(); Clock(4, ref t);
+    }
+
+    /// <summary>Feet press the grass down, a few bodies each tick.</summary>
+    private void Tread(Earth e)
+    {
+        e.Now = _tick; var r = _tick % 32; if (_w is null) { for (var i = r; i < _b.Length; i += 32) Treads(e, i); return; }
+        // In a war thousands may walk at once: at most so many feet a tick, beginning each time somewhere else, so a march costs the same as a patrol.
+        var n = (_b.Length - r + 31) / 32; var start = (int)((uint)(_tick / 32) * 2654435761u % (uint)Math.Max(1, n)); var left = MostTread; for (var j = 0; j < n && left > 0; j++) if (Treads(e, r + (start + j) % n * 32)) left--;
+    }
+    /// <summary>Feet a tick in a war, at most. One costs some microseconds on the one thread; 5,000 bugs on the march made 155 a tick.</summary>
+    private const int MostTread = 24;
+    private bool Treads(Earth e, int i) { ref var b = ref _b[i]; if (b.Gone || b.Riding || b.InTrench || b.VX * b.VX + b.VZ * b.VZ <= 0.1f) return false; e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); return true; }
+
+    // Measuring only: nothing in the battle reads these.
+    private readonly long[] _clock = new long[5]; private void Clock(int k, ref long t) { var now = System.Diagnostics.Stopwatch.GetTimestamp(); _clock[k] += now - t; t = now; }
+    /// <summary>Where the time went, in milliseconds a tick since the start.</summary>
+    public string Timings() { var f = 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _tick); return FormattableString.Invariant($"table {_clock[0] * f:F2}, groups {_clock[1] * f:F2}, bodies {_clock[2] * f:F2}, results {_clock[3] * f:F2}, view {_clock[4] * f:F2}"); }
+
+    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 8) LookWar(piece - 2); else _w.Ways.Piece(piece - 8); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
+    private void LookPiece(int k, int worker) => _g.Look(k);
+    private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (Frozen(i < _squads.Length ? Side.Humans : Side.Bugs)) return; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
+    private void BodyPiece(int piece, int worker)
+    {
+        var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+    }
+
+    /// <summary>The dead lie still, unless somebody carries them.</summary>
+    private void Dead(ref Body b)
+    {
+        if (b.Carrier < 0) return; ref var c = ref _s[b.Carrier]; if (!c.Alive || c.Down) { b.Carrier = -1; return; }
+        b.X = c.X - MathF.Sin(c.Yaw) * 0.3f; b.Z = c.Z - MathF.Cos(c.Yaw) * 0.3f; b.Yaw = c.Yaw; b.InTrench = false;
+    }
+
+    private void Publish(Household h) => h.Say = new Say { Plan = h.Plan, Target = h.Target, Goal = h.Goal, Able = h.Able, Beadles = h.Beadles, Breach = h.Breach, Accord = h.Accord, X = h.X, Z = h.Z, Ready = h.Ready, Signal = h.Signal, MassX = h.MassX, MassZ = h.MassZ, GoX = h.GoX, GoZ = h.GoZ, Since = h.Since };
+
+    private void Show()
+    {
+        var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
+        for (var i = 0; i < _b.Length; i++)
+        {
+            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.Velocity = new Vector2(b.VX, b.VZ);
+            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
+            // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
+            v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
+            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && Hidden(b)) n--; } else if (b.Down) down++; else men++;
+        }
+        if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
+    }
+
+    private void Log(int who, bool group, Side side, Choice what, Why why, float x, float z, int other)
+    {
+        _log[_logN++ & (_log.Length - 1)] = new Decision(_tick, who, group, side, what, why, x, z, other); Tally.Choices[(int)what]++;
+    }
+
+    /// <summary>What each group is about, for maps and checks.</summary>
+    public int CopyGroups(Span<GroupView> into)
+    {
+        var n = 0; foreach (var q in _squads) if (n < into.Length && !(q.Spare && q.Used == 0)) into[n++] = new GroupView(Side.Humans, q.I, q.Order.ToString(), q.X, q.Z, q.Anchor >= 0 ? _g.Node[q.Anchor].X : q.X, q.Anchor >= 0 ? _g.Node[q.Anchor].Y : q.Z, q.Able, q.Ammo, q.Nerve);
+        foreach (var h in _houses) if (n < into.Length && !(h.Spare && h.Used == 0)) { var l = h.Target >= 0 ? _g.Lookout[h.Target] : new Vector3(h.X, 0, h.Z); into[n++] = new GroupView(Side.Bugs, h.I, h.Plan.ToString(), h.X, h.Z, l.X, l.Z, h.Able, h.Accord, h.Front); } return n;
+    }
+
+    /// <summary>How many lookouts of the line see a place (0: dead ground).</summary>
+    public int SeenFrom(float x, float z) => Many(_g.Seen(x, z));
+
+    /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
+    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
+
+    /// <summary>One number for everything that matters (bodies, plans, ground), to compare two runs.</summary>
+    public ulong Hash()
+    {
+        ulong h = (ulong)_tick; foreach (ref var b in _b.AsSpan())
+        {
+            h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.X)); h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(b.Z) ^ (ulong)BitConverter.SingleToUInt32Bits(b.Hp) << 32); h = Dice.Mix(h ^ (ulong)b.Act ^ (ulong)b.PartsLost << 8 ^ (ulong)(uint)b.Rounds << 32);
+        }
+        foreach (var o in _houses) { h = Dice.Mix(h ^ (ulong)o.Plan ^ (ulong)(uint)o.Target << 8 ^ (ulong)(uint)o.Goal << 32); h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(o.Accord) ^ (ulong)BitConverter.SingleToUInt32Bits(o.MassX) << 32); }
+        foreach (var q in _squads) h = Dice.Mix(h ^ (ulong)q.Order ^ (ulong)(uint)q.Anchor << 8 ^ (ulong)(uint)q.Leader << 32); foreach (var t in _tubes) h = Dice.Mix(h ^ (ulong)(uint)t.Rounds ^ (ulong)BitConverter.SingleToUInt32Bits(t.AimX) << 32);
+        h ^= _g.Hash(); if (_w is not null) h = HashWar(h); return _told == 0 ? h : Dice.Mix(h ^ _told);
+    }
+
+    public void Dispose() => _crew.Dispose();
+
+    private static float Angle(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
+    private static float Turn(float a, float b, float most) => a + Math.Clamp(Angle(a, b) * 0.35f, -most, most);
+    private static void Do(ref Body b, Act a) { if (b.Act == a) return; b.Act = a; b.ActTime = 0; }
+}
+
+/// <summary>Running totals of a battle.</summary>
+public sealed class BattleTally
+{
+    /// <summary>Bugs that are in their burrows just now.</summary>
+    public int Inside; public int Men, Bugs, Down, MenLost, BugsLost, Shots, RoundsHit, Bounced, PartsOff, Blasts, Rescued, WentDown, DownKilled, Bled, Bandaged, CarriedHome, PeopleCarried, ByRounds, ByBlast, ByBlade, FriendlyHits, StuckMen, StuckBugs, ShellsLeft; public int LastStuck; public readonly int[] StuckBy = new int[16]; public readonly long[] Choices = new long[128];
+}
+
+/// <summary>A squad or household at a glance. A and B: ammunition and nerve for people, accord and distance to its aim for bugs.</summary>
+public readonly record struct GroupView(Side Side, int Number, string Doing, float X, float Z, float ToX, float ToZ, int Able, float A, float B);

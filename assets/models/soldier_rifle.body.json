@@ -1,0 +1,90 @@
+{
+ "height": 1.85,
+ "radius": 0.4,
+ "acts": {
+  "Idle": {
+   "clip": "idle"
+  },
+  "Walk": {
+   "clip": "crouch_walk",
+   "speed": 0.915
+  },
+  "Run": {
+   "clip": "run",
+   "speed": 2.607
+  },
+  "Crawl": {
+   "clip": "prone_crawl",
+   "speed": 0.296
+  },
+  "TakeCover": {
+   "clip": "cover"
+  },
+  "Aim": {
+   "clip": "aim"
+  },
+  "Fire": {
+   "clip": "fire"
+  },
+  "Reload": {
+   "clip": "reload"
+  },
+  "Throw": {
+   "clip": "throw"
+  },
+  "Emerge": {
+   "clip": "emerge"
+  },
+  "Flinch": {
+   "clip": "flinch"
+  },
+  "Wounded": {
+   "clip": "prone"
+  },
+  "Dead": {
+   "clip": "die",
+   "hold": true,
+   "others": [
+    "die_face"
+   ]
+  }
+ },
+ "parts": [],
+ "sockets": {
+  "muzzle": "Rifle",
+  "load": "Spine2",
+  "head": "Head"
+ },
+ "muzzle": [
+  0,
+  0.66,
+  0.018
+ ],
+ "looks": {
+  "standard": {}
+ },
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "soldier",
+  "bare": [
+   0.07,
+   0.06,
+   0.05
+  ],
+  "rim": [
+   0.42,
+   0.38,
+   0.31
+  ],
+  "number": [
+   0.085,
+   1.335,
+   0.105,
+   0.085
+  ]
+ }
+}

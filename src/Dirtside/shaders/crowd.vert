@@ -1,0 +1,38 @@
+#version 450
+// The crowd, coloured by crowd.frag.
+#define CROWD_SET 2
+#include "crowd_common.glsl"
+
+invariant gl_Position;
+layout(location = 4) in vec4 inNormal;
+layout(location = 5) in vec4 inTangent;
+layout(location = 6) in vec2 inUv;
+layout(location = 7) in vec4 inColour;
+
+layout(location = 0) out vec3 worldPosition;
+layout(location = 1) out vec3 worldNormal;
+layout(location = 2) out vec4 worldTangent;
+layout(location = 3) out vec2 uv;
+layout(location = 4) out vec4 colour;
+layout(location = 5) out vec4 pattern;       // xyz place on the body, w height above its feet (m)
+layout(location = 6) flat out vec4 mood;     // variation, mud, blood, glow
+layout(location = 7) flat out uvec2 lookAge; // look, eighths of a second dead
+layout(location = 9) flat out int scheme;    // of the army's paint
+layout(location = 8) flat out vec3 shift;    // moves the patterns, so no two bodies carry the same ones
+
+void main()
+{
+    CrowdBody b = crowdBody();
+    mat3x4 m = crowdPose(b.pose.xyz);
+    worldPosition = crowdWorld(b, m);
+    gl_Position = crowdLost(b) ? CROWD_GONE : pc.viewProj * vec4(worldPosition, 1.0);
+    worldNormal = crowdTurn(b.turn, vec4(inNormal.xyz, 0.0) * m);
+    worldTangent = vec4(crowdTurn(b.turn, vec4(inTangent.xyz, 0.0) * m), inTangent.w);
+    uv = inUv;
+    colour = inColour;
+    pattern = vec4(inPosition, dot(worldPosition - b.place.xyz, vec3(0.0, 1.0, 0.0)));
+    mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z & 255u) / 255.0);
+    lookAge = uvec2(b.bits.y & 0xffffu, b.bits.w);
+    scheme = int(b.bits.y >> 16);
+    shift = vec3(37.0, 11.0, 53.0) * b.oldPlace.w;
+}
