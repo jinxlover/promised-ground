@@ -230,7 +230,7 @@ public sealed partial class BattleSim
         for (var first = 0; first < 3; first++) for (var j = 0; j < h.JobsN; j++)
         {
             ref var job = ref h.Jobs[j]; if (job.First != first) continue; var from = w.Buildings[job.From]; var to = w.Buildings[job.To]; var g = (int)job.Good; ref var line = ref Line(from, to); if (line.State == LineState.Cut) continue;
-            var left = Math.Min(job.Need, Spare(from, job.Good) - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? WantOf(from, job.Good) : 0)); if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; }
+            var left = Math.Min(job.Need, Spare(from, job.Good) - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? Math.Max(0, WantOf(from, job.Good) - h.Extra[from.Slot * 2 + (job.Good == Good.Rounds ? 0 : 1)]) : 0)); // a depot passes on what those behind it ask for, so a long chain carries at every stretch at once (loop-whole: it carried 100 at a time down the whole chain) if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; }
             while (left > 0 && (left >= Math.Min(su.Least, job.Need) || from.Has[g] >= KindOf(from).Holds))
             {
                 var best = -1; var bd = float.MaxValue; for (var k = 0; k < h.FreeN; k++) { ref var b = ref _b[FirstTruck + h.Free[k]]; float dx = b.X - from.X, dz = b.Z - from.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } }

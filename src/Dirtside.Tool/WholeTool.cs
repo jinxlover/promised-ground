@@ -19,12 +19,19 @@ internal static class WholeTool
               plays the war by orders: land, mines, works, depots, a bank line, research, a howitzer, wake the Hive, hold, push depots to it, bring it down
               --lose: wake the Hive at once and do nothing else, until the ship falls
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--lose") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--lose" or "--look") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d;
         var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 4); var wall = Num("--wall", 13); var hours = Num("--hours", 40); var lose = o.ContainsKey("--lose");
         var made = Stopwatch.StartNew(); using var s = o.TryGetValue("--from", out var from) ? WarSave.Load(from, threads) : BattleSim.NewWar(seed, WarSetup.Standard, null, threads);
         s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive);
         Console.WriteLine($"war on planet {seed}{(from is null ? "" : " loaded from " + from)} at {Clock(s.Tick)}, ready in {made.Elapsed.TotalSeconds:F1} s; ship {ship.X:F0},{ship.Z:F0}, Hive {hive.X:F0},{hive.Z:F0}, {Vector2.Distance(new(ship.X, ship.Z), new(hive.X, hive.Z)) / 1000:F1} km apart; {(lose ? "playing to lose" : "playing to win")}");
+        if (o.ContainsKey("--look"))
+        {
+            s.Building(s.War.Theirs, out var hv); Console.WriteLine($"Hive health {hv.Health:F0} of {hv.HealthFull:F0}; ship {s.War.OursHealth:F4}");
+            var g = new GroupInfo[1024]; var gn = s.CopyGroups(g); foreach (var x in g[..gn]) if (x.Side == Side.Humans && x.Kind is GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Vehicle) Console.WriteLine($"{x.Kind} {x.Number}: able {x.Able}/{x.Full}, ammo {x.Ammo:P0}, '{x.Doing}', at {x.X:F0},{x.Z:F0}, {Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)):F0} m from the Hive; firing {s.Firing(x.Number)}");
+            var b = new BuildingNow[2048]; var bn = s.CopyBuildings(b); var st = new StoreNow[16]; foreach (var x in b[..bn]) if (x.Side == Side.Humans && !x.Ruin && Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)) < 1000) { var n = s.CopyStore(x.Number, st); Console.WriteLine($"{s.BuildingKinds[x.Kind].Name} {x.Number} {Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)):F0} m from the Hive, built {x.Built:F2}, health {x.Health:F0}, '{x.Why}' [{string.Join(" ", st[..n].Select(q => $"{q.Good} {q.Has}+{q.Coming} want {q.Want}"))}]"); }
+            var news = new News[20]; var nn = s.CopyNews(news); foreach (var x in news[..nn]) Console.WriteLine($"news {Clock(x.Tick)} {x.Kind}: {x.Words}"); return 0;
+        }
         var p = new Player(s, lose); var w = Stopwatch.StartNew(); var hourAt = w.Elapsed.TotalSeconds; var hourTick = s.Tick; var nextHour = (s.Tick / 72000 + 1) * 72000;
         while (s.End == BattleEnd.None && s.Tick < hours * 72000 && w.Elapsed.TotalMinutes < wall)
         {
@@ -49,6 +56,8 @@ internal static class WholeTool
         public Player(BattleSim s, bool lose)
         {
             _s = s; _lose = lose; s.Building(s.War.Ours, out var a); s.Building(s.War.Theirs, out var h); _ship = new(a.X, a.Z); _hive = new(h.X, h.Z); _apart = Vector2.Distance(_ship, _hive); _out = Vector2.Normalize(_hive - _ship); _side = new(-_out.Y, _out.X);
+            // A war loaded from an earlier leg: what the player had decided shows in the war itself (depots far out are built only after an attack was held).
+            _bn = _s.CopyBuildings(_b); if (s.War.Awake && Ours("depot").Any(d => Along(new(d.X, d.Z)) > 2000)) { _steps["attack held"] = "earlier leg"; _steps["attack comes"] = "earlier leg"; }
         }
 
         private int Kind(string name) => _s.BuildingKinds.First(k => k.Name == name).Number;
@@ -138,8 +147,10 @@ internal static class WholeTool
             // 6. After the attack has been held: depots every 2.5 km towards the Hive, the last 900 m from it; howitzer pits 650 m from it; a front group of squads and the gun trucks at the newest depot.
             if (!_steps.ContainsKey("attack held")) return;
             var chain = Ours("depot").Where(d => d.Built >= 1).Select(d => new Vector2(d.X, d.Z)).OrderBy(Along).ToList(); var front = chain.Count > 0 ? chain[^1] : _ship; var left = Vector2.Distance(front, _hive);
-            if (Ours("depot").All(d => d.Built >= 1)) { if (left > 3400) Put("depot", front + _out * 2500, engineers.Number); else if (left > 1000) Put("depot", _hive - _out * 900, engineers.Number); }
-            foreach (var d in Ours("depot")) if (Along(new(d.X, d.Z)) > 3000 && d.Built >= 1) { var n = _s.CopyStore(d.Number, _st); if (_st[..n].FirstOrDefault(x => x.Good == Good.Shells).Want < 150) _s.Give(new Order(OrderKind.Want, d.Number, What: 100)); }
+            if (Ours("depot").All(d => d.Built >= 1)) { if (left > 3400) Put("depot", front + _out * 2500, engineers.Number); else if (left > 1000) Put("depot", _hive - _out * 900, engineers.Number); else if (left > 820) Put("depot", _hive - _out * 760, engineers.Number, 60); }
+            // Only the last depot is kept full: a depot in the middle kept full passes nothing on (found in this run, see the report).
+            var lastDepot = Ours("depot").Where(d => d.Built >= 1).OrderBy(d => Along(new(d.X, d.Z))).LastOrDefault().Number;
+            foreach (var d in Ours("depot")) if (d.Built >= 1) { var n = _s.CopyStore(d.Number, _st); var want = _st[..n].FirstOrDefault(x => x.Good == Good.Shells).Want; if (d.Number == lastDepot && left < 1000 && want < 150) _s.Give(new Order(OrderKind.Want, d.Number, What: 100)); else if (d.Number != lastDepot && want > 100) _s.Give(new Order(OrderKind.Want, d.Number, What: 50)); }
             if (left < 2000) Step("depot chain", $"a depot stands {left / 1000:F1} km from the Hive");
             var frontSquads = squads.Skip(4).Take(10).Concat(Groups(GroupKind.Vehicle)).ToList(); var stand = front - _out * 60;
             if (t % 1200 == 0) foreach (var q in frontSquads) if (Vector2.Distance(new(q.ToX, q.ToZ), stand) > 80) _s.Give(new Order(OrderKind.Attack, q.Number, stand.X + _side.X * (q.Number % 7 - 3) * 25, stand.Y + _side.Y * (q.Number % 7 - 3) * 25));
@@ -170,7 +181,9 @@ internal static class WholeTool
 
         public string Say()
         {
-            var war = _s.War; _gn = _s.CopyGroups(_g); _kn = _s.CopyKnownBugs(_k); var sq = Groups(GroupKind.Squad).OrderBy(x => x.Number).ToList(); var wk = sq.Count > 3 ? sq[3] : default; var waker = $"waker {wk.Number} {Vector2.Distance(new(wk.X, wk.Z), _hive) / 1000:F1} km from the Hive, going {Vector2.Distance(new(wk.ToX, wk.ToZ), _hive) / 1000:F1}, '{wk.Doing}', able {wk.Able}; known nests {_kn}"; return $"{waker}; ship {war.OursHealth:F0}, Hive {war.TheirsHealth:F0}, awake {war.Awake}; soldiers {war.Soldiers}, engineers {war.Engineers}, workers {war.Workers}, trucks {war.Trucks} ({war.TrucksIdle} idle), bugs {war.Bugs}; iron {Stock(Good.Iron)}, copper {Stock(Good.Copper)}, nitre {Stock(Good.Nitre)}, food {Stock(Good.Food)}, rounds {Stock(Good.Rounds)}, shells {Stock(Good.Shells)}, howitzers {Stock(Good.Howitzer)}; buildings {_bn}; last: {_lastWhy}";
+            var war = _s.War; _gn = _s.CopyGroups(_g); _kn = _s.CopyKnownBugs(_k); var sq = Groups(GroupKind.Squad).OrderBy(x => x.Number).ToList(); var wk = sq.Count > 3 ? sq[3] : default; var waker = $"waker {wk.Number} {Vector2.Distance(new(wk.X, wk.Z), _hive) / 1000:F1} km from the Hive, going {Vector2.Distance(new(wk.ToX, wk.ToZ), _hive) / 1000:F1}, '{wk.Doing}', able {wk.Able}; known nests {_kn}"; _bn = _s.CopyBuildings(_b); var ln = new LineNow[512]; var lc = _s.CopyLines(ln); var dep = string.Join(" ", Ours("depot").OrderBy(d => Along(new(d.X, d.Z))).Select(d => { var n = _s.CopyStore(d.Number, _st); var r = _st[..n].FirstOrDefault(x => x.Good == Good.Rounds); var sh = _st[..n].FirstOrDefault(x => x.Good == Good.Shells); return $"{Along(new(d.X, d.Z)) / 1000:F1}km:{r.Has}+{r.Coming}/{sh.Has}+{sh.Coming}w{sh.Want}"; }));
+            var lines = string.Join(" ", ln[..lc].Where(l => l.State != LineState.Quiet).Select(l => $"{l.From}>{l.To}:{l.State}{l.Trucks}{(l.Why == "" ? "" : "(" + l.Why + ")")}"));
+            return $"{waker}; depots {dep}; lines {lines}; ship {war.OursHealth:F3}, Hive {war.TheirsHealth:F4}, awake {war.Awake}; soldiers {war.Soldiers}, engineers {war.Engineers}, workers {war.Workers}, trucks {war.Trucks} ({war.TrucksIdle} idle), bugs {war.Bugs}; iron {Stock(Good.Iron)}, copper {Stock(Good.Copper)}, nitre {Stock(Good.Nitre)}, food {Stock(Good.Food)}, rounds {Stock(Good.Rounds)}, shells {Stock(Good.Shells)}, howitzers {Stock(Good.Howitzer)}; buildings {_bn}; last: {_lastWhy}";
         }
     }
 }
