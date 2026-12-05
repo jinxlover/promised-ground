@@ -49,7 +49,7 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - If a worktree already has commits from an earlier run, read its report and continue; don't start over.
 
 ## Code
-- `src/Dirtside.Sim`: the rules. No graphics, no packages, no wall clock, no `System.Random`; same seed, same battle is **preferred, not a hard rule** (the user, 5 December 2026: *"same seed same war is not a hard rule"*): give it up where it buys something real, such as speed or the camera deciding where real bugs form, and say what it costs (recordings that replay, hash tests, later multiplayer). 20 ticks a second.
+- `src/Dirtside.Sim`: the rules. No graphics, no packages. 20 ticks a second. **The seed only makes the map** (the user, 5 December 2026: *"i dont have any desire for the seed system to affect anything other than resource location spawns and HQ spawns around the map and map differences"*): the planet, its land, resources and where the headquarters stand come from the seed. The war itself does **not** need to come out the same twice. Don't spend work keeping it so, and don't refuse an idea for it (the camera may decide where real bugs form, threads may race, the graphics card may help). Same-war hash tests are no longer required; drop or replace them when they get in the way.
 - `src/Dirtside`: draws what the simulation says. It never decides anything about the game.
 - They meet only in `src/Dirtside.Sim/View.cs`. Changing that file needs a line in your report.
 - Numbers about the game live in `data/`, not in code.
