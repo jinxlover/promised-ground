@@ -143,17 +143,20 @@ public sealed partial class BattleSim
         if (a.Phase == HiveAttack.Gathering)
         {
             var there = 0; for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; float gx = n % 2 == 0 ? a.GX : a.GX2, gz = n % 2 == 0 ? a.GZ : a.GZ2; if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) < 220 * 220) there += h.Fighters; }
-            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z);
-            Think($"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs", a.X, a.Z); return;
+            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; var soak = SplitSoak(a, left); foreach (var i in a.Nests) if (!soak || a.Soak.Contains(i)) Send(_houses[i], a.X, a.Z);
+            if (Knows(Lesson.Flame)) { var flame = 0; foreach (var i in a.Nests) flame += Count(_houses[i], Role.Taper); if (flame > 0) Used(Lesson.Flame, "Flame bugs come with the bugs' attack", a.X, a.Z); }
+            Think(soak ? $"Attack {_hive.Attacks} strikes the {a.What}: {a.SoakStart} bugs of {a.Soak.Count} nests go first to soak up the fire; the main body of {a.MainStart} waits" : $"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs", a.X, a.Z); return;
         }
-        var lost = 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much"); return; }
+        // With a soak wave only the main body's losses count: spending the first wave is what it is for.
+        var lost = a.Wave > 0 ? 1 - MainLeft(a) / (float)Math.Max(1, a.MainStart) : 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much"); return; }
         if ((_tick - a.StruckAt) * Dt > hd.Long) { _hive.CalledBack++; EndAttack(a, true, $"{hd.Long / 60:F0} minutes and the {a.What} still holds"); return; }
+        if (RunSoak(a)) return; // the main body still waits for its breach
         var arrived = false; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able > 0 && (h.X - a.X) * (h.X - a.X) + (h.Z - a.Z) * (h.Z - a.Z) < 120 * 120) { arrived = true; break; } } if (!arrived) return;
         var done = a.Target < 0 ? MenNear(a.X, a.Z, 200, 4 * ISimView.TicksPerSecond, out _, out _) == 0 : !Standing(a.Target); if (!done) return;
         // Done here: on to the next thing of ours it knows nearby, if it can.
         var best = -1; var bd = 1500f * 1500; for (var j = 0; j < _hive.Buildings.Count; j++) { var k = _hive.Buildings[j]; if (k.Gone || k.Number == a.Target || Worth(k, 0, out _) <= 0) continue; var d = (k.X - a.X) * (k.X - a.X) + (k.Z - a.Z) * (k.Z - a.Z); if (d < bd && 100 + 10 * MenNear(k.X, k.Z, 400, Stale, out _, out _) + 120 * GunsNear(k.X, k.Z, 900) < left) { bd = d; best = j; } }
         if (best < 0) { EndAttack(a, false, $"the {a.What} is done for and nothing else is near"); return; }
-        var next = _hive.Buildings[best]; Worth(next, 0, out var what); a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
+        var next = _hive.Buildings[best]; Worth(next, 0, out var what); if (a.Wave > 0) a.Wave = 3; a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
     }
 
     /// <summary>Whether a building of ours still stands as far as the Hive knows.</summary>
