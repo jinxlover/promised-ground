@@ -35,3 +35,11 @@ Start a new standard war and play about 10 minutes.
 ## Questions for the owner
 - Narrow windows shorten the counts to "Sol, Eng, Wrk, Trk" before dropping the goods' names. Fine?
 - The tests guess letter widths; the game uses the real letters. If anything in the top bar overlaps at your window size, tell me the size.
+
+## Review (5 December 2026)
+Read the whole diff against build3, the plans (C 11 and 3, H, Z-critic 7, EXEC 4.4) and the owner's answers. Items 11, 19, 20 and 3 are done as asked; Coal is the owner's answer; the sim/renderer split, no per-tick allocation and numbers in `data/interface.json` hold; no new sim state, so no save marks needed.
+Fixed:
+- **The strip's mouse-rest tips flickered or never showed.** The tip's 0.35 s wait restarted whenever its words changed, and a cell's words change with its numbers (every half second at 1x, every few hundredths at 64x). `Ui.Hint` now keeps the wait when the same box asks again with new words; the tip then shows and updates live.
+- **Esc with the menu open while the interface was hidden** (a failed quick load opens the menu) went to F10's mode instead of the menu. Esc is the menu's while it is open.
+Left as is (not defects): the strip doesn't refresh while paused (it is asked by ticks, as the old counts were); build bar and minimap frame keep their own literals (not this track's files, noted above).
+Checked: whole solution builds, no new warnings; `B3HudUiTests` passes (2 of 2).

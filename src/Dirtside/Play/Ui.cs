@@ -40,7 +40,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
     {
-        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _typed = typed; _entered = false;
+        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = false;
         _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
         if (_edit is not null)
         {
@@ -252,7 +252,13 @@ public sealed class Ui(UiPass pass) : IUi
     }
     private bool _topNow;
     /// <summary>A tip for something that isn't a button, with the usual delay, while the mouse rests on that box and nothing lies over it.</summary>
-    public void Hint(Vector2 at, Vector2 size, string text) { if (InterfaceData.Now.Hints.On && text != "" && _active is null && (_hot is null || _hot == _p) && Inside(_mouse, at, size)) _tip = text; }
+    /// <remarks>The same box as in the last frame with new words (the strip's numbers change every half second, every few hundredths at 64x) keeps its wait, so the tip still shows, with the new words.</remarks>
+    public void Hint(Vector2 at, Vector2 size, string text)
+    {
+        if (!InterfaceData.Now.Hints.On || text == "" || _active is not null || !(_hot is null || _hot == _p) || !Inside(_mouse, at, size)) return;
+        var box = new Vector4(at, size.X, size.Y); if (box == _hintWas && _tipWait is not null) _tipWait = text; _hintNow = box; _tip = text;
+    }
+    private Vector4 _hintWas = new(float.NaN), _hintNow = new(float.NaN);
     /// <summary>What is drawn in here lies over every panel: for the tutorial's shade and arrow. Nothing in it can be clicked.</summary>
     public void Above(Action draw) { var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { draw(); } finally { _topNow = was; _clip = clip; } }
 

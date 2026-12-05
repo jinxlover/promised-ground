@@ -22,7 +22,7 @@ public sealed class Bare
     public PlayInput Step(PlayInput input, bool menu, bool over)
     {
         if (!menu && input.Take("F10")) { On = !On; _note = On ? Seconds : 0; }
-        else if (On && input.Take("Escape")) { On = false; _note = 0; }
+        else if (On && !menu && input.Take("Escape")) { On = false; _note = 0; } // with the menu open (a failed quick load opens it), Esc is the menu's
         if (over && !_wasOver) { On = false; _note = 0; } _wasOver = over; // the ending is worth seeing with its panel
         if (_note > 0) _note -= input.Dt; if (!On) return input;
         var b = _blank; b.Mouse = input.Mouse; b.MouseMoved = default; b.Dt = input.Dt; b.Wheel = 0; b.Shift = b.Ctrl = b.Alt = false;
