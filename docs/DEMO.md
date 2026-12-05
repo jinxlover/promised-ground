@@ -49,7 +49,7 @@ Each one is in the user's hands before the next begins, and what they say change
 
 **Keep it simple** ✔ (4 December 2026): *"dont have to make guns, just ammo lets not over complicate"*, then, making it clear: *"have to make artillery pieces etc but each individual soldiers gun isnt a supply item that needs to be filled up that would be tedious, its already bad enough to have to manage the ammo"*.
 - **Soldiers arrive armed.** Their own rifles and machine guns are never made, stored, carried or refilled.
-- **Big things are made in the works:** artillery pieces, and later vehicles.
+- **Artillery pieces are built in their own building, and that building must be researched first** ✔: *"artillery pieces ARE made still, as in they still require building in a specific building you have to research to unlock"*. So build 2 has research: research, then the building, then the guns. Later vehicles work the same way. Keep the first research list short.
 - **Ammunition is made and carried, and must not be a chore.** Few kinds, short chains. Carrying, sharing out and refilling happen by themselves; the player decides where depots stand and what comes first, and acts only when something is wrong. No ammunition by the man or by the squad to manage by hand.
 - When in doubt, leave it out. This wins over every longer chain in `docs/design`, the soldier's rifle and kit in PEOPLE.md included.
 
