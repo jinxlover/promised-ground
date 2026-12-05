@@ -44,9 +44,10 @@ public sealed partial class BattleSim
     private bool Hauler(in Body b) { if (_truckKind1 == 0) _truckKind1 = 1 + Array.FindIndex(_d.Kinds, k => k.Name == "truck"); return b.Role == Role.Driver && b.Kind == _truckKind1 - 1; }
 
     /// <summary>True: all 80 places for trucks are taken. Why says so for the ship's panel.</summary>
+    private static readonly string MostTrucks = $"Most trucks: {TruckSlots} of {TruckSlots}";
     private bool TrucksFull(out string why)
     {
-        why = ""; var n = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (b.Act != Act.Dead || !b.Gone) n++; } if (n < TruckSlots) return false; why = $"Most trucks: {n} of {TruckSlots}"; return true;
+        why = ""; var n = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (b.Act != Act.Dead || !b.Gone) n++; } if (n < TruckSlots) return false; why = MostTrucks; return true;
     }
 
     // ---- Every tick, one thread: what each truck does next.

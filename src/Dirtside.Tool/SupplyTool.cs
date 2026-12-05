@@ -81,6 +81,8 @@ internal static class SupplyTool
             for (var t = 0; t < trucks.Length; t++) { var u = trucks.GetValue(t)!; var f = u.GetType().GetFields(); var stage = (byte)f.First(x => x.Name == "Stage").GetValue(u)!; if (stage != 0) parts.Add($"truck {t}: " + string.Join(" ", f.Select(x => $"{x.Name}={x.GetValue(u)}"))); }
             return string.Join("; ", parts);
         }
+        /// <summary>The player switches the ammunition works to shells: the depots out there have none yet.</summary>
+        public void Shells() { var into = new BuildingNow[2048]; var n = _s.CopyBuildings(into); var works = into[..n].First(x => x.Kind == Kind(_s, "ammo_works")).Number; var r = _s.Recipes.First(x => x.Makes == Good.Shells).Number; _s.Give(new Order(OrderKind.Switch, works, What: r)); Console.WriteLine($"  {_s.Tick / 1200.0,5:F1} min: the works makes shells now"); }
         public int RoundsAtLast() { var st = new StoreNow[16]; var b = new BuildingNow[2048]; var n = _s.CopyBuildings(b); var d = b[..n].Where(x => x.Kind == Kind(_s, "depot") && !x.Ruin).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).LastOrDefault(); if (d.Number == 0 || d.Built < 1 || Vector2.Distance(new(d.X, d.Z), Last) > 1 || _todo.Count > 0) return 0; var k = _s.CopyStore(d.Number, st); return st[..k].FirstOrDefault(x => x.Good == Good.Rounds).Has; }
     }
 
@@ -90,7 +92,7 @@ internal static class SupplyTool
         var arrived = -1.0; while (s.Tick < minutes * 1200)
         {
             b.Play(1200 * 5, quiet: true); Console.WriteLine($"{s.Tick / 1200,4} min ({w.Elapsed.TotalSeconds:F0} s): {b.Say()}"); if (Verbose) Console.WriteLine("      " + b.Works());
-            if (arrived < 0 && b.RoundsAtLast() > 0) { arrived = s.Tick / 1200.0; Console.WriteLine($"CRATES ARRIVED at the last depot after {arrived:F0} min"); }
+            if (arrived < 0 && b.RoundsAtLast() > 0) { arrived = s.Tick / 1200.0; Console.WriteLine($"CRATES ARRIVED at the last depot after {arrived:F0} min"); b.Shells(); }
             if (arrived >= 0 && s.Tick / 1200.0 > arrived + 10) break;
         }
         if (arrived < 0) { Console.WriteLine("FAILED: no crates at the last depot"); return 1; }

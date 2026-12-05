@@ -32,6 +32,11 @@ For builders. Change one of these files only by adding, and say so in your repor
 | `State.cs`: `Household` fields | hive, marked | |
 | `State.cs`: the squad's order queue | hands, marked | |
 | `war.json`, `settings.json`, `WarData.cs` | each its own sections | joined in the order works, build, hive, hands, panels |
+| `Rearms(i, ref b, magazine, magazines, speed, fx)`: the armed vehicle takes ammunition like a squad (drives to a store within `supply.fetch` and takes one crate). Its tick, any thread | works (`Supply.cs`) | hands (the vehicle's own tick) |
+| `Hauler(b)`: only bodies of the kind `truck` with `Role.Driver` carry goods. The armed vehicle needs a kind of its own, or trucks will load it | works (`Haul.cs`) | build, hands |
+| `supply.truckCarries`: what one truck carries. The research "bigger trucks" raises this number | works | build (research) |
+| `TrucksFull(out why)`: "Most trucks: 80 of 80" for the ship's panel; one line in `WhyNot` | works | build (`WhyNot`), panels |
+| `IWar.FightLeft(depot)`: minutes of fighting the squads round a depot have in it. `LineNow` from `CopyLines`: one line for each pair of stores that trucks drive between, `Why` in plain words | works | panels |
 
 ## The New war page
 Its settings beyond `WarSetup` (each side's stock, both headquarters' health and armour, the price of people, link range, boldness, how fast they change) are **changed numbers**: the same route as F1 (`BattleNumbers`, "Changed"), saved with the war. Panels adds no field to the rules for them.
