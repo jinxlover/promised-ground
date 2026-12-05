@@ -106,8 +106,25 @@ public sealed class Ui(UiPass pass) : IUi
     private (bool Hover, bool Held, bool Clicked) Touch(string id, Vector2 at, Vector2 size)
     {
         var m = _mouse * Scale; var on = _hot == _p && _p is not null && Inside(_mouse, at, size) && m.X >= _clip.X && m.Y >= _clip.Y && m.X < _clip.Z && m.Y < _clip.W; if (on && _pressed && _active is null) _active = id; var held = _active == id;
-        return (on && (_active is null || held), held, held && _released && on);
+        var clicked = held && _released && on; if (_call != "") { _called[_call] = (new UiPlace(at, size), _frame); if (clicked) Deeds?.Did("press " + _call); _call = ""; } return (on && (_active is null || held), held, clicked);
     }
+
+    // ---- Names, so that the tutorial can point at things and knows when they were pressed
+
+    /// <summary>Who is told that something named was pressed.</summary>
+    public Deeds? Deeds { get; set; }
+    private string _call = ""; private readonly Dictionary<string, (UiPlace Where, int Frame)> _called = [];
+    /// <summary>The next button, toggle, row of tabs or slider is called this ("build.mine"). Pressing it is the deed "press build.mine".</summary>
+    public void Call(string name) => _call = name;
+    /// <summary>Something that isn't a button is called this: a strip, a piece of the window.</summary>
+    public void Call(string name, Vector2 at, Vector2 size) => _called[name] = (new UiPlace(at, size), _frame);
+    /// <summary>Where a named thing stood in this or the last frame; a panel is "panel " and its id. False: it isn't on the window.</summary>
+    public bool Where(string name, out UiPlace place)
+    {
+        if (name.StartsWith("panel ", StringComparison.Ordinal) && _panes.TryGetValue(name[6..], out var p) && p.Seen >= _frame - 1) { place = new UiPlace(p.At, new Vector2(p.W, p.H)); return true; } var there = _called.TryGetValue(name, out var c) && c.Frame >= _frame - 1; place = c.Where; return there;
+    }
+    /// <summary>Every panel on the window: left, top, right, bottom.</summary>
+    public void Panels(List<Vector4> into) { foreach (var p in _panes.Values) if (p.Seen >= _frame - 1) into.Add(new Vector4(p.At, p.At.X + p.W, p.At.Y + p.H)); }
 
     // ---- Things in panels
 

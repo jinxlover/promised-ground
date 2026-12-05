@@ -41,7 +41,7 @@ public sealed partial class DevPart : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        if (!input.Ctrl && input.Take("F12")) { _open = !_open; if (!_open) _tool = Tool.None; } if (_sim is null) return; if (_saidFor > 0) _saidFor -= input.Dt; if (c.Watch.Report != _report) { _report = c.Watch.Report; _showReport = true; }
+        _cursor = input.Mouse;         if (!input.Ctrl && input.Take("F12")) { _open = !_open; if (!_open) _tool = Tool.None; } if (_sim is null) return; if (_saidFor > 0) _saidFor -= input.Dt; if (c.Watch.Report != _report) { _report = c.Watch.Report; _showReport = true; }
         _at = input.OverPanel ? null : c.Ground(input.Mouse);
         if (_tool != Tool.None)
         {
@@ -73,7 +73,7 @@ public sealed partial class DevPart : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (_sim is null) return; if (Environment.TickCount64 / 1000.0 is var now && now - _looked > 3) { _looked = now; _feed!.Look(c.Watch); }
-        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "") ui.TextAt(new Vector2(ui.Size.X / 2, 100), "CHEATS: " + _on, Orange, 14, middle: true);
+        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "") { var line = "CHEATS: " + _on; var w = ((Ui)ui).Measure(line, 14) + 20; var at = new Vector2((ui.Size.X - w) / 2, 88); ui.Box(at, new Vector2(w, 24), new Vector4(0.006f, 0.006f, 0.007f, 0.8f), 3); ui.TextAt(new Vector2(ui.Size.X / 2, 100), line, Orange, 14, middle: true); c.Labels.Keep(at, new Vector2(w, 24)); }
         if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
         if (ui.Panel("developer", "Developer (F12)", new Vector2(8, 60), new Vector2(MathF.Min(540, ui.Size.X - 16), ui.Size.Y - 160)))
         {

@@ -8,8 +8,8 @@ namespace Dirtside.Play;
 public sealed partial class DevPart
 {
     private static readonly Vector4 Blue = new(0.10f, 0.32f, 0.75f, 0.9f), Green = new(0.10f, 0.55f, 0.14f, 0.9f), Red = new(0.95f, 0.06f, 0.03f, 0.9f), Violet = new(0.45f, 0.10f, 0.65f, 0.9f), Pale = new(0.85f, 0.83f, 0.76f, 0.6f), Rust = new(0.85f, 0.28f, 0.10f, 0.9f);
-    private static bool _groups = true, _going, _targets, _sight, _danger, _paths, _net, _circles, _links, _shells, _pick = true;
-    private readonly GroupInfo[] _g = new GroupInfo[1024]; private readonly Vector2[] _way = new Vector2[200]; private readonly BodyMind[] _minds = new BodyMind[600]; private readonly ShellView[] _falling = new ShellView[300];
+    private static bool _groups, _going, _targets, _sight, _danger, _paths, _net, _circles, _links, _shells, _pick = true;
+    private Vector2 _cursor; private readonly GroupInfo[] _g = new GroupInfo[1024]; private readonly Vector2[] _way = new Vector2[200]; private readonly BodyMind[] _minds = new BodyMind[600]; private readonly ShellView[] _falling = new ShellView[300];
 
     private void Inside(PlayContext c, IUi ui)
     {
@@ -36,11 +36,14 @@ public sealed partial class DevPart
             var n = ((ICommanded)s).CopyGroups(_g); for (var i = 0; i < n; i++)
             {
                 ref var g = ref _g[i]; if (g.Able == 0) continue; var ink = g.Side == Side.Humans ? Pale with { W = 0.95f } : Rust with { W = 1 }; var at = new Vector2(g.X, g.Z); if (_paths) Path(ui, s.CopyGroupWay(g.Number, _way), ink with { W = 0.5f });
-                if (_going && s.Wants(g.Number, out var from, out var to)) { ui.Line(from, to, ink with { W = 0.35f }, 1.5f); ui.Ring(to, 2.5f, ink, 2); ui.Word(to, 1, _feed!.Name(g.Number), ink, 12); }
-                if (!told || Vector2.Distance(at, f) > r * 2.2f) continue; ui.Word(at, 4.6f, $"{_feed!.Name(g.Number)}: {s.DoingOf(g.Number)} ({g.Able})", ink, 14); if (_feed.Last(g.Number, out var d)) ui.Word(at, 3.2f, FormattableString.Invariant($"{(s.Tick - d.Tick) / 20:0} s ago: {BattleSim.Spaced(d.What.ToString())}{(d.Why == Why.None ? "" : ", because: " + BattleSim.Spaced(d.Why.ToString()))}"), ink with { W = 0.75f }, 12);
+                if (_going && s.Wants(g.Number, out var from, out var to)) { ui.Line(from, to, ink with { W = 0.35f }, 1.5f); ui.Ring(to, 2.5f, ink, 2); c.Labels.Say((Ui)ui, _feed!.Name(g.Number) + " goes", to, 1, Labels.Debug, _feed.Name(g.Number), ink, 12); }
+                if (!told || Vector2.Distance(at, f) > (c.Camera.ViewWidthMetres > 480 ? c.Camera.ViewWidthMetres * 0.6f : r * 2.2f)) continue; var pen = (Ui)ui; if (pen.Project is null || !pen.Project(at, 3, out var on)) continue; var key = Labels.Group(g.Number);
+                // From far only numbers. Why they do it: only for those in hand and for whoever is under the cursor.
+                if (c.Camera.ViewWidthMetres > 480) { if (c.War is not null || !c.Chosen.Contains(g.Number)) c.Labels.Say(key, on, Labels.Debug, [new LabelLine(_feed!.Name(g.Number), ink, 12)]); continue; } if (!c.Chosen.Contains(g.Number)) /* else his ordinary label says it */ c.Labels.Say(key, on, Labels.Debug, [new LabelLine($"{_feed!.Name(g.Number)}: {s.DoingOf(g.Number)} ({g.Able})", ink, 13)]);
+                if ((c.Chosen.Contains(g.Number) || Vector2.Distance(on, _cursor) < 60) && _feed!.Last(g.Number, out var d)) c.Labels.Say(key, on, Labels.Debug, [new LabelLine(FormattableString.Invariant($"{(s.Tick - d.Tick) / 20:0} s ago: {BattleSim.Spaced(d.What.ToString())}{(d.Why == Why.None ? "" : ", because: " + BattleSim.Spaced(d.Why.ToString()))}"), ink with { W = 0.75f }, 12)]);
             }
         }
-        if (_shells) { var n = s.CopyShells(_falling); for (var i = 0; i < n; i++) { ref var b = ref _falling[i]; var at = new Vector2(b.X, b.Z); ui.Ring(at, MathF.Max(0.6f, 2.3f * MathF.Cbrt(b.Kg)), Red, 2); if (b.Seconds > 0.3f) ui.Word(at, 1, FormattableString.Invariant($"{b.What} {b.Seconds:0.0}"), Red, 12); } }
+        if (_shells) { var n = s.CopyShells(_falling); for (var i = 0; i < n; i++) { ref var b = ref _falling[i]; var at = new Vector2(b.X, b.Z); ui.Ring(at, MathF.Max(0.6f, 2.3f * MathF.Cbrt(b.Kg)), Red, 2); if (b.Seconds > 0.3f) c.Labels.Say((Ui)ui, Labels.Building(i) + " falls", at, 1, Labels.Debug, FormattableString.Invariant($"{b.What} {b.Seconds:0.0}"), Red, 12); } }
     }
 
     private void Path(IUi ui, int n, Vector4 ink) { for (var i = 1; i < n; i++) ui.Line(_way[i - 1], _way[i], ink, 2); }

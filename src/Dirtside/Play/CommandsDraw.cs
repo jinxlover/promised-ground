@@ -11,11 +11,11 @@ public sealed partial class Commands
 
     public void Draw(PlayContext c, IUi ui)
     {
-        _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(ui); return; } Chosen_(c, ui); Fires(c, ui);
+        _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(ui);
+        DrawStrip(c, ui);
     }
 
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
@@ -40,7 +40,7 @@ public sealed partial class Commands
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); }
-            if (!signs) ui.Word(at, guns ? 4 : 3, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
+            if (!signs) c.Labels.Say((Ui)ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
         }
     }
 
@@ -105,7 +105,7 @@ public sealed partial class Commands
         ref var g = ref _g[_cellOf[(int)(p.X / _cell.X)]]; if (g.Able > 0) { _stripOver = g.Number; if (input.LeftPressed) Click(c, g.Number, input.Shift, true); } _at = null; Take(input); return true;
     }
 
-    private void DrawStrip(IUi ui)
+    private void DrawStrip(PlayContext c, IUi ui)
     {
         Layout(); const float pad = 2; for (var k = 0; k < _cells; k++)
         {
@@ -115,7 +115,7 @@ public sealed partial class Commands
             Bar(27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
-        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
+        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); c.Labels.Keep(_stripAt, new Vector2(_cell.X * _cells, _cell.Y)); ui.Call("squads.strip", _stripAt, new Vector2(_cell.X * _cells, _cell.Y)); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
     }
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };

@@ -51,6 +51,14 @@ public sealed class PlayContext
     public int ChosenBuilding { get; set; } = -1;
     /// <summary>What the player is about to build (<see cref="BuildingInfo.Number"/>), or -1. The build bar sets it; while it is set, the mouse on the ground belongs to the build bar.</summary>
     public int Planning { get; set; } = -1;
+    /// <summary>The build bar, or a headquarters' bar, has its letters on the keys: whoever commands troops takes no letters now. The bar sets it, every frame.</summary>
+    public bool BarOpen { get; set; }
+    /// <summary>Words over things on the land: say them here, never with IUi.Word, and no two ever overlap.</summary>
+    public Labels Labels { get; init; } = new();
+    /// <summary>What the player has done, by name. Whoever carries out something the player did says so.</summary>
+    public Deeds Deeds { get; init; } = new();
+    /// <summary>Which key does what.</summary>
+    public KeyMap Map { get; init; } = new();
     /// <summary>What our side knows of the planet. Null in a plain battle.</summary>
     public WarSight? Sight { get; set; }
     /// <summary>The signs that stand for bodies and buildings when the view is too wide to see them. Null in a plain battle.</summary>
@@ -108,6 +116,10 @@ public interface IUi
     bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true);
     void EndPanel();
     void Text(string text, Vector4? colour = null, float size = 15);
+    /// <summary>The next button, toggle, row of tabs or slider has this name, for the tutorial (docs/CONTRACTS.md).</summary>
+    void Call(string name) { }
+    /// <summary>The same for something that isn't a button.</summary>
+    void Call(string name, Vector2 at, Vector2 size) { }
     bool Button(string text, float width = 0);
     bool Toggle(string text, ref bool on);
     /// <summary>A toggle whose words are orange while it is on: for things that change the game.</summary>
