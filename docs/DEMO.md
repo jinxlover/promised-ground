@@ -58,6 +58,12 @@ Each one is in the user's hands before the next begins, and what they say change
 - Two runs: bugs and soldiers fighting close together, and the same seen from far out. On Normal and on Low graphics.
 - A crash from a fault of ours is repaired and the run repeated. A crash because memory is full becomes a plain limit or warning in the game, never a silent close.
 - Each run fits the testing rule: 15 minutes, cut off at 20. The user gets one small table in plain words.
+**Words on the battlefield must be readable, F12 most of all** ✔ (4 December 2026): *"f12 dev mode also has layers of overlapping text on units so we wanna remove that or make it clear and legible so fix that in future version"*. Why it happens: F12 writes its own label over the squad's ordinary one, letters stand on the bare ground, and nothing keeps labels apart.
+- **One label per group, never two.** With F12 open its line joins the ordinary label instead of lying over it.
+- **No two labels ever overlap.** One place decides for all of them, buildings and markers included: they move aside, and when there is no room the less important one goes (chosen first, then in trouble, then nearest the cursor).
+- A dark plate behind the words. Nothing is written under panels or the bottom strip, and the line that names the cheats gets a plate too.
+- **F12 opens quiet:** nothing written on units until a box is ticked. The *why* line shows only for what is chosen or under the cursor. Zoomed out: numbers only.
+- Check it in a crowd: 10,000 bugs and 50 squads, everything ticked, looked at close and from far.
 **Keep it simple** ✔ (4 December 2026): *"dont have to make guns, just ammo lets not over complicate"*, then, making it clear: *"have to make artillery pieces etc but each individual soldiers gun isnt a supply item that needs to be filled up that would be tedious, its already bad enough to have to manage the ammo"*.
 - **Soldiers arrive armed.** Their own rifles and machine guns are never made, stored, carried or refilled.
 - **Artillery pieces are built in their own building, and that building must be researched first** ✔: *"artillery pieces ARE made still, as in they still require building in a specific building you have to research to unlock"*. So build 2 has research: research, then the building, then the guns. Later vehicles work the same way. Keep the first research list short.
