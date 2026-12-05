@@ -100,7 +100,7 @@ public sealed class PlayApp
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
         var words = PlainTrouble.For(e) is { } plain ? $"{Homes.Name} had to stop.\n\n{plain}" : $"{Homes.Name} had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
-        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, write a comment on the game's page on itch.io.\n\nCopy a short description that you can paste there?";
+        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, send a message to whoever gave you the game.\n\nCopy a short description that you can paste there?";
         var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
     }
 

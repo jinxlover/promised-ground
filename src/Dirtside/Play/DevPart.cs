@@ -152,7 +152,7 @@ public sealed partial class DevPart : IPlayPart
 
     // ---- Problems
 
-    private const string Tell = "To tell us, write a comment on the game's page on itch.io. A comment can't hold the file, so press \"Copy a short description\" and paste it there with Ctrl+V. Keep the file in case we ask for it.";
+    private const string Tell = "To tell us, send this file to whoever gave you the game, or press \"Copy a short description\" and paste that to them. Say what you were doing.";
     private bool _copied;
     private void Copy(IUi ui) { if (ui.Button(_copied ? "Copied" : "Copy a short description")) _copied = SettingsClipboard.Copy(ProblemReport.Short(null)); }
     private void Problem(PlayContext c, IUi ui)

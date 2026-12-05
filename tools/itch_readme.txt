@@ -10,7 +10,7 @@ IT NEEDS
 - Windows 10 or 11, 64 bit
 - 8 GB of memory
 - A graphics card with Vulkan 1.3 and 4 GB of its own memory: for example an NVIDIA GTX 1050 Ti or an AMD RX 570, with a driver from the last two years
-- 400 MB of disk
+- 700 MB of disk
 For Normal graphics the card should have 8 GB. The game chooses Low or Normal at the first start. You can change it in the menu under Graphics.
 
 PLAY
@@ -29,7 +29,7 @@ IF IT IS SLOW
 Menu, Graphics: choose Low or lower Sharpness, then "Use these". Fewer bugs help too (New battle).
 
 IF SOMETHING GOES WRONG
-Press Ctrl+F12 in the game. It saves one file with everything about it on your PC and can copy a short description. Paste that into a comment on the game's page on itch.io and say what you were doing.
+Press Ctrl+F12 in the game. It saves one file with everything about it on your PC and can copy a short description. Send that to whoever gave you the game, and say what you were doing.
 The game sends nothing by itself.
 
 WHERE YOUR THINGS ARE
