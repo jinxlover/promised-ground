@@ -24,6 +24,14 @@ public sealed class Font
         throw new FileNotFoundException($"No usable font in {folder}. Tried {string.Join(", ", tried)}.");
     }
 
+    /// <summary>The tutorial's letters (docs/DEMO.md): Comic Sans, read from Windows and never shipped; else the next friendliest; else null.</summary>
+    public static Font? FindFriendly()
+    {
+        var folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+        foreach (var name in (string[])["comic.ttf", "segoepr.ttf", "segoesc.ttf", "trebuc.ttf", "verdana.ttf"]) try { var p = Path.Combine(folder, name); if (File.Exists(p)) return new Font(p); } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or ArgumentOutOfRangeException) { }
+        return null;
+    }
+
     public Font(string path)
     {
         Name = Path.GetFileNameWithoutExtension(path); _f = File.ReadAllBytes(path); var n = U16(4);

@@ -121,6 +121,8 @@ public interface IUi
     /// <summary>The same for something that isn't a button.</summary>
     void Call(string name, Vector2 at, Vector2 size) { }
     bool Button(string text, float width = 0);
+    /// <summary>Off: why it can't be pressed now (it is grey and says so under the mouse), or null for an ordinary button.</summary>
+    bool Button(string text, float width, string? off) { if (off is null) return Button(text, width); Text(text, new Vector4(0.36f, 0.34f, 0.30f, 1), 15); return false; }
     bool Toggle(string text, ref bool on);
     /// <summary>A toggle whose words are orange while it is on: for things that change the game.</summary>
     bool Cheat(string text, ref bool on) => Toggle(text, ref on);

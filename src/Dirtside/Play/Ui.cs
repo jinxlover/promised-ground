@@ -150,6 +150,12 @@ public sealed class Ui(UiPass pass) : IUi
     }
 
     public bool Button(string text, float width = 0) => Button(text, width, false);
+    /// <summary>A button that can't be pressed now: grey, and the reason shows when the mouse is on it. Its name is still known, so the tutorial can point at it.</summary>
+    public bool Button(string text, float width, string? off)
+    {
+        if (off is null) return Button(text, width, false); var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, _, _) = Touch(id, at, new Vector2(w, Row)); if (hover && off != "") _tip = off;
+        Rect(at, new Vector2(w, Row), Faint(0.04f), 3); Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), Fit(text, w - 8, 15), Dim, 15); return false;
+    }
     /// <summary>Lit: what is chosen now.</summary>
     public bool Button(string text, float width, bool lit)
     {
@@ -271,7 +277,11 @@ public sealed class Ui(UiPass pass) : IUi
     private void Stroke(Vector2 a, Vector2 b, Vector4 colour, float width) => Into.Add(new UiPiece { At = new Vector4(a * Scale, b.X * Scale, b.Y * Scale), Colour = colour, Clip = _clip, Kind = new Vector4(2, MathF.Max(0.5f, width * Scale / 2), 0, 0) });
 
     private int Pixels(float size) => Math.Max(7, (int)MathF.Round(size * Scale * 1.04f));
-    public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px).Wide; return w / Scale; }
+    public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px, Friendly).Wide; return w / Scale; }
+    /// <summary>Words from now on are in the tutorial's letters (Comic Sans), until set back. Only the tutorial sets it.</summary>
+    public bool Friendly { get; set; }
+    /// <summary>The name of the tutorial's letters, for the log and the tests.</summary>
+    public string FriendlyName => pass.Friendly?.Name ?? pass.Font.Name;
     private string Fit(string text, float width, float size) { if (Measure(text, size) <= width) return text; while (text.Length > 1 && Measure(text + "…", size) > width) text = text[..^1]; return text + "…"; }
 
     /// <summary>For the smoke test: where words were last drawn.</summary>
@@ -282,7 +292,7 @@ public sealed class Ui(UiPass pass) : IUi
     private void Letters(Vector2 at, string text, Vector4 colour, float size)
     {
         if (Seen is not null) Seen[text] = at + new Vector2(4, size * 0.6f);
-        var px = Pixels(size); var f = pass.Font; var x = MathF.Round(at.X * Scale); var y = MathF.Round(at.Y * Scale + (size * Scale * 1.2f - (f.Rise + f.Hang) * px / (float)f.Em) / 2 + f.Rise * px / (float)f.Em); var into = Into;
-        foreach (var c in text) { var l = pass.Get(c, px); if (l.W > 0) { var gx = MathF.Round(x) + l.X; var gy = y + l.Y; into.Add(new UiPiece { At = new Vector4(gx, gy, gx + l.W, gy + l.H), Uv = new Vector4(l.U, l.V, l.U + l.W, l.V + l.H), Colour = colour, Clip = _clip, Kind = new Vector4(1, 0, 0, 0) }); } x += l.Wide; }
+        var px = Pixels(size); var f = Friendly && pass.Friendly is { } fr ? fr : pass.Font; var x = MathF.Round(at.X * Scale); var y = MathF.Round(at.Y * Scale + (size * Scale * 1.2f - (f.Rise + f.Hang) * px / (float)f.Em) / 2 + f.Rise * px / (float)f.Em); var into = Into;
+        foreach (var c in text) { var l = pass.Get(c, px, Friendly); if (l.W > 0) { var gx = MathF.Round(x) + l.X; var gy = y + l.Y; into.Add(new UiPiece { At = new Vector4(gx, gy, gx + l.W, gy + l.H), Uv = new Vector4(l.U, l.V, l.U + l.W, l.V + l.H), Colour = colour, Clip = _clip, Kind = new Vector4(1, 0, 0, 0) }); } x += l.Wide; }
     }
 }

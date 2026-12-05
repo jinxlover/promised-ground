@@ -18,6 +18,8 @@ public sealed unsafe class UiPass : IDisposable
     private const int Sheet = 2048, Most = 60000; private readonly GpuContext _gpu; private readonly DescriptorSets _sets; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _sampler;
     private readonly LiveBuffer<UiPiece> _pieces; private readonly LiveBuffer<byte> _staging; private readonly GpuImage _sheet; private readonly byte[] _letters = new byte[Sheet * Sheet]; private readonly Dictionary<(int, int), Letter> _made = []; private int _x = 1, _y = 1, _row, _dirtyFrom = int.MaxValue, _dirtyTo; private bool _full; private int _count;
     public Font Font { get; }
+    /// <summary>The tutorial's letters: Comic Sans from Windows, or the next friendliest this PC has. Null: none, the ordinary ones are used.</summary>
+    public Font? Friendly { get; }
     /// <summary>The land as the minimap shows it.</summary>
     public Ground.LandMapGpu Map { get; } private readonly VkSampler _smooth;
 
@@ -25,7 +27,7 @@ public sealed unsafe class UiPass : IDisposable
 
     public UiPass(GpuContext gpu, VkFormat window)
     {
-        _gpu = gpu; Font = Font.Find(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
+        _gpu = gpu; Font = Font.Find(); Friendly = Font.FindFriendly(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
         _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest); Map = new Ground.LandMapGpu(gpu); _smooth = Sync.CreateSampler(gpu, VkFilter.Linear);
         const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
         _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _pieces.Buffer, _pieces.Bytes); _sets.WriteSampled(0, 1, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
@@ -36,9 +38,10 @@ public sealed unsafe class UiPass : IDisposable
     }
 
     /// <summary>A letter at this many pixels, from the sheet or made now.</summary>
-    public Letter Get(int character, int pixels)
+    public Letter Get(int character, int pixels, bool friendly = false)
     {
-        if (_made.TryGetValue((character, pixels), out var l)) return l; var g = Font.Glyph(character); var wide = Font.Width(g) * pixels / (float)Font.Em; var p = Font.Draw(g, pixels);
+        var font = friendly && Friendly is { } fr ? fr : Font; if (font != Font) character |= 1 << 24; // the tutorial's letters are kept apart from the ordinary ones
+        if (_made.TryGetValue((character, pixels), out var l)) return l; var g = font.Glyph(character & 0xFFFFFF); var wide = font.Width(g) * pixels / (float)font.Em; var p = font.Draw(g, pixels);
         if (p is null || p.W > Sheet / 2) return _made[(character, pixels)] = new Letter(0, 0, 0, 0, 0, 0, wide);
         if (_x + p.W + 1 > Sheet) { _x = 1; _y += _row + 1; _row = 0; } if (_y + p.H + 1 > Sheet) { _full = true; return new Letter(0, 0, 0, 0, 0, 0, wide); }
         for (var y = 0; y < p.H; y++) p.Cover.AsSpan(y * p.W, p.W).CopyTo(_letters.AsSpan((_y + y) * Sheet + _x)); _dirtyFrom = Math.Min(_dirtyFrom, _y); _dirtyTo = Math.Max(_dirtyTo, _y + p.H);
