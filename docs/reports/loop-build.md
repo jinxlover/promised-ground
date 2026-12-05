@@ -20,7 +20,7 @@
 - War, Save (`EverythingIsSavedOrMarked`), Order, Battle, Change tests: 39 of 39 after F1 got names for the new kinds. Window: Settings and Tape tests 4 of 4. Whole solution builds.
 - **Broken on purpose:** outlines allowed to rise with nobody working: `WithNoEngineersNothingRises` failed (expected 0, was 1). Restored. Also `EveryNumberIsDescribed` failed until the new kinds had F1 names.
 - Old battle `battle --hash --country`: **7AF4A401445AFBE1** on 1, 3 and 10 threads, as before.
-- `planet --age --depots 8` (10 game hours, depots ordered and taken down every 10 minutes, built by Engineers): AGE_LINE
+- `planet --age --depots 8` (10 game hours, depots ordered and taken down every 10 minutes, built by Engineers): **cut off at 20 minutes in hour 5.** Last line: `5  625 MB kept  691 all  pages 3672, earth 5445, ways 161  save 13.1 MB (23 ms still)  6.21 ms a tick  8 times as fast  114 bytes a tick (war over)`. Earth pages stay level (5,006 to 5,445, so banks, trenches and depots don't make the ground grow without end). The Hive woke at 1:20 and the ship fell at 3:20 (the tool walks squads at random and defends nothing). **Open:** a tick grows from 1.2 to 6.2 ms over five hours, also after the war is over; the base had the same growth before pace (1.1 to 4.8 ms) and pace measured only hour 1, so whether building adds to it is not proven. Log: `E:/Dirtside-data/out/loop-build-age.txt`.
 
 ## Small edits outside this track's files
 - `BattleSim.War.cs` (joint): Structure fields (Long, Laid, Hands, Mended, RPart, RPaid); `Solid` leaves trench lines out; `Wreck(s, quiet)` so a building taken down is not reported "Lost".
