@@ -52,5 +52,5 @@ internal sealed class HiveMind
     public readonly float[] Owed = new float[WarState.Goods]; public bool FallSaid; public int ScoutN;
     public readonly News[] Thoughts = new News[64]; public int ThoughtN;
     /// <summary>What came back from the dead carried home, and what was paid for nests and places.</summary>
-    public long Returned, PaidNests, PaidPlaces;
+    public long Returned, PaidNests, PaidPlaces, Delivered;
 }

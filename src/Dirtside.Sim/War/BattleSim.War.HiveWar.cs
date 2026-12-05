@@ -185,7 +185,7 @@ public sealed partial class BattleSim
 }
 
 /// <summary>The Hive at a glance, for tools and tests (it tells what our side can't know). Phase: -1 no attack, 0 gathering, 1 striking.</summary>
-public readonly record struct HiveSummary(int Places, int Going, int Lost, int Burrows, int Nests, int Bugs, int Wild, int Attacks, int CalledBack, int Phase, int Raised, long Returned, int Iron, int Copper, int Nitre, int Food, int Lean, int Carrying, int Defending, int Known = 0, int Squares = 0);
+public readonly record struct HiveSummary(int Places, int Going, int Lost, int Burrows, int Nests, int Bugs, int Wild, int Attacks, int CalledBack, int Phase, int Raised, long Returned, int Iron, int Copper, int Nitre, int Food, int Lean, int Carrying, int Defending, int Known = 0, int Squares = 0, long Delivered = 0);
 
 public sealed partial class BattleSim
 {
@@ -194,7 +194,7 @@ public sealed partial class BattleSim
         if (_w is not { } w || _hive.PlaceOf.Length == 0) return default; var m = _hive; int standing = 0, going = 0, lost = 0, nests = 0, bugs = 0, wild = 0, carrying = 0, defending = 0;
         foreach (var p in m.Places) { if (p.State == HivePlace.Standing) standing++; else if (p.State == HivePlace.Going) going++; else lost++; }
         foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; nests++; bugs += h.Able; if (m.Wild[h.I]) wild++; if (m.Doing[h.I] == HiveMind.Defending) defending++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Load != 0 && _b[i].Act != Act.Dead) carrying++; }
-        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Nitre], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0));
+        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Nitre], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0), m.Delivered);
     }
 }
 

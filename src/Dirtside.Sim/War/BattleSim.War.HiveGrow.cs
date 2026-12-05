@@ -289,6 +289,6 @@ public sealed partial class BattleSim
             if (b.Load != 0 || (uint)f.B >= (uint)w.Buildings.Count) return; var s = w.Buildings[f.B]; if (!s.Stands || s.Side != Side.Bugs) { b.Wait = 3; return; } var g = (int)GoodAt(s); var n = Math.Min(_d.Hive.Basket, s.Has[g]); if (n <= 0) { b.Wait = 5; Do(ref b, Act.Idle); return; }
             s.Has[g] -= n; b.Load = (byte)g; b.Many = (ushort)n; b.Wait = 0; Do(ref b, Act.Carry); return;
         }
-        if (b.Load == 0) return; if (!w.Hive.Ruin) w.Hive.Has[b.Load] += b.Many; b.Load = 0; b.Many = 0; b.Wait = 0; Do(ref b, Act.Walk);
+        if (b.Load == 0) return; if (!w.Hive.Ruin) { w.Hive.Has[b.Load] += b.Many; _hive.Delivered += b.Many; } b.Load = 0; b.Many = 0; b.Wait = 0; Do(ref b, Act.Walk);
     }
 }
