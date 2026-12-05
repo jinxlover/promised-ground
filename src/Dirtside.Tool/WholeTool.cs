@@ -29,6 +29,7 @@ internal static class WholeTool
         {
             s.Building(s.War.Theirs, out var hv); Console.WriteLine($"Hive health {hv.Health:F0} of {hv.HealthFull:F0}; ship {s.War.OursHealth:F4}");
             var g = new GroupInfo[1024]; var gn = s.CopyGroups(g); foreach (var x in g[..gn]) if (x.Side == Side.Humans && x.Kind is GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Vehicle) Console.WriteLine($"{x.Kind} {x.Number}: able {x.Able}/{x.Full}, ammo {x.Ammo:P0}, '{x.Doing}', at {x.X:F0},{x.Z:F0}, {Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)):F0} m from the Hive; firing {s.Firing(x.Number)}");
+            foreach (var x in g[..gn]) if (x.Side == Side.Humans && x.Kind is GroupKind.Engineers or GroupKind.Squad && x.Able > 0) Console.WriteLine($"{x.Kind} {x.Number}: able {x.Able}/{x.Full}, ammo {x.Ammo:P0}, '{x.Doing}', {Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)):F0} m from the Hive, going to {Vector2.Distance(new(x.ToX, x.ToZ), new(hv.X, hv.Z)):F0} m from it");
             var b = new BuildingNow[2048]; var bn = s.CopyBuildings(b); var st = new StoreNow[16]; foreach (var x in b[..bn]) if (x.Side == Side.Humans && !x.Ruin && (Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)) < 1000 || s.BuildingKinds[x.Kind].Does is Purpose.Works or Purpose.Headquarters or Purpose.Mine)) { var n = s.CopyStore(x.Number, st); Console.WriteLine($"{s.BuildingKinds[x.Kind].Name} {x.Number} {Vector2.Distance(new(x.X, x.Z), new(hv.X, hv.Z)):F0} m from the Hive, built {x.Built:F2}, health {x.Health:F0}, recipe {x.Recipe}, '{x.Why}' [{string.Join(" ", st[..n].Select(q => $"{q.Good} {q.Has}+{q.Coming} want {q.Want}"))}]"); }
             var th = new News[40]; var tn = s.CopyThoughts(th); foreach (var x in th[..tn]) Console.WriteLine($"hive thinks {Clock(x.Tick)}: {x.Words} at {x.X:F0},{x.Z:F0} ({Vector2.Distance(new(x.X, x.Z), new(ship.X, ship.Z)) / 1000:F1} km from the ship)"); Console.WriteLine($"hive {s.Hive()}");
             var news = new News[20]; var nn = s.CopyNews(news); foreach (var x in news[..nn]) Console.WriteLine($"news {Clock(x.Tick)} {x.Kind}: {x.Words}"); return 0;
@@ -59,6 +60,8 @@ internal static class WholeTool
             _s = s; _lose = lose; s.Building(s.War.Ours, out var a); s.Building(s.War.Theirs, out var h); _ship = new(a.X, a.Z); _hive = new(h.X, h.Z); _apart = Vector2.Distance(_ship, _hive); _out = Vector2.Normalize(_hive - _ship); _side = new(-_out.Y, _out.X);
             // A war loaded from an earlier leg: what the player had decided shows in the war itself (depots far out are built only after an attack was held).
             _bn = _s.CopyBuildings(_b); if (s.War.Awake && Ours("depot").Any(d => Along(new(d.X, d.Z)) > 2000)) { _steps["attack held"] = "earlier leg"; _steps["attack comes"] = "earlier leg"; }
+            if (s.War.Awake && Ours("howitzer_pit").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) _steps["assault"] = "earlier leg";
+            if (Ours("trench_line").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) _steps["front trench"] = "earlier leg";
         }
 
         private int Kind(string name) => _s.BuildingKinds.First(k => k.Name == name).Number;
@@ -169,23 +172,41 @@ internal static class WholeTool
             if (!_steps.ContainsKey("attack held") && !_steps.ContainsKey("push")) return;
             var chain = Ours("depot").Where(d => d.Built >= 1).Select(d => new Vector2(d.X, d.Z)).OrderBy(Along).ToList(); var front = chain.Count > 0 ? chain[^1] : _ship; var left = Vector2.Distance(front, _hive);
             var staging = _hive - _out * 2000; var assault = _steps.ContainsKey("assault");
-            if (Ours("depot").All(d => d.Built >= 1)) { if (left > 4400) Put("depot", front + _out * 2500, -1); else if (left > 2300) Put("depot", staging, -1); else if (assault && left > 900) Put("depot", _hive - _out * 800, -1, 60); }
+            if (Ours("depot").Where(d => Vector2.Distance(new(d.X, d.Z), _hive) > 1000).All(d => d.Built >= 1)) { if (left > 4400) Put("depot", front + _out * 2500, -1); else if (left > 2300) Put("depot", staging, -1); else if (assault && left > 900) Put("depot", _hive - _out * 800, -1, 60); }
             // Only the last depot is kept full: a depot in the middle kept full passes nothing on (first run).
             var lastDepot = Ours("depot").Where(d => d.Built >= 1).OrderBy(d => Along(new(d.X, d.Z))).LastOrDefault().Number;
             foreach (var d in Ours("depot")) if (d.Built >= 1) { var n = _s.CopyStore(d.Number, _st); var want = _st[..n].FirstOrDefault(x => x.Good == Good.Shells).Want; if (d.Number == lastDepot && left < 1000 && want < 150) _s.Give(new Order(OrderKind.Want, d.Number, What: 200)); else if (d.Number != lastDepot && want > 100) _s.Give(new Order(OrderKind.Want, d.Number, What: 50)); }
             if (left < 2000) Step("depot chain", $"a depot stands {left / 1000:F1} km from the Hive");
             var frontSquads = squads.Skip(4).Concat(Groups(GroupKind.Vehicle)).ToList();
+            var teams = Groups(GroupKind.Engineers).OrderBy(x => x.Number).ToList();
             if (!assault)
             {
-                if (left > 2300) return; var stand = staging - _out * 80; var there = frontSquads.Count(q => Vector2.Distance(new(q.X, q.Z), stand) < 300);
+                if (left > 2300) return; var stand = staging - _out * 80; var there = frontSquads.Count(q => Vector2.Distance(new(q.X, q.Z), stand) < 300 && (q.Kind != GroupKind.Squad || q.Able * 3 >= q.Full * 2));
+                // The staging camp is dug in first: a trench line across the way to the Hive and two bunkers, by every Engineer team sent there by hand.
+                var sl = staging - _out * 30; if (!_steps.ContainsKey("staging trench")) { var a = sl - _side * 90; var b = sl + _side * 90; var tl = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind("trench_line")); var g = _s.CanBuild(tl); if (g.Can && g.CanPay) { _s.Give(tl); Step("staging trench", "a trench line ordered at the staging depot, 2 km from the Hive"); } }
+                if (Ours("bunker").Count(x => Vector2.Distance(new(x.X, x.Z), staging) < 300) < 2) Put("bunker", sl - _out * 15 + _side * (Ours("bunker").Count() % 2 == 0 ? -40 : 40), -1, 60);
+                if (t % 1200 == 0) foreach (var e in teams) if (Vector2.Distance(new(e.X, e.Z), staging) > 400 && Vector2.Distance(new(e.ToX, e.ToZ), staging) > 200) _s.Give(new Order(OrderKind.Move, e.Number, staging.X - _out.X * 120, staging.Y - _out.Y * 120));
+                if (Ours("trench_line").Any(x => x.Built >= 1 && Vector2.Distance(new(x.X, x.Z), staging) < 300)) Step("staging dug in", "the staging trench line stands");
                 if (t % 1200 == 0) foreach (var q in frontSquads) if (Vector2.Distance(new(q.ToX, q.ToZ), stand) > 120) _s.Give(new Order(OrderKind.Move, q.Number, stand.X + _side.X * (q.Number % 9 - 4) * 25, stand.Y + _side.Y * (q.Number % 9 - 4) * 25));
-                if (there >= 16) Step("assault", $"{there} squads and gun trucks gathered 2 km from the Hive: all go in together");
+                if (there >= 24 && teams.Count(e => Vector2.Distance(new(e.X, e.Z), staging) < 500) >= 2) Step("assault", $"{there} squads and gun trucks gathered 2 km from the Hive: all go in together");
                 return;
             }
             var line = _hive - _out * 620;
-            if (t % 1200 == 0) foreach (var q in frontSquads) { var to = line + _side * ((q.Number % 13) - 6) * 22; if (Vector2.Distance(new(q.ToX, q.ToZ), to) > 40) _s.Give(new Order(OrderKind.Attack, q.Number, to.X, to.Y)); }
+            // Newcomers ride to the staging depot first; only squads from there (or nearer) go in, together. Squads under half strength come back to it and are filled.
+            var rally = staging - _out * 80;
+            if (t % 1200 == 0) foreach (var q in frontSquads)
+            {
+                var d = Vector2.Distance(new(q.X, q.Z), _hive); var spot = rally + _side * ((q.Number % 9) - 4) * 25; var to = line + _side * ((q.Number % 13) - 6) * 22;
+                if (q.Kind == GroupKind.Squad && q.Able * 2 < q.Full) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); if (Vector2.Distance(new(q.X, q.Z), spot) < 300) Make(Made.Refill); }
+                else if (d > 2400) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); }
+                else if (Vector2.Distance(new(q.ToX, q.ToZ), to) > 40) _s.Give(new Order(OrderKind.Attack, q.Number, to.X, to.Y));
+            }
             if (!_steps.ContainsKey("front trench") && frontSquads.Count(q => Vector2.Distance(new(q.X, q.Z), line) < 250) >= 8) { var a = line - _side * 90; var b = line + _side * 90; var tl = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind("trench_line")); var g = _s.CanBuild(tl); if (g.Can && g.CanPay) { _s.Give(tl); _s.Give(new Order(OrderKind.First, Ours("depot").OrderBy(d => Vector2.Distance(new(d.X, d.Z), _hive)).First().Number, What: 1)); Step("front trench", "the front line 620 m from the Hive is held; a trench line 180 m long ordered there"); } }
             if (_steps.ContainsKey("front trench") && Ours("bunker").Count(x => Vector2.Distance(new(x.X, x.Z), _hive) < 900) < 2) Put("bunker", line - _out * 15 + _side * (Ours("bunker").Count() % 2 == 0 ? -40 : 40), -1, 60);
+            // Engineers go in behind the squads; the depot 800 m from the Hive is given by hand to the first two teams there, and marked first.
+            var fd = Ours("depot").FirstOrDefault(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000);
+            if (t % 1200 == 600) foreach (var e in teams) { var to = _hive - _out * 860; if (fd.Number > 0 && fd.Built < 1 && Vector2.Distance(new(e.ToX, e.ToZ), new(fd.X, fd.Z)) > 100) _s.Give(new Order(OrderKind.Mend, e.Number, fd.X, fd.Z, What: fd.Number)); // Mend takes an unfinished outline too: "go and build that one" else if (fd.Number <= 0 && Vector2.Distance(new(e.ToX, e.ToZ), to) > 150) _s.Give(new Order(OrderKind.Move, e.Number, to.X, to.Y)); }
+            if (fd.Number > 0 && !fd.First && fd.Built < 1) _s.Give(new Order(OrderKind.First, fd.Number, What: 1));
             if (left < 1000)
             {
                 var pits = Ours("howitzer_pit").ToList(); if (pits.All(x => x.Built >= 1) && Stock(Good.Howitzer) > 0 && pits.Count < 8) Put("howitzer_pit", _hive - _out * 690 + _side * (pits.Count - 3.5f) * 14, -1, 40);

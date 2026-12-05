@@ -4,7 +4,14 @@
 Now with Engineers who really build, trench lines, bunkers, five research entries and a Hive that grows, fights and defends.
 Logs: `E:/Dirtside-data/out/loop-whole/second/`.
 
-(Results of this run come here.)
+## So far (updated as legs finish)
+- **Try 1 (leg1.txt): the Hive never found us.** Woken at 1:11 by one squad 15 km from home; that squad died, the Hive forgot where it came from,
+  and its scouts walked at most 16.5 km out in random directions and turned home after an hour (about 11 km). The ship is 17 km away.
+  6 hours of nothing: 14,480 bugs, 0 attacks, ship untouched. **Fault of hive; fixed small** (see Fixed).
+- Also in try 1, the scripted player's own fault: one iron mine, 8,000 shells made, every works stood still for want of iron. Player fixed.
+- **Try 2 (A.txt, B.txt): the war is real.** An hour after waking with no attack, the player pushes the depot chain out anyway (2:12).
+  The Hive answers every step: lone depots, the road, the gun pit, the staging area; 7 attacks by 7:00, up to 1,538 bugs in 14 nests.
+
 
 ---
 
