@@ -19,14 +19,14 @@ internal sealed partial class Footing
     }
     private sealed class Walls { public readonly float[] Top = new float[PageSide * PageSide]; public readonly bool[] Solid = new bool[PageSide * PageSide]; public readonly ushort[] Owner = new ushort[PageSide * PageSide]; }
 
-    private Page?[] _page = []; private int _across, _h, _now, _sweep; private readonly Stack<Page> _spare = new(); private readonly Stack<Walls> _spareWalls = new(); private readonly List<Page> _live = []; private readonly object[] _gate = new object[32];
+    private Page?[] _page = []; /* how many blocks reach into a page, there or not */ private byte[] _built = []; private int _across, _h, _now, _sweep; private readonly Stack<Page> _spare = new(); private readonly Stack<Walls> _spareWalls = new(); private readonly List<Page> _live = []; private readonly object[] _gate = new object[32];
     public int PagesLive => _live.Count; public int PagesMade { get; private set; }
     /// <summary>Pages nobody has asked for this long are let go (in steps of 64 ticks).</summary>
     private const int KeepFor = 12;
 
     private void BeginPages(int spare)
     {
-        _h = (int)Half; _across = (N + PageSide - 1) / PageSide; _page = new Page?[_across * _across]; _districts = N / District + 1; _sets = new CornerSet?[_districts * _districts]; for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); _live.EnsureCapacity(spare * 2); for (var i = 0; i < spare; i++) _spare.Push(new Page());
+        _h = (int)Half; _across = (N + PageSide - 1) / PageSide; _page = new Page?[_across * _across]; _built = new byte[_across * _across]; _districts = N / District + 1; _sets = new CornerSet?[_districts * _districts]; for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); _live.EnsureCapacity(spare * 2); for (var i = 0; i < spare; i++) _spare.Push(new Page());
     }
 
     // ---- Asking. Any thread.
@@ -62,10 +62,10 @@ internal sealed partial class Footing
 
     private float TopFar(float x, float z) { int ix = Near(x), iz = Near(z); var p = PageFor(ix, iz); return p.Walls is { } w ? w.Top[(iz & 31) << 5 | ix & 31] : p.Walk[(iz & 31) * Row + (ix & 31)]; }
 
-    /// <summary>Whether anything stands in the pages between two places.</summary>
+    /// <summary>Whether a building may stand between two places. Asks what is built, not the pages, so it makes none.</summary>
     private bool Walled(float ax, float az, float bx, float bz)
     {
-        int x0 = Near(MathF.Min(ax, bx)) >> 5, x1 = Near(MathF.Max(ax, bx)) >> 5, z0 = Near(MathF.Min(az, bz)) >> 5, z1 = Near(MathF.Max(az, bz)) >> 5; for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) if (PageFor(x << 5, z << 5).Walls is not null) return true; return false;
+        int x0 = Near(MathF.Min(ax, bx)) >> 5, x1 = Near(MathF.Max(ax, bx)) >> 5, z0 = Near(MathF.Min(az, bz)) >> 5, z1 = Near(MathF.Max(az, bz)) >> 5; for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) if (_built[z * _across + x] > 0) return true; return false;
     }
 
     private bool ClearFar(float ax, float ay, float az, float dx, float dy, float dz, float len, float end)

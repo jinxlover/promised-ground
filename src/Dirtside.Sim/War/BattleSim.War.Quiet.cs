@@ -61,7 +61,7 @@ public sealed partial class BattleSim
             if (score > s0) { w.Look2 = w.Look1; s2 = s1; w.Look1 = w.Look0; s1 = s0; w.Look0 = k; s0 = score; } else if (score > s1) { w.Look2 = w.Look1; s2 = s1; w.Look1 = k; s1 = score; } else if (score > s2) { w.Look2 = k; s2 = score; }
         }
         // Two look in the next tick; the ground round the third is made ready meanwhile.
-        for (var n = 0; n < 2; n++) { var k = n == 0 ? w.Look0 : w.Look1; if (k < 0) continue; if (_squads[k].Able == 0) _g.Lookout[k] = Nowhere; else See(k); w.Looked[k] = _tick; }
+        for (var n = 0; n < 2; n++) { var k = n == 0 ? w.Look0 : w.Look1; if (k >= 0) w.Looked[k] = _tick; }
     }
 
     // ---- Time

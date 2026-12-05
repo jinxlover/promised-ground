@@ -206,21 +206,23 @@ public sealed partial class BattleSim
     // ---- Eyes and ways
 
     /// <summary>While the table is made: two squads look about from where they stand, and the ground for the next is made ready in four parts.</summary>
-    private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k >= 0) _g.Look(k); } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
+    private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k < 0) return; if (_squads[k].Able == 0) _g.Lookout[k] = Nowhere; else See(k); _g.Look(k); /* both at once: nobody may ask for a squad's eyes where they no longer are */ } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
     private void See(int squad) { var q = _squads[squad]; _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
 
     /// <summary>A person's way over a long distance: down his squad's map. 0: near enough for the fine way.</summary>
     private float LongWay(ref Body b, float x, float z)
     {
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 60) return 0; float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 4) return b.WayLong;
-        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
+        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } else if (!_g.Open(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
     private bool WayOut(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
         ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz)) return false;
-        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; return true;
+        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Open(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
+        // Something stands there: straight down the map, and round a corner step by step.
+        if (!_g.Open(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;
     }
 
     /// <summary>A bug of a sleeping nest that lies where it should needs hardly any thought.</summary>

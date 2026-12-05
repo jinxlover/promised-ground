@@ -89,7 +89,7 @@ public sealed partial class BattleSim
         // In a crowd nearly there is there.
         if (b.Held > 1.2f && d < 18) { b.State = 5; b.GoX = t.X; b.GoZ = t.Z; } if (b.State == 5 && (MathF.Abs(b.GoX - t.X) > 6 || MathF.Abs(b.GoZ - t.Z) > 6)) b.State = 0;
         if (d < 1.6f || d < 4 && b.Act == Act.Idle || b.State == 5) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } if (think) Way(ref b, h, t.X, t.Z, d < 22 || t.Duty == Duty.Rest && h.Plan is Plan.Rest or Plan.Scout);
-        var hurry = t.Duty == Duty.Back || b.Hurt > 0 || d > 25 && t.Duty == Duty.Mass || d > 60 && _w is not null || _g.Seen(b.X, b.Z) != 0 && t.Duty == Duty.Mass && d > 12; var v = (hurry ? t.Duty == Duty.Back || b.Hurt > 0 ? k.Run : MathF.Min(k.Run, MathF.Max(k.Walk, k.Run * 0.68f)) : k.Walk) * pace; v = MathF.Min(v, d * 2); float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, v > k.Walk * 1.3f ? Act.Run : Act.Walk);
+        var hurry = t.Duty == Duty.Back || b.Hurt > 0 || d > 25 && t.Duty == Duty.Mass || d > 60 && _w is not null || _g.Seen(b.X, b.Z) != 0 && t.Duty == Duty.Mass && d > 12; var v = (hurry ? t.Duty == Duty.Back || b.Hurt > 0 ? k.Run : MathF.Min(k.Run, MathF.Max(k.Walk, k.Run * 0.68f)) : k.Walk) * pace; if (_w is not null && d > 100) { v = MathF.Min(k.Run * pace, h.March); if (_tick - b.FarAt > 200) { if (_tick - b.FarAt < 400 && MathF.Abs(b.Far - d) < 5 && CalmAt(b.X, b.Z, Side.Bugs)) b.Over = 12; /* shut in by sleepers: over them */ b.Far = d; b.FarAt = _tick; } } v = MathF.Min(v, d * 2); float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, v > k.Walk * 1.3f ? Act.Run : Act.Walk);
     }
 
     private void Goes(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, bool think, FxList fx)
@@ -113,7 +113,7 @@ public sealed partial class BattleSim
         else if (b.Role == Role.Bier && b.State != 3 && (d < 26 || b.Hp < b.Full * 0.35f || b.Threat >= 0)) { b.State = 3; fx.Decide(i, false, Choice.OpenDoors, d < 26 ? Why.NearEnough : Why.UnderFire, b.X, b.Z); }
         // A bank of its own making is held for a moment, so those behind can close up.
         if (b.Role == Role.Shield && b.Mounds > 0 && b.Wait > g.MoundPause * 0.72f && b.Hurt > 0) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
-        if (think) Way(ref b, h, t.X, t.Z, d < 16); var run = k.Run * pace; if (b.Role is Role.Shield or Role.Bier && !exposed && d > 60) run = MathF.Max(k.Walk, run * 0.8f); { float ux = b.WX, uz = b.WZ; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * run, uz * run, true); Do(ref b, run > k.Walk * 1.2f ? Act.Run : Act.Walk); }
+        if (think) Way(ref b, h, t.X, t.Z, d < 16); var run = k.Run * pace; if (b.Role is Role.Shield or Role.Bier && !exposed && d > 60) run = MathF.Max(k.Walk, run * 0.8f); if (_w is not null && d > 150 && !exposed) run = MathF.Min(k.Run * pace, h.March); { float ux = b.WX, uz = b.WZ; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * run, uz * run, true); Do(ref b, run > k.Walk * 1.2f ? Act.Run : Act.Walk); }
     }
 
     /// <summary>Looks for a hole or fold a few steps ahead that the gun it fears can't see into.</summary>

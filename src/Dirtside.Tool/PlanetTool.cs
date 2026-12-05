@@ -31,7 +31,7 @@ internal static class PlanetTool
             {
                 using var s = Make(0, also ? 5000 : 0, threads); Fights(s, also); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); var r = new Times(s); for (var i = 1; i <= n; i++) { r.Step(); if ((i % 400 == 0 || i == n) && again == 0) r.Line(); } r.End(); if (least is null) least = r.All; else for (var i = 0; i < n; i++) least[i] = Math.Min(least[i], r.All[i]);
             }
-            Console.WriteLine($"the quickest of the runs for each tick (the PC had other work too): {Times.Say(least!)}"); return 0;
+            Console.WriteLine($"the quickest of the runs for each tick (the PC had other work too): {Times.Say(least!)}; the dearest ticks: {string.Join(", ", least!.Select((t, i) => (t, i)).OrderByDescending(x => x.t).Take(5).Select(x => $"{x.i + 1} ({x.t:F0} ms)"))}"); return 0;
         }
         if (o.ContainsKey("--march")) { using var s = Make((int)Num("--squads", 20), (int)Num("--bugs", 5000), threads); March(s, Num("--seconds", 7200)); return 0; }
         if (o.ContainsKey("--hour"))
