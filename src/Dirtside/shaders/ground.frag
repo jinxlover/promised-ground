@@ -44,6 +44,7 @@ void main()
     bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.6) * 0.66);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
     bare = max(bare, smoothstep(0.70, 1.25, wet + (patches_ - 0.5) * 1.5) * 0.72);
+    bare *= 1.0 - smoothstep(0.7, 2.2, footprint) * step(1e-9, pc.misc.x); // its edges are the grid's when a pixel is metres wide; the map has the colour by then
     bare = max(bare, smoothstep(-2.6, -0.6, shore));
     bare = clamp(bare, 0.0, 1.0);
 
@@ -126,7 +127,7 @@ void main()
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
     if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
-    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * vec3(0.57, 0.57, 0.66), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * vec3(0.50, 0.50, 0.58), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
 
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));

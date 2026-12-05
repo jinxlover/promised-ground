@@ -93,7 +93,7 @@ public sealed class WarYard : ILivePart
 
     private void Mine(float w, float d, float h, Vector3 main, Vector3 team, Vector3 steel, int busy)
     {
-        h = MathF.Max(h, 3); Put(-w * 0.35f, 0, -d * 0.35f, w * 0.55f, h * 0.55f, d * 0.5f, main); Put(-w * 0.35f, h * 0.55f, -d * 0.35f, w * 0.60f, 0.2f, d * 0.55f, team, 0, 0); foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(0.15f, -0.15f), (0.75f, -0.15f), (0.15f, 0.45f), (0.75f, 0.45f)]) Put(x * w, 0, z * d, 0.17f, h * 1.25f, 0.17f, steel);
+        h = MathF.Max(h, 3); Put(-w * 0.35f, 0, -d * 0.35f, w * 0.55f, h * 0.55f, d * 0.5f, main); Put(-w * 0.35f, h * 0.55f, -d * 0.35f, w * 0.60f, 0.2f, d * 0.55f, main * 0.45f); Put(-w * 0.35f, h * 0.50f, d * 0.21f, w * 0.60f, 0.3f, 0.1f, team, 0, 0); foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(0.15f, -0.15f), (0.75f, -0.15f), (0.15f, 0.45f), (0.75f, 0.45f)]) Put(x * w, 0, z * d, 0.17f, h * 1.25f, 0.17f, steel);
         Put(w * 0.45f, h * 1.25f, d * 0.15f, w * 0.38f, 0.25f, d * 0.38f, steel * 1.5f); Put(w * 0.45f, h * 1.25f + 0.25f, d * 0.15f, 0.2f, 0.9f, d * 0.22f, main * 1.3f); Put(w * 0.45f, 0.12f, d * 0.15f, w * 0.26f, 0.35f, d * 0.26f, new Vector3(0.02f, 0.016f, 0.012f), 0, 0); Put(-w * 0.35f, 0, d * 0.16f, w * 0.2f, h * 0.36f, 0.08f, new Vector3(0.015f, 0.013f, 0.012f), 0, 0); Lamp(-w * 0.35f, h * 0.42f, d * 0.2f, busy);
     }
 
