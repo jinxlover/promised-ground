@@ -55,6 +55,30 @@ public sealed class ReleaseTests : IDisposable
     }
 
     [Fact]
+    public void Every_file_the_download_must_have_is_in_the_project()
+    {
+        var root = Path.GetDirectoryName(AssetFolder.Find())!; var gone = new List<string>(); var n = 0;
+        foreach (var raw in File.ReadLines(Path.Combine(root, "tools", "release_needs.txt")))
+        {
+            var l = raw.Trim(); if (l == "" || l.StartsWith('#') || l.StartsWith("shaders/") || l.StartsWith("assets/volumes/")) continue; n++; // made by the packing
+            var dir = Path.Combine(root, Path.GetDirectoryName(l)!); var name = Path.GetFileName(l);
+            if (!Directory.Exists(dir) || Directory.GetFiles(dir, name).Length == 0) gone.Add(l);
+        }
+        Assert.True(n > 400, $"only {n} lines"); Assert.Empty(gone);
+    }
+
+    [Fact]
+    public void A_recording_of_a_war_is_read_back_by_either_first_line()
+    {
+        foreach (var first in (string[])["Battle recording 1", "Dirtside recording 1"])
+        {
+            var r = BattleTape.Read($"{first}\nversion x\nseed 9\nbugs 1500\nmen 200\nwar 9000 18000 6 2000 1 1 1 1 1\nspare 220 3000\nnumbers own\n---\n5 pause\n", null);
+            Assert.Equal((9ul, 1500, 200), (r.Setup.Seed, r.Setup.Bugs, r.Setup.Men)); Assert.Equal(9000f, r.Setup.War!.Half); Assert.Single(r.Events);
+        }
+        Assert.Throws<InvalidDataException>(() => BattleTape.Read("Some other file\n---\n", null));
+    }
+
+    [Fact]
     public void The_first_start_fits_the_card()
     {
         Assert.Equal("normal", Fit.Choose(11000, false, 1080).Quality); Assert.Equal(1, Fit.Choose(11000, false, 1080).Scale); Assert.Equal("low", Fit.Choose(3500, false, 1080).Quality); Assert.Equal("low", Fit.Choose(15000, true, 1080).Quality);

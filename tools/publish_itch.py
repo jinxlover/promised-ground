@@ -9,7 +9,7 @@ Without the official BRUTAL logo and NOTICE.txt in assets/brand the zip is marke
 import fnmatch, json, os, re, shutil, subprocess, sys, time, zipfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GAME = os.path.join(HERE, "src", "Dirtside"); OUT = r"E:\Dirtside-data\itch"; NUGET = os.path.join(os.path.expanduser("~"), ".nuget", "packages")
 NAME = re.search(r'const string Name = "([^"]+)"', open(os.path.join(GAME, "Homes.cs"), encoding="utf-8").read())[1]; SHORT = NAME.lower().replace(" ", "-") + "-windows"
-# What a battle never opens (traced: docs/reports/play-release.md). Everything else in assets ships, so a new model isn't forgotten.
+# What the game never opens (traced on the 4 December download). Everything else in assets ships, so a new model isn't forgotten.
 LEAVE = """
 volumes/*
 CREDITS.md
@@ -66,7 +66,7 @@ def main():
     made = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h"], capture_output=True, text=True, check=True).stdout.strip(); changed = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "-uno"], capture_output=True, text=True, check=True).stdout.strip()
     day = time.strftime("%Y-%m-%d"); text(os.path.join(game, "version.txt"), f"{NAME}, {time.strftime('%Y-%m-%d %H:%M')}, {made}{' with changes' if changed else ''}{mark}\n"); licences(os.path.join(game, "LICENSES"))
     text(os.path.join(game, "README.txt"), open(os.path.join(HERE, "tools", "itch_readme.txt"), encoding="utf-8").read().replace("{NAME}", NAME).replace("{DAY}", day)); fit and copy(os.path.join(brand, "NOTICE.txt"), os.path.join(game, "NOTICE.txt"))
-    visual_c(game); check(game); now = os.path.join(OUT, SHORT + ("-all" if whole else "") + mark); shutil.rmtree(now, ignore_errors=True)
+    visual_c(game); needs(game); check(game); now = os.path.join(OUT, SHORT + ("-all" if whole else "") + mark); shutil.rmtree(now, ignore_errors=True)
     if os.path.exists(now): sys.exit(f"{now} is in use, so the new one waits in {new}")
     os.rename(new, now); game = os.path.join(now, NAME); n = sum(len(f) for _, _, f in os.walk(game)); print(f"{now}: {n} files, {size(game) / 1e6:.0f} MB")
     if whole: return
@@ -75,6 +75,23 @@ def main():
         for r, _, fs in os.walk(game):
             for x in sorted(fs): p = os.path.join(r, x); f.write(p, os.path.relpath(p, now))
     os.replace(part, z); print(f"{z}: {os.path.getsize(z) / 1e6:.0f} MB. Made in {time.time() - t:.0f} s")
+
+def needs(game):
+    """Every file the game opens (tools/release_needs.txt), every shader compiled, every volume the battle packs: one missing stops the packing."""
+    import glob
+    gone = []
+    for l in open(os.path.join(HERE, "tools", "release_needs.txt"), encoding="utf-8"):
+        l = l.strip()
+        if l and not l.startswith("#") and not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
+    sources = [f for f in os.listdir(os.path.join(GAME, "shaders")) if f.endswith((".vert", ".frag", ".comp"))]; made = glob.glob(os.path.join(game, "shaders", "compiled", "*.spv"))
+    if len(made) < len(sources): gone.append(f"shaders/compiled: {len(made)} compiled of {len(sources)} shaders")
+    for n in sources:
+        if not os.path.isfile(os.path.join(game, "shaders", n)): gone.append("shaders/" + n)
+    for n in DATA:
+        if not os.path.exists(os.path.join(game, "data", n)): gone.append("data/" + n)
+    if not os.path.isfile(os.path.join(game, NAME + ".exe")): gone.append(NAME + ".exe")
+    if gone: sys.exit("The game would miss these, so nothing was packed:\n  " + "\n  ".join(gone))
+    print(f"needs: all {sum(1 for l in open(os.path.join(HERE, 'tools', 'release_needs.txt'), encoding='utf-8') if l.strip() and not l.startswith('#'))} files the game opens are there, and {len(made)} compiled shaders")
 
 def check(game):
     """Nothing that names this PC or its owner, and nothing that isn't meant to be there."""

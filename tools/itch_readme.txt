@@ -1,39 +1,45 @@
 {NAME}
-A first playable battle, {DAY}. One battle, not a whole game yet.
+A test copy, {DAY}. A war against the Hive on a whole planet. Not finished: new things are plain shapes with a label.
 
 START
 1. Unpack the whole zip into a folder. The game can't run from inside the zip.
 2. Double-click "{NAME}.exe". Nothing has to be installed.
 Windows may say it doesn't know the program, because it isn't signed. Choose "More info", then "Run anyway".
+The first start asks which keys move the view, and offers a tutorial. Play the tutorial the first time. It is in the menu later too.
+
+THE GOAL
+Find the Hive and destroy it. Keep your ship standing.
+Engineers build, mines and farms feed the works, trucks carry it all, the ship makes new squads and does research.
+The bugs leave you alone until your side shoots at them.
 
 IT NEEDS
 - Windows 10 or 11, 64 bit
 - 8 GB of memory
 - A graphics card with Vulkan 1.3 and 4 GB of its own memory: for example an NVIDIA GTX 1050 Ti or an AMD RX 570, with a driver from the last two years
-- 700 MB of disk
-For Normal graphics the card should have 8 GB. The game chooses Low or Normal at the first start. You can change it in the menu under Graphics.
+- 1.5 GB of disk
+The game chooses Low or Normal graphics at the first start. You can change it in the menu under Graphics.
 
-PLAY
-You command the people in the trench. The bugs come from the west. The computer runs every squad you don't take over.
-  W A S D, mouse wheel, Q and E    look around
-  Left click, or drag a box        take squads
-  Right click                      attack there
-  M, H, B, U                       move, hold, fall back, give back to the computer
-  G, then drag a line              artillery
-  Space, - and +                   pause, slower, faster
-  F1                               change the balance while it runs
-  F11, Esc                         full screen, menu
-All keys are in the menu under "How to play".
+KEYS
+Every key is in the menu under "Keys, how to play". The tutorial shows the ones you need.
+  Space            pause
+  Esc              menu
+  Ctrl+S, F9       save, load the last save
+  F11              full screen
+
+SAVING
+The war saves itself every few minutes and when you leave. Ctrl+S saves at once; Load and Save are in the menu.
+Saves are kept in %APPDATA%\{NAME}\saves. Paste that into the address bar of a folder to find them.
 
 IF IT IS SLOW
-Menu, Graphics: choose Low or lower Sharpness, then "Use these". Fewer bugs help too (New battle).
+Menu, Graphics: choose Low or lower Sharpness, then "Use these".
 
 IF SOMETHING GOES WRONG
-Press Ctrl+F12 in the game. It saves one file with everything about it on your PC and can copy a short description. Send that to whoever gave you the game, and say what you were doing.
-The game sends nothing by itself.
+Press Ctrl+F12 in the game. It saves one file with everything about it on your PC and can copy a short description.
+Send that file to whoever gave you the game, and say what you were doing. The game sends nothing by itself.
+The log of each start is in %APPDATA%\{NAME}\logs.
 
 WHERE YOUR THINGS ARE
-  %APPDATA%\{NAME}         your balance numbers, logs, problem reports
+  %APPDATA%\{NAME}         saves, logs, problem reports, changed numbers
   %LOCALAPPDATA%\{NAME}    graphics and sound settings
 To remove the game, delete its folder and these two.
 

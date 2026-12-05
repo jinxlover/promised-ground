@@ -8,7 +8,7 @@ namespace Dirtside;
 public enum Area : byte { Game, Rules, Decisions, Orders, Artillery, Effects, Sound, Graphics, Input, Files }
 
 /// <summary>
-/// One readable log for each time the game runs, in %APPDATA%\Dirtside\logs. Lines are only handed over here; another thread writes them, without the player's folders (<see cref="Homes.Hide(string)"/>). Before <see cref="Start"/> nothing is kept.
+/// One readable log for each time the game runs, in %APPDATA%\Promised Ground\logs (<see cref="Homes.Player"/>). Lines are only handed over here; another thread writes them, without the player's folders (<see cref="Homes.Hide(string)"/>). Before <see cref="Start"/> nothing is kept.
 /// </summary>
 public static class GameLog
 {
