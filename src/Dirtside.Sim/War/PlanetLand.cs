@@ -87,9 +87,9 @@ public sealed class PlanetLand : ILand
     public float Wood(double x, double z) => Smooth(0.12f - 0.13f * Wooded, 0.29f - 0.13f * Wooded, 0.75f * Noise(x / 4300, z / 4300, 33).X + 0.5f * Noise(x / 1500, z / 1500, 31).X + 0.28f * Noise(x / 330, z / 330, 32).X) * Smooth(450, 900, MathF.Min(Far(Ship, x, z), Far(Hive, x, z)));
 
     /// <summary>0..1: how much of a ford this is.</summary>
-    private float Ford(double x, double z)
+    private float Ford(double x, double z, float wide = 1)
     {
-        var at = At(x, z); if (at < 0 || _fordAt[at] is not { } l) return 0; var d = 1e9f; foreach (var i in l) d = MathF.Min(d, Far(Fords[i], x, z)); return 1 - Smooth(_d.FordHalf * 0.7f, _d.FordHalf * 1.3f, d);
+        var at = At(x, z); if (at < 0 || _fordAt[at] is not { } l) return 0; var d = 1e9f; foreach (var i in l) d = MathF.Min(d, Far(Fords[i], x, z)); return 1 - Smooth(_d.FordHalf * 0.7f * wide, _d.FordHalf * 1.3f * wide, d);
     }
 
     /// <summary>Metres a mountain range adds here. Wobble: so that no flank is straight.</summary>
@@ -97,7 +97,7 @@ public sealed class PlanetLand : ILand
     {
         var at = At(x, z); if (at < 0 || _ridgeAt[at] is not { } l) return 0; var p = new Vector2((float)x, (float)z); var best = 0f; foreach (var i in l)
         {
-            var (a, b, ha, hb, half) = _crest[i]; var ab = b - a; var t = Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1); var d = (Vector2.Distance(p, a + ab * t) / half + wobble * 0.42f); if (d >= 2.6f) continue; var core = MathF.Max(0, 1 - MathF.Max(0, d)); best = MathF.Max(best, (ha + (hb - ha) * t) * (0.72f * core * MathF.Sqrt(MathF.Sqrt(core)) + 0.28f * (1 - Smooth(0, 2.6f, d))));
+            var (a, b, ha, hb, half) = _crest[i]; var ab = b - a; var t = Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1); var d = Vector2.Distance(p, a + ab * t) / half; if (d >= 2.6f) continue; var core = MathF.Max(0, 1 - d * (1 + 0.7f * Math.Clamp(wobble, -0.5f, 0.9f))); best = MathF.Max(best, (ha + (hb - ha) * t) * (0.72f * core * MathF.Sqrt(MathF.Sqrt(core)) + 0.28f * (1 - Smooth(0, 2.6f, d))));
         }
         return best;
     }
@@ -117,10 +117,11 @@ public sealed class PlanetLand : ILand
             ridge = Math.Max(0, ridge + 0.34f) * 190f * up;
         }
         var n620 = Noise(x / 640, z / 640, 3).X; var n210 = Noise(rx / 205 + 0.3, rz / 205, 4).X; var n70 = Noise(sx / 71, sz / 71 + 0.7, 5).X; var n23 = Noise(rx / 23.7, rz / 23.7, 6).X; var n8 = Noise(sx / 8.3, sz / 8.3, 7).X;
-        var hills = (n620 * 26f + 11f) * (0.2f + 0.8f * home) * (0.22f + 0.78f * rolling) + n210 * 6.5f * (0.35f + 0.65f * home) * (0.35f + 0.65f * rolling); var crest = Crest(x, z, 0.9f * n620 + 1.1f * n210 + 0.35f * n70) * home; crest *= 1 + 0.5f * n210 + 0.16f * n70;
-        var h = ridge + hills + 5f + n70 * 1.05f + crest; h = h > 2 ? h : 2 * MathF.Exp((h - 2) / 2); h *= 0.06f + 0.94f * Smooth(40, 560, river); h += n23 * 0.26f + n8 * 0.09f + Noise(x / 3.1, z / 3.1, 8).X * 0.025f;
+        var hills = (n620 * 26f + 11f) * (0.2f + 0.8f * home) * (0.22f + 0.78f * rolling) + n210 * 6.5f * (0.35f + 0.65f * home) * (0.35f + 0.65f * rolling); var crest = Crest(x, z, 0.9f * n620 + 1.1f * n210 + 0.35f * n70) * home; crest *= 1 + 0.3f * n210 + 0.1f * n70;
+        var h = ridge + hills + 5f + n70 * 1.05f + crest; h = h > 2 ? h : 2 * MathF.Exp((h - 2) / 2); h *= 0.015f + 0.985f * Smooth(30, 560, river); h += n23 * 0.26f + n8 * 0.09f + Noise(x / 3.1, z / 3.1, 8).X * 0.025f;
         // The river's bed is its surface, and so is a lake's: nobody in the rules wades, except at fords, where the stones lie as high as the water.
-        var edge = river + n23 * 5f + n8 * 1.4f; var shore = Smooth(_d.RiverHalf - 0.5f, _d.RiverHalf + 5f, edge); h = level + (Bank + h) * shore - 0.02f; var water = _d.RiverHalf - edge;
+        var edge = river + n23 * 5f + n8 * 1.4f; // To a ford the banks go down gently.
+        var shore = Smooth(_d.RiverHalf - 0.5f, _d.RiverHalf + 5f + (edge < _d.RiverHalf + 40 ? 34 * Ford(x, z, 1.6f) : 0), edge); h = level + (Bank + h) * shore - 0.02f; var water = _d.RiverHalf - edge;
         var at = At(x, z); if (at >= 0 && _lakeAt[at] is { } lakes) foreach (var i in lakes)
         {
             var l = Lakes[i]; var d = Far(new Vector2(l.X, l.Z), x, z) + (n620 * 0.55f + n210 * 0.22f) * l.Radius + n23 * 4 + n8; if (d > l.Radius + 400) continue; h = l.Level - 0.02f + (h - l.Level) * Smooth(l.Radius + 2, l.Radius + 400, d) + 1.2f * Smooth(l.Radius - 0.5f, l.Radius + 12, d) * (1 - Smooth(l.Radius + 200, l.Radius + 400, d)); water = MathF.Max(water, l.Radius - d);

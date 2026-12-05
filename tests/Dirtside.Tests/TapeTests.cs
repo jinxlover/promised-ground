@@ -11,7 +11,7 @@ public class TapeTests
     [Fact]
     public void A_war_played_back_is_the_same_war()
     {
-        var setup = new PlaySetup(9) { War = new WarSetup(600, 600, 4, 300) }; BattleSim New() => BattleSim.NewWar(9, setup.War!); using var s = New(); var tape = new BattleTape(s, setup, 0, 0, SettingsState.Known); for (var i = 0; i < 420; i++)
+        var setup = new PlaySetup(9) { War = new WarSetup(600, 600, 4, 300) { Common = 1.5f, Rich = 0.8f, Pool = 2 } }; BattleSim New() => BattleSim.NewWar(9, setup.War!); using var s = New(); var tape = new BattleTape(s, setup, 0, 0, SettingsState.Known); for (var i = 0; i < 420; i++)
         {
             if (i == 10) { s.Building(s.War.Ours, out var ship); s.Give(new Order(OrderKind.Build, -1, ship.X - 70, ship.Z + 90, What: s.BuildingKinds.First(b => b.Name == "depot").Number)); s.Give(new Order(OrderKind.Make, s.War.Ours, What: 0)); s.Give(new Order(OrderKind.Move, 1, ship.X - 200, ship.Z, ship.X - 200, ship.Z + 30, 1, Formation.Wedge, true)); } s.Step(); tape.Stepped();
         }
