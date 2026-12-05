@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     /// <summary>One squad's order, after <see cref="Give"/> has asked the door and mixed it into the battle's number.</summary>
     private void GiveSquad(Squad q, in Told o)
     {
-        if (Standing(q) == 0) return; if (_w is not null && q.Trade == Trade.Engineers && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        if (Standing(q) == 0) return; if (_w is not null && q.Trade is Trade.Engineers or Trade.Plough && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         if (o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: they go to its middle
         if (GiveHands(q, o, x, z)) return; // Move, Attack, Hold, Back, Stop, Face, Post, Patrol, Follow, the queue: BattleSim.Hands.cs
         switch (o.Kind)
@@ -104,7 +104,7 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Band >= 0 && q.Band != k) continue; if (q.Band == k) { into[n++] = BandInfo(q); continue; } var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
             var (level, toNext, kits, asleep) = MenOf(q);
-            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player && q.Aide == 0, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
+            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player && q.Aide == 0, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; else if (q.Trade == Trade.Plough) into[n - 1] = into[n - 1] with { Kind = GroupKind.Plough }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
             into[n - 1] = into[n - 1] with { Squads = 1, Level = level, ToNext = toNext, Kits = kits, Aide = q.Aide, Asleep = asleep };
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
@@ -137,7 +137,7 @@ public sealed partial class BattleSim
 
     private string Doing(Squad q, int men)
     {
-        if (men == 0) return "Lost"; if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
+        if (men == 0) return "Lost"; if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
         return q.Order switch { Order.Reinforce => "Moving", Order.Counter => shooting ? "Attacking, firing" : "Attacking", Order.FallBack => "Falling back", Order.Outpost => shooting ? "On watch, firing" : "On watch", Order.Reserve => "In reserve", _ => shooting ? "Firing" : "Holding" };
     }
 

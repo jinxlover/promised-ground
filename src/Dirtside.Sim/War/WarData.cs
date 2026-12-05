@@ -50,7 +50,6 @@ public sealed partial class BattleData
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
     /// <param name="DigAfter">Seconds a squad stands before its engineer begins to heap banks.</param>
     /// <param name="DeadLie">Seconds the dead lie before they are gone, if nobody fetches them.</param>
-    /// <param name="AfterThree">What each team of Engineers beyond three on one building adds, as a share of a team.</param>
     /// <param name="SmallArms">Share of a rifle's or machine gun's damage that counts against a building (before its armour).</param>
     /// <param name="Kit">Banks one squad engineer heaps in one place before his kit is empty; it is full again when the squad has moved on.</param>
     /// <param name="SquadEngineer">What a squad's own engineer builds, as a share of a team of Engineers (his squad digs with him).</param>
@@ -59,7 +58,7 @@ public sealed partial class BattleData
     /// <param name="DugStrike">Share of a bug's blow that reaches a man standing in a dug trench line (it must reach down to him).</param>
     /// <param name="DugBlast">Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.</param>
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
-        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
+        float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
         float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300);
 
     /// <summary>One place inside a bunker. X, Z: metres from its middle (+Z the front); Yaw: the way he looks, radians from the front; Arc: degrees he may shoot across. Kind: "mg", "rifle", "door" or "wait".</summary>
