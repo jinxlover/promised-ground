@@ -36,14 +36,53 @@ public sealed class NewWar(PlayApp app)
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
             ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Wild fields of ore, all over the planet."); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "What lies in each wild field. Those far from both headquarters are always richer."); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
             ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Toggle("A small base is unpacked already", ref _works); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
+            Sides(ui, state); ui.Space();
             if (ui.Button("Begin", 160)) Begin(state, bold);
         }
         ui.EndPanel(); Keep(state); var side = MathF.Max(200, MathF.Min(tall - 84, ui.Size.X - at.X - wide - 12 - 16 - 24)); Preview(ui, new Vector2(at.X + wide + 12, at.Y), side);
     }
 
+    // ---- Both sides (docs/DEMO.md 5): changed numbers, the same route as F1, so they are saved with the war and add nothing to the rules.
+
+    /// <summary>A slider of the page: what it says, the numbers it moves, and how. Times: each number is its own value times the slider; else the slider is the number itself.</summary>
+    private sealed record Setting(string Id, string Says, string Tip, string[] Keys, bool Times, float Least, float Most, bool Inverse = false) { public float Value = float.NaN; }
+    private static readonly string[] People = ["squad", "refill", "engineers", "worker", "officer"];
+    private readonly Setting[] _sides =
+    [
+        new("hive stock", "What the Hive begins with (%)", "Iron, copper, nitre and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.nitre", "hive.hive.food"], true, 0, 1000),
+        new("ship health", "Our ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
+        new("ship armour", "Our ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
+        new("hive health", "The Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
+        new("hive armour", "The Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
+        new("people price", "What people cost (%)", "Squads, new soldiers, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
+        new("link", "The Hive's link reaches (m)", "Inside it no bug goes wild.", ["hive.hive.link"], false, 200, 3000),
+        new("spread", "How fast the Hive spreads (%)", "New digs and towers come oftener.", ["hive.hive.spread"], true, 10, 500, Inverse: true),
+        new("change", "How fast they change (%)", "New nests lean towards the shell that does best against what kills them. 0: they never change.", ["hive.hive.change"], true, 0, 500),
+    ];
+
+    private void Sides(Ui ui, SettingsState state)
+    {
+        ui.Text("Both sides", Ui.Dim, 14);
+        foreach (var d in _sides)
+        {
+            var first = state.Numbers.Find(d.Keys[0]); if (first is null) { ui.Text(d.Says.Split(" (")[0] + ": not in this version yet", Ui.Dim, 13); continue; }
+            if (float.IsNaN(d.Value)) d.Value = d.Times ? (first.Own == 0 ? state[first] * 100 : (d.Inverse ? first.Own / MathF.Max(1e-3f, state[first]) : state[first] / first.Own) * 100) : state[first];
+            ui.Call("newwar." + d.Id.Replace(' ', '.')); ui.Slider(d.Id, d.Says, ref d.Value, d.Least, d.Most, "0", d.Tip);
+        }
+    }
+
+    /// <summary>The page's numbers into the player's changed numbers.</summary>
+    private void PutSides(SettingsState state)
+    {
+        foreach (var d in _sides)
+        {
+            if (float.IsNaN(d.Value)) continue; foreach (var key in d.Keys) if (state.Numbers.Find(key) is { } n) state.Set(n, !d.Times ? d.Value : n.Own == 0 ? d.Value / 100 : d.Inverse ? n.Own / MathF.Max(0.01f, d.Value / 100) : n.Own * d.Value / 100);
+        }
+    }
+
     private void Begin(SettingsState state, BattleNumber bold)
     {
-        state.Set(bold, _bold / 100); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
+        state.Set(bold, _bold / 100); PutSides(state); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
     }
 
     /// <summary>A third of a second after the last change the planet is made anew; never two at once.</summary>
