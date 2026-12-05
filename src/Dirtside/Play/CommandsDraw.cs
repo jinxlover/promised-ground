@@ -52,11 +52,11 @@ public sealed partial class Commands
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
-    private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
+    private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
     private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
     private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
-    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Gun truck {g.Number + 1}", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
     private static readonly string[] SquadNames = Enumerable.Range(1, 64).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 

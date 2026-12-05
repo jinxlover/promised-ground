@@ -34,7 +34,7 @@ public sealed class WarBar : IPlayPart
         _kinds.Clear(); _makes.Clear(); _recipes.Clear(); if (_war is null) return; _asked = _war.Tick;
         foreach (var k in _war.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _kinds.Add(k);
         foreach (var m in _war.Makes) if (m.Side == Side.Humans && m.Made != Made.Research) _makes.Add(m);
-        foreach (var r in _war.Recipes) if (_war.BuildingKinds.FirstOrDefault(k => k.Name == r.Building) is { Side: Side.Humans, Does: Purpose.Works } && (r.Makes is Good.Howitzer or Good.Mortar || r.Makes > Good.Mortar)) _recipes.Add(r); // guns and what drives: things one orders, not goods
+        foreach (var r in _war.Recipes) if (_war.BuildingKinds.FirstOrDefault(k => k.Name == r.Building) is { Side: Side.Humans, Does: Purpose.Works } && (r.Makes is Good.None or Good.Howitzer or Good.Mortar || r.Makes > Good.Mortar)) _recipes.Add(r); // guns and what drives (the gun truck makes no goods: None): things one orders, not goods
     }
 
     private BuildingInfo? Planned(PlayContext c) { foreach (var k in _kinds) if (k.Number == c.Planning) return k; return null; }

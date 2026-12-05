@@ -31,7 +31,7 @@ public sealed partial class Commands : IPlayPart
     {
         _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, Ahead(c, to) ? OrderKind.Attack : OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f);
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
-        for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad) _rank[_g[i].Number] = (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z;
+        for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z;
     }
 
     /// <summary>The developer panel can give the player the bugs too.</summary>
@@ -71,7 +71,7 @@ public sealed partial class Commands : IPlayPart
             var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); if (input.Ctrl) { _saved[k] = [.. _chosen]; Say(_chosen.Count == 0 ? $"Number {k} is empty now" : $"{k} now brings these back"); continue; }
             if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } if (!input.Shift) _chosen.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
         }
-        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; _chosen.Clear(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad, Able: > 0 }) _chosen.Add(_g[i].Number); }
+        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; _chosen.Clear(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle, Able: > 0 }) _chosen.Add(_g[i].Number); }
         if (_chosen.Count == 0) { if (input.Pressed.Contains("M") || input.Pressed.Contains("H") || input.Pressed.Contains("B") || input.Pressed.Contains("U")) Say("Nobody is selected. Click a soldier or drag a box first"); return; }
         if (input.Take("M")) { if (HasWalkers()) _hand = Hand.Move; else Say("Guns stay where they are"); }
         if (input.Take("H")) All(c, OrderKind.Hold); if (input.Take("B")) { if (HasWalkers()) All(c, OrderKind.Back); else Say("Guns stay where they are"); } if (input.Take("U")) { All(c, OrderKind.Auto); Say("The computer commands them again"); }
