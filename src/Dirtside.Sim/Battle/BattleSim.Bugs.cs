@@ -144,8 +144,20 @@ public sealed partial class BattleSim
     {
         var known = _hive.Known; bool gas = (known & 1UL << (int)Lesson.Gas) != 0, he = (known & 1UL << (int)Lesson.He) != 0; if (!gas && !he) return 0;
         var man = Closest(x, z, 8, Side.Humans, true); var dug = man >= 0 && (_s[man].InTrench || _s[man].Inside || _w is not null && _g.DugIn(_s[man].X, _s[man].Z));
-        var mate = gas && dug ? Closest(x, z, _d.Spray.CloseAt, Side.Bugs, true) : -1; var close = mate >= 0 && _s[mate].Kind is not (CenserKind or TaperKind);
+        var close = gas && dug && MeleeNear(x, z, _d.Spray.CloseAt);
         return gas && dug && close ? (ushort)1 : he && (!dug || !gas) ? (ushort)2 : (ushort)0;
+    }
+
+    /// <summary>Whether any of our melee (Blade, Shield or Truck bugs, standing) is within reach of a place. Not just the nearest bug: that is often a Glue bug, the thrower itself.</summary>
+    private bool MeleeNear(float x, float z, float reach)
+    {
+        var half = _g.Half; int x0 = HashAxis(x - reach - 4, half), x1 = HashAxis(x + reach + 4, half), z0 = HashAxis(z - reach - 4, half), z1 = HashAxis(z + reach + 4, half);
+        for (var cz = z0; cz <= z1; cz++)
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
+            {
+                ref var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Down || _s[n.I].Kind is not (Hurrier or Shoveller or BierKind)) continue; float dx = n.X - x, dz = n.Z - z; if (MathF.Sqrt(dx * dx + dz * dz) - n.R < reach) return true;
+            } }
+        return false;
     }
 
     /// <summary>The Flame bug: behind the melee to flame.reach of the nearest man it sees (longer if it was fed something that burns hotter), stops, and burns every flame.pause.</summary>

@@ -31,9 +31,16 @@ Tests: `B3BugArmsTests` 4/4 pass (each broken on purpose once and seen failing),
 1. Start a battle or war. F12, Cheats: put "Glue bugs" and "Blade bugs" about 40 m in front of a squad that is shooting. Do you see each Glue bug's throw (flash from the bug), then white smoke land on the guns?
 2. Gas and HE need the Hive to learn them (wave 2 adds the lesson or a cheat). Then: a pale low haze on a dug-in squad; men break and run, those who stay lie down asleep and never get up by themselves. HE: small bursts. Can you tell the three apart from the normal camera?
 3. F12: put "Flame bugs" (with Blade bugs in front) before a dug-in squad. Can you pick the Flame bugs out? Do they burn men out of the trench, and do the fires stay a few seconds? Do rocket soldiers go for them?
-4. A crude-fed (amber) Flame bug should burn wider and further than a plain one. Numbers: F1, "spray", "gas", "flame".
+4. F12: put "Flame bugs, crude-fed" beside plain "Flame bugs". The crude-fed ones should burn wider and further. Numbers: F1, "spray", "gas", "flame".
 
 ## Questions for the owner
 - `flame.wide` (2.5) is read as the burn's radius (5 m across), not its width. Too big or right?
 - Gas also stops a wounded man bleeding (he falls asleep, stable). Wanted, or should gas let the wounded bleed?
 - Throws and gouts show as a 30 mm flash with no sound (bugs have no sounds yet). OK as a stand-in?
+
+## Review (5 Dec 2026)
+Read the whole diff against the plans (A items 1 and 2 steps 3, 4, 6; Z-critic 7; EXEC 4.2). Sim/renderer split, no per-tick allocation, numbers in data, save (automatic, `SaveTests` passed) all fine.
+- **Fixed: gas was rarely chosen.** The rule "our melee within `spray.closeAt` of the target" looked only at the *nearest* bug and refused if that was a Glue or Flame bug, which is often the thrower itself. Now `MeleeNear()` asks whether any standing Blade, Shield or Truck bug is that close (no allocation).
+- **Fixed: play item 4 could not be tried.** The F12 Put always makes plain-shelled bugs, so a crude-fed Flame bug only appeared in a war. Added "Flame bugs, crude-fed" at the end of the Put list (shell "crude").
+- Left as is: deaths from a lingering fire (not the gout) count as "Wounds, later" in the counts panel, like other delayed deaths. Rockets add Flame bugs to their list but give them no extra weight (the Truck bug keeps its own).
+- Built the whole solution (0 errors); `B3BugArmsTests` 4/4 pass.
