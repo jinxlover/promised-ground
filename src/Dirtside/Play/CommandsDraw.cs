@@ -111,7 +111,8 @@ public sealed partial class Commands
         _cell = new Vector2(Math.Clamp(room / _cols, 24, 84), _rows == 1 ? 44 : 32); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y * _rows - 8);
     }
 
-    private float Rank(int i) => _g[i].Kind switch { GroupKind.Howitzers => 2e6f, GroupKind.Mortars => 3e6f, _ => _rank[_g[i].Number] };
+    private float Rank(int i) => _g[i].Kind switch { GroupKind.Howitzers => 2e6f, GroupKind.Mortars => 3e6f, _ => _inWar ? _g[i].Number : _rank[_g[i].Number] };
+    private bool _inWar;
 
     /// <summary>The mouse on the strip. True when it was used up there.</summary>
     private bool Strip(PlayContext c, PlayInput input)

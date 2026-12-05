@@ -1,0 +1,302 @@
+# Every key of the hands, in both layouts, in the hidden window (docs/CONTROLS.md). Words: PlaySmoke.Script.cs and PlaySmoke.Hands.cs.
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/hands.smoke.txt
+wait 30
+pic first_question
+click Arrows move the view
+wait 10
+click New war
+wait 90
+mouse 0.3 0.7
+wheel -30
+click Begin
+inwar
+state
+seesquad 1 160
+wait 20
+pic classic_start
+mark
+
+# ---- Classic: the view moves by the arrows only
+key W 30
+still
+key Right 30
+moved
+seesquad 1 160
+wait 10
+seesquad 1 160
+left
+wait 10
+chosen 1
+did select squad
+
+# M then a click: move
+key M
+near 1 25 0
+left
+wait 30
+did order move
+doing 1 Moving
+# S (tapped): stop
+key S
+wait 20
+did order stop
+doing 1 Holding
+# S held long: nothing
+key M
+near 1 25 0
+left
+wait 10
+key S 40
+wait 10
+doing 1 Moving
+key S
+wait 10
+# H: hold
+key H
+wait 10
+did order hold
+# F: hold fire on, then off
+key F
+wait 10
+did order holdfire
+holdsfire 1 on
+key F
+wait 10
+holdsfire 1 off
+# A (tapped) then a click: before the war nothing is sent without the hold
+key A
+wait 4
+hand Move
+near 1 40 0
+left
+wait 20
+doing 1 Holding
+# held one second on the place: sent
+lefthold 100
+wait 20
+did order attack
+doing 1 Attack
+key S
+wait 10
+# Shift: one order after another
+key M
+near 1 20 0
+left
+wait 5
+down Shift
+key M
+near 1 20 10
+left
+up Shift
+wait 5
+state
+queued 1 1
+pic classic_queue
+key S
+wait 10
+queued 1 0
+# P: patrol
+key P
+near 1 -25 0
+left
+wait 10
+did order patrol
+doing 1 Attack
+key S
+wait 10
+# T: fall back, away from the bugs
+key T
+wait 10
+did order back
+doing 1 Falling back
+key S
+wait 10
+# Formations Z X C V, the lit one again: Auto
+key Z
+did formation line
+key X
+did formation loose
+key C
+did formation column
+key V
+did formation ring
+key V
+did formation auto
+# Ghosts: the right button dragged, then let go
+seesquad 1 160
+wait 10
+rdrag 1 30 -12 30 12
+wait 10
+did ghosts
+doing 1 Moving
+pic classic_ghosts
+key S
+wait 10
+# Right-drag from the squad: they turn
+rface 1 0 -30
+wait 10
+did order face
+# A plain right click: move
+near 1 -15 -5
+right
+wait 10
+did order move
+key S
+wait 5
+# The order buttons
+click Stop (S)
+wait 5
+did press order.stop
+click Line (Z)
+wait 5
+did press formation.line
+pic classic_buttons
+# Groups: Ctrl+1, nothing, 1; Shift+2
+down Ctrl
+key 1
+up Ctrl
+did group save
+key 1
+did group pick
+down Shift
+key 2
+up Shift
+did group add
+# Ctrl+A: the army
+down Ctrl
+key A
+up Ctrl
+wait 5
+chosenmore 2
+did select army
+# Tab, the idle keys
+key Tab
+tried next kind
+key Comma
+did idle squad
+key Period
+tried idle engineers
+# L: the whole map, and back
+key L
+wait 20
+mapopen on
+key L
+wait 20
+mapopen off
+# Backspace: home to the ship
+mark
+key Backspace
+wait 90
+moved
+# Ctrl+U: back to the computer
+down Ctrl
+key U
+up Ctrl
+wait 10
+
+# ---- WASD: the same in the other layout
+layout wasd
+seesquad 1 160
+wait 10
+mark
+key W 30
+moved
+seesquad 1 160
+wait 10
+seesquad 1 160
+left
+wait 10
+chosen 1
+key M
+near 1 25 0
+left
+wait 30
+did order move
+key Y
+wait 20
+did order stop
+doing 1 Holding
+key H
+did order hold
+key F
+wait 5
+holdsfire 1 on
+key F
+wait 5
+holdsfire 1 off
+key R
+wait 4
+hand Move
+near 1 40 0
+lefthold 100
+wait 20
+did order attack
+doing 1 Attack
+key Y
+wait 10
+key M
+near 1 20 0
+left
+wait 5
+down Shift
+key M
+near 1 20 10
+left
+up Shift
+wait 5
+queued 1 1
+key Y
+wait 10
+key P
+near 1 -25 0
+left
+wait 10
+did order patrol
+key Y
+key T
+wait 10
+did order back
+key Y
+# Line is lit from its button in the Classic part: Z again goes back to Auto
+key Z
+did formation auto
+key X
+did formation loose
+key C
+did formation column
+key V
+did formation ring
+key V
+seesquad 1 160
+wait 10
+rdrag 1 30 -12 30 12
+wait 10
+did ghosts
+pic wasd_ghosts
+key Y
+wait 10
+click Stop (Y)
+did press order.stop
+down Ctrl
+key A
+up Ctrl
+did select army
+key Comma
+did idle squad
+
+# ---- The keys page: both layouts, back to Classic
+key Escape
+wait 20
+click Keys, how to play
+wait 20
+pic keys_page
+click Arrows move the view (Classic)
+wait 10
+click WASD moves the view
+wait 10
+pic keys_page_wasd
+key Escape
+wait 10
+key Escape
+wait 20
+state

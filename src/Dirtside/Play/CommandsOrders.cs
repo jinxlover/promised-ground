@@ -15,6 +15,11 @@ public sealed partial class Commands
     private string? _tapDeed, _tapKey; private float _tapAt; private const float Tap = 0.3f, GhostAfter = 0.2f, DragPixels = 8;
     private readonly List<int> _tabAll = []; private int _tabTurn, _idleTurn, _chosenWas = -1;
 
+    /// <summary>For the hidden window's scripts: what the hands are doing, and how many ghosts are shown.</summary>
+    public string HandNow => _hand.ToString(); public int GhostCount => _ghostN;
+    /// <summary>The strip as last laid out: cells, columns, rows, one cell's size and where it begins.</summary>
+    public (int Cells, int Cols, int Rows, Vector2 Cell, Vector2 At) StripShape => (_cells, _cols, _rows, _cell, _stripAt);
+
     /// <summary>Classic layout: A and S count only when tapped; held longer they do nothing (they move the view for those used to WASD).</summary>
     private static bool Tapped(KeyMap m, string deed) => !m.Wasd && m[deed] is "A" or "S";
     private void Taps(PlayContext c, PlayInput input)
@@ -82,14 +87,14 @@ public sealed partial class Commands
         if (input.RightPressed) { _hand = Hand.Free; Take(input); return; } if (!input.LeftPressed || input.OverPanel) return;
         // A armed, a click on our own squad or building: that is selected and the aim dropped.
         if (_armedKind == OrderKind.Attack && Under(c, input.Mouse, out _) is >= 0 and var own && !_chosen.Contains(own)) { _hand = Hand.Free; _chosen.Clear(); _chosen.Add(own); Take(input); return; }
-        _press = input.Mouse; _holdAt = _at; _held = 0; _hand = Hand.Armed; input.LeftPressed = false; if (input.LeftReleased) ArmedHeld(c, input);
+        _press = input.Mouse; _holdAt = _at; _held = 0; _swallow = false; _hand = Hand.Armed; input.LeftPressed = false; if (input.LeftReleased) ArmedHeld(c, input);
     }
 
     private void ArmedHeld(PlayContext c, PlayInput input)
     {
         _held += input.Dt; var drag = Vector2.Distance(_press, input.Mouse) >= DragPixels && _armedKind != OrderKind.Patrol; var wait = NeedsHold(_armedKind);
         if (drag && _holdAt is { } a && _at is { } b) LinePlan(c, _armedKind, a, b, _press, input.Mouse, _then);
-        else if (!drag && wait && _held >= HoldSeconds && _holdAt is { } p) { PointOrder(c, _armedKind, p, _then); _hand = Hand.Free; _swallow = true; return; }
+        else if (!drag && wait && !_swallow && _held >= HoldSeconds && _holdAt is { } p) { PointOrder(c, _armedKind, p, _then); _swallow = true; return; } // sent at once; the button's release is swallowed below
         if (input.LeftDown && !input.LeftReleased) return; Take(input); if (_swallow) { _swallow = false; _hand = Hand.Free; return; }
         if (drag) { if (wait && _planN > 0) { _hand = Hand.Hold; _held = 0; Say("Now hold the left button on the line for one second: this starts the war"); return; } SendPlan(c); _hand = Hand.Free; return; }
         if (wait) { _hand = Hand.Move; Say("Hold the button for one second: this order starts the war"); return; }
@@ -233,10 +238,11 @@ public sealed partial class Commands
     {
         if (_chosen.Count == 0 || c.MapOpen) return; var walkers = HasWalkers(); var m = c.Map;
         if (_now - _saysAt > 1) { _saysAt = _now; for (var i = 0; i < Buttons.Length; i++) _says[i] = $"{Buttons[i].Says} ({KeyMap.Shown(m[Buttons[i].Deed])})"; for (var i = 1; i < Rows.Length; i++) _says[Buttons.Length + i] = $"{Rows[i].Says} ({KeyMap.Shown(m[Rows[i].Deed])})"; _says[Buttons.Length] = "Auto"; }
-        var at = new Vector2(8, _stripAt.Y - 98); if (ui.Panel("orders", "", at, new Vector2(Buttons.Length * 98 + 16, 0), false))
+        // Bottom left, above the small map of a war (which stands in the corner) and clear of the strip and its line of help.
+        var at = new Vector2(8, (c.War is not null ? ui.Size.Y - 356 : _stripAt.Y - 40) - 92); if (ui.Panel("orders", "", at, new Vector2(4 * 112 + 22, 0), false))
         {
-            for (var i = 0; i < Buttons.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("order." + Buttons[i].Deed); var off = !walkers && Buttons[i].Deed is "move" or "attack" or "patrol" or "back" or "holdfire" ? "Guns stay where they are" : null; if (ui.Button(_says[i], 94, off)) Do(c, Buttons[i].Deed, false); }
-            for (var i = 0; i < Rows.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? "[" + _says[Buttons.Length + i] + "]" : _says[Buttons.Length + i], 108, walkers ? null : "Guns have no formation")) { if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); } }
+            for (var i = 0; i < Buttons.Length; i++) { if (i % 4 != 0) ui.SameLine(); ui.Call("order." + Buttons[i].Deed); var off = !walkers && Buttons[i].Deed is "move" or "attack" or "patrol" or "back" or "holdfire" ? "Guns stay where they are" : null; if (ui.Button(_says[i], 108, off)) Do(c, Buttons[i].Deed, false); }
+            for (var i = 0; i < Rows.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? "[" + _says[Buttons.Length + i] + "]" : _says[Buttons.Length + i], 86, walkers ? null : "Guns have no formation")) { if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); } }
         }
         ui.EndPanel();
     }

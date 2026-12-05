@@ -33,9 +33,9 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map;
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
-        for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z;
+        for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
 
     /// <summary>The developer panel can give the player the bugs too.</summary>
@@ -171,7 +171,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Squads side by side across the way they go, many of them in several rows so that they stay together. Guns stay.</summary>
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
-        _walkers.Clear(); var mid = Vector2.Zero; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); mid += new Vector2(_g[i].X, _g[i].Z); } if (_walkers.Count == 0) return; mid /= _walkers.Count;
+        _walkers.Clear(); var mid = Vector2.Zero; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); mid += new Vector2(_g[i].X, _g[i].Z); } if (_walkers.Count == 0) return; mid /= _walkers.Count; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); _walkers.Sort((a, b) => Vector2.Dot(new(_g[a].X, _g[a].Z), side).CompareTo(Vector2.Dot(new(_g[b].X, _g[b].Z), side)));
         var many = _walkers.Count; var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         for (var n = 0; n < many; n += rows) _walkers.Sort(n, Math.Min(rows, many - n), Comparer<int>.Create((a, b) => Vector2.Dot(new(_g[b].X, _g[b].Z), on).CompareTo(Vector2.Dot(new(_g[a].X, _g[a].Z), on))));
