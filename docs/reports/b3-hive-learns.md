@@ -14,7 +14,6 @@ Worktree E:/Dirtside-data/wt/b3-hive-learns, branch track/b3-hive-learns (cut fr
 
 ## Not done
 - Glue bugs in the waiting main body don't throw smoke for the soak wave (they wait at their gathering point, out of range). Bug-arms' grenade rule still works once they come in.
-- Household-led burial (`Houses.cs`, not mine) can still hand a bearer a body during a fight; the bearer now stands and waits instead of lifting it (`Bugs.cs` Bearer).
 
 ## Joint additions
 - `src/Dirtside.Sim/Cheats.cs`: `CheatKind.Teach` appended at the end (no numbers move). Unavoidable for the F12 cheat.
@@ -37,3 +36,8 @@ Worktree E:/Dirtside-data/wt/b3-hive-learns, branch track/b3-hive-learns (cut fr
 - A lesson's need: I read "melee lost AND bill" (soak) or "men carried home" (gas), and for HE "melee lost OR men carried home", as the plan's table says. Numbers are in hive.json.
 - Our dead that no bug was near when they fell (for instance killed by our own shells) are never marked, so the bugs never carry them; they rot away as before. Say if bugs should fetch those too.
 - "Carried home" counts our dead as well as sleepers toward HumansHome (BUG_LESSONS: our dead teach them). Only sleepers are eaten alive.
+
+## Review (5 Dec 2026)
+- Read the whole diff against the owner's words (bodies marked, carried only after the fight) and the plans. Lessons, soak waves, fire nests, news, F12 and data/settings lines hold up.
+- **Fixed:** the nests' own burial (`Houses.cs` Burial) still picked bodies by the old rule. In a war it could give a bearer one of our dead no bug ever marked (killed by our own shells) or a body beside a fight; the new Bearer guard then made it stand beside that body for good. Burial now asks `MayCarry` too (war only), when it keeps a body and when it picks one. Battles outside a war are unchanged.
+- Built with no new warnings; B3HiveLearnsTests (4) passed once. Nothing run.
