@@ -31,10 +31,14 @@ public enum Purpose : byte
     Tower,
     /// <summary>A trench along a drawn line, dug a piece at a time.</summary>
     Trench,
-    /// <summary>A low hard box squads shelter behind. Only Engineers build it.</summary>
+    /// <summary>A buried concrete box for one squad: slits and two machine gun nests in front, a steel door at the back.</summary>
     Bunker,
     /// <summary>A listening post: sees land and bugs as far as its reach.</summary>
     Post,
+    /// <summary>Where medics bring gassed men to sleep it off.</summary>
+    Hospital,
+    /// <summary>Fits squads with kit (<see cref="KitInfo"/>).</summary>
+    Fitting,
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
@@ -43,26 +47,32 @@ public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int
     public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, _ => 0 };
 }
 
-/// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>.</summary>
-public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked);
+/// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
+public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0);
 
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
 public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);
 
-public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest, Officer }
+public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest, Officer,
+    /// <summary>A Plough, the Engineers' digging machine.</summary>
+    Plough,
+    /// <summary>Kit for one squad, made at a fitting hall (<see cref="KitInfo"/>).</summary>
+    Kit }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
 public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
-/// Long: a bank or trench line, so many metres long; X, Z is its middle and Yaw its way. Built: the share of it dug from its start.</summary>
-public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0);
+/// Long: a bank or trench line, so many metres long; X, Z is its middle and Yaw its way. Built: the share of it dug from its start.
+/// RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Teams: Engineer teams working on it. Gain: how fast it grows now, of its whole a second. Inside: men in it, of Room.</summary>
+public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
+    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0);
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
 
-/// <summary>One kind of goods over a whole side. In, Out: each minute, over the last two.</summary>
-public readonly record struct StockNow(Good Good, int Has, float In, float Out);
+/// <summary>One kind of goods over a whole side. In, Out: each minute, over the last two. Ready: what can be used now; Most: room for it in all stores (0: not counted).</summary>
+public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);
 
 /// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
 public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why);
@@ -90,9 +100,16 @@ public enum NewsKind : byte { Told, Good, Bad, Alarm }
 public readonly record struct News(int Tick, NewsKind Kind, string Words, float X, float Z);
 
 /// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the bugs fight. Left: how many more squads fit into this war.
-/// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.</summary>
+/// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.
+/// AideMode, AideState, AideWhy: the AI commander: what it was told (0 nothing), what it is doing, and why, in a few words.</summary>
 public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link,
-    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false);
+    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "");
+
+/// <summary>A line the AI commander holds or makes for, from A to B. State: what it is doing there.</summary>
+public readonly record struct AideLineNow(int Number, float AX, float AZ, float BX, float BZ, byte State);
+
+/// <summary>One kind of squad kit, made at a fitting hall. Number: what <see cref="OrderKind.Make"/> calls it there, and its bit in <see cref="GroupInfo.Kits"/>. Locked: "" or what must be researched first.</summary>
+public readonly record struct KitInfo(int Number, string Name, string Shown, string Means, Cost Cost, float Seconds, string Locked);
 
 /// <summary>A battle that is part of a war: headquarters, digging, making, carrying, building. Called between steps, from one thread. All Copy calls fill what fits and return how many.</summary>
 public interface IWar : ICommanded
@@ -147,6 +164,10 @@ public interface IWar : ICommanded
     /// <summary>Steps up to this many ticks at once, as long as it is <see cref="Quiet"/>; at least one, and always one when it isn't. Returns how many. Stops by itself in the very tick in which a fight
     /// begins or something of ours is lost or attacked, and says why. The same war as with as many single steps. <see cref="ISimView.Happenings"/> then holds those of all these ticks.</summary>
     int Run(int ticks, out string why);
+    /// <summary>The lines the AI commander holds now.</summary>
+    int CopyAideLines(Span<AideLineNow> into) => 0;
+    /// <summary>The kinds of squad kit.</summary>
+    int CopyKits(Span<KitInfo> into) => 0;
 }
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>

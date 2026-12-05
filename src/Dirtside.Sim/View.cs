@@ -43,6 +43,18 @@ public struct BodyView
     public Cargo Load;
     /// <summary>Body this one rides or is carried by, or -1.</summary>
     public int Carrier;
+    /// <summary>What he is inside: the place Id of a bunker or hospital, or the body Id of a truck; -1 none.</summary>
+    public int Within;
+    /// <summary>Where he stands: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building.</summary>
+    public byte Where;
+    /// <summary>The building kind number (<see cref="BuildingInfo.Number"/>) he idles at, or -1.</summary>
+    public int By;
+    /// <summary>Veterancy, 0..3.</summary>
+    public byte Level;
+    /// <summary>Lying asleep from gas, until a medic or the bugs carry him off.</summary>
+    public bool Asleep;
+    /// <summary>Slot: his place in his squad or household (0: the sergeant). Role: his job, as numbered in Battle/State.cs (0 rifleman, 1 sergeant, 2 medic, 3 machine gunner, 4 his mate, ...).</summary>
+    public byte Slot, Role;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
@@ -63,6 +75,8 @@ public struct PlaceView
     public Cargo Holds;
     /// <summary>Changes whenever anything but Busy/Full changes, so the picture can keep what it built.</summary>
     public int Version;
+    /// <summary>Men or sleepers inside (bunkers, hospitals).</summary>
+    public byte Inside;
 }
 
 public enum HappeningKind : byte
@@ -80,6 +94,8 @@ public enum HappeningKind : byte
     /// <summary>The ground changed (crater, trench dug or filled, mound). Size = radius. What = GroundShape.</summary>
     Ground,
     Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
+    /// <summary>A cloud of gas at To. Size = its radius.</summary>
+    Gas,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an
