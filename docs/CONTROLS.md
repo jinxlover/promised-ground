@@ -30,6 +30,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | **Build, or make** | B, then the letter on the button | Engineers: everything. Squads: field defences. Headquarters and works: what they make | | SC2, WC3, DoW | New |
 | **Meeting point** | Select a building, right click | New people go there. F works on the building too, and new people copy it | Same | SC2; AoE2 and WC3 on other keys | New |
 | **Back to the computer** | Ctrl+U, or its button | Label: *the computer commands them*. Before the war they stay inside our own ground, keep hold fire and never advance | Find their own targets. Before the war, none | Ours | Change: U today, and it may send them to the front |
+| **Hand to the commander** (Build 3, item 21) | In a war: Ctrl+U or the Commander button opens a strip: Advance or Defend. Advance then asks for one click on the ground (right click: its own goal). Ctrl+U twice repeats the last choice | Squads, Engineers and gun trucks. Teal C badge on their cards; its lines and arrow on the ground and map; one status line above the squad bar | Advance: dig a line, man it, then dig the next one further on. Defend: hold and strengthen. Never spends, never makes troops. **Any order you give a squad takes it back;** Take all back gives back every one | Ours | New ✔ |
 
 **Hold fire is never lost by accident.** An attack order only **suspends** it. It returns when that order is over, or at once on S, H or a plain move. If some selected squads hold fire and some don't, F turns it **on** for all. Only a second press turns it off.
 
@@ -51,6 +52,11 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | Exists (war) |
 | Save the war quickly / back to that save | Ctrl+S / F9 | Ctrl+S in most programs; F5 belongs to the views above | Exists |
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
+| Hide the interface for pictures | F10 (F10 or Esc brings it back) | TW uses K | New ✔ (Build 3, item 3) |
+
+**Key precedence (Build 3).** When one key could mean two things, the first of these that is active takes it: **F10 mode** (only F10 and Esc work; camera, pause and speed keep working), then **the build bar** (a line being drawn), then **the hands** (orders: Shift queues), then **the menu** (Esc). Shift = queue an order; Alt = show orders and health. **Not in Build 3** (their tracks never ran): J to join squads and K to split them, Shift showing where a moving squad will stand, the enter and cover cursors, Shift for straight trench lines, Alt for every building label.
+
+**F12, developer panel (Build 3):** the Cheats tab in a war has *Teach the hive*, one button per lesson (smoke, soak waves, Flame bugs, gas, HE), to see what the bugs learn without waiting.
 
 **Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce, taking a squad out of other groups. Our people do most of it themselves.
 

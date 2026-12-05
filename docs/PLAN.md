@@ -3,6 +3,15 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
+**Build 3 decisions (the owner, 5 December 2026).** The full list is items 1-23 of the Build 2 play notes; what was built is in `docs/BUILD3_TRY.md`.
+- **Computer players never cheat** ✔: same rules, same sight, same prices. Difficulty is only how long each decision waits: Recruit 10 s, Easy 5, **Normal 2.5 (default)**, Hard 0.7, Expert 0. The Hive keeps its starting stock (it was here first).
+- **Bugs learn in each war** ✔: smoke grenades first, then soak waves, Flame bugs, gas, HE. The bug that threw glue is the **Glue bug**; the new one is the **Flame bug**.
+- **Gas puts men to sleep** ✔: they stay asleep until a medic carries them to a hospital, or the bugs take them. Bugs never carry in a fight: they mark bodies and carriers come once it is quiet.
+- **Nitre is renamed Coal** ✔. **Trenches cost labour only** ✔. **F10 hides the interface** ✔.
+- **An AI commander helps the player** ✔: it takes squads handed to it (Advance or Defend), never spends, never makes troops; any order takes a squad back.
+- **Wanted, not yet built** (their work never ran): bunkers men go into (cut-away when zoomed in, door bugs can't pass), entering trucks, merge and split on keys, hover labels with an amber "!" and Alt for all, ore colours, line tools, destination ghosts, trench and cover seeking (25 m unless Hold), cover and enter cursors, squad bar, Engineers +50% each up to 4, the Plough, kit and veterancy (earned only in battle). Merging is any number of squads of one type. Save compatibility doesn't matter until 1.0.
+- **No Auto formation in Build 3.** Keep the current formations.
+
 **Newest (4 December 2026, midday). These beat anything older in any file:**
 - **THE ARTISTIC CORE: humans are destructive and evil natured,** and see themselves as the righteous good guys. Shown, never said. `docs/design/DOCTRINE.md` section 1. Every picture, system and story choice serves it.
 - **Bugs are linked to the hive and go wild without it** (Tyranid-like). **The link is psionic.** A building (the Comb, or psy tower) makes a stable circle; Psybugs carry smaller ones. **Being cut off is rare, difficult and the result of poor planning.** `design/DOCTRINE.md` section 3b. This replaces every older line that says *no hive*.
