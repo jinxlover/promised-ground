@@ -61,8 +61,12 @@ public sealed partial class BattleSim : IWar
     {
         if (_w is not { } w) return 0; var n = 0; var old = (w.Mark + 1) % 12; for (var g = 1; g < WarState.Goods && n < into.Length; g++)
         {
-            var has = 0; foreach (var s in w.Buildings) if (s.Side == side && s.Stands) has += s.Has[g];
-            into[n++] = new StockNow((Good)g, has, (w.In[(int)side, g] - w.InWas[old, (int)side, g]) / 2f, (w.Out[(int)side, g] - w.OutWas[old, (int)side, g]) / 2f);
+            // Has: in every standing building. Ready: what building and orders may spend (Stored: headquarters and depots, less what trucks were promised). Most: their room for it.
+            int has = 0, ready = 0, most = 0; foreach (var s in w.Buildings)
+            {
+                if (s.Side != side || !s.Stands) continue; has += s.Has[g]; if (KindOf(s).Does is not (Purpose.Headquarters or Purpose.Depot)) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g);
+            }
+            into[n++] = new StockNow((Good)g, has, (w.In[(int)side, g] - w.InWas[old, (int)side, g]) / 2f, (w.Out[(int)side, g] - w.OutWas[old, (int)side, g]) / 2f, ready, most);
         }
         return n;
     }

@@ -55,6 +55,8 @@ public sealed partial class PlayApp
     private const int Side = 40; private const float Cell = 16; // where shots, blasts and deaths were lately
     private readonly PlayWatch _watch = new(); private BattleTape? _tape; private readonly Action _step; private double _stepMs, _sinceSlow = 9; private bool _wantReport, _photo; private int _spareMen = 220, _spareBugs = 3000;
     private double _pace; private int _paceFrames; private readonly Action _whileWaiting; private float _dt = 1 / 60f;
+    /// <summary>The top bar, and the interface hidden for pictures (F10).</summary>
+    private readonly HudStrip _strip; private readonly Bare _bare = new(); private readonly HudStrip.Count[] _counts = new HudStrip.Count[6];
 
     /// <summary>The window has another shape or size than the picture was made for (it is stretched and cut to fit meanwhile).</summary>
     public bool PictureIsOld => _picture is { } p && (Math.Abs(p.Aspect - _swapchain.Width / (float)Math.Max(1, _swapchain.Height)) > 0.05f || Math.Abs(p.Height - RenderSize().H) > 60);
@@ -134,7 +136,7 @@ public sealed partial class PlayApp
     {
         Settings = settings; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Promised Ground", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close();
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Promised Ground", Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close();
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
@@ -185,7 +187,7 @@ public sealed partial class PlayApp
     public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
     {
         foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
+        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F10", "hide the interface for pictures; F10 or Esc brings it back"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
         foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
     }
 
@@ -246,12 +248,13 @@ public sealed partial class PlayApp
         SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; Follow(); _view!.Set(ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ);
-        _watch.Lap("window"); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
+        // Hidden (F10): the parts get a blank hand, so no click reaches the game; the camera, pause and speed keep the real one.
+        _watch.Lap("window"); var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
-        if (_menu.Open) _menu.Draw(ui); else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
+        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
@@ -346,22 +349,29 @@ public sealed partial class PlayApp
 
     private void TopLine(PlayContext c, Ui ui)
     {
-        var wide = c.War is null ? 830f : 1200f; if (ui.Panel("top", "", new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), 4), new Vector2(wide, 0), movable: false))
+        DevPart? dev = null; foreach (var p in _parts) if (p is DevPart d) dev = d; var speeds = Speeds; // fps only while the developer panel is open
+        var ask = _strip.Draw(ui, c.War, _time, c.Speed, speeds, _counts.AsSpan(0, Counts(c)), dev is { Open: true } ? Fps : -1, out var chosen);
+        switch (ask)
         {
-            ui.Cell(FormattableString.Invariant($"{(int)_time / 60:00}:{(int)_time % 60:00}"), 52); ui.SameLine(); if (ui.Button(c.Speed > 0 ? "Pause" : "Go on", 66)) Pause(c);
-            var speeds = Speeds; for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{speeds[i]:0}x"); ui.Call("time." + name); if (ui.Button(name, 42, c.Speed == speeds[i])) { c.Speed = speeds[i]; if (speeds[i] >= Fast) c.Deeds.Did("time fast"); } }
-            var t = _sim!.Tally; ui.SameLine(); if (c.War is { } war) { ui.Cell(WarCounts(c, war), 380); ui.SameLine(); ui.Cell($"Bugs seen {_knownBugs}", 116, Ui.Glow); } else { ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); } ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
+            case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
+            case HudStrip.Ask.Speed: c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
+            case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
         }
-        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 124), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, 76), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
+        var notice = UiStyle.NoticeY + 12; // under the top bar
+        if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
         if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The window has another shape now, so the picture is stretched.", Ui.Dim, 14); if (ui.Button("Make it fit (a few seconds, the blood goes)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 
-    private int _knownBugs; private string _counts = ""; private long _countsAt = -100;
-    /// <summary>Our people as the war counts them, and only the bugs our side knows of: as many as were last seen of each nest.</summary>
-    private string WarCounts(PlayContext c, IWar war)
+    /// <summary>While the interface is hidden: a faint line, for a few seconds, that says how to bring it back.</summary>
+    private void BareNote(Ui ui) { if (_bare.Note > 0) ui.TextAt(new Vector2(ui.Size.X / 2, UiStyle.NoticeY), "F10: interface back", Ui.Bone with { W = 0.45f * _bare.Note }, UiStyle.TextSmall, middle: true); }
+
+    private int _knownBugs; private WarNow _warNow; private long _countsAt = -100;
+    /// <summary>The counts at the right of the top bar. In a war: our people as the war counts them, and only the bugs our side knows of (as many as were last seen of each nest), asked every 10 ticks.</summary>
+    private int Counts(PlayContext c)
     {
-        if (war.Tick - _countsAt < 10 && _counts != "") return _counts; _countsAt = war.Tick; var w = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able;
-        return _counts = $"  Soldiers {w.Soldiers}   Engineers {w.Engineers}   Workers {w.Workers}   Trucks {w.Trucks}";
+        if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
+        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able; }
+        var w = _warNow; _counts[0] = new("Soldiers", "Sol", w.Soldiers); _counts[1] = new("Engineers", "Eng", w.Engineers); _counts[2] = new("Workers", "Wrk", w.Workers); _counts[3] = new("Trucks", "Trk", w.Trucks); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true); return 5;
     }
 
     private void Ending(Ui ui)

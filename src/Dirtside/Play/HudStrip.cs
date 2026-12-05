@@ -1,0 +1,129 @@
+using System.Globalization;
+using System.Numerics;
+using Dirtside.Places;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// The slim top bar (plan H, items 19 and 20): full width, see-through. At the left the resource strip, one cell per good: a colour square, the name, what can be spent now
+/// (<see cref="StockNow.Ready"/>), "/room", the rate, and a fill line that turns orange when the stores are nearly full; the mouse resting on a cell explains it, a click opens Supply.
+/// At the right the clock and the people, then Pause, the speeds and Menu. Words are made again every 10 ticks or when a number changes, not every frame.
+/// When the window is narrow the rates go first, then the counts' words get shorter, then the goods' names go; the squares and numbers stay.
+/// </summary>
+public sealed class HudStrip
+{
+    /// <summary>What the player asked for with a click.</summary>
+    public enum Ask { None, Pause, Speed, Menu, Supply }
+    /// <summary>One count at the right: its word, its number, and whether it is the bugs' (orange).</summary>
+    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false);
+
+    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Room = "", Rate = "", Tip = "", Call = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
+    private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1);
+    private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
+    private readonly Cell[] _cells = new Cell[8]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
+    private readonly string[] _numbers = new string[10000]; private string _clock = ""; private int _clockAt = -1; private string _fps = ""; private int _fpsAt = -1;
+    private readonly Func<string, float, float>? _measure;
+
+    /// <summary>Where everything stood in the last frame, for the tests: the bar's two parts, left, top, right, bottom.</summary>
+    public Vector4 Left { get; private set; }
+    public Vector4 Right { get; private set; }
+    /// <summary>How much was left out to fit the window: 0 everything, 1 no rates, 2 short counts too, 3 no names too, 4 some cells or counts left out.</summary>
+    public int Narrow { get; private set; }
+
+    /// <param name="measure">The width of words in points at a size (the real letters); null: a guess from the number of letters.</param>
+    public HudStrip(Func<string, float, float>? measure = null) { _measure = measure; for (var i = 0; i < _cells.Length; i++) _cells[i] = new Cell(); }
+
+    private float M(string s, float size) => _measure?.Invoke(s, size) ?? s.Length * size * 0.58f;
+    private string Num(int n) => n is >= 0 and < 10000 ? _numbers[n] ??= n.ToString(CultureInfo.InvariantCulture) : n.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The bar, every frame. Chosen: the speed asked for (an index into speeds) when the answer is <see cref="Ask.Speed"/>.</summary>
+    /// <param name="fps">Frames a second, shown only while the developer panel is open; below 0: not shown.</param>
+    public Ask Draw(IUi ui, IWar? war, double time, float speed, ReadOnlySpan<float> speeds, ReadOnlySpan<Count> counts, float fps, out int chosen)
+    {
+        chosen = -1; var ask = Ask.None; if (war is { AtWar: true }) Refresh(war); else _cellsN = 0;
+        var size = ui.Size; float bar = UiStyle.TopBar, pad = UiStyle.Pad, small = UiStyle.TextSmall, strip = UiStyle.TextStrip;
+        var right = 2 * pad + PauseWide + speeds.Length * (SpeedWide + Gap) + Gap + MenuWide; right = MathF.Min(right, size.X);
+        var left = MathF.Max(0, size.X - right);
+
+        // How much fits: try each way of leaving things out, the fullest first.
+        var sec = (int)Math.Max(0, time); if (sec != _clockAt) { _clockAt = sec; _clock = string.Create(CultureInfo.InvariantCulture, $"{sec / 60:00}:{sec % 60:00}"); }
+        var showFps = fps >= 0; if (showFps && (int)fps != _fpsAt) { _fpsAt = (int)fps; _fps = Num(Math.Max(0, _fpsAt)) + " fps"; }
+        float nameSlot = 0; for (var i = 0; i < _cellsN; i++) nameSlot = MathF.Max(nameSlot, M(_cells[i].Name, small)); var roomSlot = M("/9.9k", small); var rateSlot = M("+99.9", small); var numberSlot = M("9999", strip);
+        var clockW = M("00:00", strip) + CountGap; var fpsW = showFps ? M("999 fps", small) + CountGap : 0; var level = 0; float cellW = 0, countsW = 0; var cellsShown = _cellsN; var countsShown = counts.Length;
+        for (; level <= 3; level++)
+        {
+            cellW = CellWide(level, nameSlot, roomSlot, rateSlot); countsW = CountsWide(counts, counts.Length, level >= 2, numberSlot);
+            if (pad + _cellsN * (cellW + Gap) + countsW + clockW + fpsW + pad <= left) break;
+        }
+        if (level > 3)
+        {
+            // Still too narrow: as many cells as fit beside the clock, then as many counts as fit after them.
+            level = 3; cellW = CellWide(3, nameSlot, roomSlot, rateSlot); cellsShown = Math.Clamp((int)((left - 2 * pad - clockW - fpsW) / (cellW + Gap)), 0, _cellsN); countsShown = counts.Length;
+            while (countsShown > 0 && pad + cellsShown * (cellW + Gap) + CountsWide(counts, countsShown, true, numberSlot) + clockW + fpsW + pad > left) countsShown--;
+            if (pad + cellsShown * (cellW + Gap) + clockW + fpsW + pad > left) { showFps = false; fpsW = 0; } countsW = CountsWide(counts, countsShown, true, numberSlot); Narrow = 4;
+        }
+        else Narrow = level;
+
+        Left = new Vector4(0, 0, left, bar); Right = new Vector4(left, 0, left + right, bar);
+        if (left > 0 && ui.Panel("top", "", Vector2.Zero, new Vector2(left, bar), movable: false))
+        {
+            var ink = (bar - strip * 1.2f) / 2; var inkSmall = (bar - small * 1.2f) / 2;
+            for (var i = 0; i < cellsShown; i++)
+            {
+                var c = _cells[i]; var at = new Vector2(pad + i * (cellW + Gap), 0); if (i > 0) ui.SameLine(); ui.Call(c.Call); if (ui.Button("", cellW)) ask = Ask.Supply; ui.Hint(at, new Vector2(cellW, bar), c.Tip);
+                var x = at.X + 3; ui.Box(new Vector2(x, (bar - UiStyle.Square) / 2), new Vector2(UiStyle.Square), c.Square, 1); x += UiStyle.Square + 4;
+                if (level < 3) { ui.TextAt(new Vector2(x, inkSmall), c.Name, Ui.Dim, small); x += nameSlot + 4; }
+                ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
+                ui.TextAt(new Vector2(x, inkSmall), c.Room, Ui.Dim, small); x += roomSlot + 4;
+                if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
+                if (c.Fill > 0) ui.Box(new Vector2(at.X, bar - UiStyle.Edge - UiStyle.FillLine), new Vector2(cellW * MathF.Min(1, c.Fill), UiStyle.FillLine), c.Fill >= UiStyle.FullAt ? Ui.Orange : Ui.Bone with { W = UiStyle.FillAlpha });
+            }
+            // The counts, right-aligned: the clock, the people, fps.
+            var cx = left - pad - clockW - countsW - fpsW + CountGap; ui.TextAt(new Vector2(cx, ink), _clock, Ui.Bone, strip); cx += clockW;
+            for (var i = 0; i < countsShown; i++)
+            {
+                var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; ui.TextAt(new Vector2(cx, ink), Num(n.Number), n.Glow ? Ui.Glow : Ui.Bone, strip); cx += numberSlot + CountGap;
+            }
+            if (showFps) ui.TextAt(new Vector2(cx, inkSmall), _fps, Ui.Dim, small);
+        }
+        if (left > 0) ui.EndPanel();
+        if (ui.Panel("top time", "", new Vector2(left, 0), new Vector2(right, bar), movable: false))
+        {
+            if (ui.Button(speed > 0 ? "Pause" : "Go on", PauseWide)) ask = Ask.Pause;
+            for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = SpeedName(speeds, i); ui.Call("time." + name); if (ui.Button(name, SpeedWide)) { ask = Ask.Speed; chosen = i; }
+                if (speed == speeds[i]) { var row = MathF.Min(UiStyle.StripRow, bar); var x = left + pad + PauseWide + Gap + i * (SpeedWide + Gap); ui.Box(new Vector2(x, (bar - row) / 2 + row - UiStyle.Underline), new Vector2(SpeedWide, UiStyle.Underline), Ui.Orange); } } // the lit one, underlined
+            ui.SameLine(); if (ui.Button("Menu", MenuWide)) ask = Ask.Menu;
+        }
+        ui.EndPanel(); return ask;
+    }
+
+    private static readonly string[] Speed4 = ["1/4", "1/2"]; private readonly Dictionary<float, string> _speedNames = [];
+    /// <summary>The name of a speed's button, as the tutorial and the smoke script know it: "1/4", "1/2", "1x", "16x".</summary>
+    public string SpeedName(ReadOnlySpan<float> speeds, int i) { if (i < 2) return Speed4[i]; var s = speeds[i]; if (!_speedNames.TryGetValue(s, out var n)) _speedNames[s] = n = string.Create(CultureInfo.InvariantCulture, $"{s:0}x"); return n; }
+
+    private static float CellWide(int level, float nameSlot, float roomSlot, float rateSlot) => 3 + UiStyle.Square + 4 + (level < 3 ? nameSlot + 4 : 0) + UiStyle.AmountSlot + 2 + roomSlot + 4 + (level < 1 ? rateSlot + 4 : 0);
+    private float CountsWide(ReadOnlySpan<Count> counts, int n, bool shorter, float numberSlot) { var w = 0f; for (var i = 0; i < n; i++) w += M(shorter ? counts[i].Short : counts[i].Label, UiStyle.TextSmall) + 3 + numberSlot + CountGap; return w; }
+
+    /// <summary>Every 10 ticks: the side's stocks, and new words only where a number changed.</summary>
+    private void Refresh(IWar war)
+    {
+        if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick; var n = war.CopyStocks(Side.Humans, _stock); _cellsN = 0;
+        foreach (var g in UiStyle.Goods) Put(war, Find(n, g));
+        foreach (var g in (ReadOnlySpan<Good>)[Good.Howitzer, Good.Mortar]) if (Array.IndexOf(UiStyle.Goods, g) < 0 && Find(n, g) is { Ready: > 0 } s) Put(war, s); // only while there are some
+    }
+    private StockNow Find(int n, Good g) { for (var i = 0; i < n; i++) if (_stock[i].Good == g) return _stock[i]; return new StockNow(g, 0, 0, 0); }
+
+    private void Put(IWar war, in StockNow s)
+    {
+        if (_cellsN == _cells.Length) return; var c = _cells[_cellsN++]; var ready = Math.Max(0, s.Ready); if (c.Good == s.Good && c.Ready == ready && c.Most == s.Most && c.In == s.In && c.Out == s.Out && c.Name != "") return;
+        if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); }
+        c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Room = "/" + Short(s.Most); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
+        var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
+        c.RateInk = net >= 0 ? Green : ready < -net * 5 ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left
+        var other = Math.Max(0, s.Has - ready);
+        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}: {ready:N0} ready to spend in the ship and depots, room for {s.Most:N0}.{(other > 0 ? $" Another {other:N0} is held at mines, farms and works, or promised to trucks." : "")} Over the last two minutes: {s.In:0.#} a minute came in, {s.Out:0.#} went out. Click: the Supply panel.");
+    }
+
+    private static string Short(int n) => n >= 10000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000}k") : n >= 1000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000f:0.#}k") : n.ToString(CultureInfo.InvariantCulture);
+}

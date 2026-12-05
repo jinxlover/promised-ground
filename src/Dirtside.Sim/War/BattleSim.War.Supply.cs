@@ -7,12 +7,13 @@ namespace Dirtside.Sim.Battle;
 // Humans burn: a mine or works at work scorches a little more of its ground now and then. The Hive's digs and gardens still put what they get straight into the Hive (its track's).
 public sealed partial class BattleSim
 {
-    /// <summary>The most of a kind of goods a building has room for (0: it doesn't keep that). A depot's room is shared: ammunition first, ore and food in what is left over.</summary>
+    /// <summary>The most of a kind of goods a building has room for (0: it doesn't keep that). A depot's room is shared: ammunition first, ore and food in what is left over.
+    /// For ammunition it is the room for that one kind: half the depot each for rounds and shells, as the trucks fill it (Build 3, item 11: the slider read half of itself).</summary>
     private int MostOf(Structure s, Good g)
     {
         var d = KindOf(s); return d.Does switch
         {
-            Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && _w!.Planet.Patches[s.Patch].Good == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
+            Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds / 2 : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && _w!.Planet.Patches[s.Patch].Good == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, _ => 0,
         };
     }
@@ -21,7 +22,7 @@ public sealed partial class BattleSim
     /// <summary>What carriers try to keep there: a depot its share of ammunition (half of it rounds, half shells), a works what it needs for its recipe.</summary>
     private int WantOf(Structure s, Good g)
     {
-        var d = KindOf(s); if (!s.Stands) return 0; if (d.Does == Purpose.Depot) return Ammo(g) ? (int)(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / 2) : 0;
+        var d = KindOf(s); if (!s.Stands) return 0; if (d.Does == Purpose.Depot) return Ammo(g) ? (int)MathF.Round(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / 2) : 0;
         if (d.Does != Purpose.Works || s.Recipe < 0) return 0; var r = _d.Recipes[s.Recipe]; if (r.Cost[g] <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (r.Cost[(Good)k] > 0) inputs++; return Math.Max(r.Cost[g], d.Holds / Math.Max(1, inputs));
     }
 
