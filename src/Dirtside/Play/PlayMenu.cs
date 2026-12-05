@@ -37,12 +37,12 @@ public sealed class PlayMenu(PlayApp app)
             if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
-        if (Front && !app.Settings.TutorialAsked && Shown == Page.None && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
+        var offer = Front && !app.Settings.TutorialAsked && Shown == Page.None; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
         {
             ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
             finally { ui.Friendly = false; }
         }
-        if (Front && !app.Settings.TutorialAsked && Shown == Page.None) ui.EndPanel();
+        if (offer) ui.EndPanel();
         if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 366 : 334)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
         if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))

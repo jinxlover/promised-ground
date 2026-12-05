@@ -38,7 +38,7 @@ public sealed partial class PlaySmoke
     private void Panels()
     {
         // ---- The tutorial, offered on the first start.
-        Do(60, () => Check(_app.Ui.Find("Play the tutorial") is not null, "the tutorial wasn't offered on the first start")); Picture("first_start.png", 5); Click("Play the tutorial");
+        Do(60, () => { }); Do(1, () => Check(_app.Ui.Find("Play the tutorial") is not null, "the tutorial wasn't offered on the first start")); Picture("first_start.png", 5); Click("Play the tutorial");
         Until(3000, () => _app.Battles == 2 && _app.Context?.War is not null && !_app.Menu.Open, "the tutorial's war never began"); Do(30, () => { Check(Tut.On && Tut.Now == "welcome", $"the tutorial isn't at its start: {Tut.Now}"); Console.WriteLine($"  tutorial letters: {_app.Ui.FriendlyName}"); });
         Picture("tutorial_welcome.png", 20); ClickName("tutorial.next"); Step("welcome", 60);
         Hold("Right", 50); Step("look", 300);
