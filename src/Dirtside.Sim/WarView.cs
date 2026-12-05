@@ -130,6 +130,8 @@ public interface IWar : ICommanded
     string WhyShort(int group, out bool cut);
     /// <summary>The building whose store serves this place, or -1.</summary>
     int DepotFor(float x, float z);
+    /// <summary>Minutes of fighting the squads round this depot (or the ship) have in it, from its crates of rounds: the number for the front. -1: not one of our stores.</summary>
+    float FightLeft(int depot) => -1;
 
     /// <summary>Whether time may run fast now: nothing fights, no awake bugs near our people or buildings, nothing was lost in the last tick. Why: what forbids it, in plain words.</summary>
     bool Quiet(out string why);
