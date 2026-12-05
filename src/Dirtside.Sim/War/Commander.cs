@@ -337,9 +337,9 @@ internal sealed class Commander
 
     private static readonly string[] WhyFormats =
     [
-        "", "Digging in at line {0}", "Manning line {0}", "Holding line {0}", "Holding line {0}. Waiting for: a quiet while", "Holding line {0}. Waiting for: ammunition at the front (half full)",
-        "Holding line {0}. Waiting for: a depot within reach of the next line", "Holding line {0}. Waiting for: more rounds in the depot near the next line", "Digging line {0}", "Under attack: holding line {0}",
-        "Line {0} broke: holding the line behind it", "Stopped near the goal: holding line {0}", "Stopped, too few squads: holding line {0}", "Stopped, too many buildings: holding line {0}", "Waiting for: ground that takes a line",
+        "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for: a quiet while", "Holding {0}. Waiting for: ammunition at the front (half full)",
+        "Holding {0}. Waiting for: a depot within reach of the next line", "Holding {0}. Waiting for: more rounds in the depot near the next line", "Digging {0}", "Under attack: holding {0}",
+        "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for: ground that takes a line",
     ];
     private static readonly string[] Whys = MakeWhys();
     private static string[] MakeWhys() { var a = new string[WhyFormats.Length * 64]; for (var w = 0; w < WhyFormats.Length; w++) for (var l = 0; l < 64; l++) a[w * 64 + l] = string.Format(WhyFormats[w], "L" + l); return a; }

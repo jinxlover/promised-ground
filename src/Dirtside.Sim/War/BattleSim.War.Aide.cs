@@ -85,8 +85,14 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Aide == 0 || q.Trade is not (Trade.Engineers or Trade.Plough) || q.Hand != 0 || Site(q) is not { } s) continue;
-            if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Lined(KindOf(s))) continue; q.Site = -1; q.Hand = 2;
+            if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Lined(KindOf(s)) && NearAide(s)) continue; q.Site = -1; q.Hand = 2;
         }
+    }
+
+    /// <summary>One of the commander's own lines, or an outline within helpReach of one (the player paid for it already; digging it costs nothing more).</summary>
+    private bool NearAide(Structure s)
+    {
+        var a = _w!.Aide; var r = _d.Commander.HelpReach; for (var i = 0; i < a.LineN; i++) { if (a.Building[i] == s.Number) return true; float x = (a.AX[i] + a.BX[i]) / 2 - s.X, z = (a.AZ[i] + a.BZ[i]) / 2 - s.Z; if (x * x + z * z < r * r) return true; } return false;
     }
 
     /// <summary>The lines the AI commander holds or makes for.</summary>
