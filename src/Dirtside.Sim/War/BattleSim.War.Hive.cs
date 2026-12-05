@@ -67,12 +67,16 @@ public sealed partial class BattleSim
         var w = _w!; float bx = w.Hive.X, bz = w.Hive.Z, bd = (x - bx) * (x - bx) + (z - bz) * (z - bz); for (var k = 0; k < _towerN; k++) { var d = (x - _towerX[k]) * (x - _towerX[k]) + (z - _towerZ[k]) * (z - _towerZ[k]); if (d < bd) { bd = d; bx = _towerX[k]; bz = _towerZ[k]; } } return (bx, bz);
     }
 
-    /// <summary>Every five seconds: wild nests go for whatever of ours is nearest, or anywhere. Nobody looks after anything; loads are dropped. One thread.</summary>
+    /// <summary>Gone wild: no link holds it. It fights any bug of another nest it meets (BattleSim.Bugs.cs, Sense). Any thread, reads only.</summary>
+    private bool Wild(Household h) => (uint)h.I < (uint)_hive.Wild.Length && _hive.Wild[h.I];
+
+    /// <summary>Every five seconds: wild nests go for whatever of ours is nearest, else the nearest other nest, or anywhere. Nobody looks after anything; loads are dropped. One thread.</summary>
     private void WildHive()
     {
         if ((_tick / 20) % 5 != 0 || On(CheatKind.CommandBugs)) return; foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || !_hive.Wild[h.I]) continue; var best = -1; var bd = 600f * 600; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d < bd) { bd = d; best = i; } }
+            if (best < 0) for (var o = 0; o < _houses.Length; o++) { var e = _houses[o]; if (e == h || e.Used == 0 || e.Able == 0) continue; var d = (e.X - h.X) * (e.X - h.X) + (e.Z - h.Z) * (e.Z - h.Z); if (d < bd) { bd = d; best = e.First; for (var i = e.First; i < e.First + e.Count; i++) if (_b[i].Able) { best = i; break; } } } // no people near: the nearest other nest, wild or not
             float x, z; if (best >= 0) { x = _b[best].X; z = _b[best].Z; } else { var a = _dice.Range(0, MathF.Tau); x = h.X + 250 * MathF.Cos(a); z = h.Z + 250 * MathF.Sin(a); }
             var edge = _g.Half - 50; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; b.Load = 0; b.Many = 0; ref var t = ref _task[i]; if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Attack; t.Other = -1; } }
             GiveHouse(h, new Told(OrderKind.Attack, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge)));

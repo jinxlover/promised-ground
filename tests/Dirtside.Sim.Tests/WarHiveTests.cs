@@ -29,6 +29,16 @@ public class WarHiveTests
         Assert.True(carried > 0, "nobody carried"); Assert.True(s.Hive().Delivered > 50, $"{s.Hive().Delivered} brought home");
     }
 
+    /// <summary>Wild nests fight each other (the owner's demo: "what is left of them runs wild"). Nobody of ours is near: whoever dies, dies by another bug.</summary>
+    [Fact]
+    public void WildNestsFightEachOther()
+    {
+        using var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 600), With(("war.buildings.hive.health", 8000))); s.Building(s.War.Theirs, out var h);
+        for (var i = 0; i < 600 && s.End == BattleEnd.None; i++) { if (i % 10 == 0) s.Do(new Cheat(CheatKind.Burst, X: h.X + i % 30, Z: h.Z + 21, Size: 50)); s.Step(); }
+        Assert.Equal(BattleEnd.Won, s.End); for (var i = 0; i < 40; i++) s.Step(); var lost = s.Tally.BugsLost; for (var i = 0; i < 20 * 120; i++) s.Step();
+        Assert.True(s.Tally.BugsLost > lost, $"no bug killed another in two minutes of wild nests ({s.Hive().Wild} wild)");
+    }
+
     /// <summary>When the Hive falls every link goes at once and what is left runs wild.</summary>
     [Fact]
     public void WhenTheHiveFallsTheyGoWild()

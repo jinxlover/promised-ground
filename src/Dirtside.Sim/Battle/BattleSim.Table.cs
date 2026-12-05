@@ -58,7 +58,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The closest living body of a side within reach (circle to circle), or -1.</summary>
-    private int Closest(float x, float z, float reach, Side side, bool standingOnly, int not = -1)
+    private int Closest(float x, float z, float reach, Side side, bool standingOnly, int not = -1, int notGroup = -1)
     {
         var half = _g.Half; var best = -1; var bd = reach; int x0 = HashAxis(x - reach - 4, half), x1 = HashAxis(x + reach + 4, half), z0 = HashAxis(z - reach - 4, half), z1 = HashAxis(z + reach + 4, half);
         for (var cz = z0; cz <= z1; cz++)
@@ -66,7 +66,7 @@ public sealed partial class BattleSim
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down) continue; float dx = n.X - x, dz = n.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d < bd) { bd = d; best = n.I; }
+                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down || notGroup >= 0 && _s[n.I].Group == notGroup) continue; float dx = n.X - x, dz = n.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d < bd) { bd = d; best = n.I; }
             } }
         }
         return best;
