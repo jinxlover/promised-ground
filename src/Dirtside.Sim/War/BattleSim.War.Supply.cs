@@ -109,7 +109,7 @@ public sealed partial class BattleSim
     /// <summary>A <see cref="FxKind.Goods"/> is carried out: goods change hands, if they are still there and there is still room. One thread.</summary>
     private void Handled(in Fx f) { }
 
-    private bool IdleHand(int i) => _b[i].Load == 0 && _b[i].Act == Act.Idle;
+    private bool IdleHand(int i) => _b[i].Load == 0 && _b[i].Act == Act.Idle && !(_b[i].Role == Role.Driver && _w!.Rides[i - FirstTruck].Armed); // a gun truck is never a free truck
 
     /// <summary>One worker or truck for one tick (many threads: writes only itself and its deeds).</summary>
     private void Hand(int i, ref Body b, Squad q, FxList fx)

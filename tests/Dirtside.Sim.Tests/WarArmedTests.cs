@@ -1,5 +1,6 @@
 using Dirtside.Sim;
 using Dirtside.Sim.Battle;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Tests;
 
@@ -32,7 +33,11 @@ public class WarArmedTests
 
             // Told to move, the truck drives with everybody aboard.
             float dx = hive.X - ship.X, dz = hive.Z - ship.Z, l = MathF.Sqrt(dx * dx + dz * dz); float gx = ship.X + dx / l * 220, gz = ship.Z + dz / l * 220; var from = Vehicle(s)!.Value;
-            s.Give(new Order(OrderKind.Move, v.Value.Number, gx, gz)); for (var i = 0; i < 900; i++) s.Step(); var at = Vehicle(s)!.Value;
+            s.Give(new Order(OrderKind.Move, v.Value.Number, gx, gz)); for (var i = 0; i < 200; i++) s.Step();
+            // Saved on the way, it loads as the same war and goes on the same.
+            var file = Path.Combine(Path.GetTempPath(), $"dirtside gun truck {Guid.NewGuid():N}.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 4), 1, "", "test")).Write(file);
+            using (var back = WarSave.Load(file, threads)) { Assert.Equal(s.Hash(), back.Hash()); for (var i = 0; i < 200; i++) { back.Step(); s.Step(); } Assert.Empty(back.DiffersFrom(s)); Assert.Equal(s.Hash(), back.Hash()); } File.Delete(file);
+            for (var i = 0; i < 500; i++) s.Step(); var at = Vehicle(s)!.Value;
             Assert.True(MathF.Sqrt((at.X - gx) * (at.X - gx) + (at.Z - gz) * (at.Z - gz)) < 30, $"it stopped at {at.X:0}, {at.Z:0}, {MathF.Sqrt((at.X - from.X) * (at.X - from.X) + (at.Z - from.Z) * (at.Z - from.Z)):0} m from where it began, to go to {gx:0}, {gz:0}");
             for (var i = q.First; i < q.First + q.Count; i++) if (b[i].Act != Act.Dead) Assert.True(b[i].Riding, "somebody got off on the way");
 
