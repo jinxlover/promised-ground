@@ -111,6 +111,36 @@ public class WarBuildTests(ITestOutputHelper said)
         said.WriteLine($"bank line of 24 m heaped by the squad's engineer alone in {s.Tick / 20f:0} s of war");
     }
 
+    /// <summary>The sceptic, 5 December 2026: "Fill a squad" said nobody was short while the dead still lay on the field, and always filled the thinnest. Now the new man takes a dead man's place at once, in the squad chosen.</summary>
+    [Fact]
+    public void FillingTakesTheDeadMansPlaceAtOnceInTheChosenSquad()
+    {
+        using var s = BattleSim.NewWar(11, Small with { Squads = 3 }); var b = Bodies(s); var soldiers = Squads(s).Where(x => x.Able > 0 && x.Trade == Trade.Soldiers).ToArray(); var thin = soldiers[0]; var chosen = soldiers[1];
+        for (var m = 6; m < 10; m++) { b[thin.First + m].Act = Act.Dead; b[thin.First + m].Gone = false; } b[chosen.First + 9].Act = Act.Dead; b[chosen.First + 9].Gone = false; // all still lying on the field
+        for (var i = 0; i < 10; i++) s.Step(); var refill = WarTests.Make(s, "refill"); Assert.Equal("", s.Makes[refill].Why); var able = chosen.Able; var thinAble = thin.Able;
+        s.Give(new Order(OrderKind.Make, s.War.Ours, chosen.I + 1, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(able + 1, chosen.Able); Assert.Equal(thinAble, thin.Able);
+        s.Give(new Order(OrderKind.Make, s.War.Ours, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(thinAble + 1, thin.Able); // none chosen: the thinnest
+    }
+
+    /// <summary>The sceptic: a war's trench line was only lowered ground. Now its floor protects (DugIn), and orders put men on it.</summary>
+    [Fact]
+    public void ATrenchLineIsStoodInAndProtects()
+    {
+        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }); var ship = B(s, s.War.Ours); var line = Order(s, "trench_line", new(ship.X + 40, ship.Z - 50), -1, new Vector2(0, 30));
+        for (var i = 0; i < 20 * 900 && B(s, line).Built < 1; i++) s.Step(); var t = B(s, line); Assert.True(t.Built >= 1, $"the trench line wasn't dug: {t.Why}");
+        var g = (Footing)Field(s, "_g"); Assert.True(g.DugIn(t.X, t.Z), "its middle isn't dug in"); Assert.False(g.DugIn(t.X + 6, t.Z), "6 m beside it counts as in it");
+        var q = Groups(s, GroupKind.Squad)[0]; var posts = new PostGuess[32]; var n = s.CopyPosts(new Order(OrderKind.Move, q.Number, t.X, t.Z), posts); Assert.True(n > 0);
+        var inside = posts[..n].Count(p => p.Trench); said.WriteLine($"{inside} of {n} ghosts in the trench line"); Assert.True(inside >= n / 2, $"only {inside} of {n} would stand in the trench line");
+    }
+
+    /// <summary>The sceptic: the goal couldn't be found. Orbit saw the Hive: a circle that holds it, until it is found.</summary>
+    [Fact]
+    public void TheHiveIsInsideTheCircleOrbitSaw()
+    {
+        using var s = BattleSim.NewWar(5, new WarSetup(Half: 4000, Apart: 6000, Squads: 1, Bugs: 200)); var w = s.War; s.Building(w.Theirs, out var hive);
+        Assert.True(w.GuessR > 0 && !w.HiveFound); Assert.True(Vector2.Distance(new(w.GuessX, w.GuessZ), new(hive.X, hive.Z)) < w.GuessR, "the Hive is outside the circle"); Assert.True(Vector2.Distance(new(w.GuessX, w.GuessZ), new(hive.X, hive.Z)) > 1, "the circle sits on the Hive itself");
+    }
+
     [Fact]
     public void AThinSquadIsFilledAndTheNewManWalksToIt()
     {
