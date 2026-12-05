@@ -23,11 +23,11 @@ KEYS
 Every key is in the menu under "Keys, how to play". The tutorial shows the ones you need.
   Space            pause
   Esc              menu
-  Ctrl+S, F9       save, load the last save
+  Ctrl+S, F9       quick save, load the quick save
   F11              full screen
 
 SAVING
-The war saves itself every few minutes and when you leave. Ctrl+S saves at once; Load and Save are in the menu.
+The war saves itself every few minutes and when you leave. Ctrl+S makes a quick save at once and F9 opens it again; Load and Save are in the menu.
 Saves are kept in %APPDATA%\{NAME}\saves. Paste that into the address bar of a folder to find them.
 
 IF IT IS SLOW
