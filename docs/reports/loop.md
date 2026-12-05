@@ -34,3 +34,11 @@
 - Ore has other colours on the war's map than on the preview.
 - The strip of squads is unreadable at 50. `PlayApp` doesn't use `Run` yet: 4x is the fastest.
 - Never run with the Vulkan checks on, which aren't installed here. A great fight was not measured in the window on the planet.
+
+## Repaired after the review (loop/base, second run)
+- **Building places are given back.** When the 1,200 places are full, the oldest outline given up, then the oldest ruin, gives its place; numbers are never used twice. `CanBuild` says "No more buildings fit" and nothing is paid before `Place` can work. Test `BuildingPlacesAreGivenBack` (broken on purpose: it failed at round 1,176).
+- **Marks fade in a long war.** Roads that trucks wear and the yards of buildings are like footprints now (`Earth.Wear(..., fades: true)`), and a page of footprints is grass again only when nobody has walked there for 5 minutes (it used to be forgotten while still walked on, over and over: 6 pages a tick in hour 2). Craters, banks and trenches still stay for ever. New: `Dirtside.Tool planet --age`.
+- **The Hive's new places have their own burrows:** `DigBurrow` and `RaiseHouse(..., burrow)` in the joint. Test `ANewPlaceHasItsOwnBurrow`.
+- **A map of the way that was given to another goal is refused** to whoever still holds its old number (the number carries the map's birth). Test `AWayGivenAwayIsRefused` (broken on purpose: it failed).
+- `RaiseInto` (new men into a thin squad), `RearOf` and `Lives` (hooks for hands, already wired into Men.cs and Squads.cs). 48 howitzers and 48 mortars instead of 12 each. Joint edits: `BattleSim.War.cs` (Place, Room, OldestRuin, DigBurrow, RaiseInto, RaiseHouse), `Build.cs` (two lines), `Rides.cs` (one), `Muster.cs` (HeapBurrow split out), `Men.cs` (two), `Squads.cs` (one). View.cs untouched. Old saves of a war no longer open (more places for guns); nobody has one yet.
+- Plan, `LOOP.md`, `CONTRACTS.md`, `DEMO_TABLE.md`: defences, two lines at the ship, research that opens things, ore the short way and shells first, a calm start, the smallest arms race, limits shown, the whole war played once before handover, an owner for every shared function.

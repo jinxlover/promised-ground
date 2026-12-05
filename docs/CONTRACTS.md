@@ -12,9 +12,29 @@ For builders. Change one of these files only by adding, and say so in your repor
 ## Between the parts of the rules (`src/Dirtside.Sim/War`)
 - **`BattleSim.War.cs` is the joint: nobody's.** Fixed order in a tick (`StepWar`). A small edit there is allowed, with a line in your report.
 - **Everybody is one tick's work of many threads:** `Hand`, `Toils`, `Building`, `Builds`, `ThinkSquad` write only their own body or group and leave an `Fx` for the rest. `StepX` and everything from `Carry` is one thread.
-- **Who calls whom.** Goods change hands only in `Supply` (`Stored`, `CanPay`, `Pay`, `PayBack`, `Draw`). Buildings stand and fall only through the joint (`Place`, `Finish`, `Wreck`). New bodies only through `RaiseSquad`, `RaiseHouse`, `RaiseHand`, `Commission`. The Hive commands nests only through `GiveHouse`.
-- **Far to go:** `Task.Way = 1 + Ways.Ask(x, z, _tick, fromX, fromZ)` from one thread, again at least every 30 s. Send many to one place, not each to his own.
-- **128 squads** fit (one bit each in what is seen), 80 trucks, 240 workers, 1,200 buildings, 20,000 bugs, 12 howitzers and 12 mortars. Numbers that size an array are `"acts": "new"`.
+- **Who calls whom.** Goods change hands only in `Supply` (`Stored`, `CanPay`, `Pay`, `PayBack`, `Draw`). Buildings stand and fall only through the joint (`Place`, `Finish`, `Wreck`). New bodies only through `RaiseSquad`, `RaiseInto` (new men into the dead places of a squad that stands), `RaiseHouse`, `RaiseHand`, `Commission`. The Hive commands nests only through `GiveHouse`.
+- **Room for buildings.** Ask `Room()` before taking a price; `Place` may return null only when there is none. When the war's 1,200 places are full, the oldest outline given up, then the oldest ruin, gives its place (never a headquarters). Numbers are never given twice; hold buildings by `Number` (`Find`), never by slot.
+- **A new place of the Hive:** `DigBurrow(x, z, yaw)` raises the burrow and returns its number; `RaiseHouse(size, seam, x, z, burrow)` makes nests that come up and go home there. Nothing else adds burrows.
+- **Far to go:** `Task.Way = 1 + Ways.Ask(x, z, _tick, fromX, fromZ)` from one thread, **again at least every 5 s** while on the way (same goal: same map, cheap). Send many to one place, not each to his own. When more than 192 goals are wanted at once, the map asked for longest ago is given to the newcomer; its old number is then refused (`Next` says no, `Holds` is false) and its holders go straight until they ask again.
+- **128 squads** fit (one bit each in what is seen; Engineers are squads), and apart from them 80 trucks, 240 workers, 48 howitzers and 48 mortars; 1,200 buildings; 20,000 bugs. Where a limit bites, the panel greys the button and says it ("Most guns: 48 of 48"). Numbers that size an array are `"acts": "new"`.
+- **Marks on the ground** in a war: `Earth.Wear(..., fades: true)` for roads and yards; they are grass again, the oldest first, when pages run short. Craters, banks and trenches stay for ever (watch them with `planet --age`).
+- **A war of tens of hours:** before joining, every track runs `Dirtside.Tool planet --age` (10 game hours, about 15 minutes) with its part working, and writes its last line in its report. It fails when the ground still grows in the second half.
+
+## Functions that two tracks need (owner, and who calls it)
+| | Owner | Called from |
+|---|---|---|
+| `CanBuild`, `Footing.Fits` (no building in water), the 25 m between mines (`war.json` buildings.mine.gap) | build | the window, `GiveWar` |
+| `RearOf(q)`: where broken men run (away from known bugs); `Lives(q)`: experience from living through fights | hands (`Steady.cs`) | `Men.cs`, `Squads.cs` (already wired) |
+| `Rear(q)`: where a squad falls back to | build; hands may call its own instead from `Orders.cs` | `Orders.cs` |
+| `Commission(x, z)` | hands | build (`StepMaking`) |
+| `RaiseInto` | joint | build ("Fill a squad") |
+| `DigBurrow`, `RaiseHouse(..., burrow)` | joint | hive |
+| `State.cs`: `Household` fields | hive, marked | |
+| `State.cs`: the squad's order queue | hands, marked | |
+| `war.json`, `settings.json`, `WarData.cs` | each its own sections | joined in the order works, build, hive, hands, panels |
+
+## The New war page
+Its settings beyond `WarSetup` (each side's stock, both headquarters' health and armour, the price of people, link range, boldness, how fast they change) are **changed numbers**: the same route as F1 (`BattleNumbers`, "Changed"), saved with the war. Panels adds no field to the rules for them.
 
 ## Between the parts of the window (`PlayContext` in `PlayPart.cs`)
 | | |

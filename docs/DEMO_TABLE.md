@@ -16,8 +16,8 @@ From `DEMO.md` and `PLAN.md` section 1, 4 December 2026. **Done** = seen working
 | Carry ammunition to the front and go short when you don't; ammunition looks after itself; few kinds, short chains; you choose depots and what is first ✔ | Stand-in: depots fill by magic, trucks drive empty | works |
 | Soldiers arrive armed; their guns are never made or refilled ✔ | Done | base |
 | Artillery pieces made in their own building, researched first ✔ | Stand-in: research and gun works exist, pits need a finished gun | build |
-| Research ✔; keep the first list short | One entry (artillery) | build |
-| Engineers build everything; every squad's own engineer builds field defences only ✔ | Stand-in: outlines rise by themselves | build |
+| Research ✔; keep the first list short | One entry (artillery). Planned: five, most open something new, its own line at the ship | build |
+| Engineers build everything, defences and works ✔; every squad's own engineer builds field defences only ✔ | Stand-in: outlines rise by themselves. Planned: a trench line and a bunker as stand-ins | build |
 | People and Engineers ordered for a price at the headquarters; no civilians ✔ | Done except refilling a thin squad and officers | build |
 | The Hive grows by itself, the same way its own way, and leaves you alone until your side attacks ✔ | Passive until hurt; grows nothing; three nests at the ship | hive |
 | Its own logic: bugs recycle and carry the dead home; humans burn and spend ✔ | Missing | hive, works |
@@ -39,7 +39,9 @@ From `DEMO.md` and `PLAN.md` section 1, 4 December 2026. **Done** = seen working
 | Everything a player sees says Promised Ground ✔ | Done | base |
 | Gameplay before looks: plain readable stand-ins, no new models ✔ | Rule | all |
 | Vehicles and supply are in ✔ | Trucks only; tanks are build 3 in `DEMO.md` (question to the user) | works |
-| The arms race is the feel of the whole game ✔ | Not in this demo (question to the user) | later |
+| The arms race is the feel of the whole game ✔ | Planned as the smallest stand-in: new nests lean to what does best, `hive.change` (0 is off); question to the user | hive |
 | Players can change the colour scheme ✔ | With the models, later | later |
 | The last test: push it until it breaks ✔ | After everything else | at the end |
 | The final check by an agent who has never played an RTS ✔ | After the breaking test | at the end |
+| The whole war played once, from landing to a headquarters falling, by orders only, before the user gets it | Planned after the join (`LOOP.md`) | at the end |
+| Limits shown where they bite (squads, guns, trucks, workers, buildings) | 48 howitzers and 48 mortars now; buildings give their place back; greyed buttons planned | base, panels |
