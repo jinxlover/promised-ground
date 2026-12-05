@@ -199,15 +199,16 @@ public sealed partial class BattleSim
                     if (left < Math.Min(su.Least, free)) continue; var a = Apart(x, s); if (a < bd) { bd = a; to = x; room = left; }
                 }
                 if (to is null) continue; var wanted = false; for (var o = 0; o < n && !wanted; o++) wanted = h.Need[o * WarState.Goods + g] > 0 && Apart(w.Buildings[o], s) <= bd; if (wanted) continue;
-                Line(s, to); Job(s, to, (Good)g, Math.Min(free, room), to.First || over > 0);
+                Line(s, to); Job(s, to, (Good)g, Math.Min(free, room), to.First, over > 0);
             }
         }
         Assign();
     }
 
-    private void Job(Structure from, Structure to, Good g, int need, bool first)
+    /// <summary>Something to carry. First: for the building put first. Soon: ore that lies where ammunition should, which goes right after ammunition.</summary>
+    private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {
-        var h = _haul; if (need <= 0 || h.JobsN >= Haulage.MostJobs) return; h.Jobs[h.JobsN++] = new Haulage.Job { From = from.Slot, To = to.Slot, Need = need, Good = g, First = (byte)(first ? 0 : Ammo(g) ? 1 : 2) };
+        var h = _haul; if (need <= 0 || h.JobsN >= Haulage.MostJobs) return; h.Jobs[h.JobsN++] = new Haulage.Job { From = from.Slot, To = to.Slot, Need = need, Good = g, First = (byte)(first ? 0 : Ammo(g) || soon ? 1 : 2) };
     }
 
     /// <summary>The line from one store to another, made if it isn't there yet.</summary>
