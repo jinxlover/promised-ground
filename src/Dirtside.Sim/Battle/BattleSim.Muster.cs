@@ -206,9 +206,9 @@ public sealed partial class BattleSim
         _burrows = dug.ToArray(); HeapBurrows();
     }
 
-    private void HeapBurrows()
+    private void HeapBurrows() { foreach (var b in _burrows) HeapBurrow(b); }
+    private void HeapBurrow(Burrow b)
     {
-        foreach (var b in _burrows)
         {
             float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw); _field.Land?.Wear(b.X + s * 3, b.Z + c * 3, 13, 0.95f);
             foreach (var (ahead, aside, r, height) in (ReadOnlySpan<(float, float, float, float)>)[(-0.5f, 0, 6.2f, 2.3f), (1.8f, -4.2f, 3.4f, 1.5f), (1.8f, 4.2f, 3.4f, 1.6f), (-4, 2.5f, 3.6f, 0.9f), (-3.2f, -3.2f, 3.2f, 0.8f)]) _g.Mound(b.X + s * ahead + c * aside, b.Z + c * ahead - s * aside, r, height);

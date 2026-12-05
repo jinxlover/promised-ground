@@ -82,7 +82,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>Feet press the grass down, a few bodies each tick.</summary>
     private void Tread(Earth e)
     {
-        for (var i = _tick % 32; i < _b.Length; i += 32) { ref var b = ref _b[i]; if (!b.Gone && !b.Riding && !b.InTrench && b.VX * b.VX + b.VZ * b.VZ > 0.1f) e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); }
+        e.Now = _tick; for (var i = _tick % 32; i < _b.Length; i += 32) { ref var b = ref _b[i]; if (!b.Gone && !b.Riding && !b.InTrench && b.VX * b.VX + b.VZ * b.VZ > 0.1f) e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); }
     }
 
     // Measuring only: nothing in the battle reads these.

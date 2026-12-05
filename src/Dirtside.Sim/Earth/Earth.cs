@@ -65,6 +65,8 @@ public sealed class Earth : ILoaded
         internal int X, Z, X0, Z0, X1 = -1, Z1 = -1;
         /// <summary>Feet: nothing but feet has ever been here. Fresh: somebody trod here since it was last looked at.</summary>
         internal bool Feet, Fresh;
+        /// <summary>When feet (or fading wear) last came here, by <see cref="Now"/>.</summary>
+        internal int Trod;
         public Page() => Array.Fill(Shape, Untouched);
         internal void Clear() { Touch(); Array.Fill(Shape, Untouched); Array.Clear(Soil); Trench = Feet = Fresh = false; X1 = -1; }
     }
@@ -220,6 +222,8 @@ public sealed class Earth : ILoaded
 
     /// <summary>Ground worn by long use (a yard, the edge of a trench, a much-shelled field): bare earth with ragged islands of grass left in it. No height.</summary>
     public void Wear(double x, double z, float radius, float amount) => Each(x, z, radius * 1.35f, radius * 1.35f, false, false, new Worn(radius, amount));
+    /// <summary>The same, but the mark may fade: where nothing else was done, its page is grass again when pages run short (<see cref="MostTrodden"/>), the oldest first, like footprints. For roads and yards in a war of tens of hours.</summary>
+    public void Wear(double x, double z, float radius, float amount, bool fades) => Each(x, z, radius * 1.35f, radius * 1.35f, false, false, new Worn(radius, amount), fades);
 
     /// <summary>Feet: grass is pressed flat and slowly worn away. No height, and no entry of its own in <see cref="Changes"/>, so it is cheap enough for thousands of bodies.</summary>
     public void Trample(double x, double z, float radius, float amount)
@@ -227,7 +231,7 @@ public sealed class Earth : ILoaded
         int x0 = (int)Math.Floor((x - radius) / Cell), x1 = (int)Math.Floor((x + radius) / Cell), z0 = (int)Math.Floor((z - radius) / Cell), z1 = (int)Math.Floor((z + radius) / Cell); var r2 = 1 / (radius * radius);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)
         {
-            var page = PageAt(0, px, pz); if (page is null) { if (PageCount >= MostTrodden && !Overgrow()) continue; page = Make(0, px, pz); page.Feet = true; _feet.Enqueue(page); } page.Touch(); page.Fresh = true; int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
+            var page = PageAt(0, px, pz); if (page is null) { if (PageCount >= MostTrodden && (Now < _fullUntil || !Overgrow())) continue; page = Make(0, px, pz); page.Feet = true; _feet.Enqueue(page); } page.Touch(); page.Fresh = true; page.Trod = Now; int ax = Math.Max(x0, px << 6) & 63, bx = Math.Min(x1, (px << 6) + 63) & 63, az = Math.Max(z0, pz << 6) & 63, bz = Math.Min(z1, (pz << 6) + 63) & 63;
             for (var iz = az; iz <= bz; iz++)
             {
                 var dz = (float)(((pz << 6) + iz + 0.5) * Cell - z);
@@ -325,12 +329,15 @@ public sealed class Earth : ILoaded
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void Each<T>(double x, double z, float reachX, float reachZ, bool trench, bool height, T touch) where T : struct, ITouch
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void Each<T>(double x, double z, float reachX, float reachZ, bool trench, bool height, T touch, bool fades = false) where T : struct, ITouch
     {
         int x0 = (int)Math.Floor((x - reachX) / Cell), x1 = (int)Math.Floor((x + reachX) / Cell), z0 = (int)Math.Floor((z - reachZ) / Cell), z1 = (int)Math.Floor((z + reachZ) / Cell);
         for (var pz = z0 >> 6; pz <= z1 >> 6; pz++) for (var px = x0 >> 6; px <= x1 >> 6; px++)
         {
-            var page = Make(0, px, pz); page.Trench |= trench; page.Feet = false; int ax = Math.Max(x0, px << 6), bx = Math.Min(x1, (px << 6) + 63), az = Math.Max(z0, pz << 6), bz = Math.Min(z1, (pz << 6) + 63);
+            Page page; if (!fades) { page = Make(0, px, pz); page.Trench |= trench; page.Feet = false; }
+            else if (PageAt(0, px, pz) is { } there) { page = Make(0, px, pz); page.Fresh |= page.Feet; page.Trod = Now; }
+            else { if (PageCount >= MostTrodden && (Now < _fullUntil || !Overgrow())) continue; page = Make(0, px, pz); page.Feet = page.Fresh = true; page.Trod = Now; _feet.Enqueue(page); }
+            int ax = Math.Max(x0, px << 6), bx = Math.Min(x1, (px << 6) + 63), az = Math.Max(z0, pz << 6), bz = Math.Min(z1, (pz << 6) + 63);
             for (var iz = az; iz <= bz; iz++)
             {
                 var row = (iz & 63) << 6; var dz = (float)((iz + 0.5) * Cell - z);
@@ -375,11 +382,11 @@ public sealed class Earth : ILoaded
     /// <summary>How many of the coarser copies feet are worth: a path is nothing in a picture of a whole country.</summary>
     private const int FeetLevels = 6;
 
-    /// <summary>The page that feet, and only feet, left longest ago is grass again. False: there is none.</summary>
+    /// <summary>A page that only feet (or fading wear) made, and that nobody has walked on for <see cref="FeetLast"/>, is grass again. False: there is none; then no new footprints are made for a while.</summary>
     private bool Overgrow()
     {
-        for (var n = _feet.Count; n > 0; n--) { var p = _feet.Dequeue(); if (!p.Feet) continue; if (p.Fresh && n > 1) { p.Touch(); p.Fresh = false; _feet.Enqueue(p); continue; } Forget(p); return true; }
-        while (_feet.Count > 0) { var p = _feet.Dequeue(); if (!p.Feet) continue; Forget(p); return true; } return false;
+        for (var n = _feet.Count; n > 0; n--) { var p = _feet.Dequeue(); if (!p.Feet) continue; if (Now - p.Trod < FeetLast) { _feet.Enqueue(p); continue; } Forget(p); return true; }
+        _fullUntil = Now + 200; return false; // everything is still walked on: no new footprints for ten seconds, rather than forgetting what is in use
     }
 
     private void Forget(Page gone)
@@ -404,8 +411,10 @@ public sealed class Earth : ILoaded
         _baseClock++; for (var n = 0; n < 64 && _baseN > most; n++) { var old = -1; for (var i = 0; i < _base.Length; i++) if (_base[i] is not null && (old < 0 || _baseUsed[i] < _baseUsed[old])) old = i; if (old < 0 || _baseUsed[old] >= _baseClock - 1) return; foreach (var p in _base[old]!) if (p is not null) _baseN--; _base[old] = null; }
     }
 
-    /// <summary>The most pages while feet make new ones (32 KB each): then what feet left longest ago is overgrown again. What shells and spades did stays for ever.</summary>
+    /// <summary>The most pages while feet make new ones (32 KB each): then what feet left longest ago is overgrown again. What shells and spades did stays for ever; roads and yards worn with fades: true are like feet.</summary>
     public int MostTrodden { get; set; } = int.MaxValue;
+    /// <summary>The tick, set by whoever steps the battle; and how long (in ticks) a page of footprints is kept after feet last came, before it may be grass again.</summary>
+    public int Now { get; set; } public int FeetLast { get; set; } = 6000; private int _fullUntil;
 
     /// <summary>Makes this many pages ready for wherever they will be needed, on a map too large for <see cref="Reserve"/>.</summary>
     public void Spare(int pages) { for (var level = 0; level < Levels; level++) _pages[level].EnsureCapacity(Math.Max(64, pages >> level)); _spare.EnsureCapacity(pages); while (_spare.Count < pages) _spare.Push(new Page()); }

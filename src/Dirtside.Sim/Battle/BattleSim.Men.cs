@@ -14,12 +14,12 @@ public sealed partial class BattleSim
         if (b.Riding) { RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
-        if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; fx.Decide(i, false, Choice.Run, Why.Afraid, q.RearX, q.RearZ); }
+        if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; var rear = RearOf(q); fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
         if (b.Broken)
         {
             if (b.Carries >= 0) fx.Add(FxKind.Put, i); if (b.Threat < 0 && think && Closest(b.X, b.Z, 28, Side.Bugs, true) < 0) b.Nerve += 1.6f; if (b.Nerve > p.Mend) { b.Broken = false; fx.Decide(i, false, Choice.Rally, Why.Calm, b.X, b.Z); }
             b.Up = false; b.Reload = MathF.Max(b.Reload, 0); if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.2f) { Close(i, ref b, fx); return; }
-            if (!GoTo(i, ref b, q.RearX + b.Slot % 4 * 2, q.RearZ + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
+            var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
         if (b.Role >= Role.Hand) { Hand(i, ref b, q, fx); return; }
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }

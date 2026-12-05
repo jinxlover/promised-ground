@@ -95,13 +95,20 @@ internal sealed class WayMaps : ILoaded
 
     // ---- Asking
 
-    /// <summary>The number of the map to a place, for somebody at fromX, fromZ (left out: for everybody, anywhere). Ask again at least every half minute as long as it is used, or it is given up. One thread.</summary>
+    /// <summary>A map's number as handed out: its place and how often that place was given before. A number from before the place was given to another goal is refused, so nobody follows somebody else's map.</summary>
+    private int Handle(int map) => map | (_map[map].Born & 0x3FFFFF) << 8;
+    private Map? Held(int handle, out int map) { map = handle & 0xFF; if (handle < 0 || map >= Maps) return null; var m = _map[map]; return (m.Born & 0x3FFFFF) == handle >> 8 ? m : null; }
+    /// <summary>True while the number still means the map it was given for.</summary>
+    public bool Holds(int handle) => Held(handle, out _) is { Goal: >= 0 };
+
+    /// <summary>The number of the map to a place, for somebody at fromX, fromZ (left out: for everybody, anywhere). Ask again at least every half minute as long as it is used, or it is given up;
+    /// if its place was given to another goal meanwhile, the old number is refused (Next says no) until you ask again. One thread.</summary>
     public int Ask(float x, float z, int tick, float fromX = float.NaN, float fromZ = float.NaN)
     {
         var goal = Dry(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; }
         if (at < 0) { at = old; LetGo(at); _map[at].Goal = goal; if (_map[at].At.Length == 0) { _map[at].At = new Fine?[_t * _t]; _map[at].Asked = new int[_t * _t]; } }
-        var m = _map[at]; m.Used = tick; if (float.IsNaN(fromX)) { if (!m.Whole) { m.Whole = true; if (m.Reach != None) Solve(at); } return at; }
-        var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost!.At[from] <= m.Reach)) return at; if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return at; } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return at;
+        var m = _map[at]; m.Used = tick; if (float.IsNaN(fromX)) { if (!m.Whole) { m.Whole = true; if (m.Reach != None) Solve(at); } return Handle(at); }
+        var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost!.At[from] <= m.Reach)) return Handle(at); if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return Handle(at); } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return Handle(at);
     }
 
     /// <summary>The square of a place. Where a river runs through it: the nearest square that can be walked on the same bank, so that nobody is sent to the wrong side.</summary>
@@ -118,9 +125,9 @@ internal sealed class WayMaps : ILoaded
     }
 
     /// <summary>Where to walk to first on the way from here. False: near enough to walk straight, or there is no map yet. Any thread. Looking: for a picture, so nothing is asked for.</summary>
-    public bool Next(int map, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false)
+    public bool Next(int handle, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false)
     {
-        nx = nz = 0; if (map < 0) return false; var m = _map[map]; if (!m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < 64 * 64) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
+        nx = nz = 0; if (Held(handle, out var map) is not { } m || !m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < 64 * 64) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
         if (Volatile.Read(ref m.At[tile]) is { } f)
         {
             if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost.At; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at; for (var step = 0; step < ahead; step++)
@@ -137,12 +144,12 @@ internal sealed class WayMaps : ILoaded
     }
 
     /// <summary>Metres to go from here, about; a very large number when there is no way or no map yet.</summary>
-    public float Far(int map, float x, float z) { if (map < 0 || !_map[map].Made) return 1e6f; var v = _map[map].Cost!.At[BigAt(x, z)]; return v >= None || v > _map[map].Reach ? 1e6f : v * (Cell / Flat); }
+    public float Far(int handle, float x, float z) { if (Held(handle, out _) is not { Made: true } m) return 1e6f; var v = m.Cost!.At[BigAt(x, z)]; return v >= None || v > m.Reach ? 1e6f : v * (Cell / Flat); }
 
     /// <summary>The whole way, for drawing. Returns how many points.</summary>
     public int Copy(int map, float x, float z, Span<Vector2> into, int every = 3)
     {
-        if (into.Length < 2) return 0; var n = 0; into[n++] = new Vector2(x, z); while (n < into.Length - 1 && Next(map, into[n - 1].X, into[n - 1].Y, out var a, out var b, every, true)) into[n++] = new Vector2(a, b); if (map >= 0 && _map[map].Goal >= 0) into[n++] = Middle(_map[map].Goal); return n;
+        if (into.Length < 2) return 0; var n = 0; into[n++] = new Vector2(x, z); while (n < into.Length - 1 && Next(map, into[n - 1].X, into[n - 1].Y, out var a, out var b, every, true)) into[n++] = new Vector2(a, b); if (Held(map, out _) is { Goal: >= 0 } held) into[n++] = Middle(held.Goal); return n;
     }
 
     // ---- Working. Turn (one thread) says what is done next and takes in what is done; Slice and Piece do it, while nobody moves.

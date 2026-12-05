@@ -14,7 +14,7 @@ public sealed partial class BattleSim
         if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) return;
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
         var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !q.HoldFire) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
-        if (q.Near + q.Inside > 0) q.Quiet = _tick;
+        if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); // hands: experience (Steady.cs)
         switch (q.Order)
         {
             case Order.Outpost when !q.Player: if (q.Near >= s.OutpostCrowd || q.Able < q.Count * 0.7f || q.Ammo < 0.12f) { fx.Decide(q.I, true, Choice.FallBack, q.Near >= s.OutpostCrowd ? Why.Crowded : Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(0, 0, q.Z)); } break;

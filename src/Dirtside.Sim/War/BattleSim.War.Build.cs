@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var ours = Find(o.Group) is { Side: Side.Humans } f ? f : null; switch (o.Kind)
         {
-            case OrderKind.Build: { var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; if (d.Does == Purpose.Bank) { Banks(o); return; } if (Pay(Side.Humans, d.Cost)) Place(o.What, o.X, o.Z, Faces(o), 0); break; }
+            case OrderKind.Build: { var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; if (d.Does == Purpose.Bank) { Banks(o); return; } if (Room() && Pay(Side.Humans, d.Cost)) Place(o.What, o.X, o.Z, Faces(o), 0); break; }
             case OrderKind.Remove: { if (ours is null || ours == w.Ship || ours.Ruin) return; PayBack(Side.Humans, KindOf(ours).Cost, ours.Built < 1 ? 1 : _d.Builders.TakenDown); Wreck(ours); break; }
             case OrderKind.First: { if (ours is null) return; foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
             case OrderKind.Make: { if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= 40) return; if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); break; }
@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     public BuildGuess CanBuild(in Told o)
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var pay = CanPay(d.Whose, d.Cost); BuildGuess No(string why) => new(false, why, -1, d.Seconds, pay);
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("First: " + LockOf(d.Needs)); if (d.Does == Purpose.Bank) return new BuildGuess(true, "", -1, d.Seconds * MathF.Max(2, Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ))), true); if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), _d.Builders.Steep, out var why)) return No(why);
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("First: " + LockOf(d.Needs)); if (d.Does == Purpose.Bank) return new BuildGuess(true, "", -1, d.Seconds * MathF.Max(2, Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ))), true); if (!Room()) return No("No more buildings fit"); if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), _d.Builders.Steep, out var why)) return No(why);
         foreach (var s in _w.Buildings) { if (s.Ruin) continue; var k = KindOf(s); var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; if ((s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z) < r * r) return No("Too near to another building"); }
         var patch = -1; if (d.Does == Purpose.Mine) { patch = PatchAt(o.X, o.Z, d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay);
     }

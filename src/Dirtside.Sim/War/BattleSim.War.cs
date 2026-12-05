@@ -37,7 +37,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
 public sealed partial class BattleSim
 {
-    private WarState? _w; private int _gangs; private ushort[] _gen = []; internal const int TruckSlots = 80; private const int SquadSlots = MostEyes, TubeSlots = 12, WorkerSlots = 240, Gang = 40, SparePages = 2500, MostTrodden = 5000;
+    private WarState? _w; private int _gangs; private ushort[] _gen = []; internal const int TruckSlots = 80; private const int SquadSlots = MostEyes, TubeSlots = 48, WorkerSlots = 240, Gang = 40, SparePages = 2500, MostTrodden = 5000;
 
     /// <summary>A war from its number: the same number, setup, numbers and orders give the same war.</summary>
     public static BattleSim NewWar(ulong seed, WarSetup war, BattleData? data = null, int threads = 0)
@@ -85,11 +85,12 @@ public sealed partial class BattleSim
         for (var m = 0; m < many; m++) if (trade == Trade.Engineers || m == 5) _b[q.First + m].Role = Role.Engineer; q.Order = Order.Hold; return k;
     }
 
-    /// <summary>A whole household stands at a place and waits there. Its number, or -1: no room. This is how the Hive delivers. Seam: its shell (<see cref="BattleData.Shells"/>).</summary>
-    private int RaiseHouse(int size, int seam, float x, float z)
+    /// <summary>A whole household stands at a place and waits there. Its number, or -1: no room. This is how the Hive delivers. Seam: its shell (<see cref="BattleData.Shells"/>).
+    /// Burrow: where it comes up and goes home (<see cref="DigBurrow"/>); -1: the nearest there is.</summary>
+    private int RaiseHouse(int size, int seam, float x, float z, int burrow = -1)
     {
         var at = FreeHouse(); if (at < 0) return -1; var h = _houses[at]; var hd = _d.Household; size = Math.Min(size, h.Count); h.Seam = (byte)seam; h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; h.Signal = seam == 2 ? _d.Shells[2].Signal : 1; h.Used = h.Start = size; h.Target = -1; h.Attacks = h.Shock = 0; h.StungAt = -100000;
-        Array.Clear(h.Gun); Array.Clear(h.Heat); for (var k = 0; k < _burrows.Length; k++) { float a = _burrows[k].X - x, b = _burrows[k].Z - z, c = _burrows[h.Burrow].X - x, e = _burrows[h.Burrow].Z - z; if (a * a + b * b < c * c + e * e) h.Burrow = k; } h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
+        Array.Clear(h.Gun); Array.Clear(h.Heat); if ((uint)burrow < (uint)_burrows.Length) h.Burrow = burrow; else for (var k = 0; k < _burrows.Length; k++) { float a = _burrows[k].X - x, b = _burrows[k].Z - z, c = _burrows[h.Burrow].X - x, e = _burrows[h.Burrow].Z - z; if (a * a + b * b < c * c + e * e) h.Burrow = k; } h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
         int Share(float s, int least) => Math.Min(size, Math.Max(least, (int)MathF.Round(size * s))); int biers = size >= 60 ? (int)MathF.Round(size * hd.Biers) : 0, shields = Share(hd.Shovellers, 1), beadles = Share(hd.Beadles, 2), censers = Share(hd.Censers, 0), porters = Share(hd.Porters, 0); var edge = _g.Half - 4;
         for (var m = 0; m < size; m++)
         {
@@ -103,6 +104,25 @@ public sealed partial class BattleSim
     /// <summary>A new household waits where it is for the Hive's word.</summary>
     private void Settled(Household h, float x, float z) { h.Player = true; h.Awake = _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; Publish(h); }
 
+    /// <summary>The Hive digs a burrow at one of its new places: nests raised with it (<see cref="RaiseHouse"/>) come up there and go home there. Its number, or -1: no room for the building. One thread.</summary>
+    private int DigBurrow(float x, float z, float yaw)
+    {
+        if (Place(BuildingKind("bug_burrow"), x, z, yaw, 1) is null) return -1; var b = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Array.Resize(ref _burrows, _burrows.Length + 1); _burrows[^1] = b; HeapBurrow(b); return _burrows.Length - 1;
+    }
+
+    /// <summary>New men fill the places of the dead in a squad that still stands. They are put down at x, z, armed, and go to their places in the squad (far away: give them a way, or a ride).
+    /// How many came; 0: no such squad, or nobody is missing. This is how the ship fills a thin squad. One thread.</summary>
+    private int RaiseInto(int squad, int many, float x, float z)
+    {
+        if ((uint)squad >= (uint)Infantry) return 0; var q = _squads[squad]; if (q.Able == 0) return 0; var n = 0;
+        for (var m = 0; m < q.Count && n < many; m++)
+        {
+            var i = q.First + m; if (_b[i].Act != Act.Dead || !_b[i].Gone) continue; var role = q.Trade == Trade.Engineers || m == 5 ? Role.Engineer : m switch { 1 => Role.Gunner, 2 => Role.Assistant, 3 => Role.Launcher, 4 => Role.Medic, _ => Role.Rifleman };
+            _b[i] = Person(NewId(i), q.I, m, role, _dice.Range(_d.People.SkillLeast, _d.People.SkillMost)); Stand(ref _b[i], x + n % 4 * 1.5f, z + n / 4 * 1.5f, -1); SetPost(i); n++; q.Used = Math.Max(q.Used, m + 1);
+        }
+        q.Able += n; q.Fit += n; return n;
+    }
+
     // ---- Buildings
 
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
@@ -111,11 +131,21 @@ public sealed partial class BattleSim
     private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun);
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
-    /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: too many, or the kind doesn't exist.</summary>
+    /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
+    /// When all places are taken, the oldest ruin gives its place: first an outline that was given up, then any ruin. Its number is never given again.</summary>
     private Structure? Place(int kind, float x, float z, float yaw, float built)
     {
-        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length || w.Buildings.Count >= WarState.Most) return null; var d = _d.Buildings[kind]; var s = new Structure { Slot = w.Buildings.Count, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; w.Buildings.Add(s);
+        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length) return null; var slot = w.Buildings.Count < WarState.Most ? w.Buildings.Count : OldestRuin(); if (slot < 0) return null; var d = _d.Buildings[kind];
+        var s = new Structure { Slot = slot, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; if (slot == w.Buildings.Count) w.Buildings.Add(s); else w.Buildings[slot] = s;
         if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
+    }
+
+    /// <summary>True: one more building fits into this war.</summary>
+    private bool Room() => _w!.Buildings.Count < WarState.Most || OldestRuin() >= 0;
+    /// <summary>The place of the ruin that goes first when the war is full: an outline given up before one that stood, the older before the newer. Never a headquarters. -1: none.</summary>
+    private int OldestRuin()
+    {
+        var w = _w!; var best = -1; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (!s.Ruin || s == w.Ship || s == w.Hive) continue; if (best < 0) { best = k; continue; } var b = w.Buildings[best]; if ((s.Built < 1) != (b.Built < 1) ? s.Built < 1 : s.Number < b.Number) best = k; } return best;
     }
 
     private int PatchAt(float x, float z, float reach) { var best = -1; var bd = 1e9f; for (var k = 0; k < _w!.Planet.Patches.Length; k++) { var p = _w.Planet.Patches[k]; var d = Vector2.Distance(new(p.X, p.Z), new(x, z)) - p.Radius; if (p.Left > 0 && d <= reach && d < bd) { bd = d; best = k; } } return best; }
@@ -123,7 +153,7 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep)));
+        var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep)));
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>

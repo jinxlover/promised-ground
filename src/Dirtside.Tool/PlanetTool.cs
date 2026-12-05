@@ -15,11 +15,12 @@ internal static class PlanetTool
             Dirtside.Tool planet --march            squads in trucks and on foot, and nests, all the way from one headquarters to the other, time run fast
             Dirtside.Tool planet --hour             an hour of a quiet war as fast as it goes
             Dirtside.Tool planet --hash [--also]    the fight's number at 1, 4 and 10 threads
+            Dirtside.Tool planet --age [--hours H]  a long quiet war (10 hours): squads sent over the planet, depots built and taken down; memory, pages, save size and speed every hour
             --march --where: where those still on the way are, every ten minutes
             All: [--seed N] [--half M] [--apart M] [--threads N] [--seconds S] [--bugs N] [--squads N]
             --again N: the same fight N times, and for each tick the quickest, so that what else the PC does counts less
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--fight" or "--also" or "--march" or "--hour" or "--hash" or "--where") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } } if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--fight" or "--also" or "--march" or "--hour" or "--hash" or "--where" or "--age" or "--parts") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } } if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 7); float half = (float)Num("--half", 16000), apart = (float)Num("--apart", half >= 8000 ? half >= 16000 ? half >= 24000 ? 27000 : 18000 : 9000 : 1600); var also = o.ContainsKey("--also"); var threads = (int)Num("--threads", 4);
         BattleSim Make(int squads, int bugs, int on) => BattleSim.NewWar(seed, new WarSetup(half, apart, squads, bugs), null, on);
         if (o.ContainsKey("--hash"))
@@ -35,6 +36,7 @@ internal static class PlanetTool
             Console.WriteLine($"the quickest of the runs for each tick (the PC had other work too): {Times.Say(least!)}; the dearest ticks: {string.Join(", ", least!.Select((t, i) => (t, i)).OrderByDescending(x => x.t).Take(5).Select(x => $"{x.i + 1} ({x.t:F0} ms)"))}"); return 0;
         }
         if (o.ContainsKey("--march")) { Where = o.ContainsKey("--where"); using var s = Make((int)Num("--squads", 20), (int)Num("--bugs", 5000), threads); March(s, Num("--seconds", 7200)); return 0; }
+        if (o.ContainsKey("--age")) { Parts = o.ContainsKey("--parts"); using var s = Make((int)Num("--squads", 38), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); return Age(s, Num("--hours", 10), half, seed); }
         if (o.ContainsKey("--hour"))
         {
             using var s = Make((int)Num("--squads", 10), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); var w = Stopwatch.StartNew(); var all = (int)(Num("--seconds", 3600) * 20); var done = 0; var worst = 0.0; var stops = 0; while (done < all) { var t = Stopwatch.GetTimestamp(); var n = s.Run(Math.Min(20, all - done), out var why); done += n; worst = Math.Max(worst, Stopwatch.GetElapsedTime(t).TotalMilliseconds / n); if (why != "" && stops++ < 5) Console.WriteLine($"stopped at {done / 20} s: {why}"); }
@@ -55,7 +57,7 @@ internal static class PlanetTool
             foreach (var h in Houses(s)) if (!before.Contains(h)) s.Give(new Order(OrderKind.Attack, h, x + 12, z + (h % 10 - 4.5f) * 26));
         }
     }
-    private static bool Where; private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
+    private static bool Where, Parts; private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
     private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[1024]; return g[..s.CopyGroups(g)]; }
     private static HashSet<int> Houses(BattleSim s) => Groups(s).Where(g => g.Kind == GroupKind.Household && g.Able > 0).Select(g => g.Number).ToHashSet();
 
@@ -72,6 +74,29 @@ internal static class PlanetTool
             if ((s.Tick - start) / 12000 == last) continue; if (Where) s.ShowAll = true; if (Where) foreach (var g in Groups(s)) if (goal.ContainsKey(g.Number) && !there.ContainsKey(g.Number) && g.Able > 0) { var held = 0; float hx = 0, hz = 0; foreach (ref readonly var b in s.Bodies) if (b.Act != Act.Dead && s.GroupOf(b.Id) == g.Number && b.Velocity.LengthSquared() < 0.04f) { held++; hx = (float)b.X; hz = (float)b.Z; } var k = s.Map is { } m ? m.Land.Lie(g.X, g.Z, out _).ToString() : ""; Console.WriteLine($"      {g.Kind} {g.Number}: {g.Able} at {g.X:F0}, {g.Z:F0} ({k}), {g.Doing}, {held} stand still, one at {hx:F0}, {hz:F0} {(s.Map is { } map && held > 0 ? map.Land.Lie(hx, hz, out _) : "")}"); } last = (s.Tick - start) / 12000; Console.WriteLine($"  {t / 60,5:F0} min in {w.Elapsed.TotalSeconds:F0} s ({t / w.Elapsed.TotalSeconds:F0} times as fast), {why} | " + string.Join(", ", Groups(s).Where(g => goal.ContainsKey(g.Number) && !there.ContainsKey(g.Number)).Take(6).Select(g => $"{g.Number} {g.Doing} {System.Numerics.Vector2.Distance(new(g.X, g.Z), goal[g.Number].To) / 1000:F1} km")));
         }
         var sec = w.Elapsed.TotalSeconds; var ticks = s.Tick - start; Console.WriteLine($"{there.Count} of {goal.Count} there; {ticks / 20 / 60} min of war in {sec:F0} s, {ticks / 20 / sec:F0} times as fast, {sec * 1000 / ticks:F2} ms a tick, {slow} steps alone; stuck {s.Tally.StuckMen} people, {s.Tally.StuckBugs} bugs; lost {s.Tally.MenLost} and {s.Tally.BugsLost}"); r.End();
+    }
+
+    /// <summary>A war growing old without a fight: every ten minutes about one squad in eight is sent somewhere on the planet, and a depot is put down by the ship and the one before taken down.
+    /// Every hour: what is kept, how many pieces of changed ground there are, what a save weighs and how quick a tick is. Fails when the ground keeps growing in the second half.</summary>
+    private static int Age(BattleSim s, double hours, float half, ulong seed)
+    {
+        var dice = new Random((int)seed); s.Building(s.War.Ours, out var ship); var depot = s.BuildingKinds.First(k => k.Name == "depot").Number; var last = -1; var into = new BuildingNow[2048]; var w = Stopwatch.StartNew(); var bytes = GC.GetTotalAllocatedBytes(); var ticks = 0; var pages = new List<int>();
+        Console.WriteLine("hour  kept MB  all MB  ground                                   save MB  ms a tick  times as fast  bytes a tick");
+        for (var hour = 1; hour <= hours; hour++)
+        {
+            var t0 = w.Elapsed.TotalSeconds; var b0 = GC.GetTotalAllocatedBytes(); var n0 = 0;
+            for (var part = 0; part < 6; part++)
+            {
+                foreach (var g in Groups(s)) if (g.Kind == GroupKind.Squad && g.Able > 0 && dice.Next(8) == 0) s.Give(new Order(OrderKind.Move, g.Number, (float)(dice.NextDouble() * 2 - 1) * (half - 2000), (float)(dice.NextDouble() * 2 - 1) * (half - 2000)));
+                if (last >= 0) s.Give(new Order(OrderKind.Remove, last)); var a = dice.NextDouble() * Math.Tau; s.Give(new Order(OrderKind.Build, s.War.Ours, ship.X + 150 * (float)Math.Cos(a), ship.Z + 150 * (float)Math.Sin(a), What: depot));
+                var done = 0; while (done < 12000) { var n = s.Run(Math.Min(1200, 12000 - done), out _); done += n; n0 += n; }
+                if (Parts) Console.WriteLine($"      {hour - 1}:{part + 1}0  {w.Elapsed.TotalSeconds - t0,6:F0} s  {s.Ground()}  {s.Timings()}"); last = -1; var c = s.CopyBuildings(into); for (var k = 0; k < c; k++) if (into[k].Kind == depot && !into[k].Ruin && (last < 0 || into[k].Number > last)) last = into[k].Number;
+            }
+            ticks += n0; var sec = w.Elapsed.TotalSeconds - t0; var kept = GC.GetTotalMemory(true) / 1048576.0; var all = Process.GetCurrentProcess().WorkingSet64 / 1048576.0; var alloc = (GC.GetTotalAllocatedBytes() - b0) / (double)n0;
+            var file = Path.Combine(Path.GetTempPath(), $"dirtside-age-{Environment.ProcessId}.save"); var held = Stopwatch.StartNew(); var save = Dirtside.Sim.Save.WarSave.Take(s, new Dirtside.Sim.Save.SaveInfo("", "", default, 0, "", "")); var still = held.Elapsed.TotalMilliseconds; save.Write(file); var size = new FileInfo(file).Length; File.Delete(file); var ground = s.Ground(); pages.Add(int.Parse(ground.Split("earth ")[1].Split(',')[0]));
+            Console.WriteLine($"{hour,4}  {kept,7:F0}  {all,6:F0}  {ground,-40} {size / 1048576.0,7:F1} ({still:F0} ms still)  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F0}");
+        }
+        var grew = pages.Count >= 4 && pages[^1] > pages[pages.Count / 2] * 1.1; Console.WriteLine(grew ? "GROWING: the ground still grows in the second half" : "the ground stays within its limit"); return grew ? 1 : 0;
     }
 
     /// <summary>How long each tick takes, and what the worst of them did.</summary>
