@@ -5,5 +5,6 @@ if (args.Length > 0 && args[0] == "planet") return Dirtside.Tool.PlanetTool.Run(
 if (args.Length > 0 && args[0] == "map") return Dirtside.Tool.MapTool.Run(args[1..]);
 if (args.Length > 0 && args[0] == "factory") return Dirtside.Tool.FactoryTool.Run(args[1..]);
 if (args.Length > 0 && args[0] == "supply") return Dirtside.Tool.SupplyTool.Run(args[1..]);
+if (args.Length > 0 && args[0] == "whole") return Dirtside.Tool.WholeTool.Run(args[1..]);
 if (args.Length > 0 && args[0] == "save") return Dirtside.Tool.SaveTool.Run(args[1..]);
 Console.Error.WriteLine("usage: Dirtside.Tool battle|war|planet|map|save|supply|factory ..."); return 2;
