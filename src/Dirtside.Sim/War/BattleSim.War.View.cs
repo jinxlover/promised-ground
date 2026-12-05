@@ -16,7 +16,7 @@ public sealed partial class BattleSim : IWar
     private string LockOf(string[]? needs) { if (needs is null) return ""; foreach (var n in needs) if (!Unlocked(n)) return LockOf(n); return ""; }
 
     public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Reach, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room)).ToArray();
-    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, "")).ToArray();
+    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs))).ToArray();
     public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "" }).ToArray();
 
     /// <summary>Where orbit saw the Hive at the landing: a circle of radius Guess that holds it, its middle off the Hive by up to half of that, the same in every run of this war.</summary>

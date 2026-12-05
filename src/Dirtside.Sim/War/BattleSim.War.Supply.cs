@@ -71,7 +71,7 @@ public sealed partial class BattleSim
                 }
                 case Purpose.Works:
                 {
-                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && ArmedWhyNot() is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
+                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && VehicleWhyNot(r.Raises!) is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
                     if (s.Work <= 0)
                     {
                         if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ = g; break; }

@@ -1,0 +1,13 @@
+namespace Dirtside.Sim.Battle;
+
+// Build 4 (C0 contract): vehicles a works raises (recipe "raises"). The gun truck is Build 3's (BattleSim.War.Armed.cs). The howitzer tank (recipe howitzer_tank, war.json "gunTank")
+// is the steer-rules track's; the battle tank, the Ox (recipe ox, war.json "battleTank"), the ox track's. Until they land, those two recipes wait with a reason and make nothing.
+public sealed partial class BattleSim
+{
+    /// <summary>Why a works can't begin the vehicle its recipe raises now, or "" when it can.</summary>
+    private string VehicleWhyNot(string raises) => raises switch
+    {
+        "gun_truck" => ArmedWhyNot(),
+        _ => "This vehicle comes in a later part of the build",
+    };
+}

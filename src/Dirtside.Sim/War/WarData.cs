@@ -20,7 +20,8 @@ public sealed partial class BattleData
     { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null) { public Cost Cost => new(Iron, Copper, Coal, 0); }
+    /// <param name="Needs">Build 4: research that must be known before the works may make it ("" or null: none).</param>
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null, string? Needs = null) { public Cost Cost => new(Iron, Copper, Coal, 0); }
 
     /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
     /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
@@ -67,7 +68,8 @@ public sealed partial class BattleData
 
     /// <param name="EnterEach">Seconds for one man to go in at the door (two at a time).</param>
     /// <param name="Blast">Share of a blast that reaches men inside; PortBlast: when it bursts within PortNear metres of his port. SwapAfter: seconds before a man with nothing to shoot moves to a free port that has.</param>
-    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2);
+    /// <param name="RunnerWait">Build 4: seconds since the bunker was last struck during which its runner waits inside; he goes out otherwise, even with bugs near the walls (the owner).</param>
+    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2, float RunnerWait = 5);
     /// <summary>Squads boarding a truck by order. Each: seconds for one man; Reach: metres from which they get on.</summary>
     public sealed record BoardData(float Each = 0.6f, float Reach = 8);
     /// <summary>A rally on a building: they stand round it, this many metres out from its walls.</summary>
@@ -92,7 +94,7 @@ public sealed partial class BattleData
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
         int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
-        float HelpReach = 150, int MinSquads = 2, float Think = 2);
+        float HelpReach = 150, int MinSquads = 2, float Think = 2, float BunkerReach = 40);
 
     public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
@@ -136,10 +138,10 @@ public sealed partial class BattleData
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
-        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null);
+        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null);
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
-    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0);
+    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0);
     /// <summary>Bugs mark bodies in a fight and carry them off after. MarkReach: how near a bug marks one; QuietReach: no fight this near; Calm: for so many seconds.</summary>
     public sealed record CarryData(float MarkReach = 30, float QuietReach = 120, float Calm = 20);
 }

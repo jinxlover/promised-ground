@@ -13,8 +13,11 @@
       { "name": "soak",  "shown": "Soak waves",   "after": "smoke", "meleeLost": 400, "bill": 12, "settle": 120 },
       { "name": "flame", "shown": "Flame bugs",   "after": "soak",  "meleeLost": 900, "settle": 300 },
       { "name": "gas",   "shown": "Gas grenades", "after": "smoke", "humansHome": 8, "settle": 180 },
-      { "name": "he",    "shown": "HE grenades",  "after": "gas",   "meleeLost": 2000, "humansHome": 25, "settle": 180 }
+      { "name": "he",    "shown": "HE grenades",  "after": "gas",   "meleeLost": 2000, "humansHome": 25, "settle": 180 },
+      { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240 }
     ],
-    "carry": { "markReach": 30, "quietReach": 120, "calm": 20 }
+    "carry": { "markReach": 30, "quietReach": 120, "calm": 20 },
+    "tunnel": { "_": "Tunnels and bug holes (Build 4, R-tunnels-probes.md 4 and 7)", "most": 24, "speed": 1.5, "food": 30, "firstReach": 200, "outside": 30, "underChance": 0.35, "feel": 40, "openWithin": 8, "warn": 4, "pour": 6, "perTunnel": 2, "crushed": 0.5, "tremor": 80, "tremorBlur": 25, "postHears": 600, "postBlur": 5, "clear": 30, "heard": 1500 },
+    "probe": { "_": "Probes before the offensive (Build 4, R section 6)", "probes": 3, "probeLoss": 0.35, "probeTime": 90, "reactMen": 10, "expectLoss": 6, "rMin": 1.2, "rMax": 3.0, "slowReact": 0.3, "strikeWithin": 180, "sectorJoin": 400, "base": 100, "perMan": 10, "perGun": 120, "perLine": 30 }
   }
 }

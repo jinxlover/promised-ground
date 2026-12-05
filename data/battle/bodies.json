@@ -16,6 +16,7 @@
   ],
   "bugParts": [ "leg_l1", "leg_r1", "leg_l2", "leg_r2", "arm_l", "arm_r", "plate_1", "plate_2", "plate_3", "plate_4", "plate_5", "head" ],
   "looks": { "soldier": [ "standard" ] },
+  "thrown": { "_": "Bodies thrown by blasts (Build 4, O-gore.md 4): m/s for each unit of push, at most mostMan / mostBug, at elevationLeast..Most degrees; heavier than heaviest m stay put; again: share for a lying corpse; limbs come off inside tearNear of near, from tearKg", "least": 6, "perStrength": 0.25, "mostMan": 9, "mostBug": 11, "elevationLeast": 20, "elevationMost": 65, "heaviest": 2, "bounce": 0.25, "slide": 0.6, "aloft": 512, "again": 0.6, "tearNear": 0.5, "tearKg": 1 },
   "shells": [
     { "name": "plain",  "armour": 1.0,  "health": 1.0,  "speed": 1.0, "flame": 0.7 },
     { "name": "iron",   "armour": 1.55, "health": 1.1,  "speed": 0.9, "flame": 0.8 },

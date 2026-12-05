@@ -26,8 +26,8 @@ public sealed partial class BattleSim
     /// <summary>Whether a lesson's need is met now: its melee part (MeleeLost and the bill, where given) or its part of our men carried home. One with no need is always met.</summary>
     private bool Met(BattleData.LessonData d)
     {
-        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0; if (!melee && !home) return true;
-        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome;
+        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0, breach = d.BreachLost > 0; if (!melee && !home && !breach) return true;
+        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome || breach && m.BreachLost >= d.BreachLost;
     }
 
     /// <summary>Every five seconds: what it has learnt from its losses. A need met starts the clock; it is learnt settle seconds later if it still holds.</summary>

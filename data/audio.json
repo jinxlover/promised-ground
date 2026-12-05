@@ -1,0 +1,523 @@
+{
+  "_": "Sound (Build 4, M-audio.md; the audio-engine track reads it, the sounds track fills the takes). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. Skeleton written by the contracts step: group names are the contract; other tracks only emit happenings and never edit PlaySound.cs.",
+  "master": 5,
+  "menuDuck": 0.45,
+  "speedOfSound": 343,
+  "voices": {
+    "oneShots": 64,
+    "loops": 32
+  },
+  "noRepeat": 2,
+  "categories": {
+    "weapons": {
+      "db": 6,
+      "wideZoomDb": -4
+    },
+    "explosions": {
+      "db": -2,
+      "wideZoomDb": 0
+    },
+    "vehicles": {
+      "db": 5,
+      "wideZoomDb": -3
+    },
+    "fire": {
+      "db": 2,
+      "wideZoomDb": -3
+    },
+    "debris": {
+      "db": 0,
+      "wideZoomDb": -6
+    },
+    "footsteps": {
+      "db": 2,
+      "wideZoomDb": -12
+    },
+    "bugs": {
+      "db": 0,
+      "wideZoomDb": -6
+    },
+    "ui": {
+      "db": -6,
+      "wideZoomDb": 0,
+      "positional": false
+    },
+    "ambience": {
+      "db": -12,
+      "wideZoomDb": 4
+    },
+    "music": {
+      "db": -14,
+      "wideZoomDb": 0,
+      "positional": false
+    }
+  },
+  "duck": {
+    "triggerKg": 1,
+    "within": 150,
+    "db": -6,
+    "attack": 0.03,
+    "hold": 0.4,
+    "release": 2.5,
+    "targets": [
+      "weapons_small",
+      "bugs",
+      "debris",
+      "footsteps"
+    ],
+    "musicDb": -3
+  },
+  "swarm": {
+    "grid": 3,
+    "chitterPerSecond": 6,
+    "chitterWithin": 40,
+    "chitterMaxZoom": 0.5,
+    "deathsPerTick": 3,
+    "massDeathCount": 12
+  },
+  "sounds": {
+    "rifle": {
+      "takes": "shot_rifle_near",
+      "far": "shot_rifle_far",
+      "cat": "weapons",
+      "db": -12,
+      "ref": 8,
+      "pitch": 0.6,
+      "vol": 1.5,
+      "max": 6,
+      "class": 2
+    },
+    "machine_gun": {
+      "takes": "shot_mg_auto",
+      "far": "shot_mg_far",
+      "cat": "weapons",
+      "db": -11,
+      "ref": 8,
+      "pitch": 0.4,
+      "vol": 1.0,
+      "max": 6,
+      "class": 2
+    },
+    "launcher": {
+      "takes": "launch_rocket",
+      "cat": "weapons",
+      "db": -9,
+      "ref": 10,
+      "pitch": 0.8,
+      "vol": 1.5,
+      "max": 3,
+      "class": 1
+    },
+    "howitzer_fire": {
+      "takes": "gun_howitzer_near",
+      "far": "gun_howitzer_far",
+      "cat": "weapons",
+      "db": -2,
+      "ref": 15,
+      "pitch": 0.7,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1
+    },
+    "mortar_fire": {
+      "takes": "gun_mortar",
+      "far": "gun_mortar_far",
+      "cat": "weapons",
+      "db": -6,
+      "ref": 10,
+      "pitch": 0.8,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1
+    },
+    "shell_flight": {
+      "takes": "shell_incoming",
+      "cat": "weapons",
+      "db": -14,
+      "ref": 20,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 6,
+      "class": 1,
+      "before": 1.6
+    },
+    "blast_155": {
+      "layers": [
+        "exp_crack",
+        "exp_155_body",
+        "debris_dirt"
+      ],
+      "far": "exp_155_far",
+      "cat": "explosions",
+      "db": 0,
+      "ref": 18,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 8,
+      "class": 1
+    },
+    "blast_81": {
+      "layers": [
+        "exp_crack",
+        "exp_81_body",
+        "debris_dirt"
+      ],
+      "far": "exp_81_far",
+      "cat": "explosions",
+      "db": -7,
+      "ref": 15,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 6,
+      "class": 1
+    },
+    "hit_body": {
+      "takes": "hit_flesh",
+      "cat": "debris",
+      "db": -24,
+      "ref": 4,
+      "pitch": 1.5,
+      "vol": 3.0,
+      "max": 4,
+      "class": 4
+    },
+    "hit_bug": {
+      "takes": "hit_shell",
+      "cat": "bugs",
+      "db": -22,
+      "ref": 4,
+      "pitch": 2.0,
+      "vol": 3.0,
+      "max": 4,
+      "class": 3
+    },
+    "bug_chitter": {
+      "takes": "bug_chitter",
+      "cat": "bugs",
+      "db": -22,
+      "ref": 5,
+      "pitch": 2.0,
+      "vol": 3.0,
+      "max": 6,
+      "class": 3
+    },
+    "bug_death": {
+      "takes": "bug_death",
+      "cat": "bugs",
+      "db": -18,
+      "ref": 6,
+      "pitch": 1.5,
+      "vol": 2.5,
+      "max": 4,
+      "class": 3
+    },
+    "bug_swarm": {
+      "takes": "bug_swarm_bed",
+      "cat": "bugs",
+      "db": -20,
+      "ref": 25,
+      "loop": true
+    },
+    "link_tone": {
+      "takes": "link_tone",
+      "cat": "bugs",
+      "db": -26,
+      "ref": 60,
+      "loop": true,
+      "fadeOut": 3
+    },
+    "glue_spray": {
+      "takes": "glue_spray",
+      "cat": "bugs",
+      "db": -16,
+      "ref": 8,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 4,
+      "class": 3
+    },
+    "glue_splash": {
+      "takes": "glue_splash",
+      "cat": "bugs",
+      "db": -14,
+      "ref": 8,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 4,
+      "class": 3
+    },
+    "fuel_burst": {
+      "takes": "fuel_whoomp",
+      "cat": "fire",
+      "db": -10,
+      "ref": 10,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 4,
+      "class": 2
+    },
+    "fire_loop": {
+      "takes": "fire_burn",
+      "cat": "fire",
+      "db": -12,
+      "ref": 8,
+      "loop": true
+    },
+    "human_death": {
+      "takes": "kit_fall",
+      "cat": "debris",
+      "db": -22,
+      "ref": 4,
+      "pitch": 1.0,
+      "vol": 2.0,
+      "max": 3,
+      "class": 4
+    },
+    "truck": {
+      "takes": "truck_idle",
+      "cat": "vehicles",
+      "db": -14,
+      "ref": 10,
+      "loop": true,
+      "pitchBySpeed": 5
+    },
+    "plough": {
+      "takes": "plough_run",
+      "cat": "vehicles",
+      "db": -12,
+      "ref": 12,
+      "loop": true
+    },
+    "built_ours": {
+      "takes": "build_clank",
+      "cat": "debris",
+      "db": -16,
+      "ref": 10,
+      "pitch": 1.0,
+      "vol": 2.0,
+      "max": 3,
+      "class": 4
+    },
+    "built_theirs": {
+      "takes": "soil_pour",
+      "cat": "bugs",
+      "db": -18,
+      "ref": 10,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 3,
+      "class": 3
+    },
+    "wrecked": {
+      "takes": "collapse",
+      "cat": "debris",
+      "db": -10,
+      "ref": 15,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 3,
+      "class": 1
+    },
+    "alarm": {
+      "takes": "siren",
+      "cat": "ui",
+      "db": -10,
+      "pitch": 0,
+      "vol": 0,
+      "max": 1,
+      "class": 0
+    },
+    "horn": {
+      "takes": "horn",
+      "cat": "ui",
+      "db": -14,
+      "pitch": 0.3,
+      "vol": 1.0,
+      "max": 1,
+      "class": 0
+    },
+    "research": {
+      "takes": "ui_done",
+      "cat": "ui",
+      "db": -12,
+      "pitch": 0,
+      "vol": 0,
+      "max": 1,
+      "class": 0
+    },
+    "ui_click": {
+      "takes": "ui_click",
+      "cat": "ui",
+      "db": -18,
+      "pitch": 0.3,
+      "vol": 1.0,
+      "max": 2,
+      "class": 0
+    },
+    "ui_order": {
+      "takes": "ui_order",
+      "cat": "ui",
+      "db": -16,
+      "pitch": 0.3,
+      "vol": 1.0,
+      "max": 2,
+      "class": 0
+    },
+    "wind": {
+      "takes": "wind_field",
+      "cat": "ambience",
+      "db": -14,
+      "loop": true
+    },
+    "distant_battle": {
+      "takes": "war_far",
+      "cat": "ambience",
+      "db": -20,
+      "loop": true
+    },
+    "rocket_launch": {
+      "takes": "rocket_launch",
+      "cat": "weapons",
+      "db": -9,
+      "ref": 10,
+      "pitch": 0.8,
+      "vol": 1.5,
+      "max": 3,
+      "class": 1
+    },
+    "rocket_flight": {
+      "takes": "rocket_flight",
+      "cat": "weapons",
+      "db": -14,
+      "ref": 12,
+      "loop": true
+    },
+    "thump": {
+      "takes": "thump",
+      "cat": "debris",
+      "db": -10,
+      "ref": 20,
+      "pitch": 0.5,
+      "vol": 1.0,
+      "max": 6,
+      "class": 2
+    },
+    "heave": {
+      "takes": "heave",
+      "cat": "bugs",
+      "db": -12,
+      "ref": 20,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 4,
+      "class": 1
+    },
+    "dig": {
+      "takes": "dig",
+      "cat": "footsteps",
+      "db": -22,
+      "ref": 5,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 6,
+      "class": 4
+    },
+    "tank_engine": {
+      "takes": "tank_engine",
+      "cat": "vehicles",
+      "db": -12,
+      "ref": 12,
+      "loop": true,
+      "pitchBySpeed": 4
+    },
+    "tank_cannon": {
+      "takes": "tank_cannon",
+      "far": "tank_cannon_far",
+      "cat": "weapons",
+      "db": -4,
+      "ref": 15,
+      "pitch": 0.7,
+      "vol": 1.0,
+      "max": 4,
+      "class": 1
+    },
+    "belt": {
+      "takes": "belt_run",
+      "cat": "ambience",
+      "db": -24,
+      "ref": 6,
+      "loop": true
+    },
+    "furnace": {
+      "takes": "furnace_roar",
+      "cat": "fire",
+      "db": -20,
+      "ref": 8,
+      "loop": true
+    },
+    "boiler": {
+      "takes": "boiler_hiss",
+      "cat": "vehicles",
+      "db": -20,
+      "ref": 8,
+      "loop": true
+    },
+    "steam_engine": {
+      "takes": "steam_engine",
+      "cat": "vehicles",
+      "db": -18,
+      "ref": 10,
+      "loop": true
+    },
+    "pump": {
+      "takes": "pump_run",
+      "cat": "vehicles",
+      "db": -22,
+      "ref": 6,
+      "loop": true
+    },
+    "body_thud": {
+      "takes": "body_thud",
+      "cat": "debris",
+      "db": -20,
+      "ref": 5,
+      "pitch": 1.5,
+      "vol": 2.0,
+      "max": 4,
+      "class": 4
+    }
+  },
+  "music": {
+    "_": "The owner's soundtrack (Build 4): calm songs play in turn with cross-fades; the battle song starts when the war stops being quiet and calm returns after calmAfter seconds of quiet. Levels in dB; trimDb per song.",
+    "calm": [
+      {
+        "name": "Track 01 Promised Ground",
+        "file": "music/track_01_promised_ground.ogg",
+        "trimDb": 0
+      },
+      {
+        "name": "Track 02 Promised Ground",
+        "file": "music/track_02_promised_ground.ogg",
+        "trimDb": 0
+      },
+      {
+        "name": "Track 03 Promised Ground",
+        "file": "music/track_03_promised_ground.ogg",
+        "trimDb": 0
+      }
+    ],
+    "battle": [
+      {
+        "name": "Battle Music O1",
+        "file": "music/battle_music_o1.ogg",
+        "trimDb": -1
+      }
+    ],
+    "fade": 6,
+    "calmAfter": 30,
+    "musicDb": -14,
+    "menuDb": -18,
+    "duckDb": -3,
+    "silenceBetween": 0
+  }
+}

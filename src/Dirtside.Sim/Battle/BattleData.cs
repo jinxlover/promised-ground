@@ -12,7 +12,8 @@ public sealed partial class BattleData
     // ---- Build 3 (EXEC.md section 3 H). Read from the file if it has them, else from the game's own, so folders written before still load.
     public required Weapon Flamer, Shortgun, Marksman; public required GasData Gas; public required FlameData Flame; public required FireHouseholdData FireHousehold;
 
-    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg);
+    /// <param name="Rocket">The launcher only (Build 4): the rocket in flight and the back-blast.</param>
+    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null);
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
         float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach);
@@ -65,7 +66,7 @@ public sealed partial class BattleData
     /// <summary>The same, from wherever the files come.</summary>
     public static BattleData Load(Func<string, JsonElement> read)
     {
-        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json");
+        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json"); var st = read("steer.json"); var wk = read("works.json");
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         static T Or<T>(JsonElement e, string file, string n) => Get<T>(e.TryGetProperty(n, out _) ? e : Read(file), n); // a part added later: the game's own when a folder lacks it
         return new BattleData
@@ -79,6 +80,9 @@ public sealed partial class BattleData
             FireHousehold = Or<FireHouseholdData>(t, "tactics.json", "fireHousehold"),
             Bunker = Or<BunkerData>(r, "war.json", "bunker"), Board = Or<BoardData>(r, "war.json", "board"), Rally = Or<RallyData>(r, "war.json", "rally"), Plough = Or<PloughData>(r, "war.json", "plough"), Medics = Or<MedicsData>(r, "war.json", "medics"),
             Kits = Or<KitData[]>(r, "war.json", "kits"), Kit = Or<KitSlots>(r, "war.json", "kit"), Veterancy = Or<VeterancyData>(r, "war.json", "veterancy"), Drawing = Or<DrawingData>(r, "war.json", "drawing"), Commander = Or<CommanderData>(r, "war.json", "commander"),
+            // ---- Build 4 (War/Build4Data.cs)
+            Steer = Get<SteerData>(st, "steer"), Works = Get<WorksData>(wk, "works"), Power = Get<PowerData>(wk, "power"), GunTank = Or<GunTankData>(r, "war.json", "gunTank"), BattleTank = Or<BattleTankData>(r, "war.json", "battleTank"),
+            Ground = Or<GroundData>(r, "war.json", "ground"), Fence = Or<FenceData>(r, "war.json", "fence"), Thrown = Or<ThrownData>(b, "bodies.json", "thrown"),
         };
     }
 }

@@ -1,0 +1,82 @@
+namespace Dirtside.Sim.Battle;
+
+/// <summary>Build 4's numbers (written once by the contracts step, C0). Every number has a line in data/battle/settings.json; each track changes only its own values.
+/// Read in BattleData.Load: steer.json and works.json are files of their own; the rest are blocks of war.json, bodies.json, weapons.json and hive.json.</summary>
+public sealed partial class BattleData
+{
+    public required SteerData Steer; public required GunTankData GunTank; public required BattleTankData BattleTank; public required GroundData Ground; public required FenceData Fence;
+    public required WorksData Works; public required PowerData Power; public required ThrownData Thrown;
+
+    /// <summary>Direct control (data/battle/steer.json; L-direct-control.md 3.6). Speeds are shares of the body's own walk and run; eyes in metres; fields of view in degrees.
+    /// Mouse: degrees a screen point. FollowFrom: metres the RTS camera eases from. Spreads: times the weapon's own. PredictEase: per second back to the rules' place.
+    /// Shoulder*: the over-the-shoulder camera's place from the head (m). FarClamp: the farthest a driven view draws (m). Truck: the gun truck in hand.</summary>
+    public sealed record SteerData(float CrouchSpeed = 0.6f, float ProneSpeed = 0.35f, float Eye = 1.65f, float CrouchEye = 1.1f, float ProneEye = 0.5f, float Fov = 70, float AdsFov = 40, float ScopeFov = 15,
+        float Mouse = 0.12f, float FollowFrom = 15, float AdsSpread = 0.6f, float HipSpread = 1.3f, float PredictEase = 10, float ShoulderRight = 0.6f, float ShoulderBack = 2.2f, float ShoulderUp = 0.4f,
+        float FarClamp = 1200, SteerTruckData? Truck = null);
+    /// <summary>The gun truck driven by hand: gun traverse (rad/s), the gunner's sight (degrees), how its steering falls with speed.</summary>
+    public sealed record SteerTruckData(float Traverse = 2.5f, float ScopeFov = 20, float Steer = 0.6f);
+
+    /// <summary>The howitzer tank (war.json "gunTank"): most at once, crew, health, speed on roads and off them (m/s), hull turn and turret traverse (rad/s), seconds to settle before it fires,
+    /// shells aboard, seconds to reload, nearest and farthest it shoots (m), seconds between crates it takes.</summary>
+    public sealed record GunTankData(int Most = 6, int Crew = 4, float Health = 3000, float Road = 6, float Ground = 3.8f, float Turn = 0.5f, float Traverse = 0.17f, float Settle = 2, int Shells = 12,
+        float Reload = 12, float Least = 120, float Reach = 700, float CrateEvery = 10);
+
+    /// <summary>The battle tank, the Ox (war.json "battleTank"): most at once, health, armour (0..10), speeds (m/s), hull turn and turret traverse (rad/s), crew, reach (m), seconds to reload,
+    /// rounds aboard, kg of explosive in a round, the gunner's scope (degrees).</summary>
+    public sealed record BattleTankData(int Most = 8, float Health = 4000, float Armour = 6, float Road = 9, float Ground = 5, float Turn = 0.6f, float Traverse = 0.6f, int Crew = 4, float Reach = 600,
+        float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12);
+
+    /// <summary>The ground under shelling (war.json "ground"; P-terrain.md 6). MaxDepth: deepest a hole goes below the floor's ground (m). LowReach: how far the floor looks for low ground.
+    /// Talus, SlumpRounds, SlumpPerTick: how holes slump. PeakLoss, Levelling: how shelling wears high ground down (Levelling 1: today's rate). CraterFrom: kg from which a blast digs;
+    /// HolePerRoot, HoleAdd, HoleMost: the hole's radius from the cube root of the kg. DeepPer, DeepPow, Rim: its depth and lip. WornBare: wear from which ground is bare.</summary>
+    public sealed record GroundData(float MaxDepth = 2.5f, float LowReach = 512, float Talus = 1.4f, int SlumpRounds = 4, int SlumpPerTick = 32, float PeakLoss = 0.8f, float Levelling = 1,
+        float CraterFrom = 0.8f, float HolePerRoot = 1.25f, float HoleAdd = 0.25f, float HoleMost = 3.4f, float DeepPer = 0.46f, float DeepPow = 0.92f, float Rim = 0.42f, float WornBare = 0.5f);
+
+    /// <summary>The sonic fence (war.json "fence"; its building row is sonic_fence): a thump post every PoleEvery metres, a band BandHalf metres either side bugs can't tunnel under,
+    /// a thump every ThumpEvery seconds with a ring of RingReach metres, Kw of power a post.</summary>
+    public sealed record FenceData(float PoleEvery = 40, float BandHalf = 25, float ThumpEvery = 3, float RingReach = 25, float Kw = 50);
+
+    /// <summary>Bodies thrown by blasts (bodies.json "thrown"; O-gore.md 4). Least: push under which a body just falls. PerStrength: m/s for each unit of push. MostMan, MostBug: m/s at most.
+    /// ElevationLeast/Most: degrees off the ground. Heaviest: bodies wider than this (m) stay. Bounce, Slide: on landing. Aloft: most in the air at once. Again: share of the push a lying corpse takes.
+    /// TearNear: share of the blast's near radius inside which limbs come off; TearKg: kg at least.</summary>
+    public sealed record ThrownData(float Least = 6, float PerStrength = 0.25f, float MostMan = 9, float MostBug = 11, float ElevationLeast = 20, float ElevationMost = 65, float Heaviest = 2,
+        float Bounce = 0.25f, float Slide = 0.6f, int Aloft = 512, float Again = 0.6f, float TearNear = 0.5f, float TearKg = 1);
+
+    /// <summary>The rocket in flight and the back-blast (weapons.json launcher "rocket"; N-rockets.md 5). Boost, Sustain: m/s squared; Coast: m/s; Burn: seconds of the motor; MaxSeconds: then it bursts
+    /// in the air. BackCone: degrees behind the tube; BackHurt: metres; BackDamage; BackFear: metres in which men flinch. ReloadShown: seconds the reload is shown. AiWait: seconds the AI waits for
+    /// a man behind to move; SideStep: metres it steps aside.</summary>
+    public sealed record RocketData(float Boost = 115, float Coast = 11, float Sustain = 295, float Burn = 0.4f, float MaxSeconds = 4.5f, float BackCone = 60, float BackHurt = 3, float BackDamage = 45,
+        float BackFear = 10, float ReloadShown = 3, float AiWait = 0.5f, float SideStep = 1.5f);
+
+    /// <summary>The factory (data/battle/works.json "works"; Q-factory.md 4). Machines and their prices; yards; limits; coal's energy (kJ); how far belts are drawn in full (m);
+    /// seconds an idle worker waits before he walks home; iron ore beside the ship at the start; the share of an engineer's digging rate each rifleman beside him adds.</summary>
+    public sealed record WorksData(MachineData HandFurnace, MachineData ElectricMine, MachineData ElectricFurnace, MachineData YardBox, MachineData Belt, MachineData Arm, YardsData Yards, WorksLimits Limits,
+        float CoalKj = 4000, float FarLod = 150, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f);
+    /// <summary>A machine of the factory: cells across (1.5 m each), price, workers, kW, how many ore (and coal) go in and come out each time and in how many seconds, how many a minute it digs,
+    /// what it holds, its build seconds. Belt: Speed tiles a second and PerLane items a lane on a tile. Arm: Swing ticks a swing.</summary>
+    public sealed record MachineData(int Cells = 1, int Iron = 0, int Copper = 0, int Crew = 0, float Kw = 0, int Ore = 0, int Coal = 0, int Makes = 0, float Seconds = 0, float PerMinute = 0, int Holds = 0,
+        float Build = 0, float Speed = 0, int PerLane = 0, int Swing = 0);
+    /// <summary>Yards: cells across (1.5 m each; 512 = 768 m), most a side has.</summary>
+    public sealed record YardsData(int Cells = 512, int Most = 8, float Cell = 1.5f);
+    public sealed record WorksLimits(int BeltTiles = 20000, int Arms = 2000);
+
+    /// <summary>Power like Factorio's (works.json "power"; EXEC4.md section 0). Poles: wire reach and supply square (m), price; most poles. Offshore pump: water a second; pipe: iron a cell;
+    /// boiler: kW of heat, water to steam a second, coal by its energy; steam engine: kW and steam a second. Machines' kW are in their own rows.</summary>
+    public sealed record PowerData(PoleData SmallPole, PoleData MediumPole, PoleData BigPole, int Poles = 2000, PumpData? OffshorePump = null, PipeData? Pipe = null, BoilerData? Boiler = null, EngineData? SteamEngine = null);
+    public sealed record PoleData(float Wire, float Supply, int Iron, int Copper, float Build = 6);
+    public sealed record PumpData(float Water = 1200, int Iron = 5, int Copper = 2, float Build = 20);
+    public sealed record PipeData(int Iron = 1, float Build = 1);
+    public sealed record BoilerData(float Kw = 1800, float Steam = 60, int Iron = 10, int Copper = 0, float Build = 30);
+    public sealed record EngineData(float Kw = 900, float Steam = 30, int Iron = 25, int Copper = 5, float Build = 45);
+
+    /// <summary>Tunnels (hive.json "tunnel"; R-tunnels-probes.md 7). Most at once; head speed (m/s); food for each 100 m; the reach it assumes before any hit (m); how far outside the known reach it
+    /// comes up; the chance a hole comes up under troops once it knows "beneath"; how far underground it feels footsteps; it opens within (m); seconds of heave before; bugs a second out;
+    /// nests a tunnel; share crushed when it falls in; tremor reach and blur (m); a listening post hears tunnels within, blur; metres round a fence; a working post is heard within.</summary>
+    public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float FirstReach = 200, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
+        float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5, float Clear = 30, float Heard = 1500);
+    /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
+    /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
+    /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence.</summary>
+    public sealed record ProbeData(int Probes = 3, float ProbeLoss = 0.35f, float ProbeTime = 90, int ReactMen = 10, float ExpectLoss = 6, float RMin = 1.2f, float RMax = 3, float SlowReact = 0.3f,
+        float StrikeWithin = 180, float SectorJoin = 400, float Base = 100, float PerMan = 10, float PerGun = 120, float PerLine = 30);
+}

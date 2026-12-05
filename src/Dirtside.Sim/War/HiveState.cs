@@ -60,6 +60,8 @@ internal sealed class HiveMind
     public long Returned, PaidNests, PaidPlaces, Delivered;
     /// <summary>The lessons it has learnt, a bit for each <see cref="Lesson"/> (smoke is known from the start). MeleeLost, MeleeWon: bugs lost and men killed at close quarters. HumansHome: our men it has carried home.</summary>
     public ulong Known = 1; public int MeleeLost, MeleeWon, HumansHome;
+    /// <summary>Build 4: its bugs killed between a tunnel's hole and its aim (the tunnels track counts them): the need of the lesson "beneath".</summary>
+    public int BreachLost;
     /// <summary>By lesson: the tick its need was first met (it is learnt hive "settle" seconds later), -1 not met. Used: a bit for each lesson the player has been told of.</summary>
     public readonly int[] LearnAt = [-1, -1, -1, -1, -1, -1, -1, -1]; public ulong Used = 1;
     /// <summary>Where bugs fought lately (a bug hurt, or at somebody's throat), merged within 25 m, and when: carriers keep away from these (hive "carry"). A ring; Fights: the next to reuse.</summary>
