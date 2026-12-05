@@ -43,10 +43,10 @@ public class B3LabelsOreTests
     {
         string? path = null; for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null && path is null; d = d.Parent) if (File.Exists(Path.Combine(d.FullName, "data", "battle", "planet.json"))) path = Path.Combine(d.FullName, "data", "battle", "planet.json");
         Assert.NotNull(path); using var doc = JsonDocument.Parse(File.ReadAllText(path!), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-        var ores = new List<(Good Good, Vector3 Colour)>(); foreach (var o in doc.RootElement.GetProperty("planet").GetProperty("ores").EnumerateArray())
+        var ores = new List<(Good Good, Vector3 Colour)>(); foreach (var o in doc.RootElement.GetProperty("planet"u8).GetProperty("ores"u8).EnumerateArray())
         {
-            if (!o.GetProperty("used").GetBoolean()) continue; var good = Enum.Parse<Good>(o.GetProperty("good").GetString()!, true); if (good == Good.None) continue;
-            var c = WarLook.Hex(o.GetProperty("colour").GetString()); Assert.True(c.HasValue, $"{good} has no colour"); if (ores.Exists(x => x.Good == good)) continue; ores.Add((good, c!.Value));
+            if (!o.GetProperty("used"u8).GetBoolean()) continue; var good = Enum.Parse<Good>(o.GetProperty("good"u8).GetString()!, true); if (good == Good.None) continue;
+            var c = WarLook.Hex(o.GetProperty("colour"u8).GetString()); Assert.True(c.HasValue, $"{good} has no colour"); if (ores.Exists(x => x.Good == good)) continue; ores.Add((good, c!.Value));
         }
         Assert.Contains(ores, x => x.Good == Good.Iron); Assert.Contains(ores, x => x.Good == Good.Coal);
         for (var i = 0; i < ores.Count; i++)

@@ -15,7 +15,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1), Red = new(0.95f, 0.06f, 0.03f, 1), Amber = new(0.9f, 0.5f, 0.06f, 1);
-    private Thing[] _things = new Thing[1024]; private int _n, _marksN, _groupsN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
+    private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
 
     public string Name => "Signs";
     public int Order => 50;
@@ -28,7 +28,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     /// <summary>The real things, then joined: what of one kind lies within so many points of each other becomes one sign. In map metres and in steps of the zoom, so panning and turning never shuffle them.</summary>
     private void Gather(PlayContext c)
     {
-        _n = _marksN = _groupsN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
+        _n = _marksN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
         foreach (ref readonly var g in s.Groups)
             if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 }); }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
