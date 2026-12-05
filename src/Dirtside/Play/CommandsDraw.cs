@@ -63,6 +63,7 @@ public sealed partial class Commands
             if (!Mine(_g[i]) || !Guns(_g[i])) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Block(ui, f, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2; var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
             var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 26);
         }
+        foreach (var o in _next) { c.Battle.CopyStakes(o, _stakes, out var f); Block(ui, f, Orange with { W = 0.6f }, 2, true); ui.Word(new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2, 1, "next", Orange, 16); }
     }
 
     private static void Block(IUi ui, in FireNow f, Vector4 colour, float width, bool dashed)
@@ -80,7 +81,7 @@ public sealed partial class Commands
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Block(ui, f, colour, 2.5f, !g.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
             for (var k = 0; k < n; k++) { ui.Ring(_stakes[k], MathF.Max(0.8f, g.Spread * 0.25f), colour with { W = 0.35f }, 1.2f); ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); }
             if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{g.Seconds:0} s | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
+            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{(Later(c, o) ? "next" : $"{g.Seconds:0} s")} | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
             if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
             foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) Halo(c, ui, b, 0.7f, Red, 2); }
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
@@ -129,6 +130,6 @@ public sealed partial class Commands
             case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return "Click where they should go.  Esc: never mind"; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_chosen.Count == 0) return _over >= 0 ? "Click to select them.  Double click: all of that kind" : "Click a soldier or drag a box to take command.  G: draw artillery on the ground";
-        if (!HasWalkers() && Waiting()) return "These guns wait for you.  G: draw where the shells fall  Right click: a short one there  U: let the computer fire them"; return HasWalkers() ? "Right click: attack there.  M: move  H: hold here  B: fall back  U: back to the computer  G: artillery  Shift+G: smoke" : "G: draw where the shells fall.  Shift+G: smoke  Right click: a short one there  H: stop firing  U: back to the computer";
+        if (!HasWalkers() && Waiting()) return "These guns wait for you.  G: draw where the shells fall  Right click: a short one there  U: let the computer fire them"; return HasWalkers() ? "Right click: go there, or attack.  M: run there  H: hold here  B: fall back  U: back to the computer  G: artillery  Shift+G: smoke" : "G: draw where the shells fall.  Shift+G: smoke  Right click: a short one there  H: stop firing  U: back to the computer";
     }
 }

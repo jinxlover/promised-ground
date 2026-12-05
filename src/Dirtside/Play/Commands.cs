@@ -14,14 +14,14 @@ public sealed partial class Commands : IPlayPart
 
     private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
     private Hand _hand; private Vector2 _press, _mouse; private Vector2? _from, _at; private FireSize _size; private bool _smoke, _shift, _pressOnGround; private float _held, _now, _lastClick = -9, _lastNumber = -9, _saidUntil, _chaseAt; private int _clicked = -1, _number = -1, _over = -1; private string _said = "";
-    private readonly List<Order> _fires = []; private readonly List<int> _lent = []; private readonly float[] _rank = new float[512];
+    private readonly List<Order> _fires = []; private readonly List<int> _lent = []; private readonly List<Order> _next = []; private readonly float[] _rank = new float[512];
 
     public string Name => "Commanding";
     public int Order => 60;
     /// <summary>For the page of keys in the menu.</summary>
     public IReadOnlyList<(string Key, string What)> Keys =>
     [
-        ("Left click, or drag a box", "take command of squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "attack there, or go for that bug"), ("M, then click", "go there without stopping to fight"), ("H", "hold here; guns stop firing"), ("B", "fall back to the next trench behind"), ("U", "give them back to the computer"), ("Ctrl+A", "take every squad"),
+        ("Left click, or drag a box", "take command of squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "go there; towards bugs they fight their way, and go for the bug you click"), ("M, then click", "go there without stopping to fight"), ("H", "hold here; guns stop firing"), ("B", "fall back to the next trench behind"), ("U", "give them back to the computer"), ("Ctrl+A", "take every squad"),
         ("G, then drag", "shells along that line. G again: more of them. Right click: never mind"), ("Shift+G, then drag", "a wall of smoke"), ("Ctrl+1 to 9, then 1 to 9", "remember a group and take it again; twice goes there"),
     ];
     /// <summary>The numbers of the groups in hand.</summary>
@@ -80,7 +80,7 @@ public sealed partial class Commands : IPlayPart
 
     private bool HasWalkers() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) return true; return false; }
     private bool AnyGuns() { for (var i = 0; i < _n; i++) if (Mine(_g[i]) && Guns(_g[i]) && _g[i].Able >= 2) return true; return false; }
-    private void All(PlayContext c, OrderKind kind) { _hand = Hand.Free; foreach (var k in _chosen) { if (kind == OrderKind.Back && Guns(_g[Find(k)])) continue; _chase.Remove(k); _lent.Remove(k); c.Battle.Give(new Order(kind, k)); } }
+    private void All(PlayContext c, OrderKind kind) { _hand = Hand.Free; foreach (var k in _chosen) { if (kind == OrderKind.Back && Guns(_g[Find(k)])) continue; _chase.Remove(k); _lent.Remove(k); _next.RemoveAll(o => o.Group == k); c.Battle.Give(new Order(kind, k)); } }
 
     // ---- choosing ----
 
@@ -136,15 +136,24 @@ public sealed partial class Commands : IPlayPart
     private void RightClick(PlayContext c, Vector2 mouse)
     {
         var body = c.Pick(mouse, 16); if (_at is not { } to) return; var bug = -1; if (body >= 0) foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body && b.Side == Side.Bugs && b.Act != Act.Dead) { bug = body; to = new Vector2((float)b.X, (float)b.Z); }
-        if (!HasWalkers()) { _smoke = false; _size = FireSize.Short; _from = to; Fire(c, to); return; } Go(c, OrderKind.Attack, to, bug);
+        if (!HasWalkers()) { _smoke = false; _size = FireSize.Short; _from = to; Fire(c, to); return; } Go(c, bug >= 0 || Ahead(c, to) ? OrderKind.Attack : OrderKind.Move, to, bug);
     }
 
-    /// <summary>Squads side by side across the way they go, each keeping its place in the row. Guns stay.</summary>
+    /// <summary>Whether squads sent there go at the bugs: further out than they stand, or bugs are there. Back or along the line nobody should take turns creeping: they run.</summary>
+    private bool Ahead(PlayContext c, Vector2 to)
+    {
+        var x = 0f; var n = 0; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { if (_g[i].Side == Side.Bugs) return true; x += _g[i].X; n++; } if (n > 0 && to.X < x / n - 8) return true;
+        foreach (ref readonly var b in c.Battle.Bodies) if (b.Side == Side.Bugs && b.Act != Act.Dead && (b.X - to.X) * (b.X - to.X) + (b.Z - to.Y) * (b.Z - to.Y) < 20 * 20) return true; return false;
+    }
+
+    /// <summary>Squads side by side across the way they go, many of them in several rows so that they stay together. Guns stay.</summary>
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1)
     {
         _walkers.Clear(); var mid = Vector2.Zero; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { _walkers.Add(i); mid += new Vector2(_g[i].X, _g[i].Z); } if (_walkers.Count == 0) return; mid /= _walkers.Count;
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); _walkers.Sort((a, b) => Vector2.Dot(new(_g[a].X, _g[a].Z), side).CompareTo(Vector2.Dot(new(_g[b].X, _g[b].Z), side)));
-        for (var n = 0; n < _walkers.Count; n++) { var k = _g[_walkers[n]].Number; var p = to + side * ((n - (_walkers.Count - 1) / 2f) * 20); _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, p - to); c.Battle.Give(new Order(kind, k, p.X, p.Y)); }
+        var many = _walkers.Count; var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
+        for (var n = 0; n < many; n += rows) _walkers.Sort(n, Math.Min(rows, many - n), Comparer<int>.Create((a, b) => Vector2.Dot(new(_g[b].X, _g[b].Z), on).CompareTo(Vector2.Dot(new(_g[a].X, _g[a].Z), on))));
+        for (var n = 0; n < many; n++) { var k = _g[_walkers[n]].Number; var p = to + side * ((n / rows - (wide - 1) / 2f) * 20) + on * (((rows - 1) / 2f - n % rows) * 14); _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, p - to); c.Battle.Give(new Order(kind, k, p.X, p.Y)); }
         _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
     }
     private Vector2 _sent; private float _sentAt = -9; private bool _sentWar;
@@ -181,8 +190,10 @@ public sealed partial class Commands : IPlayPart
     private void Aim(PlayContext c, Vector2 to)
     {
         _fires.Clear(); var a = _from ?? to; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && Guns(_g[i])) _fires.Add(FireOrder(k, a, to)); if (_fires.Count > 0) return;
-        foreach (var kind in (ReadOnlySpan<GroupKind>)[GroupKind.Howitzers, GroupKind.Mortars]) for (var i = 0; i < _n; i++) if (Mine(_g[i]) && _g[i].Kind == kind && _g[i].Able >= 2) { var o = FireOrder(_g[i].Number, a, to); if (_fires.Count == 0) _fires.Add(o); else if (!c.Battle.Guess(_fires[0]).Can && c.Battle.Guess(o).Can) _fires[0] = o; }
+        foreach (var kind in (ReadOnlySpan<GroupKind>)[GroupKind.Howitzers, GroupKind.Mortars]) for (var i = 0; i < _n; i++) if (Mine(_g[i]) && _g[i].Kind == kind && _g[i].Able >= 2) { var o = FireOrder(_g[i].Number, a, to); if (_fires.Count == 0) _fires.Add(o); else if (c.Battle.Guess(o).Can && (!c.Battle.Guess(_fires[0]).Can || Later(c, _fires[0]) && !Later(c, o))) _fires[0] = o; }
     }
+    /// <summary>These guns still have shells to send where they were told before: this comes after it. A new order would otherwise undo the old one, and who clicks fast would never see a shell.</summary>
+    private bool Later(PlayContext c, in Order o) { if (o.Kind != OrderKind.Fire || c.Battle.Firing(o.Group) is not { Busy: true, Smoke: false, Left: >= 0 }) return false; var n = 0; foreach (var w in _next) if (w.Group == o.Group) n++; return n < 4; }
     private Order FireOrder(int group, Vector2 a, Vector2 b) => new(_smoke ? OrderKind.Smoke : OrderKind.Fire, group, a.X, a.Y, b.X, b.Y, (int)_size);
 
     private void Fire(PlayContext c, Vector2? to)
@@ -192,13 +203,17 @@ public sealed partial class Commands : IPlayPart
     }
 
     /// <summary>Guns nobody had selected go back to the computer when they have fired what was asked, so they don't stand idle for the rest of the battle.</summary>
-    private void Return(PlayContext c) { for (var i = _lent.Count - 1; i >= 0; i--) if (!c.Battle.Firing(_lent[i]).Busy) { c.Battle.Give(new Order(OrderKind.Auto, _lent[i])); _lent.RemoveAt(i); } }
+    private void Return(PlayContext c)
+    {
+        for (var i = 0; i < _next.Count; i++) if (_next[i] is var o && !c.Battle.Firing(o.Group).Busy) { _next.RemoveAt(i); c.Battle.Give(o); return; }
+        for (var i = _lent.Count - 1; i >= 0; i--) if (!c.Battle.Firing(_lent[i]).Busy) { c.Battle.Give(new Order(OrderKind.Auto, _lent[i])); _lent.RemoveAt(i); }
+    }
 
     private void Shoot(PlayContext c)
     {
         foreach (var o in _fires)
         {
-            c.Battle.Give(o); var mine = _chosen.Contains(o.Group) || Find(o.Group) is >= 0 and var i && _g[i].Player && !_lent.Contains(o.Group); if (!mine && !_lent.Contains(o.Group)) _lent.Add(o.Group); if (!mine && _size != FireSize.UntilTold) Say("On its way. After this the computer commands these guns again");
+            var later = Later(c, o); if (later) _next.Add(o); else { _next.RemoveAll(w => w.Group == o.Group); c.Battle.Give(o); } var mine = _chosen.Contains(o.Group) || Find(o.Group) is >= 0 and var i && _g[i].Player && !_lent.Contains(o.Group); if (!mine && !_lent.Contains(o.Group)) _lent.Add(o.Group); if (later) Say("These guns do this next, after what is on its way"); else if (!mine && _size != FireSize.UntilTold) Say("On its way. After this the computer commands these guns again");
         }
         _hand = Hand.Free; _held = 0; _from = null; _fires.Clear();
     }
