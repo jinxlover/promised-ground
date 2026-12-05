@@ -125,7 +125,7 @@ public sealed partial class BattleSim
     {
         for (var i = q.First; i < q.First + q.Count; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; if (b.Kit > 0 && b.Kit <= 32) kits |= 1u << (b.Kit - 1); if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
+            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; kits |= b.Kit; /* a bit for each kit kind (BattleSim.War.Kit.cs) */ if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
         }
     }
 

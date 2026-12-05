@@ -51,8 +51,8 @@ internal struct Body
     public int Under;
     // ---- Build 3. Gassed: gas taken in, 0..; Asleep: lies gassed until carried. Marked: a bug has marked the body to be carried off once the fight is over. Xp: what he has lived through (veterancy), Level: 0..3.
     // Within: the building he is inside (its Number), or when Where is 4 the truck's body index; -1 none. Port: his place in that building (a slit, a nest, a bed), -1. By: the building kind he idles at, -1.
-    // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building (as BodyView.Where). Kit: the kit kind he carries + 1, 0 none.
-    public float Gassed, Xp; public bool Asleep, Marked; [Starts(-1)] public int Within; [Starts(-1)] public int Port; [Starts(-1)] public int By; public byte Where, Level, Kit;
+    // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building (as BodyView.Where). Kit: a bit for each kit kind he carries (bit k: KitInfo.Number k; kit-vet, BattleSim.War.Kit.cs).
+    public float Gassed, Xp; public bool Asleep, Marked; [Starts(-1)] public int Within; [Starts(-1)] public int Port; [Starts(-1)] public int By; public byte Where, Level; public ushort Kit;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 

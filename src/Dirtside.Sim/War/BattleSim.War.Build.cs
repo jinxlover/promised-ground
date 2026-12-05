@@ -30,11 +30,13 @@ public sealed partial class BattleSim
             case OrderKind.First: { if (ours is null) return; foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
             case OrderKind.Make:
             {
+                if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
                 if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= 40 || !Unlocked(_d.Makes[o.What].Needs)) return;
                 if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(_d.Makes[o.What].Made == Made.Refill && o.X >= 1 ? (int)o.X - 1 : -1); break;
             }
             case OrderKind.Unmake:
             {
+                if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { UnorderKit(ours, o.What); return; }
                 if (ours is null || (uint)o.What >= (uint)ours.Queue.Count) return; var research = _d.Makes[ours.Queue[o.What]].Made == Made.Research;
                 if (o.What == Head(ours, research)) { ref var paid = ref research ? ref ours.RPaid : ref ours.Paid; if (paid) PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); paid = false; if (research) ours.RPart = 0; else ours.Part = 0; }
                 ours.Queue.RemoveAt(o.What); if (o.What < ours.For.Count) ours.For.RemoveAt(o.What); break;
@@ -359,7 +361,7 @@ public sealed partial class BattleSim
     /// <summary>The first thing waiting in one line: research, or everything else. -1: none.</summary>
     private int Head(Structure s, bool research) { for (var k = 0; k < s.Queue.Count; k++) if ((_d.Makes[s.Queue[k]].Made == Made.Research) == research) return k; return -1; }
 
-    private void StepMaking() { var s = _w!.Ship; if (s.Ruin) return; StepLine(s, false); StepLine(s, true); }
+    private void StepMaking() { StepFitting(); /* kit at the fitting halls (BattleSim.War.Kit.cs) */ var s = _w!.Ship; if (s.Ruin) return; StepLine(s, false); StepLine(s, true); }
 
     private void StepLine(Structure s, bool research)
     {
@@ -372,13 +374,13 @@ public sealed partial class BattleSim
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
                 Tell(NewsKind.Good, m.Shown + " ready", x, z); break;
             }
-            case Made.Refill: { var k = Short(forSquad) ? forSquad : Thinnest(); if (k < 0 || RaiseInto(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }
+            case Made.Refill: { var k = Short(forSquad) ? forSquad : Thinnest(); if (k < 0 || Refill(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }
             case Made.Worker: for (var n = 0; n < 4; n++) RaiseHand(Trade.Workers, x + n, z - 8); break;
             case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;
             case Made.Research: _w!.Known.Add(m.Name); Tell(NewsKind.Good, "Known now: " + m.Shown, s.X, s.Z); break;
             case Made.Plough: RaisePlough(s); break; // BattleSim.War.Plough.cs
-            case Made.Kit: break; // fitted at a fitting hall: the kit track fills this in
+            case Made.Kit: break; // kit is not made at the ship: a fitting hall fits it (BattleSim.War.Kit.cs)
         }
     }
 

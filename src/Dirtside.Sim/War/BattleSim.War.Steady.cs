@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // Green soldiers fire early, far and badly; veterans, and squads with an officer in them or near, let the bugs come closer and hit more. One number for both: how seasoned a squad is.
-// TRACK "hands" OWNS THIS FILE. Experience: bugs the squad has brought down (counted where a round kills, BattleSim.Fight.cs), worked out in the squad's own thinking.
+// TRACK "hands" OWNS THIS FILE (Build 3: kit-vet). Experience is each man's (Body.Xp, Level: veterancy, war.json veterancy), earned only in battle: contact here, kills and wounds in
+// BattleSim.Fight.cs. The squad is as seasoned as its able men's mean level (BattleSim.War.Kit.cs Rise). Nothing bought raises it.
 // Officers: one of the squad's men, made at the ship (Commission) or landed with it (war.json steady.landed). He is lost when he dies. The armed truck's crew is a squad too, so it opens fire by the same rule.
 public sealed partial class BattleSim
 {
@@ -48,10 +49,13 @@ public sealed partial class BattleSim
     /// <summary>His officer is alive and still the same man. Reads only what doesn't change while groups think.</summary>
     private bool HasOfficer(Squad q) => q.Officer >= 0 && _b[q.Officer].Id == q.OfficerId && _s[q.Officer].Alive && !_s[q.Officer].Down && !_s[q.Officer].Gone;
 
-    /// <summary>Called in the squad's own thinking (every 5 ticks, after it has counted itself; many threads, writes only the squad): experience, officers near, and where broken men would run.</summary>
+    /// <summary>Called in the squad's own thinking (every 5 ticks, after it has counted itself; many threads, writes only the squad and its men): experience, officers near, and where broken men would run.
+    /// In contact (bugs within its opening range, or it has just opened fire), or pinned himself, each able man lives through veterancy.contact a second; broken men too, they are in the battle.</summary>
     private void Lives(Squad q)
     {
-        if (_w is null) return; var st = _d.Steady; var lived = Math.Clamp(q.Kills / (float)Math.Max(1, st.Kills), 0, 1);
+        if (_w is null) return; var st = _d.Steady; var contact = q.Opened == _tick || q.Near + q.Inside > 0; var gain = _d.Veterancy.Contact * 5 * Dt; float levels = 0; var able = 0;
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; if (contact || b.Press >= _d.People.Pinned) b.Xp += gain; Rise(ref b); able++; levels += b.Level; }
+        var lived = able == 0 || Levels == 0 ? 0 : Math.Clamp(levels / able / Levels, 0, 1);
         var led = HasOfficer(q); var reach = st.OfficerReach * st.OfficerReach;
         for (var k = 0; k < Infantry && !led; k++) { var o = _squads[k]; if (o == q || !HasOfficer(o)) continue; ref var s = ref _s[o.Officer]; if ((s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < reach) led = true; }
         q.Led = led; q.Sure = led ? lived + (1 - lived) * Math.Clamp(st.Officer, 0, 1) : lived;

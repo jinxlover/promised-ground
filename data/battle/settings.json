@@ -340,7 +340,6 @@
       "aim": {"name": "Veterans hit better by", "means": "So much less spread.", "range": [0, 0.9], "unit": "%"},
       "officer": {"name": "What an officer gives green ones", "means": "Share of the way to veterans.", "range": [0, 1], "unit": "%"},
       "officerReach": {"name": "How far an officer counts (m)", "means": "", "range": [0, 300]},
-      "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]},
       "landed": {"name": "Officers who land with the ship", "means": "Each leads a squad. More are made at the ship.", "range": [0, 20], "acts": "new"},
       "flee": {"name": "Broken men run (m)", "means": "Away from the bugs they know of.", "range": [20, 1000]},
       "loose": {"name": "Between men, loose (m)", "means": "The loose formation (X).", "range": [3, 15]},
