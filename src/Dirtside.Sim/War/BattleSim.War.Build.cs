@@ -40,7 +40,7 @@ public sealed partial class BattleSim
                 ours.Queue.RemoveAt(o.What); if (o.What < ours.For.Count) ours.For.RemoveAt(o.What); break;
             }
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && _d.Recipes[o.What].At != KindOf(ours).Name) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
-            case OrderKind.Rally: if (ours is not null) { ours.RallyX = o.X; ours.RallyZ = o.Z; } break;
+            case OrderKind.Rally: if (ours is not null) Rally(ours, o); break; // the meeting point: the ground, or one of our buildings (Muster)
             case OrderKind.Want: if (ours is not null) ours.Keep = Math.Clamp(o.What, 0, 100) / 100f; break;
             case OrderKind.Mend: { if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; break; }
         }
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     private static bool Lined(BattleData.BuildingData d) => d.Does is Purpose.Bank or Purpose.Trench;
     private float LineLength(in Told o) => Math.Clamp(Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ)), 2, MathF.Max(2, _d.Builders.Longest));
     private Cost LineCost(BattleData.BuildingData d, float length) { var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(1, _d.Builders.LineStep) - 0.001f)); return new Cost(d.Iron * n, d.Copper * n, d.Coal * n, d.Food * n); }
-    private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers, Able: > 0 } q ? q : null;
+    private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
 
     public BuildGuess CanBuild(in Told o)
     {
@@ -73,6 +73,32 @@ public sealed partial class BattleSim
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
         var patch = -1; if (d.Does == Purpose.Mine) { patch = PatchAt(o.X, o.Z, d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay);
+    }
+
+    // ---- The meeting point (item 8, the owner): the ground, or one of our buildings. Hands-ui sends Rally with What = that building's Number + 1.
+
+    /// <summary>Where those made at s go from now on. A building of ours (not s, not a ruin) is kept by its Number; its middle is kept too, as the ground point if it is lost.</summary>
+    private void Rally(Structure s, in Told o)
+    {
+        s.RallyOn = -1; s.RallyX = o.X; s.RallyZ = o.Z;
+        if (o.What > 0 && Find(o.What - 1) is { Side: Side.Humans, Ruin: false } on && on != s) { s.RallyOn = on.Number; s.RallyX = on.X; s.RallyZ = on.Z; }
+    }
+
+    private const string RallyGone = "Meeting point lost: the building is gone";
+
+    /// <summary>A new squad (or gun truck, or Engineers) made at from goes to its meeting point. Our standing bunker: soldiers are told to go in (Move, What 2: the bunkers track takes them in;
+    /// the rest take cover round it). Our unfinished building: Engineers build it. Any other building of ours: cover round it, rally.around beyond its walls. The ground: as before.
+    /// A target that has gone: its last spot, and the player is told once. One thread.</summary>
+    private void Muster(Squad q, Structure from)
+    {
+        var on = from.RallyOn >= 0 ? Find(from.RallyOn) : null;
+        if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Tell(NewsKind.Bad, on is null ? RallyGone : $"Meeting point lost: the {KindOf(on).Shown.ToLowerInvariant()} is gone", from.RallyX, from.RallyZ); from.RallyOn = -1; on = null; }
+        if (on is null) { Send(q, Order.Reinforce, from.RallyX, from.RallyZ); return; }
+        var d = KindOf(on);
+        if (on.Stands && d.Does == Purpose.Bunker && q.Trade == Trade.Soldiers) { GiveSquad(q, new Told(OrderKind.Move, q.I, on.X, on.Z, What: 2)); return; }
+        if (!on.Stands && q.Trade == Trade.Engineers) { q.Site = on.Number; q.SiteAt = on.Slot; q.Hand = 0; Send(q, Order.Reinforce, from.RallyX, from.RallyZ); return; } // Teams sends them to its work from here
+        var r = MathF.Max(d.HalfWide, d.HalfDeep) + _d.Rally.Around; float dx = from.X - on.X, dz = from.Z - on.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 1) { dx = -1; dz = 0; l = 1; }
+        Send(q, Order.Reinforce, on.X + dx / l * r, on.Z + dz / l * r);
     }
 
     // ---- Taking down: the price comes back, a gun whole to the nearest store
@@ -97,12 +123,16 @@ public sealed partial class BattleSim
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft();
         foreach (var s in w.Buildings)
         {
-            if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue; var teams = s.Hands / ISimView.TicksPerSecond / 4; s.Hands = 0; var gain = teams <= 3 ? teams : 3 + (teams - 3) * bd.AfterThree; s.Busy = MathF.Min(1, teams);
-            s.Why = teams > 0 ? "" : any ? "Waiting for Engineers" : "No Engineers left: the ship makes more"; if (gain <= 0) continue;
-            s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
+            if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue; var teams = s.Hands / ISimView.TicksPerSecond / 4; s.Hands = 0; var gain = Gain(teams) + s.Machine; s.Machine = 0; s.Busy = MathF.Min(1, teams + gain - Gain(teams)); s.Teams = (int)MathF.Ceiling(teams - 0.05f); s.GainNow = gain / MathF.Max(0.1f, Seconds(s)); // Machine: a Plough's, on top (BattleSim.War.Plough.cs)
+            s.Why = gain > 0 ? "" : any || PloughsLeft() ? "Waiting for Engineers" : "No Engineers left: the ship makes more"; if (gain <= 0) continue;
+            s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
         Teams(); Squadwork();
     }
+
+    /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
+    /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
+    internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 
     private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
@@ -125,33 +155,64 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>How many teams work at each building, by its place; filled each time it is used.</summary>
-    [Save.Made("scratch, filled before each use")] private int[]? _crowd;
+    /// <summary>How many teams work at each building, by its place; filled each time it is used. Near: of those, how many are at it; Newest: the latest order among those (the one let go when too many);
+    /// Ploughed: a Plough works it. Front: where bugs our squads see now stand (for Engineers at the front).</summary>
+    [Save.Made("scratch, filled before each use")] private int[]? _crowd, _near, _newest; [Save.Made("scratch, filled before each use")] private bool[]? _ploughed;
+    [Save.Made("scratch, filled before each use")] private Vector2[]? _front; private int _frontN;
+    private const string TooMany = "Engineers: more squads on that building won't help. One went to other work";
 
-    /// <summary>Teams of Engineers that nobody holds go to the work that is first, else the nearest outline, else the nearest hurt building, at most three to one before others are wanted. Far: they ride (Rides.cs).</summary>
+    /// <summary>Teams of Engineers that nobody holds go to the work that is first, else the nearest outline, else the nearest hurt building, at most builders.teamsMost to one; more go to
+    /// work nobody is on. One sent by hand to a full building is let go when it gets there. Far: they ride (Rides.cs). The AI commander's own (Aide) choose nothing here (Aide.cs).</summary>
     private void Teams()
     {
-        _crowd ??= new int[WarState.Most + 64]; Array.Clear(_crowd); for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Trade == Trade.Engineers && q.Able > 0 && Site(q) is { } s) _crowd[s.Slot]++; }
+        var n = WarState.Most + 64; if (_crowd is null || _crowd.Length < n) { _crowd = new int[n]; _near = new int[n]; _newest = new int[n]; _ploughed = new bool[n]; }
+        Array.Clear(_crowd); Array.Clear(_near!); Array.Fill(_newest!, int.MinValue); Array.Clear(_ploughed!); var most = Math.Max(1, _d.Builders.TeamsMost);
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0) continue; if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
-            var s = Site(q); if (s is not null && !Wants(s)) { _crowd[s.Slot]--; s = null; } if (s is null) { q.Site = -1; s = Choose(q); if (s is null) continue; q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; }
+            var q = _squads[k]; if (q.Able == 0 || Site(q) is not { } s) continue; if (q.Trade == Trade.Plough) { _ploughed![s.Slot] = true; continue; } if (q.Trade != Trade.Engineers) continue; _crowd[s.Slot]++;
+            if (AtWork(q, s)) { _near![s.Slot]++; if (q.Hand == 0) _newest![s.Slot] = Math.Max(_newest[s.Slot], q.Since); }
+        }
+        Front();
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0 || q.Aide > 0) continue; if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
+            var s = Site(q); if (s is not null && !Wants(s)) { _crowd[s.Slot]--; s = null; }
+            if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; Tell(NewsKind.Good, TooMany, q.X, q.Z); } // item 12: the last to come is let go
+            if (s is null) { q.Site = -1; s = Choose(q); if (s is null) continue; q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; }
             var at = WorkAt(s, q.X, q.Z); float dx = at.X - q.X, dz = at.Y - q.Z; var far = dx * dx + dz * dz > 45 * 45;
             if (far) { if (q.Order != Order.Reinforce || (q.GoX - at.X) * (q.GoX - at.X) + (q.GoZ - at.Y) * (q.GoZ - at.Y) > 20 * 20) Send(q, Order.Reinforce, at.X, at.Y); }
             else if (q.Order == Order.Reinforce && q.Truck < 0) Send(q, Order.Hold, at.X, at.Y);
         }
     }
 
+    /// <summary>A team is at its work: within reach of where it gathers.</summary>
+    private bool AtWork(Squad q, Structure s) { var at = WorkAt(s, q.X, q.Z); float dx = at.X - q.X, dz = at.Y - q.Z; return dx * dx + dz * dz <= 45 * 45; }
+
+    /// <summary>Where bugs that our squads see now stand (their own eyes, nothing more), at most as many as fit. Once a second, with Teams.</summary>
+    private void Front()
+    {
+        _front ??= new Vector2[256]; _frontN = 0; if (_d.Builders.FrontBonus <= 0) return;
+        for (var k = 0; k < Infantry && _frontN < _front.Length; k++) { var q = _squads[k]; if (q.Able == 0) continue; for (var j = 0; j < q.SeenN && _frontN < _front.Length; j++) { var i = q.Seen[j]; if ((uint)i < (uint)_b.Length && _b[i].Able && _b[i].Side == Side.Bugs) _front[_frontN++] = new Vector2(_b[i].X, _b[i].Z); } }
+    }
+
+    /// <summary>True: a bug our squads see stands within that many metres.</summary>
+    private bool NearFront(Vector2 p, float within) { for (var j = 0; j < _frontN; j++) if (Vector2.DistanceSquared(_front![j], p) <= within * within) return true; return false; }
+
     /// <summary>The building a squad works at, if it is still there.</summary>
     private Structure? Site(Squad q) { if (q.Site < 0) return null; var all = _w!.Buildings; if ((uint)q.SiteAt < (uint)all.Count && all[q.SiteAt].Number == q.Site) return all[q.SiteAt]; return null; }
 
+    /// <summary>A team's next work: the one put first, else the nearest, with mending last. Full ones (builders.teamsMost) are skipped; when the nearest is full, work nobody is on comes first.
+    /// Engineers are the front (the owner): work near bugs we see counts builders.frontBonus nearer, work a Plough is on builders.ploughPenalty further.</summary>
     private Structure? Choose(Squad q)
     {
-        Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings)
+        var bd = _d.Builders; var most = Math.Max(1, bd.TeamsMost); Structure? best = null, empty = null, nearest = null; float bdist = float.MaxValue, edist = float.MaxValue, ndist = float.MaxValue;
+        foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s)) continue; var at = WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, new(q.X, q.Z)); if (s.Built >= 1) d += 300; if (_crowd![s.Slot] >= 3) d += 5000; if (s.First) d -= 1e6f; if (d < bd) { bd = d; best = s; }
+            if (!Wants(s)) continue; var at = WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, new(q.X, q.Z)); if (s.Built >= 1) d += 300; if (s.First) d -= 1e6f;
+            if (bd.FrontBonus > 0 && NearFront(at, bd.FrontBonus)) d -= bd.FrontBonus; if (_ploughed![s.Slot]) d += bd.PloughPenalty;
+            if (d < ndist) { ndist = d; nearest = s; } if (_crowd![s.Slot] >= most) continue; if (d < bdist) { bdist = d; best = s; } if (_crowd[s.Slot] == 0 && d < edist) { edist = d; empty = s; }
         }
-        return best;
+        return nearest is not null && nearest != best && empty is not null ? empty : best;
     }
 
     /// <summary>Where a team gathers to work: a line at the end being dug, a building on the side towards them.</summary>
@@ -211,7 +272,8 @@ public sealed partial class BattleSim
     private bool Builds(int i, ref Body b, ref Task t, Squad q)
     {
         if (q.JoinWay > 0 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) { float jx = q.PostX[b.Slot] - b.X, jz = q.PostZ[b.Slot] - b.Z; if (jx * jx + jz * jz > 80 * 80) { t.Duty = Duty.Fast; t.Way = q.JoinWay; t.Node = -1; return true; } }
-        if (b.Role != Role.Engineer || q.Near > 0 || q.Truck >= 0) return false; var bd = _d.Builders; Structure? s;
+        if (b.Role != Role.Engineer || q.Truck >= 0) return false; var bd = _d.Builders; Structure? s;
+        if (q.Near > 0 && (q.Trade != Trade.Engineers || bd.UnderFire <= 0 || (b.Slot & 1) == 0)) return false; // bugs near: Engineers are the front, two of four keep working (Building), the rest fight
         if (q.Trade == Trade.Engineers) { if (q.Hand != 0 || (s = Site(q)) is null) return false; }
         else if (q.Trade == Trade.Soldiers)
         {
@@ -234,7 +296,7 @@ public sealed partial class BattleSim
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
         b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); Do(ref b, Act.Work);
-        if ((_tick + i) % ISimView.TicksPerSecond == 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * (q.Trade == Trade.Engineers ? 1 : _d.Builders.SquadEngineer * 4); f.X = t.X; f.Z = t.Z; }
+        if ((_tick + i) % ISimView.TicksPerSecond == 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * (q.Trade == Trade.Engineers ? 1 : _d.Builders.SquadEngineer * 4); if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
         return true;
     }
 
@@ -248,7 +310,13 @@ public sealed partial class BattleSim
             _g.Mound(p.X, p.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); w.CoverVersion++; return; // cover: idle squads look again
         }
         if (f.B >= w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Ruin) return; if (s.Built < 1) { s.Hands += f.P; return; }
-        var d = KindOf(s); if (s.Hp >= d.Health) return; var team = f.P / 4 * Dt;
+        MendBy(s, f.P / 4 * Dt);
+    }
+
+    /// <summary>A built building is mended by so many team-seconds (men, or a Plough); every 10 team-seconds cost builders.mendIron. One thread.</summary>
+    private void MendBy(Structure s, float team)
+    {
+        var bd = _d.Builders; var d = KindOf(s); if (s.Hp >= d.Health) return;
         if (s.Mended <= 0) { if (bd.MendIron > 0 && !Pay(Side.Humans, new Cost(bd.MendIron, 0, 0, 0))) { s.Why = MendWaits; return; } s.Mended = 10; if (ReferenceEquals(s.Why, MendWaits)) s.Why = ""; }
         s.Mended -= team; s.Hp = MathF.Min(d.Health, s.Hp + bd.Mend * team);
     }
@@ -265,7 +333,7 @@ public sealed partial class BattleSim
         var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "First: " + LockOf(m.Needs);
         if (m.Made == Made.Truck && TrucksFull(out var full)) return full; /* works: the 80 trucks */ if (m.Made is Made.Squad or Made.Engineers) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Worker && HandsAlive() >= WorkerSlots) return MostWorkers; if (m.Made == Made.Refill && Thinnest() < 0) return "No squad is short of men";
-        if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer already"; // hands: refused before the price is taken
+        if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer already"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
         var side = m.At == "hive" ? Side.Bugs : Side.Humans; for (var g = 1; g < WarState.Goods; g++) if (m.Cost[(Good)g] > Stored(side, (Good)g)) return NotEnough[g]; return "";
     }
 
@@ -301,7 +369,7 @@ public sealed partial class BattleSim
         {
             case Made.Squad or Made.Engineers:
             {
-                var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; Send(q, Order.Reinforce, s.RallyX, s.RallyZ); q.Hand = m.Made == Made.Engineers ? 1 : 0; }
+                var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
                 Tell(NewsKind.Good, m.Shown + " ready", x, z); break;
             }
             case Made.Refill: { var k = Short(forSquad) ? forSquad : Thinnest(); if (k < 0 || RaiseInto(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }

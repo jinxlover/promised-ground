@@ -277,7 +277,6 @@
       "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
       "refillReach": {"name": "Squads are filled up to this far from a depot (m)", "means": "", "range": [0, 2000]},
       "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]},
-      "afterThree": {"name": "Each team beyond three adds", "means": "On one building, as a share of a team. More teams build faster, with less gain after three.", "range": [0, 1], "unit": "%"},
       "smallArms": {"name": "Rifles and machine guns against buildings", "means": "Share of their damage that counts, before the building's armour. Howitzers count in full.", "range": [0, 2], "unit": "%"},
       "kit": {"name": "Banks a squad's engineer heaps by himself", "means": "In one place, 5 m in front of his squad, when it has stood still a while. 0: he leaves his place only to build a bank or trench line you drew near his squad, so the ghosts stay true.", "range": [0, 40]},
       "squadEngineer": {"name": "A squad's engineer builds as fast as", "means": "A share of a team of Engineers. Only banks and trench lines.", "range": [0, 2], "unit": "%"},
@@ -286,10 +285,10 @@
       "dugStrike": {"name": "A bug's blow into a trench line does", "means": "Share of the blow that reaches a man standing in a dug trench line.", "range": [0, 1], "unit": "%"},
       "dugBlast": {"name": "Splinters into a trench line do", "means": "Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.", "range": [0, 1], "unit": "%"},
       "teamAdds": { "name": "Each team beyond the first adds", "means": "On one building, as a share of a team.", "range": [0, 1], "unit": "%" },
-      "teamsMost": { "name": "Most teams on one building", "means": "More wait for other work.", "range": [1, 12] },
+      "teamsMost": { "name": "Most teams on one building", "means": "1 squad builds at 100%, each more adds the share above. More go to work nobody is on.", "range": [1, 12] },
       "underFire": { "name": "Engineers build under fire at", "means": "Share of their pace with bugs near.", "range": [0, 1], "unit": "%" },
-      "frontBonus": { "name": "Engineers prefer work at the front by (m)", "means": "Work this much nearer the bugs counts as nearer to them.", "range": [0, 1000] },
-      "ploughPenalty": { "name": "Engineers leave rear work to Ploughs by (m)", "means": "Rear work counts as this much further while a Plough could do it.", "range": [0, 2000] }
+      "frontBonus": { "name": "Engineers prefer work at the front by (m)", "means": "Work within this many metres of bugs your squads see counts this much nearer, so Engineers drift to the front.", "range": [0, 1000] },
+      "ploughPenalty": { "name": "Engineers leave rear work to Ploughs by (m)", "means": "Work a Plough is on counts this much further for Engineers.", "range": [0, 2000] }
     } },
     { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
       "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},

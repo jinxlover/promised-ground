@@ -30,7 +30,7 @@ public sealed partial class BattleSim
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = a.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck; w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (Armed): the truck isn't in this tick's table yet
-        Tell(NewsKind.Good, "Gun truck ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (rx * rx + rz * rz > 20 * 20) Send(q, Order.Reinforce, s.RallyX, s.RallyZ);
+        Tell(NewsKind.Good, "Gun truck ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s); // the works' meeting point, as the ship's (BattleSim.War.Build.cs)
     }
 
     /// <summary>Twice a second, one thread (from <see cref="StepRides"/>): the truck goes where its squad is told, and stops to fight on an attack. Crew within 15 m get on; a crate when the gunner runs low.</summary>
