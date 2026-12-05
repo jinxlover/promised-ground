@@ -70,3 +70,21 @@ Branch `track/b3-cover`, worktree `E:/Dirtside-data/wt/b3-cover`, cut from `buil
 1. Idle squads leave a place you put them in when better cover is built within 25 m (your answer: yes, unless Hold). They
    also take cover behind finished buildings, not only trenches and banks. Is that wanted? (Default: yes.)
 2. Should a band (joined squads) also look for idle cover? (Default here: no, it keeps its shape.)
+
+## Review (wave 1 reviewer, 5 Dec)
+Read the whole diff against build3 and the brief. Score, trench entry, drag along, idle look, Where/By, CoverVersion bumps,
+CopyGoing and the four checks match the owner's decisions. Fixed (3 small, in my files):
+- A right-click on a trench with **Loose** chosen in the formation menu went to `Lay` and never into the trench (only Line
+  and Wedge did). Now Loose goes in too (`PostsFor`); Column and Ring keep their shape (see question 3).
+- An order into a bunker or truck (`GiveHands`, What 2) skipped `Obey`, so a squad once told Hold (H) kept `Holds` forever
+  after it and never looked for cover again. Any such order now ends Hold.
+- `IdleNow` let a Soldiers squad whose own engineer was helping dig field works (`Squadwork` gives it a `Site`) walk off
+  mid-dig. Any squad with a site now counts as at work.
+Built; B3CoverTests and ATrenchLineIsStoodInAndProtects run once after: 4 of 4 pass.
+Left as notes, not defects: idle squads don't count a squad engineer's heaped banks as places to go (they aren't buildings;
+the heaping squad itself is already there). For the integrator: `data/battle/settings.json` describes `trenchShare` as
+"Share of a squad a trench must hold"; the code (per the owner's decision) uses it as the share of a dragged line that must
+lie along a trench. Fix the slider text: "Share of a dragged line along a trench".
+
+Questions for the owner (added): 3. A right-click on a trench with Column or Ring chosen keeps that shape and doesn't fill
+the trench. Should it fill the trench anyway? (Default: no, a chosen Column or Ring is kept.)

@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private bool GiveHands(Squad q, in Told o, float x, float z)
     {
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
-        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) return true; // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move
+        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
         if (!Walks(o.Kind)) return false;
         if (o.Then && Busy(q))
         {
@@ -103,6 +103,7 @@ public sealed partial class BattleSim
     private void PostsFor(Squad q, Order order, float x, float z, in Told o)
     {
         Array.Fill(q.PostYaw, float.NaN);
+        if (_w is not null && o.What == 0 && o.Shape == Formation.Loose && order is not (Order.Hold or Order.FallBack) && TrenchPosts(q, x, z, _faceAs)) return; // a Loose squad clicked on or near a dug trench goes in it too (Column and Ring keep their shape)
         if (o.What == 0 && o.Shape is Formation.Line or Formation.Wedge || order == Order.FallBack || order == Order.Hold)
         {
             var node = NodeNear(-1, x, z); if (node >= 0 && Vector2.Distance(_g.Node[node], new Vector2(x, z)) < _d.Commands.TrenchNear) { PostsInTrench(q, node, 1); return; }
