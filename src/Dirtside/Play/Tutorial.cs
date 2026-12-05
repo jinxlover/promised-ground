@@ -118,13 +118,16 @@ public sealed class Tutorial : IPlayPart
     /// <summary>Skip this step, or all of them.</summary>
     public void Skip(bool all) { if (all) { _step = -1; if (_holding) { _holding = false; Hold(_c, false); } _c.Deeds.Did("tutorial skipped"); } else Advance(); }
     /// <summary>From the beginning, in the war that runs.</summary>
-    public void Restart() { _step = 0; _entered = -2; _holding = true; }
+    public void Restart() { _step = 0; _entered = -2; _holding = true; _told.Clear(); }
 
     /// <summary>Our squads hold fire, or shoot at will again: the same order the player has on a key.</summary>
-    private static void Hold(PlayContext c, bool hold)
+    /// <summary>Each squad is told once (a new squad when it comes); also when the rules don't say whether a squad holds fire.</summary>
+    private void Hold(PlayContext c, bool hold)
     {
-        if (c.Sight is not { } s) return; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && g.Able > 0 && g.HoldsFire != hold) c.Battle.Give(new Order(OrderKind.HoldFire, g.Number, What: hold ? 1 : 0));
+        if (c.Sight is not { } s) return; if (!hold) _told.Clear(); foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && g.Able > 0 && (hold ? _told.Add(g.Number) || !g.HoldsFire && _askedAgain : true)) c.Battle.Give(new Order(OrderKind.HoldFire, g.Number, What: hold ? 1 : 0));
+        _askedAgain = false;
     }
+    private readonly HashSet<int> _told = []; private bool _askedAgain = true;
 
     public void OnTick(PlayContext c) { if (_holding && c.Battle.Tick % 20 == 0) Hold(c, true); }
 

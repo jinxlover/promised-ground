@@ -13,7 +13,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Script is { } file) Read(file); else if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Script is { } file) Read(file); else if (Only == "panels") Panels(); else if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
     /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
     public string? Only { get; init; }
 
