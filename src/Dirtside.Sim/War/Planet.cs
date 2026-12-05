@@ -5,13 +5,27 @@ namespace Dirtside.Sim.Battle;
 /// <summary>Ore in the ground of a war's map.</summary>
 internal sealed class Patch { public Good Good; public float X, Z, Radius; public int Left, Full; public bool Found; }
 
-/// <summary>A war's map, made from its number: the ship in the east, the Hive in the west, a little ore near each, the rich fields between them and on the sides. Nobody has been here before: no roads, no houses, no trenches.</summary>
+/// <summary>A war's map as the rules keep it. A real planet comes from <see cref="PlanetMap"/>; the small proving ground is made here: the ship in the east, the Hive in the west, a little ore near each, the rich fields between them and on the sides. Nobody has been here before: no roads, no houses, no trenches.</summary>
 internal sealed class Planet
 {
+    /// <summary>The real planet this is, or null on a proving ground.</summary>
+    public PlanetMap? Map;
+    /// <summary>The largest half width the battle's own ground can take. THE JOINER raises this (and removes it) when the rules are sparse: until then a planet would ask for many gigabytes.</summary>
+    internal static float RulesTake = 2000;
     public required float ShipX, ShipZ, HiveX, HiveZ; public required Patch[] Patches;
 
+    /// <summary>A planet's ground for the rules. Nothing is worked out here that isn't asked for later; heights come from <see cref="Earth.Base"/>, and what stops or slows walkers from <see cref="PlanetLand.Lie"/>.</summary>
+    internal static BattleField Field(PlanetMap m)
+    {
+        var earth = new Earth(m.Land); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive) }).ToArray();
+        return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m } };
+    }
+    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron ore", "copper ore", "nitre", "food", "howitzer", "mortar"];
+
+    /// <summary>The ground a war is fought on: a planet, or below <see cref="PlanetMap.Least"/> the small proving ground.</summary>
     public static BattleField Field(ulong seed, WarSetup w, BattleData d)
     {
+        if (w.Half >= PlanetMap.Least) { if (w.Half > RulesTake) throw new NotSupportedException("The rules of the battle can't take a whole planet yet (Planet.RulesTake)."); return Field(PlanetMap.Make(seed, w, d)); }
         var half = Math.Clamp(w.Half, 500, 2000); var earth = new Earth(new Land(seed, riverAt: Land.RiverEvery / 2, roads: false)); var dice = new Dice(seed ^ 0x3A9); var apart = Math.Clamp(w.Apart, 400, 2 * half - 360);
         Vector2 Level(float x, float z) // the flattest place near by
         {
@@ -19,7 +33,7 @@ internal sealed class Planet
             return best;
         }
         var ship = Level(apart / 2, 0); var hive = Level(-apart / 2, 0); var ore = new List<Patch>();
-        void Add(Good g, float x, float z, float r, int much) { x = Math.Clamp(x, -half + 60, half - 60); z = Math.Clamp(z, -half + 60, half - 60); for (var t = 0; t < 30; t++) { var free = true; foreach (var o in ore) if (Vector2.Distance(new(o.X, o.Z), new(x, z)) < o.Radius + r + 25) free = false; if (free) break; x = Math.Clamp(x + dice.Range(-40, 40), -half + 60, half - 60); z = Math.Clamp(z + dice.Range(-40, 40), -half + 60, half - 60); } ore.Add(new Patch { Good = g, X = x, Z = z, Radius = r, Left = much, Full = much }); }
+        void Add(Good g, float x, float z, float r, int much) { x = Math.Clamp(x, -half + 60, half - 60); z = Math.Clamp(z, -half + 60, half - 60); for (var t = 0; t < 30; t++) { var free = true; foreach (var o in ore) if (Vector2.Distance(new(o.X, o.Z), new(x, z)) < o.Radius + r + 25) free = false; if (free) break; x = Math.Clamp(x + dice.Range(-40, 40), -half + 60, half - 60); z = Math.Clamp(z + dice.Range(-40, 40), -half + 60, half - 60); } ore.Add(new Patch { Good = g, X = x, Z = z, Radius = r, Left = much, Full = much, Found = true }); }
         // Each side has the same: iron and nitre within reach of home, copper further out. The good fields lie where both want to go.
         foreach (var (home, way) in (ReadOnlySpan<(Vector2, float)>)[(ship, -1), (hive, 1)])
         {
@@ -27,6 +41,6 @@ internal sealed class Planet
         }
         for (var k = 0; k < 6; k++) { var g = (k % 3) switch { 0 => Good.Iron, 1 => Good.Copper, _ => Good.Nitre }; Add(g, dice.Range(-0.16f, 0.16f) * apart, ((k + 0.5f) / 6 - 0.5f) * 2 * (half - 180) + dice.Range(-60, 60), 24, d.Start.PatchFar); }
         foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
-        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = ["nothing", "ammunition", "shells", "iron ore", "copper ore", "nitre", "food", "howitzer", "mortar"], Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray() } };
+        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray() } };
     }
 }

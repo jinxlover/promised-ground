@@ -3,10 +3,10 @@ using System.Numerics;
 
 namespace Dirtside.Play;
 
-/// <summary>The menu over the dimmed battle: new battle, graphics, sound, the keys, and leaving. Outlives battles.</summary>
+/// <summary>The menu over the dimmed battle: new war, new battle, graphics, sound, the keys, and leaving. Outlives battles.</summary>
 public sealed class PlayMenu(PlayApp app)
 {
-    public enum Page { None, NewBattle, Graphics, Sound, Keys }
+    public enum Page { None, NewWar, NewBattle, Graphics, Sound, Keys }
     private static readonly string[] Qualities = ["low", "normal", "high"];
     private float _bugs = app.Settings.Bugs, _men = app.Settings.Men, _scale = app.Settings.RenderScale; private string _seed = "7"; private int _quality = Array.IndexOf(Qualities, app.Settings.Quality);
 
@@ -17,6 +17,8 @@ public sealed class PlayMenu(PlayApp app)
     /// <summary>Something that went wrong, in plain words.</summary>
     public string? Trouble { get; set; }
 
+    public NewWar War { get; } = new(app);
+
     public void Close() { Open = Front = false; Shown = Page.None; Trouble = null; }
     public void Show(Page page = Page.None) { Open = true; Shown = page; }
 
@@ -26,12 +28,12 @@ public sealed class PlayMenu(PlayApp app)
         ui.TextAt(new Vector2(left, top), "DIRTSIDE", Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); top += 112;
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
-            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); ui.Space(6);
+            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); if (ui.Button("New battle", w)) Turn(Page.NewBattle); ui.Space(6);
             if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
-        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + 270), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
-        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
+        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + 304), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
+        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)
             {
@@ -59,7 +61,6 @@ public sealed class PlayMenu(PlayApp app)
     private void Begin()
     {
         // Words make a battle too: any text is a number.
-        var s = _seed.Trim(); if (!ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var seed)) { seed = 7; foreach (var c in s) seed = unchecked(seed * 31 + c); }
-        app.Remember(app.Settings with { Bugs = (int)_bugs, Men = (int)_men }); app.Begin(app.Setup with { Seed = seed, Bugs = (int)_bugs, Men = (int)_men });
+        app.Remember(app.Settings with { Bugs = (int)_bugs, Men = (int)_men }); app.Begin(app.Setup with { Seed = NewWar.NumberOf(_seed), War = null, Bugs = (int)_bugs, Men = (int)_men });
     }
 }

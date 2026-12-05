@@ -102,6 +102,8 @@ public interface IWar : ICommanded
     /// <summary>The way of a line, as the trucks drive it.</summary>
     int CopyLineWay(in LineNow line, Span<Vector2> into);
     int CopyPatches(Span<PatchNow> into);
+    /// <summary>The planet as it was made: headquarters, every field (the hidden ones too), the ground and its coarse overview. Null: the war is on a small proving ground.</summary>
+    PlanetMap? Map => null;
     /// <summary>The last things worth hearing, newest first.</summary>
     int CopyNews(Span<News> into);
 
@@ -112,11 +114,17 @@ public interface IWar : ICommanded
     int DepotFor(float x, float z);
 }
 
-/// <summary>How a war begins. Everything else is in data/battle/war.json and hive.json and on the F1 panel.</summary>
-/// <param name="Half">Half the width of the map.</param>
-/// <param name="Apart">Metres between the two headquarters.</param>
+/// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>
+/// <param name="Half">Half the width of the map. 8000, 16000, 24000: a small, standard or vast planet (<see cref="PlanetMap"/>). Below <see cref="PlanetMap.Least"/>: a proving ground for tests.</param>
+/// <param name="Apart">Metres between the two headquarters. On a planet 0 = as the planet's size has it.</param>
 /// <param name="Squads">Rifle squads that land with the ship.</param>
 /// <param name="Bugs">Bugs of the Hive's fighting nests at the start.</param>
 /// <param name="Stock">Times the ordinary starting stock.</param>
 /// <param name="Works">A small base is unpacked already: a mine, a nitre pit, a farm, an ammunition works, a depot. False: only the ship and its crates.</param>
-public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads = 10, int Bugs = 4000, float Stock = 1, bool Works = true);
+public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads = 10, int Bugs = 4000, float Stock = 1, bool Works = true)
+{
+    /// <summary>Times the ordinary number of wild fields; times what is in each; times what lies beside each headquarters at the start.</summary>
+    public float Common { get; init; } = 1; public float Rich { get; init; } = 1; public float Pool { get; init; } = 1;
+    /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart.</summary>
+    public static WarSetup Standard => new(16000, 0);
+}

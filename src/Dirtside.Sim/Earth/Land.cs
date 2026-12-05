@@ -212,10 +212,11 @@ public sealed class Land : ILand
     internal static float Smooth(float a, float b, float v) { var t = Math.Clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
     /// <summary>Gradient noise, about -0.7..0.7, with its slope (Y along x, Z along z).</summary>
+    private Vector3 Noise(double x, double z, int layer) => Noise(_s, x, z, layer);
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private Vector3 Noise(double x, double z, int layer)
+    internal static Vector3 Noise(uint seed, double x, double z, int layer)
     {
-        var fx = Math.Floor(x); var fz = Math.Floor(z); int ix = (int)fx, iz = (int)fz; float tx = (float)(x - fx), tz = (float)(z - fz); var s = _s + (uint)layer * 0x9E3779B9u;
+        var fx = Math.Floor(x); var fz = Math.Floor(z); int ix = (int)fx, iz = (int)fz; float tx = (float)(x - fx), tz = (float)(z - fz); var s = seed + (uint)layer * 0x9E3779B9u;
         var a = Grad(ix, iz, s); var b = Grad(ix + 1, iz, s); var c = Grad(ix, iz + 1, s); var d = Grad(ix + 1, iz + 1, s);
         var va = a.X * tx + a.Y * tz; var vb = b.X * (tx - 1) + b.Y * tz; var vc = c.X * tx + c.Y * (tz - 1); var vd = d.X * (tx - 1) + d.Y * (tz - 1);
         var ux = tx * tx * tx * (tx * (tx * 6 - 15) + 10); var uz = tz * tz * tz * (tz * (tz * 6 - 15) + 10);

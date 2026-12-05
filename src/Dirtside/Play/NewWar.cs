@@ -1,0 +1,95 @@
+using System.Globalization;
+using System.Numerics;
+using Dirtside.Sim;
+using Dirtside.Sim.Battle;
+
+namespace Dirtside.Play;
+
+/// <summary>The menu's page for a new war: which planet, how large, what lies in it, and a picture of the one it will be. The planet is made beside the window, again after every change.</summary>
+public sealed class NewWar(PlayApp app)
+{
+    private const int Grid = 200; private static readonly Vector4 Ours = new(0.95f, 0.93f, 0.88f, 1), Theirs = new(0.62f, 0.02f, 0.42f, 1), Dark = new(0.004f, 0.004f, 0.004f, 0.9f);
+    private readonly record struct Strip(short X, short Y, short W, Vector4 Colour); private sealed record Made(string Key, PlanetMap? Map, Strip[] Land, OreMark[] Ores, string Trouble); private readonly record struct OreMark(Vector2 At, float Size, Vector4 Colour, bool Known);
+    private string _name = app.Settings.Planet; private int _size = app.Settings.War is { } w ? Math.Clamp(Array.FindIndex(Sizes, s => s.Across / 2 == w.Half), 0, Sizes.Length - 1) : 1; private bool _asItComes = app.Settings.War is not { Apart: > 0 }, _all;
+    private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
+    private Task<Made>? _making; private Made? _made; private string _wanted = ""; private double _since; private BattleData? _data; private int _dataOf = -1; private SettingsState? _own;
+
+    private static readonly BattleData.PlanetData Own = BattleData.Load().Planet; private static BattleData.PlanetSize[] Sizes => Own.Sizes; private static readonly string[] Names = [.. Own.Sizes.Select(s => s.Shown)];
+    /// <summary>The player's numbers: the balance panel's own list while there is a battle, so neither overwrites the other.</summary>
+    private SettingsState State { get { if (app.Parts.OfType<SettingsPart>().FirstOrDefault() is { } p) return p.State; if (_own is null) { _own = new SettingsState(); _own.LoadLast(); } return _own; } }
+    /// <summary>The picture on the page is of the planet that is asked for now.</summary>
+    public bool Ready => _made is { } m && m.Key == _wanted && m.Map is not null;
+    public PlanetMap? Map => _made?.Map;
+
+    /// <summary>Words are a planet too: any text is a number.</summary>
+    public static ulong NumberOf(string text) { var s = text.Trim(); if (ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var seed)) return seed; seed = 7; foreach (var c in s) seed = unchecked(seed * 31 + c); return seed; }
+
+    private WarSetup Setup() => new(Sizes[_size].Across / 2, _asItComes ? 0 : MathF.Round(_apart * 1000), (int)_squads, (int)_bugs, _stock / 100) { Common = _common / 100, Rich = _rich / 100, Pool = _pool / 100 };
+
+    public void Draw(Ui ui, Vector2 at)
+    {
+        var state = State; var bold = state.Numbers.Find("hive.hive.boldness")!; if (_bold < 0) _bold = state[bold] * 100; var tall = ui.Size.Y - at.Y - 16; const float wide = 430;
+        if (ui.Panel("page new war", "", at, new Vector2(wide, tall), false))
+        {
+            ui.Text("New war", null, 22); ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
+            ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between us and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
+            if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
+            ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Wild fields of ore, all over the planet."); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "What lies in each wild field. Those far from both headquarters are always richer."); ui.Slider("pool", "Ore beside each headquarters (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
+            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
+            if (ui.Button("Begin", 160)) Begin(state, bold);
+        }
+        ui.EndPanel(); Keep(state); var side = MathF.Max(200, MathF.Min(tall - 84, ui.Size.X - at.X - wide - 12 - 16 - 24)); Preview(ui, new Vector2(at.X + wide + 12, at.Y), side);
+    }
+
+    private void Begin(SettingsState state, BattleNumber bold)
+    {
+        state.Set(bold, _bold / 100); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
+    }
+
+    /// <summary>A third of a second after the last change the planet is made anew; never two at once.</summary>
+    private void Keep(SettingsState state)
+    {
+        if (_data is null || _dataOf != state.Version) { _data = state.Numbers.Make(state.Changed); _dataOf = state.Version; } var war = Setup(); var seed = NumberOf(_name); var key = FormattableString.Invariant($"{seed} {war.Half} {war.Apart} {war.Common} {war.Rich} {war.Pool} {_dataOf}"); var now = Environment.TickCount64 / 1000.0; if (key != _wanted) { _wanted = key; _since = now; }
+        if (_making is { IsCompleted: true } done) { _made = done.Result; _making = null; } if (_making is not null || _made?.Key == key || _made is not null && now - _since < 0.33) return; var data = _data; _making = Task.Run(() => Make(key, seed, war, data));
+    }
+
+    private static Made Make(string key, ulong seed, WarSetup war, BattleData data)
+    {
+        try
+        {
+            var m = PlanetMap.Make(seed, war, data); var p = PlanetPicture.Draw(m.Overview, Grid); var land = new List<Strip>(Grid * Grid); for (var y = 0; y < Grid; y++) for (var x = 0; x < Grid;) { var c = At(p, x, y); var w = 1; while (x + w < Grid && At(p, x + w, y) == c) w++; land.Add(new Strip((short)x, (short)y, (short)w, Linear(c.R, c.G, c.B))); x += w; }
+            var ores = m.Fields.OrderByDescending(f => f.Amount).Select(f => { var c = Convert.ToInt32(data.Planet.Ores[f.Ore].Colour[1..], 16); return new OreMark(Share(m, new Vector2(f.X, f.Z)), 2.6f + MathF.Sqrt(f.Amount) / 110, Linear(c >> 16, c >> 8 & 255, c & 255), f.Start); }).ToArray(); return new Made(key, m, [.. land], ores, "");
+        }
+        catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { return new Made(key, null, [], [], e.Message); }
+        // Neighbours that look alike become one strip.
+        static (int R, int G, int B) At(byte[] p, int x, int y) { var i = (y * Grid + x) * 4; return (p[i] / 5 * 5 + 2, p[i + 1] / 5 * 5 + 2, p[i + 2] / 5 * 5 + 2); }
+    }
+    private static Vector2 Share(PlanetMap m, Vector2 p) => (p + new Vector2(m.Half)) / (2 * m.Half);
+    private static Vector4 Linear(int r, int g, int b) { static float L(int v) { var f = v / 255f; return f <= 0.04045f ? f / 12.92f : MathF.Pow((f + 0.055f) / 1.055f, 2.4f); } return new Vector4(L(r), L(g), L(b), 1); }
+
+    private void Preview(Ui ui, Vector2 at, float side)
+    {
+        if (ui.Panel("page planet", "", at, new Vector2(side + 24, side + 84), false))
+        {
+            var o = at + new Vector2(12); var cell = side / Grid; ui.Space(side + 26); ui.Toggle("Show everything", ref _all); ui.SameLine(); ui.Text(Words(), _made is { Trouble: not "" } ? Ui.Glow : Ui.Dim, 14); if (_made is { } d) foreach (var s in d.Land) ui.Box(o + new Vector2(s.X, s.Y) * cell, new Vector2(s.W, 1) * cell, s.Colour);
+            if (_made is { Map: { } m } made)
+            {
+                foreach (var r in made.Ores) { if (!r.Known && !_all) continue; var q = o + r.At * side; Dot(ui, q, r.Size + 1.2f, Dark); Dot(ui, q, r.Size, r.Colour); }
+                Flag(ui, o + Share(m, m.Ship) * side, "Our ship", Ours, o, side); Flag(ui, o + Share(m, m.Hive) * side, "The Hive", Theirs, o, side); var five = 5000 / (2 * m.Half) * side; var b = o + new Vector2(14, side - 16); ui.Box(b - new Vector2(1), new Vector2(five + 2, 6), Dark); ui.Box(b, new Vector2(five, 4), Ours); ui.TextAt(b + new Vector2(0, -20), "5 km", Ours, 13);
+                var x = o.X + 2; foreach (var ore in _data!.Planet.Ores) { if (!ore.Used) continue; var c = Convert.ToInt32(ore.Colour[1..], 16); Dot(ui, new Vector2(x + 6, o.Y + side + 14), 5, Linear(c >> 16, c >> 8 & 255, c & 255)); ui.TextAt(new Vector2(x + 16, o.Y + side + 5), ore.Shown, Ui.Bone, 14); x += 28 + ui.Measure(ore.Shown, 14); }
+            }
+        }
+        ui.EndPanel();
+    }
+
+    private string Words()
+    {
+        if (_made is not { } d) return "Making the planet..."; if (d.Trouble != "") return d.Trouble; var m = d.Map!; if (d.Key != _wanted) return "Making the planet..."; var hidden = d.Ores.Count(r => !r.Known); return FormattableString.Invariant($"{m.Apart / 1000:0.0} km apart, {m.Walk / 1000:0} km to walk. {hidden} fields to find.");
+    }
+    private static void Dot(Ui ui, Vector2 at, float r, Vector4 colour) => ui.Box(at - new Vector2(r), new Vector2(2 * r), colour, r);
+    private static void Flag(Ui ui, Vector2 at, string words, Vector4 colour, Vector2 o, float side)
+    {
+        for (var k = 0; k < 4; k++) { var v = new Vector2(k is 0 or 3 ? -13 : 13, k < 2 ? -13 : 13); var w = new Vector2(k < 2 ? 13 : -13, k is 0 or 3 ? -13 : 13); ui.Line2(at + v, at + w, Dark, 5); } for (var k = 0; k < 4; k++) { var v = new Vector2(k is 0 or 3 ? -13 : 13, k < 2 ? -13 : 13); var w = new Vector2(k < 2 ? 13 : -13, k is 0 or 3 ? -13 : 13); ui.Line2(at + v, at + w, colour, 2.5f); }
+        var wide = ui.Measure(words, 15); ui.TextAt(new Vector2(Math.Clamp(at.X - wide / 2, o.X + 3, o.X + side - wide - 3), at.Y + (at.Y - o.Y < 46 ? 16 : -35)), words, Ui.Bone, 15);
+    }
+}

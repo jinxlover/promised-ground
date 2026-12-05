@@ -123,7 +123,7 @@ public sealed class BattleNumbers
         return new BattleNumber(key, Fill(Word(line, "name")), Fill(Word(line, "means")), known ? Word(w, "tab") : group.GetProperty("tab").GetString()!, Fill(group.GetProperty("group").GetString()!), v.Own, least, most, line.TryGetProperty("step", out var s) ? s.GetSingle() : Word(line, "unit") == "%" && most - least >= 0.5f ? 0.01f : StepFor(most - least, v.Whole), v.Whole, Word(line, "unit") == "%", acts, line.TryGetProperty("more", out var m) && m.GetBoolean());
     }
 
-    private static string TabOf(string key, JsonElement who) => who.TryGetProperty(key.Split('.')[^2], out var w) ? Word(w, "tab") : key.StartsWith("weapons.howitzer") || key.StartsWith("weapons.mortar") ? "Artillery" : "Weapons";
+    private static string TabOf(string key, JsonElement who) => who.TryGetProperty(key.Split('.')[^2], out var w) ? Word(w, "tab") : key.StartsWith("planet.") ? "Planet" : key.StartsWith("weapons.howitzer") || key.StartsWith("weapons.mortar") ? "Artillery" : "Weapons";
     private static string Word(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "";
     private static string Upper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     private static string[] Fit(string pattern, IEnumerable<string> keys) { if (!pattern.Contains('*')) return keys.Contains(pattern) ? [pattern] : []; var r = new Regex("^" + Regex.Escape(pattern).Replace("\\*", "[^.]*") + "$"); return keys.Where(k => r.IsMatch(k)).ToArray(); }
