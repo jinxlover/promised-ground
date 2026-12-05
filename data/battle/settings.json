@@ -695,7 +695,7 @@
       "sting":      { "name": "Bugs go for a squad that stung them within (m)", "means": "One that came out to them and shot them.", "range": [0, 250] },
       "away":       { "name": "They use their own eyes from (m)", "means": "This far from the nearest lookout of the line.", "range": [0, 100], "more": true },
       "trenchSpace": { "name": "Metres between men in a trench", "means": "", "range": [0.5, 6] },
-      "trenchShare": { "name": "Share of a squad a trench must hold", "means": "Before they take it.", "range": [0, 1], "unit": "%" },
+      "trenchShare": { "name": "Share of a dragged line along a trench", "means": "Before the line snaps into the trench.", "range": [0, 1], "unit": "%" },
       "highCover": { "name": "High cover from", "means": "How well a place hides a man, 0 to 1.", "range": [0, 1] },
       "lowCover": { "name": "Low cover from", "means": "How well a place hides a man, 0 to 1.", "range": [0, 1] },
       "idleWait": { "name": "Idle squads look for cover after (s)", "means": "Unless told to hold (H).", "range": [0, 120] },

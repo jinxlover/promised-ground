@@ -52,13 +52,17 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Save a view / go back to it | Ctrl+F5 to F8 / F5 to F8 | SC2 (saving found for F5 only) | Exists (war) |
 | Save the war quickly / back to that save | Ctrl+S / F9 | Ctrl+S in most programs; F5 belongs to the views above | Exists |
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
+| Show every building's label | Hold Alt | Factorio (alt-mode) | New (Build 3) |
+| Join selected squads into one / split a joined squad | J / K (both layouts; one kind only, any number) | Ours | New (Build 3) |
 | Hide the interface for pictures | F10 (F10 or Esc brings it back) | TW uses K | New ✔ (Build 3, item 3) |
 
-**Key precedence (Build 3).** When one key could mean two things, the first of these that is active takes it: **F10 mode** (only F10 and Esc work; camera, pause and speed keep working), then **the build bar** (a line being drawn), then **the hands** (orders: Shift queues), then **the menu** (Esc). Shift = queue an order; Alt = show orders and health. **Not in Build 3** (their tracks never ran): J to join squads and K to split them, Shift showing where a moving squad will stand, the enter and cover cursors, Shift for straight trench lines, Alt for every building label.
+**Key precedence (Build 3).** When one key could mean two things, the first of these that is active takes it: **F10 mode** (only F10 and Esc work; camera, pause and speed keep working), then **the build bar** (a line being drawn), then **the hands** (orders: Shift queues), then **the menu** (Esc). Shift = queue an order, and held it shows ghosts of where squads on their way will stand; Alt = show orders and health, and every building's label.
+
+Building labels show when the mouse rests on a building; an amber ! marks ours with a problem.
 
 **F12, developer panel (Build 3):** the Cheats tab in a war has *Teach the hive*, one button per lesson (smoke, soak waves, Flame bugs, gas, HE), to see what the bugs learn without waiting.
 
-**Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce, taking a squad out of other groups. Our people do most of it themselves.
+**Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce. Our people do most of it themselves.
 
 ## 2. Two layouts, and no clashes
 **The first start asks, with two big buttons:** *Arrows move the view* or *WASD moves the view*. The game doesn't choose for you.
@@ -76,7 +80,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 
 **Checked, one by one. Letters mean one thing at a time:**
 - **Normal.** Orders use A B F G H M P S T Z X C V. The camera uses Q and E. R and Y are free in Classic.
-- **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing (unless Shift is held), when the selection changes, on a right click on the ground, and when the selected squad is attacked.
+- **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
 - **Placing a building.** The bar's letters are off. R turns it, or hold left and drag.
 - **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. T still means fall back and drops the aim.
@@ -109,6 +113,13 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 
 The cursor changes **before** the click, so you know what it will do.
 
+**Build 3, the hands:**
+- **Badges by the pointer:** a faint shield (green high cover, red low, hollow none) where a right click sends them. An open door means they go in (bunker or truck), with "N go in" when not all fit. A shut door gives the reason. A flag means the meeting point. The badges can be switched off in Menu > Keys > "Hints by the cursor".
+- **Meeting point:** select the ship or the gun works, then right-click the ground or a building. A flag and line show while it is selected.
+- **Squad bar:** move the mouse to the bottom to show it. Arrows or the wheel slide it. Dead squads leave it. `xN` = joined squads, amber bars = veterancy.
+- **Hold Shift:** ghosts of where squads on their way will stand.
+- **Idle squads** go into new cover within 25 m by themselves (a trench, a bank, behind a building), unless told Hold (H).
+
 ## 4. What every order gives back, at once
 Also while paused.
 - **Marker** on the spot: white move, orange attack, blue hold, grey fall back. The shape differs as well as the colour.
@@ -139,7 +150,7 @@ Every order is part of the battle's record: same seed and orders, same battle. `
 | Between men, loose | 7 m | | One squad: facing, not line, below | Its tightest line, or 40 pixels if that is more |
 | Tightest, widest | 1.5 m, 8 m | | Most rows of squads | 4 |
 | Looks for cover within | 3 m (today's) | | Ghosts show after holding | 0.2 s |
-| Gets into a trench within | 7 m (today's) | | Hold to start the war | 1 s, on |
+| Gets into a trench within | 7 m (today's; right-click on or near a dug trench: they fill it, a place every 1.6 m, facing the bugs; who doesn't fit stands 3 m behind) | | Hold to start the war | 1 s, on |
 | Between squads, rows | 20 m, 14 m (today's) | | A and S count as tapped below | 0.3 s |
 | Gun: pack, set up | 20 s, 30 s | | Yellow mark | A quarter beyond opening range |
 | Orders in a queue | 8 | | Group keeps its layout if within | 150 m |
@@ -162,7 +173,7 @@ Every order is part of the battle's record: same seed and orders, same battle. `
 |---|---|
 | **One squad** | Every soldier's own ghost, see-through, standing, kneeling or in the trench. One colour in cover, another in the open, red if he can't get there |
 | **Twenty squads** | Each gets its stretch, in the order they stand now, so nobody crosses over. From far away: a dot for each man and a bar for each squad |
-| **In a trench** | Drag along it. They fill its places and face the side you chose. Those who don't fit stand behind it, and the number is shown |
+| **In a trench** | Drag along it (60% of the line along a dug trench counts). They fill its places and face the side you chose. Those who don't fit stand behind it, and the number is shown |
 | **In the open** | Each takes the best hole or bank near his place. The line bends to the ground |
 | **Guns** | A ghost gun with its arrow and how far it can swing. Guns that stay show no ghost, only *stays, in range* |
 | **With Shift** | Earlier ghosts stay, numbered and faint. Draw the next. Letting go of Shift changes nothing |
@@ -186,7 +197,7 @@ No wedge and no "guns in front": more buttons, no real choice.
 - **Losses:** the living fill the best places first.
 
 **The one question the rules must answer:** *"If this order were given now, to these squads together, exactly where would each person stand, in which pose and facing, and who can't?"* Asking changes nothing in the battle, like `Guess` and `CopyStakes` for artillery.
-- **The same code answers the question and carries out the order.** Today `PostsInCover` writes straight into one squad, and trenches are handled separately. It must become one calculation for all selected squads, or two ghosts share a hole.
+- **The same code answers the question and carries out the order.** Today `PostsInCover` writes straight into one squad, and trenches are handled separately. It must become one calculation for all selected squads, or two ghosts share a hole. Done in Build 3: one cover score for ghosts, men and the shield.
 - **The order sends the places you saw,** not the line.
 - If a place is destroyed before he gets there, the rules pick another and its marker visibly moves.
 - Ghosts use only what the player has seen, so they can't be used to spy.
