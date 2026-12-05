@@ -106,7 +106,7 @@ public sealed partial class BattleSim
             if (score > bs) { bs = score; bx = x; bz = z; bt = target; bneed = need; bwhat = what; bmen = men; }
         }
         foreach (var k in m.Buildings) { if (k.Gone) continue; var v = Worth(k, strength, out var what); Weigh(k.X, k.Z, v * (1 / (1 + (_tick - k.Tick) / (3600f * ISimView.TicksPerSecond))), k.Number, what); }
-        var q = _w!.Squares; for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenWheels[s] && m.SeenAt[s] > 0 && _tick - m.SeenAt[s] < Stale) Weigh(m.SeenX[s], m.SeenZ[s], 2.2f, -1, "road");
+        for (var s = 0; s < m.SeenAt.Length; s++) { if (m.SeenAt[s] == 0 || _tick - m.SeenAt[s] > Stale || m.SeenMen[s] == 0) continue; if (m.SeenWheels[s]) Weigh(m.SeenX[s], m.SeenZ[s], 2.2f, -1, "road"); else Weigh(m.SeenX[s], m.SeenZ[s], 1.2f, -1, "camp"); }
         if (bt == -1 && bs <= 0) return;
         // Who goes: the nearest free nests, never more than each place may give, until there are enough.
         var a = new HiveAttack { X = bx, Z = bz, Target = bt, Began = _tick, What = bwhat }; var sum = 0; float cx = 0, cz = 0;
@@ -169,13 +169,15 @@ public sealed partial class BattleSim
     {
         var m = _hive; var w = _w!; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 1800 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h);
+            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 3600 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h);
         }
         if (m.Now is not null || _tick < m.NextScout || _tick < m.RestUntil) return; m.NextScout = _tick + (int)(_d.Hive.Scout * ISimView.TicksPerSecond);
         // Beyond the newest sighting, away from home; or, knowing nothing, out in a new direction each time.
         var newest = -1; for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenMen[s] > 0 && (newest < 0 || m.SeenAt[s] > m.SeenAt[newest])) newest = s; float x, z; var edge = _g.Half - 300;
-        if (newest >= 0) { float sx = m.SeenX[newest], sz = m.SeenZ[newest], dx = sx - w.Hive.X, dz = sz - w.Hive.Z, l = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var turn = (m.ScoutN % 3 - 1) * 0.5f; var a = MathF.Atan2(dx, dz) + turn; x = sx + 1500 * MathF.Sin(a); z = sz + 1500 * MathF.Cos(a); }
-        else { var a = m.ScoutN * 2.39996f; x = w.Hive.X + 4000 * MathF.Sin(a); z = w.Hive.Z + 4000 * MathF.Cos(a); }
+        // Each party goes further than the last, up to the edge of the planet, then begins near again: the way they came from first, a little to either side.
+        var far = 3000 + 1500 * (m.ScoutN % 10);
+        if (newest >= 0) { float dx = m.SeenX[newest] - w.Hive.X, dz = m.SeenZ[newest] - w.Hive.Z; var a = MathF.Atan2(dx, dz) + (m.ScoutN % 5 - 2) * 0.3f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
+        else { var a = m.ScoutN * 2.39996f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); Household? pick = null; var pd = float.MaxValue;
         foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var d = (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) + h.Able * 4000f; if (d < pd) { pd = d; pick = h; } }
         if (pick is null) return; m.ScoutN++; SetDoing(pick.I, HiveMind.Scouting); GiveHouse(pick, new Told(OrderKind.Move, 0, x, z)); Think($"Knows of nothing worth attacking: a nest goes to look", x, z);
@@ -183,7 +185,7 @@ public sealed partial class BattleSim
 }
 
 /// <summary>The Hive at a glance, for tools and tests (it tells what our side can't know). Phase: -1 no attack, 0 gathering, 1 striking.</summary>
-public readonly record struct HiveSummary(int Places, int Going, int Lost, int Burrows, int Nests, int Bugs, int Wild, int Attacks, int CalledBack, int Phase, int Raised, long Returned, int Iron, int Copper, int Nitre, int Food, int Lean, int Carrying, int Defending);
+public readonly record struct HiveSummary(int Places, int Going, int Lost, int Burrows, int Nests, int Bugs, int Wild, int Attacks, int CalledBack, int Phase, int Raised, long Returned, int Iron, int Copper, int Nitre, int Food, int Lean, int Carrying, int Defending, int Known = 0, int Squares = 0);
 
 public sealed partial class BattleSim
 {
@@ -192,6 +194,6 @@ public sealed partial class BattleSim
         if (_w is not { } w || _hive.PlaceOf.Length == 0) return default; var m = _hive; int standing = 0, going = 0, lost = 0, nests = 0, bugs = 0, wild = 0, carrying = 0, defending = 0;
         foreach (var p in m.Places) { if (p.State == HivePlace.Standing) standing++; else if (p.State == HivePlace.Going) going++; else lost++; }
         foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; nests++; bugs += h.Able; if (m.Wild[h.I]) wild++; if (m.Doing[h.I] == HiveMind.Defending) defending++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Load != 0 && _b[i].Act != Act.Dead) carrying++; }
-        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Nitre], hv.Has[(int)Good.Food], m.Lean, carrying, defending);
+        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Nitre], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0));
     }
 }

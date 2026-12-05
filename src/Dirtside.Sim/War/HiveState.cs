@@ -12,6 +12,8 @@ internal sealed class HivePlace
     /// <summary>Going: the party walks there. Standing: it feeds nests. Lost: its tower and dig are gone.</summary>
     public byte State; public const byte Going = 0, Standing = 1, Lost = 2;
     public float X, Z, ThreatX, ThreatZ;
+    /// <summary>Where its party was when it last moved on, and when.</summary>
+    public float PartyX, PartyZ; public int PartyAt;
     /// <summary>Bugs of its nests alive now (counted each second).</summary>
     public int Bugs, Nests;
 }
@@ -30,6 +32,8 @@ internal sealed class HiveAttack
 internal sealed class HiveMind
 {
     public readonly List<HivePlace> Places = new(64);
+    /// <summary>Fields a party could not reach or build on: never chosen again.</summary>
+    public readonly List<int> Refused = new(32);
     /// <summary>By nest: its place (-1 none), what it is doing for the Hive (<see cref="Home"/>...), and since when it is cut off from every link (-1: it isn't).</summary>
     public int[] PlaceOf = [], Cut = [], Since = []; public byte[] Doing = []; public bool[] Wild = [];
     public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4;

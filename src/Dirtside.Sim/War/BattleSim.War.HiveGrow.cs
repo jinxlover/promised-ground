@@ -14,7 +14,9 @@ public sealed partial class BattleSim
     private (float, float) HomeSpot(Household h)
     {
         var w = _w!; var k = (uint)h.I < (uint)_hive.PlaceOf.Length ? _hive.PlaceOf[h.I] : -1; var p = (uint)k < (uint)_hive.Places.Count ? _hive.Places[k] : null; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z;
-        var a = h.I * 2.39996f; var r = k <= 0 ? 110 + h.I % 6 * 40 : 60 + h.I % 4 * 26; var edge = _g.Half - 40; return (Math.Clamp(x + r * MathF.Cos(a), -edge, edge), Math.Clamp(z + r * MathF.Sin(a), -edge, edge));
+        var a = h.I * 2.39996f; var r = k <= 0 ? 110 + h.I % 6 * 40 : 60 + h.I % 4 * 26; var edge = _g.Half - 40; var off = Calm() ? _d.Hive.Spare : 200; float px = 0, pz = 0;
+        // Not beside our buildings: in the calm at the start not within hive.spare, later not within 200 m. Round the place until it fits, else the nearest ring.
+        for (var n = 0; n < 12; n++) { var b = a + n * 0.524f; var rr = n < 6 ? r : 100; px = Math.Clamp(x + rr * MathF.Cos(b), -edge, edge); pz = Math.Clamp(z + rr * MathF.Sin(b), -edge, edge); if (!NearOurs(px, pz, off)) break; } return (px, pz);
     }
 
     private void GoHome(Household h) { if (h.Able == 0) return; var (x, z) = HomeSpot(h); GiveHouse(h, new Told(OrderKind.Move, 0, x, z)); SetDoing(h.I, HiveMind.Home); }
@@ -25,9 +27,9 @@ public sealed partial class BattleSim
     {
         var w = _w!; var m = _hive; var n = _houses.Length; m.PlaceOf = new int[n]; m.Cut = new int[n]; m.Since = new int[n]; m.Doing = new byte[n]; m.Wild = new bool[n]; Array.Fill(m.PlaceOf, -1); Array.Fill(m.Cut, -1);
         var sq = w.Squares.Side * w.Squares.Side; m.SeenAt = new int[sq]; m.SeenMen = new ushort[sq]; m.SeenWheels = new bool[sq]; m.SeenX = new float[sq]; m.SeenZ = new float[sq];
-        var home = new HivePlace { X = w.Hive.X, Z = w.Hive.Z, Room = _d.Hive.Home, State = HivePlace.Standing, Founded = _tick, Field = -1 }; m.Places.Add(home);
+        var home = new HivePlace { X = w.Hive.X, Z = w.Hive.Z, Room = _d.Hive.Home, State = HivePlace.Standing, Founded = _tick, Field = -1, LastRaise = _tick }; m.Places.Add(home);
         foreach (var s in w.Buildings) { if (s.Side != Side.Bugs || s.Ruin || Vector2.Distance(new(s.X, s.Z), new(w.Hive.X, w.Hive.Z)) > 400) continue; var d = KindOf(s).Does; if (d == Purpose.Mine && home.Pit is null) { home.Pit = s; home.Field = s.Patch; } else if (d == Purpose.Farm) { if (home.Garden is null) home.Garden = s; else home.Garden2 ??= s; } }
-        foreach (var h in _houses) if (h.Used > 0) { m.PlaceOf[h.I] = 0; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Act != Act.Dead) m.Grown[_b[i].Shell]++; }
+        foreach (var h in _houses) if (h.Used > 0 && Vector2.Distance(new(h.X, h.Z), new(w.Hive.X, w.Hive.Z)) < _d.Hive.Link) { m.PlaceOf[h.I] = 0; /* those put down elsewhere by a cheat are not the Hive's */ for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Act != Act.Dead) m.Grown[_b[i].Shell]++; }
         m.LastSpread = _tick; m.NextScout = 0; Think($"Landed beside us: {CountBugs()} bugs at home, room for {_d.Hive.Home}", w.Hive.X, w.Hive.Z);
     }
 
@@ -40,7 +42,8 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             var i = h.I; if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; } continue; }
-            if (m.PlaceOf[i] < 0 || m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !On(CheatKind.CommandBugs)) GoHome(h); }
+            // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
+            if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !On(CheatKind.CommandBugs)) GoHome(h); }
             if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; p.Nests++; }
         }
         for (var k = 1; k < m.Places.Count; k++)
@@ -76,7 +79,8 @@ public sealed partial class BattleSim
     private void Spread(int total, int size)
     {
         var w = _w!; var m = _hive; var hd = _d.Hive; if ((_tick - m.LastSpread) * Dt < hd.Spread || total + size > hd.Most || m.Places.Count >= 60) return;
-        foreach (var p in m.Places) { if (p.State == HivePlace.Going) return; if (p.State == HivePlace.Standing && p.Bugs < p.Room * hd.Full) return; }
+        var full = true; foreach (var p in m.Places) { if (p.State == HivePlace.Going) return; if (p.State == HivePlace.Standing && p.Bugs < p.Room * hd.Full) full = false; }
+        if (!full && Starved() == Good.None) return; // not full, and nothing its nests need is lacking
         var price = PlaceCost(); if (Stored(Side.Bugs, Good.Food) < price.Food + (NestMake()?.Cost.Food ?? 0)) return;
         var field = ChooseField(out var parent); m.LastSpread = _tick; if (field < 0) { Think("Full, but no field it can reach is free", w.Hive.X, w.Hive.Z); return; }
         Household? party = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 20 && m.PlaceOf[h.I] == parent && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && h.Plan != Plan.Attack) { party = h; break; } if (party is null) return;
@@ -84,19 +88,26 @@ public sealed partial class BattleSim
         var from = m.Places[parent]; Think($"Full and food left: a nest walks out to raise a new place on the {NameOf(o.Good).ToLowerInvariant()} field {Vector2.Distance(new(from.X, from.Z), new(o.X, o.Z)) / 1000:F1} km away", o.X, o.Z);
     }
 
+    /// <summary>An ore its nests need that no place of it digs, while it has too little for three nests; None: there is none.</summary>
+    private Good Starved()
+    {
+        if (NestMake() is not { } nest) return Good.None; foreach (var g in (ReadOnlySpan<Good>)[Good.Nitre, Good.Copper, Good.Iron]) { if (nest.Cost[g] <= 0 || Stored(Side.Bugs, g) >= nest.Cost[g] * 3) continue; if (!Digs(g)) return g; } return Good.None;
+    }
+    private bool Digs(Good g) { foreach (var p in _hive.Places) if (p.State == HivePlace.Standing && p.Pit is { Ruin: false } pit && pit.Patch >= 0 && _w!.Planet.Patches[pit.Patch] is { Left: > 0 } o && o.Good == g) return true; return false; }
+
     private Cost PlaceCost() { var c = new Cost(); foreach (var name in (ReadOnlySpan<string>)["psy_tower", "hive_pit", "hive_garden", "hive_garden", "bug_burrow"]) { var k = BuildingKind(name); if (k >= 0) { var d = _d.Buildings[k].Cost; c = new Cost(c.Iron + d.Iron, c.Copper + d.Copper, c.Nitre + d.Nitre, c.Food + d.Food); } } return c; }
 
     /// <summary>The richest free field its places can reach, weighed by what it is short of. Not one we hold, and in the calm at the start, not near us at all. Parent: the place nearest to it.</summary>
     private int ChooseField(out int parent)
     {
         var w = _w!; var m = _hive; var hd = _d.Hive; parent = -1; var best = -1; var bs = 0f; var calm = _tick * Dt < hd.Grace * 60; var keepOff = calm ? hd.Spare : 400;
-        float iron = Stored(Side.Bugs, Good.Iron), copper = Stored(Side.Bugs, Good.Copper), nitre = Stored(Side.Bugs, Good.Nitre);
+        float iron = Stored(Side.Bugs, Good.Iron), copper = Stored(Side.Bugs, Good.Copper), nitre = Stored(Side.Bugs, Good.Nitre); var lacks = Starved();
         for (var f = 0; f < w.Planet.Patches.Length; f++)
         {
-            var o = w.Planet.Patches[f]; if (o.Left <= 0) continue; var taken = false; foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 600 * 600)) { taken = true; break; } if (taken) continue;
+            var o = w.Planet.Patches[f]; if (o.Left <= 0 || m.Refused.Contains(f)) continue; var taken = false; foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 600 * 600)) { taken = true; break; } if (taken) continue;
             foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z) < keepOff * keepOff) { taken = true; break; } if (taken) continue;
             var near = -1; var nd = float.MaxValue; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var d = Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)); if (d < nd) { nd = d; near = k; } } if (near < 0 || nd > hd.Reach) continue;
-            var short_ = o.Good switch { Good.Iron => 1 - iron / 400, Good.Copper => 1 - copper / 150, Good.Nitre => 1 - nitre / 150, _ => 0 }; var score = o.Left * (1 + 2 * MathF.Max(0, short_)) / (1 + nd / 2000);
+            var short_ = o.Good switch { Good.Iron => 1 - iron / 400, Good.Copper => 1 - copper / 150, Good.Nitre => 1 - nitre / 150, _ => 0 }; var score = o.Left * (1 + 2 * MathF.Max(0, short_)) * (o.Good == lacks ? 10 : Digs(o.Good) ? 0.7f : 1.3f) / (1 + nd / 2000);
             if (score > bs) { bs = score; best = f; parent = near; }
         }
         return best;
@@ -106,10 +117,13 @@ public sealed partial class BattleSim
     private void Found(HivePlace p, int index)
     {
         var w = _w!; var m = _hive; var h = _houses[p.Party]; if (h.Able == 0 || m.PlaceOf[h.I] < 0 || m.Wild[h.I]) { p.State = HivePlace.Lost; Think("The nest that went to raise a new place was lost on the way", p.X, p.Z); return; }
-        if ((_tick - p.Founded) * Dt > 4 * 3600) { p.State = HivePlace.Lost; GoHome(h); return; } if (Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)) > 90) return;
+        // There, or as near as it gets: it stood still for two minutes within 400 m. Stuck further off (a river, a cliff), the field is given up.
+        if ((h.X - p.PartyX) * (h.X - p.PartyX) + (h.Z - p.PartyZ) * (h.Z - p.PartyZ) > 30 * 30 || p.PartyAt == 0) { p.PartyX = h.X; p.PartyZ = h.Z; p.PartyAt = _tick; }
+        var far = Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)); var still = (_tick - p.PartyAt) * Dt > 120;
+        if (far > 90 && !(still && far < 400)) { if (still && (_tick - p.PartyAt) * Dt > 600 || (_tick - p.Founded) * Dt > 3 * 3600) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h); Think("The nest sent to a new field could not get there: it comes home", h.X, h.Z); } return; }
         int burrowKind = BuildingKind("bug_burrow"), pitKind = BuildingKind("hive_pit"); if (burrowKind < 0 || pitKind < 0) return; var bc = _d.Buildings[burrowKind].Cost; var pc = _d.Buildings[pitKind].Cost; if (!CanPay(Side.Bugs, new Cost(bc.Iron + pc.Iron, bc.Copper + pc.Copper, bc.Nitre + pc.Nitre, bc.Food + pc.Food))) return;
         var o = w.Planet.Patches[p.Field]; var parent = m.Places[NearestPlace(o.X, o.Z) is >= 0 and var q ? q : 0]; var back = MathF.Atan2(parent.X - o.X, parent.Z - o.Z);
-        if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz)) { p.State = HivePlace.Lost; GoHome(h); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
+        if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz) && !Spot(burrowKind, h.X, h.Z, back, 10, 80, out bx, out bz)) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
         Pay(Side.Bugs, bc); var yaw = MathF.Atan2(bx - o.X, bz - o.Z); var burrow = DigBurrow(bx, bz, yaw); if (burrow < 0) { PayBack(Side.Bugs, bc); return; } m.PaidPlaces++;
         p.Burrow = burrow; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; Mend(p);
         h.Burrow = burrow; h.HomeX = _burrows[burrow].MouthX; h.HomeZ = _burrows[burrow].MouthZ; m.PlaceOf[h.I] = index; GoHome(h);
@@ -172,12 +186,16 @@ public sealed partial class BattleSim
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || !Worker(b) || b.Role != Role.Porter && !home) continue; ref var t = ref _task[i];
                 if (t.Duty == Duty.Carry && t.Other >= 0 && _b[t.Other].Act == Act.Dead && !_b[t.Other].Gone) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
-                if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && w.Buildings[t.Other].Stands && w.Buildings[t.Other].Side == Side.Bugs && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])))) continue;
+                if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && w.Buildings[t.Other].Stands && w.Buildings[t.Other].Side == Side.Bugs && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
                 var dead = FreeDead(h, i); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; continue; }
                 var src = Fullest(p, i); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 };
             }
         }
     }
+
+    /// <summary>The calm at the start: its carriers and new places keep hive.spare metres from our buildings.</summary>
+    private bool Calm() => _tick * Dt < _d.Hive.Grace * 60;
+    private bool NearOurs(float x, float z, float far) { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin && (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < far * far) return true; return false; }
 
     private static bool HasGoods(Structure s) { for (var g = 1; g < WarState.Goods; g++) if (s.Has[g] > 0) return true; return false; }
     private Good GoodAt(Structure s) => KindOf(s).Does == Purpose.Farm ? Good.Food : s.Patch >= 0 ? _w!.Planet.Patches[s.Patch].Good : Good.Iron;
@@ -185,7 +203,7 @@ public sealed partial class BattleSim
     /// <summary>The dig or garden of the place with the most to carry; workers are spread over them by their number.</summary>
     private Structure? Fullest(HivePlace p, int i)
     {
-        Structure? best = null; var bn = 0; var turn = i % 4; for (var k = 0; k < 4; k++) { var s = ((k + turn) % 4) switch { 0 => p.Pit, 1 => p.Garden, 2 => p.Garden2, _ => null }; if (s is null || !s.Stands) continue; var n = s.Has[(int)GoodAt(s)] + 1; if (n > bn) { bn = n; best = s; } } return best;
+        Structure? best = null; var bn = 0; var turn = i % 4; for (var k = 0; k < 4; k++) { var s = ((k + turn) % 4) switch { 0 => p.Pit, 1 => p.Garden, 2 => p.Garden2, _ => null }; if (s is null || !s.Stands || Calm() && NearOurs(s.X, s.Z, _d.Hive.Spare)) continue; var n = s.Has[(int)GoodAt(s)] + 1; if (n > bn) { bn = n; best = s; } } return best;
     }
 
     /// <summary>Every five seconds: our dead lying anywhere join the list of the dead (its own are put there when they fall).</summary>
@@ -199,7 +217,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < d.Count; k++)
         {
             if (_hive.DeadBy[k] >= 0) continue; ref var v = ref _b[d[k]]; if (v.Carrier >= 0) continue; float dx = v.X - h.HomeX, dz = v.Z - h.HomeZ, e = dx * dx + dz * dz; if (e >= bd || !QuietAt(v.X, v.Z)) continue;
-            if (calm) { var near = false; foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && (s.X - v.X) * (s.X - v.X) + (s.Z - v.Z) * (s.Z - v.Z) < _d.Hive.Spare * _d.Hive.Spare) { near = true; break; } if (near) continue; }
+            if (calm && NearOurs(v.X, v.Z, _d.Hive.Spare)) continue;
             bd = e; best = k;
         }
         return best;
@@ -235,11 +253,12 @@ public sealed partial class BattleSim
         if (b.Load == 0)
         {
             if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || !s.Stands) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; }
-            var d0 = KindOf(s); tx = s.X; tz = s.Z; stop = MathF.Max(d0.HalfWide, d0.HalfDeep) + 2.5f;
+            // Each to its own spot round the dig or garden, so they don't queue at one corner.
+            var d0 = KindOf(s); var r = MathF.Sqrt(d0.HalfWide * d0.HalfWide + d0.HalfDeep * d0.HalfDeep) + 1.5f; var a = MathF.Atan2(b.X - s.X, b.Z - s.Z) + (i % 7 - 3) * 0.2f; tx = s.X + r * MathF.Sin(a); tz = s.Z + r * MathF.Cos(a); stop = 1.5f; // on its own side: never round the building
         }
-        else { tx = h.HomeX; tz = h.HomeZ; stop = 2.5f; }
+        else { var a = i * 2.39996f; tx = h.HomeX + 2.5f * MathF.Sin(a); tz = h.HomeZ + 2.5f * MathF.Cos(a); stop = 2f; }
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));
-        if (d > stop) { float ux = dx / d, uz = dz / d, v = k.Walk * pace * (b.Load != 0 ? 0.85f : 1); Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, b.Load != 0 ? Act.Carry : Act.Walk); return true; }
+        if (d > stop && !(d < stop + 12 && b.Held > 0.8f)) /* in a crowd, nearly there is there */ { if (b.Held > 1 && b.Over <= 0) b.Over = 4; /* shut in by sleepers: over them */ float ux = dx / d, uz = dz / d, v = k.Walk * pace * (b.Load != 0 ? 0.85f : 1); Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, b.Load != 0 ? Act.Carry : Act.Walk); return true; }
         Move(i, ref b, 0, 0, false);
         if (b.Load != 0) { fx.Add(FxKind.Toil, i, -1); Do(ref b, Act.Idle); b.Wait = 1; return true; }
         // At the face: it digs or picks a while, then fills its basket.

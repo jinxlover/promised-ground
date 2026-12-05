@@ -18,22 +18,27 @@ internal static class HiveTool
             Dirtside.Tool hive --hash [--minutes 20] the awake war on 1 and 4 threads, and saved half way and loaded
             All: [--seed N] [--threads N] [--quiet] (no thoughts printed)
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--grow" or "--near" or "--war" or "--fall" or "--hash" or "--quiet") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--grow" or "--alloc" or "--small" or "--far" or "--stuck" or "--near" or "--war" or "--fall" or "--hash" or "--quiet") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 4); Quiet = o.ContainsKey("--quiet");
         if (o.ContainsKey("--grow")) return Grow(seed, threads, Num("--hours", 10));
         if (o.ContainsKey("--near")) return Near(seed, threads);
         if (o.ContainsKey("--war")) return War(seed, threads, Num("--hours", 2));
         if (o.ContainsKey("--fall")) return Fall(seed, threads);
         if (o.ContainsKey("--hash")) return Hash(seed, Num("--minutes", 20));
+        if (o.ContainsKey("--alloc")) return Alloc(seed, Num("--minutes", 60));
+        if (o.ContainsKey("--far")) { using var s = BattleSim.NewWar(4, new WarSetup(16000, 18000, Squads: 6, Bugs: 600), null, 3); s.Building(s.War.Ours, out var ship); s.Do(new Cheat(CheatKind.Put, Index(s, "Bugs, mixed"), 40, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Attack, 0, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Move, 1, ship.X - 400, ship.Z + 2500));
+            var why = ""; while (s.Tick < 6000) { var n = s.Run(40, out why); if (s.Tick % 400 < 40) { var g = Groups(s); Console.WriteLine($"{s.Tick}: why '{why}' squad0 {string.Join(" ", g.Where(x => x.Number == 0 || x.Kind == GroupKind.Household && x.Able > 0 && MathF.Abs(x.X - ship.X + 900) < 300).Select(x => $"{x.Number}:{x.X:F0},{x.Z:F0},{x.Doing}"))}"); } if (why != "") break; } Thoughts(s); Console.WriteLine($"why '{why}' at {s.Tick}"); return 0; }
+        if (o.ContainsKey("--stuck")) { using var s = BattleSim.NewWar(11, new WarSetup(16000, 18000, Squads: 6, Bugs: 600), null, 4); var was = 0; for (var i = 0; i < 1200; i++) { s.Step(); if (s.Tally.StuckBugs != was) { was = s.Tally.StuckBugs; Console.WriteLine($"{i}: {s.Describe(s.Tally.LastStuck)}"); } } return 0; }
+        if (o.ContainsKey("--small")) { using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 5, Bugs: 600)); s.Building(s.War.Ours, out var sh); s.Building(s.War.Theirs, out var hv); Console.WriteLine($"ship {sh.X:F0},{sh.Z:F0} hive {hv.X:F0},{hv.Z:F0}"); for (var i = 0; i < 1200; i++) { s.Step(); if (s.War.Awake) { Console.WriteLine($"awake at {i}; lost {s.Tally.BugsLost}, shots {s.Tally.Shots}"); break; } } Thoughts(s); Console.WriteLine(Line(s)); foreach (var g in Groups(s)) if (g.Kind == GroupKind.Household && g.Able > 0) Console.WriteLine($"  nest {g.Number} at {g.X:F0},{g.Z:F0} {g.Doing}"); return 0; }
         Console.Error.WriteLine(usage); return 1;
     }
 
-    private static bool Quiet; private static int _said;
-    private static readonly News[] Into = new News[64];
+    private static bool Quiet; private static int _said; private static readonly string[] Duties = ["Hold", "Go", "Fast", "Help", "Fetch", "Rest", "Scout", "Mass", "Probe", "Attack", "Back", "Carry", "Leave", "Build"];
+    private static readonly News[] Into = new News[64]; private static readonly double[] Was = new double[5], Now = new double[5];
     private static string At(long tick) { var s = tick / 20; return $"{s / 3600}:{s / 60 % 60:D2}:{s % 60:D2}"; }
     /// <summary>Its new thoughts since the last call, oldest first.</summary>
     private static void Thoughts(BattleSim s) { var n = s.CopyThoughts(Into); var fresh = new List<News>(); for (var k = 0; k < n; k++) { if (Into[k].Tick <= _said) break; fresh.Add(Into[k]); } fresh.Reverse(); foreach (var t in fresh) { if (!Quiet) Console.WriteLine($"   {At(t.Tick)}  {t.Words}  ({t.X:F0}, {t.Z:F0})"); _said = Math.Max(_said, t.Tick); } }
-    private static string Line(BattleSim s) { var h = s.Hive(); return $"places {h.Places} (+{h.Going} going, {h.Lost} lost), burrows {h.Burrows}, nests {h.Nests}, bugs {h.Bugs}, raised {h.Raised}, carrying {h.Carrying}, wild {h.Wild}, attacks {h.Attacks} (called back {h.CalledBack}), defending {h.Defending}, stock iron {h.Iron} copper {h.Copper} nitre {h.Nitre} sap {h.Food}, back from the dead {h.Returned}"; }
+    private static string Line(BattleSim s) { var h = s.Hive(); return $"places {h.Places} (+{h.Going} going, {h.Lost} lost), burrows {h.Burrows}, nests {h.Nests}, bugs {h.Bugs}, raised {h.Raised}, carrying {h.Carrying}, wild {h.Wild}, attacks {h.Attacks} (called back {h.CalledBack}), defending {h.Defending}, knows {h.Known} buildings and {h.Squares} squares, stock iron {h.Iron} copper {h.Copper} nitre {h.Nitre} sap {h.Food}, back from the dead {h.Returned}"; }
     private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
     private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[1024]; return g[..s.CopyGroups(g)]; }
     private static int[] Squads(BattleSim s) => Groups(s).Where(g => g.Kind == GroupKind.Squad && g.Able > 0).Select(g => g.Number).ToArray();
@@ -48,10 +53,11 @@ internal static class HiveTool
         Console.WriteLine("hour  kept MB  ms a tick  times as fast  bytes a tick  stuck bugs | the Hive"); var w = Stopwatch.StartNew(); var fail = 0;
         for (var hour = 1; hour <= hours; hour++)
         {
-            var t0 = w.Elapsed.TotalSeconds; var b0 = GC.GetTotalAllocatedBytes(); var n0 = 0;
+            var t0 = w.Elapsed.TotalSeconds; var b0 = GC.GetTotalAllocatedBytes(); var n0 = 0; s.CopyClock(Was);
             for (var part = 0; part < 6; part++) { var done = 0; while (done < 12000) { var n = s.Run(Math.Min(1200, 12000 - done), out _); done += n; n0 += n; } Thoughts(s); }
             var sec = w.Elapsed.TotalSeconds - t0; var alloc = (GC.GetTotalAllocatedBytes() - b0) / (double)n0; var kept = GC.GetTotalMemory(true) / 1048576.0;
-            Console.WriteLine($"{hour,4}  {kept,7:F0}  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F1}  {s.Tally.StuckBugs,10} | {Line(s)}{(s.War.Awake ? "  AWAKE" : "")}");
+            s.CopyClock(Now); Console.WriteLine($"      parts, ms a tick: table {(Now[0] - Was[0]) / n0:F2}, groups and the war {(Now[1] - Was[1]) / n0:F2}, bodies {(Now[2] - Was[2]) / n0:F2}, results {(Now[3] - Was[3]) / n0:F2}");
+            Console.WriteLine($"{hour,4}  {kept,7:F0}  {sec * 1000 / n0,9:F2}  {n0 / 20 / sec,13:F0}  {alloc,12:F1}  {s.Tally.StuckBugs,10} | {Line(s)} | stuck by duty {string.Join(" ", s.Tally.StuckBy.Select((v, k) => v > 0 ? $"{(k < Duties.Length ? Duties[k] : k.ToString())}:{v}" : "").Where(x => x != ""))}{(s.War.Awake ? "  AWAKE" : "")}");
             if (w.Elapsed.TotalMinutes > 14.5) { Console.WriteLine($"stopped at hour {hour}: 14.5 minutes of PC time"); break; }
         }
         var hv = s.Hive(); if (s.War.Awake) { Console.WriteLine("FAIL: the Hive woke in a quiet war"); fail++; } if (hv.Places < 2) { Console.WriteLine("FAIL: it raised no new place"); fail++; } if (hv.Burrows < 8 + hv.Places - 1) { Console.WriteLine("FAIL: a place without its own burrow"); fail++; }
@@ -80,15 +86,18 @@ internal static class HiveTool
         for (var c = 0; c < camps.Length; c++)
         {
             held[c] = []; float cx = hive.X + dx * camps[c], cz = hive.Z + dz * camps[c]; for (var r = 0f; r < 300; r += 20) { var od = new Order(OrderKind.Build, -1, cx + r, cz, What: depot); if (s.CanBuild(od).Can) { s.Give(od); break; } }
-            for (var k = 0; k < (c == 0 ? 6 : 4); k++) held[c].Add(Put(s, cx - dz * (k - 2.5f) * 30, cz + dx * (k - 2.5f) * 30));
+            for (var k = 0; k < (c == 0 ? 10 : 4); k++) held[c].Add(Put(s, cx - dz * (k - 4.5f) * 24, cz + dx * (k - 4.5f) * 24));
+            // A bank before the first camp, on the Hive's side.
+            if (c == 0) { var bank = s.BuildingKinds.First(k => k.Name == "bank").Number; s.Give(new Order(OrderKind.Build, -1, cx - dx * 25 - dz * 130, cz - dz * 25 + dx * 130, cx - dx * 25 + dz * 130, cz - dz * 25 - dx * 130, What: bank)); }
         }
-        var waker = Put(s, hive.X + dx * 1300, hive.Z + dz * 1300); s.Give(new Order(OrderKind.Attack, waker, hive.X + dx * 250, hive.Z + dz * 250)); s.ShowAll = false;
-        Console.WriteLine($"standard planet {seed}: camps at {camps[0] / 1000} and {camps[1] / 1000} km from the Hive (6 and 4 squads), one squad sent to wake it"); var end = (long)(hours * 3600 * 20); var start = s.Tick; var lastLine = 0L; var ms = new List<double>();
+        s.Step(); var bs = new BuildingNow[256]; var nb = s.CopyBuildings(bs); Console.WriteLine($"our buildings: {string.Join(", ", bs[..nb].Where(b => b.Side == Side.Humans).Select(b => $"{s.BuildingKinds[b.Kind].Name} ({b.X:F0}, {b.Z:F0})"))}");
+        var waker = Put(s, hive.X + dx * 700, hive.Z + dz * 700); s.Give(new Order(OrderKind.Attack, waker, hive.X + dx * 250, hive.Z + dz * 250)); s.ShowAll = false;
+        Console.WriteLine($"standard planet {seed}: camps at {camps[0] / 1000} and {camps[1] / 1000} km from the Hive (10 squads behind a bank, and 4), one squad sent to wake it"); var end = (long)(hours * 3600 * 20); var start = s.Tick; var lastLine = 0L; var ms = new List<double>();
         while (s.Tick - start < end)
         {
             var t = Stopwatch.GetTimestamp(); var n = s.Run(200, out _); ms.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds / n); Thoughts(s);
-            if (s.Tick / 12000 != lastLine) { lastLine = s.Tick / 12000; var ourSquads = Squads(s).Length; Console.WriteLine($"{At(s.Tick)}  {ms.Average():F2} ms a tick | {Line(s)} | ours: {ourSquads} squads, lost {s.Tally.MenLost}; bugs lost {s.Tally.BugsLost}, stuck {s.Tally.StuckBugs}"); ms.Clear();
-                for (var c = 0; c < camps.Length; c++) { var alive = Squads(s).ToHashSet(); held[c].RemoveAll(q => !alive.Contains(q)); if (held[c].Count < 3) { float cx = hive.X + dx * camps[c], cz = hive.Z + dz * camps[c]; for (var k = 0; k < 2; k++) held[c].Add(Put(s, cx + k * 25, cz - 40)); Console.WriteLine($"   the defender sends two squads to the camp at {camps[c] / 1000} km"); } } }
+            if (s.Tick / 12000 != lastLine) { lastLine = s.Tick / 12000; var ourSquads = Squads(s).Length; if (s.Tally.LastStuck >= 0) Console.WriteLine("   last stuck: " + s.Describe(s.Tally.LastStuck)); Console.WriteLine($"{At(s.Tick)}  {ms.Average():F2} ms a tick | {Line(s)} | ours: {ourSquads} squads, lost {s.Tally.MenLost}; bugs lost {s.Tally.BugsLost}, stuck {s.Tally.StuckBugs} ({string.Join(" ", s.Tally.StuckBy.Select((v, k) => v > 0 ? $"{(k < Duties.Length ? Duties[k] : k.ToString())}:{v}" : "").Where(x => x != ""))})"); ms.Clear();
+                for (var c = 0; c < camps.Length; c++) { var alive = Squads(s).ToHashSet(); held[c].RemoveAll(q => !alive.Contains(q)); if (held[c].Count < (c == 0 ? 6 : 3)) { float cx = hive.X + dx * camps[c], cz = hive.Z + dz * camps[c]; for (var k = 0; k < 2; k++) held[c].Add(Put(s, cx + k * 25, cz - 40)); Console.WriteLine($"   the defender sends two squads to the camp at {camps[c] / 1000} km"); } } }
             if (w.Elapsed.TotalMinutes > 14.5) { Console.WriteLine($"stopped at {At(s.Tick)}: 14.5 minutes of PC time"); break; }
         }
         var h = s.Hive(); Console.WriteLine($"{At(s.Tick)}: {Line(s)}; the war is {s.End}; PC time {w.Elapsed.TotalMinutes:F1} min");
@@ -104,6 +113,14 @@ internal static class HiveTool
         Console.WriteLine($"the war is {s.End} at {At(s.Tick)}"); for (var i = 0; i < 20 * 60; i++) s.Step(); Thoughts(s); var h = s.Hive(); Console.WriteLine($"a minute later: {Line(s)}");
         var moving = 0; s.ShowAll = true; s.Step(); foreach (ref readonly var b in s.Bodies) if (b.Side == Side.Bugs && b.Act != Act.Dead && b.Velocity.LengthSquared() > 0.5f) moving++; Console.WriteLine($"{moving} bugs on the move");
         var ok = s.End == BattleEnd.Won && h.Wild == h.Nests && h.Nests > 0; Console.WriteLine(ok ? "every nest is wild" : "FAIL: not every nest went wild"); return ok ? 0 : 1;
+    }
+
+    /// <summary>A quiet war on one thread: after so many minutes, what each tick allocates, by its place in the second.</summary>
+    private static int Alloc(ulong seed, double minutes)
+    {
+        using var s = BattleSim.NewWar(seed, WarSetup.Standard, null, 1); foreach (var q in Squads(s)) s.Give(new Order(OrderKind.HoldFire, q, What: 1)); var all = (int)(minutes * 1200); var done = 0; while (done < all) done += s.Run(Math.Min(1200, all - done), out _);
+        var by = new long[40]; long sum = 0; for (var i = 0; i < 4000; i++) { var b = GC.GetAllocatedBytesForCurrentThread(); s.Run(1, out _); var a = GC.GetAllocatedBytesForCurrentThread() - b; by[s.Tick % 40] += a; sum += a; }
+        Console.WriteLine($"{sum / 4000.0:F1} bytes a tick over 4000 ticks after {minutes} min; by tick % 40: {string.Join(" ", by.Select((v, k) => v > 0 ? $"{k}:{v / 100}" : "").Where(x => x != ""))}"); return 0;
     }
 
     /// <summary>The awake war on 1 and 4 threads; and saved half way, loaded, and played on.</summary>

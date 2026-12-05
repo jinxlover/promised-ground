@@ -15,8 +15,8 @@ public sealed partial class BattleSim
     {
         if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; Woken(h.X, h.Z); if ((uint)by >= (uint)_b.Length || _hive.PlaceOf.Length == 0) return;
         // It knows where that came from: the nest's place is threatened there.
-        ref var o = ref _b[by]; var p = HomePlace(h); if (p is not null) { p.ThreatAt = _tick; p.ThreatX = o.X; p.ThreatZ = o.Z; } Spotted(o.X, o.Z, 1, false);
-        if (_hive.Doing[h.I] == HiveMind.Home && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) GiveHouse(h, new Told(OrderKind.Attack, 0, o.X, o.Z));
+        ref var o = ref _b[by]; var p = HomePlace(h); if (p is not null && (o.X - p.X) * (o.X - p.X) + (o.Z - p.Z) * (o.Z - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = o.X; p.ThreatZ = o.Z; } Spotted(o.X, o.Z, 1, false);
+        if (_hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) GiveHouse(h, new Told(OrderKind.Attack, 0, o.X, o.Z));
     }
 
     /// <summary>The first blood, or the first damage to a building of theirs. From here on it is war for good.</summary>
@@ -54,7 +54,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; Towers(); var fallen = w.Hive.Ruin; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0) continue; var i = h.I; if (Linked(h)) { if (_hive.Wild[i]) { _hive.Wild[i] = false; Think("A wild nest is linked again and calms", h.X, h.Z); GoHome(h); } _hive.Cut[i] = -1; continue; }
+            if (h.Used == 0 || h.Able == 0 || _hive.PlaceOf[h.I] < 0) continue; var i = h.I; if (Linked(h)) { if (_hive.Wild[i]) { _hive.Wild[i] = false; Think("A wild nest is linked again and calms", h.X, h.Z); GoHome(h); } _hive.Cut[i] = -1; continue; }
             if (_hive.Wild[i]) continue; if (_hive.Cut[i] < 0) { _hive.Cut[i] = _tick; if (!fallen) { var (x, z) = NearestCircle(h.X, h.Z); GiveHouse(h, new Told(OrderKind.Move, 0, x, z)); } }
             if (fallen || (_tick - _hive.Cut[i]) * Dt >= _d.Hive.Waver) { _hive.Wild[i] = true; h.Awake = true; LeaveAttack(h.I); _hive.Doing[i] = HiveMind.Home; if (!fallen) Think("A nest lost every link and has gone wild", h.X, h.Z); }
         }
@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     /// <summary>Every five seconds: wild nests go for whatever of ours is nearest, or anywhere. Nobody looks after anything; loads are dropped. One thread.</summary>
     private void WildHive()
     {
-        if ((_tick / 20) % 5 != 0) return; foreach (var h in _houses)
+        if ((_tick / 20) % 5 != 0 || On(CheatKind.CommandBugs)) return; foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || !_hive.Wild[h.I]) continue; var best = -1; var bd = 600f * 600; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d < bd) { bd = d; best = i; } }
             float x, z; if (best >= 0) { x = _b[best].X; z = _b[best].Z; } else { var a = _dice.Range(0, MathF.Tau); x = h.X + 250 * MathF.Cos(a); z = h.Z + 250 * MathF.Sin(a); }
