@@ -15,7 +15,7 @@ The soldiers' faces: Human Base Meshes by Blender Studio, "Body Male - Realistic
 Everything else was made for this game.
 
 # Software in the game
-OpenAL Soft, by Chris Robinson and others: LGPL. It is the separate file OpenAL32.dll, which you may replace with your own. Source: openal-soft.org
+OpenAL Soft, by Chris Robinson and others: LGPL. It is the separate file OpenAL32.dll, which you may replace with your own. Source: github.com/kcat/openal-soft
 Jolt Physics, by Jorrit Rouwe: MIT
 shaderc, glslang and SPIRV-Tools, by Google, the Khronos Group and others: Apache 2.0, BSD and others
 GLFW, by Marcus Geelnard and Camilla Löwy: zlib

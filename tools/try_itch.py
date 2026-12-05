@@ -44,6 +44,6 @@ if trace:
     kinds = {"own folder": [], "empty folders": [], "Windows": [], "graphics driver": [], "devices": [], "ELSEWHERE": []}; long = lambda p: os.path.realpath(p).lower(); root = os.environ["SystemRoot"].lower()
     for line in open(log, encoding="utf-8"):
         w, n, p = line.rstrip("\n").split("\t", 2); q = long(p) if re.match("[A-Za-z]:", p) else p.lower()
-        k = "own folder" if q.startswith(long(folder)) else "empty folders" if any(q.startswith(long(d)) for d in (*fresh.values(), out)) else "graphics driver" if re.search("nvidia|nvdxcache", q) else "Windows" if q.startswith((root, "\systemroot", "\knowndlls")) else "devices" if not re.match("[a-z]:", q) else "ELSEWHERE"; kinds[k].append((w, p))
+        k = "own folder" if q.startswith(long(folder)) else "empty folders" if any(q.startswith(long(d)) for d in (*fresh.values(), out)) else "graphics driver" if re.search("nvidia|nvdxcache", q) else "Windows" if q.startswith((root, "\\systemroot", "\\knowndlls")) else "devices" if not re.match("[a-z]:", q) else "ELSEWHERE"; kinds[k].append((w, p))
     for k, v in kinds.items(): print(f"{k}: {len(v)} files opened, {sum(w == 'w' for w, _ in v)} for writing"); [print("   ", w, p) for w, p in v if k in ("ELSEWHERE", "devices") or w == "w" and k in ("own folder", "Windows", "graphics driver")]
 sys.exit(code)
