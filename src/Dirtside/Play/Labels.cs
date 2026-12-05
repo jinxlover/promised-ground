@@ -17,7 +17,7 @@ public sealed class Labels
     public const int Chosen = 400, Trouble = 300, Mission = 200, Plain = 100, Debug = 50;
     private sealed class One { public string Key = ""; public Vector2 At; public int Weight, Frame = -9, Try; public float Bar, Fade, Wide, High; public Vector4 Edge; public readonly List<LabelLine> Lines = new(4); }
     private readonly Dictionary<string, One> _by = []; private readonly List<One> _now = new(256); private readonly List<Vector4> _taken = new(256), _shut = new(32); private int _frame;
-    private static readonly Vector4 Plate = new(0.006f, 0.006f, 0.007f, 0.78f);
+    private static readonly Vector4 Plate = UiStyle.Glass with { W = UiStyle.Plate }, Hairline = Ui.Bone with { W = UiStyle.EdgeAlpha }; // the panels' glass, lighter, with their hairline
 
     /// <summary>How many were asked for and how many found room, for tests and the developer panel.</summary>
     public int Asked { get; private set; } public int Shown { get; private set; }
@@ -58,10 +58,11 @@ public sealed class Labels
                 box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box)) continue; found = true; o.Try = k;
             }
             if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Plate with { W = Plate.W * o.Fade }, 1.5f);
-            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, 3); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { ui.TextAt(corner + new Vector2(9, y), l.Text, l.Ink with { W = l.Ink.W * o.Fade }, l.Size); y += l.Size * 1.2f; }
+            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { ui.TextAt(corner + new Vector2(9, y), l.Text, l.Ink with { W = l.Ink.W * o.Fade }, l.Size); y += l.Size * 1.2f; }
             if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), (o.Bar > 0.6f ? new Vector4(0.42f, 0.66f, 0.26f, 1) : o.Bar > 0.3f ? new Vector4(0.95f, 0.52f, 0.07f, 1) : new Vector4(0.95f, 0.10f, 0.05f, 1)) with { W = o.Fade });
         }
         _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
     }
+    private static void Edge(Ui ui, Vector2 at, Vector2 size, Vector4 ink) { var e = UiStyle.Edge; ui.Box(at, new Vector2(size.X, e), ink); ui.Box(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), ink); ui.Box(at, new Vector2(e, size.Y), ink); ui.Box(at + new Vector2(size.X - e, 0), new Vector2(e, size.Y), ink); }
     private static bool Over(List<Vector4> l, in Vector4 b) { foreach (var o in l) if (b.X < o.Z && b.Z > o.X && b.Y < o.W && b.W > o.Y) return true; return false; }
 }

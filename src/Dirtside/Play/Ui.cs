@@ -10,9 +10,11 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class Ui(UiPass pass) : IUi
 {
-    // Linear colours. Near-black panels, bone-white words, one orange.
-    public static readonly Vector4 Bone = new(0.78f, 0.735f, 0.64f, 1), Dim = new(0.36f, 0.34f, 0.30f, 1), Orange = new(0.80f, 0.17f, 0.012f, 1), Glow = new(0.90f, 0.28f, 0.05f, 1), Black = new(0.0045f, 0.0045f, 0.005f, 0.90f), Bar = new(0.012f, 0.0118f, 0.0115f, 0.95f);
-    private const float Pad = 12, Row = 27, Gap = 5, TitleBar = 30; private static Vector4 Faint(float a) => Bone with { W = a };
+    // Linear colours. Dark glass panels (UiStyle, from data/interface.json), bone-white words, one orange.
+    public static readonly Vector4 Bone = new(0.78f, 0.735f, 0.64f, 1), Dim = new(0.36f, 0.34f, 0.30f, 1), Orange = new(0.80f, 0.17f, 0.012f, 1), Glow = new(0.90f, 0.28f, 0.05f, 1), Black = UiStyle.Glass;
+    private static readonly float Pad = UiStyle.Pad, Gap = UiStyle.Gap, TitleBar = UiStyle.TitleBar; private static Vector4 Faint(float a) => Bone with { W = a };
+    /// <summary>The panel being filled: its row height, its letter size (the code is written for 15, which is the body size), its padding above, and whether its words need a shadow (light glass).</summary>
+    private float Row = UiStyle.Row, Ink = UiStyle.TextBody, _padY = UiStyle.Pad; private bool _shade; private readonly Dictionary<string, string> _titles = [];
 
     private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
     private readonly Dictionary<string, Pane> _panes = []; private readonly List<Pane> _order = []; private readonly List<UiPiece> _base = new(8192), _top = []; private readonly Dictionary<string, int> _names = []; private readonly Dictionary<string, (string, float, float, string[])> _wrapped = [];
@@ -65,15 +67,18 @@ public sealed class Ui(UiPass pass) : IUi
     public bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true)
     {
         if (_p is not null) throw new InvalidOperationException($"Panel {id} was begun inside panel {_pid}."); var bar = title == "" ? 0 : TitleBar;
+        // A strip: no title and lower than a row with its padding (the top bar). One row of its own height, its own letters, square corners, a hairline only along the bottom.
+        var strip = title == "" && size.Y > 0 && size.Y < UiStyle.Row + 2 * Pad; Row = strip ? MathF.Min(UiStyle.StripRow, size.Y) : UiStyle.Row; Ink = strip ? UiStyle.TextStrip : UiStyle.TextBody; _padY = strip ? MathF.Max(0, (size.Y - Row) / 2) : Pad;
         if (!_panes.TryGetValue(id, out var p)) _panes[id] = p = new Pane { At = at, Z = ++_z }; if (!movable) p.At = at; _p = p; _pid = id; p.Pieces.Clear(); p.Seen = _frame; p.Solid = true; p.W = size.X;
-        var most = MathF.Min(size.Y > 0 ? size.Y : 1e6f, Size.Y - 8); p.H = p.Folded && bar > 0 ? bar : p.Content < 0 ? most == 1e6f ? 100 : most : MathF.Min(most, bar + p.Content + 2 * Pad);
+        var most = MathF.Min(size.Y > 0 ? size.Y : 1e6f, Size.Y - 8); p.H = strip ? MathF.Min(size.Y, Size.Y) : p.Folded && bar > 0 ? bar : p.Content < 0 ? most == 1e6f ? 100 : most : MathF.Min(most, bar + p.Content + 2 * Pad);
         if (movable) p.At = new Vector2(Math.Clamp(p.At.X, 0, MathF.Max(0, Size.X - p.W)), Math.Clamp(p.At.Y, 0, MathF.Max(0, Size.Y - MathF.Min(p.H, 60)))); if (_pressed && _hot == p) p.Z = ++_z;
-        _clip = NoClip; Rect(p.At, new Vector2(p.W, p.H), Black, 5);
+        _clip = NoClip; var fill = strip ? UiStyle.GlassStrip : Black; _shade = fill.W < UiStyle.ShadowBelow; Rect(p.At, new Vector2(p.W, p.H), fill, strip ? 0 : UiStyle.Round);
+        if (strip) Rect(p.At + new Vector2(0, p.H - UiStyle.Edge), new Vector2(p.W, UiStyle.Edge), Faint(UiStyle.EdgeAlpha), 0); else Edges(p.At, new Vector2(p.W, p.H));
         if (bar > 0)
         {
             var (hover, held, clicked) = Touch(id + "/title", p.At, new Vector2(p.W, bar)); if (held && _pressed) _grab = _mouse; if (held && movable) p.At += _moved; if (clicked && Vector2.Distance(_mouse, _grab) < 4) p.Folded = !p.Folded;
-            Rect(p.At, new Vector2(p.W, bar), hover ? Bar with { X = 0.02f, Y = 0.0195f, Z = 0.019f } : Bar, 5); var m = p.At + new Vector2(15, bar / 2); var v = p.Folded ? new Vector2(-2.5f, 4) : new Vector2(4, 2.5f); var q = p.Folded ? new Vector2(-2.5f, -4) : new Vector2(-4, 2.5f); var tip = p.Folded ? new Vector2(3, 0) : new Vector2(0, -2.5f); if (!p.Folded) { v.Y = q.Y = -2.5f; tip.Y = 2.5f; }
-            Stroke(m + q, m + tip, Orange, 2); Stroke(m + tip, m + v, Orange, 2); Letters(p.At + new Vector2(29, (bar - 15 * 1.2f) / 2), title, Bone, 15);
+            if (hover) Rect(p.At, new Vector2(p.W, bar), Faint(UiStyle.HoverFrom), UiStyle.Round); Rect(p.At + new Vector2(0, bar - UiStyle.Edge), new Vector2(p.W, UiStyle.Edge), Faint(UiStyle.TitleHairline), 0); var m = p.At + new Vector2(13, bar / 2); var v = p.Folded ? new Vector2(-2.5f, 4) : new Vector2(4, 2.5f); var q = p.Folded ? new Vector2(-2.5f, -4) : new Vector2(-4, 2.5f); var tip = p.Folded ? new Vector2(3, 0) : new Vector2(0, -2.5f); if (!p.Folded) { v.Y = q.Y = -2.5f; tip.Y = 2.5f; }
+            Stroke(m + q, m + tip, Orange, 2); Stroke(m + tip, m + v, Orange, 2); Letters(p.At + new Vector2(25, (bar - UiStyle.TextTitle * 1.2f) / 2), Stamped(title), Bone, UiStyle.TextTitle);
         }
         if (p.Folded && bar > 0) { EndPanel(); return false; }
         var view = p.H - bar; var over = MathF.Max(0, p.Content + 2 * Pad - view); if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60;
@@ -83,13 +88,21 @@ public sealed class Ui(UiPass pass) : IUi
             p.Scroll = Math.Clamp(p.Scroll, 0, over); Rect(new Vector2(x, p.At.Y + bar + 4 + (track - bit) * p.Scroll / over), new Vector2(5, bit), held ? Orange : Faint(hover ? 0.5f : 0.25f), 2.5f);
         }
         else p.Scroll = 0;
-        _clip = new Vector4(p.At.X, p.At.Y + bar + 1, p.At.X + p.W, p.At.Y + p.H - 1) * Scale; _left = p.At.X + Pad; _wide = p.W - 2 * Pad - (over > 0 ? 8 : 0); _y = p.At.Y + bar + Pad - p.Scroll; _next = _y; _same = false; return true;
+        _clip = new Vector4(p.At.X, p.At.Y + bar + 1, p.At.X + p.W, p.At.Y + p.H - 1) * Scale; _left = p.At.X + Pad; _wide = p.W - 2 * Pad - (over > 0 ? 8 : 0); _y = p.At.Y + bar + _padY - p.Scroll; _next = _y; _same = false; return true;
     }
 
     public void EndPanel()
     {
-        if (_p is null) return; if (!_p.Folded) _p.Content = MathF.Max(0, _next - Gap - _y); _p = null; _pid = ""; _clip = NoClip;
+        if (_p is null) return; if (!_p.Folded) _p.Content = MathF.Max(0, _next - Gap - _y); _p = null; _pid = ""; _clip = NoClip; Row = UiStyle.Row; Ink = UiStyle.TextBody; _padY = Pad; _shade = false;
     }
+
+    /// <summary>A hairline round a panel.</summary>
+    private void Edges(Vector2 at, Vector2 size)
+    {
+        var e = UiStyle.Edge; var ink = Faint(UiStyle.EdgeAlpha); Rect(at, new Vector2(size.X, e), ink, 0); Rect(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), ink, 0); Rect(at + new Vector2(0, e), new Vector2(e, size.Y - 2 * e), ink, 0); Rect(at + new Vector2(size.X - e, e), new Vector2(e, size.Y - 2 * e), ink, 0);
+    }
+    /// <summary>A title as a stamped tab: in capitals. Kept, so it isn't made anew each frame.</summary>
+    private string Stamped(string title) { if (!_titles.TryGetValue(title, out var t)) { if (_titles.Count > 200) _titles.Clear(); _titles[title] = t = title.ToUpperInvariant(); } return t; }
 
     /// <summary>Where the next thing goes.</summary>
     private Vector2 Place(float w, float h)
@@ -130,17 +143,17 @@ public sealed class Ui(UiPass pass) : IUi
 
     public void Text(string text, Vector4? colour = null, float size = 15)
     {
-        var line = size * 1.35f; var room = Rest; var same = _same; foreach (var l in same ? [text] : Wrap(text, room, size)) { var at = Place(same ? Measure(l, size) : room, same ? Row : line); Letters(at + new Vector2(0, same ? (Row - size * 1.2f) / 2 : 0), l, colour ?? Bone, size); if (!same) _next -= Gap; } if (!same) _next += Gap;
+        size *= Ink / 15; var line = size * 1.35f; var room = Rest; var same = _same; foreach (var l in same ? [text] : Wrap(text, room, size)) { var at = Place(same ? Measure(l, size) : room, same ? Row : line); Letters(at + new Vector2(0, same ? (Row - size * 1.2f) / 2 : 0), l, colour ?? Bone, size); if (!same) _next -= Gap; } if (!same) _next += Gap;
         if (!same && text.Length < 60) _right = _left + Measure(text, size);
     }
 
     /// <summary>Words in a place of their own width, so a line of them doesn't dance when a number changes.</summary>
-    public void Cell(string text, float width, Vector4? colour = null) { var at = Place(width, Row); Letters(at + new Vector2(0, (Row - 18) / 2), Fit(text, width, 15), colour ?? Bone, 15); }
+    public void Cell(string text, float width, Vector4? colour = null) { var at = Place(width, Row); Letters(at + new Vector2(0, (Row - Ink * 1.2f) / 2), Fit(text, width, Ink), colour ?? Bone, Ink); }
 
     /// <summary>A key and what it does, in two columns.</summary>
     public void Pair(string left, string right, float column)
     {
-        var lines = Wrap(right, _wide - column, 15); var at = Place(_wide, lines.Length * 20); Letters(at, left, Glow, 15); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(column, i * 20), lines[i], Bone, 15);
+        var line = Ink * 1.35f; var lines = Wrap(right, _wide - column, Ink); var at = Place(_wide, lines.Length * line); Letters(at, left, Glow, Ink); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(column, i * line), lines[i], Bone, Ink);
     }
 
     private string[] Wrap(string text, float width, float size)
@@ -153,22 +166,22 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>A button that can't be pressed now: grey, and the reason shows when the mouse is on it. Its name is still known, so the tutorial can point at it.</summary>
     public bool Button(string text, float width, string? off)
     {
-        if (off is null) return Button(text, width, false); var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, _, _) = Touch(id, at, new Vector2(w, Row)); if (hover && off != "") _tip = off;
-        Rect(at, new Vector2(w, Row), Faint(0.04f), 3); Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), Fit(text, w - 8, 15), Dim, 15); return false;
+        if (off is null) return Button(text, width, false); var id = Name(text); var w = width > 0 ? width : Measure(text, Ink) + 24; var at = Place(w, Row); var (hover, _, _) = Touch(id, at, new Vector2(w, Row)); if (hover && off != "") _tip = off;
+        Rect(at, new Vector2(w, Row), Faint(0.04f), UiStyle.Round); Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, Ink)) / 2), (Row - Ink * 1.2f) / 2), Fit(text, w - 8, Ink), Dim, Ink); return false;
     }
     /// <summary>Lit: what is chosen now.</summary>
     public bool Button(string text, float width, bool lit)
     {
-        var id = Name(text); var w = width > 0 ? width : Measure(text, 15) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? 0.20f : 0.085f), 3); if (lit) Rect(at + new Vector2(0, Row - 3), new Vector2(w, 3), Orange, 0);
-        Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, 15)) / 2), (Row - 18) / 2), text, held && hover ? Black with { W = 1 } : Bone, 15); return clicked;
+        var id = Name(text); var w = width > 0 ? width : Measure(text, Ink) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); if (lit) Rect(at + new Vector2(0, Row - UiStyle.Underline), new Vector2(w, UiStyle.Underline), Orange, 0);
+        Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, Ink)) / 2), (Row - Ink * 1.2f) / 2), text, held && hover ? Black with { W = 1 } : Bone, Ink); return clicked;
     }
 
     public bool Cheat(string text, ref bool on) => Toggle(text, ref on, on ? Glow : Bone);
     public bool Toggle(string text, ref bool on) => Toggle(text, ref on, Bone);
     private bool Toggle(string text, ref bool on, Vector4 ink)
     {
-        var id = Name(text); var w = Measure(text, 15) + 28; var at = Place(w, Row); var (hover, _, clicked) = Touch(id, at, new Vector2(w, Row)); if (clicked) on = !on; var b = at + new Vector2(1, (Row - 16) / 2); Rect(b, new Vector2(16, 16), Faint(hover ? 0.30f : 0.16f), 3); if (on) Rect(b + new Vector2(3, 3), new Vector2(10, 10), Orange, 2);
-        Letters(at + new Vector2(25, (Row - 18) / 2), text, ink, 15); return clicked;
+        var id = Name(text); var w = Measure(text, Ink) + 28; var at = Place(w, Row); var (hover, _, clicked) = Touch(id, at, new Vector2(w, Row)); if (clicked) on = !on; var b = at + new Vector2(1, (Row - 16) / 2); Rect(b, new Vector2(16, 16), Faint(hover ? 0.30f : 0.16f), 3); if (on) Rect(b + new Vector2(3, 3), new Vector2(10, 10), Orange, 2);
+        Letters(at + new Vector2(25, (Row - Ink * 1.2f) / 2), text, ink, Ink); return clicked;
     }
 
     public bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null)
@@ -210,8 +223,8 @@ public sealed class Ui(UiPass pass) : IUi
     {
         var was = chosen; id = Name(id); for (var i = 0; i < names.Length; i++)
         {
-            var w = Measure(names[i], 15) + 18; if (i > 0 && _right + 7 + w <= _left + _wide) _same = true; var at = Place(w, Row); var (hover, _, clicked) = Touch(id + i, at, new Vector2(w, Row)); if (clicked) chosen = i;
-            Letters(at + new Vector2(9, (Row - 20) / 2), names[i], chosen == i ? Bone : hover ? Faint(0.8f) : Dim, 15); Rect(at + new Vector2(0, Row - 3), new Vector2(w, 2), chosen == i ? Orange : Faint(0.10f), 0);
+            var w = Measure(names[i], Ink) + 18; if (i > 0 && _right + 7 + w <= _left + _wide) _same = true; var at = Place(w, Row); var (hover, _, clicked) = Touch(id + i, at, new Vector2(w, Row)); if (clicked) chosen = i;
+            Letters(at + new Vector2(9, (Row - Ink * 1.2f) / 2 - 1), names[i], chosen == i ? Bone : hover ? Faint(0.8f) : Dim, Ink); Rect(at + new Vector2(0, Row - 3), new Vector2(w, 2), chosen == i ? Orange : Faint(0.10f), 0);
         }
         return chosen != was;
     }
@@ -234,9 +247,11 @@ public sealed class Ui(UiPass pass) : IUi
     private void Tip(string text)
     {
         _clip = NoClip; _topNow = true; var lines = Wrap(text, 340, 14); var w = lines.Max(l => Measure(l, 14)) + 18; var h = lines.Length * 19f + 12; var at = _mouse + new Vector2(14, 20); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, Size.X - w - 4)), at.Y + h > Size.Y ? _mouse.Y - h - 8 : at.Y);
-        Rect(at, new Vector2(w, h), Black with { W = 0.97f }, 4); Rect(at, new Vector2(2, h), Orange, 0); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(10, 6 + i * 19), lines[i], Bone, 14); _topNow = false;
+        Rect(at, new Vector2(w, h), Black with { W = UiStyle.Tip }, UiStyle.Round); Edges(at, new Vector2(w, h)); Rect(at, new Vector2(2, h), Orange, 0); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(10, 6 + i * 19), lines[i], Bone, 14); _topNow = false;
     }
     private bool _topNow;
+    /// <summary>A tip for something that isn't a button, with the usual delay, while the mouse rests on that box and nothing lies over it.</summary>
+    public void Hint(Vector2 at, Vector2 size, string text) { if (InterfaceData.Now.Hints.On && text != "" && _active is null && (_hot is null || _hot == _p) && Inside(_mouse, at, size)) _tip = text; }
     /// <summary>What is drawn in here lies over every panel: for the tutorial's shade and arrow. Nothing in it can be clicked.</summary>
     public void Above(Action draw) { var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { draw(); } finally { _topNow = was; _clip = clip; } }
 
@@ -244,7 +259,7 @@ public sealed class Ui(UiPass pass) : IUi
 
     public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false)
     {
-        if (middle) at -= new Vector2(Measure(text, size) / 2, size * 0.6f); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Letters(at + new Vector2(o, o), text, dark, size); Letters(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Letters(at, text, colour, size);
+        if (middle) at -= new Vector2(Measure(text, size) / 2, size * 0.6f); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Glyphs(at + new Vector2(o, o), text, dark, size); Glyphs(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Seen?[text] = at + new Vector2(4, size * 0.6f); Glyphs(at, text, colour, size);
     }
     public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) => Rect(at, size, colour, round);
     public void SetLand(Ground.LandMap? map, byte[]? seen) { pass.Map.Set(map); if (seen is not null) pass.Map.SetSeen(seen); }
@@ -299,10 +314,14 @@ public sealed class Ui(UiPass pass) : IUi
     public Dictionary<string, Vector2>? Seen { get; set; }
     public Vector2? Find(string words) => Seen is { } s && s.TryGetValue(words, out var at) ? at : null;
 
-    /// <summary>At: the top left of the line.</summary>
+    /// <summary>At: the top left of the line. On light glass the words get a shadow, so they can be read over snow and fire.</summary>
     private void Letters(Vector2 at, string text, Vector4 colour, float size)
     {
         if (Seen is not null) Seen[text] = at + new Vector2(4, size * 0.6f);
+        if (_shade && _p is not null && !_topNow) Glyphs(at + new Vector2(UiStyle.ShadowOffset), text, new Vector4(0, 0, 0, UiStyle.ShadowAlpha * colour.W), size); Glyphs(at, text, colour, size);
+    }
+    private void Glyphs(Vector2 at, string text, Vector4 colour, float size)
+    {
         var px = Pixels(size); var f = Friendly && pass.Friendly is { } fr ? fr : pass.Font; var x = MathF.Round(at.X * Scale); var y = MathF.Round(at.Y * Scale + (size * Scale * 1.2f - (f.Rise + f.Hang) * px / (float)f.Em) / 2 + f.Rise * px / (float)f.Em); var into = Into;
         foreach (var c in text) { var l = pass.Get(c, px, Friendly); if (l.W > 0) { var gx = MathF.Round(x) + l.X; var gy = y + l.Y; into.Add(new UiPiece { At = new Vector4(gx, gy, gx + l.W, gy + l.H), Uv = new Vector4(l.U, l.V, l.U + l.W, l.V + l.H), Colour = colour, Clip = _clip, Kind = new Vector4(1, 0, 0, 0) }); } x += l.Wide; }
     }
