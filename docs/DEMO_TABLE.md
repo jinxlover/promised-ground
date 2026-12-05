@@ -38,7 +38,7 @@ From `DEMO.md` and `PLAN.md` section 1, 4 December 2026. **Done** = seen working
 | 10,000 bugs and 600 soldiers in one fight, anywhere, several places busy at once ✔ | Done in the rules: 4.4 ms a tick | base |
 | Everything a player sees says Promised Ground ✔ | Done | base |
 | Gameplay before looks: plain readable stand-ins, no new models ✔ | Rule | all |
-| Vehicles and supply are in ✔ | Trucks only; tanks are build 3 in `DEMO.md` (question to the user) | works |
+| Vehicles and supply are in ✔ | Trucks, and one armed vehicle ✔ (the owner, 4 December): the gun truck, made at the gun works. No tanks | works, build |
 | The arms race is the feel of the whole game ✔ | Planned as the smallest stand-in: new nests lean to what does best, `hive.change` (0 is off); question to the user | hive |
 | Players can change the colour scheme ✔ | With the models, later | later |
 | The last test: push it until it breaks ✔ | After everything else | at the end |
