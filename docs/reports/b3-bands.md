@@ -36,3 +36,10 @@ Branch `track/b3-bands`, worktree `E:/Dirtside-data/wt/b3-bands`, cut from `buil
 ## Questions for the owner
 - When a band splits mid-move, each squad carries on to its place. I took "split back" to mean no halt. Should they stop instead?
 - Joining doesn't gather the squads together; they only form up on the next order. Is that fine?
+
+## Review (wave 2 reviewer, 5 Dec 2026)
+- **Fixed: the head changed every second.** `TidyBands` made the lowest standing member head even while the head stood, so joining squad 2 into band 5 turned the card into "2" a second later (the plan says the head keeps its number; the head only changes when it falls). Now a standing head stays head. New check `AStandingHeadKeepsItsNumber`, seen failing once with the fix taken out.
+- **Fixed: plan step 8, `RaiseSquad` kept the old `Band`.** A slot raised again inside the second after it fell would have joined its old band, whatever its new trade (a gun truck into rifles). `RaiseSquad` (War.cs, one call) now calls `LeaveBand`: the slot leaves; if it was the head, the band goes on under its lowest member, or ends if one is left (setting -1 alone would have left the members in a band no card shows).
+- Read and found sound: Join/Part, CanJoin (owner: any number, same type, so Engineers with Engineers), one group to the player, CopyPosts/LayPend giving ghosts and posts from one answer, PostBand numbering, scratch grown once (no per-tick allocation), save marks.
+- Left as noted: a band's queued orders don't wait for every member (plan wanted that; not the owner's words). A squad whose men are all down (wounded) leaves the band at the next tidy.
+- Tests: `B3BandTests` only, 4 pass.

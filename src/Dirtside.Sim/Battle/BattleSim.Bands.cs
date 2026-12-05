@@ -45,8 +45,18 @@ public sealed partial class BattleSim
         for (var h = 0; h < Infantry; h++)
         {
             if (_squads[h].Band != h) continue; var head = -1; var left = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != h) continue; if (Standing(m) == 0) { m.Band = -1; continue; } if (head < 0) head = k; left++; }
+            if (Standing(_squads[h]) > 0) head = h; // a head that stands stays head: the player's card keeps its number (a member joined from a lower slot is not a new head)
             for (var k = 0; k < Infantry; k++) if (_squads[k].Band == h) _squads[k].Band = left > 1 ? head : -1;
         }
+    }
+
+    /// <summary>A squad slot raised anew (<see cref="RaiseSquad"/>) belongs to no band. If it headed one, the band goes on under its lowest member, or ends if one is left.</summary>
+    private void LeaveBand(Squad q)
+    {
+        var h = q.Band; q.Band = -1; if (h < 0) return; var head = -1; var left = 0;
+        for (var k = 0; k < Infantry; k++) if (_squads[k].Band == h) { if (head < 0) head = k; left++; }
+        if (h != q.I && left > 1) return; // it was only a member: the band goes on as it was
+        for (var k = 0; k < Infantry; k++) if (_squads[k].Band == h) _squads[k].Band = left > 1 ? head : -1;
     }
 
     /// <summary>An order to a band: a move lays one shape over all its men (unless the player's ghosts were sent for them this tick), then every member takes the order.

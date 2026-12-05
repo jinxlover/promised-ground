@@ -91,7 +91,7 @@ public sealed partial class BattleSim
     /// <summary>New soldiers or Engineers stand at a place, armed and ready. The squad's number, or -1: no room. This is how the ship delivers.</summary>
     private int RaiseSquad(Trade trade, int many, float x, float z)
     {
-        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; many = Math.Min(many, q.Count); q.Trade = trade; q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; MenIn(q, MixedMen, 0, many, x, z);
+        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; LeaveBand(q); many = Math.Min(many, q.Count); q.Trade = trade; q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; MenIn(q, MixedMen, 0, many, x, z);
         for (var m = 0; m < many; m++) if (trade == Trade.Engineers || m == 5) _b[q.First + m].Role = Role.Engineer; q.Order = Order.Hold; return k;
     }
 

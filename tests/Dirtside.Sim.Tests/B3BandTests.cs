@@ -30,6 +30,14 @@ public class B3BandTests : IDisposable
         s.Give(new Order(OrderKind.Part, four[^1].Number)); var back = Groups(s, GroupKind.Squad); Assert.Equal(4, back.Length); Assert.All(back, g => Assert.Equal(1, g.Squads)); Assert.Equal(men, back.Sum(g => g.Able));
     }
 
+    /// <summary>A head that stands stays head: squads from lower slots joined into a higher one keep the higher number as the band's card after tidying.</summary>
+    [Fact]
+    public void AStandingHeadKeepsItsNumber()
+    {
+        using var s = War(3); Steps(s, 20); var three = Groups(s, GroupKind.Squad); var head = three.Max(g => g.Number); foreach (var g in three) if (g.Number != head) s.Give(new Order(OrderKind.Join, head, What: g.Number));
+        Steps(s, 45); var one = Groups(s, GroupKind.Squad); Assert.Single(one); Assert.Equal(head, one[0].Number); Assert.Equal(3, one[0].Squads);
+    }
+
     /// <summary>Same trade only: Engineers can't join rifle squads, either way round.</summary>
     [Fact]
     public void EngineersCantJoinSoldiers()
