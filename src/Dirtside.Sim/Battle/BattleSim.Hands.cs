@@ -96,7 +96,7 @@ public sealed partial class BattleSim
     // ---- Where men stand
 
     /// <summary>Where each man of the squad will stand for this order, written into its posts. Plain orders as always; formations and drawn lines by <see cref="Lay"/>.</summary>
-    private void Place(Squad q, Order order, float x, float z, in Told o)
+    private void PostsFor(Squad q, Order order, float x, float z, in Told o)
     {
         Array.Fill(q.PostYaw, float.NaN);
         if (o.What == 0 && o.Shape is Formation.Line or Formation.Wedge || order == Order.FallBack || order == Order.Hold)
@@ -187,7 +187,7 @@ public sealed partial class BattleSim
                 var size = q.Count; if (_keepX.Length < size) { _keepX = new float[size]; _keepZ = new float[size]; _keepYaw = new float[size]; _keepNode = new int[size]; }
                 Array.Copy(q.PostX, _keepX, size); Array.Copy(q.PostZ, _keepZ, size); Array.Copy(q.PostYaw, _keepYaw, size); Array.Copy(q.PostNode, _keepNode, size); var anchor = q.Anchor; var face = q.Face;
                 var edge = _g.Half - 6; var (order, x, z) = Target(q, o, Math.Clamp(o.X, -edge, edge), Math.Clamp(o.Z, -edge, edge));
-                if (o.Kind == OrderKind.Stop) { for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = b.InTrench ? b.Node : -1; q.PostYaw[i] = float.NaN; } } else if (o.Kind != OrderKind.Face) Place(q, order, x, z, o);
+                if (o.Kind == OrderKind.Stop) { for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = b.InTrench ? b.Node : -1; q.PostYaw[i] = float.NaN; } } else if (o.Kind != OrderKind.Face) PostsFor(q, order, x, z, o);
                 for (var i = 0; i < q.Count && n < into.Length; i++)
                 {
                     ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = o.Kind == OrderKind.Face ? MathF.Atan2(o.X - q.X, o.Z - q.Z) : float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i];

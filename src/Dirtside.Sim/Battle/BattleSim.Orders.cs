@@ -28,11 +28,11 @@ public sealed partial class BattleSim
     private int Standing(Squad q) { var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able) n++; return n; }
 
     private void Send(Squad q, Order order, float x, float z) => Send(q, order, x, z, default);
-    /// <summary>The squad goes: its posts from <see cref="Place"/> (in a trench near there, else in cover), or the very places the player saw (Post, this tick).</summary>
+    /// <summary>The squad goes: its posts from <see cref="PostsFor"/> (in a trench near there, else in cover), or the very places the player saw (Post, this tick).</summary>
     private void Send(Squad q, Order order, float x, float z, in Told o)
     {
         q.Player = true; q.Quick = order == Order.Reinforce; q.GoX = x; q.GoZ = z; q.Fetcher = -1; if (_w is null) q.Own ??= new bool[_g.C * _g.C]; else SetOut(q);
-        Give(q, order, -1); Place(q, order, x, z, o);
+        Give(q, order, -1); PostsFor(q, order, x, z, o);
         for (var i = 0; i < q.Count; i++) if (q.PendAt[i] == _tick) { q.PostX[i] = q.PendX[i]; q.PostZ[i] = q.PendZ[i]; q.PostYaw[i] = q.PendYaw[i]; var n = _g.NodeOn(q.PendX[i], q.PendZ[i]); q.PostNode[i] = n == Footing.Nowhere ? -1 : n; q.Anchor = -1; }
     }
 
