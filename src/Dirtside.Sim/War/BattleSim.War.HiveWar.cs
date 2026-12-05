@@ -141,7 +141,7 @@ public sealed partial class BattleSim
             Think($"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs", a.X, a.Z); return;
         }
         var lost = 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much"); return; }
-        if ((_tick - a.StruckAt) * Dt > hd.Long) { EndAttack(a, false, "it took too long"); return; }
+        if ((_tick - a.StruckAt) * Dt > hd.Long) { _hive.CalledBack++; EndAttack(a, true, $"{hd.Long / 60:F0} minutes and the {a.What} still holds"); return; }
         var arrived = false; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able > 0 && (h.X - a.X) * (h.X - a.X) + (h.Z - a.Z) * (h.Z - a.Z) < 120 * 120) { arrived = true; break; } } if (!arrived) return;
         var done = a.Target < 0 ? MenNear(a.X, a.Z, 200, 4 * ISimView.TicksPerSecond, out _, out _) == 0 : !Standing(a.Target); if (!done) return;
         // Done here: on to the next thing of ours it knows nearby, if it can.
