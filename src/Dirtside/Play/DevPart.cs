@@ -77,8 +77,8 @@ public sealed partial class DevPart : IPlayPart
         if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
         if (ui.Panel("developer", "Developer (F12)", new Vector2(8, 60), new Vector2(MathF.Min(540, ui.Size.X - 16), ui.Size.Y - 160)))
         {
-            ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem"); ui.Space(4); ui.Text(_saidFor > 0 ? _said : " ", Orange, 15); // its line is always there, so that nothing moves away under the mouse
-            switch (_tab) { case 0: Cheats(c, ui); break; case 1: Inside(c, ui); break; case 2: Happened(c, ui); break; case 3: Speed(c, ui); break; default: Problem(c, ui); break; }
+            ui.Call("dev.tabs"); ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem", "The Hive thinks"); ui.Space(4); ui.Text(_saidFor > 0 ? _said : " ", Orange, 15); // its line is always there, so that nothing moves away under the mouse
+            switch (_tab) { case 0: Cheats(c, ui); break; case 1: Inside(c, ui); break; case 2: Happened(c, ui); break; case 3: Speed(c, ui); break; case 5: Thoughts(c, ui); break; default: Problem(c, ui); break; }
         }
         ui.EndPanel(); if (_tab == 3) Graph(c, ui);
     }
@@ -111,6 +111,17 @@ public sealed partial class DevPart : IPlayPart
     }
 
     // ---- What happened
+
+    private readonly News[] _thoughts = new News[64];
+    /// <summary>What the Hive is about, in plain words with places, newest first (IWar.CopyThoughts). It tells what our side can't know: for the developer only. A click goes there.</summary>
+    private void Thoughts(PlayContext c, IUi ui)
+    {
+        if (c.War is not { } war) { ui.Text("Only in a war.", Dim, 14); return; } var n = war.CopyThoughts(_thoughts); if (n == 0) { ui.Text("It has thought nothing yet.", Dim, 14); return; }
+        for (var i = 0; i < n && i < 30; i++)
+        {
+            var t = _thoughts[i]; var ago = (war.Tick - t.Tick) / ISimView.TicksPerSecond; var words = $"{(ago < 90 ? $"{ago} s" : $"{ago / 60} min")} ago: {t.Words}"; ui.Text(words, Bone, 14); if ((t.X != 0 || t.Z != 0) && ui.Button("Look there", 100)) c.Go(new System.Numerics.Vector2(t.X, t.Z), Math.Clamp(c.Camera.ViewWidthMetres, 120, 600));
+        }
+    }
 
     private void Happened(PlayContext c, IUi ui)
     {

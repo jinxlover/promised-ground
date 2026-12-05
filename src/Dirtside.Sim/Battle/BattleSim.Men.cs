@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     private void Man(int i, ref Body b, FxList fx)
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
-        if (b.Riding) { RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade == Trade.Armed) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
         if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; var rear = RearOf(q); fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
@@ -165,5 +165,5 @@ public sealed partial class BattleSim
         if (GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], q.PostNode[b.Slot], run * 0.75f, 1.6f)) { fx.Add(FxKind.Deal, i); fx.Decide(i, false, Choice.HandOut, Why.LowAmmunition, b.X, b.Z); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Carry);
     }
 
-    private void Served(int i, ref Body b, Squad q) { var t = _tubes[q.I - (_squads.Length - _tubes.Length)]; if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); }
+    private void Served(int i, ref Body b, Squad q) { var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); }
 }

@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarMarks : IPlayPart, IMarks
 {
-    private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight }
+    private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed }
     private struct Mark { public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
     private struct Thing { public Sign Sign; public bool Ours, Now, Short, Hurt, Work; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
 
@@ -30,7 +30,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         _n = _marksN = _groupsN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
         foreach (ref readonly var g in s.Groups)
-            if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind != Sign.Engineers, Hurt = g.Nerve < 0.5f, Text = g.Doing }); }
+            if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind != Sign.Engineers, Hurt = g.Nerve < 0.5f, Text = g.Doing }); }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
         if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead) Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = (float)b.X, Z = (float)b.Z, Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default });
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
@@ -126,7 +126,7 @@ public sealed class WarMarks : IPlayPart, IMarks
             default:
                 // Our people: a plate with a chevron, a wrench's E, or a barrel; how many squads, and under it how many of them still stand.
                 ui.Box(p - h - new Vector2(1.5f, 1.5f), h * 2 + new Vector2(3, 3), q.Chosen ? Bone : new Vector4(0.02f, 0.02f, 0.02f, a), 3); ui.Box(p - h, h * 2, q.Chosen ? new Vector4(0.42f, 0.09f, 0.008f, a) : new Vector4(0.16f, 0.036f, 0.005f, a), 2); var left = q.Count > 1 ? p - new Vector2(7, 1) : p - new Vector2(0, 1);
-                if (q.Sign == Sign.Engineers) ui.TextAt(left, "E", ink, 14, true); else if (q.Sign == Sign.Guns) { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(6, -5), ink, 2.6f); ui.Box(left + new Vector2(-6, 1), new Vector2(7, 7), ink, 4); } else { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(0, -4), ink, 2.2f); ui.Line2(left + new Vector2(0, -4), left + new Vector2(6, 4), ink, 2.2f); }
+                if (q.Sign == Sign.Engineers) ui.TextAt(left, "E", ink, 14, true); else if (q.Sign == Sign.Armed) ui.TextAt(left, "GT", ink, 13, true); else if (q.Sign == Sign.Guns) { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(6, -5), ink, 2.6f); ui.Box(left + new Vector2(-6, 1), new Vector2(7, 7), ink, 4); } else { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(0, -4), ink, 2.2f); ui.Line2(left + new Vector2(0, -4), left + new Vector2(6, 4), ink, 2.2f); }
                 if (q.Count > 1) ui.TextAt(p + new Vector2(9, -1), Num(q.Count), ink, 14, true); Bar(ui, p + new Vector2(-h.X + 2, h.Y - 4), h.X * 2 - 4, q.Share, a); if (q.Hurt) ui.Box(p + new Vector2(-h.X - 3, -h.Y - 3), new Vector2(6, 6), Red with { W = a }, 3); break;
         }
         if (q.Share < 0.95f && q.Sign is Sign.Building or Sign.Base) Bar(ui, p + new Vector2(-h.X + 1, h.Y - 3), h.X * 2 - 2, q.Share, a); if (q.Short) { ui.Box(p + new Vector2(h.X - 3, -h.Y - 5), new Vector2(9, 12), Amber with { W = a }, 2); ui.TextAt(p + new Vector2(h.X + 1.5f, -h.Y), "!", new Vector4(0, 0, 0, a), 12, true); }
@@ -139,7 +139,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         var words = q.Sign switch
         {
-            Sign.Ship => $"Our ship, {q.Share * 100:0}%", Sign.Hive => $"The Hive, {q.Share * 100:0}%", Sign.Truck => q.Count == 1 ? "A truck" + (_things[q.First].Colour == default ? ", empty" : ", loaded") : $"{q.Count} trucks", Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
+            Sign.Ship => $"Our ship, {q.Share * 100:0}%", Sign.Hive => $"The Hive, {q.Share * 100:0}%", Sign.Truck => q.Count == 1 ? "A truck" + (_things[q.First].Colour == default ? ", empty" : ", loaded") : $"{q.Count} trucks", Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Armed => q.Count == 1 ? $"Gun truck, {q.Many} crew. {q.Text}" : $"{q.Count} gun trucks, {q.Many} crew", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
             Sign.Bugs => q.Now ? $"{(q.Count == 1 ? "A household" : $"{q.Count} households")}, {q.Many} bugs" : $"{q.Many} bugs were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", Sign.Building or Sign.Base => Houses(c, q), _ => q.Count == 1 ? $"Squad {_things[q.First].Group + 1}, {q.Many} people. {q.Text}" : $"{q.Count} squads, {q.Many} people",
         };
         if (q.Short) words += q.Sign is Sign.Building or Sign.Base ? "" : "  Short of ammunition"; var w = words.Length * 7.2f + 18; var at = q.At + new Vector2(-w / 2, -44); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, _size.X - w - 4)), MathF.Max(36, at.Y)); ui.Box(at, new Vector2(w, 23), Dark with { W = 0.95f }, 3); ui.TextAt(at + new Vector2(9, 3), words, Bone, 14);

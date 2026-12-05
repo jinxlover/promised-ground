@@ -17,6 +17,7 @@ For builders. Change one of these files only by adding, and say so in your repor
 - **A new place of the Hive:** `DigBurrow(x, z, yaw)` raises the burrow and returns its number; `RaiseHouse(size, seam, x, z, burrow)` makes nests that come up and go home there. Nothing else adds burrows.
 - **Far to go:** `Task.Way = 1 + Ways.Ask(x, z, _tick, fromX, fromZ)` from one thread, **again at least every 5 s** while on the way (same goal: same map, cheap). Send many to one place, not each to his own. When more than 192 goals are wanted at once, the map asked for longest ago is given to the newcomer; its old number is then refused (`Next` says no, `Holds` is false) and its holders go straight until they ask again.
 - **128 squads** fit (one bit each in what is seen; Engineers are squads), and apart from them 80 trucks, 240 workers, 48 howitzers and 48 mortars; 1,200 buildings; 20,000 bugs. Where a limit bites, the panel greys the button and says it ("Most guns: 48 of 48"). Numbers that size an array are `"acts": "new"`.
+- **The gun truck** (`BattleSim.War.Armed.cs`, build): a squad of `Trade.Armed` riding one truck for good (`Ride.Armed`). It is one of the 128 squads and one of the 80 trucks, at most `war.armed.most`. Whoever gives trucks work never takes one whose ride is `Armed`; whoever fills thin squads either skips `Trade.Armed` or lets the new men walk to within 15 m of it (they then get on). The window sees it as `GroupKind.Vehicle`, with every squad order.
 - **Marks on the ground** in a war: `Earth.Wear(..., fades: true)` for roads and yards; they are grass again, the oldest first, when pages run short. Craters, banks and trenches stay for ever (watch them with `planet --age`).
 - **A war of tens of hours:** before joining, every track runs `Dirtside.Tool planet --age` (10 game hours, about 15 minutes) with its part working, and writes its last line in its report. It fails when the ground still grows in the second half.
 
@@ -32,6 +33,11 @@ For builders. Change one of these files only by adding, and say so in your repor
 | `State.cs`: `Household` fields | hive, marked | |
 | `State.cs`: the squad's order queue | hands, marked | |
 | `war.json`, `settings.json`, `WarData.cs` | each its own sections | joined in the order works, build, hive, hands, panels |
+| `Rearms(i, ref b, magazine, magazines, speed, fx)`: the armed vehicle takes ammunition like a squad (drives to a store within `supply.fetch` and takes one crate). Its tick, any thread | works (`Supply.cs`) | hands (the vehicle's own tick) |
+| `Hauler(b)`: only bodies of the kind `truck` with `Role.Driver` carry goods. The armed vehicle needs a kind of its own, or trucks will load it | works (`Haul.cs`) | build, hands |
+| `supply.truckCarries`: what one truck carries. The research "bigger trucks" raises this number | works | build (research) |
+| `TrucksFull(out why)`: "Most trucks: 80 of 80" for the ship's panel; one line in `WhyNot` | works | build (`WhyNot`), panels |
+| `IWar.FightLeft(depot)`: minutes of fighting the squads round a depot have in it. `LineNow` from `CopyLines`: one line for each pair of stores that trucks drive between, `Why` in plain words | works | panels |
 
 ## The New war page
 Its settings beyond `WarSetup` (each side's stock, both headquarters' health and armour, the price of people, link range, boldness, how fast they change) are **changed numbers**: the same route as F1 (`BattleNumbers`, "Changed"), saved with the war. Panels adds no field to the rules for them.
@@ -48,4 +54,5 @@ Its settings beyond `WarSetup` (each side's stock, both headquarters' health and
 
 **Names for the tutorial.** Panels: `panel ID`. Buttons: `build` (opens the bar) · `build.KIND` (`build.mine`) · `make.NAME` (`make.squad`) · `recipe.NAME` · `order.DEED` (`order.attack`) · `formation.SHAPE` · `time.pause`, `time.N` · `map.small` · `squads.strip` · `research.NAME` · `depot.first`.
 **Deeds:** `select squad`, `select engineers`, `select guns`, `select building KIND` · `order DEED` (`order move`, `order attack`, `order holdfire`) · `ghosts` (a right-drag let go) · `formation SHAPE` · `place KIND` (a plan put down) · `camera move`, `camera turn`, `camera zoom` · `map open`, `map look` · `group save`, `group pick`.
+**Added by panels:** `make.NAME`, `research.NAME`, `recipe.KEY` (shown name, lower case, `_` for spaces), `recipe.none`, `rally`, `queue.make.N`, `queue.research.N`, `depot.want`, `building.remove`, `panel.research`, `panel.supply`, `panel.alerts`, `alert.N`, `time.16x`, `time.64x`, `tutorial.next`, `tutorial.skip`, `tutorial.end`, `menu.tutorial`. Deeds `open build`, `pick KIND`, `place KIND`, `make NAME`, `research NAME`, `recipe KEY`, `tutorial ID`, `tutorial done`. `IUi.Button(text, width, off)`: grey, says why.
 **What has come true** (a mine stands, a squad arrived) is asked of `IWar`, never kept as a deed.

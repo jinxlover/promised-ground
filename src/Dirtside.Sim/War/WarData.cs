@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Battle;
 /// <summary>The numbers of the war (data/battle/war.json, hive.json). They are part of the battle's numbers, so F1, the recording and live changes work for them too.</summary>
 public sealed partial class BattleData
 {
-    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive;
+    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive; public required ArmedData Armed;
 
     /// <param name="Holds">The most of each kind of goods in its store.</param>
     /// <param name="Reach">Depot, ship: how far it serves squads. Mine: how near the ore must be. Gun: how near a store must be. Tower: its link.</param>
@@ -14,16 +14,30 @@ public sealed partial class BattleData
         int Iron, int Copper, int Nitre, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs)
     { public Cost Cost => new(Iron, Copper, Nitre, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+    /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Nitre, string? Raises = null) { public Cost Cost => new(Iron, Copper, Nitre, 0); }
+
+    /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
+    /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
+    /// <param name="Crew">People on it: the sergeant, the gunner, a loader.</param>
+    /// <param name="Health">Its health (an ordinary truck's is in bodies.json).</param>
+    /// <param name="CrateEvery">Seconds between two crates it takes from a store in reach.</param>
+    public sealed record ArmedData(int Most, int Crew, float Health, float CrateEvery);
 
     /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name.</summary>
     public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Nitre, int Food) { public Cost Cost => new(Iron, Copper, Nitre, Food); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
-    /// <param name="WalkBeside">Workers carry by hand between buildings no further apart than this.</param>
-    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it.</param>
-    public sealed record SupplyData(float Fetch, float LowDepot, int TruckHolds, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float WalkBeside, int CarryMen, float CutFor);
+    /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>
+    /// <param name="TruckLoading">Seconds to load or unload one piece.</param>
+    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it; no truck drives it meanwhile.</param>
+    /// <param name="Least">The smallest load worth a drive.</param>
+    /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
+    /// <param name="CratesPerMinute">Crates of rounds a squad uses in a minute of fighting: only for the minutes a depot shows.</param>
+    /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
+    /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
+    public sealed record SupplyData(float Fetch, float LowDepot, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float CratesPerMinute, float ScorchEvery, int ShipKeeps = 100);
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
@@ -37,7 +51,9 @@ public sealed partial class BattleData
     /// <param name="Aim">How much better veterans hit: this share less spread.</param>
     /// <param name="Officer">How much of that an officer gives to green ones near him.</param>
     /// <param name="Kills">Bugs a squad has to bring down before it counts as fully seasoned.</param>
-    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills);
+    /// <param name="Landed">Officers who land with the ship, each with a squad of his own.</param>
+    /// <param name="Flee">Metres broken men run, away from the bugs they know of.</param>
+    public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills, int Landed = 2, float Flee = 150);
 
     /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
     public sealed record SightData(float Far, float Building, float Bugs, float Landed);

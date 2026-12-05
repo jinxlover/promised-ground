@@ -1,0 +1,164 @@
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// The build bar (B, docs/CONTROLS.md 2): every kind of building our side may put down, each on a letter that avoids W A S D, Q, E and Y, and below them what the ship and the works can make.
+/// A letter or click picks a building up; nothing is paid until the click on the ground. The ghost follows the mouse, red with the rules' reason (<see cref="IWar.CanBuild"/>) where it can't stand.
+/// R turns it, or hold the left button and drag. Banks and trench lines are drawn: click where they begin, click where they end. It only asks the rules and gives orders.
+/// </summary>
+public sealed class WarBar : IPlayPart
+{
+    /// <summary>The bar's letters, in the order of the kinds. None of W A S D, Q, E, Y (the view and Stop work always), B is the bar itself.</summary>
+    public static readonly string[] Letters = ["R", "T", "F", "G", "H", "J", "Z", "X", "C", "V", "N", "M"];
+    private const float TurnStep = MathF.PI / 4, DragPixels = 9;
+    private static readonly Vector4 Can = new(0.30f, 0.85f, 0.30f, 1), Cannot = new(0.95f, 0.10f, 0.05f, 1), Dark = new(0.004f, 0.004f, 0.005f, 0.92f);
+
+    private readonly IWar? _war; private readonly List<BuildingInfo> _kinds = []; private readonly List<MakeInfo> _makes = []; private readonly List<RecipeInfo> _recipes = []; private readonly BuildingNow[] _all = new BuildingNow[1300];
+    private bool _open; private float _yaw = -MathF.PI / 2, _now, _saidUntil; private Vector2? _at, _from, _press; private bool _turning; private BuildGuess _guess; private string _said = "", _guessKey = ""; private long _asked = -100; private int _chosenWas = -1, _countWas;
+
+    public string Name => "Building";
+    /// <summary>Before the commands (60): while the bar is open its letters are its own.</summary>
+    public int Order => 50;
+    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("B", "the build bar; B or Esc closes it"), ("R T F G H J Z X C V N M", "with the bar open: pick a building up"), ("Left click", "put it down there. Shift: put down more"), ("R, or hold left and drag", "turn it"), ("Right click", "put it back")];
+    /// <summary>The bar is open.</summary>
+    public bool Open => _open;
+    /// <summary>What the rules said about the place under the mouse, for the tests.</summary>
+    public BuildGuess Guess => _guess;
+
+    public WarBar(PlayContext c) => _war = c.War;
+
+    private void Look()
+    {
+        _kinds.Clear(); _makes.Clear(); _recipes.Clear(); if (_war is null) return; _asked = _war.Tick;
+        foreach (var k in _war.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _kinds.Add(k);
+        foreach (var m in _war.Makes) if (m.Side == Side.Humans && m.Made != Made.Research) _makes.Add(m);
+        foreach (var r in _war.Recipes) if (_war.BuildingKinds.FirstOrDefault(k => k.Name == r.Building) is { Side: Side.Humans, Does: Purpose.Works } && (r.Makes is Good.None or Good.Howitzer or Good.Mortar || r.Makes > Good.Mortar)) _recipes.Add(r); // guns and what drives (the gun truck makes no goods: None): things one orders, not goods
+    }
+
+    private BuildingInfo? Planned(PlayContext c) { foreach (var k in _kinds) if (k.Number == c.Planning) return k; return null; }
+    private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
+
+    public void Update(PlayContext c, PlayInput input)
+    {
+        _now += input.Dt; if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= 40) Look();
+        var bar = c.Map["build"]; if (input.Ctrl || input.Alt) { c.BarOpen = _open && c.Planning < 0; return; }
+        // The bar closes by itself when the selection changes.
+        var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
+        if (input.Take(bar)) { if (c.Planning >= 0) Drop(c); else _open = !_open; if (_open) c.Deeds.Did("open build"); }
+        if (c.Planning >= 0) Place(c, input);
+        else if (_open)
+        {
+            if (input.Take("Escape")) _open = false;
+            for (var i = 0; i < Letters.Length; i++) if (input.Take(Letters[i]) && i < _kinds.Count) Pick(c, _kinds[i]); // the bar's letters are its own while it is open, used or not
+            if (input.RightPressed && !input.OverPanel) { _open = false; input.RightPressed = false; }
+        }
+        c.BarOpen = _open && c.Planning < 0;
+    }
+
+    private void Pick(PlayContext c, in BuildingInfo k)
+    {
+        if (k.Locked != "") { Say($"First research: {k.Locked}"); return; } c.Planning = k.Number; _from = null; _press = null; _turning = false; c.Deeds.Did("pick " + k.Name);
+    }
+    private void Drop(PlayContext c) { c.Planning = -1; _from = null; _press = null; _turning = false; }
+
+    /// <summary>A building in hand: the ghost follows the mouse until a left click puts it down.</summary>
+    private void Place(PlayContext c, PlayInput input)
+    {
+        if (Planned(c) is not { } k) { Drop(c); return; }
+        if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; Drop(c); return; }
+        if (input.Take("R")) _yaw += TurnStep; var line = k.Does == Purpose.Bank;
+        _at = input.OverPanel ? null : c.Ground(input.Mouse);
+        if (!line && _press is { } p && input.LeftDown) { if (Vector2.Distance(p, input.Mouse) > DragPixels) _turning = true; if (_turning && _from is { } f && _at is { } a && Vector2.Distance(f, a) > 0.5f) _yaw = MathF.Atan2(a.X - f.X, a.Y - f.Y); }
+        if (input.LeftPressed && !input.OverPanel && _at is { } here)
+        {
+            input.LeftPressed = false; if (line) { if (_from is null) { _from = here; return; } Put(c, k, Plan(k, _from.Value, here), input.Shift); return; }
+            _press = input.Mouse; _from = here; _turning = false;
+        }
+        if (!line && _press is not null && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; var at = _from!.Value; _press = null; _from = null; Put(c, k, Plan(k, at, at + Ahead(_yaw) * 10), input.Shift); }
+        if (input.LeftDown) input.LeftDown = false;
+    }
+
+    private static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
+    private static Order Plan(in BuildingInfo k, Vector2 at, Vector2 to) => new(OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number);
+
+    private void Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
+    {
+        var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); _from = null; return; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); _from = null; return; }
+        c.Battle.Give(o); c.Deeds.Did("place " + k.Name); _from = null; if (!more) { Drop(c); _open = false; }
+    }
+
+    private string Price(Cost cost, string head = "")
+    {
+        var s = head; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Nitre, Good.Food, Good.Howitzer, Good.Mortar]) if (cost[g] > 0) s += $"{(s == head ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == head ? head + "nothing" : s;
+    }
+
+    public void Draw(PlayContext c, IUi ui)
+    {
+        if (_war is null || c.War is null || c.MapOpen) return;
+        if (Planned(c) is { } k) Ghost(c, ui, k);
+        // The button that opens it stays on the window, so that the bar can be found without knowing B.
+        var at = new Vector2(ui.Size.X - 156, ui.Size.Y - 128); if (ui.Panel("build button", "", at, new Vector2(148, 0), false)) { ui.Call("build"); if (ui.Button(_open ? "Close (B)" : "Build (B)", 124)) { _open = !_open; if (_open) c.Deeds.Did("open build"); else Drop(c); } } ui.EndPanel();
+        if (_open) Bar(c, ui);
+        if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
+    }
+
+    private void Bar(PlayContext c, IUi ui)
+    {
+        const float wide = 740; var at = new Vector2(MathF.Max(270, (ui.Size.X - wide) / 2 - 120), ui.Size.Y - 340);
+        if (ui.Panel("build", "Build", at, new Vector2(wide, 0), false))
+        {
+            ui.Text(c.Planning >= 0 ? "Click on the ground to put it there. R turns it. Right click puts it back." : "Pick a building. Engineers build it. Nothing is paid until you put it down.", Ui.Dim, 14);
+            for (var i = 0; i < _kinds.Count; i++)
+            {
+                var k = _kinds[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 4 != 0) ui.SameLine(); ui.Call("build." + k.Name);
+                var off = k.Locked != "" ? $"First research: {k.Locked}" : null; if (ui.Button($"{key}{k.Shown}", 176, off)) Pick(c, k);
+            }
+            ui.Space(2); if (c.Planning >= 0 && Planned(c) is { } p) ui.Text($"{p.Shown}: {p.Means} Costs {Price(p.Cost)}.", Ui.Bone, 14);
+            Making(c, ui);
+        }
+        ui.EndPanel();
+    }
+
+    /// <summary>What the ship and the works make, ordered from here too: one click, one more.</summary>
+    private void Making(PlayContext c, IUi ui)
+    {
+        if (_makes.Count == 0 && _recipes.Count == 0) return; ui.Space(4); ui.Text("Make", Ui.Dim, 14); var ship = _war!.War.Ours; var n = 0;
+        foreach (var m in _makes)
+        {
+            if (n++ % 4 != 0) ui.SameLine(); ui.Call("make." + m.Name); if (ui.Button(m.Shown, 176, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+        }
+        foreach (var r in _recipes)
+        {
+            if (n++ % 4 != 0) ui.SameLine(); var works = Works(r.Building); ui.Call("recipe." + Key(r.Shown)); var off = r.Locked != "" ? r.Locked : works < 0 ? $"Needs a {Shown(r.Building).ToLowerInvariant()}" : null;
+            if (ui.Button(r.Shown, 176, off)) { c.Battle.Give(new Order(OrderKind.Switch, works, What: r.Number)); c.Deeds.Did("recipe " + Key(r.Shown)); Say($"The {Shown(r.Building).ToLowerInvariant()} makes {r.Shown.ToLowerInvariant()} now"); }
+        }
+    }
+    /// <summary>A name made of words, for the tutorial: "Gun truck" is "gun_truck".</summary>
+    public static string Key(string shown) => shown.ToLowerInvariant().Replace(' ', '_');
+    private string Shown(string kind) { foreach (var k in _war!.BuildingKinds) if (k.Name == kind) return k.Shown; return kind; }
+    /// <summary>Our first finished works of that kind, or -1.</summary>
+    private int Works(string kind)
+    {
+        var n = _war!.CopyBuildings(_all); var kinds = _war.BuildingKinds; for (var i = 0; i < n; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && b.Kind < kinds.Count && kinds[b.Kind].Name == kind) return b.Number; } return -1;
+    }
+
+    /// <summary>The building's outline on the ground where it would stand, green or red, and the rules' reason beside it.</summary>
+    private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
+    {
+        if (_at is not { } here) return; var line = k.Does == Purpose.Bank; var a = _from ?? here; var o = line ? Plan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10);
+        var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); }
+        var ok = _guess.Can && _guess.CanPay; var ink = ok ? Can : Cannot;
+        if (line) { ui.Line(a, here, ink, 4); if (_from is null) ui.Ring(here, 1.5f, ink, 2); }
+        else
+        {
+            var f = Ahead(_yaw); var r = new Vector2(f.Y, -f.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = [a - r * w - f * d, a + r * w - f * d, a + r * w + f * d, a - r * w + f * d];
+            for (var i = 0; i < 4; i++) ui.Line(q[i], q[(i + 1) & 3], ink, 3); ui.Line(a, a + f * (d + 3), ink, 2); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters) ui.Ring(a, k.Reach, ink with { W = 0.5f }, 1.5f);
+        }
+        var words = !_guess.Can ? _guess.Why : !_guess.CanPay ? Price(k.Cost, "Not enough: needs ") : $"{k.Shown}: {Price(k.Cost)}, {_guess.Seconds:0} s for one team of Engineers";
+        c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, words, ok ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+    }
+
+    public void Dispose() { }
+}

@@ -43,3 +43,36 @@
 - `RaiseInto` (new men into a thin squad), `RearOf` and `Lives` (hooks for hands, already wired into Men.cs and Squads.cs). 48 howitzers and 48 mortars instead of 12 each. Joint edits: `BattleSim.War.cs` (Place, Room, OldestRuin, DigBurrow, RaiseInto, RaiseHouse), `Build.cs` (two lines), `Rides.cs` (one), `Muster.cs` (HeapBurrow split out), `Men.cs` (two), `Squads.cs` (one). View.cs untouched. Old saves of a war no longer open (more places for guns); nobody has one yet.
 - Plan, `LOOP.md`, `CONTRACTS.md`, `DEMO_TABLE.md`: defences, two lines at the ship, research that opens things, ore the short way and shells first, a calm start, the smallest arms race, limits shown, the whole war played once before handover, an owner for every shared function.
 - **Measured after the repair** (4 threads, a game running on the PC): `planet --age` cut off at hour 5 of 10 (18 min). Changed ground stays at 5,000 to 5,075 pages from hour 1 on (it was 9,442 at hour 14 and rising); memory 447 then 541 MB kept; save 14.8, 27, 37, then 12 and 11 MB; a save stands still 11 to 15 ms from hour 3 (151 ms in hour 1, cold). **Still open:** a tick grows from 1.1 to 4.8 ms by hour 5 as more squads walk the planet at once (fast time 44 to 10 times); the cause isn't proven yet. Three fights 120 s: 5.3 ms a tick, worst 84 (first tick). Same war on 1, 4 and 10 threads: 145BF373B593E9AD. Old battle 152ACD31E475A493. 38 rule tests pass (War, Save, Planet, Far, Battle, Order).
+
+## Join of the armed-vehicle run (4 December 2026)
+The user's words for this run: *"Add one armed vehicle"*. **Joined:** pace, works, build, hands, panels, in that order, each merge built and checked. **Not joined: hive.** It built nothing and waits for the owner's answer (see below).
+
+**The armed vehicle is in: the gun truck.** Made at the gun works (artillery must be researched first) from 30 iron and 6 copper in 60 s, brought to the works by trucks. A truck with a machine gun and a crew of three. It takes every squad order, its gunner fires by the soldiers' rules (green fire early, veterans and officers wait), and when it runs low it drives to a store within 250 m and takes a crate. Destroyed: the crew fights on foot. Most 16 (F1). It is a plain stand-in: a supply truck with three people riding on it.
+
+### What I changed while joining
+- **works + build:** the gun works pays for a gun truck from its own store (works' rule) and gives the price back there when none fits. A gun truck is never handed hauling jobs. Instead of taking a crate from 250 m away, it now drives to the store and takes it there, as works' `Rearms` hook meant. Its test gives the works workers and time, since ore and workers now really have to arrive.
+- **works + panels:** with real supply, the ammunition works carried away the ship's iron and the tutorial's depot couldn't be paid for (31 of 65 checks failed). **New number `supply.shipKeeps` = 100** (F1, "The ship keeps for building"): works get only what the ship has above that.
+- **build + hands:** an officer is refused before he is paid for when every squad has one. A comment in `WhyNot` had swallowed the check "No more squads fit into this war"; it works again.
+- **build + panels:** the gun truck is on the gun works' recipe list and the build bar's Make row, Ctrl+A takes it, its label says "Gun truck N" with green/seasoned/veterans, and the war's map gives it its own sign (GT).
+- `planet --age` keeps pace's `--keep`/`--from` and works' `--depots`.
+- View.cs, WarView.cs and Orders.cs: nothing changed at the join.
+
+### Measured
+- **Old battle:** `battle --hash --country` gives **7AF4A401445AFBE1** on 1, 3 and 10 threads after every merge, the same as the base before the join. I could not find the settings that gave 152ACD31E475A493 (tried 30, 60, 120 s, seed 4, gathered); the tracks couldn't either. It is compared like for like.
+- **Tests after each merge:** pace (Planet, Save), works (Supply, Save), build (Armed, Supply, Save, Order, every number described), hands (Hands, War, Save, Armed): all passed. `EverythingIsSavedOrMarked` passed after every merge. The gun truck test was broken on purpose (no crate handed out): it failed.
+- **Tutorial walked again with the real rules,** hidden and silent: all 25 steps to the end (87 s of war), every panel button, fast time stopping at a fight, a New war setting through a save. Then a gun truck in the window: its recipe chosen in the gun works' panel, made, chosen by a click, sent 45 m by a right click (it drove 39 m and stopped 6 m from the spot). **52 checks, 0 wrong.** Pictures: `E:/Dirtside-data/out/loop-join`.
+- **Three fights at once** on the standard planet (594 soldiers and 9,950 bugs, plus two of 1,000), 120 s: **4.1 ms a tick** on average, 99 in 100 under 11.4, worst 131 (the first tick). 211 MB kept.
+
+### Waiting for the owner
+- **Hive, hands and build each asked the same question:** should this run build only the armed vehicle, or also go on with the whole `LOOP.md` plan? I joined only what was built for the armed vehicle. Not built: the Hive's growth, link, war and arms race (hive); the queue, stop, face, posts, ghosts, formations and key layouts of `CONTROLS.md` (hands); Engineers who build by hand, trench lines and bunkers, research list of five, two lines at the ship, gun pits that give their gun back, water and the mine gap (build).
+
+### Still missing for this demo (honest list)
+- The Hive grows nothing, its link does nothing, it doesn't go wild when its headquarters falls, and it makes no war of its own beyond the stand-in (all hive).
+- Classic orders beyond move/attack/hold/fall back/hold fire; ghosts and formations (hands).
+- Engineers build only by outlines that rise by themselves; no defences beyond earth banks; research has one entry (build).
+- Bugs carrying their dead home and living from them (hive).
+- The gun truck looks like a supply truck with people on it; its gunner sees from 1 m up, as if on the ground. Its ordinary truck mark also shows on the far map beside its own.
+- Labels with 10,000 bugs and 50 squads were not checked again after the panels joined.
+- The whole war played once by orders, the breaking test and the new player's check: not started (they come last).
+- **planet --age (5 hours asked, 4 threads):** hour 1: 473 MB kept, ground 5,000 pages, save 16 MB (stands still 143 ms), **0.87 ms a tick, 58 times as fast**, 4,634 bytes a tick. Stopped by me after hour 1 when this run had to end; hours 2 to 5 were not measured.
+- **Not run at the join:** the whole test suite at once (each merge ran its tracks' tests), the window's own test project, the labels check with 10,000 bugs and 50 squads.

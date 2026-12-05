@@ -82,6 +82,8 @@ internal sealed class Squad
     public bool[]? Own; public int OwnAt = -1;
     // ---- In a war. Trade: what they are. Way: 1 + the map to where they go. Site: the building they work at, or -1. HoldFire, Shape: as told. Kills: what they have lived through together.
     public Trade Trade; public int Way, Site = -1, Kills, Truck = -1; /* Truck: the one that fetches or carries them, or -1 */ public bool HoldFire; public Formation Shape;
+    // ---- hands (BattleSim.War.Steady.cs). Officer: the man who leads them as officer, or -1; OfficerId: his Id, so a man raised later in his place isn't one. Sure: 0 green .. 1 seasoned. Led: an officer is with them or near. FleeX, FleeZ: where broken men run.
+    public int Officer = -1, OfficerId; public float Sure, FleeX, FleeZ; public bool Led;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
@@ -97,7 +99,9 @@ internal struct Say { public Plan Plan; public int Target, Goal, Able, Beadles, 
 /// <summary>A hole in the ground, out of sight of the line, that households come out of and go back into.</summary>
 internal struct Burrow { public float X, Z, Yaw, MouthX, MouthZ; public int Users; }
 
-internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers }
+internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers,
+    /// <summary>The crew of a gun truck: they ride it and its gunner fires from it (BattleSim.War.Armed.cs).</summary>
+    Armed }
 
 internal sealed class Household
 {

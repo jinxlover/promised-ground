@@ -44,6 +44,7 @@
     "shells": {"many": "shells", "one": "shells", "tab": "Prices"},
     "howitzer": {"many": "a howitzer", "one": "a howitzer", "tab": "Prices"},
     "mortar": {"many": "a mortar", "one": "a mortar", "tab": "Prices"},
+    "gun_truck": {"many": "a gun truck", "one": "a gun truck", "tab": "Prices"},
     "squad": {"many": "a rifle squad", "one": "a rifle squad", "tab": "Prices"},
     "refill": {"many": "one new soldier for a thin squad", "one": "one new soldier for a thin squad", "tab": "Prices"},
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
@@ -88,7 +89,7 @@
       "*.health": {"name": "{Many}: health", "means": "Those that stand keep the share they have left.", "times": [0.02, 10]},
       "*.armour": {"name": "{Many}: armour", "means": "0 to 10, the same scale as \"against armour\" of the weapons.", "range": [0, 10]},
       "*.crew": {"name": "{Many}: workers needed", "means": "With fewer it works slower.", "range": [0, 40]},
-      "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods.", "range": [0, 8000]},
+      "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods. A depot: of all goods together.", "range": [0, 100000]},
       "*.reach": {"name": "{Many}: reach (m)", "means": "Depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
       "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its workers.", "range": [0, 600]}
     } },
@@ -109,14 +110,18 @@
     { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
       "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
       "lowDepot": {"name": "Depots are kept filled to", "means": "Unless you set one yourself.", "range": [0, 1], "unit": "%"},
-      "truckHolds": {"name": "A truck carries", "means": "Pieces of any goods.", "range": [1, 200]},
+      "truckCarries": {"name": "A truck carries", "means": "Pieces of one kind of goods. Research may raise it.", "range": [1, 2000]},
       "truckLoading": {"name": "Seconds to load one piece", "means": "And to unload it.", "range": [0, 5]},
       "bombsPerShell": {"name": "Mortar bombs from one shell", "means": "Mortars need less.", "range": [1, 20]},
       "rocketsPerCrate": {"name": "Rockets in a crate", "means": "For the squad's launcher.", "range": [0, 20]},
       "roundsPerCrate": {"name": "Rounds in a crate", "means": "What one runner brings back.", "range": [100, 10000]},
-      "walkBeside": {"name": "Workers carry by hand up to (m)", "means": "Further apart it needs a truck.", "range": [0, 400]},
-      "carryMen": {"name": "A worker carries", "means": "Pieces.", "range": [1, 20]},
-      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it.", "range": [0, 900]}
+      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it. No truck drives it meanwhile.", "range": [0, 900]},
+      "least": {"name": "Smallest load worth a drive", "means": "Pieces. Less waits until there is more.", "range": [1, 200]},
+      "digRich": {"name": "Ore in a field for a mine's ordinary speed", "means": "Richer fields dig faster, poorer ones slower.", "range": [100, 500000]},
+      "digMost": {"name": "A mine on a rich field digs at most (times)", "means": "Its ordinary speed. It never digs slower than a quarter.", "range": [1, 10]},
+      "cratesPerMinute": {"name": "Crates a squad uses in a minute of fighting", "means": "Only for the minutes of fighting a depot shows.", "range": [0.1, 20]},
+      "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]},
+      "shipKeeps": {"name": "The ship keeps for building", "means": "Of each ore and food. Works are brought only what the ship has above this.", "range": [0, 5000]}
     } },
     { "tab": "War", "group": "Building and mending", "at": "war.builders", "numbers": {
       "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},
@@ -173,7 +178,9 @@
       "aim": {"name": "Veterans hit better by", "means": "So much less spread.", "range": [0, 0.9], "unit": "%"},
       "officer": {"name": "What an officer gives green ones", "means": "Share of the way to veterans.", "range": [0, 1], "unit": "%"},
       "officerReach": {"name": "How far an officer counts (m)", "means": "", "range": [0, 300]},
-      "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]}
+      "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]},
+      "landed": {"name": "Officers who land with the ship", "means": "Each leads a squad. More are made at the ship.", "range": [0, 20], "acts": "new"},
+      "flee": {"name": "Broken men run (m)", "means": "Away from the bugs they know of.", "range": [20, 1000]}
     } },
     { "tab": "War", "group": "Long ways", "at": "war.march", "numbers": {
       "rideFrom": {"name": "Squads ride when it is further than (m)", "means": "Told to move, not to attack, and with no bugs near.", "range": [50, 5000]},
@@ -182,6 +189,12 @@
       "getOut": {"name": "They get out before the place (m)", "means": "At once when bugs are near.", "range": [10, 300]},
       "roadFaster": {"name": "Trucks are faster on a road by", "means": "Roads come from trucks driving the same way often.", "range": [0, 3], "unit": "%"},
       "wading": {"name": "Deep water slows everybody by", "means": "Nobody gets through a lake.", "range": [0, 0.95], "unit": "%"}
+    } },
+    { "tab": "War", "group": "Gun trucks", "at": "war.armed", "numbers": {
+      "most": {"name": "Most gun trucks at once", "means": "Each is also one of the trucks and one of the squads.", "range": [0, 80]},
+      "crew": {"name": "People on a gun truck", "means": "A sergeant, the gunner, a loader.", "range": [1, 6]},
+      "health": {"name": "Health of a gun truck", "means": "An ordinary truck has the health under Bodies.", "range": [100, 20000]},
+      "crateEvery": {"name": "Seconds between two crates for a gun truck", "means": "It takes them from a store within the runner's reach.", "range": [1, 120]}
     } },
     { "tab": "War", "group": "What we see", "at": "war.sight", "numbers": {
       "far": {"name": "People see the land as far as (m)", "means": "The map stays dark where nobody has been near.", "range": [50, 3000]},

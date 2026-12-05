@@ -23,7 +23,13 @@ namespace Dirtside.Play;
 public sealed partial class PlayApp
 {
     public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash: that part; --script FILE: what the file says, see PlaySmoke.Script.cs)";
-    private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
+    private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
+    /// <summary>A war has fast time too: 16x and 64x, which run through IWar.Run and stop by themselves when something happens.</summary>
+    private float[] Speeds => _sim is { AtWar: true } ? WarSpeeds : BattleSpeeds;
+    /// <summary>Why fast time stopped by itself, and until when it is said.</summary>
+    public string Stopped { get; private set; } = ""; private double _stoppedUntil;
+    /// <summary>From this speed on, the rules run many ticks at once while all is quiet.</summary>
+    public const float Fast = 16;
 
     private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
     public PlaySettings Settings { get; private set; }
@@ -278,12 +284,24 @@ public sealed partial class PlayApp
     private void Advance(PlayContext c)
     {
         var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
+        if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape!.From is null) { Run(c, war, to); return; }
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > 25) break; StepOnce(); stepped = true; }
             _told++; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); _watch.Lap("sound");
             foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         }
+        _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
+    }
+
+    /// <summary>Fast time: everything until the frame's time in one go, as long as nothing happens. The picture gets one tick that holds all that happened in them. When the rules stop by themselves, time goes on at 1x and says why.</summary>
+    private void Run(PlayContext c, IWar war, double to)
+    {
+        if (_sim!.Tick != _told) { _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(_watch); _sound!.Tick(c.Live); foreach (var p in _parts) p.OnTick(c); }
+        var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
+        var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = war.Run(want, out var why); _tape.Stepped(); _stepMs += Stopwatch.GetElapsedTime(t).TotalMilliseconds; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
+        _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
+        if (n < want || why != "") { c.Speed = 1; Stopped = why == "" ? "Something happened" : why; _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"Fast time stopped at tick {_told}: {Stopped}"); _time = _told * Tick - 1e-5; return; }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
 
@@ -322,14 +340,22 @@ public sealed partial class PlayApp
 
     private void TopLine(PlayContext c, Ui ui)
     {
-        const float wide = 830; if (ui.Panel("top", "", new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), 4), new Vector2(wide, 0), movable: false))
+        var wide = c.War is null ? 830f : 1200f; if (ui.Panel("top", "", new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), 4), new Vector2(wide, 0), movable: false))
         {
             ui.Cell(FormattableString.Invariant($"{(int)_time / 60:00}:{(int)_time % 60:00}"), 52); ui.SameLine(); if (ui.Button(c.Speed > 0 ? "Pause" : "Go on", 66)) Pause(c);
-            for (var i = 0; i < Speeds.Length; i++) { ui.SameLine(); if (ui.Button(i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{Speeds[i]:0}x"), 42, c.Speed == Speeds[i])) c.Speed = Speeds[i]; }
-            var t = _sim!.Tally; ui.SameLine(); ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
+            var speeds = Speeds; for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = i == 0 ? "1/4" : i == 1 ? "1/2" : FormattableString.Invariant($"{speeds[i]:0}x"); ui.Call("time." + name); if (ui.Button(name, 42, c.Speed == speeds[i])) { c.Speed = speeds[i]; if (speeds[i] >= Fast) c.Deeds.Did("time fast"); } }
+            var t = _sim!.Tally; ui.SameLine(); if (c.War is { } war) { ui.Cell(WarCounts(c, war), 380); ui.SameLine(); ui.Cell($"Bugs seen {_knownBugs}", 116, Ui.Glow); } else { ui.Cell($"  People {t.Men}{(t.Down > 0 ? $" (+{t.Down} down)" : "")}", 176); ui.SameLine(); ui.Cell($"Bugs {t.Bugs}", 96, Ui.Glow); } ui.SameLine(); ui.Cell($"{Fps:0} fps", 56, Ui.Dim); ui.SameLine(); if (ui.Button("Menu", 56)) _menu.Show();
         }
-        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 124), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true);
+        ui.EndPanel(); if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, 124), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, 76), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, 76), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
         if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The window has another shape now, so the picture is stretched.", Ui.Dim, 14); if (ui.Button("Make it fit (a few seconds, the blood goes)", fit - 24)) _remake = true; } ui.EndPanel();
+    }
+
+    private int _knownBugs; private string _counts = ""; private long _countsAt = -100;
+    /// <summary>Our people as the war counts them, and only the bugs our side knows of: as many as were last seen of each nest.</summary>
+    private string WarCounts(PlayContext c, IWar war)
+    {
+        if (war.Tick - _countsAt < 10 && _counts != "") return _counts; _countsAt = war.Tick; var w = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able;
+        return _counts = $"  Soldiers {w.Soldiers}   Engineers {w.Engineers}   Workers {w.Workers}   Trucks {w.Trucks}";
     }
 
     private void Ending(Ui ui)
