@@ -27,7 +27,7 @@ For builders. Change one of these files only by adding, and say so in your repor
 |---|---|---|
 | `CanBuild`, `Footing.Fits` (no building in water), the 25 m between mines (`war.json` buildings.mine.gap) | build | the window, `GiveWar` |
 | `RearOf(q)`: where broken men run (away from known bugs); `Lives(q)`: experience from living through fights | hands (`Steady.cs`) | `Men.cs`, `Squads.cs` (already wired) |
-| `Rear(q)`: where a squad falls back to | build; hands may call its own instead from `Orders.cs` | `Orders.cs` |
+| `BackTo(q)`: where a squad falls back to (depot, bank, trench line, bunker or the ship, away from known bugs). Build's `Rear(q)` was removed at the join of 5 December | hands (`Steady.cs`) | `Orders.cs` (`Behind`) |
 | `Commission(x, z)` | hands | build (`StepMaking`) |
 | `RaiseInto` | joint | build ("Fill a squad") |
 | `DigBurrow`, `RaiseHouse(..., burrow)` | joint | hive |
