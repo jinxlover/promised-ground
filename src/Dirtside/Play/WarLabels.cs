@@ -22,7 +22,7 @@ public sealed class WarLabels : IPlayPart
         var w = c.Camera.ViewWidthMetres; if (c.War is not { } war || c.Sight is not { } s || w > Far || c.MapOpen || (ui as Ui)?.Project is not { } project) return; var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (war.Tick % 20 == 0 || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
         var all = s.Buildings; for (var i = 0; i < all.Length; i++)
         {
-            ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does == Purpose.Bank || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
+            ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (!b.Known || k.Does == Purpose.Bank || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
             if (!project(new Vector2(b.X, b.Z), (b.Ruin ? 2 : k.Height * 1.1f) + 1, out var at) || at.X < -100 || at.Y < -20 || at.X > ui.Size.X + 100 || at.Y > ui.Size.Y + 60) continue; _seen.Add(((b.Number == c.ChosenBuilding ? -1e9f : k.Does == Purpose.Headquarters ? -1e8f : 0) + Vector2.DistanceSquared(at, ui.Size / 2), i, at));
         }
         _seen.Sort(static (x, y) => x.Far.CompareTo(y.Far)); var fade = Math.Clamp((Far - w) / 200, 0, 1); if (_words.Count > 4000) _words.Clear();

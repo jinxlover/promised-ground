@@ -149,6 +149,6 @@ public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads 
 {
     /// <summary>Times the ordinary number of wild fields; times what is in each; times what lies beside each headquarters at the start.</summary>
     public float Common { get; init; } = 1; public float Rich { get; init; } = 1; public float Pool { get; init; } = 1;
-    /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart.</summary>
-    public static WarSetup Standard => new(16000, 0);
+    /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, and nothing unpacked yet: only the ship, its people and its crates.</summary>
+    public static WarSetup Standard => new(16000, 0, Works: false);
 }
