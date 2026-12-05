@@ -24,11 +24,25 @@ public sealed partial class BattleSim
         if (man < 0) return; s.Officer = man; s.OfficerId = _b[man].Id; Tell(NewsKind.Good, $"An officer leads squad {best + 1}", s.X, s.Z);
     }
     /// <summary>The distance at which this squad opens fire by itself.</summary>
-    private float OpensFrom(Squad q) => q.HoldFire ? 12 : _d.Squads.FireFrom * (_d.Steady.Far + (_d.Steady.Near - _d.Steady.Far) * q.Sure);
+    private float OpensFrom(Squad q) => HoldsFire(q) ? 12 : _d.Squads.FireFrom * (_d.Steady.Far + (_d.Steady.Near - _d.Steady.Far) * q.Sure);
     /// <summary>Times the ordinary spread of their rounds.</summary>
     private float Aims(Squad q) => 1 - Math.Clamp(_d.Steady.Aim, 0, 0.95f) * q.Sure;
     /// <summary>Where this squad's broken men run to. Any thread, reads only. In a war: away from the bugs it knows of (<see cref="Lives"/>), never home to the ship far away.</summary>
     private Vector2 RearOf(Squad q) => _w is null || q.FleeX == 0 && q.FleeZ == 0 ? new(q.RearX, q.RearZ) : new(q.FleeX, q.FleeZ);
+
+    /// <summary>Where a squad falls back to in a war (T): the nearest depot or bank of ours that lies away from the bugs it knows of, a little behind it; with none, the ship.
+    /// Told again while falling back: one further. "Away" is worked out in <see cref="Lives"/>, never a fixed direction.</summary>
+    private Vector2 BackTo(Squad q)
+    {
+        var w = _w!; var here = new Vector2(q.X, q.Z); var flee = new Vector2(q.FleeX - q.X, q.FleeZ - q.Z); var ship = new Vector2(w.Ship.X, w.Ship.Z); var u = flee.LengthSquared() > 1 ? Vector2.Normalize(flee) : Vector2.Distance(ship, here) > 1 ? Vector2.Normalize(ship - here) : Vector2.UnitX;
+        var again = q.Order == Order.FallBack; var goal = new Vector2(q.GoX, q.GoZ); var past = again ? Vector2.Dot(goal - here, u) + 20 : 15; var best = ship; var bd = float.MaxValue; var behind = 40f;
+        foreach (var s in w.Buildings)
+        {
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Bank or Purpose.Headquarters)) continue; var at = new Vector2(s.X, s.Z); var ahead = Vector2.Dot(at - here, u); if (ahead < past) continue;
+            var d = Vector2.Distance(at, here); if (d < bd) { bd = d; best = at; behind = MathF.Max(KindOf(s).HalfDeep, 4) + 6; }
+        }
+        return best + u * behind;
+    }
 
     /// <summary>His officer is alive and still the same man. Reads only what doesn't change while groups think.</summary>
     private bool HasOfficer(Squad q) => q.Officer >= 0 && _b[q.Officer].Id == q.OfficerId && _s[q.Officer].Alive && !_s[q.Officer].Down && !_s[q.Officer].Gone;

@@ -180,7 +180,12 @@
       "officerReach": {"name": "How far an officer counts (m)", "means": "", "range": [0, 300]},
       "kills": {"name": "Bugs a squad brings down to be veterans", "means": "", "range": [1, 500]},
       "landed": {"name": "Officers who land with the ship", "means": "Each leads a squad. More are made at the ship.", "range": [0, 20], "acts": "new"},
-      "flee": {"name": "Broken men run (m)", "means": "Away from the bugs they know of.", "range": [20, 1000]}
+      "flee": {"name": "Broken men run (m)", "means": "Away from the bugs they know of.", "range": [20, 1000]},
+      "loose": {"name": "Between men, loose (m)", "means": "The loose formation (X).", "range": [3, 15]},
+      "tight": {"name": "Between men, tightest (m)", "means": "On a short line drawn with the right button. Shorter: more rows.", "range": [1, 4]},
+      "wide": {"name": "Between men, widest (m)", "means": "On a long line drawn with the right button. The rest of the line stays empty.", "range": [4, 20]},
+      "ring": {"name": "Smallest ring (m)", "means": "The ring formation (V).", "range": [2, 30]},
+      "eye": {"name": "Gun truck gunner's height (m)", "means": "How high he looks and shoots from, up on the truck.", "range": [1, 4]}
     } },
     { "tab": "War", "group": "Long ways", "at": "war.march", "numbers": {
       "rideFrom": {"name": "Squads ride when it is further than (m)", "means": "Told to move, not to attack, and with no bugs near.", "range": [50, 5000]},

@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     {
         if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) return;
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
-        var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !q.HoldFire) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
+        var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !HoldsFire(q)) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
         if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); // hands: experience (Steady.cs)
         switch (q.Order)
         {
@@ -46,7 +46,7 @@ public sealed partial class BattleSim
             if (q.SeenN < full) { q.Seen[q.SeenN] = i; q.SeenAt[q.SeenN++] = d; worst = -1; continue; }
             if (worst < 0) { worst = 0; for (var n = 1; n < full; n++) if (q.SeenAt[n] > q.SeenAt[worst]) worst = n; } if (d >= q.SeenAt[worst]) continue; q.Seen[worst] = i; q.SeenAt[worst] = d; worst = -1;
         }
-        var want = aw > 0 ? MathF.Atan2(ax, az) : -MathF.PI / 2; q.Arc = Turn(q.Arc == 0 ? -MathF.PI / 2 : q.Arc, want, 0.35f);
+        var want = aw > 0 ? MathF.Atan2(ax, az) : _w is null ? -MathF.PI / 2 : float.IsNaN(q.Face) ? q.Arc : q.Face; q.Arc = Turn(q.Arc == 0 && _w is null ? -MathF.PI / 2 : q.Arc, want, 0.35f); // in a war: the way they were told to face, never "west"
     }
 
     /// <summary>What was seen goes up the line; it arrives one report later.</summary>
