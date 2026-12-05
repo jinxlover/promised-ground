@@ -73,7 +73,7 @@ public sealed partial class PlayApp
         try
         {
             WarSave.Check(file); var look = WarSave.Look(file); Directory.CreateDirectory(SettingsState.Usual); File.Copy(file, Saves.Began, true); // leaving may replace the file itself
-            var state = new SettingsState(); if (look.Window.TryGetValue("balance", out var b)) state.FromJson(JsonNode.Parse(b.GetRawText())); string? data = null; if (look.Changed.Count > 0) state.Numbers.Write(data = Path.Combine(state.Home, "loaded"), look.Changed);
+            var state = new SettingsState(); if (look.Window.TryGetValue("balance", out var b)) state.FromJson(JsonNode.Parse(b.GetRawText())); string? data = null; if (look.Changed.Keys.Any(k => !k.StartsWith("battle."))) state.Numbers.Write(data = Path.Combine(state.Home, "loaded"), look.Changed);
             _want = new PlaySetup(look.Seed, (int)state[state.Numbers.Find("battle.bugs")!], (int)state[state.Numbers.Find("battle.men")!], data) { War = look.War, Save = Saves.Began }; GameLog.Say(Area.Files, $"Opens {file}: {look.Info}"); _menu.Close();
         }
         catch (Exception e) when (e is SaveTrouble or IOException or UnauthorizedAccessException or JsonException) { GameLog.Say(Area.Files, $"WRONG: {file} can't be opened: {e.Message} {(e as SaveTrouble)?.Detail}"); Tell(e.Message, true); }

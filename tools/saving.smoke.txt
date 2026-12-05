@@ -45,16 +45,24 @@ wait 60
 down Ctrl
 key A
 up Ctrl
-land 300 0
+look 540 -130 160 90
+land 520 -130
 right
-wait 200
+wait 400
 down Ctrl
 key F12
 up Ctrl
-wait 60
+wait 90
 key Escape
 wait 10
 click Load
 wait 30
 pic load
 words
+key Escape
+key Escape
+# the report begins from the save and plays back to the same numbers: the window says so
+replay
+wait 600
+words
+pic replay
