@@ -18,8 +18,9 @@ internal static class WholeTool
             Dirtside.Tool whole [--seed N] [--threads N] [--wall MIN] [--hours H] [--from FILE] [--keep FILE] [--lose]
               plays the war by orders: land, mines, works, depots, a bank line, research, a howitzer, wake the Hive, hold, push depots to it, bring it down
               --lose: wake the Hive at once and do nothing else, until the ship falls
+              --early: wake the Hive with one squad first (the first run's way); without it the siege is dug in while the Hive sleeps and the guns wake it
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--lose" or "--look") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--lose" or "--look" or "--early") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } else { Console.Error.WriteLine(usage); return 1; } }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d;
         var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 4); var wall = Num("--wall", 13); var hours = Num("--hours", 40); var lose = o.ContainsKey("--lose");
         var made = Stopwatch.StartNew(); using var s = o.TryGetValue("--from", out var from) ? WarSave.Load(from, threads) : BattleSim.NewWar(seed, WarSetup.Standard, null, threads);
@@ -34,7 +35,7 @@ internal static class WholeTool
             var th = new News[40]; var tn = s.CopyThoughts(th); foreach (var x in th[..tn]) Console.WriteLine($"hive thinks {Clock(x.Tick)}: {x.Words} at {x.X:F0},{x.Z:F0} ({Vector2.Distance(new(x.X, x.Z), new(ship.X, ship.Z)) / 1000:F1} km from the ship)"); Console.WriteLine($"hive {s.Hive()}");
             var news = new News[20]; var nn = s.CopyNews(news); foreach (var x in news[..nn]) Console.WriteLine($"news {Clock(x.Tick)} {x.Kind}: {x.Words}"); return 0;
         }
-        var p = new Player(s, lose); var w = Stopwatch.StartNew(); var hourAt = w.Elapsed.TotalSeconds; var hourTick = s.Tick; var nextHour = (s.Tick / 72000 + 1) * 72000;
+        var p = new Player(s, lose, o.ContainsKey("--early")); var w = Stopwatch.StartNew(); var hourAt = w.Elapsed.TotalSeconds; var hourTick = s.Tick; var nextHour = (s.Tick / 72000 + 1) * 72000;
         while (s.End == BattleEnd.None && s.Tick < hours * 72000 && w.Elapsed.TotalMinutes < wall)
         {
             p.Think(); var n = 0; while (n < 200 && s.End == BattleEnd.None) n += s.Run(200 - n, out _); p.Watch();
@@ -50,14 +51,14 @@ internal static class WholeTool
     /// <summary>The scripted player. Everything it decides comes from what a player sees: our buildings, stores, groups, found ore, known bugs, the Hive's place on the map.</summary>
     private sealed class Player
     {
-        private readonly BattleSim _s; private readonly bool _lose; private readonly Vector2 _ship, _hive, _out, _side; private readonly float _apart;
+        private readonly BattleSim _s; private readonly bool _lose, _early; private readonly Vector2 _ship, _hive, _out, _side; private readonly float _apart;
         private readonly BuildingNow[] _b = new BuildingNow[2048]; private int _bn; private readonly GroupInfo[] _g = new GroupInfo[1024]; private int _gn; private readonly PatchNow[] _p = new PatchNow[4096]; private int _pn;
         private readonly KnownBugs[] _k = new KnownBugs[1024]; private int _kn; private readonly StoreNow[] _st = new StoreNow[16]; private readonly QueueNow[] _q = new QueueNow[64];
         private readonly Dictionary<string, string> _steps = []; private readonly List<string> _faults = []; private int _near = -1, _peak; private string _lastWhy = "";
 
-        public Player(BattleSim s, bool lose)
+        public Player(BattleSim s, bool lose, bool early)
         {
-            _s = s; _lose = lose; s.Building(s.War.Ours, out var a); s.Building(s.War.Theirs, out var h); _ship = new(a.X, a.Z); _hive = new(h.X, h.Z); _apart = Vector2.Distance(_ship, _hive); _out = Vector2.Normalize(_hive - _ship); _side = new(-_out.Y, _out.X);
+            _s = s; _lose = lose; _early = early; s.Building(s.War.Ours, out var a); s.Building(s.War.Theirs, out var h); _ship = new(a.X, a.Z); _hive = new(h.X, h.Z); _apart = Vector2.Distance(_ship, _hive); _out = Vector2.Normalize(_hive - _ship); _side = new(-_out.Y, _out.X);
             // A war loaded from an earlier leg: what the player had decided shows in the war itself (depots far out are built only after an attack was held).
             _bn = _s.CopyBuildings(_b); if (s.War.Awake && Ours("depot").Any(d => Along(new(d.X, d.Z)) > 2000)) { _steps["attack held"] = "earlier leg"; _steps["attack comes"] = "earlier leg"; }
             if (s.War.Awake && Ours("howitzer_pit").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) _steps["assault"] = "earlier leg";
@@ -157,13 +158,16 @@ internal static class WholeTool
             }
 
             // 5. Wake the Hive by shooting: once 20 squads stand at home and two howitzers wait, one squad walks to 1.5 km of the Hive and attacks what it finds there.
-            if (!war.Awake && squads.Count >= 20 && Stock(Good.Howitzer) >= 2 && squads.Count > 3)
+            if (_early && !war.Awake && squads.Count >= 20 && Stock(Good.Howitzer) >= 2 && squads.Count > 3)
             {
                 var q = squads[3]; var near = _hive - _out * 1500; var there = Vector2.Distance(new(q.X, q.Z), _hive) < 1700; if (!there && Vector2.Distance(new(q.ToX, q.ToZ), near) > 100) { _s.Give(new Order(OrderKind.Move, q.Number, near.X, near.Y)); Step("waker sent", $"squad {q.Number} sent to 1.5 km of the Hive"); }
                 else if (there) { var bug = _k[.._kn].OrderBy(b => Vector2.Distance(new(b.X, b.Z), new(q.X, q.Z))).FirstOrDefault(); var at = _kn > 0 ? new Vector2(bug.X, bug.Z) : _hive; if (Vector2.Distance(new(q.ToX, q.ToZ), at) > 50) _s.Give(new Order(OrderKind.Attack, q.Number, at.X, at.Y)); }
             }
             if (war.Awake) { Step("Hive awake", "the Hive is awake"); _awakeAt = _awakeAt < 0 ? t : _awakeAt; }
             // A player doesn't wait for ever: an hour after waking it with no attack seen, the push begins anyway.
+            // Without --early: the push begins while the Hive sleeps, once 24 squads and 8 howitzers are ready. Squads hold their fire until it wakes.
+            if (!_early && !war.Awake && squads.Count >= 24 && Stock(Good.Howitzer) + Ours("howitzer_pit").Count() >= 8) Step("push", "24 squads and 8 howitzers ready: the depot chain goes out while the Hive sleeps");
+            if (!_early && t % 1200 == 0) foreach (var q in squads.Skip(4)) _s.Give(new Order(OrderKind.HoldFire, q.Number, What: war.Awake ? 0 : 1));
             if (_awakeAt >= 0 && t - _awakeAt > 72000 && !_steps.ContainsKey("attack comes") && !_steps.ContainsKey("push")) { Step("push", "an hour awake and no attack: the depot chain goes out anyway"); }
 
             // 6. After the attack has been held (or an hour of quiet): depots every 2.5 km towards the Hive to a staging depot 2 km from it, outside its guard.
@@ -172,7 +176,7 @@ internal static class WholeTool
             if (!_steps.ContainsKey("attack held") && !_steps.ContainsKey("push")) return;
             var chain = Ours("depot").Where(d => d.Built >= 1).Select(d => new Vector2(d.X, d.Z)).OrderBy(Along).ToList(); var front = chain.Count > 0 ? chain[^1] : _ship; var left = Vector2.Distance(front, _hive);
             var staging = _hive - _out * 2000; var assault = _steps.ContainsKey("assault");
-            if (Ours("depot").Where(d => Vector2.Distance(new(d.X, d.Z), _hive) > 1000).All(d => d.Built >= 1)) { if (left > 4400) Put("depot", front + _out * 2500, -1); else if (left > 2300) Put("depot", staging, -1); else if (assault && left > 900) Put("depot", _hive - _out * 800, -1, 60); }
+            if (Ours("depot").Where(d => Vector2.Distance(new(d.X, d.Z), _hive) > 1000).All(d => d.Built >= 1)) { if (left > 4400) Put("depot", front + _out * 2500, -1); else if (left > 2300) Put("depot", staging, -1); else if (assault && !Ours("depot").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) Put("depot", _hive - _out * 800, -1, 60); }
             // Only the last depot is kept full: a depot in the middle kept full passes nothing on (first run).
             var lastDepot = Ours("depot").Where(d => d.Built >= 1).OrderBy(d => Along(new(d.X, d.Z))).LastOrDefault().Number;
             foreach (var d in Ours("depot")) if (d.Built >= 1) { var n = _s.CopyStore(d.Number, _st); var want = _st[..n].FirstOrDefault(x => x.Good == Good.Shells).Want; if (d.Number == lastDepot && left < 1000 && want < 150) _s.Give(new Order(OrderKind.Want, d.Number, What: 200)); else if (d.Number != lastDepot && want > 100) _s.Give(new Order(OrderKind.Want, d.Number, What: 50)); }
@@ -199,20 +203,21 @@ internal static class WholeTool
                 var d = Vector2.Distance(new(q.X, q.Z), _hive); var spot = rally + _side * ((q.Number % 9) - 4) * 25; var to = line + _side * ((q.Number % 13) - 6) * 22;
                 if (q.Kind == GroupKind.Squad && q.Able * 2 < q.Full) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); if (Vector2.Distance(new(q.X, q.Z), spot) < 300) Make(Made.Refill); }
                 else if (d > 2400) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); }
-                else if (Vector2.Distance(new(q.ToX, q.ToZ), to) > 40) _s.Give(new Order(OrderKind.Attack, q.Number, to.X, to.Y));
+                else if (Vector2.Distance(new(q.ToX, q.ToZ), to) > 40) _s.Give(new Order(war.Awake ? OrderKind.Attack : OrderKind.Move, q.Number, to.X, to.Y));
             }
             if (!_steps.ContainsKey("front trench") && frontSquads.Count(q => Vector2.Distance(new(q.X, q.Z), line) < 250) >= 8) { var a = line - _side * 90; var b = line + _side * 90; var tl = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind("trench_line")); var g = _s.CanBuild(tl); if (g.Can && g.CanPay) { _s.Give(tl); _s.Give(new Order(OrderKind.First, Ours("depot").OrderBy(d => Vector2.Distance(new(d.X, d.Z), _hive)).First().Number, What: 1)); Step("front trench", "the front line 620 m from the Hive is held; a trench line 180 m long ordered there"); } }
             if (_steps.ContainsKey("front trench") && Ours("bunker").Count(x => Vector2.Distance(new(x.X, x.Z), _hive) < 900) < 2) Put("bunker", line - _out * 15 + _side * (Ours("bunker").Count() % 2 == 0 ? -40 : 40), -1, 60);
             // Engineers go in behind the squads; the depot 800 m from the Hive is given by hand to the first two teams there, and marked first.
             var fd = Ours("depot").FirstOrDefault(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000);
-            if (t % 1200 == 600) foreach (var e in teams) { var to = _hive - _out * 860; if (fd.Number > 0 && fd.Built < 1 && Vector2.Distance(new(e.ToX, e.ToZ), new(fd.X, fd.Z)) > 100) _s.Give(new Order(OrderKind.Mend, e.Number, fd.X, fd.Z, What: fd.Number)); // Mend takes an unfinished outline too: "go and build that one" else if (fd.Number <= 0 && Vector2.Distance(new(e.ToX, e.ToZ), to) > 150) _s.Give(new Order(OrderKind.Move, e.Number, to.X, to.Y)); }
+            // Mend takes an unfinished outline too ("go and build that one"): each team is given a front outline, the depot before the pits before the rest.
+            var todo = Ours("depot").Concat(Ours("howitzer_pit")).Concat(Ours("trench_line")).Concat(Ours("bunker")).Where(x => x.Built < 1 && Vector2.Distance(new(x.X, x.Z), _hive) < 1000).OrderBy(x => _s.BuildingKinds[x.Kind].Name == "depot" ? 0 : _s.BuildingKinds[x.Kind].Name == "howitzer_pit" ? 1 : 2).ToList();
+            if (t % 1200 == 600) for (var k = 0; k < teams.Count; k++) { var e = teams[k]; var to = _hive - _out * 860; if (todo.Count > 0) { var job = todo[k % todo.Count]; _s.Give(new Order(OrderKind.Mend, e.Number, job.X, job.Z, What: job.Number)); } else if (Vector2.Distance(new(e.ToX, e.ToZ), to) > 150 && Vector2.Distance(new(e.X, e.Z), _hive) > 1000) _s.Give(new Order(OrderKind.Move, e.Number, to.X, to.Y)); }
             if (fd.Number > 0 && !fd.First && fd.Built < 1) _s.Give(new Order(OrderKind.First, fd.Number, What: 1));
-            if (left < 1000)
             {
-                var pits = Ours("howitzer_pit").ToList(); if (pits.All(x => x.Built >= 1) && Stock(Good.Howitzer) > 0 && pits.Count < 8) Put("howitzer_pit", _hive - _out * 690 + _side * (pits.Count - 3.5f) * 14, -1, 40);
+                var pits = Ours("howitzer_pit").ToList(); if (Stock(Good.Howitzer) > 0 && pits.Count < 8) Put("howitzer_pit", _hive - _out * 690 + _side * (pits.Count - 3.5f) * 14, -1, 40);
                 if (pits.Any(x => x.Built >= 1)) Step("howitzer pit", $"{pits.Count(x => x.Built >= 1)} howitzer pit(s) 690 m from the Hive");
                 var bat = _g[.._gn].FirstOrDefault(x => x.Side == Side.Humans && x.Kind == GroupKind.Howitzers && x.Able > 0);
-                if (bat.Able > 0 && !_s.Firing(bat.Number).Busy && t % 600 == 0) { var fire = new Order(OrderKind.Fire, bat.Number, _hive.X, _hive.Y, _hive.X, _hive.Y, What: (int)FireSize.UntilTold); var guess = _s.Guess(fire); if (guess.Can) { _s.Give(fire); Step("firing", "the howitzers fire at the Hive until told"); } else if (guess.Why != _lastWhy) { _lastWhy = guess.Why; Console.WriteLine($"  {Clock(t)} howitzers can't fire: {guess.Why}"); } }
+                if (bat.Able > 0 && !_s.Firing(bat.Number).Busy && t % 600 == 0 && (war.Awake || pits.Count(x => x.Built >= 1) >= 6 && fd.Built >= 1)) { var fire = new Order(OrderKind.Fire, bat.Number, _hive.X, _hive.Y, _hive.X, _hive.Y, What: (int)FireSize.UntilTold); var guess = _s.Guess(fire); if (guess.Can) { _s.Give(fire); Step("firing", "the howitzers fire at the Hive until told"); } else if (guess.Why != _lastWhy) { _lastWhy = guess.Why; Console.WriteLine($"  {Clock(t)} howitzers can't fire: {guess.Why}"); } }
             }
         }
 
