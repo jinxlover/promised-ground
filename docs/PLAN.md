@@ -3,6 +3,15 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
+**Build 4 decisions (the owner, 5 December 2026).** One update with every item 1-14 of the owner's notes; plan in `E:/Dirtside-data/build4-prep/EXEC4.md`.
+- **No settings that switch between old and new behaviour**, now or later. Numbers the player tunes are fine, and so is the gore level (Off / Less / Full in the game menu, Full at first). The old switches are gone (item 14).
+- **Direct control on T:** first press through his eyes, second over the shoulder, third back to commanding (Esc also leaves). Vehicles: the gunner's sight, then the chase camera; the howitzer tank: its top-down aim view, then the chase camera. **Fall back moves to O.** **I opens the research tree.**
+- **Howitzer tank:** right-drag moves the view, the gun follows the cursor, it fires only when stopped. **Battle tank (the Ox):** modelled by us in Blender in our colours; the owner approves renders before it ships.
+- **Everyone digs for real:** workers, riflemen beside their engineer, Engineers. **Workers** look like workers: knit cap, pale smock, tool roll, empty hands. **The trench shovel is the one exception to "Everything Gravedigger is out":** a tool in the hands only while digging, never a badge, never on show.
+- **Factory and power like Factorio** (its mechanics may be lifted; never its files, art, sounds or names): painted belt tiles with arrows; lakes, offshore pumps, boilers, steam engines; small, medium and big poles with supply area and wire reach; power is map-wide and the sonic fence runs on it. **Research tree like Factorio's:** cards with icons, prerequisites, a queue.
+- **Music:** the owner's four songs as OGG (NVorbis approved), calm songs in turn with cross-fades, battle music when fighting starts, separate Music and Effects sliders. **Downloads:** only the five free packs D3-D7 and NVorbis; Sonniss is not approved.
+- **Levelling:** today's rate, with a 2.5 m floor. **Bugs** attack when they believe their force can beat the defences they have seen; they probe first. Defaults kept: no Digger bug body, back-blast and friendly hits on, idle workers go home after 180 s, a bunker counts as attacked if struck in the last 5 s, working names kept.
+
 **Build 3 decisions (the owner, 5 December 2026).** The full list is items 1-23 of the Build 2 play notes; what was built is in `docs/BUILD3_TRY.md`.
 - **Computer players never cheat** ✔: same rules, same sight, same prices. Difficulty is only how long each decision waits: Recruit 10 s, Easy 5, **Normal 2.5 (default)**, Hard 0.7, Expert 0. The Hive keeps its starting stock (it was here first).
 - **Bugs learn in each war** ✔: smoke grenades first, then soak waves, Flame bugs, gas, HE. The bug that threw glue is the **Glue bug**; the new one is the **Flame bug**.

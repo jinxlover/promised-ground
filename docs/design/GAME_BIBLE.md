@@ -748,6 +748,32 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 ---
 
+### 8.13 Build 4: register lines, written before anything is drawn (the contracts step, 5 December 2026)
+*Each row is the problem, the shape that answers it, and the price. Stand-ins follow these until the owner asks for models; the battle tank is the one modelled now (the owner asked).*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Howitzer tank** *(stand-in boxes)* | A tracked hull carrying the pit's howitzer in a turning, open-backed box turret; an orange plate on the front | A pit takes 30 s to build, needs a towed gun and stays where it is, and the bugs learn where the pits are. On tracks the same gun goes where it is needed, stops and fires. Open at the back so the crew loads from the hull | Little armour; must stop and settle to fire; shells are dear and it carries few |
+| **Ox** (battle tank) *(modelled by us in Blender, Build 4)* | As the Ox row in 8.7: low wide hull, fat turret, a deep slot so the gun dips over a bank | Its enemies are close and low; the gun must point down over a bank, which needs room above the breech | Sees little near its own tracks; dear in iron and crew |
+| **Rocket back-blast** | A cone of flame and grit out of the back of the launcher's hoop | The rocket leaves without kick because its gas goes out behind. That is why the launcher is light enough to carry | 3 m clear behind him; never in a bunker; friends who step behind are hurt |
+| **Worker** | A knit cap, a pale smock (its own paint zone), a tool roll across the back, empty hands | He is not a soldier and must read as one at a glance from the sky: no helmet, no gun. Pale, so he is seen and not shot by our own. The roll holds what any job needs | Nothing to fight with; bugs take him first |
+| **Trench shovel** (in hands only while digging) | A short straight spade in a soldier's or worker's hands while he digs; stowed in the roll otherwise | Trenches are dug by hand by everybody (the owner, 5 December 2026). A spade moves earth faster than the pick. **Never a badge, never carried on show, never an emblem:** the exception to "everything Gravedigger is out" covers the tool in use only | While he digs his rifle is put away |
+| **Thump post** (sonic fence) *(stand-in)* | A 6 m grey post with an orange cap and a dark plate at its foot, a thin line on the ground to the next post | The bugs tunnel. A post that strikes the ground hard every few seconds makes the earth under it impossible to dig through; posts in a line make a band | Runs on power; loud: the Hive knows exactly where it stands; a post down opens a gap |
+| **Bug hole** *(stand-in, bug name [NAME SLOT])* | A ragged mound of thrown-up earth round a dark mouth | Where a tunnel comes up. The bugs re-use it as a burrow afterwards: they waste nothing | Can be shelled before it opens (the ground heaves first) and collapses on those inside |
+| **Hand furnace** *(stand-in)* | A squat brick box with a coal door and an ore chute, workers round it | Iron must be smelted, and before there is power, people must feed the fire by hand | Burns coal; needs workers to run |
+| **Offshore pump** *(stand-in)* | A small pump house on the shore with a pipe stub into the water | Steam needs water; lakes and rivers are where it is | Must touch water; worthless anywhere else |
+| **Pipe** *(stand-in)* | A plain iron pipe on low trestles along a drawn line | Water and steam must get from the shore to the boilers | Cuts the ground in two for trucks until bridged; a shell breaks it |
+| **Boiler** *(stand-in)* | A fat iron drum on a brick firebox, a short stack | Water must become steam before it can drive anything; coal is what we have | Burns coal steadily; a hit lets out the steam |
+| **Steam engine** *(stand-in)* | A long low cylinder with a flywheel and a pole beside it | Turns steam into power for the poles | Nothing without steam; loud |
+| **Small, medium and big pole** *(stand-ins; the big one is the Power mast of 8.6)* | A timber post with one arm; a taller iron post; the 14 m lattice mast | Power must reach machines in a yard (small: short wires, wide cover), across a base (medium), and out to the front for the fence (big: long wires, little cover) | One cut line darkens everything beyond it |
+| **Electric mine** *(stand-in)* | A boxed drill head over the ore with a chute to the belt in front | Digs without workers, so people go to the front | Needs power; idle without it |
+| **Electric furnace** *(stand-in)* | A plain steel box with a glowing slot, no stack | Smelts without coal or hands, twice as fast | Needs a lot of power |
+| **Belt** *(the painted ground tiles with arrows, Factorio's style in our own drawing; the knee-high Belt of 8.6 is the model later)* | A dark strip on the ground with bright arrows that move the way it runs | Goods must move between machines without trucks or workers | Each tile is built by Engineers; bugs lift what rides it; a blast breaks it |
+| **Arm** *(stand-in)* | A short iron arm on a turning foot beside a belt | Takes one thing at a time from a belt or box into a machine and out again | Needs power; slow; one item a swing |
+| **Yard box** *(stand-in)* | A low iron box with a lid, 3 m square | Where belts and arms leave goods for trucks, and take them from trucks | Holds only so much; trucks still have to come |
+
+*The worker row above also answers "the clothes of everybody who isn't a soldier" for workers; the rest of that line in 8.12 stands.*
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
