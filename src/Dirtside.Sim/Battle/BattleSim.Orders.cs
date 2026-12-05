@@ -11,8 +11,8 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
-        if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) GiveBand(order); return; } // bands: before the war-only orders (BattleSim.Bands.cs)
-        var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
+        if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
+        var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWarBand(o); return; }
         if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         switch (o.Kind)
         {
             case OrderKind.HoldFire: q.HoldFire = o.What != 0; if (!q.HoldFire) q.Suspended = false; break;
-            case OrderKind.Auto: if (!q.Player || _w is not null) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeOn(q.X, q.Z); if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
+            case OrderKind.Auto: if (_w is not null) { HandOver(q, o); break; } /* in a war: handed to the AI commander */ if (!q.Player) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeOn(q.X, q.Z); if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
         }
     }
 

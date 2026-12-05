@@ -33,7 +33,7 @@ public sealed partial class BattleSim : IWar
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthOf(w.Hive), w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known);
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthOf(w.Hive), w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why));
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);

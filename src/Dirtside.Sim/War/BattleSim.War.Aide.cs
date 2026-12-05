@@ -1,0 +1,114 @@
+using System.Numerics;
+using Told = Dirtside.Sim.Order;
+
+namespace Dirtside.Sim.Battle;
+
+// The AI troop commander's hand (Build 3, item 21). TRACK "aide" OWNS THIS FILE. The brain is Commander.cs; its state is WarState.Aide, saved with the war.
+// Handing over: in a war OrderKind.Auto gives a squad to the commander (What 1 Defend, 2 Advance, 0 Defend; X, Z its goal, 0, 0 its own choice). Any other order the player gives a squad takes it back.
+// Its orders go through its own Seat at the Hive's delay and hand limit, then through a gate that refuses everything that costs: it may move, hold, fall back, face, hold fire,
+// build trench lines and banks that are free, and send Engineers to unfinished outlines of those. Never Make, Unmake, Switch, Rally, Want, First, Remove, a priced Build, or mending.
+// Its orders skip the Door and the battle's order number (a recording replays the player's orders; the commander thinks again). One thread.
+public sealed partial class BattleSim
+{
+    [Save.Made("made again from WarState.Aide after a load, and when the numbers change")] private Commander? _commander;
+
+    /// <summary>The player hands a squad to the commander (OrderKind.Auto in a war). One commander, one mode: the newest mode is the commander's, for all it has.</summary>
+    private void HandOver(Squad q, in Told o)
+    {
+        var a = _w!.Aide; var mode = (byte)(o.What == 2 ? 2 : 1); if (Standing(q) == 0) return;
+        if (a.Mode != mode) { a.Mode = mode; for (var k = 0; k < Infantry; k++) if (_squads[k].Aide > 0) _squads[k].Aide = mode; }
+        if (mode == 2) { a.GoalSet = o.X != 0 || o.Z != 0; if (a.GoalSet) { var edge = _g.Half - 6; a.GoalX = Math.Clamp(o.X, -edge, edge); a.GoalZ = Math.Clamp(o.Z, -edge, edge); } }
+        q.Aide = mode; a.Told[q.I] = 0; a.Role[q.I] = 0; a.Fire[q.I] = 0; q.QueueN = 0; if (q.Trade is Trade.Engineers or Trade.Plough) { q.Hand = 2; q.Site = -1; }
+    }
+
+    /// <summary>An order from outside takes the squad it is for back from the commander, with its whole band. Its orders still waiting are forgotten.</summary>
+    private void TakeBack(in Told o)
+    {
+        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part)) return; TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
+    }
+
+    private void TakeBack(int group)
+    {
+        if ((uint)group >= (uint)Infantry) return; var q = _squads[group]; if (q.Band < 0) { Free(q); return; } var head = q.Band; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head) Free(_squads[k]);
+    }
+
+    private void Free(Squad q)
+    {
+        if (q.Aide == 0) return; q.Aide = 0; var a = _w!.Aide; a.Seat.Forget(Commander.KeyMove + q.I); a.Seat.Forget(Commander.KeyFire + q.I); a.Seat.Forget(Commander.KeyWork + q.I); a.Role[q.I] = 0; a.Told[q.I] = 0;
+        if (q.Trade is Trade.Engineers or Trade.Plough && q.Hand == 2) q.Hand = 1; // the player's again: free to choose work after a while, as Engineers sent by hand are
+    }
+
+    /// <summary>The commander's gate: only what costs nothing, and only for its own squads.</summary>
+    internal bool AideMay(in Told o)
+    {
+        Squad? Own(int g) => (uint)g < (uint)Infantry && _squads[g] is { Aide: > 0 } q ? q : null;
+        switch (o.Kind)
+        {
+            case OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Stop or OrderKind.Post: return Own(o.Group) is not null && o.What != 2; // never into a truck or a bunker it would have to fill: it goes into what stands by walking there
+            case OrderKind.Build:
+            {
+                if ((uint)o.What >= (uint)_d.Buildings.Length || o.Group != -1 && Own(o.Group) is null) return false; var d = _d.Buildings[o.What];
+                return d.Whose == Side.Humans && Lined(d) && Commander.Free(LineCost(d, LineLength(o))); // trench lines and banks, labour only: never a bunker or anything with a price
+            }
+            case OrderKind.Mend: return Own(o.Group) is { Trade: Trade.Engineers or Trade.Plough } && o.What >= 0 && Find(o.What) is { Side: Side.Humans, Ruin: false, Built: < 1f } s && Lined(KindOf(s)); // an unfinished outline: that is digging, not mending
+            default: return false; // Make, Unmake, Switch, Rally, Want, First, Remove, Fire, Smoke, Cease, Auto, Patrol, Follow, Join, Part
+        }
+    }
+
+    /// <summary>One of the commander's orders lands: through the gate, then as the player's would, but past the Door and the battle's order number.</summary>
+    private void GiveAide(in Told o)
+    {
+        if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || !AideMay(o)) return;
+        if (o.Kind >= OrderKind.Build) { GiveWarBand(o); return; }
+        var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } GiveSquad(q, o);
+    }
+
+    /// <summary>The commander decides: the order waits in its seat (the Hive's delay and hand limit).</summary>
+    private void AideDecide(int key, in Told o) { var seat = _w!.Aide.Seat; SeatFromData(seat); seat.Decide(key, o, _tick); }
+
+    /// <summary>Every tick, one thread, after the building: its due orders land, its Engineers keep to its work, and every few seconds it thinks. With nobody left it forgets everything.</summary>
+    private void StepAide()
+    {
+        var a = _w!.Aide; if (a.Mode == 0) return; var seat = a.Seat; SeatFromData(seat); while (seat.Next(_tick, out var p)) GiveAide(p.Order);
+        GuardAide(); var think = Math.Max(1, (int)(_d.Commander.Think * ISimView.TicksPerSecond)); if (_tick % think != 0) return;
+        var any = false; for (var k = 0; k < Infantry && !any; k++) any = _squads[k].Aide > 0 && Standing(_squads[k]) > 0;
+        if (!any) { a.Reset(); for (var k = 0; k < Infantry; k++) _squads[k].Aide = 0; return; }
+        Brain().Think();
+    }
+
+    /// <summary>The brain, made again when missing (after a load) or when the numbers changed.</summary>
+    internal Commander Brain() { if (_commander is null || !ReferenceEquals(_commander.Data, _d.Commander)) _commander = new Commander(this, _w!.Aide, _d.Commander, AideDecide); return _commander; }
+
+    /// <summary>Engineers and Ploughs under the commander work only at unfinished outlines of lines (free labour). Whatever else they chose by themselves (mending costs iron) is dropped, and they wait.</summary>
+    private void GuardAide()
+    {
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Aide == 0 || q.Trade is not (Trade.Engineers or Trade.Plough) || q.Hand != 0 || Site(q) is not { } s) continue;
+            if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Lined(KindOf(s))) continue; q.Site = -1; q.Hand = 2;
+        }
+    }
+
+    /// <summary>The lines the AI commander holds or makes for.</summary>
+    public int CopyAideLines(Span<AideLineNow> into)
+    {
+        if (_w is null) return 0; var a = _w.Aide; var n = Math.Min(a.LineN, into.Length); for (var i = 0; i < n; i++) into[i] = new AideLineNow(i, a.AX[i], a.AZ[i], a.BX[i], a.BZ[i], a.State[i]); return n;
+    }
+
+    // ---- For tests
+
+    internal AideState? AideNow => _w?.Aide;
+    /// <summary>Able men of the commander's squads standing in a dug trench within 4 m of line i.</summary>
+    internal int AideMenOnLine(int i)
+    {
+        if (_w is not { } w || (uint)i >= (uint)w.Aide.LineN) return 0; var a = w.Aide; var p0 = new Vector2(a.AX[i], a.AZ[i]); var ab = new Vector2(a.BX[i], a.BZ[i]) - p0; var l2 = MathF.Max(1, ab.LengthSquared()); var n = 0;
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Aide == 0 || q.Trade is not (Trade.Soldiers or Trade.Armed)) continue;
+            for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; var p = new Vector2(b.X, b.Z); var t = Math.Clamp(Vector2.Dot(p - p0, ab) / l2, 0, 1); if (Vector2.DistanceSquared(p, p0 + ab * t) < 16 && _g.DugIn(b.X, b.Z)) n++; }
+        }
+        return n;
+    }
+    /// <summary>Able men of the commander's soldier squads.</summary>
+    internal int AideMen() { var n = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Aide > 0 && q.Trade is Trade.Soldiers or Trade.Armed) n += Standing(q); } return n; }
+}
