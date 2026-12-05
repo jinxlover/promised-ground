@@ -157,8 +157,8 @@ public sealed partial class BattleSim
         var now = _tick * Dt; for (var k = 0; k < _cloudN; k++) { ref var c = ref _clouds[k]; if (c.Kind == 1 && c.Until > now && (c.X - x) * (c.X - x) + (c.Z - z) * (c.Z - z) < c.R * c.R) return true; } return false;
     }
 
-    /// <summary>Where each of the squad's men stands, for the picture's idles (<see cref="Body.Where"/>: 0 open, 1 trench, 2 bank or low cover), and, while the squad holds, the kind of the nearest
-    /// building of ours within commands.idleBuildingNear (<see cref="Body.By"/>, -1 none). Men in a bunker, a hospital or on a truck are left as their own code says.</summary>
+    /// <summary>Where each of the squad's men stands, for the picture's idles (<see cref="Body.Where"/>: 0 open, 1 trench, 2 bank or low cover, 5 at a building), and, while the squad holds, the kind of
+    /// the nearest building of ours within commands.idleBuildingNear (<see cref="Body.By"/>, -1 none; then Where is 5 unless he is in a trench). Men in a bunker, a hospital or on a truck are left as their own code says.</summary>
     private void WhereMen(Squad q)
     {
         var c = _d.Commands; var w = _w!; var holds = q.Order == Order.Hold; var near = c.IdleBuildingNear; Span<int> close = stackalloc int[6]; var closeN = 0;
@@ -173,9 +173,8 @@ public sealed partial class BattleSim
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; if (!b.Alive || b.Riding || b.Within >= 0) continue;
-            b.Where = (byte)(_g.DugIn(b.X, b.Z) ? 1 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0);
             var by = -1; var bd = near; for (var k = 0; k < closeN; k++) { var s = w.Buildings[close[k]]; var d = KindOf(s); var e = MathF.Sqrt((s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z)) - MathF.Max(d.HalfWide, d.HalfDeep); if (e <= bd) { bd = e; by = s.Kind; } }
-            b.By = by;
+            b.By = by; b.Where = (byte)(_g.DugIn(b.X, b.Z) ? 1 : by >= 0 ? 5 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0); // a trench first, then at a building (its own idles), then a bank or low cover
         }
     }
 }
