@@ -12,6 +12,7 @@ using Dirtside.Render;
 using Dirtside.Scene;
 using Dirtside.Sim;
 using Dirtside.Sim.Battle;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Play;
 
@@ -19,7 +20,7 @@ namespace Dirtside.Play;
 /// --play: the real battle in a window. Each frame: the rules, if they were stepping, are done; hands; parts and orders; as many ticks as the chosen speed asks for and the PC
 /// can do; the picture between the last two ticks, with the interface over it. The next tick is worked out on other threads while the card draws: nothing reads the battle then.
 /// </summary>
-public sealed class PlayApp
+public sealed partial class PlayApp
 {
     public const string Usage = "usage: Dirtside --play [--war] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash: that part; --script FILE: what the file says, see PlaySmoke.Script.cs)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
@@ -143,7 +144,7 @@ public sealed class PlayApp
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
                 Work(); _script?.After();
             }
-            return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
+            LeaveWar(); return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
         finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
     }
@@ -171,7 +172,7 @@ public sealed class PlayApp
     public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
     {
         foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [("W A S D, arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "nearer and further, towards the cursor"), ("Q, E", "turn"), ("Middle button", "drag the land along; with Alt, turn and tilt"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
+        yield return ("Looking", [("W A S D, arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "nearer and further, towards the cursor"), ("Q, E", "turn"), ("Middle button", "drag the land along; with Alt, turn and tilt"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
         foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
     }
 
@@ -181,7 +182,7 @@ public sealed class PlayApp
 
     private static BattleSim Make(PlaySetup s, int spareMen, int spareBugs)
     {
-        if (s.War is { } war) return BattleSim.NewWar(s.Seed, war, s.Data is { } own ? BattleData.Load(own) : null);
+        if (s.Save is { } file) { var saved = WarSave.Load(file); WarSave.Prepare(saved); return saved; } if (s.War is { } war) { var begun = BattleSim.NewWar(s.Seed, war, s.Data is { } own ? BattleData.Load(own) : null); WarSave.Prepare(begun); return begun; }
         var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, SpareMen = spareMen, SpareBugs = spareBugs, Data = s.Data is { } d ? BattleData.Load(d) : null });
     }
 
@@ -192,7 +193,7 @@ public sealed class PlayApp
 
     private void Show(BattleSim sim)
     {
-        var watch = Stopwatch.StartNew(); _sim = sim; _tape = new BattleTape(sim, Setup, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
+        var watch = Stopwatch.StartNew(); _sim = sim; var from = Setup.Save; var made = Setup; Setup = Setup with { Save = null }; if (from is not null) Balance(from); _tape = new BattleTape(sim, made, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
         var camera = new OrbitCamera { Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x, z) }; var view = _view = new PlayView(camera, sim.Ground);
         _camera = new PlayCamera(camera, (x, z) => earth.Roofed(x, z), (float)sim.HalfSize) { Under = at => { view.Set(_ui.Size, _picture!.Aspect); return view.Under(at); } }; if (sim.AtWar && sim.Building(sim.War.Ours, out var ship)) _camera.GoTo(new Vector2(ship.X - 60, ship.Z), 220, 90, now: true); else _camera.GoTo(Line, _menu.Front ? 125 : LineWidth, 90, now: true); var (w, h) = RenderSize(); _picture = new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step("Laying out the battle"));
         var c = new PlayContext
@@ -202,7 +203,7 @@ public sealed class PlayApp
         };
         view.Set(_ui.Size, _picture.Aspect); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
-        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++;
+        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from);
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
@@ -228,17 +229,17 @@ public sealed class PlayApp
     private void Work()
     {
         _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
-        if (_want is { } want && _making is null) { TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); } var (men, bugs) = (_spareMen, _spareBugs); _making = Task.Run(() => Make(want, men, bugs)); }
-        if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
+        if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); _making = Task.Run(() => Make(want, men, bugs)); }
+        SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; _view!.Set(ui.Size, _picture!.Aspect);
-        _watch.Lap("window"); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
+        _watch.Lap("window"); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { p.Update(c, input); _watch.Lap(p.Name); } Keys(c, input);
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; _view.Set(ui.Size, _picture.Aspect);
         _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
-        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } _script?.Draw(ui); TopLine(c, ui); Ending(ui); } ui.End(); _watch.Lap("window");
+        if (_menu.Open) _menu.Draw(ui); else { foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } _script?.Draw(ui); TopLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
-        _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; }
+        _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
     }
 
@@ -342,6 +343,10 @@ public sealed class PlayApp
     {
         Blank(input, window, typed, $"Making the land and the battle: {Setup.Bugs} bugs, {Setup.Men} people..."); if (_making is not { IsCompleted: true } made) return; _making = null;
         try { var sim = made.GetAwaiter().GetResult(); if (Battles > 0 && !_keepMenu) _menu.Close(); _keepMenu = false; Show(sim); }
+        catch (Exception e) when (Setup.Save is not null)
+        {
+            GameLog.Say(Area.Files, $"WRONG: the save could not be opened: {e} {(e as SaveTrouble)?.Detail}"); TearDown(); _menu.Show(); _menu.Trouble = e is SaveTrouble t ? t.Message : "The save could not be opened. " + e.GetBaseException().Message; _keepMenu = _menu.Front = true; _want = Setup with { Save = null, War = null, Data = null };
+        }
         catch (Exception e) when (Setup.Data is not null)
         {
             // Changed numbers the battle can't use: say it, and play with the game's own.

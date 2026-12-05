@@ -14,7 +14,7 @@ namespace Dirtside.Play;
 public sealed class ProblemReport
 {
     public static string Home => Path.Combine(SettingsState.Usual, "reports");
-    private const string Words_ = "what went wrong.txt", Tape_ = "recording.txt", Battle_ = "battle/";
+    private const string Words_ = "what went wrong.txt", Tape_ = "recording.txt", Battle_ = "battle/", Began_ = "began.war";
     private Task? _busy; private string _told = "";
 
     public string File { get; private set; } = "";
@@ -31,14 +31,14 @@ public sealed class ProblemReport
     public static ProblemReport Save(string words, BattleTape? tape, PlaySettings settings, string state, (int W, int H, byte[] Rgba)? picture)
     {
         var r = new ProblemReport { Words = words, _told = words }; string file; try { file = r.File = NewName("problem"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { r.Trouble = e.Message; return r; }
-        tape?.Check(); var recording = tape?.Text(); var battle = tape?.Battle; GameLog.Say(Area.Files, $"Saving a problem report: {file}");
-        r._busy = Task.Run(() => { try { Write(file, words, recording, battle, settings, state, picture); GameLog.Say(Area.Files, $"Report saved, {new FileInfo(file).Length / 1024} KB"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { r.Trouble = e.Message; GameLog.Say(Area.Files, "WRONG: the report could not be saved: " + e); } }); return r;
+        tape?.Check(); var recording = tape?.Text(); var battle = tape?.Battle; var began = tape?.Setup.Save; GameLog.Say(Area.Files, $"Saving a problem report: {file}");
+        r._busy = Task.Run(() => { try { Write(file, words, recording, battle, settings, state, picture, began); GameLog.Say(Area.Files, $"Report saved, {new FileInfo(file).Length / 1024} KB"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { r.Trouble = e.Message; GameLog.Say(Area.Files, "WRONG: the report could not be saved: " + e); } }); return r;
     }
 
     /// <summary>After a crash: no picture, and nothing may go wrong again. The file, or "".</summary>
     public static string SaveCrash(Exception? e)
     {
-        try { var f = NewName("crash"); var t = BattleTape.Current; Write(f, "The game stopped by itself.\r\n\r\n" + e, t?.Text(), t?.Battle, null, "", null); return f; } catch (Exception) { return ""; }
+        try { var f = NewName("crash"); var t = BattleTape.Current; Write(f, "The game stopped by itself.\r\n\r\n" + e, t?.Text(), t?.Battle, null, "", null, t?.Setup.Save); return f; } catch (Exception) { return ""; }
     }
 
     public void Wait() => _busy?.Wait();
@@ -50,14 +50,14 @@ public sealed class ProblemReport
 
     private static void Text(ZipArchive z, string name, string text) { using var w = new StreamWriter(z.CreateEntry(name, CompressionLevel.Fastest).Open(), new UTF8Encoding(false)); w.Write(text); }
 
-    private static void Write(string file, string words, string? recording, IReadOnlyDictionary<string, byte[]>? battle, PlaySettings? settings, string state, (int W, int H, byte[] Rgba)? picture)
+    private static void Write(string file, string words, string? recording, IReadOnlyDictionary<string, byte[]>? battle, PlaySettings? settings, string state, (int W, int H, byte[] Rgba)? picture, string? began)
     {
         GameLog.Settle(); var half = file + ".half"; try
         {
             using (var z = ZipFile.Open(half, ZipArchiveMode.Create))
             {
                 Text(z, Words_, words); if (recording is not null) Text(z, Tape_, recording); if (battle is not null) foreach (var (n, b) in battle) { using var s = z.CreateEntry(Battle_ + n, CompressionLevel.Fastest).Open(); s.Write(b); }
-                if (state != "") Text(z, "battle now.txt", state); if (settings is not null) Text(z, "settings.json", System.Text.Json.JsonSerializer.Serialize(settings)); Copy(z, Path.Combine(SettingsState.Usual, "last.json"), "my numbers.json"); if (GameLog.Path != "") { Copy(z, GameLog.Path, "log.txt"); Before(z); }
+                if (began is not null && System.IO.File.Exists(began)) z.CreateEntryFromFile(began, Began_, CompressionLevel.NoCompression); if (state != "") Text(z, "battle now.txt", state); if (settings is not null) Text(z, "settings.json", System.Text.Json.JsonSerializer.Serialize(settings)); Copy(z, Path.Combine(SettingsState.Usual, "last.json"), "my numbers.json"); if (GameLog.Path != "") { Copy(z, GameLog.Path, "log.txt"); Before(z); }
                 if (picture is { } p) { var png = file + ".png"; try { PngWriter.Save(png, p.W, p.H, p.Rgba); z.CreateEntryFromFile(png, "picture.png", CompressionLevel.NoCompression); } finally { System.IO.File.Delete(png); } }
             }
             System.IO.File.Move(half, file);
@@ -80,7 +80,8 @@ public sealed class ProblemReport
     {
         file = Path.GetFullPath(file); if (!file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return BattleTape.Read(System.IO.File.ReadAllText(file), null); using var z = ZipFile.OpenRead(file); var t = z.GetEntry(Tape_) ?? throw new InvalidDataException("There is no recording of a battle in this report.");
         string? folder = null; foreach (var e in z.Entries) if (e.FullName.StartsWith(Battle_, StringComparison.Ordinal) && e.Name != "" && e.FullName == Battle_ + e.Name && e.Name.EndsWith(".json", StringComparison.Ordinal) && Path.GetFileName(e.Name) == e.Name) { folder ??= Directory.CreateDirectory(Path.Combine(SettingsState.Usual, "replay", Path.GetFileNameWithoutExtension(file))).FullName; e.ExtractToFile(Path.Combine(folder, e.Name), overwrite: true); }
-        using var r = new StreamReader(t.Open()); return BattleTape.Read(r.ReadToEnd(), folder);
+        string? save = null; if (z.GetEntry(Began_) is { } g) { save = Path.Combine(Directory.CreateDirectory(Path.Combine(SettingsState.Usual, "replay", Path.GetFileNameWithoutExtension(file))).FullName, Began_); g.ExtractToFile(save, overwrite: true); }
+        using var r = new StreamReader(t.Open()); return BattleTape.Read(r.ReadToEnd(), folder, save);
     }
 
     /// <summary>How the battle stands, for a reader.</summary>

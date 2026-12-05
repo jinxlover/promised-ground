@@ -226,6 +226,12 @@ public sealed unsafe class Swapchain : IDisposable
             commands.BlitImage(source.Image, VkImageLayout.TransferSrcOptimal, image, VkImageLayout.TransferDstOptimal, [blit],
                 same ? VkFilter.Nearest : VkFilter.Linear);
         }
+        if (_captureBare && !_captureBuffer.IsNull())
+        {
+            RecordCapture(commands, image);
+            Barrier(commands, image, VkImageLayout.TransferSrcOptimal, VkImageLayout.TransferDstOptimal,
+                VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.TransferReadBit, VkAccessFlags.TransferWriteBit);
+        }
         if (over is not null)
         {
             Barrier(commands, image, VkImageLayout.TransferDstOptimal, VkImageLayout.ColorAttachmentOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ColorAttachmentOutputBit,
@@ -235,14 +241,22 @@ public sealed unsafe class Swapchain : IDisposable
                 VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.TransferWriteBit);
         }
 
-        if (_captureBuffer.IsNull())
+        if (_captureBuffer.IsNull() || _captureBare)
         {
             Barrier(commands, image, VkImageLayout.TransferDstOptimal, VkImageLayout.PresentSrcKHR,
                 VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.BottomOfPipeBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.None);
             return;
         }
 
-        // Test readback (smoke test only): copy exactly what will be shown, then hand the image to presentation.
+        // Copy exactly what will be shown, then hand the image to presentation.
+        RecordCapture(commands, image);
+        Barrier(commands, image, VkImageLayout.TransferSrcOptimal, VkImageLayout.PresentSrcKHR,
+            VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.BottomOfPipeBit, VkAccessFlags.None, VkAccessFlags.None);
+    }
+
+    /// <summary>The image as it is now, from TransferDstOptimal, into the capture buffer. Leaves it in TransferSrcOptimal.</summary>
+    private void RecordCapture(CommandBuffer commands, VkImage image)
+    {
         Barrier(commands, image, VkImageLayout.TransferDstOptimal, VkImageLayout.TransferSrcOptimal,
             VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.TransferReadBit);
         commands.CopyImageToBuffer(image, VkImageLayout.TransferSrcOptimal, _captureBuffer,
@@ -255,8 +269,6 @@ public sealed unsafe class Swapchain : IDisposable
         ]);
         commands.PipelineBarrier(VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.HostBit, VkDependencyFlags.None,
             [new VkMemoryBarrier { SrcAccessMask = VkAccessFlags.TransferWriteBit, DstAccessMask = VkAccessFlags.HostReadBit }], [], []);
-        Barrier(commands, image, VkImageLayout.TransferSrcOptimal, VkImageLayout.PresentSrcKHR,
-            VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.BottomOfPipeBit, VkAccessFlags.None, VkAccessFlags.None);
         _captureSize = (Width, Height);
     }
 
@@ -264,11 +276,17 @@ public sealed unsafe class Swapchain : IDisposable
     private VmaAllocation _captureAllocation;
     private VmaAllocationInfo _captureInfo;
     private (int W, int H) _captureSize;
+    private bool _captureBare;
 
-    /// <summary>Test hook: the next <see cref="RecordBlit"/> also copies the window image to the CPU.</summary>
-    public void RequestCapture()
+    /// <summary>Somebody has asked for a capture and not fetched it yet.</summary>
+    public bool Capturing => !_captureBuffer.IsNull();
+
+    /// <summary>The next <see cref="RecordBlit"/> also copies the window image to the CPU.</summary>
+    /// <param name="bare">Without what is drawn over the picture (panels, words).</param>
+    public void RequestCapture(bool bare = false)
     {
         ReleaseCapture();
+        _captureBare = bare;
         var size = (ByteSize)((long)Width * Height * 4);
         var result = _gpu.Allocator.CreateBuffer(
             new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferDstBit },
@@ -292,6 +310,41 @@ public sealed unsafe class Swapchain : IDisposable
                 (bytes[i], bytes[i + 2]) = (bytes[i + 2], bytes[i]);
         ReleaseCapture();
         return (w, h, bytes);
+    }
+
+    /// <summary>As <see cref="TakeCapture"/>, but made small: three bytes a point, the middle of the window in the shape asked for. Null: nothing was recorded.</summary>
+    public byte[]? TakeSmall(int width, int height)
+    {
+        var (w, h) = _captureSize;
+        if (_captureBuffer.IsNull() || w == 0)
+        {
+            ReleaseCapture();
+            return null;
+        }
+        _gpu.Allocator.InvalidateAllocation(_captureAllocation, ByteSize.Zero, (ByteSize)((long)w * h * 4));
+        var from = new ReadOnlySpan<byte>((void*)_captureInfo.PMappedData, w * h * 4);
+        var small = new byte[width * height * 3];
+        var step = Math.Min(w / (double)width, h / (double)height);
+        double left = (w - step * width) / 2, top = (h - step * height) / 2;
+        const int samples = 4; // along each side of a point: enough against flicker, and quick
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                int a = 0, b = 0, c = 0;
+                for (var k = 0; k < samples * samples; k++)
+                {
+                    var px = Math.Clamp((int)(left + (x + (k % samples + 0.5) / samples) * step), 0, w - 1);
+                    var py = Math.Clamp((int)(top + (y + (k / samples + 0.5) / samples) * step), 0, h - 1);
+                    var i = (py * w + px) * 4;
+                    a += from[i]; b += from[i + 1]; c += from[i + 2];
+                }
+                var o = (y * width + x) * 3;
+                if (Format == VkFormat.B8G8R8A8UNorm)
+                    (a, c) = (c, a);
+                small[o] = (byte)(a / 16); small[o + 1] = (byte)(b / 16); small[o + 2] = (byte)(c / 16);
+            }
+        ReleaseCapture();
+        return small;
     }
 
     private void ReleaseCapture()

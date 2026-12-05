@@ -12,7 +12,7 @@ public sealed partial class Commands : IPlayPart
     private enum Hand { Free, Box, Move, Aim, Draw, Sure }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
-    private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
+    private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
     private Hand _hand; private Vector2 _press, _mouse; private Vector2? _from, _at; private FireSize _size; private bool _smoke, _shift, _pressOnGround; private float _held, _now, _lastClick = -9, _lastNumber = -9, _saidUntil, _chaseAt; private int _clicked = -1, _number = -1, _over = -1; private string _said = "";
     private readonly List<Order> _fires = []; private readonly List<int> _lent = []; private readonly List<Order> _next = []; private readonly float[] _rank = new float[512];
 

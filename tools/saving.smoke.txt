@@ -1,0 +1,60 @@
+# Saving and loading in the hidden window. Look at the pictures and at balance/saves and balance/logs in FOLDER:
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --war --bugs 1500 --script tools/saving.smoke.txt
+wait 30
+click Play this battle
+wait 60
+left
+down Ctrl
+key A
+key 3
+up Ctrl
+wait 60
+look 500 20 300 120
+speed 4
+key Escape
+wait 10
+click Save
+wait 10
+beside 350 0 By itself every (min)
+type 1
+key Enter
+wait 10
+words
+key Escape
+key Escape
+# after a minute of playing it saves by itself
+wait 3700
+words
+down Ctrl
+key S
+up Ctrl
+wait 90
+state
+pic before
+look 0 0 100 90
+speed 4
+wait 400
+# what came after the quick save is saved on leaving, then back
+key F9
+wait 60
+state
+pic after
+key 3
+key Space
+wait 60
+down Ctrl
+key A
+up Ctrl
+land 300 0
+right
+wait 200
+down Ctrl
+key F12
+up Ctrl
+wait 60
+key Escape
+wait 10
+click Load
+wait 30
+pic load
+words
