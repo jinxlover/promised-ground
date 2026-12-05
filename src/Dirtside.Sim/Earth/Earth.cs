@@ -142,6 +142,12 @@ public sealed class Earth
         static float Mix(float a, float b, float c, float d, float u, float v) { var p = a + (b - a) * u; var q = c + (d - c) * u; return p + (q - p) * v; }
     }
 
+    /// <summary>Whether anything was ever done in this rectangle.</summary>
+    public bool Changed(double x0, double z0, double x1, double z1)
+    {
+        for (var z = (int)Math.Floor(z0 / PageMetres); z <= (int)Math.Floor(z1 / PageMetres); z++) for (var x = (int)Math.Floor(x0 / PageMetres); x <= (int)Math.Floor(x1 / PageMetres); x++) if (_pages[0].ContainsKey(Key(x, z))) return true; return false;
+    }
+
     /// <summary>What was done to the soil here: X bare earth, Y pressed flat, Z burnt, W chalk, each 0..1.</summary>
     public Vector4 Soil(double x, double z)
     {

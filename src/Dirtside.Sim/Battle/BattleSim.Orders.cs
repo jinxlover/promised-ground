@@ -23,7 +23,7 @@ public sealed partial class BattleSim
             case OrderKind.HoldFire: q.HoldFire = o.What != 0; break;
             case OrderKind.Hold: Send(q, Order.Hold, q.X, q.Z); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;
             case OrderKind.Back: { var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); Log(q.I, true, Side.Humans, Choice.FallBack, Why.Ordered, to.X, to.Y, -1); break; }
-            case OrderKind.Auto: if (!q.Player || _w is not null) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeAt[_g.At(q.X, q.Z)]; if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
+            case OrderKind.Auto: if (!q.Player || _w is not null) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeOn(q.X, q.Z); if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
         }
     }
 
@@ -38,7 +38,7 @@ public sealed partial class BattleSim
     /// <summary>The nearest trench line behind a squad; from the last one, the store.</summary>
     private Vector2 Behind(Squad q)
     {
-        if (_w is not null) return Rear(q); var at = new Vector2(q.X, q.Z); var here = _g.NodeAt[_g.At(q.X, q.Z)]; var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
+        if (_w is not null) return Rear(q); var at = new Vector2(q.X, q.Z); var here = _g.NodeOn(q.X, q.Z); var least = here != Footing.Nowhere && _g.Line[here] < 2 ? 12 : -2; var best = -1; var bd = 1e9f;
         for (var i = 0; i < _g.Nodes; i++) { if (_g.Line[i] > (HasSecondLine ? 1 : 0) || _g.Node[i].X < q.X + least) continue; var d = Vector2.DistanceSquared(_g.Node[i], at); if (d < bd) { bd = d; best = i; } }
         return best >= 0 ? _g.Node[best] : new Vector2(_dumpX + 4, _dumpZ + 5);
     }
@@ -52,11 +52,11 @@ public sealed partial class BattleSim
             var r = i - (q.Count - 1) / 2f; var p = new Vector2(x, z) + side * (r * c.Space) - face * (MathF.Abs(r) * 0.4f + (i & 1) * 1.2f); var best = p; var bs = -1e9f;
             for (var k = 0; k < 17; k++)
             {
-                var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Solid[_g.At(t.X, t.Y)]) continue;
-                var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeAt[_g.At(t.X, t.Y)] != Footing.Nowhere) score += 0.6f;
+                var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
+                var here = _g.Walk(t.X, t.Y); var lip = MathF.Max(_g.Walk(t.X + face.X * 1.4f, t.Y + face.Y * 1.4f), _g.Walk(t.X + face.X * 2.6f, t.Y + face.Y * 2.6f)) - here; var score = MathF.Min(1.1f, lip) - 0.14f * Vector2.Distance(t, p); if (_g.NodeOn(t.X, t.Y) != Footing.Nowhere) score += 0.6f;
                 for (var o = 0; o < i; o++) if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
             }
-            var node = _g.NodeAt[_g.At(best.X, best.Y)]; q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node]; q.PostX[i] = best.X; q.PostZ[i] = best.Y;
+            var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node]; q.PostX[i] = best.X; q.PostZ[i] = best.Y;
         }
     }
 
@@ -76,9 +76,9 @@ public sealed partial class BattleSim
     /// <summary>Whether any squad sees a place now.</summary>
     private bool Watched(float x, float z)
     {
-        var cell = _g.CellAt(x, z); var mask = _g.SeenBy[cell]; for (var k = 0; k < Infantry; k++)
+        var mask = _g.Seen(x, z); for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[cell] : (mask & 1UL << q.Lookout) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
+            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & 1UL << q.Lookout) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
         }
         return false;
     }

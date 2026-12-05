@@ -40,7 +40,7 @@ public sealed partial class BattleSim
         for (var i = FirstBug; i < _s.Length; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
-            bool seen; if (t.InTrench) { seen = d < 20; if (d < 24) q.Inside++; } else { var c = _g.CellAt(t.X, t.Z); seen = d < 14 || (own is null ? (_g.SeenBy[c] & bit) != 0 : own[c]) && (moving || d < 85 || t.Kind is Shoveller or BierKind); if (seen && _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) seen = false; }
+            bool seen; if (t.InTrench) { seen = d < 20; if (d < 24) q.Inside++; } else { seen = d < 14 || (own is null ? (_g.Seen(t.X, t.Z) & bit) != 0 : own[_g.CellAt(t.X, t.Z)]) && (moving || d < 85 || t.Kind is Shoveller or BierKind); if (seen && _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) seen = false; }
             if (!seen) { if (d < s.Hear && moving) q.Heard++; continue; } if (d < 8 && !t.InTrench) q.Inside++; if (d < s.OutpostLeave) q.Near++; if (d < from) q.Crowd++; var wgt = 1 / (d + 5); wgt *= wgt; ax += dx * wgt; az += dz * wgt; aw += wgt;
             // The nearest ones are kept for the men to choose from.
             if (q.SeenN < full) { q.Seen[q.SeenN] = i; q.SeenAt[q.SeenN++] = d; worst = -1; continue; }
@@ -55,7 +55,7 @@ public sealed partial class BattleSim
         Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = 1UL << q.Lookout; var sight = _d.Kinds[Rifleman].Sight; var own = OwnEyes(q);
         for (var i = FirstBug; i < _s.Length; i++)
         {
-            ref var t = ref _s[i]; if (!t.Alive || t.InTrench || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z; if (dx * dx + dz * dz > sight * sight || (own is null ? (_g.SeenBy[_g.CellAt(t.X, t.Z)] & bit) == 0 : !own[_g.CellAt(t.X, t.Z)]) || _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) continue; var cell = HeatAt(t.X, t.Z); var n = 0; while (n < q.ReportN && q.Report[n].Cell != cell) n++;
+            ref var t = ref _s[i]; if (!t.Alive || t.InTrench || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z; if (dx * dx + dz * dz > sight * sight || (own is null ? (_g.Seen(t.X, t.Z) & bit) == 0 : !own[_g.CellAt(t.X, t.Z)]) || _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) continue; var cell = HeatAt(t.X, t.Z); var n = 0; while (n < q.ReportN && q.Report[n].Cell != cell) n++;
             if (n == q.ReportN) { if (n == q.Report.Length) continue; q.Report[q.ReportN++] = new Spot { Cell = cell }; } ref var r = ref q.Report[n]; r.Count += t.Kind is Shoveller ? 3 : t.Kind == BierKind ? 10 : 1; r.X += t.X; r.Z += t.Z; r.VX += t.VX; r.VZ += t.VZ; r.Bodies++;
         }
         for (var n = 0; n < q.ReportN; n++) { ref var r = ref q.Report[n]; var m = 1f / r.Bodies; r.X *= m; r.Z *= m; r.VX *= m; r.VZ *= m; }
@@ -144,7 +144,7 @@ public sealed partial class BattleSim
             if (!Safe(t.AimX, t.AimZ, d.Clear * (t.Left > 0 && t.Ranged >= 2 ? 0.85f : 1) + MathF.Abs(t.OffX) * 0.4f)) { Log(_b[gunner].Id, false, Side.Humans, Choice.CheckFire, Why.FriendsTooNear, t.AimX, t.AimZ, -1); t.Busy = false; t.Cool = 2; continue; }
             var x = t.AimX + t.OffX + Bell(ref _dice) * d.Settled; var z = t.AimZ + t.OffZ + Bell(ref _dice) * d.Settled; t.Rounds--; t.Left--; t.Yaw = MathF.Atan2(x - t.X, z - t.Z); _places[k].Yaw = t.Yaw; _places[k].Busy = 1; _places[k].Full = t.Rounds / (float)d.Rounds; var up = t.Mortar ? 1.3f : 0.8f; var dir = Vector3.Normalize(new Vector3(x - t.X, up * MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z)), z - t.Z));
             _h.Add(new Happening(HappeningKind.Shot, 0.5f, _b[gunner].Id, -1, (ushort)(t.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre)); Launch(t.Mortar ? Mortar : Howitzer, x, z, d.Fly * _dice.Range(0.95f, 1.05f), gunner);
-            if (t.Ranged < 2) { t.Ranged++; t.Cool = d.Reload * 1.2f; if ((_g.SeenBy[_g.CellAt(x, z)] & Eyes()) != 0) { t.OffX *= 0.35f; t.OffZ *= 0.35f; if (t.Ranged == 2) { t.SpotX = t.AimX; t.SpotZ = t.AimZ; t.Error = d.Settled; Log(_b[gunner].Id, false, Side.Humans, Choice.FireForEffect, Why.OnTarget, t.AimX, t.AimZ, t.Left); } } } else t.Cool = d.Reload * _dice.Range(0.85f, 1.2f);
+            if (t.Ranged < 2) { t.Ranged++; t.Cool = d.Reload * 1.2f; if ((_g.Seen(x, z) & Eyes()) != 0) { t.OffX *= 0.35f; t.OffZ *= 0.35f; if (t.Ranged == 2) { t.SpotX = t.AimX; t.SpotZ = t.AimZ; t.Error = d.Settled; Log(_b[gunner].Id, false, Side.Humans, Choice.FireForEffect, Why.OnTarget, t.AimX, t.AimZ, t.Left); } } } else t.Cool = d.Reload * _dice.Range(0.85f, 1.2f);
         }
         Tally.ShellsLeft = 0; foreach (var t in _tubes) Tally.ShellsLeft += t.Rounds;
     }

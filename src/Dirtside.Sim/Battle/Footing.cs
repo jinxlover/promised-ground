@@ -4,14 +4,13 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
-/// as a net of points; and for up to 64 lookouts which 4 m squares each can see.
+/// as a net of points; and for up to 64 lookouts which 4 m squares each can see. A battle has it all in one piece; a war, on a planet, in pages (Footing.Pages.cs).
 /// </summary>
 internal sealed partial class Footing
 {
     public const int Nowhere = 0xFFFF; public const float NodeStep = 1.5f; private const int Fine = 2;
-    public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f;
-    /// <summary>1 m squares nobody can stand in.</summary>
-    public readonly bool[] Solid;
+    public readonly int N; public readonly float Half; private readonly int _n2; private readonly float[] _base, _walk, _top, _delta; private readonly BattleField _f; private readonly bool _war;
+    private readonly bool[] _solid;
     // Trench net.
     public readonly Vector2[] Node; public readonly byte[] Line; public readonly int[] Links; private readonly ushort[] _hop, _far; public readonly ushort[] NodeAt; public readonly int Nodes;
     // 4 m squares.
@@ -19,13 +18,14 @@ internal sealed partial class Footing
 
     public Footing(BattleField f)
     {
-        _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; Solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = f.Land is null ? new float[_n2 * _n2] : []; _war = f.Planet is not null; if (_war) { Owner = new ushort[N * N]; _link = 150; }
+        _f = f; Half = f.HalfSize; N = (int)(2 * Half) + 1; C = (int)MathF.Ceiling(2 * Half / Cell); _war = f.Planet is not null; if (_war) { _base = _walk = _top = _delta = []; _solid = []; Node = []; Line = []; Links = []; _hop = _far = NodeAt = []; SeenBy = []; Rough = []; BeginPages(1500); return; }
+        _base = new float[N * N]; _walk = new float[N * N]; _top = new float[N * N]; _solid = new bool[N * N]; _n2 = (int)(2 * Half) * Fine + 1; _delta = f.Land is null ? new float[_n2 * _n2] : [];
         Parallel.For(0, N, z => { for (var x = 0; x < N; x++) _base[z * N + x] = f.Surface(x - Half, z - Half); }); _base.CopyTo(_walk, 0); _base.CopyTo(_top, 0);
         foreach (var block in f.Blocks)
         {
-            if (block.Stops) Fill(block, true, 0);
+            if (block.Stops) Fill(block);
         }
-        FindCorners();
+        if (f.Blocks.Any(b => b.Stops)) _corners = FindCorners(Everywhere(), true);
         // The trench net.
         var p = new List<Vector2>(); var line = new List<byte>(); var link = new List<int[]>(); var t = 0;
         foreach (var path in f.Trenches)
@@ -62,7 +62,7 @@ internal sealed partial class Footing
             int x = (int)MathF.Round(Node[i].X + Half) + dx, z = (int)MathF.Round(Node[i].Y + Half) + dz; if ((uint)x >= N || (uint)z >= N) continue;
             var dd = Vector2.Distance(Node[i], new Vector2(x - Half, z - Half)); if (dd < near[z * N + x]) { near[z * N + x] = dd; NodeAt[z * N + x] = (ushort)i; }
         }
-        C = (int)MathF.Ceiling(2 * Half / Cell); SeenBy = new ulong[C * C]; Rough = new byte[C * C]; for (var i = 0; i < C * C; i++) Roughen(i);
+        SeenBy = new ulong[C * C]; Rough = new byte[C * C]; for (var i = 0; i < C * C; i++) Roughen(i);
         if (f.Land is { } land) { _rise0 = new float[N * N]; Parallel.For(0, N, z => { for (var x = 0; x < N; x++) { land.Look(x - Half, z - Half, out var rise, out _); _rise0[z * N + x] = rise; } }); }
     }
 
@@ -75,7 +75,7 @@ internal sealed partial class Footing
     /// <summary>Takes heights again from the shared Earth round a change. The rules leave the trench's parapet out: men stand on a step behind it.</summary>
     private void Resample(float x, float z, float reach)
     {
-        _sum = Dice.Mix(_sum ^ BitConverter.SingleToUInt32Bits(x) ^ (ulong)BitConverter.SingleToUInt32Bits(z) << 32); var e = _f.Land!; int x0 = Math.Max(0, (int)(x - reach + Half)), x1 = Math.Min(N - 1, (int)(x + reach + Half) + 1), z0 = Math.Max(0, (int)(z - reach + Half)), z1 = Math.Min(N - 1, (int)(z + reach + Half) + 1);
+        _sum = Dice.Mix(_sum ^ BitConverter.SingleToUInt32Bits(x) ^ (ulong)BitConverter.SingleToUInt32Bits(z) << 32); if (_war) { ResamplePages(x, z, reach); return; } var e = _f.Land!; int x0 = Math.Max(0, (int)(x - reach + Half)), x1 = Math.Min(N - 1, (int)(x + reach + Half) + 1), z0 = Math.Max(0, (int)(z - reach + Half)), z1 = Math.Min(N - 1, (int)(z + reach + Half) + 1);
         for (var iz = z0; iz <= z1; iz++) for (var ix = x0; ix <= x1; ix++)
         {
             var i = iz * N + ix; var raised = _top[i] - _walk[i]; e.Look(ix - Half, iz - Half, out var rise, out _); _walk[i] = _base[i] + rise - _rise0![i]; _top[i] = _walk[i] + raised;
@@ -92,6 +92,7 @@ internal sealed partial class Footing
     /// <summary>Walking height without trenches, smooth.</summary>
     public float Walk(float x, float z)
     {
+        if (_war) return WalkFar(x, z);
         x = Math.Clamp(x + Half, 0, N - 1.001f); z = Math.Clamp(z + Half, 0, N - 1.001f); int ix = (int)x, iz = (int)z; float u = x - ix, v = z - iz; var i = iz * N + ix;
         var a = _walk[i] + (_walk[i + 1] - _walk[i]) * u; var b = _walk[i + N] + (_walk[i + N + 1] - _walk[i + N]) * u; return a + (b - a) * v;
     }
@@ -108,7 +109,7 @@ internal sealed partial class Footing
 
     public float TrenchDistance(float x, float z, out int node)
     {
-        node = NodeAt[At(x, z)]; if (node == Nowhere) return 99; var p = new Vector2(x, z); var best = Vector2.Distance(p, Node[node]);
+        node = NodeOn(x, z); if (node == Nowhere) return 99; var p = new Vector2(x, z); var best = Vector2.Distance(p, Node[node]);
         for (var k = 0; k < 4; k++)
         {
             var o = Links[node * 4 + k]; if (o < 0) continue; var ab = Node[o] - Node[node]; var t = Math.Clamp(Vector2.Dot(p - Node[node], ab) / ab.LengthSquared(), 0, 1); best = MathF.Min(best, Vector2.Distance(p, Node[node] + ab * t));
@@ -162,7 +163,7 @@ internal sealed partial class Footing
     private void Roughen(int c)
     {
         int x0 = (int)(c % C * Cell), z0 = (int)(c / C * Cell); float lo = 1e9f, hi = -1e9f; var shut = 0;
-        for (var z = z0; z <= Math.Min(N - 1, z0 + 4); z++) for (var x = x0; x <= Math.Min(N - 1, x0 + 4); x++) { var i = z * N + x; lo = MathF.Min(lo, _walk[i]); hi = MathF.Max(hi, _walk[i]); if (Solid[i]) shut++; }
+        for (var z = z0; z <= Math.Min(N - 1, z0 + 4); z++) for (var x = x0; x <= Math.Min(N - 1, x0 + 4); x++) { var i = z * N + x; lo = MathF.Min(lo, _walk[i]); hi = MathF.Max(hi, _walk[i]); if (_solid[i]) shut++; }
         Rough[c] = shut > 9 ? (byte)255 : (byte)Math.Clamp(MathF.Max(0, hi - lo - 0.5f) * 5 + shut * 8, 0, 200);
     }
 
@@ -170,7 +171,7 @@ internal sealed partial class Footing
     public bool Clear(float ax, float ay, float az, float bx, float by, float bz, float letOff = 0.9f)
     {
         float dx = bx - ax, dz = bz - az, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 2) return true;
-        var step = 1.4f / len; var dy = by - ay; float end = 1 - letOff / len;
+        var step = 1.4f / len; var dy = by - ay; float end = 1 - letOff / len; if (_war) return ClearFar(ax, ay, az, dx, dy, dz, len, end);
         for (var t = 1.1f / len; t < end; t += step) if (_top[At(ax + dx * t, az + dz * t)] > ay + dy * t) return false;
         return true;
     }
@@ -178,17 +179,17 @@ internal sealed partial class Footing
     /// <summary>How far a round flies before it meets the ground or a block.</summary>
     public float Strike(float x, float y, float z, Vector3 dir, float most)
     {
-        for (var t = 1.2f; t < most; t += 1.1f) { float px = x + dir.X * t, pz = z + dir.Z * t; if (MathF.Abs(px) >= Half || MathF.Abs(pz) >= Half) return t; if (_top[At(px, pz)] > y + dir.Y * t) return t; }
+        for (var t = 1.2f; t < most; t += 1.1f) { float px = x + dir.X * t, pz = z + dir.Z * t; if (MathF.Abs(px) >= Half || MathF.Abs(pz) >= Half) return t; if (Top(px, pz) > y + dir.Y * t) return t; }
         return most;
     }
 
-    public float Top(float x, float z) => _top[At(x, z)];
+    public float Top(float x, float z) => _war ? TopFar(x, z) : _top[At(x, z)];
 
     /// <summary>Works out again what one lookout can see (a body 0.9 m high, up to 200 m away).</summary>
     public void Look(int k)
     {
         // Only the squares it can reach, and those it could reach from where it stood the last time.
-        var bit = 1UL << k; var eye = Lookout[k]; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) Interlocked.CompareExchange(ref _lookedFrom, new Vector3[Lookout.Length], _lookedFrom); var was = _lookedFrom![k]; _lookedFrom[k] = eye;
+        var bit = 1UL << k; var eye = Lookout[k]; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) Interlocked.CompareExchange(ref _lookedFrom, new Vector3[Lookout.Length], _lookedFrom); if (_war) { LookFar(k); return; } var was = _lookedFrom![k]; _lookedFrom[k] = eye;
         if (was != eye && was != default) { var (a0, a1, b0, b1) = Round(was, 204); for (var z = b0; z <= b1; z++) for (var x = a0; x <= a1; x++) if ((SeenBy[z * C + x] & bit) != 0) Interlocked.And(ref SeenBy[z * C + x], ~bit); }
         var (x0, x1, z0, z1) = Round(eye, 204); for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++)
         {

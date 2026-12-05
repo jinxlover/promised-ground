@@ -27,7 +27,7 @@ public sealed partial class BattleSim
         var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
-        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Solid[_g.At(nx, nz)] && !_g.Solid[_g.At(b.X, b.Z)]) { if (!_g.Solid[_g.At(nx, b.Z)]) nz = b.Z; else if (!_g.Solid[_g.At(b.X, nz)]) nx = b.X; else { nx = b.X; nz = b.Z; } }
+        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for two seconds, and he tries another way round for a moment.
         if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
@@ -59,7 +59,7 @@ public sealed partial class BattleSim
         if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return false; }
         if (b.InTrench)
         {
-            var goal = node >= 0 ? node : _g.NodeAt[_g.At(x, z)] is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
+            var goal = node >= 0 ? node : _g.NodeOn(x, z) is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
             else if (goal >= 0)
             {
                 // Over the top only when that is much shorter, counting the way round whatever stands between.
@@ -67,7 +67,7 @@ public sealed partial class BattleSim
                 else if (way > 2) (tx, tz) = AlongTrench(ref b, goal);
             }
         }
-        else if (node >= 0) { var here = _g.NodeAt[_g.At(b.X, b.Z)]; if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
+        else if (node >= 0) { var here = _g.NodeOn(b.X, b.Z); if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
         if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; }
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
     }
@@ -93,7 +93,7 @@ public sealed partial class BattleSim
     private void Round2(ref Body b, ref float ux, ref float uz)
     {
         if (b.Stuck > 0) { b.Stuck -= Dt; float c = MathF.Cos(b.Side2), s = MathF.Sin(b.Side2), x = ux * c - uz * s; uz = ux * s + uz * c; ux = x; return; }
-        if (!_g.Solid[_g.At(b.X + ux * 1.6f, b.Z + uz * 1.6f)]) return;
-        for (var a = 0.5f; a < 2.2f; a += 0.45f) for (var k = -1; k <= 1; k += 2) { float c = MathF.Cos(a * k), s = MathF.Sin(a * k), x = ux * c - uz * s, z = ux * s + uz * c; if (_g.Solid[_g.At(b.X + x * 1.6f, b.Z + z * 1.6f)]) continue; ux = x; uz = z; return; }
+        if (!_g.Stuck(b.X + ux * 1.6f, b.Z + uz * 1.6f)) return;
+        for (var a = 0.5f; a < 2.2f; a += 0.45f) for (var k = -1; k <= 1; k += 2) { float c = MathF.Cos(a * k), s = MathF.Sin(a * k), x = ux * c - uz * s, z = ux * s + uz * c; if (_g.Stuck(b.X + x * 1.6f, b.Z + z * 1.6f)) continue; ux = x; uz = z; return; }
     }
 }
