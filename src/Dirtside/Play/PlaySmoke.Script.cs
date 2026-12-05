@@ -35,7 +35,7 @@ public sealed partial class PlaySmoke
                 case "salvo": { var at = Vector2.Zero; Do(2, () => { at = Crowd(60) ?? new Vector2(-150, 0); See(at, 150); Console.WriteLine($"  the crowd is at {at}"); }); Drag(() => Seen(at - new Vector2(0, F(1))), () => Seen(at + new Vector2(0, F(1)))); break; }
                 case "speed": Do(1, () => C.Speed = F(1)); break; case "begin": Do(60, () => C.Begin(new PlaySetup(ulong.Parse(w[1], CultureInfo.InvariantCulture), N(2), N(3)))); break;
                 case "pic": Picture(w[1] + ".png", 2); break; case "state": Do(1, State); break; case "words": Do(1, () => _app.Ui.Seen!.Clear()); Do(1, () => { }); Do(1, () => Console.WriteLine("  on the window: " + string.Join(" | ", _app.Ui.Seen!.Keys))); break; case "say": break; case "replay": Do(60, () => _app.Replay(w.Length > 1 ? Rest(1) : C.Watch.Report!.File)); break; case "size": Do(20, () => _window.Size = new Brutal.Numerics.int2(N(1), N(2))); break;
-                default: if (ForWar(w) || ForHands(w)) break; throw new FormatException($"The script says \"{line}\", which is nothing.");
+                default: if (ForWar(w) || ForHands(w) || ForBreak(w)) break; throw new FormatException($"The script says \"{line}\", which is nothing.");
             }
         }
         Do(1, () => { if (_app.Menu.Open && _app.Menu.Shown != PlayMenu.Page.None) _app.Menu.Shown = PlayMenu.Page.None; }); Do(2, () => _app.Quit());

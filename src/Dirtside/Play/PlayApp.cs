@@ -43,6 +43,11 @@ public sealed partial class PlayApp
     public IReadOnlyList<IPlayPart> Parts => _parts;
     public int Battles { get; private set; }
     public float Fps { get; private set; }
+    /// <summary>The breaking test only: room kept for this many soldiers and bugs put in later, in the next battle begun, without the usual squad size. Null: the game's own room.</summary>
+    public (int Men, int Bugs)? Unbounded { get; set; }
+    /// <summary>All the time the rules took, and in how many ticks, since the window opened.</summary>
+    public double RulesMs { get; private set; }
+    public long RulesTicks { get; private set; }
 
     // The battle now, and what shows it.
     private BattleSim? _sim; private Picture? _picture; private PlayContext? _c; private PlayCamera? _camera; private PlayView? _view; private List<IPlayPart> _parts = []; private PlaySound? _sound;
@@ -106,7 +111,7 @@ public sealed partial class PlayApp
     private static void Trouble(Exception? e, bool smoke)
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (smoke) { Console.Error.WriteLine(e); ProblemReport.SaveCrash(e); return; }
-        var report = ProblemReport.SaveCrash(e); var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
+        var report = ProblemReport.SaveCrash(e); var words = Headroom.Words(e); if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
@@ -140,7 +145,7 @@ public sealed partial class PlayApp
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; var watch = Stopwatch.StartNew(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null or { Long: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
                 {
@@ -188,10 +193,10 @@ public sealed partial class PlayApp
 
     private (int W, int H) RenderSize() => (Math.Max(320, (int)(_swapchain.Width * Settings.RenderScale) & ~1), Math.Max(180, (int)(_swapchain.Height * Settings.RenderScale) & ~1));
 
-    private static BattleSim Make(PlaySetup s, int spareMen, int spareBugs)
+    private static BattleSim Make(PlaySetup s, int spareMen, int spareBugs, bool noCaps = false)
     {
         if (s.Save is { } file) { var saved = WarSave.Load(file); WarSave.Prepare(saved); return saved; } if (s.War is { } war) { var begun = BattleSim.NewWar(s.Seed, war, s.Data is { } own ? BattleData.Load(own) : null); WarSave.Prepare(begun); return begun; }
-        var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, SpareMen = spareMen, SpareBugs = spareBugs, Data = s.Data is { } d ? BattleData.Load(d) : null });
+        var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, SpareMen = spareMen, SpareBugs = spareBugs, NoCaps = noCaps, Data = s.Data is { } d ? BattleData.Load(d) : null });
     }
 
     private void TearDown()
@@ -231,13 +236,13 @@ public sealed partial class PlayApp
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it.</summary>
     private void StepAhead() { if (_ahead is null && _effective > 0 && _sim!.Tick == _told && Need(_time + _dt * _effective) > _told) _ahead = Task.Run(_step); }
     /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
-    private void StepOnce() { var t = Stopwatch.GetTimestamp(); _tape!.Feed(); _sim!.Step(); _tape.Stepped(); _stepMs += Stopwatch.GetElapsedTime(t).TotalMilliseconds; }
+    private void StepOnce() { var t = Stopwatch.GetTimestamp(); _tape!.Feed(); _sim!.Step(); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; }
     private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
 
     private void Work()
     {
         _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); var window = new Vector2(_swapchain.Width, _swapchain.Height); var input = _hands.Take(_dt, Ui.ScaleFor(window.X, window.Y), out var typed);
-        if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); _making = Task.Run(() => Make(want, men, bugs)); }
+        if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = Unbounded ?? (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); var free = Unbounded is not null && want.Replay is null; _making = Task.Run(() => Make(want, men, bugs, free)); }
         SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; Follow(); _view!.Set(ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ);

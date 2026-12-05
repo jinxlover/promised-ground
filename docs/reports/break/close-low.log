@@ -1,0 +1,68 @@
+run.py: has the graphics card after 0 s
+GPU: NVIDIA GeForce RTX 3060
+Vulkan validation: off (turn on with --validate or DIRTSIDE_VALIDATE=1)
+Letters: bahnschrift
+crowd: truck: stand-in, 144 triangles, 1 joints, 0 clips, 0 KB of poses, reaches 3.5 m
+crowd: bug_porter: the simulation knows no part 'basket', so it never comes off
+crowd: bug_hurrier: bug_hurrier.glb, 5988 / 1234 / 216 triangles, 40 joints, 10 clips, 811 KB of poses, reaches 3.0 m
+crowd: bug_beadle: bug_beadle.glb, 8991 / 2440 / 304 triangles, 40 joints, 10 clips, 866 KB of poses, reaches 4.5 m
+crowd: bug_censer: bug_censer.glb, 9048 / 2538 / 320 triangles, 40 joints, 11 clips, 976 KB of poses, reaches 3.1 m
+crowd: bug_porter: bug_porter.glb, 5836 / 1408 / 244 triangles, 41 joints, 10 clips, 809 KB of poses, reaches 2.2 m
+crowd: soldier_rifle: soldier_rifle.glb, 7850 / 1774 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.3 m
+crowd: worker: soldier_rifle.glb, 7850 / 1774 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.3 m
+crowd: bug_shoveller: bug_shoveller.glb, 11846 / 2730 / 308 triangles, 40 joints, 10 clips, 997 KB of poses, reaches 4.4 m
+crowd: soldier_gunner: soldier_gunner.glb, 7973 / 1748 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.4 m
+crowd: bug_bier: bug_bier.glb, 37488 / 6808 / 870 triangles, 40 joints, 10 clips, 1824 KB of poses, reaches 11.1 m
+crowd: load: stand-in, 192 triangles, 1 joints, 0 clips, 0 KB of poses, reaches 0.7 m
+crowd: 11 kinds in 15.9 MB
+Parts: ground, crowd, places, buildings, gore, effects
+Battle 1: seed 7, 3000 bugs, 300 people, 1600x900 low; picture made in 14.7 s; parts: Tutorial, Finding, Map, Developer, Labels, Balance, Building, Signs, Panels, Commanding
+> wait 30
+> click Arrows move the view
+> wait 10
+> break close 13
+BREAK close, low graphics, window 1600x900, room for 200000 bugs and 2600 soldiers more; 12 processor threads, 63 GB main memory (39% in use), card 5673/12288, 65
+crowd: truck: stand-in, 144 triangles, 1 joints, 0 clips, 0 KB of poses, reaches 3.5 m
+crowd: bug_porter: the simulation knows no part 'basket', so it never comes off
+crowd: bug_hurrier: bug_hurrier.glb, 5988 / 1234 / 216 triangles, 40 joints, 10 clips, 811 KB of poses, reaches 3.0 m
+crowd: bug_porter: bug_porter.glb, 5836 / 1408 / 244 triangles, 41 joints, 10 clips, 809 KB of poses, reaches 2.2 m
+crowd: bug_beadle: bug_beadle.glb, 8991 / 2440 / 304 triangles, 40 joints, 10 clips, 866 KB of poses, reaches 4.5 m
+crowd: bug_censer: bug_censer.glb, 9048 / 2538 / 320 triangles, 40 joints, 11 clips, 976 KB of poses, reaches 3.1 m
+crowd: soldier_rifle: soldier_rifle.glb, 7850 / 1774 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.3 m
+crowd: worker: soldier_rifle.glb, 7850 / 1774 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.3 m
+crowd: bug_shoveller: bug_shoveller.glb, 11846 / 2730 / 308 triangles, 40 joints, 10 clips, 997 KB of poses, reaches 4.4 m
+crowd: soldier_gunner: soldier_gunner.glb, 7973 / 1748 / 222 triangles, 29 joints, 14 clips, 967 KB of poses, reaches 2.4 m
+crowd: bug_bier: bug_bier.glb, 37488 / 6808 / 870 triangles, 40 joints, 10 clips, 1824 KB of poses, reaches 11.1 m
+crowd: load: stand-in, 192 triangles, 1 joints, 0 clips, 0 KB of poses, reaches 0.7 m
+crowd: 11 kinds in 15.9 MB
+Parts: ground, crowd, places, buildings, gore, effects
+Battle 2: seed 7, 125 bugs, 200 people, 1600x900 low; picture made in 13.9 s; parts: Tutorial, Finding, Map, Developer, Labels, Balance, Building, Signs, Panels, Commanding
+  made in 16.9 s; the line is at 31,0; 200000 places for bugs, 2592 for soldiers
+  step | bugs alive | soldiers alive | on screen | frame ms (fps), worst 1%, without the wait for the screen | rules ms a tick | battle s per real s | process MB | main memory % | card MB used/of, busy %
+  step 0: 1378 bugs and 187 soldiers put in (1500 bugs wanted; room left 198622 bugs, 2405 soldiers)
+     0 |       1257 |            240 |      1250 |   16.7 ( 60.0),   24.4,  16.6 |    6.3 |  1.00 |   4799 |  40 | 5673/12288, 66
+  step 1: 843 bugs and 222 soldiers put in (2100 bugs wanted; room left 197779 bugs, 2183 soldiers)
+     1 |       1840 |            406 |      1914 |   16.6 ( 60.1),   32.2,  16.6 |    7.2 |  1.00 |   4796 |  39 | 5678/12288, 60
+  step 2: 1100 bugs and 161 soldiers put in (2940 bugs wanted; room left 196679 bugs, 2022 soldiers)
+     2 |       2729 |            506 |      3000 |   16.7 ( 59.8),   34.9,  16.7 |    7.8 |  1.00 |   4802 |  40 | 5675/12288, 41
+  step 3: 1387 bugs and 208 soldiers put in (4116 bugs wanted; room left 195292 bugs, 1814 soldiers)
+     3 |       3624 |            702 |      4150 |   16.7 ( 59.7),   29.6,  16.7 |    7.6 |  1.00 |   4798 |  39 | 5672/12288, 76
+  step 4: 2138 bugs and 218 soldiers put in (5762 bugs wanted; room left 193154 bugs, 1596 soldiers)
+     4 |       5089 |            747 |      5629 |   18.2 ( 55.0),   29.6,  18.1 |    8.3 |  1.00 |   4795 |  39 | 5672/12288, 70
+  step 5: 2978 bugs and 461 soldiers put in (8067 bugs wanted; room left 190176 bugs, 1135 soldiers)
+     5 |       7119 |            920 |      7565 |   23.2 ( 43.1),   44.3,  23.2 |    9.6 |  1.00 |   4803 |  39 | 5672/12288, 63
+  step 6: 4175 bugs and 691 soldiers put in (11294 bugs wanted; room left 186001 bugs, 444 soldiers)
+     6 |      10323 |           1347 |     10693 |   31.7 ( 31.5),   56.3,  31.6 |   11.3 |  1.00 |   4844 |  39 | 5699/12288, 55
+  step 7: 5489 bugs and 480 soldiers put in (15812 bugs wanted; room left 180512 bugs, 0 soldiers)
+     7 |      14071 |           1616 |     14033 |   43.0 ( 23.2),   69.4,  43.0 |   13.6 |  1.00 |   4844 |  39 | 5699/12288, 45
+  step 8: 8065 bugs and 0 soldiers put in (22136 bugs wanted; room left 172447 bugs, 0 soldiers)
+     8 |      21055 |           1485 |     20033 |  111.1 (  9.0),  146.9, 111.0 |   17.4 |  0.90 |   4846 |  39 | 5699/12288, 26
+  step 9: 9936 bugs and 0 soldiers put in (30991 bugs wanted; room left 162511 bugs, 0 soldiers)
+     9 |      29125 |           1392 |     27242 |  152.3 (  6.6),  182.0, 152.2 |   22.6 |  0.66 |   4865 |  39 | 5688/12288, 40
+BREAK OVER after 1.8 minutes, 10 steps: stopped because far past unplayable.
+  below 60 fps: step 0: 1250 on screen (1257 bugs, 240 soldiers alive), 60.0 fps, battle at 1.00x
+  below 30 fps: step 7: 14033 on screen (14071 bugs, 1616 soldiers alive), 23.2 fps, battle at 1.00x
+  below 15 fps (unplayable): step 8: 20033 on screen (21055 bugs, 1485 soldiers alive), 9.0 fps, battle at 0.90x
+  the battle falls behind real time: step 8: 20033 on screen (21055 bugs, 1485 soldiers alive), 9.0 fps, battle at 0.90x
+3847 frames, 4 checks, 0 wrong. Sound: OpenAL loopback (silent), 19590 sent, 11647 played, 7594 dropped, 11030 gave way, at most 45 at once, 13 jumps.
+run.py: exit 0, 127.7 s
