@@ -1,6 +1,6 @@
 # LOOP: the joined base (loop/base)
 
-**State: joined and running; build, hive and hands joined on 5 December (last section).** The four foundations are one: a war on a generated planet of 32 km begins from the menu, runs, is saved and loaded with the same number, and can be seen from a soldier out to the whole planet. Supply, building, the Hive as an enemy and officers are still the stand-ins of `loop-base.md`. Plan: `../LOOP.md`. Where parts meet: `../CONTRACTS.md`. Every wish and its state: `../DEMO_TABLE.md`.
+**State: joined and running; build, hive and hands joined on 5 December, then the owner's sceptic's fixes (last section).** The four foundations are one: a war on a generated planet of 32 km begins from the menu, runs, is saved and loaded with the same number, and can be seen from a soldier out to the whole planet. Supply, building, the Hive as an enemy and officers are still the stand-ins of `loop-base.md`. Plan: `../LOOP.md`. Where parts meet: `../CONTRACTS.md`. Every wish and its state: `../DEMO_TABLE.md`.
 
 **Try it:** menu, *New war*, *Begin*. `Dirtside --play --war`. Without a window: `Dirtside.Tool planet --fight --also | --march --where | --hour | --hash`, `Dirtside.Tool save --bench --fights --half 16000 --apart 18000 --squads 0 --bugs 5000`. The hidden check: `tools/planet.smoke.txt`.
 
@@ -105,3 +105,32 @@ The user's words for this run: *"Add one armed vehicle"*. **Joined:** pace, work
 - `HOW TO PLAY.md` (main folder, not in this copy) still has the old keys: right click moves, A attacks, S stops, T falls back, Ctrl+U, Shift queues, Z X C V formations.
 - Small bug-count signs can peek out under a label's plate.
 - The breaking test and the new player's check: not started (they come last).
+
+## The sceptic's fixes (5 December 2026, after the join)
+loop/whole merged first (its small fixes). Not run, by the owner's word: the whole war or any long war.
+
+### Fixed
+- **Must fix: the build the owner opens.** Not done here: this copy may not write `E:/Dirtside-data/play` or the main folder. **To do by whoever publishes:** `python tools/publish_play.py` from this copy, and copy `HOW TO PLAY.md` (new, in this copy's root: the war, its goal, what keeps it going, keys, F1, F12) over the main folder's old one.
+- **Must fix: trench lines protect.** A man on a dug trench line's floor (`Footing.DugIn`, from the Earth's own trench distance) takes 60% of a bug's blow and is not stunned, 15% of splinters unless the blast is right beside him, and is pinned half as fast. Orders and Fall back prefer the floor, the ghosts show "in a trench". Numbers `builders.dugStrike`, `builders.dugBlast` on F1. Not the old battle's net: bugs don't have to climb in.
+- **Must fix: the goal can be found.** Orbit saw the Hive: a red circle of 2.5 km (`hive.guess`) that holds it, its middle off the Hive by up to half of that, on the small and the big map until one of ours has seen the Hive. Its legend line and the words under the cursor say so. The tutorial's last step points at it and says to send a squad.
+- **Must fix: the tutorial teaches the whole chain.** New steps: a mine on the lit nitre, and a farm ("new people cost food"); the waiting step waits for all four buildings. The box step says the Supply panel names what is short.
+- **Must fix: Fill a squad is true.** A dead man still on the field gives his place at once (his body is taken off it; a bug carrying him lets go). It fills the squad selected ("Fill squad 5"), else the thinnest. The order carries the squad in `Order.X` (`Structure.For` beside the queue, saved).
+- **Should fix: the orders are practised.** Attack-move (held for a second before the war, and the step says why), Stop, Hold, Fall back, a ghost drag, a formation, hold fire on and off: each waits for its key or button, none has Next. Skip stays.
+- **Should fix: ghosts and the engineer.** Ghosts are see-through stand-in men: 1.75 m standing in the open, 1.1 m kneeling in cover, 0.55 m in a trench, green in cover, a nose for the front (`IUi.Figure`). The squad's engineer heaps no banks by himself (`builders.kit` 0, raise it on F1), so he stays on his ghost place; he still helps on lines drawn near.
+- **Should fix: panels.** Right-hand panels end above the corner buttons and scroll; Alerts ends above the strip's help line; F12's panel ends above the order buttons and the small map in a war; the order buttons sit clear of the small map. The ship's panel points to the Research panel instead of repeating its list.
+- **Should fix: the gun truck.** An orange gun post over it whose barrel turns where its gunner aims; GT and its number on the strip.
+- **Should fix: moving guns.** Not built as an order. The pit's panel says how a gun moves today: a new pit forward, then the old one taken down; trucks bring the gun. A siege with real pits against a Hive of 400,000 is not shown.
+- **Small:** supply lines name both ends ("The ship to gun works") and say once that the ship keeps back what building needs; research buttons one a row with their whole name; the same alert once; the war starts with no mortars (`war.start.mortars` 0; the save test sets 4 for itself). Wild nests fight any other nest they meet and go for the nearest when none of ours is near.
+- Not changed: "Mort" on the strip (no room in a cell; the label says "Mortars"); stuck-bug counts in crowds (not looked into).
+- Joint edits: `WarView.cs` (WarNow: GuessX, GuessZ, GuessR, HiveFound), `Orders.cs` (a comment), `BattleSim.War.cs` (Structure.For, TakeOff), `Build.cs`, `Fight.cs`, `Footing.cs`, `Table.cs` (Closest by another group), `Bugs.cs` (one line). View.cs untouched. Old saves of a war no longer open (Structure.For); nobody has one yet.
+
+### Measured
+- **Every test once:** rules 80 of 80 (2 min 31 s), window 462 of 462 (29 s). New: `FillingTakesTheDeadMansPlaceAtOnceInTheChosenSquad`, `ATrenchLineIsStoodInAndProtects`, `TheHiveIsInsideTheCircleOrbitSaw`, `ASquadsEngineerStaysOnHisPlaceUnlessALineIsDrawn`, `WildNestsFightEachOther`. The first two and the last were broken on purpose once: they failed.
+- **The tutorial walked again, hidden and silent, with the real rules:** 30 steps to the goal, then every panel, the gun truck, fast time, a New war setting through a save: **70 checks, 0 wrong** (182 s). Keys in both layouts (`hands.smoke.txt`): 81, 0 wrong. Labels in a crowd (`labels.smoke.txt`): 0 overlapping at 300 m, 700 m, 2.5 km and the whole planet. Pictures: `E:/Dirtside-data/out/loop-fix`.
+- Old battle still **7AF4A401445AFBE1** on 1, 3 and 10 threads.
+
+### Still missing (honest)
+- The published build and the main folder's HOW TO PLAY (above: for whoever publishes).
+- Moving a gun by an order; a real siege of a full-health Hive; guns' hold fire, minimap orders, hold Alt, gun aiming keys.
+- Formation Auto is a line; no formation kept while walking. Trench lines protect but bugs needn't climb in.
+- Stuck bugs in crowds and at fords. The breaking test and the new player's check (they come last).
