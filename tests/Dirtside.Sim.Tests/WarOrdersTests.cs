@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Tests;
 public class WarOrdersTests
 {
     private static BattleData With(params (string, float)[] changed) => BattleNumbers.Own(0, 0).Make(changed.ToDictionary(c => c.Item1, c => c.Item2));
-    private static BattleSim Quiet(int squads = 1, int threads = 0) => BattleSim.NewWar(7, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 120), With(("war.start.engineers", 0), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.steady.landed", 0)), threads);
+    private static BattleSim Quiet(int squads = 1, int threads = 0) => BattleSim.NewWar(7, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 120), With(("war.start.engineers", 0), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.steady.landed", 0), ("war.builders.kit", 0)), threads); // join: no squad engineer heaping banks, which would walk him away from his ghost after builders.digAfter
     private static GroupInfo[] Ours(BattleSim s) { var g = new GroupInfo[512]; var n = s.CopyGroups(g); return g[..n].Where(v => v.Kind == GroupKind.Squad && v.Side == Side.Humans && v.Able > 0).ToArray(); }
     private static GroupInfo Group(BattleSim s, int number) { var g = new GroupInfo[512]; var n = s.CopyGroups(g); return g[..n].First(v => v.Number == number); }
     private static void Steps(BattleSim s, int n) { for (var i = 0; i < n; i++) s.Step(); }
