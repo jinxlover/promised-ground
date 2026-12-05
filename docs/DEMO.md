@@ -61,6 +61,11 @@ Each one is in the user's hands before the next begins, and what they say change
 
 **Classic orders and hotkeys** ✔ (4 December 2026): *"troops need classic orders, hotkeys from other RTS games, search up those common commands and make sure ours has the same"*. Attack-move, stop, hold, patrol, queued orders with Shift, control groups, select all of a kind, rally points and the rest, on the keys RTS players already know. The list and the keys are in `docs/CONTROLS.md` (being written the same evening); it wins over older key lists.
 
+**Placing troops: ghosts and formations** ✔ (4 December 2026): *"The way call to arms has you drag and each troop shows a ghost of itself taking cover or wherever they will be whne you release the click is a good way to do things for ordering troops around in certain formations as well as having a formations button a-la Total War Warhammer"*.
+- **Hold and drag: every selected soldier shows a ghost of himself at the very spot he will take,** in cover where there is cover, facing the way you dragged. Let go and they go there ✔.
+- **The ghost tells the truth.** The rules work out the places (one question to the rules that changes nothing, like `FireGuess` for artillery), the picture only draws the answer, and the order sends exactly those places. Standing, kneeling or in a trench: the ghost shows it.
+- **A formations button** with a short row of formations for what is selected ✔. The ghosts change at once when you pick another.
+- *Proposal:* troops keep their formation while they walk and drop it for cover when shot at. Ghosts are the soldier's own model, see-through, one colour in cover and another in the open.
 Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
 ## 5. Settings in the menu from build 2
