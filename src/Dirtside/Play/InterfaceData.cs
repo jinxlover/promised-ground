@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 public sealed class InterfaceData
 {
     public HoverData Hover { get; init; } = new(); public StripData Strip { get; init; } = new(); public GoingData Going { get; init; } = new(); public BareData Bare { get; init; } = new();
-    public StyleData Style { get; init; } = new(); public BadgeData Badge { get; init; } = new(); public BunkerLook Bunker { get; init; } = new(); public HintsData Hints { get; init; } = new();
+    public StyleData Style { get; init; } = new(); public BadgeData Badge { get; init; } = new(); public BunkerLook Bunker { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -69,5 +69,3 @@ public sealed class BadgeData { public float OffsetX { get; init; } = 18; public
 /// <summary>Camera metres: nearer than RoofFrom a bunker is drawn cut away, further its roof shows.</summary>
 public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 
-/// <summary>Tips for things that aren't buttons (<see cref="IUi.Hint"/>).</summary>
-public sealed class HintsData { public bool On { get; init; } = true; }

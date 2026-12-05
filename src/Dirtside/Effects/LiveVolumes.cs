@@ -274,11 +274,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         }
         // Half resolution once smoke fills a good part of the picture; back when it clears (two thresholds, so it doesn't flap).
         var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); _half = part > (_half ? 0.40f : 0.55f);
-        pass.Divisor = Force ?? (_half ? 2 : 1);
+        pass.Divisor = _half ? 2 : 1;
     }
-
-    /// <summary>March resolution forced (pictures that compare them); null = by how much of the picture is smoke.</summary>
-    public static int? Force { get; } = int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_FX_DIVISOR"), out var n) ? n : null;
 
     private static Matrix4x4 Shear(float x, float z) { var m = Matrix4x4.Identity; m.M21 = -x; m.M23 = -z; return m; }
 }

@@ -256,8 +256,7 @@ Read in `E:/Dirtside-data/wt/join`, 4 December 2026, the newest code. Files are 
 ## 7. Testing, inside the user's rule ✔
 *Test only major changes or large batches. None designed over 15 minutes. Cut at 20.*
 - **Scene:** a small fixed fight in `tests/Dirtside.Sim.Tests/TacticsTests.cs`. At most 120 men and 900 bugs, 90 simulated seconds, under 10 seconds of real time. Run only the scenes of the step you built. All of them run once, at integration: about 5 minutes.
-- **Pair:** the same 10 seeds with one behaviour on and off. At the measured 1.1 ms a tick, a 7 minute battle of 300 and 3,000 takes about 9 seconds, so a pair takes about 3 minutes. **At most three pairs in one run.** If battles grow to 15 minutes, use 5 seeds.
-- **One switch does both jobs.** A new setting, `"off": ["A1"]`, turns a behaviour off. It makes the pair, and it is how each scene is seen to fail once.
+- ~~Pair runs and the `"off": ["A1"]` switch~~ struck (the owner, 5 December 2026): no settings switch a behaviour between old and new. A test breaks one rule on purpose inside the test itself to be seen failing once.
 - Run through `python tools/run.py --max 20 -- <command>`. Cut off means reported, not rerun.
 - `Dirtside.Tool battle --log` writes every choice and its reason. Each new behaviour adds its own `Choice` and `Why`.
 - Results between computers are called that. The user watching is the real test.

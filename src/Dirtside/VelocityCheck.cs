@@ -18,7 +18,7 @@ public static class VelocityCheck
 
     public static int Run(Quality quality)
     {
-        var assets = LookTestAssets.Load(animated: true);
+        var assets = LookTestAssets.Load();
         var gpu = GpuContext.CreateHeadless();
         var failures = new List<string>();
         try

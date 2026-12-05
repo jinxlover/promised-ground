@@ -18,6 +18,5 @@
     "goods": ["Rounds", "Shells", "Iron", "Copper", "Coal", "Food"]
   },
   "badge": { "_": "The badge by the pointer (cover shield, door, flag): offset from the pointer, size, and alphas: fill, outline, open", "offsetX": 18, "offsetY": 20, "size": 16, "fill": 0.45, "outline": 0.6, "open": 0.3 },
-  "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 },
-  "hints": { "on": true }
+  "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 }
 }

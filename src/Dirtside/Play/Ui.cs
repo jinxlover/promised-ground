@@ -255,7 +255,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <remarks>The same box as in the last frame with new words (the strip's numbers change every half second, every few hundredths at 64x) keeps its wait, so the tip still shows, with the new words.</remarks>
     public void Hint(Vector2 at, Vector2 size, string text)
     {
-        if (!InterfaceData.Now.Hints.On || text == "" || _active is not null || !(_hot is null || _hot == _p) || !Inside(_mouse, at, size)) return;
+        if (text == "" || _active is not null || !(_hot is null || _hot == _p) || !Inside(_mouse, at, size)) return;
         var box = new Vector4(at, size.X, size.Y); if (box == _hintWas && _tipWait is not null) _tipWait = text; _hintNow = box; _tip = text;
     }
     private Vector4 _hintWas = new(float.NaN), _hintNow = new(float.NaN);

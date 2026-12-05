@@ -133,4 +133,25 @@ public class CliTests
     [InlineData("--width", "10")]
     public void Bad_command_line_is_refused(params string[] args) =>
         Assert.Throws<ArgumentException>(() => Cli.ParseCapture(args));
+
+    /// <summary>Build 4 item 14: the old/new switches are gone, so their flags are unknown options now.</summary>
+    [Theory]
+    [InlineData("--optimisations", "off")]
+    [InlineData("--optimisations", "on")]
+    [InlineData("--weapons", "merged")]
+    [InlineData("--weapons", "split")]
+    [InlineData("--animated", "off")]
+    [InlineData("--animated", "on")]
+    public void Removed_switches_are_unknown_options(string flag, string value)
+    {
+        var e = Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", flag, value]));
+        Assert.Contains("Unknown option", e.Message);
+    }
+
+    [Fact]
+    public void Velocity_off_is_gone_but_debug_stays()
+    {
+        Assert.Throws<ArgumentException>(() => Cli.ParseCapture(["--capture", "a.png", "--velocity", "off"]));
+        Assert.Equal("debug", Cli.ParseCapture(["--capture", "a.png", "--velocity", "debug"])!.Velocity);
+    }
 }

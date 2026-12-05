@@ -15,14 +15,11 @@ const string Usage =
     "       Dirtside --capture <out.png> [--width N] [--height N] [--view NAME] [--time SECONDS] [--quality NAME]\n" +
     "                  [--pan METRES [--seconds S] [--fps N] [--pan-yaw DEG] [--pan-zoom FACTOR]]  (pan: out_0000.png... while the camera moves)\n" +
     "                  [--realtime SECONDS [--fps N]]           (out_0000.png... as a player sees it: real-time TAA, time moving, camera still)\n" +
-    "                  [--optimisations on|off]                 (off: shadow cache and ground culling off, to compare pixels)\n" +
     "                  [--clip SECONDS [--fps N]]               (clip: out_0000.png... from --time, each a full capture)\n" +
     "                  [--blasts N]                             (N hero blasts at once instead of the look-test set)\n" +
     "                  [--particles on|off]                     (debris, sparks and snow; default on)\n" +
-    "                  [--weapons split|merged]                 (soldiers as body + held rifle (default), or the merged soldier as before)\n" +
-    "                  [--animated on|off]                      (the animated soldiers; off = the stage 1 scene; default on)\n" +
     "                  [--soldiers N]                           (N soldiers in a crowd instead of the scripted squad, for timing; lineup: the kit variants in a row)\n" +
-    "                  [--velocity on|off|debug]                      (off: TAA ignores motion vectors, as in stage 1; debug: colour what TAA did)\n" +
+    "                  [--velocity on|debug]                    (debug: colour what TAA did)\n" +
     "       Dirtside [--mute] [--volume PERCENT]                 (window with the sound muted / at that volume; default 50)\n" +
     "       Dirtside --audio-mix <out.wav> [--from S] [--to S] [--view NAME | --focus X,Z,WIDTH[,YAW]] [--events NAME] [--volume PERCENT]\n" +
     "                                                            (offline sound of the scene for that time range; nothing is played)\n" +
@@ -218,7 +215,7 @@ namespace Dirtside
         public static int Run(CaptureOptions capture, OrbitCamera camera, Quality quality)
         {
             // Scenery and volumes are read before the GPU starts, so a bad file stops the run straight away.
-            var assets = LookTestAssets.Load(capture.Blasts, capture.Animated, capture.Soldiers, capture.Events, capture.Fx, capture.SplitWeapons);
+            var assets = LookTestAssets.Load(capture.Blasts, capture.Soldiers, capture.Events, capture.Fx);
             camera.Ground = assets.Terrain.CameraHeight;
             var aspect = capture.Width / (float)capture.Height;
 
@@ -227,16 +224,13 @@ namespace Dirtside
             {
                 using var world = new LookTestWorld(gpu, assets, capture.Width, capture.Height, quality, capture.Particles);
                 var renderer = world.Renderer;
-                // Off: every shadow cascade redrawn each frame and every ground cell drawn (to prove both change no pixel).
-                renderer.ShadowCache = capture.Optimisations;
-                renderer.Terrain.Culling = capture.Optimisations;
                 var volumes = world.Volumes;
                 var particles = world.Particles;
                 var post = FrameRenderer.SettingsFor(camera, aspect, capture.Height, quality.DofTaps);
                 // Explosion inspection views judge the effect itself, so depth of field is off there.
                 if (OrbitCamera.IsVolumeInspection(capture.View))
                     post = post with { DofPixels = 0f };
-                post = post with { TaaVelocity = capture.Velocity != "off", TaaDebug = capture.Velocity == "debug" };
+                post = post with { TaaVelocity = true, TaaDebug = capture.Velocity == "debug" };
                 var volumeTime = capture.TimeSeconds; // the time of the last frame drawn (for the summary line)
                 // GPU timing: steady state with the real-time TAA blend, after a warm-up. Timestamps, not wall clock.
                 renderer.ResetHistory();
@@ -372,9 +366,8 @@ namespace Dirtside
     /// the look-test explosions with that many hero-sized blasts burning at once (GPU timing).</para>
     public record CaptureOptions(string OutPath, int Width, int Height, string View, float TimeSeconds, string Quality,
         float PanMetres = 0f, float Seconds = 5f, int Fps = 30, float ClipSeconds = 0f, int Blasts = 0, bool Particles = true,
-        float PanYawDeg = 0f, float PanZoom = 1f, bool Optimisations = true, bool Animated = true, bool Realtime = false, string Velocity = "on",
-        int Soldiers = 0, System.Numerics.Vector3? Focus = null, float? FocusYawDeg = null, string Events = "look", BlastSystem? Fx = null,
-        bool SplitWeapons = true);
+        float PanYawDeg = 0f, float PanZoom = 1f, bool Realtime = false, string Velocity = "on",
+        int Soldiers = 0, System.Numerics.Vector3? Focus = null, float? FocusYawDeg = null, string Events = "look", BlastSystem? Fx = null);
 
     public enum LiveMode { Window, SmokeTest, Bench, VelocityCheck }
 
@@ -439,31 +432,13 @@ namespace Dirtside
                     case "--seconds": options = options with { Seconds = Positive(flag, value) }; break;
                     case "--fps": options = options with { Fps = WholePositive(flag, value, 240) }; break;
                     case "--clip": options = options with { ClipSeconds = Positive(flag, value) }; break;
-                    case "--velocity": options = options with { Velocity = value is "on" or "off" or "debug"
-                        ? value : throw new ArgumentException($"--velocity must be on, off or debug, not '{value}'.") }; break;
+                    case "--velocity": options = options with { Velocity = value is "on" or "debug"
+                        ? value : throw new ArgumentException($"--velocity must be on or debug, not '{value}'.") }; break;
                     case "--realtime": options = options with { Realtime = true, Seconds = Positive(flag, value) }; break;
                     case "--pan-yaw": options = options with { PanYawDeg = Seconds(flag, value) }; break;
                     case "--pan-zoom": options = options with { PanZoom = Positive(flag, value) }; break;
-                    case "--optimisations": options = options with { Optimisations = value switch
-                    {
-                        "on" => true,
-                        "off" => false,
-                        _ => throw new ArgumentException($"--optimisations must be on or off, not '{value}'."),
-                    } }; break;
                     case "--blasts": options = options with { Blasts = WholePositive(flag, value, 16) }; break;
-                    case "--animated": options = options with { Animated = value switch
-                    {
-                        "on" => true,
-                        "off" => false,
-                        _ => throw new ArgumentException($"--animated must be on or off, not '{value}'."),
-                    } }; break;
                     case "--soldiers": options = options with { Soldiers = value == "lineup" ? LineupSoldiers : WholePositive(flag, value, 2000) }; break;
-                    case "--weapons": options = options with { SplitWeapons = value switch
-                    {
-                        "split" => true,
-                        "merged" => false,
-                        _ => throw new ArgumentException($"--weapons must be split or merged, not '{value}'."),
-                    } }; break;
                     case "--particles": options = options with { Particles = value switch
                     {
                         "on" => true,

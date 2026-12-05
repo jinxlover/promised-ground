@@ -37,21 +37,16 @@ public sealed class LookTestAssets
     public IReadOnlyList<VehicleUnit> Vehicles { get; init; } = [];
 
     /// <param name="benchBlasts">Above 0: that many hero-sized blasts at once instead of the look-test set.</param>
-    /// <param name="animated">Load and place the animated squad (off: the stage 1 scene exactly, with its statues).</param>
     /// <param name="crowd">Above 0: that many soldiers (<see cref="Squad.Crowd"/>) instead of the look-test squad;
     /// <see cref="Cli.LineupSoldiers"/>: the kit variants in a row.</param>
     /// <param name="events">Named timeline (<see cref="Showcase"/>): "look" (the look-test scene) or a comparison scene.</param>
     /// <param name="fx">Forces every derived blast onto one volume system (comparisons); null = the munition table's split.</param>
-    /// <param name="splitWeapons">Draw each soldier as body plus held weapon (the rifle split off the shipped soldier and
-    /// attached to his Rifle joint); false: the merged soldier as before (comparisons).</param>
-    public static LookTestAssets Load(int benchBlasts = 0, bool animated = true, int crowd = 0, string? events = null, BlastSystem? fx = null,
-        bool splitWeapons = true)
+    public static LookTestAssets Load(int benchBlasts = 0, int crowd = 0, string? events = null, BlastSystem? fx = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
-        if (animated)
-            scene = scene.WithoutSoldiers().WithoutTank(); // the animated squad and the driving tank take the statues' place
+        scene = scene.WithoutSoldiers().WithoutTank(); // the animated squad and the driving tank take the statues' place
         Startup.Step("ground and scene layout", watch);
         var modelFolder = Path.Combine(AssetFolder.Find(), "models");
         var models = scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct()
@@ -68,7 +63,6 @@ public sealed class LookTestAssets
         Squad? squad = null;
         var falls = SquadFalls.None;
         IReadOnlyList<VehicleUnit> vehicles = [];
-        if (animated)
         {
             VehicleRig Rig(string name) => new(GlbLoader.Load(Path.Combine(modelFolder, name + ".glb")),
                 VehicleSpec.Load(Path.Combine(modelFolder, name + ".vehicle.json")));
@@ -86,7 +80,6 @@ public sealed class LookTestAssets
                     throw new AssetException(soldier.Path, "the soldier has no skin (rebuild it with tools/blender/export_clips.py)");
                 foreach (var part in soldier.Lods[0].Parts)
                     MeshPass.MaterialFor(soldier, part.Material); // a material outside the library stops here, before the GPU
-                if (splitWeapons)
                 {
                     var (body, weapon) = HeldWeapon.Split(soldier, WeaponSpec.ShippedRifle(faction == "b" ? Weapons.RifleB.Id : Weapons.RifleA.Id));
                     soldier = body;

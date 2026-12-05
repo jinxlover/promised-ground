@@ -137,8 +137,6 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Recorded after the shadows, outside any rendering scope: passes that draw into their own images (gore stains).</summary>
     public List<Action<CommandBuffer, FrameInfo>> Before { get; } = [];
     public FrameLighting Lighting => _frame;
-    /// <summary>Keep unchanged shadow cascades between frames (off only to prove it changes no pixel).</summary>
-    public bool ShadowCache { get => _shadow.CacheEnabled; set => _shadow.CacheEnabled = value; }
     public CascadeSet? LastCascades { get; private set; }
     /// <summary>The last frame's velocity target (SceneTargets.Velocity index) and its jittered and unjittered
     /// view-projection (velocity checks).</summary>

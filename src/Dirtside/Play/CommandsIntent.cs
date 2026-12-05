@@ -24,8 +24,8 @@ public sealed partial class Commands
 
     private void Give(PlayContext c, in Order o) { c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; }
 
-    /// <summary>Hints by the cursor (the badges): on in data/interface.json and in the menu's keys page.</summary>
-    private static bool Hints(PlayContext c) => Look.Hints.On && c.Map.Hints;
+    /// <summary>Hints by the cursor (the badges): the player's option on the menu's keys page.</summary>
+    private static bool Hints(PlayContext c) => c.Map.Hints;
 
     /// <summary>What a right click at this place on the window would do now. The door and the shield ask the rules, at most 8 times a second and only when the mouse has moved a metre (force: ask now).</summary>
     public void Hover(PlayContext c, Vector2 mouse, bool force = false)

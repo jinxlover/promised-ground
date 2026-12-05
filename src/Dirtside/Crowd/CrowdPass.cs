@@ -177,10 +177,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     private bool Covered(int c, Vector3 centre, float radius)
     {
         var p = Vector3.Transform(centre, _cascades!.ViewProj[c]); var r = radius / _cascades.Radius[c]; const float edge = ShadowCascades.UsableEdge - 0.14f - 0.03f;
-        return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1 && CoveredOn;
+        return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1;
     }
-    /// <summary>Off only to prove it changes no pixel.</summary>
-    public static bool CoveredOn { get; set; } = Environment.GetEnvironmentVariable("DIRTSIDE_CROWD_ALL_CASCADES") is null;
 
     public void Skip(int i) => _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue);
 

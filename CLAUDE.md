@@ -54,6 +54,7 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - They meet only in `src/Dirtside.Sim/View.cs`. Changing that file needs a line in your report.
 - Numbers about the game live in `data/`, not in code.
 - The simulation must not allocate each tick; the renderer must not allocate per body.
+- No settings that switch between old and new behaviour (the owner, 5 December 2026); numbers and the gore level are fine.
 
 ## Every design has a practical reason (the user, 4 December 2026)
 - Nothing gets modelled until its reason is in the register in `docs/design/GAME_BIBLE.md`: the problem, the shape that solves it, the price it pays.

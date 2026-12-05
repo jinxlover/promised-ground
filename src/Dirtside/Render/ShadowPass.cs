@@ -99,9 +99,6 @@ public sealed unsafe class ShadowPass : IDisposable
     /// <summary>Whether the last <see cref="Record"/> kept the still casters' cascades (true also when it kept everything).</summary>
     public bool LastStaticKept { get; private set; }
 
-    /// <summary>Set false to draw the cascades every frame (for timing comparisons).</summary>
-    public bool CacheEnabled { get; set; } = true;
-
     /// <summary>
     /// Draws the cascades, keeping what has not changed. Still casters only: as in stage 1, the map is reused while the
     /// cascade matrices and every caster's version are unchanged. With moving casters (<see cref="IMovingPass"/>, the
@@ -121,13 +118,11 @@ public sealed unsafe class ShadowPass : IDisposable
                 _cache.Invalidate(); // last frame's map holds soldiers that are gone
             _mapHasMoving = false;
             var versions = statics.Select(c => c.ShadowVersion).ToArray();
-            if (!_cache.NeedsRedraw(cascades.ViewProj, versions) && CacheEnabled)
+            if (!_cache.NeedsRedraw(cascades.ViewProj, versions))
             {
                 LastKept = LastStaticKept = true;
                 return;
             }
-            if (!CacheEnabled)
-                _cache.Invalidate();
             LastKept = LastStaticKept = false;
             DrawCascades(commands, Map, cascades, statics, clear: true,
                 VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit);
@@ -141,16 +136,12 @@ public sealed unsafe class ShadowPass : IDisposable
         if (_static is null)
             _static = new GpuImage(_gpu, Resolution, Resolution, VkFormat.D32SFloat,
                 VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.TransferSrcBit, layers: CascadeCount, arrayView: true);
-        if (!CacheEnabled)
-        {
-            _movingCache.Invalidate();
-        }
         // Each cascade's still map is kept for itself. One that moved is drawn now; one whose casters changed (a new shell hole, a tree's other level of detail)
         // now if it is one of the two near ones, else when its turn comes: one far cascade a frame.
         var still = statics.Select(c => c.ShadowVersion).ToArray(); var draw = 0; _turn++;
         for (var c = 0; c < CascadeCount; c++)
         {
-            var moved = !CacheEnabled || _stillVersions[c] is null || !_stillMatrix[c].Equals(cascades.ViewProj[c]); var changed = moved || !_stillVersions[c]!.AsSpan().SequenceEqual(still);
+            var moved = _stillVersions[c] is null || !_stillMatrix[c].Equals(cascades.ViewProj[c]); var changed = moved || !_stillVersions[c]!.AsSpan().SequenceEqual(still);
             if (moved || changed && (c < 2 || _turn % 2 == c - 2)) { draw |= 1 << c; _stillMatrix[c] = cascades.ViewProj[c]; _stillVersions[c] = still; }
         }
         var staticRedraw = draw != 0; LastStillDrawn = BitOperations.PopCount((uint)draw);
