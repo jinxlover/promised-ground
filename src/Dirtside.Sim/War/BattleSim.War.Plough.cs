@@ -10,7 +10,7 @@ namespace Dirtside.Sim.Battle;
 // One thread (StepRides, twice a second). Its work goes into Structure.Machine, which StepBuilding adds to the men's and clears each second.
 public sealed partial class BattleSim
 {
-    [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; private int _ploughWhyOf = -1;
+    [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
     private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone";
@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     /// <summary>"" or why the ship can't begin another Plough: the limit (plough.most), the squads, the trucks. One thread; no new words unless the numbers changed.</summary>
     private string PloughWhyNot()
     {
-        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Ploughs: {n} of {most}"; } return _ploughWhy; }
+        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Ploughs: {n} of {most}"; } return _ploughWhy; }
         var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
@@ -58,8 +58,6 @@ public sealed partial class BattleSim
             var home = new Vector2(w.Ship.X - b.X, w.Ship.Z - b.Z); var dir = Vector2.Normalize(away) + (home.LengthSquared() > 1 ? Vector2.Normalize(home) * 0.3f : Vector2.Zero); dir = dir.LengthSquared() < 1e-4f ? Vector2.Normalize(away) : Vector2.Normalize(dir);
             var to = bug + dir * (p.KeepAway + 10); _task[truck] = new Task { Duty = Duty.Go, X = to.X, Z = to.Y, Node = -1, Other = -1 }; return;
         }
-        if (_tick < r.CrateAt) { Stand(truck, ref b); return; } // CrateAt: for a Plough, the tick until which it waits for quiet
-
         // Sent by hand: it drives there and stands; after builders.digAfter standing it takes work again. Hold: until told otherwise. The commander's own wait for its orders.
         if (q.Hand != 0 && Site(q) is null)
         {
@@ -68,6 +66,8 @@ public sealed partial class BattleSim
             if (going) { _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = gx * gx + gz * gz < 60 * 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) }; return; }
             Stand(truck, ref b); if (q.Hand == 1 && q.Aide == 0 && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; return;
         }
+
+        if (_tick < r.CrateAt) { Stand(truck, ref b); return; } // CrateAt: for a Plough, the tick until which it waits for quiet before taking work (a hand order is obeyed at once)
 
         var s = Site(q); if (s is not null && (!Wants(s) || BugsWithin(DigHead(s, b.X, b.Z), p.KeepAway))) { s = null; q.Site = -1; }
         if (s is null && q.Hand == 0 && q.Aide == 0 && _tick / 10 % 2 == 0) { s = PloughWork(q, b.X, b.Z); if (s is not null) { q.Site = s.Number; q.SiteAt = s.Slot; } }
@@ -112,7 +112,7 @@ public sealed partial class BattleSim
     /// <summary>What a Plough is doing, for the strip of squads and its hover. Allocates nothing after the first time each percentage is asked.</summary>
     private string Ploughing(Squad q)
     {
-        if (q.Truck < 0 || _w is null) return "Lost"; var r = _w.Rides[q.Truck - FirstTruck]; if (!r.Plough) return "Lost"; if (_tick < r.CrateAt) return BackingOff;
+        if (q.Truck < 0 || _w is null) return "Lost"; var r = _w.Rides[q.Truck - FirstTruck]; if (!r.Plough) return "Lost"; if (_tick < r.CrateAt && !(q.Hand != 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack)) return BackingOff;
         if (Site(q) is not { } s) return q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? OnTheWay : NoWork;
         if (s.Built >= 1) return Mending; if (s.Long <= 0) return Raising;
         var n = Math.Clamp((int)(s.Built * 100), 0, 100); _digging ??= new string?[101]; return _digging[n] ??= $"Digging line, {n}%";

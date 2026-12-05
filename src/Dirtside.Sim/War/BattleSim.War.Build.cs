@@ -158,7 +158,7 @@ public sealed partial class BattleSim
     /// <summary>How many teams work at each building, by its place; filled each time it is used. Near: of those, how many are at it; Newest: the latest order among those (the one let go when too many);
     /// Ploughed: a Plough works it. Front: where bugs our squads see now stand (for Engineers at the front).</summary>
     [Save.Made("scratch, filled before each use")] private int[]? _crowd, _near, _newest; [Save.Made("scratch, filled before each use")] private bool[]? _ploughed;
-    [Save.Made("scratch, filled before each use")] private Vector2[]? _front; private int _frontN;
+    [Save.Made("scratch, filled before each use")] private Vector2[]? _front; [Save.Made("scratch, filled before each use")] private int _frontN;
     private const string TooMany = "Engineers: more squads on that building won't help. One went to other work";
 
     /// <summary>Teams of Engineers that nobody holds go to the work that is first, else the nearest outline, else the nearest hurt building, at most builders.teamsMost to one; more go to
@@ -169,7 +169,7 @@ public sealed partial class BattleSim
         Array.Clear(_crowd); Array.Clear(_near!); Array.Fill(_newest!, int.MinValue); Array.Clear(_ploughed!); var most = Math.Max(1, _d.Builders.TeamsMost);
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0 || Site(q) is not { } s) continue; if (q.Trade == Trade.Plough) { _ploughed![s.Slot] = true; continue; } if (q.Trade != Trade.Engineers) continue; _crowd[s.Slot]++;
+            var q = _squads[k]; if (q.Able == 0 || Site(q) is not { } s) continue; if (q.Trade == Trade.Plough) { if (q.Truck >= 0) _ploughed![s.Slot] = true; continue; } // a crew whose machine is gone digs nothing if (q.Trade != Trade.Engineers) continue; _crowd[s.Slot]++;
             if (AtWork(q, s)) { _near![s.Slot]++; if (q.Hand == 0) _newest![s.Slot] = Math.Max(_newest[s.Slot], q.Since); }
         }
         Front();

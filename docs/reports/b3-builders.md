@@ -43,3 +43,12 @@ Branch `track/b3-builders`, worktree `E:/Dirtside-data/wt/b3-builders`, cut from
 - The Plough's colours: one painted look would make it all one colour, so each part has its own tinted material (white blade, orange roof). It won't follow a changed paint scheme yet. Fine for a stand-in?
 - A Plough with no crew left becomes a wreck (no recrewing in Build 3). Fine?
 - "Prefer outlines within frontBonus of seen bugs": read as "counts 150 m nearer when within 150 m of a bug our squads see now". Fine?
+
+## Review (wave 2 reviewer, 5 December)
+Read the whole diff against build3 and the plans (D item 12, item 8 steps 1-4, J). Items 12, 8 (rules), 22 and Engineers at the front are all there. Fixed:
+- **Plough limit after loading a save:** `_ploughWhyOf` was saved but its words `_ploughWhy` were not, so a loaded war at 4 Ploughs answered "" and let a 5th (and more) be made. Both are now marked made-again, and empty words are never trusted.
+- **A Plough told to move while waiting for quiet** stood still for up to 20 s, ignoring the order. Now a hand order is obeyed at once; the wait only holds back taking work. Its status says "Driving" then, not "Bugs near: backing off".
+- **A Plough crew whose machine was destroyed** still marked its last outline as "a Plough is on it", so Engineers kept avoiding that work for the rest of the war. Only a crew with its machine counts now.
+- `_frontN` marked made-again with `_front` (it was saved alone; harmless but untidy).
+Build: 0 errors. B3BuildersTests run once after the fixes: 4 pass.
+Left as noted, not defects: "or is hit" back-off (distance only); status says "Building", not "Building bunker"; a crew whose machine is destroyed stays as a small squad on foot, as a gun truck's crew does.
