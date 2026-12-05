@@ -18,7 +18,7 @@ public class WarHandsTests
     private static float FirstShot(bool veterans, int officers, out GroupInfo told)
     {
         using var s = BattleSim.NewWar(7, Lone, With(("war.steady.landed", officers), ("war.start.engineers", 0), ("war.start.mortars", 0), ("war.start.howitzers", 0)));
-        for (var i = 0; i < 20; i++) s.Step(); var g = Ours(s); if (veterans) Squads(s)[g.Number].Kills = 1000; for (var i = 0; i < 10; i++) s.Step(); told = Ours(s);
+        for (var i = 0; i < 20; i++) s.Step(); var g = Ours(s); if (veterans) { var q = Squads(s)[g.Number]; var men = Bodies(s); for (var i = q.First; i < q.First + q.Count; i++) men[i].Xp = 1000; } /* veterancy is each man's, earned in battle (kit-vet): given here by hand */ for (var i = 0; i < 10; i++) s.Step(); told = Ours(s);
         var kind = Enumerable.Range(0, s.Puttable.Count).First(k => s.Puttable[k].Side == Side.Bugs); var at = new Vector2(g.X, g.Z + 260); s.Do(new Cheat(CheatKind.Put, kind, 12, at.X, at.Y)); s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Step();
         var all = new GroupInfo[512]; var n = s.CopyGroups(all); var house = all[..n].Where(v => v.Kind == GroupKind.Household && v.Able > 0).OrderBy(v => Vector2.Distance(new(v.X, v.Z), at)).First(); Assert.True(Vector2.Distance(new(house.X, house.Z), at) < 40, "the bugs weren't put there");
         s.Give(new Order(OrderKind.Move, house.Number, g.X, g.Z));

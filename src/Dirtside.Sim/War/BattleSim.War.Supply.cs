@@ -125,7 +125,7 @@ public sealed partial class BattleSim
             var best = -1; var least = 1f; for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; var has = b.Mags / (float)Math.Max(1, WeaponOf(b).Magazines); if (has < least) { least = has; best = m; } }
             if (best < 0) break; ref var o = ref _b[best]; o.Mags++; left -= Math.Max(1, WeaponOf(o).Magazine);
         }
-        for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; b.Grenades = Math.Min(b.Grenades + 1, _d.Grenade.Each); if (b.Role == Role.Launcher) b.Mounds = Math.Min(b.Mounds + _d.Supply.RocketsPerCrate, _d.Launcher.Magazines); }
+        for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; b.Grenades = Math.Min(b.Grenades + 1, GrenadesMost(b)); /* baskets: more (BattleSim.War.Kit.cs) */ if (b.Role == Role.Launcher) b.Mounds = Math.Min(b.Mounds + _d.Supply.RocketsPerCrate, _d.Launcher.Magazines); }
     }
 
     /// <summary>

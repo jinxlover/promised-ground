@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 public sealed class WarPanels : IPlayPart
 {
     private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
-    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly News[] _news = new News[64];
+    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN, _newsN;
     private bool _rally, _supply, _research, _alerts = true; private float _now;
 
@@ -33,7 +33,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Ask()
     {
-        var w = _war!; _asked = w.Tick; _makes = w.Makes; _recipes = w.Recipes; _kinds = w.BuildingKinds; _linesN = w.CopyLines(_lines); _allN = w.CopyBuildings(_all); _newsN = w.CopyNews(_news);
+        var w = _war!; _asked = w.Tick; _makes = w.Makes; _recipes = w.Recipes; _kinds = w.BuildingKinds; _linesN = w.CopyLines(_lines); _allN = w.CopyBuildings(_all); _newsN = w.CopyNews(_news); _kitN = w.CopyKits(_kits);
     }
 
     private BuildingInfo? KindOf(in BuildingNow b) => b.Kind >= 0 && b.Kind < _kinds.Count ? _kinds[b.Kind] : null;
@@ -95,6 +95,7 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Works: Works(c, ui, b, k); break;
                 case Purpose.Depot: Depot(c, ui, b); break;
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
+                case Purpose.Fitting: Fitting(c, ui, b, k); break;
             }
         if (k.Does != Purpose.Headquarters && k.Does != Purpose.Depot) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
@@ -105,6 +106,39 @@ public sealed class WarPanels : IPlayPart
             if (k.Does == Purpose.Gun) ui.Text("To move this gun: build a new pit where you want it, then take this one down. The gun goes to the nearest store, and trucks bring it to the new pit.", Ui.Dim, 13);
         }
         ui.EndPanel();
+    }
+
+    /// <summary>A fitting hall (plan K): for every squad of soldiers within its reach, a button for each kit (grey: "First research: X", or it has it); a chosen squad further off can be
+    /// called in. Then the kits, their prices, and what waits. Veterancy is never here: it is earned in battle.</summary>
+    private void Fitting(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
+    {
+        ui.Space(4); ui.Text("Fit a squad with kit. It must stand within reach of the hall.", Ui.Bone, 15); var reach = MathF.Max(k.HalfWide, k.HalfDeep) + k.Reach; var here = 0;
+        if (c.Sight is { } sight) foreach (ref readonly var g in sight.Groups)
+        {
+            if (g.Side != Side.Humans || g.Kind != GroupKind.Squad || g.Able == 0 || !g.Player) continue; var far = Vector2.Distance(new Vector2(g.X, g.Z), new Vector2(b.X, b.Z));
+            if (far > reach)
+            {
+                if (!c.Chosen.Contains(g.Number)) continue; ui.Text($"Squad {g.Number + 1} is {far:0} m away.", Amber, 13); ui.SameLine(); ui.Call("fitting.come");
+                if (ui.Button("Come here", 120)) { c.Battle.Give(new Order(OrderKind.Move, g.Number, b.X + MathF.Sin(b.Yaw) * (k.HalfDeep + 6), b.Z + MathF.Cos(b.Yaw) * (k.HalfDeep + 6))); c.Deeds.Did("fitting come"); } continue;
+            }
+            here++; var has = ""; for (var i = 0; i < _kitN; i++) if ((g.Kits & 1u << _kits[i].Number) != 0) has += (has == "" ? "" : ", ") + _kits[i].Shown.ToLowerInvariant();
+            ui.Text($"Squad {g.Number + 1}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}: {(has == "" ? "no kit yet" : has)}", Ui.Bone, 14);
+            for (var i = 0; i < _kitN; i++)
+            {
+                var kit = _kits[i]; var off = kit.Locked != "" ? "First research: " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
+                if (i % 2 == 1) ui.SameLine(); ui.Call($"kit.{kit.Name}.{g.Number}"); if (ui.Button(kit.Shown, 180, off)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, g.Number + 1, What: kit.Number)); c.Deeds.Did("kit " + kit.Name); }
+            }
+        }
+        if (here == 0) ui.Text("No squad stands here. Choose one and bring it near the hall.", Ui.Dim, 13);
+        ui.Text("A squad takes only so many kits (F1: Kit slots), each once. The men keep it: a new man takes a dead man's kit. Veterans can't be made here: they are made in battle.", Ui.Dim, 13);
+        for (var i = 0; i < _kitN; i++) ui.Text($"{_kits[i].Shown}: {_kits[i].Means} {Price(_kits[i].Cost)}, {_kits[i].Seconds:0} s.", _kits[i].Locked != "" ? Ui.Dim : Ui.Bone, 13);
+        ui.Text("Waiting now (click one to take it back and get its price back):", Ui.Dim, 13);
+        var n = _war!.CopyQueue(b.Number, _queue); for (var i = 0; i < n; i++)
+        {
+            var q = _queue[i]; var name = q.Make >= 0 && q.Make < _kitN ? _kits[q.Make].Shown : "Kit"; ui.Call($"queue.kit.{i}");
+            if (ui.Button($"{name}{(q.Part > 0 ? $"  {q.Part * 100:0}%" : q.Paid ? "  paid" : "")}{(q.Why != "" ? "  (" + q.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); }
+        }
+        if (n == 0) ui.Text("Nothing waits.", Ui.Dim, 13);
     }
 
     /// <summary>The ship: two lines, one for research and one for people, trucks and officers. Several wait in each; the first goes on.</summary>

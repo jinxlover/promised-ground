@@ -6,7 +6,9 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private static float Bell(ref Dice d) => (d.Unit() + d.Unit() + d.Unit() - 1.5f) * 2;
-    private BattleData.Weapon WeaponOf(in Body b) => b.Role == Role.Gunner ? _d.Gun : _d.Rifle;
+    private BattleData.Weapon WeaponOf(in Body b) => WeaponFor(b.Role);
+    /// <summary>Every job has its weapon: the machine gunner his gun, kit (plan K) the flamer, the short gun and the marksman's rifle, everybody else the rifle.</summary>
+    private BattleData.Weapon WeaponFor(Role role) => role switch { Role.Gunner => _d.Gun, Role.Flamer => _d.Flamer, Role.Shortgun => _d.Shortgun, Role.Marksman => _d.Marksman, _ => _d.Rifle };
 
     private void Man(int i, ref Body b, FxList fx)
     {
@@ -26,6 +28,7 @@ public sealed partial class BattleSim
         }
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         if (b.Role == Role.Medic && _w is not null && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers to the hospital (BattleSim.War.Medics.cs)
+        if (b.Kit != 0 && _w is not null && KitDeeds(i, ref b, q, think, fx)) return; // kit: a smoke tin as they fall back, a charge on a burrow (BattleSim.War.Kit.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
         if (b.Port >= 0 && b.Within < 0 && q.Enter >= 0 && _w is not null) { Approach(i, ref b); return; } // told into a bunker: to its door (BattleSim.War.Garrison.cs)
@@ -43,9 +46,9 @@ public sealed partial class BattleSim
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
-        var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
+        var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill * (Step(b.Level)?.Reload ?? 1); fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
         if (b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
-        b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt; if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } Shooting(i, ref b, w, q, fx); return; }
+        b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt; if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } if (b.Role == Role.Flamer) Flames(i, ref b, w, fx); else Shooting(i, ref b, w, q, fx); return; } // the flamer: BattleSim.Flame.cs
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
         if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
@@ -54,7 +57,7 @@ public sealed partial class BattleSim
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)
     {
-        const float dt = 0.25f; var full = p.Nerve + (b.Skill - 1) * 30 + (q.Ammo < 0.15f ? -15 : 0); var leader = q.Leader >= 0 && _s[q.Leader].Alive && !_s[q.Leader].Down && MathF.Abs(_s[q.Leader].X - b.X) + MathF.Abs(_s[q.Leader].Z - b.Z) < 22;
+        const float dt = 0.25f; var full = p.Nerve + (b.Skill - 1) * 30 + (q.Ammo < 0.15f ? -15 : 0) + (Step(b.Level)?.Nerve ?? 0); /* veterans: steadier (war.json veterancy) */ var leader = q.Leader >= 0 && _s[q.Leader].Alive && !_s[q.Leader].Down && MathF.Abs(_s[q.Leader].X - b.X) + MathF.Abs(_s[q.Leader].Z - b.Z) < 22;
         if (b.Threat >= 0) b.Nerve -= p.Near * dt * (CountNear(b.X, b.Z, 5, Side.Bugs) is var n ? MathF.Min(4, 0.5f + n * 0.5f) : 1) * (2 - b.Skill) * (leader ? 0.7f : 1);
         else if (b.Nerve < full) b.Nerve += (p.NerveBack * (q.Near == 0 ? 1 : 0.4f) + (leader ? p.LeaderBack : 0)) * dt;
     }
@@ -75,12 +78,12 @@ public sealed partial class BattleSim
     private void Look(int i, ref Body b, Squad q, FxList fx)
     {
         if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; if (q.SeenN == 0 || b.Reload > 0) { if (q.SeenN == 0) { b.Target = -1; if (_w is not null) AimsAtWall(i, ref b, q, WeaponOf(b), fx); } return; } // build: with no bug in sight an attack fires at walls
-        var gun = b.Role == Role.Gunner; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q);
+        var gun = b.Role == Role.Gunner; var marks = b.Role == Role.Marksman; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q);
         for (var n = 0; n < q.SeenN; n++)
         {
-            var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : 1) * (open ? 1.25f : 1)) continue;
+            var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : marks ? 2 : 1) * (open ? 1.25f : 1)) continue;
             var off = MathF.Abs(Angle(q.Arc, MathF.Atan2(dx, dz))); var score = d + (off > _d.Squads.Arc && d > 25 ? gun ? 70 : 30 : 0) + (Dice.Mix((ulong)i * 31 + (ulong)t) & 31) * (d > 30 ? 1 : 0.2f);
-            if (s.Kind == BeadleKind) score -= 35; else if (s.Kind == PorterKind) score += 70; else if (s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } if (t == b.Target) score -= 14; if (gun && s.Kind == Hurrier) score -= 6;
+            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind == PorterKind) score += 70; else if (s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } if (t == b.Target) score -= 14; if (gun && s.Kind == Hurrier) score -= 6;
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
         var before = b.Target; b.Target = -1; for (var k = 0; k < 3 && b.Target < 0; k++) { var t = k == 0 ? one : k == 1 ? two : three; if (t >= 0 && Sights(ref b, eye, t)) b.Target = t; }
@@ -138,9 +141,9 @@ public sealed partial class BattleSim
 
     private void Grenades(int i, ref Body b, Squad q, FxList fx)
     {
-        var g = _d.Grenade; var best = -1; var bs = 0f; for (var n = 0; n < Math.Min(q.SeenN, 24); n++)
+        var g = _d.Grenade; var reach = g.Reach + KitReach(b); var best = -1; var bs = 0f; for (var n = 0; n < Math.Min(q.SeenN, 24); n++)
         {
-            var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 8 || d > g.Reach) continue; var score = CountNear(s.X, s.Z, 4.2f, Side.Bugs) + (s.Kind == Shoveller ? 3 : s.Kind == BierKind ? 4 : 0) + b.Dice.Unit(); if (score > bs) { bs = score; best = t; }
+            var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 8 || d > reach) continue; var score = CountNear(s.X, s.Z, 4.2f, Side.Bugs) + (s.Kind == Shoveller ? 3 : s.Kind == BierKind ? 4 : 0) + b.Dice.Unit(); if (score > bs) { bs = score; best = t; }
         }
         if (best < 0 || bs < _d.Squads.GrenadeCrowd) return; ref var v = ref _s[best]; float ex = v.X - b.X, ez = v.Z - b.Z, far = MathF.Sqrt(ex * ex + ez * ez); var after = g.Fly * far / g.Reach + g.Fuse * b.Dice.Range(0.5f, 1); var err = 0.6f + far * 0.05f; float x = v.X + v.VX * after * 0.8f + Bell(ref b.Dice) * err, z = v.Z + v.VZ * after * 0.8f + Bell(ref b.Dice) * err; float mx = x - b.X, mz = z - b.Z; if (mx * mx + mz * mz < (b.InTrench ? 25 : 49) || CountNear(x, z, _d.Squads.GrenadeSafe * (b.InTrench ? 0.6f : 1), Side.Humans) > 0) { b.Grenade = 1; return; }
         b.Grenades--; b.Grenade = b.Dice.Range(5, 10); b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(mx, mz); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 0.5f + after; f.W = Grenade; fx.Decide(i, false, Choice.Grenade, v.Kind is Shoveller or BierKind ? Why.Dangerous : Why.Crowd, x, z, best);
@@ -162,7 +165,7 @@ public sealed partial class BattleSim
         if (b.Carries == v) { if (GoTo(i, ref b, t.X, t.Z, t.Node, _d.People.Drag * (b.InTrench ? 1.3f : 1), 1.3f) || s.InTrench && t.Node >= 0) fx.Add(FxKind.Put, i, v); Do(ref b, Act.Carry); return true; }
         if (d > 1.3f) { GoTo(i, ref b, s.X, s.Z, s.InTrench ? s.Node : -1, run, 0.8f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); b.Work = 0; return true; }
         float ox = t.X - s.X, oz = t.Z - s.Z; if (!s.InTrench && ox * ox + oz * oz > 4 && b.Carries < 0) { fx.Add(FxKind.Pick, i, v); Do(ref b, Act.Lift); Move(i, ref b, 0, 0, false); return true; }
-        Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 5 * Dt); Do(ref b, Act.Work); b.Work += Dt; if (b.Work > (b.Role == Role.Medic ? _d.People.TreatMedic : _d.People.Treat)) { b.Work = 0; fx.Add(FxKind.Heal, i, v); } return true;
+        Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 5 * Dt); Do(ref b, Act.Work); b.Work += Dt; if (b.Work > (b.Role == Role.Medic ? _d.People.TreatMedic : _d.People.Treat) / TreatBy(b)) { b.Work = 0; fx.Add(FxKind.Heal, i, v); } return true;
     }
 
     private void Fetch(int i, ref Body b, Squad q, FxList fx)
