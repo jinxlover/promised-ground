@@ -132,6 +132,23 @@ doing 1 Moving
 pic classic_ghosts
 key S
 wait 10
+# The ghosts while the button is held: a line, then a ring of the same squad
+rdown 1 -30 -12
+rmove 1 -30 12
+ghosts
+pic classic_ghosts_held
+rup
+wait 10
+key S
+key V
+rdown 1 0 -40
+rmove 1 0 -28
+ghosts
+pic classic_ring_held
+rup
+wait 10
+key V
+key S
 # Right-drag from the squad: they turn
 rface 1 0 -30
 wait 10

@@ -40,6 +40,9 @@ public sealed partial class PlaySmoke
             case "rdrag":
                 Mouse(() => Near(N(1), F(2), F(3)), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Vector2.Lerp(Near(N(1), F(2), F(3)), Near(N(1), F(4), F(5)), t), 3); }
                 Do(1, () => { Check(Hand.GhostCount > 0, "no ghosts while the right button is dragged"); Console.WriteLine($"  {Hand.GhostCount} ghosts"); }); Do(3, () => _app.Hands.Button(1, false)); return true;
+            case "rdown": Mouse(() => Near(N(1), F(2), F(3)), 3); Do(2, () => _app.Hands.Button(1, true)); return true;
+            case "rmove": for (var k = 1; k <= 6; k++) Mouse(() => Near(N(1), F(2), F(3)), 2); return true;
+            case "rup": Do(3, () => _app.Hands.Button(1, false)); return true;
             case "rface":
                 Mouse(() => Someone(Soldiers(N(1)).Number) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); Mouse(() => Near(N(1), F(2), F(3)), 6); Do(3, () => _app.Hands.Button(1, false)); return true;
             case "seesquad": Do(1, () => { if (Someone(Soldiers(N(1)).Number) is { } b) See(new((float)b.X, (float)b.Z), F(2), C.Camera.YawDeg); }); Mouse(() => Someone(Soldiers(N(1)).Number) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true;

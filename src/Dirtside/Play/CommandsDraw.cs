@@ -55,8 +55,8 @@ public sealed partial class Commands
 
     private string Label(int i)
     {
-        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer) return l.Text;
-        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}{Grade(g)}. {g.Doing}{(g.Player ? "" : " (computer)")}"; return l.Text;
+        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued) return l.Text;
+        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire (lifted while they attack)" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
