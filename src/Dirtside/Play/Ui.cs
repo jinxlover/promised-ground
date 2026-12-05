@@ -237,6 +237,8 @@ public sealed class Ui(UiPass pass) : IUi
         Rect(at, new Vector2(w, h), Black with { W = 0.97f }, 4); Rect(at, new Vector2(2, h), Orange, 0); for (var i = 0; i < lines.Length; i++) Letters(at + new Vector2(10, 6 + i * 19), lines[i], Bone, 14); _topNow = false;
     }
     private bool _topNow;
+    /// <summary>What is drawn in here lies over every panel: for the tutorial's shade and arrow. Nothing in it can be clicked.</summary>
+    public void Above(Action draw) { var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { draw(); } finally { _topNow = was; _clip = clip; } }
 
     // ---- Loose on the window
 
