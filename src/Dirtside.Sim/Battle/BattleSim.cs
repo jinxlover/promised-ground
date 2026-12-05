@@ -82,8 +82,13 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>Feet press the grass down, a few bodies each tick.</summary>
     private void Tread(Earth e)
     {
-        e.Now = _tick; for (var i = _tick % 32; i < _b.Length; i += 32) { ref var b = ref _b[i]; if (!b.Gone && !b.Riding && !b.InTrench && b.VX * b.VX + b.VZ * b.VZ > 0.1f) e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); }
+        e.Now = _tick; var r = _tick % 32; if (_w is null) { for (var i = r; i < _b.Length; i += 32) Treads(e, i); return; }
+        // In a war thousands may walk at once: at most so many feet a tick, beginning each time somewhere else, so a march costs the same as a patrol.
+        var n = (_b.Length - r + 31) / 32; var start = (int)((uint)(_tick / 32) * 2654435761u % (uint)Math.Max(1, n)); var left = MostTread; for (var j = 0; j < n && left > 0; j++) if (Treads(e, r + (start + j) % n * 32)) left--;
     }
+    /// <summary>Feet a tick in a war, at most. One costs some microseconds on the one thread; 5,000 bugs on the march made 155 a tick.</summary>
+    private const int MostTread = 24;
+    private bool Treads(Earth e, int i) { ref var b = ref _b[i]; if (b.Gone || b.Riding || b.InTrench || b.VX * b.VX + b.VZ * b.VZ <= 0.1f) return false; e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); return true; }
 
     // Measuring only: nothing in the battle reads these.
     private readonly long[] _clock = new long[5]; private void Clock(int k, ref long t) { var now = System.Diagnostics.Stopwatch.GetTimestamp(); _clock[k] += now - t; t = now; }
