@@ -1,6 +1,6 @@
 # LOOP: the joined base (loop/base)
 
-**State: joined and running.** The four foundations are one: a war on a generated planet of 32 km begins from the menu, runs, is saved and loaded with the same number, and can be seen from a soldier out to the whole planet. Supply, building, the Hive as an enemy and officers are still the stand-ins of `loop-base.md`. Plan: `../LOOP.md`. Where parts meet: `../CONTRACTS.md`. Every wish and its state: `../DEMO_TABLE.md`.
+**State: joined and running; build, hive and hands joined on 5 December (last section).** The four foundations are one: a war on a generated planet of 32 km begins from the menu, runs, is saved and loaded with the same number, and can be seen from a soldier out to the whole planet. Supply, building, the Hive as an enemy and officers are still the stand-ins of `loop-base.md`. Plan: `../LOOP.md`. Where parts meet: `../CONTRACTS.md`. Every wish and its state: `../DEMO_TABLE.md`.
 
 **Try it:** menu, *New war*, *Begin*. `Dirtside --play --war`. Without a window: `Dirtside.Tool planet --fight --also | --march --where | --hour | --hash`, `Dirtside.Tool save --bench --fights --half 16000 --apart 18000 --squads 0 --bugs 5000`. The hidden check: `tools/planet.smoke.txt`.
 
@@ -76,3 +76,32 @@ The user's words for this run: *"Add one armed vehicle"*. **Joined:** pace, work
 - The whole war played once by orders, the breaking test and the new player's check: not started (they come last).
 - **planet --age (5 hours asked, 4 threads):** hour 1: 473 MB kept, ground 5,000 pages, save 16 MB (stands still 143 ms), **0.87 ms a tick, 58 times as fast**, 4,634 bytes a tick. Stopped by me after hour 1 when this run had to end; hours 2 to 5 were not measured.
 - **Not run at the join:** the whole test suite at once (each merge ran its tracks' tests), the window's own test project, the labels check with 10,000 bugs and 50 squads.
+
+## Join of build, hive and hands (5 December 2026)
+**Joined in this order:** loop/build (5e298b1), loop/hive (c6e587f), loop/hands (430afb9). None was skipped. After each: the solution built, the track's tests passed, the old battle stayed **7AF4A401445AFBE1** (`battle --hash --country`, 1, 3 and 10 threads), `EverythingIsSavedOrMarked` passed.
+
+### What I changed while joining
+- **war.json:** build's trench line, bunker and listening post kept beside the Hive's psy tower, whose reach is now 500 m (hive, as LOOP.md says).
+- **Orders.cs (rules):** build's rule (Engineers given an order are the player's) kept in front of hands' `GiveHands`.
+- **Fall back** (hands' `BackTo`) also goes to build's trench lines (they stand in them) and bunkers. Build's `Rear` is gone; nothing called it.
+- **Fire at buildings** (build) now lifts with hold fire while an attack order lasts, like hands' rule for bugs.
+- **Hands' ghost and face tests** turn off the squad's engineer: 12 s after a squad stands, build's engineer walks 5 m ahead to heap banks, which moved him off his ghost. In the game that still happens (see below).
+- **Window:** the order and formation buttons move clear of the F12 panel (they were written under it). Tutorial: two sentences say what Engineers do now (nothing rises without them; idle ones mend). Hidden-window scripts: `tools/labels.smoke.txt` and three new words (`f12`, `labels`, `bugs`). The tutorial script checked hold fire one step too late; it checks before the step that lets go now.
+- Already wired by the tracks and checked: the Hive answers damage to its buildings by rifles (reads `HurtAt`), carriers take dead soldiers so "Fill a squad" can come sooner, deeper mines leave the Hive's digs alone, the New war page sets how fast the Hive changes.
+
+### Measured
+- **Every test once:** rules 75 of 75 (2 min 17 s), window 462 of 462 (24 s).
+- **Tutorial walked again, hidden, with the real rules:** all 25 steps to the goal (Engineers really built the mine and works; squads really held fire until the step that lets go), every panel button, the gun truck made and sent, fast time stopped by a fight, a New war setting through a save: **56 checks, 0 wrong.** Keys in both layouts (`hands.smoke.txt`): 81, 0 wrong. The generic walk: 168, 0 wrong, a recording replayed exactly. Pictures: `E:/Dirtside-data/out/loop-join3`.
+- **Labels in a crowd:** 50 squads, 10,000 bugs, every F12 ground box ticked, all selected: at 300 m, 700 m (45 shown of 72 asked), 2.5 km (18 of 96) and the whole planet: **0 overlapping.** Broken on purpose (boxes made wider): it failed.
+- **Three fights at once** on the standard planet (687 soldiers, 16,870 bugs in all), 120 s: **4.09 ms a tick**, 99 in 100 under 11.6, worst 138 (the first tick); 212 MB kept; 24 KB allocated a tick; 3,105 stuck-bug events.
+- **planet --age, 6 game hours in 11.1 minutes** (seed 7, 4 threads): 0.85, 1.33, 1.46, 1.71, 1.81, 2.02 ms a tick (59, 38, 34, 29, 28, 25 times as fast). The Hive woke in hour 2 and **the war was not lost in 6 hours** (before the hive joined it was lost at 3:20). Memory 466 to 628 MB kept, level from hour 2 within 40 MB; changed ground 5,009 to 5,569 pages, within its limit; save 17 to 18 MB, standing still 11 to 13 ms after the first hour (165 ms cold). The tick still grows slowly while the Hive is awake and grows; not proven why (more bugs, as the hive run showed).
+
+### Still missing for this demo (honest)
+- **The whole war was not played again after this join** (`Dirtside.Tool whole`). It must be before the user gets the demo: Engineers now really build and the Hive now defends itself and answers a siege.
+- Not built (hands): moving, turning and holding fire for guns; orders on the minimap; hold Alt; gun aiming keys; Ctrl+U does nothing in a war; ghosts are rings, not see-through soldiers; formation Auto is a line; no formation while walking.
+- War trenches are dug ground: no trench cover of the old battle. Bunker is a plain box. "Fill a squad" waits until the dead are gone (fetched, or 4 minutes).
+- The squad's own engineer leaves his ghost place 12 s after his squad stands, to heap banks 5 m in front of it.
+- Wild bugs don't fight each other. Stuck-bug counts are high in crowds. The Hive's siege was tested with a cheat's shells, not real pits.
+- `HOW TO PLAY.md` (main folder, not in this copy) still has the old keys: right click moves, A attacks, S stops, T falls back, Ctrl+U, Shift queues, Z X C V formations.
+- Small bug-count signs can peek out under a label's plate.
+- The breaking test and the new player's check: not started (they come last).
