@@ -12,6 +12,8 @@ public sealed partial class BattleSim
     /// <summary>An officer is with them, or near enough.</summary>
     private bool Officered(Squad q) => q.Led;
     /// <summary>The ship has sent out an officer: he takes over the nearest squad of soldiers that has none. One thread.</summary>
+    /// <summary>A squad of soldiers that stands and has no officer: then an officer can be made.</summary>
+    private bool OfficerWanted() { for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able > 0 && q.Trade == Trade.Soldiers && !(q.Spare && q.Used == 0) && !HasOfficer(q)) return true; } return false; }
     private void Commission(float x, float z)
     {
         var best = -1; var bd = float.MaxValue;
