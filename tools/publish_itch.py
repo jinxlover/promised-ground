@@ -41,6 +41,12 @@ def runtime():
     if not os.path.isdir(d): sys.exit(f"The package Microsoft.NETCore.App.Runtime.win-x64 {have} (.NET itself, about 30 MB, from nuget.org) is not on this PC. Ask before downloading it.")
     return d
 
+def visual_c(game):
+    """Microsoft's Visual C++ files, which jolt, shaderc, glfw and others need and not every PC has. From Visual Studio's own Redist folder: those may be given along with a program."""
+    import glob
+    found = sorted(glob.glob(r"C:\Program Files*\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT"), key=lambda d: [int(x) for x in re.search(r"MSVC\\([\d.]+)", d)[1].split(".")])
+    if not found: sys.exit("Visual Studio's Redist folder with the Visual C++ files isn't on this PC, and the download must have them.")
+    for n in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"): copy(os.path.join(found[-1], n), os.path.join(game, n))
 def main():
     whole = "--all" in sys.argv; runtime(); brand = os.path.join(HERE, "assets", "brand"); fit = all(os.path.isfile(os.path.join(brand, n)) for n in ("brutal_logo.png", "NOTICE.txt")); mark = "" if fit else " NOT FOR RELEASE"
     os.makedirs(OUT, exist_ok=True); new = os.path.join(OUT, SHORT + ("-all" if whole else "") + " (being made)"); shutil.rmtree(new, ignore_errors=True); game = os.path.join(new, NAME); packed = os.path.join(new, "packed"); t = time.time()
@@ -60,7 +66,7 @@ def main():
     made = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h"], capture_output=True, text=True, check=True).stdout.strip(); changed = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "-uno"], capture_output=True, text=True, check=True).stdout.strip()
     day = time.strftime("%Y-%m-%d"); text(os.path.join(game, "version.txt"), f"{NAME}, {time.strftime('%Y-%m-%d %H:%M')}, {made}{' with changes' if changed else ''}{mark}\n"); licences(os.path.join(game, "LICENSES"))
     text(os.path.join(game, "README.txt"), open(os.path.join(HERE, "tools", "itch_readme.txt"), encoding="utf-8").read().replace("{NAME}", NAME).replace("{DAY}", day)); fit and copy(os.path.join(brand, "NOTICE.txt"), os.path.join(game, "NOTICE.txt"))
-    check(game); now = os.path.join(OUT, SHORT + ("-all" if whole else "") + mark); shutil.rmtree(now, ignore_errors=True)
+    visual_c(game); check(game); now = os.path.join(OUT, SHORT + ("-all" if whole else "") + mark); shutil.rmtree(now, ignore_errors=True)
     if os.path.exists(now): sys.exit(f"{now} is in use, so the new one waits in {new}")
     os.rename(new, now); game = os.path.join(now, NAME); n = sum(len(f) for _, _, f in os.walk(game)); print(f"{now}: {n} files, {size(game) / 1e6:.0f} MB")
     if whole: return

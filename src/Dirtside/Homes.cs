@@ -74,6 +74,7 @@ public sealed class PlainTrouble(string words, string detail, Exception? inner =
             if (said.Contains("GPU did not finish")) return "The graphics card took too long and the game gave up waiting.\n\nThe next start will use low graphics.";
             if (x is OutOfMemoryException || said.Contains("OutOfHostMemory")) return "Windows has no memory left for the game.\n\nPlease close other programs and start it again.";
             if (x is Assets.AssetException or FileNotFoundException or DirectoryNotFoundException) return "Some of the game's files are missing or damaged.\n\nPlease unpack the whole zip into a new folder and start the game from there. It cannot be started from inside the zip.";
+            if (x is DllNotFoundException && !File.Exists(Path.Combine(Environment.SystemDirectory, "vulkan-1.dll"))) return "The game draws with Vulkan, which comes with the driver of the graphics card, and this PC doesn't have it.\n\n" + Driver;
             if (x is DllNotFoundException or BadImageFormatException) return "A file the game needs could not be loaded.\n\nPlease unpack the whole zip into a new folder and start the game from there.";
         }
         return null;
