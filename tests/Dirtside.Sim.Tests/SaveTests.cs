@@ -36,7 +36,7 @@ public class SaveTests : IDisposable
     /// <summary>A fight with everything in it: shells in the air, people falling, others on the ground, a building half built, craters, smoke.</summary>
     private static BattleSim Fight(int threads)
     {
-        var s = BattleSim.NewWar(11, new WarSetup(Half: 600, Apart: 600, Squads: 8, Bugs: 1500), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.buildings.depot.seconds"] = 400 }), threads); var n = s.War; s.Building(n.Ours, out var ship); s.Building(n.Theirs, out var hive); s.Do(new Cheat(CheatKind.CommandBugs, 1));
+        var s = BattleSim.NewWar(11, new WarSetup(Half: 600, Apart: 600, Squads: 8, Bugs: 1500), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.buildings.depot.seconds"] = 400, ["war.start.mortars"] = 4 }), threads); var n = s.War; s.Building(n.Ours, out var ship); s.Building(n.Theirs, out var hive); s.Do(new Cheat(CheatKind.CommandBugs, 1));
         s.Give(new Order(OrderKind.Build, -1, ship.X - 70, ship.Z + 90, What: WarTests.Kind(s, "depot"))); s.Give(new Order(OrderKind.Make, n.Ours, What: WarTests.Make(s, "squad"))); var mid = (ship.X + hive.X) / 2; for (var k = 0; k < 8; k++) s.Give(new Order(OrderKind.Attack, k, mid, ship.Z + (k - 4) * 25)); for (var k = 0; k < 12; k++) s.Give(new Order(OrderKind.Attack, s.FirstHousehold + k, mid + 40, ship.Z));
         var mortars = new GroupInfo[512]; var g = mortars[..s.CopyGroups(mortars)].First(x => x.Kind == GroupKind.Mortars).Number; var buildings = new BuildingNow[512];
         for (var i = 0; i < 6000; i++)

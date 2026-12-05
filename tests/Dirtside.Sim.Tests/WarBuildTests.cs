@@ -94,9 +94,17 @@ public class WarBuildTests(ITestOutputHelper said)
     }
 
     [Fact]
+    public void ASquadsEngineerStaysOnHisPlaceUnlessALineIsDrawn()
+    {
+        // The owner's ghosts must stay true (sceptic, 5 December 2026): with the standard kit of 0 he heaps nothing by himself.
+        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }, With(("war.start.engineers", 0))); var q = Squads(s).First(x => x.Able > 0 && x.Trade == Trade.Soldiers);
+        for (var i = 0; i < 20 * 90; i++) s.Step(); Assert.Equal(0, q.Heaped);
+    }
+
+    [Fact]
     public void ASquadsEngineerHeapsBanksWhereItStandsAndNothingElse()
     {
-        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }, With(("war.start.engineers", 0))); var q = Squads(s).First(x => x.Able > 0 && x.Trade == Trade.Soldiers); var ship = B(s, s.War.Ours); var depot = Order(s, "depot", new(q.X + 15, q.Z));
+        using var s = BattleSim.NewWar(9, Small with { Squads = 1 }, With(("war.start.engineers", 0), ("war.builders.kit", 8))); var q = Squads(s).First(x => x.Able > 0 && x.Trade == Trade.Soldiers); var ship = B(s, s.War.Ours); var depot = Order(s, "depot", new(q.X + 15, q.Z));
         for (var i = 0; i < 20 * 90; i++) s.Step(); Assert.Equal(8, q.Heaped); Assert.Equal(0, B(s, depot).Built); // his kit: eight banks; a depot is not his to build
         var g = (Footing)Field(s, "_g"); var at = (Vector2)Call(s, "HeapSpot", q, 3)!; Assert.True(g.Drawn(at.X, at.Y) - g.Drawn(at.X + 30, at.Y + 30) > -5, "sanity");
         var line = Order(s, "bank", new(q.X + 10, q.Z - 12), -1, new Vector2(0, 24)); for (var i = 0; i < 20 * 600 && B(s, line).Built < 1; i++) s.Step(); Assert.True(B(s, line).Built >= 1, $"the bank line beside the squad: {B(s, line).Built:P0}, {B(s, line).Why}");

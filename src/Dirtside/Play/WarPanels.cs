@@ -50,6 +50,9 @@ public sealed class WarPanels : IPlayPart
         if (_alerts) Alerts(c, ui);
     }
 
+    /// <summary>The right-hand panels end above the corner's buttons and the alerts, and scroll (nothing lies over anything else).</summary>
+    private static float Tall(IUi ui, Vector2 at) => MathF.Max(160, ui.Size.Y - 290 - at.Y);
+
     /// <summary>Three buttons that open the side's panels.</summary>
     private void Corner(PlayContext c, IUi ui)
     {
@@ -66,7 +69,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Building(PlayContext c, IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
     {
-        if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, 0), false)) { ui.EndPanel(); return; }
+        if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
         ui.Text(k.Means, Ui.Dim, 14);
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
@@ -128,8 +131,8 @@ public sealed class WarPanels : IPlayPart
     {
         var n = 0; foreach (var m in _makes)
         {
-            if (m.Side != Side.Humans || m.Made != Made.Research) continue; if (n++ % 2 == 1) ui.SameLine(); ui.Call("research." + m.Name);
-            var off = m.Done ? "Done" : m.Why != "" ? m.Why : null; if (ui.Button(m.Done ? m.Shown + ": done" : m.Shown, 180, off)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("research " + m.Name); }
+            if (m.Side != Side.Humans || m.Made != Made.Research) continue; n++; ui.Call("research." + m.Name); // one a row, so that the whole name can be read
+            var off = m.Done ? "Done" : m.Why != "" ? m.Why : null; if (ui.Button(m.Done ? m.Shown + ": done" : m.Shown, Wide - 28, off)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("research " + m.Name); }
         }
         if (n == 0) ui.Text("Nothing to research.", Ui.Dim, 13);
     }
@@ -165,8 +168,10 @@ public sealed class WarPanels : IPlayPart
 
     private void Line(IUi ui, in LineNow l)
     {
-        var from = _war!.Building(l.From, out var f) && KindOf(f) is { } k ? k.Shown : "a store"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting => "waits", LineState.Cut => "CUT", _ => "nothing to bring" };
-        ui.Text($"From {from.ToLowerInvariant()}: {state}, {l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}{(l.Why != "" ? ". " + l.Why : "")}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting ? Amber : Ui.Bone, 14);
+        var ship = _war!.Building(l.From, out var f) && KindOf(f) is { Does: Purpose.Headquarters }; var from = KindOf(f) is { } k && l.From == f.Number ? k.Shown : "a store"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "a store";
+        var empty = l.State == LineState.Quiet || l.Why == "Nothing there to bring"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting when !empty => "waits", LineState.Cut => "CUT", _ => "nothing to bring" };
+        var why = empty ? ship ? " (the ship keeps back what building needs: F1, The ship keeps for building)" : "" : l.Why != "" ? ". " + l.Why : "";
+        ui.Text($"{from} to {to.ToLowerInvariant()}: {state}, {l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}{why}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting && !empty ? Amber : Ui.Bone, 14);
     }
 
     /// <summary>Minutes of fighting in a store at the side's use of the last two minutes; -1: nothing is used.</summary>
@@ -180,7 +185,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Research(PlayContext c, IUi ui, Vector2 at)
     {
-        if (ui.Panel("research", "Research", at, new Vector2(Wide, 0), false))
+        if (ui.Panel("research", "Research", at, new Vector2(Wide, Tall(ui, at)), false))
         {
             ui.Text("The ship researches one thing at a time. Most open something new.", Ui.Dim, 14); var ship = _war!.War.Ours; ResearchButtons(c, ui, ship);
             foreach (var m in _makes) if (m.Side == Side.Humans && m.Made == Made.Research) ui.Text($"{m.Shown}: {m.Means} {Price(m.Cost)}, {m.Seconds / 60:0.#} min.", m.Done ? Ui.Dim : Ui.Bone, 13);
@@ -191,7 +196,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
-        if (ui.Panel("supply", "Supply", at, new Vector2(Wide, 0), false))
+        if (ui.Panel("supply", "Supply", at, new Vector2(Wide, Tall(ui, at)), false))
         {
             var w = _war!.War; ui.Text($"Trucks {w.Trucks}, {w.TrucksIdle} with nothing to do.    Workers {w.Workers}, {w.WorkersFree} free.", Ui.Bone, 14);
             ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;
@@ -208,12 +213,12 @@ public sealed class WarPanels : IPlayPart
     /// <summary>The last things worth hearing. A click goes there; Home does the same, one after another.</summary>
     private void Alerts(PlayContext c, IUi ui)
     {
-        if (_newsN == 0) return; const float wide = 360; if (ui.Panel("alerts", "Alerts (Home goes there)", new Vector2(ui.Size.X - wide - 164, ui.Size.Y - 280), new Vector2(wide, 0)))
+        if (_newsN == 0) return; const float wide = 360; /* it ends above the strip of squads and its line of help, and scrolls */ if (ui.Panel("alerts", "Alerts (Home goes there)", new Vector2(ui.Size.X - wide - 164, ui.Size.Y - 280), new Vector2(wide, 108)))
         {
-            for (var i = 0; i < _newsN && i < 5; i++)
+            for (int i = 0, shown = 0; i < _newsN && shown < 5; i++)
             {
-                var n = _news[i]; var ago = (_war!.Tick - n.Tick) / ISimView.TicksPerSecond; var ink = n.Kind switch { NewsKind.Alarm => Red, NewsKind.Bad => Amber, NewsKind.Good => Green, _ => Ui.Bone };
-                var words = $"{(ago < 60 ? $"{ago} s" : $"{ago / 60} min")}  {n.Words}"; ui.Call("alert." + i); if (n.X != 0 || n.Z != 0) { if (ui.Button(words, wide - 24)) { c.Go(new Vector2(n.X, n.Z), Math.Clamp(c.Camera.ViewWidthMetres, 90, 220)); c.Deeds.Did("alert"); } } else ui.Text(words, ink, 13);
+                var n = _news[i]; var twice = false; for (var j = 0; j < i; j++) twice |= _news[j].Words == n.Words; if (twice) continue; shown++; /* the same words once: the newest */ var ago = (_war!.Tick - n.Tick) / ISimView.TicksPerSecond; var ink = n.Kind switch { NewsKind.Alarm => Red, NewsKind.Bad => Amber, NewsKind.Good => Green, _ => Ui.Bone };
+                var words = $"{(ago < 60 ? $"{ago} s" : $"{ago / 60} min")}  {n.Words}"; ui.Call("alert." + (shown - 1)); if (n.X != 0 || n.Z != 0) { if (ui.Button(words, wide - 24)) { c.Go(new Vector2(n.X, n.Z), Math.Clamp(c.Camera.ViewWidthMetres, 90, 220)); c.Deeds.Did("alert"); } } else ui.Text(words, ink, 13);
             }
         }
         ui.EndPanel();

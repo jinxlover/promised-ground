@@ -146,7 +146,7 @@
       "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]},
       "afterThree": {"name": "Each team beyond three adds", "means": "On one building, as a share of a team. More teams build faster, with less gain after three.", "range": [0, 1], "unit": "%"},
       "smallArms": {"name": "Rifles and machine guns against buildings", "means": "Share of their damage that counts, before the building's armour. Howitzers count in full.", "range": [0, 2], "unit": "%"},
-      "kit": {"name": "Banks a squad's engineer heaps in one place", "means": "Then his kit is empty until the squad moves on.", "range": [0, 40]},
+      "kit": {"name": "Banks a squad's engineer heaps by himself", "means": "In one place, 5 m in front of his squad, when it has stood still a while. 0: he leaves his place only to build a bank or trench line you drew near his squad, so the ghosts stay true.", "range": [0, 40]},
       "squadEngineer": {"name": "A squad's engineer builds as fast as", "means": "A share of a team of Engineers. Only banks and trench lines.", "range": [0, 2], "unit": "%"},
       "lineStep": {"name": "A line's price pays for (m)", "means": "Banks and trench lines cost their price for each so many metres.", "range": [1, 100]},
       "longest": {"name": "Longest line in one order (m)", "means": "Banks and trench lines.", "range": [10, 2000]},
