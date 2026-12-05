@@ -15,7 +15,9 @@ public sealed partial class Commands : IPlayPart
         /// <summary>The left button is down after M, A or P.</summary>
         Armed,
         /// <summary>Before the war: the button held on the target for one second.</summary>
-        Hold }
+        Hold,
+        /// <summary>Handing squads to the AI commander in Advance: one click for its goal (CommandsAide.cs).</summary>
+        AideGoal }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
     private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
@@ -57,6 +59,7 @@ public sealed partial class Commands : IPlayPart
             case Hand.Armed: ArmedHeld(c, input); break;
             case Hand.Right: RightHeld(c, input); break;
             case Hand.Hold: HoldOn(c, input); break;
+            case Hand.AideGoal: AideGoal(c, input); break;
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
                 if (!input.OverPanel) { _over = Under(c, input.Mouse, out _); if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _chosen.Count > 0) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed) Say("Nobody is selected. Click a soldier or drag a box first"); } break;
@@ -74,6 +77,7 @@ public sealed partial class Commands : IPlayPart
             input.Take(m["artillery"]); _saidUntil = 0; if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
             else if (!AnyGuns()) Say("There are no guns left to fire"); else { _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
         }
+        if (_hand == Hand.AideGoal && input.Pressed.Contains("Escape")) { input.Take("Escape"); AideAdvance(c, null); return; } // Esc: towards the default goal
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         for (var k = 1; k <= 9; k++)
         {
@@ -83,7 +87,7 @@ public sealed partial class Commands : IPlayPart
             if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } _chosen.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
         }
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; _chosen.Clear(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); c.Deeds.Did("select army"); }
-        if (input.Ctrl && input.Take("U")) { if (_chosen.Count == 0) Say("Nobody is selected. Click a soldier or drag a box first"); else { All(c, OrderKind.Auto); Say("The computer commands them again"); } }
+        if (input.Ctrl && input.Take("U")) AideKey(c); // in a war: the AI commander's strip (CommandsAide.cs); in a battle: back to the computer
         if (input.Ctrl || input.Alt || c.BarOpen) return; // Ctrl or Alt held: plain letters do nothing; the build bar's letters are its own
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);

@@ -39,6 +39,8 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public int WokenAt = -1;
     /// <summary>Grows whenever cover is made or lost (a trench dug, a bunker built or broken), so idle squads look again.</summary>
     public int CoverVersion;
+    /// <summary>The AI troop commander (Build 3, item 21): what it was told, its lines, its seat. Its brain is made again from this after a load.</summary>
+    public readonly AideState Aide = new();
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
 }
@@ -233,7 +235,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
+        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>

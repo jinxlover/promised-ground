@@ -16,7 +16,7 @@ public sealed partial class Commands
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : White, 2);
         DrawOrders(c, ui); Holding(ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(c, ui); DrawButtons(c, ui);
+        DrawStrip(c, ui); DrawButtons(c, ui); DrawAide(c, ui);
     }
 
     /// <summary>STAND-IN (the owner's rule: front, back, what it is, whose, what it does): over each gun truck, a gun post in our colour whose barrel turns the way its gunner aims.
@@ -66,8 +66,8 @@ public sealed partial class Commands
 
     private string Label(int i)
     {
-        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued) return l.Text;
-        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire (lifted while they attack)" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Player ? "" : " (computer)")}"; return l.Text;
+        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide) return l.Text;
+        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire (lifted while they attack)" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
@@ -138,7 +138,7 @@ public sealed partial class Commands
         {
             ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k % _cols * _cell.X + pad, k / _cols * _cell.Y); var low = _rows > 1; var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size - new Vector2(0, low ? 2 : 0), mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
             ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g));
-            ui.TextAt(at + new Vector2(4, low ? 4 : 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? "GT" + Num(g.Number + 1) : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if ((!Guns(g) || _cell.X > 60) && (!low || _cell.X >= 44)) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), low ? 3 : 5), Num(g.Able), gone ? Grey : White, low ? 13 : 15); if (gone) continue;
+            ui.TextAt(at + new Vector2(4, low ? 4 : 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? "GT" + Num(g.Number + 1) : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if (g.Aide > 0 && !gone) ui.TextAt(at + new Vector2(size.X / 2, low ? 3 : 5), "C", Teal, low ? 11 : 13, true); /* the AI commander has them */ if ((!Guns(g) || _cell.X > 60) && (!low || _cell.X >= 44)) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), low ? 3 : 5), Num(g.Able), gone ? Grey : White, low ? 13 : 15); if (gone) continue;
             Bar(low ? 21 : 27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(low ? 26 : 34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f }); if (g.HoldsFire) ui.Box(at + new Vector2(size.X - 7, low ? 15 : 20), new Vector2(4, 4), g.Suspended ? Grey : Red, 1);
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
@@ -153,6 +153,7 @@ public sealed partial class Commands
     /// <summary>One line that says what the hands will do now.</summary>
     private string Help()
     {
+        if (_hand == Hand.AideGoal) return "Click where the commander advances towards.  Right click or Esc: towards the Hive, or where orbit saw it";
         switch (_hand)
         {
             case Hand.Aim: return _smoke ? "Press and drag a line for the smoke, then let go.  Esc or right click: never mind" : _size switch { FireSize.Short => "Press and drag a line where the shells should fall, then let go.  Now: short (G: longer)  Esc or right click: never mind", FireSize.Full => "Press and drag a line where the shells should fall, then let go.  Now: long (G: until you say stop)  Esc or right click: never mind", _ => "Press and drag a line where the shells should fall, then let go.  They fire until you select them and press H (G: short)  Esc or right click: never mind" };

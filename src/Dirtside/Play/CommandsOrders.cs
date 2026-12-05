@@ -242,6 +242,7 @@ public sealed partial class Commands
         var at = new Vector2(8, (c.War is not null ? ui.Size.Y - 356 : _stripAt.Y - 40) - 112); /* clear of the small map's top edge */ if (ui is Ui u && u.Where("panel developer", out var dev) && dev.At.Y + dev.Size.Y > at.Y) at.X = dev.At.X + dev.Size.X + 8; /* join: never under F12's panel */ if (ui.Panel("orders", "", at, new Vector2(4 * 112 + 22, 0), false))
         {
             for (var i = 0; i < Buttons.Length; i++) { if (i % 4 != 0) ui.SameLine(); ui.Call("order." + Buttons[i].Deed); var off = !walkers && Buttons[i].Deed is "move" or "attack" or "patrol" or "back" or "holdfire" ? "Guns stay where they are" : null; if (ui.Button(_says[i], 108, off)) Do(c, Buttons[i].Deed, false); }
+            if (_atWar) { ui.SameLine(); ui.Call("order.commander"); if (ui.Button(_aideOpen ? "[Commander]" : "Commander", 108, walkers ? null : "Guns stay yours")) _aideOpen = !_aideOpen; } // hand them to the AI commander (Ctrl+U)
             for (var i = 0; i < Rows.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? "[" + _says[Buttons.Length + i] + "]" : _says[Buttons.Length + i], 86, walkers ? null : "Guns have no formation")) { if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); } }
         }
         ui.EndPanel();
@@ -259,7 +260,7 @@ public sealed partial class Commands
             (K("holdfire"), "hold fire, on or off. An attack order lifts it until the attack is over"), ($"{K("patrol")}, then click", "patrol to and fro"), (K("back"), "fall back to cover, away from the bugs. Again: one further"),
             ("Shift with an order", "do this next, after what they do now (up to 8)"), ($"{K("line")} {K("loose")} {K("column")} {K("ring")}", "formation: line, loose, column, ring. The lit one again: Auto"),
             ($"{K("artillery")}, then drag", "shells along that line. Again: more of them. Shift+" + K("artillery") + ": smoke"), ("Ctrl+1 to 9 / 1 to 9 / Shift+1 to 9", "save a group / pick it, twice goes there / add the selection to it"),
-            ("Ctrl+A", "the whole army, guns too, not Engineers"), ($"{K("idle.squad")}  {K("idle.engineers")}", "next idle squad / next idle Engineers"), (K("next"), "of a mixed selection: only the next kind"), ("Ctrl+U", "give them back to the computer"),
+            ("Ctrl+A", "the whole army, guns too, not Engineers"), ($"{K("idle.squad")}  {K("idle.engineers")}", "next idle squad / next idle Engineers"), (K("next"), "of a mixed selection: only the next kind"), ("Ctrl+U", "in a war: hand them to the AI commander, Advance or Defend (any order takes a squad back). In a battle: back to the computer"),
             ("Before the war", "an order that would start it needs the button held for one second. Red: there they open fire. Yellow: about to"),
         ];
     }
