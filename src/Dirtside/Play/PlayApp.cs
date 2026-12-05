@@ -111,7 +111,7 @@ public sealed partial class PlayApp
     private static void Trouble(Exception? e, bool smoke)
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (smoke) { Console.Error.WriteLine(e); ProblemReport.SaveCrash(e); return; }
-        var report = ProblemReport.SaveCrash(e); var words = e?.GetBaseException().Message ?? "Something went wrong."; if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
+        var report = ProblemReport.SaveCrash(e); var words = Headroom.Words(e); if (words.Length > 600) words = words[..600] + "..."; MessageBoxW(0, $"Dirtside had to stop.\n\n{words}{(report != "" ? $"\n\nEverything we need to find out why is in this file. Please send it to us:\n{report}" : GameLog.Path != "" ? $"\n\nThe whole story is in\n{GameLog.Path}" : "")}", "Dirtside", 0x10);
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>

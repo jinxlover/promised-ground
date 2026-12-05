@@ -58,7 +58,7 @@ public sealed partial class DevPart : IPlayPart
     {
         switch (_tool)
         {
-            case Tool.Put: Do(c, new Cheat(CheatKind.Put, _what, Counts[_count], at.X, at.Y)); break;
+            case Tool.Put: if (Headroom.Refuse(Counts[_count]) is { } no) Say(no); else Do(c, new Cheat(CheatKind.Put, _what, Counts[_count], at.X, at.Y)); break;
             case Tool.Burst: Do(c, new Cheat(CheatKind.Burst, X: at.X, Z: at.Y, Size: Sizes[_size])); break;
             case Tool.Kill or Tool.Hurt or Tool.Heal: Do(c, new Cheat(_tool == Tool.Kill ? CheatKind.Kill : _tool == Tool.Hurt ? CheatKind.Hurt : CheatKind.Heal, X: at.X, Z: at.Y, Size: _radius)); break;
             case Tool.Bring:
