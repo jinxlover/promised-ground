@@ -1,12 +1,13 @@
 """Make the build the owner plays.
 
-    python tools/publish_play.py
+    python tools/publish_play.py [FOLDER]
 
 Publishes Release to E:/Dirtside-data/play/Dirtside with its data and assets. A build that stands there becomes "Dirtside (previous)";
 the one before that goes. It is made beside first, so a failed publish leaves the old build alone. Needs the .NET 10 runtime, which is on this PC.
+FOLDER: somewhere else than E:/Dirtside-data/play, to try a build before the owner gets it.
 """
 import os, shutil, subprocess, sys, time
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = r"E:\Dirtside-data\play"
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else r"E:\Dirtside-data\play"
 NOW, OLD, NEW = (os.path.join(OUT, n) for n in ("Dirtside", "Dirtside (previous)", "Dirtside (being made)"))
 
 def main():

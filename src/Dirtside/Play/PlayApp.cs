@@ -21,7 +21,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class PlayApp
 {
-    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash: that part)";
+    public const string Usage = "usage: Dirtside --play [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash: that part; --script FILE: what the file says, see PlaySmoke.Script.cs)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] Speeds = [0.25f, 0.5f, 1, 2, 4];
 
     private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
@@ -51,7 +51,7 @@ public sealed class PlayApp
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null; var check = false; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; var check = false; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
@@ -60,7 +60,7 @@ public sealed class PlayApp
                 switch (flag)
                 {
                     case "--play-smoke": folder = Path.GetFullPath(v); break; case "--minutes": minutes = double.Parse(v, CultureInfo.InvariantCulture); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
-                    case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
+                    case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--script": script = Path.GetFullPath(v); break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
         }
@@ -76,7 +76,7 @@ public sealed class PlayApp
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new InvalidOperationException($"Windows could not open a window for the game: {code} {message}"); }
             _ = Vulkan.GetInstanceProcAddr; // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay }, smoke ? new PlaySmoke(folder!, minutes) { Only = only } : null).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null).Run(); } finally { Glfw.Terminate(); }
         }
         catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }

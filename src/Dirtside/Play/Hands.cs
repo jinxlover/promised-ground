@@ -26,6 +26,8 @@ public sealed class Hands
     public void Key(string key, bool down) { if (down) { _held.Add(key); _pressed.Add(key); } else _held.Remove(key); }
     public void Button(int b, bool down) { if (b < 0 || _down[b] == down) return; _down[b] = down; (down ? _press : _release)[b] = true; }
     public void Move(Vector2 at) => _mouse = at;
+    /// <summary>The cursor, in pixels of the window.</summary>
+    public Vector2 At => _mouse;
     public void Wheel(float by) => _wheel += by;
     public void Type(string letters) => _typed += letters;
     /// <summary>Another program is in front: nothing stays held down.</summary>

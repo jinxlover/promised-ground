@@ -13,7 +13,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Script is { } file) Read(file); else if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (!Long) Write(); }
     /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
     public string? Only { get; init; }
 
@@ -38,6 +38,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     private bool _panel; private int _tab; private bool _on = true; private string _words = "hello"; private readonly float[] _numbers = [.. Enumerable.Range(0, 24).Select(i => i * 4f)]; private Vector2 _ring;
     public void Draw(Ui ui)
     {
+        if (Script is not null) { var m = _app.Hands.At / ui.Scale; ui.Line2(m - new Vector2(9, 0), m + new Vector2(9, 0), new Vector4(0, 1, 1, 1), 2); ui.Line2(m - new Vector2(0, 9), m + new Vector2(0, 9), new Vector4(0, 1, 1, 1), 2); }
         if (!_panel) return; ui.Ring(_ring, 14, Ui.Glow, 3); ui.Ring(_ring, 11, Ui.Bone, 3, 0.4f); ui.Line(_ring + new Vector2(-25, -30), _ring + new Vector2(-25, 30), Ui.Glow, 3); ui.Word(_ring, 3, "a word over the ground", Ui.Bone); ui.Line2(new Vector2(300, 700), new Vector2(420, 760), Ui.Bone, 1.5f);
         if (ui.Panel("test", "Numbers", new Vector2(1180, 120), new Vector2(430, 420)))
         {
@@ -108,7 +109,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     /// <summary>Before each frame of a battle. False when the script is over.</summary>
     public bool Before()
     {
-        Note(); if (++_frames > 22000 && !Long) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (Long && _steps.Count == 0) PlayOn(); if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
+        Note(); if (++_frames > (Script is null ? 22000 : 70000) && !Long) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (Long && _steps.Count == 0) PlayOn(); if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
     }
     public void Skipped() => _skipped++;
     public void After()
