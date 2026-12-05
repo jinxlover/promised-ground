@@ -20,3 +20,9 @@ Release build: 0 errors. Dirtside.Tests 474 of 474 (two new: the list's files ar
 
 ## Not checked (needs the game)
 That the logo, the credits and the land map all draw right together in the window. That a war runs from the packed folder.
+
+## Review (5 December 2026, later)
+- **main-dirtside merged in again** (b3f8706, the breaking test's join): putting in more soldiers or bugs is refused when memory is nearly full. One clash in `PlayApp.cs`: the crash box keeps the download's plain words (they already cover running out of memory); the breaking test's room for extra soldiers is kept.
+- README: F9 opens the quick save, not "the last save".
+- Checked and fine: every release fix is still in (logo, credits, plain messages, card fitting, hidden folders, Visual C++ files); the war's files are all shipped (its numbers are inside the program, the rest of `data/` is only read by the factory sim, which the game never starts); no ntfy channel, user name or E: path in anything shipped. The one E: path in the code (`Inspect.cs`, a developer mode) was in the 4 December download too and does nothing on another PC.
+- Tests after the merge: Release build 0 errors, Dirtside.Tests 480 of 480, Dirtside.Sim.Tests 80 of 80.
