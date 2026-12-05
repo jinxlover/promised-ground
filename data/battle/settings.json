@@ -44,6 +44,7 @@
     "shells": {"many": "shells", "one": "shells", "tab": "Prices"},
     "howitzer": {"many": "a howitzer", "one": "a howitzer", "tab": "Prices"},
     "mortar": {"many": "a mortar", "one": "a mortar", "tab": "Prices"},
+    "gun_truck": {"many": "a gun truck", "one": "a gun truck", "tab": "Prices"},
     "squad": {"many": "a rifle squad", "one": "a rifle squad", "tab": "Prices"},
     "refill": {"many": "one new soldier for a thin squad", "one": "one new soldier for a thin squad", "tab": "Prices"},
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
