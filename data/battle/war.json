@@ -36,7 +36,7 @@
   "supply": { "fetch": 250, "lowDepot": 0.5, "truckCarries": 200, "truckLoading": 0.1, "bombsPerShell": 4, "rocketsPerCrate": 4, "roundsPerCrate": 1800, "cutFor": 120, "least": 25, "digRich": 20000, "digMost": 3, "cratesPerMinute": 1, "scorchEvery": 60 },
   "builders": { "near": 4, "busy": 0.25, "mend": 120, "mendIron": 1, "takenDown": 0.5, "steep": 0.22, "digAfter": 12, "bankSeconds": 9, "bankHeight": 0.9, "bankRadius": 1.5, "refillReach": 150, "deadLie": 240 },
   "start": { "iron": 120, "copper": 30, "nitre": 60, "food": 160, "rounds": 150, "shells": 120, "engineers": 2, "workers": 4, "trucks": 3, "mortars": 4, "howitzers": 0, "patchNear": 4000, "patchFar": 20000 },
-  "steady": { "far": 1.1, "near": 0.6, "aim": 0.35, "officer": 0.5, "officerReach": 40, "kills": 30 },
+  "steady": { "far": 1.1, "near": 0.6, "aim": 0.35, "officer": 0.5, "officerReach": 40, "kills": 30, "landed": 2, "flee": 150 },
   "march": { "rideFrom": 400, "rideReach": 300, "boarding": 20, "getOut": 45, "roadFaster": 0.8, "wading": 0.65 },
   "armed": { "most": 16, "crew": 3, "health": 2400, "crateEvery": 10 },
   "sight": { "far": 450, "building": 600, "bugs": 350, "landed": 1400 }
