@@ -22,7 +22,7 @@ public sealed partial class PlaySmoke
     {
         var k = KindNo(kind); for (var r = 0f; r < 400; r += 6) for (var a = 0f; a < MathF.Tau; a += r < 1 ? 9 : 6 / MathF.Max(6, r))
             { var p = from + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); var g = W.CanBuild(new Order(OrderKind.Build, -1, p.X, p.Y, p.X, p.Y + 10, k)); if (g.Can && g.CanPay) return p; }
-        Check(false, $"nowhere for a {kind}"); return from;
+        var why = W.CanBuild(new Order(OrderKind.Build, -1, from.X, from.Y, from.X, from.Y + 10, k)); Check(false, $"nowhere for a {kind}: {why.Why}"); return from;
     }
     /// <summary>Looks there, then puts the building in hand down by a click.</summary>
     private void PutDown(Func<Vector2> at) { var p = Vector2.Zero; Do(2, () => { p = at(); See(p, 160); Console.WriteLine($"  putting it at {p.X:0} {p.Y:0}"); }); Do(40, () => { }); Mouse(() => Seen(p), 4); Button(0); Do(10, () => { }); }

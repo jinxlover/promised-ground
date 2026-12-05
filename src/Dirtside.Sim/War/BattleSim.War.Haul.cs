@@ -182,7 +182,7 @@ public sealed partial class BattleSim
             {
                 if (r.Cost[(Good)g] <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || s.Has[g] + r.Many > KindOf(s).Holds)) { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
-                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters) || x.Has[g] - x.Going[g] <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (x.Has[g] - x.Going[g] < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
+                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters) || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
                 if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First);
             }
         }
@@ -207,6 +207,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Something to carry. First: for the building put first. Soon: ore that lies where ammunition should, which goes right after ammunition.</summary>
+    /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.</summary>
+    private int Spare(Structure x, Good g) => x.Has[(int)g] - x.Going[(int)g] - (KindOf(x).Does == Purpose.Headquarters && !Ammo(g) ? _d.Supply.ShipKeeps : 0);
+
     private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {
         var h = _haul; if (need <= 0 || h.JobsN >= Haulage.MostJobs) return; h.Jobs[h.JobsN++] = new Haulage.Job { From = from.Slot, To = to.Slot, Need = need, Good = g, First = (byte)(first ? 0 : Ammo(g) || soon ? 1 : 2) };
@@ -227,7 +230,7 @@ public sealed partial class BattleSim
         for (var first = 0; first < 3; first++) for (var j = 0; j < h.JobsN; j++)
         {
             ref var job = ref h.Jobs[j]; if (job.First != first) continue; var from = w.Buildings[job.From]; var to = w.Buildings[job.To]; var g = (int)job.Good; ref var line = ref Line(from, to); if (line.State == LineState.Cut) continue;
-            var left = Math.Min(job.Need, from.Has[g] - from.Going[g] - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? WantOf(from, job.Good) : 0)); if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; }
+            var left = Math.Min(job.Need, Spare(from, job.Good) - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? WantOf(from, job.Good) : 0)); if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; }
             while (left > 0 && (left >= Math.Min(su.Least, job.Need) || from.Has[g] >= KindOf(from).Holds))
             {
                 var best = -1; var bd = float.MaxValue; for (var k = 0; k < h.FreeN; k++) { ref var b = ref _b[FirstTruck + h.Free[k]]; float dx = b.X - from.X, dz = b.Z - from.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } }

@@ -120,7 +120,8 @@
       "digRich": {"name": "Ore in a field for a mine's ordinary speed", "means": "Richer fields dig faster, poorer ones slower.", "range": [100, 500000]},
       "digMost": {"name": "A mine on a rich field digs at most (times)", "means": "Its ordinary speed. It never digs slower than a quarter.", "range": [1, 10]},
       "cratesPerMinute": {"name": "Crates a squad uses in a minute of fighting", "means": "Only for the minutes of fighting a depot shows.", "range": [0.1, 20]},
-      "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]}
+      "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]},
+      "shipKeeps": {"name": "The ship keeps for building", "means": "Of each ore and food. Works are brought only what the ship has above this.", "range": [0, 5000]}
     } },
     { "tab": "War", "group": "Building and mending", "at": "war.builders", "numbers": {
       "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},
