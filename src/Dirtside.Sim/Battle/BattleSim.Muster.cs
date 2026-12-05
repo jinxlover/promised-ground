@@ -92,17 +92,17 @@ public sealed partial class BattleSim
     private Body Person(int id, int group, int slot, Role role, float skill)
     {
         var w = role == Role.Gunner ? _d.Gun : _d.Rifle; var k = role == Role.Gunner ? GunnerKind : Rifleman;
-        return new Body { Id = id, Group = group, Slot = slot, Kind = (byte)k, Role = role, Side = Side.Humans, Act = Act.Idle, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Pace = _dice.Range(0.9f, 1.08f), Skill = skill, Nerve = _d.People.Nerve + (skill - 1) * 30, Target = -1, Carrier = -1, Carries = -1, Node = -1,
+        return new Body { Id = id, Group = group, Slot = slot, Kind = (byte)k, Role = role, Side = Side.Humans, Act = Act.Idle, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Pace = _dice.Range(0.9f, 1.08f), Skill = skill, Nerve = _d.People.Nerve + (skill - 1) * 30, Target = -1, Carrier = -1, Carries = -1, Node = -1, Within = -1, Port = -1, By = -1,
             Yaw = -MathF.PI / 2, AimYaw = -MathF.PI / 2, Dice = new Dice(Dice.Mix(Seed ^ (ulong)id * 7919)), Rounds = w.Magazine, Mags = w.Magazines, Mounds = role == Role.Launcher ? _d.Launcher.Magazines : 0, Threat = -1, Grenades = role == Role.Crew ? 0 : _d.Grenade.Each, ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.2f) };
     }
 
     /// <summary>A place in a group where nobody is yet.</summary>
-    private static Body Nobody(int id, int group, int slot, Side side) => new() { Id = id, Group = group, Slot = slot, Side = side, Kind = (byte)(side == Side.Humans ? Rifleman : Hurrier), Act = Act.Dead, Gone = true, Full = 1, Node = -1, Target = -1, Threat = -1, Carrier = -1, Carries = -1 };
+    private static Body Nobody(int id, int group, int slot, Side side) => new() { Id = id, Group = group, Slot = slot, Side = side, Kind = (byte)(side == Side.Humans ? Rifleman : Hurrier), Act = Act.Dead, Gone = true, Full = 1, Node = -1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Within = -1, Port = -1, By = -1 };
 
     private Body Insect(int id, Household h, int slot, Role role, int shell, float ahead, float aside)
     {
         var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
-        var b = new Body { Ahead = ahead, Aside = aside, Id = id, Group = h.I, Slot = slot, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1,
+        var b = new Body { Ahead = ahead, Aside = aside, Id = id, Group = h.I, Slot = slot, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1, Within = -1, Port = -1, By = -1,
             X = h.HomeX + ahead, Z = h.HomeZ + aside, Yaw = MathF.PI / 2 + _dice.Range(-0.8f, 0.8f), Dice = new Dice(Dice.Mix(Seed ^ 0xB06UL ^ (ulong)(id + 1) * 104729)), ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.3f) };
         b.Hp = b.Full; b.AimYaw = b.Yaw; return b;
     }

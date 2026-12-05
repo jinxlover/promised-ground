@@ -308,6 +308,8 @@ public sealed partial class BattleSim
             case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;
             case Made.Research: _w!.Known.Add(m.Name); Tell(NewsKind.Good, "Known now: " + m.Shown, s.X, s.Z); break;
+            case Made.Plough: RaisePlough(s); break; // BattleSim.War.Plough.cs
+            case Made.Kit: break; // fitted at a fitting hall: the kit track fills this in
         }
     }
 

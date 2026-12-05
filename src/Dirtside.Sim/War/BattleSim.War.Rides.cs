@@ -8,7 +8,14 @@ public sealed partial class BattleSim
 {
     internal enum Lift : byte { None, Coming, Boarding, Driving }
     /// <summary>What one truck does for a squad.</summary>
-    internal struct Ride { public Lift Lift; public int Squad, Since; /* Armed: a gun truck, never given up (BattleSim.War.Armed.cs); CrateAt: when it last took a crate */ public bool Armed; public int CrateAt; }
+    internal struct Ride
+    {
+        public Lift Lift; public int Squad, Since; /* Armed: a gun truck, never given up (BattleSim.War.Armed.cs); CrateAt: when it last took a crate */ public bool Armed; public int CrateAt;
+        /// <summary>Plough: a Plough, the Engineers' digging machine (BattleSim.War.Plough.cs). Holds: the squad that boarded it by order, or -1.</summary>
+        public bool Plough; [Dirtside.Sim.Save.Starts(-1)] public int Holds = -1;
+        public Ride() { }
+        public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
+    }
 
     private int FirstTruck => _squads[Infantry + _tubes.Length].First;
     /// <summary>A truck that may be taken for a squad: there, whole and empty. (Whoever gives trucks work may be stricter.)</summary>
@@ -21,7 +28,7 @@ public sealed partial class BattleSim
     {
         if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; }
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.Plough) { Plough(t, q); continue; }
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
             switch (r.Lift)
             {
@@ -40,7 +47,7 @@ public sealed partial class BattleSim
     /// <summary>Everybody gets down beside the truck, and it is free again.</summary>
     private void Out(int t)
     {
-        ref var r = ref _w!.Rides[t]; var truck = FirstTruck + t; var q = _squads[r.Squad]; r = default; if (q.Truck == truck) q.Truck = -1; ref var b = ref _b[truck]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) Down(i, b.X, b.Z, b.Yaw);
+        ref var r = ref _w!.Rides[t]; var truck = FirstTruck + t; var q = _squads[r.Squad]; r = new Ride(); if (q.Truck == truck) q.Truck = -1; ref var b = ref _b[truck]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) Down(i, b.X, b.Z, b.Yaw);
     }
     private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
 

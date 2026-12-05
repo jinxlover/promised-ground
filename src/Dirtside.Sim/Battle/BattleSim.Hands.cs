@@ -23,6 +23,7 @@ public sealed partial class BattleSim
     private bool GiveHands(Squad q, in Told o, float x, float z)
     {
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
+        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) return true; // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move
         if (!Walks(o.Kind)) return false;
         if (o.Then && Busy(q))
         {
@@ -182,7 +183,7 @@ public sealed partial class BattleSim
         {
             foreach (var o0 in go)
             {
-                if (Asked(o0) is not { } q) continue; var o = o0; var line = o.What == 1 && shared > 1 && o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ;
+                if (Asked(o0) is not { } q) continue; if (o0.What == 2 && o0.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && EnterPosts(o0, into[n..], out var entered)) { n += entered; continue; } var o = o0; var line = o.What == 1 && shared > 1 && o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ;
                 if (line && o.Shape != Formation.Ring) { var from = done / (float)Math.Max(1, all); done += Standing(q); var to = done / (float)Math.Max(1, all); var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var p = Vector2.Lerp(a, b, from); var r = Vector2.Lerp(a, b, to); o = o with { X = p.X, Z = p.Y, ToX = r.X, ToZ = r.Y }; }
                 var size = q.Count; if (_keepX.Length < size) { _keepX = new float[size]; _keepZ = new float[size]; _keepYaw = new float[size]; _keepNode = new int[size]; }
                 Array.Copy(q.PostX, _keepX, size); Array.Copy(q.PostZ, _keepZ, size); Array.Copy(q.PostYaw, _keepYaw, size); Array.Copy(q.PostNode, _keepNode, size); var anchor = q.Anchor; var face = q.Face;
@@ -192,7 +193,7 @@ public sealed partial class BattleSim
                 {
                     ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = o.Kind == OrderKind.Face ? MathF.Atan2(o.X - q.X, o.Z - q.Z) : float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i];
                     float px = o.Kind == OrderKind.Face ? b.X : q.PostX[i], pz = o.Kind == OrderKind.Face ? b.Z : q.PostZ[i]; var trench = (o.Kind == OrderKind.Face ? b.InTrench : q.PostNode[i] >= 0) || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw);
-                    into[n++] = new PostGuess(b.Id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench); if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(px, pz);
+                    into[n++] = new PostGuess(b.Id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench, LevelOf(cover, trench)); if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(px, pz);
                 }
                 Array.Copy(_keepX, q.PostX, size); Array.Copy(_keepZ, q.PostZ, size); Array.Copy(_keepYaw, q.PostYaw, size); Array.Copy(_keepNode, q.PostNode, size); q.Anchor = anchor; q.Face = face;
             }

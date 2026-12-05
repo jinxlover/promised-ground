@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) GiveBand(order); return; } // bands: before the war-only orders (BattleSim.Bands.cs)
         var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWar(o); return; }
@@ -95,7 +96,9 @@ public sealed partial class BattleSim
         var n = 0; for (var k = 0; k < Infantry && n < into.Length; k++)
         {
             var q = _squads[k]; if (q.Spare && q.Used == 0) continue; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
-            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
+            var (level, toNext, kits, asleep) = MenOf(q);
+            into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player && q.Aide == 0, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
+            into[n - 1] = into[n - 1] with { Squads = 1, Level = level, ToNext = toNext, Kits = kits, Aide = q.Aide, Asleep = asleep };
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
         {
@@ -105,6 +108,17 @@ public sealed partial class BattleSim
         }
         var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
         return n;
+    }
+
+    /// <summary>What a squad's men carry between them: the mean veterancy of the able ones (rounded) and how far towards the next, a bit for each kit kind, and how many lie asleep from gas.</summary>
+    private (int Level, float ToNext, uint Kits, int Asleep) MenOf(Squad q)
+    {
+        float xp = 0, level = 0; var able = 0; uint kits = 0; var asleep = 0; for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; if (b.Kit > 0 && b.Kit <= 32) kits |= 1u << (b.Kit - 1); if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
+        }
+        if (able == 0) return (0, 0, kits, asleep); var l = Math.Clamp((int)MathF.Round(level / able), 0, 3); var steps = _d.Veterancy.Levels; if (steps is null || l >= steps.Length) return (l, 0, kits, asleep);
+        float from = l == 0 ? 0 : steps[l - 1].Xp, to = steps[l].Xp; return (l, to > from ? Math.Clamp((xp / able - from) / (to - from), 0, 1) : 0, kits, asleep);
     }
 
     private string Doing(Squad q, int men)

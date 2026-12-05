@@ -21,7 +21,8 @@ public sealed partial class BattleSim
             b.Up = false; b.Reload = MathF.Max(b.Reload, 0); if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.2f) { Close(i, ref b, fx); return; }
             var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
-        if (b.Role >= Role.Hand) { Hand(i, ref b, q, fx); return; }
+        if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
+        if (b.Role == Role.Medic && _w is not null && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers to the hospital (BattleSim.War.Medics.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
         if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;

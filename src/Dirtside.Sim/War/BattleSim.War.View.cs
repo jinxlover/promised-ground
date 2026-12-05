@@ -12,7 +12,7 @@ public sealed partial class BattleSim : IWar
     private bool Unlocked(string? needs) => string.IsNullOrEmpty(needs) || _w!.Known.Contains(needs);
     private string LockOf(string? needs) => Unlocked(needs) ? "" : _d.Makes.FirstOrDefault(m => m.Name == needs)?.Shown ?? needs!;
 
-    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Reach, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs))).ToArray();
+    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Reach, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room)).ToArray();
     public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, "")).ToArray();
     public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i))).ToArray();
 
@@ -38,7 +38,7 @@ public sealed partial class BattleSim : IWar
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
 
-    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long); }
+    private BuildingNow Now(Structure s) { var d = KindOf(s); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room); }
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
 
@@ -83,7 +83,7 @@ public sealed partial class BattleSim : IWar
             w.Shown[n++] = new PlaceView
             {
                 Id = s.Number, Kind = (ushort)(FirstBuildingKind + s.Kind), Side = s.Side, X = s.X, Z = s.Z, Yaw = s.Yaw, Built = MathF.Min(1, MathF.Floor(s.Built * 20) / 20), Health = MathF.Ceiling(health * 20) / 20, Busy = s.Busy,
-                Full = d.Holds > 0 ? Math.Clamp(full / (float)d.Holds, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(s.Built * 20) * 32 + (int)MathF.Ceiling(health * 20),
+                Full = d.Holds > 0 ? Math.Clamp(full / (float)d.Holds, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(s.Built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = (byte)Math.Clamp(s.Held, 0, 255),
             };
         }
         w.ShownN = n;

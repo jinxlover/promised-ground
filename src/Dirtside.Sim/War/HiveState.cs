@@ -53,4 +53,9 @@ internal sealed class HiveMind
     public readonly News[] Thoughts = new News[64]; public int ThoughtN;
     /// <summary>What came back from the dead carried home, and what was paid for nests and places.</summary>
     public long Returned, PaidNests, PaidPlaces, Delivered;
+    /// <summary>The lessons it has learnt, a bit for each <see cref="Lesson"/> (smoke is known from the start). MeleeLost, MeleeWon: bugs lost and men killed at close quarters. HumansHome: our men it has carried home.</summary>
+    public ulong Known = 1; public int MeleeLost, MeleeWon, HumansHome;
 }
+
+/// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>
+internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He }

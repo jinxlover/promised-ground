@@ -47,7 +47,7 @@ public sealed partial class BattleSim
         {
             if ((_tick + i & 3) == 0 || b.VX * b.VX + b.VZ * b.VZ < 0.5f) return false; float x = b.X + b.VX * Dt, z = b.Z + b.VZ * Dt, edge = _g.Half - 2; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Stuck(x, z)) return false; b.X = x; b.Z = z; b.SinceMoved += Dt; b.Held += Dt;
         }
-        else if (b.Act != Act.Idle || (_tick + i & 7) == 0 || b.Role >= Role.Hand && b.Side == Side.Humans || b.Reload > 0 || b.VX != 0 || b.VZ != 0) return false;
+        else if (b.Act != Act.Idle || (_tick + i & 7) == 0 || (b.Role is Role.Hand or Role.Driver) && b.Side == Side.Humans || b.Reload > 0 || b.VX != 0 || b.VZ != 0) return false;
         b.Think -= Dt; b.Wait -= Dt; b.Cool -= Dt; if (b.Side == Side.Humans) { b.Grenade -= Dt; b.Press = MathF.Max(0, b.Press - _d.People.PressFade * Dt); } return true;
     }
 

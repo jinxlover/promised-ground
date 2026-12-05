@@ -20,6 +20,9 @@ internal sealed class Structure
     // ---- build (BattleSim.War.Build.cs). Long: a bank or trench line this many metres long through X, Z along Yaw; Laid: metres of it dug so far. Hands: men's ticks of work since the last count.
     // Mended: team-seconds of mending since iron was last paid. RPart, RPaid: the research line's Part and Paid (the other line uses Part and Paid).
     public float Long, Laid, Hands, Mended, RPart; public bool RPaid;
+    // ---- Build 3. RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Held: men or sleepers inside now. Teams: Engineer teams working on it.
+    // Machine: a Plough's work on it, as Hands is the men's. GainNow: how fast it grows, of its whole a second. Men: by place inside (bunkers, hospitals), the body in it or -1; made once from the kind's room when placed.
+    public int RallyOn = -1, Held, Teams; public float Machine, GainNow; public int[]? Men;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -29,11 +32,13 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public const int Goods = 9, Most = 1200; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
-    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = new BattleSim.Ride[BattleSim.TruckSlots];
+    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);
     /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
     public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
     public int WokenAt = -1;
+    /// <summary>Grows whenever cover is made or lost (a trench dug, a bunker built or broken), so idle squads look again.</summary>
+    public int CoverVersion;
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
 }
@@ -144,7 +149,7 @@ public sealed partial class BattleSim
     private Structure? Place(int kind, float x, float z, float yaw, float built)
     {
         var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length) return null; var slot = w.Buildings.Count < WarState.Most ? w.Buildings.Count : OldestRuin(); if (slot < 0) return null; var d = _d.Buildings[kind];
-        var s = new Structure { Slot = slot, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; if (slot == w.Buildings.Count) w.Buildings.Add(s); else w.Buildings[slot] = s;
+        var s = new Structure { Slot = slot, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; if (d.Room > 0) { s.Men = new int[d.Room]; Array.Fill(s.Men, -1); } if (slot == w.Buildings.Count) w.Buildings.Add(s); else w.Buildings[slot] = s;
         if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
     }
 
@@ -167,7 +172,7 @@ public sealed partial class BattleSim
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
-        if (s.Ruin) return; var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
         _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 
@@ -207,12 +212,12 @@ public sealed partial class BattleSim
 
     private int SeamOf(int n) { var name = _d.Household.Seams[n % _d.Household.Seams.Length]; return Array.FindIndex(_d.Shells, s => s.Name == name); }
 
-    /// <summary>One worker, or one truck with its driver. False: no room.</summary>
-    private bool RaiseHand(Trade trade, float x, float z)
+    /// <summary>One worker, or one truck with its driver. False: no room. Kind: the body kind of a truck ("truck"; a Plough is "plough").</summary>
+    private bool RaiseHand(Trade trade, float x, float z, string kind = "truck")
     {
         for (var g = Infantry + _tubes.Length; g < _squads.Length; g++)
         {
-            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); var kind = trade == Trade.Trucks ? "truck" : "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); return true; }
+            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); if (trade != Trade.Trucks) kind = "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); return true; }
         }
         return false;
     }
@@ -225,7 +230,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
+        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>

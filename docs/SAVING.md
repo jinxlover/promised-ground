@@ -14,6 +14,8 @@ Then run one test, 1 second: `dotnet test tests/Dirtside.Sim.Tests --filter Ever
 5. **A large array that is mostly like another one** that is `[Made]`: `[Against("_base")]` saves only the differences.
 
 ## So that older saves still open (once the user has a build)
+Until 1.0 the owner lets saves break (5 Dec 2026): Build 3 renamed Nitre to Coal, so Build 2 saves are refused. New state must still be saved or marked.
+
 | You | Then |
 |---|---|
 | Add a field, class or part | Nothing. In old saves it starts as your constructor leaves it |

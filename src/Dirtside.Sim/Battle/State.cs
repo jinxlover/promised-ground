@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Battle;
 
@@ -26,7 +27,11 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>A squad's own engineer, or one of an Engineer team: a rifleman who can build.</summary>
     Engineer,
     /// <summary>Who doesn't fight: a worker, and a truck with its driver. BattleSim.War.Hands.cs moves them.</summary>
-    Hand, Driver }
+    Hand, Driver,
+    /// <summary>The Flame bug: burns what is in trenches and bunkers.</summary>
+    Taper,
+    /// <summary>Kit (plan K): a soldier with a flamer, a short gun, a marksman's rifle.</summary>
+    Flamer, Shortgun, Marksman }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -44,21 +49,29 @@ internal struct Body
     public ushort Many;
     /// <summary>Ticks until it comes out of the burrow again; below 0: gone in for good.</summary>
     public int Under;
+    // ---- Build 3. Gassed: gas taken in, 0..; Asleep: lies gassed until carried. Marked: a bug has marked the body to be carried off once the fight is over. Xp: what he has lived through (veterancy), Level: 0..3.
+    // Within: the building he is inside (its Number), or when Where is 4 the truck's body index; -1 none. Port: his place in that building (a slit, a nest, a bed), -1. By: the building kind he idles at, -1.
+    // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building (as BodyView.Where). Kit: the kit kind he carries + 1, 0 none.
+    public float Gassed, Xp; public bool Asleep, Marked; [Starts(-1)] public int Within; [Starts(-1)] public int Port; [Starts(-1)] public int By; public byte Where, Level, Kit;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
 /// <summary>What others may read about a body while everybody moves at once.</summary>
 [StructLayout(LayoutKind.Sequential)]
-internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public int Group, Node; public byte Kind; public Side Side; public bool Alive, Down, InTrench, Gone, Riding; public Act Act; public byte State; }
+internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public int Group, Node; public byte Kind; public Side Side; public bool Alive, Down, InTrench, Gone, Riding; public Act Act; public byte State;
+    /// <summary>Inside a bunker or a truck: not to be met in the open.</summary>
+    public bool Inside; }
 
 /// <summary>A body in the table of neighbours.</summary>
-internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down; }
+internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down, Inside; }
 
 internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound,
     /// <summary>A building is hurt: P = its place in the list, Q = damage before armour, Y = what goes through armour.</summary>
     Wall,
     /// <summary>A hand loads or unloads (B = the building's place in the list, W = the goods, P = how much, below 0: takes it), an engineer works (B = the building, P = seconds), a bug of the Hive works.</summary>
-    Goods, Labour, Toil }
+    Goods, Labour, Toil,
+    /// <summary>A gout of fire from A towards X, Z.</summary>
+    Flame }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
@@ -93,6 +106,9 @@ internal sealed class Squad
     // Suspended: hold fire is off while an attack order lasts. Patrols: to and fro between A and B. Follows: the group they go with, or -1. Face: the way they look, NaN: none told.
     public readonly Dirtside.Sim.Order[] Queue = new Dirtside.Sim.Order[BattleSim.QueueMost]; public int QueueN; public readonly float[] QX, QZ, QYaw; public readonly ulong[] QHas = new ulong[BattleSim.QueueMost];
     public readonly float[] PostYaw, PendX, PendZ, PendYaw; public readonly int[] PendAt; public bool Suspended, Patrols; public float PatrolAX, PatrolAZ, PatrolBX, PatrolBZ, Face = float.NaN; public int Follows = -1, FollowAt;
+    // ---- Build 3. Band: the head of the band it fights in, or -1. Enter: the building (Number) it was told to go into, or -1 (a truck it boarded names it in Ride.Holds).
+    // CoverSeen: the war's CoverVersion when it last looked for cover nearby; IdleSince: the tick since which it has stood idle. Aide: 0 the player's own, 1 Defend, 2 Advance under the AI commander.
+    public int Band = -1, Enter = -1, CoverSeen, IdleSince; public byte Aide;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -109,7 +125,9 @@ internal struct Burrow { public float X, Z, Yaw, MouthX, MouthZ; public int User
 
 internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers,
     /// <summary>The crew of a gun truck: they ride it and its gunner fires from it (BattleSim.War.Armed.cs).</summary>
-    Armed }
+    Armed,
+    /// <summary>The crew of a Plough, the Engineers' digging machine (BattleSim.War.Plough.cs).</summary>
+    Plough }
 
 internal sealed class Household
 {
@@ -145,8 +163,8 @@ internal sealed class Battery
 /// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>
 internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; }
 
-/// <summary>A cloud of smoke nobody sees through.</summary>
-internal struct Cloud { public float X, Z, R, From, Until; }
+/// <summary>A cloud of smoke nobody sees through. Kind: 0 smoke, 1 gas.</summary>
+internal struct Cloud { public float X, Z, R, From, Until; public byte Kind; }
 
 /// <summary>Scratch of one thread for finding ways.</summary>
 internal sealed class Finder(int cells)
