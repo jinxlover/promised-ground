@@ -21,6 +21,7 @@
 - The whole planet with some 300 buildings and 5,600 bodies: card 6.1 ms, worst frame under 18 ms.
 - Soldier to planet and back with 10,600 bodies: **16.7 ms on average, worst 1% 20 to 53 ms.** Standing still had spikes as long (71 ms), named as other programs.
 - The land under the cursor strays 0.03 points at most in that zoom. The test for it was broken once and failed.
+- The old battle: its whole window script once, 167 checks, none wrong. 116 tests of the parts touched pass.
 - Not tried: Vulkan validation (no layer answered), a battle 16 km out with real bodies (the rules can't yet), other window shapes, high quality.
 
 ## For whoever joins

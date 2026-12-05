@@ -12,13 +12,14 @@ public sealed class WarMap : IPlayPart
 {
     private const float Little = 264, Edge = 10, OverStrip = 92; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Dark = new(0.006f, 0.006f, 0.007f, 0.94f), Red = new(0.95f, 0.05f, 0.03f, 1), Amber = new(0.95f, 0.50f, 0.05f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1), Green = new(0.28f, 0.52f, 0.16f, 1);
     private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
-    private int _times = 1; private Vector2 _look; private bool _open, _looking, _pan; private float _now, _metres = 60; private Vector2 _mid, _mouse, _pressed; private Vector2 _at, _size; private float _scale; private Vector2 _window = new(1700, 950); private readonly Dictionary<int, float> _pings = [];
+    private int _times = 1; private Vector2 _look; private bool _open, _looking, _pan; private float _now, _metres = 60; private Vector2 _mid, _mouse, _pressed; private Vector2 _at, _size; private float _scale; private Vector2 _window = new(1700, 950);
 
     public string Name => "Map";
     public int Order => 20;
-    public IReadOnlyList<(string Key, string What)> Keys => [("L", "the whole map. Wheel and drag to move about in it"), ("Minimap, left click", "look there"), ("Minimap, right click", "send there who is chosen; "), ("Minimap, wheel", "a smaller piece of the land, larger")];
+    public IReadOnlyList<(string Key, string What)> Keys => !_war ? [] : [("L", "the whole map. Wheel and drag to move about in it"), ("Minimap, left click", "look there"), ("Minimap, right click", "send there who is chosen"), ("Minimap, wheel", "a smaller piece of the land, larger")];
 
-    public WarMap(PlayContext c) { }
+    private readonly bool _war;
+    public WarMap(PlayContext c) => _war = c.War is not null;
 
     private Vector2 LittleAt => new(Edge, _window.Y - Little - OverStrip);
     private static bool In(Vector2 p, Vector2 at, Vector2 size) => p.X >= at.X && p.Y >= at.Y && p.X < at.X + size.X && p.Y < at.Y + size.Y;
