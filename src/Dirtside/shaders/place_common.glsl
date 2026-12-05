@@ -9,12 +9,11 @@
 layout(push_constant) uniform PlacePush
 {
     mat4 viewProj;
-    mat4 other;   // velocity pass: this frame's viewProj without jitter. Otherwise unused
     vec4 misc;    // x time (s), yz screen size (px)
 } pc;
 
 struct Part { vec4 pivot; vec4 axis; vec4 how; }; // pivot xyz, w type; axis xyz; how: x rate, y amp
-layout(std430, set = PLACE_SET, binding = 2) readonly buffer Parts { mat4 prevViewProj; Part parts[]; };
+layout(std430, set = PLACE_SET, binding = 2) readonly buffer Parts { mat4 prevViewProj; mat4 steadyViewProj; Part parts[]; };  // steady: this frame, without jitter
 
 #ifdef STAGE_VERTEX
 layout(location = 0) in vec3 inPosition;

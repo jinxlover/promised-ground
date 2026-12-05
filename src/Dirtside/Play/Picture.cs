@@ -11,18 +11,21 @@ namespace Dirtside.Play;
 /// <summary>The battle's picture for the window: the renderer and every <see cref="ILivePart"/>, as <see cref="LiveRun"/> puts them together. Can be thrown away and made again while the battle stands still.</summary>
 public sealed class Picture : IDisposable
 {
-    private readonly FrameRenderer _renderer; private readonly MeshPass _meshes; private readonly GroundDressing _dressing; private readonly List<ILivePart> _parts; private int _frames;
-    public LiveContext Live { get; }
+    private readonly FrameRenderer _renderer; private readonly MeshPass _meshes = null!; private readonly GroundDressing _dressing = null!; private readonly List<ILivePart> _parts; private int _frames;
+    public LiveContext Live { get; } = null!;
     public FrameRenderer Renderer => _renderer;
     public int Width => Live.Width; public int Height => Live.Height;
     public float Aspect => Live.Aspect;
 
     public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null)
     {
-        _renderer = new FrameRenderer(gpu, width, height, earth, quality);
+        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality); try
+        {
         step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
-        Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height };
-        step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); _parts = LiveRun.Make(Live, null, step);
+        Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height, Working = step };
+        step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); LiveRun.Make(Live, null, step, _parts);
+        }
+        catch { Dispose(); throw; } // out of memory, perhaps: a smaller one may be tried next
     }
 
     public void Tick(PlayWatch? w = null) { foreach (var p in _parts) { p.OnTick(Live); w?.Lap(p.Name + ", tick"); } }
@@ -53,5 +56,5 @@ public sealed class Picture : IDisposable
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 
-    public void Dispose() { for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _meshes.Dispose(); _renderer.Dispose(); }
+    public void Dispose() { for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _meshes?.Dispose(); _renderer.Dispose(); }
 }

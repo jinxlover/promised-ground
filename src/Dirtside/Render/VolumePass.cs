@@ -99,9 +99,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     /// <summary>GPU memory held by the volume pass (assets, noise, march images, table), in bytes.</summary>
     public long Bytes { get; }
 
-    /// <param name="assets">Up to <see cref="MaxAssets"/> sequences already read and checked (VolumeAsset.Read).</param>
+    /// <param name="assets">Up to <see cref="MaxAssets"/> sequences. Each is read when it is its turn (the next one or two while this one goes to the card), so they are never all in memory.</param>
     public VolumePass(GpuContext gpu, FrameLighting frame, SceneTargets scene,
-        IReadOnlyList<(string Name, string Path, VolumeSequence Sequence)> assets, int divisor = 1)
+        IReadOnlyList<(string Name, string Path, Func<VolumeSequence> Read)> assets, int divisor = 1, Action? after = null)
     {
         if (assets.Count is < 1 or > MaxAssets)
             throw new ArgumentException($"The volume pass takes 1 to {MaxAssets} assets, not {assets.Count}.", nameof(assets));
@@ -116,10 +116,16 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         var device = gpu.Device;
         try
         {
-            foreach (var (name, path, seq) in assets)
+            const int Ahead = 3;
+            var reading = new Queue<Task<VolumeSequence>>();
+            var begun = 0;
+            foreach (var (name, path, _) in assets)
             {
+                for (; begun < assets.Count && reading.Count < Ahead; begun++)
+                    reading.Enqueue(Task.Run(assets[begun].Read));
                 _assetSlots[name] = _assets.Count;
-                _assets.Add(new VolumeAsset(gpu, name, path, seq));
+                _assets.Add(new VolumeAsset(gpu, name, path, reading.Dequeue().GetAwaiter().GetResult()));
+                after?.Invoke();
             }
 
             _noise = new GpuVolume(gpu, VolumeNoise.Size, VolumeNoise.Size, VolumeNoise.Size, VkFormat.R8G8B8A8UNorm,
@@ -297,7 +303,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             {
                 WorldToUnit = toUnit,
                 Frames = new Vector4(a, b, blend, fade),
-                Asset = new Vector4(_assetSlots[instance.Asset], asset.FrameCount, asset.DimZ, asset.DensityMax),
+                Asset = new Vector4(asset.Packed(_assetSlots[instance.Asset]), asset.Stacked, asset.DimZ, asset.DensityMax),
                 Params = new Vector4(asset.TemperatureMax, lookAge, instance.Seed, instance.Scale),
                 Box = new Vector4(asset.BoxMetres * instance.Scale, asset.VoxelMetres * instance.Scale),
                 Look = new Vector4(kind, age / asset.Life, flicker, 1f / instance.Scale),

@@ -81,7 +81,7 @@ vec2 unitBoxInterval(vec3 o, vec3 d)
 // different gradients when reached from neighbouring cells (the compiler may fold dot(i + (1, 0), k) into
 // dot(i, k) + k.x, and at |dot| ~ 2000 one rounding step changes the fract completely), so the noise jumped along
 // the lattice lines and the shifted shadow edge showed straight-sided facets and creases (task 8 fix round 4;
-// banded debug render of the noise, E:\Dirtside-data\out\t8\r4_dbg_noise_sinhash_zoom.png vs _inthash_zoom.png).
+// banded debug render of the noise, r4_dbg_noise_sinhash_zoom.png vs _inthash_zoom.png).
 vec2 volumeGrad(vec2 i)
 {
     uvec2 q = uvec2(ivec2(i));

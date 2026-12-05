@@ -1,0 +1,1 @@
+The official BRUTAL logo (white) and notice, unaltered, from https://github.com/ahwootech/brutal-branding (reached from ahwoo.com/brutal-branding), downloaded 2026-12-04 with the user's OK. Shown before gameplay as the BRUTAL License 2.2 asks. Only scale it.

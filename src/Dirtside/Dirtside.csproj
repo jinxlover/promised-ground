@@ -10,6 +10,21 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
 
+  <!-- The public download (tools/publish_itch.py): the name players know, no console window, one program file that needs no .NET.
+       PublicName comes from Homes.Name. Everything else keeps the working title. -->
+  <PropertyGroup Condition="'$(PublicName)' != ''">
+    <AssemblyName>$(PublicName)</AssemblyName>
+    <Product>$(PublicName)</Product>
+    <AssemblyTitle>$(PublicName)</AssemblyTitle>
+    <Company>$(PublicName)</Company>
+    <OutputType>WinExe</OutputType>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- GLSL is compiled at startup with ShaderC, so the sources ship next to the exe. Always copied (not only when
          the source is newer), so a bin copy edited by hand or left from another branch never survives a build. -->

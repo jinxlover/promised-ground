@@ -61,16 +61,25 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public int Most { get; private set; }
     public int Used { get; private set; }
 
-    public static List<(string Name, string Path, VolumeSequence Sequence)> Load()
+    /// <summary>What the public download ships instead of assets/volumes: only what a battle uses, packed, and the small ones already made. The compiled shaders too.</summary>
+    public static int Pack(string to)
     {
-        var folder = Path.Combine(AssetFolder.Find(), "volumes"); var list = new List<(string, string, VolumeSequence)>();
+        DynamicFx.CacheFolder = Path.Combine(to, "made"); var all = Load(); var own = Path.Combine(AssetFolder.Find(), "volumes");
+        foreach (var (name, path, read) in all) { var small = !path.StartsWith(own, StringComparison.OrdinalIgnoreCase); if (small) read(); var file = Path.Combine(to, "volumes", small ? "dynamic" : "", Path.GetFileName(path)); VolumeFile.Pack(path, file); Console.WriteLine($"{name}: {new FileInfo(path).Length >> 10} KB, packed {new FileInfo(file).Length >> 10} KB"); }
+        Directory.Delete(DynamicFx.CacheFolder, true); Console.WriteLine($"{Gfx.ShaderLoader.CompileAll(Path.Combine(to, "compiled"))} shaders"); return 0;
+    }
+
+    /// <param name="small">Half the voxels each way: an eighth of the memory, softer clouds.</param>
+    public static List<(string Name, string Path, Func<VolumeSequence> Read)> Load(bool small = false)
+    {
+        var folder = Path.Combine(AssetFolder.Find(), "volumes"); var list = new List<(string, string, Func<VolumeSequence>)>();
         foreach (var n in new[] { Ground, Flat, Column, Air, White, Blaze }.Concat(Bursts))
         {
             var path = Path.Combine(folder, n + ".wlvol");
             if (Bursts.Contains(n) && !File.Exists(path)) { Console.WriteLine($"effects: {path} is missing, an older one stands in (make it with tools/blender/live_volumes.py)"); continue; }
-            list.Add((n, path, VolumeAsset.Read(path)));
+            list.Add((n, path, () => small ? VolumeAsset.Read(path).Halved() : VolumeAsset.Read(path)));
         }
-        foreach (var n in Small) list.Add((n, DynamicFx.CachePath(n), DynamicFx.Load(n).Sequence));
+        foreach (var n in Small) list.Add((n, DynamicFx.CachePath(n), () => DynamicFx.Load(n).Sequence));
         return list;
     }
 
@@ -235,7 +244,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var step = (s.Play == Play.Loop ? 1.5f : 1f + 3.2f * Smooth(0.15f, 0.55f, share)) * Math.Clamp(s.Scale, 0.7f, 1.8f) * Math.Clamp(420f / MathF.Max(radius, 1f), 0.62f, 1f); // large on the screen: short steps, or they show
             table[i] = new VolumePass.VolumeGpu
             {
-                WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(pass.SlotOf(_names[s.Asset]), asset.FrameCount, asset.DimZ, asset.DensityMax),
+                WorldToUnit = world, Frames = new Vector4(a, b, blend, fade), Asset = new Vector4(asset.Packed(pass.SlotOf(_names[s.Asset])), asset.Stacked, asset.DimZ, asset.DensityMax),
                 Params = new Vector4(asset.TemperatureMax, look, s.Seed, s.Scale), Box = new Vector4(size, asset.VoxelMetres * s.Scale), Look = new Vector4(s.Kind, share, flicker, 1f / s.Scale),
                 Tint = new Vector4(s.Tint, s.Glow), BoundsMin = new Vector4(Vector3.Min(asset.Bounds[a].Min, asset.Bounds[b].Min), t * (s.Play == Play.Loop ? 1f : MathF.Max(0.22f, 1f - 0.25f * t) * 0.8f)),
                 BoundsMax = new Vector4(Vector3.Max(Vector3.Max(asset.Bounds[a].Max, asset.Bounds[b].Max), new Vector3(0.01f)), step),

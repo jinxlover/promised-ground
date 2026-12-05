@@ -232,7 +232,7 @@ public sealed class LookTestWorld : IDisposable
         {
             Renderer = new FrameRenderer(gpu, width, height, assets.Terrain, quality);
             Startup.Step("renderer, ground textures and shaders", watch);
-            Volumes = new VolumePass(gpu, Renderer.Lighting, Renderer.Scene, assets.Volumes, quality.VolumeDivisor);
+            Volumes = new VolumePass(gpu, Renderer.Lighting, Renderer.Scene, assets.Volumes.ConvertAll(v => (v.Item1, v.Item2, (Func<VolumeSequence>)(() => v.Item3))), quality.VolumeDivisor);
             Startup.Step("explosions on the GPU", watch);
             assets.Volumes.Clear(); // the voxel data now lives on the GPU
             Volumes.Instances.AddRange(assets.Blasts);

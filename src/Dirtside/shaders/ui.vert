@@ -1,6 +1,6 @@
 #version 460
 // Every piece of the interface is one of these: a box, a letter or a thick line, in window pixels.
-struct Piece { vec4 at; vec4 uv; vec4 colour; vec4 clip; vec4 kind; }; // kind: x 0 box, 1 letter, 2 line, 3 the land's map; y corner radius or half width
+struct Piece { vec4 at; vec4 uv; vec4 colour; vec4 clip; vec4 kind; }; // kind: x 0 box, 1 letter, 2 line, 3 the land's map, 4 the picture; y corner radius or half width
 layout(std430, set = 0, binding = 0) readonly buffer Pieces { Piece pieces[]; };
 layout(push_constant) uniform Push { vec4 screen; } pc;
 layout(location = 0) out vec2 pixel;

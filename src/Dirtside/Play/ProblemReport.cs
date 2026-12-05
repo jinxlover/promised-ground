@@ -38,8 +38,17 @@ public sealed class ProblemReport
     /// <summary>After a crash: no picture, and nothing may go wrong again. The file, or "".</summary>
     public static string SaveCrash(Exception? e)
     {
-        try { var f = NewName("crash"); var t = BattleTape.Current; Write(f, "The game stopped by itself.\r\n\r\n" + e, t?.Text(), t?.Battle, null, "", null, t?.Setup.Save); return f; } catch (Exception) { return ""; }
+        try { var f = NewName("crash"); var t = BattleTape.Current; Write(f, "The game stopped by itself.\r\n\r\n" + string.Join("\r\n", (e?.ToString() ?? "").Split('\n').Select(l => Homes.Hide(l.TrimEnd('\r')))), t?.Text(), t?.Battle, null, "", null, t?.Setup.Save); return f; } catch (Exception) { return ""; }
     }
+
+    /// <summary>The PC and the game in a few lines, for a comment on the game's page. A crash brings its own first lines.</summary>
+    public static string Short(Exception? e)
+    {
+        var b = new StringBuilder(Homes.Name + " "); b.Append(BattleTape.GameVersion).Append("\r\n").Append(About).Append("\r\n"); if (BattleTape.Current is { } t) b.Append(CultureInfo.InvariantCulture, $"Battle {t.Setup.Seed}, {t.Setup.Bugs} bugs, {t.Setup.Men} people, tick {GameLog.Tick}\r\n");
+        if (e is not null) foreach (var l in e.ToString().Split('\n').Take(9)) b.Append(Homes.Hide(l.TrimEnd('\r'))).Append("\r\n"); return b.ToString();
+    }
+    /// <summary>Windows, processor, card, graphics: set when the game starts.</summary>
+    public static string About { get; set; } = "";
 
     public void Wait() => _busy?.Wait();
 
@@ -56,7 +65,7 @@ public sealed class ProblemReport
         {
             using (var z = ZipFile.Open(half, ZipArchiveMode.Create))
             {
-                Text(z, Words_, words); if (recording is not null) Text(z, Tape_, recording); if (battle is not null) foreach (var (n, b) in battle) { using var s = z.CreateEntry(Battle_ + n, CompressionLevel.Fastest).Open(); s.Write(b); }
+                Text(z, Words_, words); Text(z, "nothing was sent.txt", "This file was made by the game on this PC. The game sends nothing to anybody by itself.\r\nIn it: the log, a recording of the battle (orders and numbers), the save it began from, changed numbers, graphics settings, what you typed, and (if you asked for the report) a picture of the game's window.\r\nNot in it: your name, the PC's name, your folders. Look inside before you give it to anybody.\r\n"); if (recording is not null) Text(z, Tape_, recording); if (battle is not null) foreach (var (n, b) in battle) { using var s = z.CreateEntry(Battle_ + n, CompressionLevel.Fastest).Open(); s.Write(b); }
                 if (began is not null && System.IO.File.Exists(began)) z.CreateEntryFromFile(began, Began_, CompressionLevel.NoCompression); if (state != "") Text(z, "battle now.txt", state); if (settings is not null) Text(z, "settings.json", System.Text.Json.JsonSerializer.Serialize(settings)); Copy(z, Path.Combine(SettingsState.Usual, "last.json"), "my numbers.json"); if (GameLog.Path != "") { Copy(z, GameLog.Path, "log.txt"); Before(z); }
                 if (picture is { } p) { var png = file + ".png"; try { PngWriter.Save(png, p.W, p.H, p.Rgba); z.CreateEntryFromFile(png, "picture.png", CompressionLevel.NoCompression); } finally { System.IO.File.Delete(png); } }
             }
@@ -65,7 +74,7 @@ public sealed class ProblemReport
         finally { if (System.IO.File.Exists(half)) System.IO.File.Delete(half); }
     }
 
-    private static void Copy(ZipArchive z, string from, string name) { if (!System.IO.File.Exists(from)) return; using var f = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var s = z.CreateEntry(name, CompressionLevel.Fastest).Open(); f.CopyTo(s); }
+    private static void Copy(ZipArchive z, string from, string name) { if (!System.IO.File.Exists(from)) return; using var f = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var s = z.CreateEntry(name, CompressionLevel.Fastest).Open(); if (f.Length > 64L << 20) { f.CopyTo(s); return; } var all = new byte[f.Length]; var n = f.ReadAtLeast(all, all.Length, throwOnEndOfStream: false); s.Write(Homes.Hide(all[..n])); }
 
     /// <summary>The session before this one, if it didn't end in the ordinary way: the player may have come back to tell us.</summary>
     private static void Before(ZipArchive z)
