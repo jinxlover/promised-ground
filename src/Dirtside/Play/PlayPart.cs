@@ -151,4 +151,6 @@ public interface IUi
     /// <summary>part 0..1 of a ring, for things that fill.</summary>
     void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1);
     void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14);
+    /// <summary>A plain stand-in of a man standing there: a see-through upright block this tall (metres), with a nose the way he faces. For the ghosts.</summary>
+    void Figure(Vector2 at, float yaw, float tall, Vector4 colour) { }
 }

@@ -261,6 +261,13 @@ public sealed class Ui(UiPass pass) : IUi
     {
         if (Project is null || part <= 0 || radius <= 0) return; var n = Math.Clamp((int)(MathF.Tau * radius / MathF.Max(0.3f, ViewWidth / 200)), 20, 220); part = MathF.Min(part, 1); Ribbon(i => { var a = i / (float)n * MathF.Tau * part; return middle + radius * new Vector2(MathF.Sin(a), -MathF.Cos(a)); }, n, colour, width);
     }
+    public void Figure(Vector2 at, float yaw, float tall, Vector4 colour)
+    {
+        if (Project is null || !Project(at, 0.05f, out var foot) || !Project(at, tall, out var head)) return; var side = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)) * 0.24f; if (!Project(at + side, tall * 0.5f, out var s1) || !Project(at - side, tall * 0.5f, out var s2)) return;
+        var wide = Math.Clamp(Vector2.Distance(s1, s2), 2, 60); var fill = colour with { W = colour.W * 0.45f }; Stroke(foot, head, new Vector4(0, 0, 0, 0.3f * colour.W), wide + 2); Stroke(foot, head, fill, wide); // the body, see-through
+        var u = Vector2.Normalize(head - foot + new Vector2(0, -0.001f)); var n = new Vector2(-u.Y, u.X) * wide / 2; Stroke(foot + n, head + n, colour, 1.5f); Stroke(foot - n, head - n, colour, 1.5f); Stroke(head + n, head - n, colour, 1.5f);
+        if (Project(at + new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)) * 0.45f, tall * 0.85f, out var nose) && Project(at, tall * 0.85f, out var face)) Stroke(face, nose, colour with { W = 1 }, MathF.Max(2, wide * 0.35f)); // the nose: his front
+    }
     private void Ribbon(Func<int, Vector2> at, int n, Vector4 colour, float width)
     {
         var had = Project!(at(0), 0.12f, out var p); var dark = new Vector4(0, 0, 0, 0.35f * colour.W); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) { Stroke(p, q, dark, width + 2); } (p, had) = (q, has); }

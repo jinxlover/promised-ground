@@ -196,12 +196,12 @@ public sealed partial class Commands
     {
         _begun = c.War is not { } w || w.War.Awake; var known = 0; if (!_begun && c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (known < _known.Length) _known[known++] = b;
         var far = c.Camera.ViewWidthMetres > 480; var red = false;
-        // Ghosts: each man where he will stand, see-through, green in cover, pale in the open, with the way he will look. From far: dots.
+        // Ghosts: each man where he will stand, a see-through stand-in of him: tall standing in the open, kneeling in cover, low in a trench; green in cover, pale in the open, a nose the way he will look. From far: dots.
         for (var i = 0; i < _ghostN; i++)
         {
             ref var g = ref _ghosts[i]; var at = new Vector2(g.X, g.Z); var group = c.Battle.GroupOf(g.Body); var gi = Find(group); if (gi >= 0 && _g[gi].Kind == GroupKind.Vehicle) continue;
             var colour = g.Cover > 0.35f || g.Trench ? Covered : Ghost; var warn = Warned(at, gi >= 0 ? _g[gi].Opens : 0, known); red |= warn; if (warn) colour = Red with { W = 0.8f };
-            if (far) { ui.Ring(at, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 400), colour, 3); continue; } ui.Ring(at, 0.45f, colour, 2); ui.Line(at, at + new Vector2(MathF.Sin(g.Yaw), MathF.Cos(g.Yaw)) * 1.1f, colour, 2);
+            if (far) { ui.Ring(at, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 400), colour, 3); continue; } ui.Ring(at, 0.45f, colour, 2); ui.Figure(at, g.Yaw, g.Trench ? 0.55f : g.Act == Act.TakeCover ? 1.1f : 1.75f, colour); // standing in the open, kneeling in cover, only his head and shoulders above a trench
         }
         for (var p = 0; p < _planN; p++) if (Find(_plan[p].Group) is >= 0 and var i && _g[i].Kind == GroupKind.Vehicle) { var to = _plan[p].What == 1 ? new Vector2(_plan[p].X + _plan[p].ToX, _plan[p].Z + _plan[p].ToZ) / 2 : new Vector2(_plan[p].X, _plan[p].Z); ui.Ring(to, 3, Ghost, 3); }
         if (_planN > 0 && _plan[0].What == 1) { Vector2 a = new(_plan[0].X, _plan[0].Z), b = new(_plan[0].ToX, _plan[0].ToZ); ui.Line(a, b, Ghost with { W = 0.35f }, 2); if (ShapeNow is not (Formation.Column or Formation.Ring)) { var d = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); var f = new Vector2(-d.Y, d.X); var m = (a + b) / 2; var arrow = MathF.Max(4, c.Camera.ViewWidthMetres / 60); ui.Line(m, m + f * arrow, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f + d * arrow * 0.3f, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f - d * arrow * 0.3f, White, 3); } }

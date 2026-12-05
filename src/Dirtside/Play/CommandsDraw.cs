@@ -14,10 +14,21 @@ public sealed partial class Commands
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : White, 2);
-        DrawOrders(c, ui); Holding(ui);
+        DrawOrders(c, ui); Holding(ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawButtons(c, ui);
     }
+
+    /// <summary>STAND-IN (the owner's rule: front, back, what it is, whose, what it does): over each gun truck, a gun post in our colour whose barrel turns the way its gunner aims.
+    /// The truck under it is the supply truck's box shape, cab in front; its strip box says GT.</summary>
+    private void GunPosts(PlayContext c, IUi ui)
+    {
+        if (!_atWar || c.Camera.ViewWidthMetres > 480) return; var any = false; for (var i = 0; i < _n && !any; i++) any = _g[i].Kind == GroupKind.Vehicle && _g[i].Able > 0; if (!any) return; _aim.Clear();
+        // Its crew ride on it (the truck itself is one of the trucks' bodies): the post stands where the first of them sits, the barrel the way the one who fires aims.
+        foreach (ref readonly var b in c.Battle.Bodies) if (b.Side == Side.Humans && b.Act != Act.Dead && b.Lift > 0.8f && c.Battle.GroupOf(b.Id) is var g && Find(g) is >= 0 and var k && _g[k].Kind == GroupKind.Vehicle) { var at = Where(c, b); if (!_aim.TryGetValue(g, out var was)) _aim[g] = (at, b.AimYaw); else if (b.Act is Act.Fire or Act.Aim) _aim[g] = (was.At, b.AimYaw); }
+        foreach (var (at, yaw) in _aim.Values) ui.Figure(at, yaw, 3.3f, Orange with { W = 0.9f });
+    }
+    private readonly Dictionary<int, (Vector2 At, float Yaw)> _aim = [];
 
     /// <summary>Before the war: the red ring that fills while the button is held on the target.</summary>
     private void Holding(IUi ui)
@@ -127,7 +138,7 @@ public sealed partial class Commands
         {
             ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k % _cols * _cell.X + pad, k / _cols * _cell.Y); var low = _rows > 1; var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size - new Vector2(0, low ? 2 : 0), mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
             ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g));
-            ui.TextAt(at + new Vector2(4, low ? 4 : 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if ((!Guns(g) || _cell.X > 60) && (!low || _cell.X >= 44)) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), low ? 3 : 5), Num(g.Able), gone ? Grey : White, low ? 13 : 15); if (gone) continue;
+            ui.TextAt(at + new Vector2(4, low ? 4 : 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? "GT" + Num(g.Number + 1) : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if ((!Guns(g) || _cell.X > 60) && (!low || _cell.X >= 44)) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), low ? 3 : 5), Num(g.Able), gone ? Grey : White, low ? 13 : 15); if (gone) continue;
             Bar(low ? 21 : 27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(low ? 26 : 34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f }); if (g.HoldsFire) ui.Box(at + new Vector2(size.X - 7, low ? 15 : 20), new Vector2(4, 4), g.Suspended ? Grey : Red, 1);
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
