@@ -35,3 +35,10 @@ A medic carries a sleeper in, he wakes and walks back; no medic goes out while b
 - Medics go out only when no bugs are within 80 m for 10 s ("medics going out under fire" read as: they don't). Say if they should go under fire.
 - One medic carries one sleeper at a time. With many asleep it is slow; the Stretcher pair kit (wave 3) adds a second medic.
 - A man who wakes when his whole squad is gone: his squad (just him) is sent to the ship's meeting point.
+
+## Review (wave 2 reviewer)
+Read the diff against build3, the owner's gas answer, EXEC 6.5. Settings lines, data, save (plain int arrays are saved by themselves) and the no-allocation rule are fine. Three defects fixed in `BattleSim.War.Medics.cs`:
+- **A sleeper could stick to his medic for ever.** At the door, if `Admit` found no bed (Held said one was free; a bunkers `Evict` that clears `Held` but not `Men[]` can do that), the medic let go of him without clearing `Carrier`: the sleeper kept following the medic and could never be fetched again. `Admit` now says if it worked; if not, the medic lays him down at the door and he is fetched again.
+- **"Bleeding men come before sleepers" held only when choosing.** A medic already walking to a sleeper ignored a mate who started bleeding. Now his errand is dropped once his squad gives him `Help` (until he has lifted the sleeper).
+- **A medic inside a bunker would walk out** for a sleeper once the bunkers track is joined, leaving `Within`/`Held` wrong. Medics with `Within >= 0` no longer go, and drop an errand they hadn't lifted yet.
+Medics tests run once after the fix: 3 passed. Not fixed, for the join: if the building list is full and a wrecked hospital's slot is reused before the once-a-second pass, its sleepers keep `Within` and are lost (rare; the bunkers' `Evict` in `Wreck` covers it once joined). `GroupInfo.Asleep` is now filled by build3's `MenOf` (it also counts men asleep in hospital); `AsleepIn` is unused.

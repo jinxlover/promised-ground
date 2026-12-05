@@ -56,15 +56,15 @@ public sealed partial class BattleSim
         if (!b.Able || b.Riding || b.Broken) { if (v >= 0 && b.Carries == v) Put(i); if (v >= 0) { _medicFor[i] = -1; beds++; } _medicCalm[i] = 0; return; } // down, gone or running: whoever he carried lies where he was dropped
         if (v >= 0) { ref var s = ref _b[v]; if (!s.Asleep || !s.Alive || s.Gone || s.Within >= 0 || s.Carrier >= 0 && s.Carrier != i) { if (b.Carries == v) Put(i); _medicFor[i] = v = -1; beds++; } }
         var near = Closest(b.X, b.Z, m.Danger, Side.Bugs, true) >= 0; _medicCalm[i] = near ? 0 : _medicCalm[i] + 1;
-        if (v >= 0 && b.Carries != v && near) { _medicFor[i] = -1; beds++; return; } // bugs came near before he reached him: he stays with his squad
+        if (v >= 0 && b.Carries != v && (near || b.Within >= 0 || (uint)i < (uint)_task.Length && _task[i].Duty == Duty.Help)) { _medicFor[i] = -1; beds++; return; } // bugs came near before he reached him, a mate bleeds (bleeding men first), or he went into a bunker: he stays with his squad
         if (v >= 0)
         {
             var ward = WardFor(_medicWard[i], b.X, b.Z); if (ward is null) { if (b.Carries == v) Put(i); _medicFor[i] = -1; return; } _medicWard[i] = ward.Slot; // no bed left anywhere: he lays him down
             ref var s = ref _b[v];
             if (b.Carries != v) { float lx = s.X - b.X, lz = s.Z - b.Z; if (lx * lx + lz * lz < 1.8f * 1.8f && s.Carrier < 0) { s.Carrier = i; b.Carries = v; s.InTrench = false; } return; } // lifted
-            var (dx, dz) = DoorOf(ward); float ex = dx - b.X, ez = dz - b.Z; if (ex * ex + ez * ez < 3.5f * 3.5f) { Admit(ward, v); b.Carries = -1; b.Load = 0; _medicFor[i] = -1; } return; // let in
+            var (dx, dz) = DoorOf(ward); float ex = dx - b.X, ez = dz - b.Z; if (ex * ex + ez * ez < 3.5f * 3.5f) { if (Admit(ward, v)) { b.Carries = -1; b.Load = 0; } else Put(i); _medicFor[i] = -1; } return; // let in (no bed after all: laid down at the door, fetched again)
         }
-        if (waiting == 0 || beds <= 0 || _medicCalm[i] < m.Calm || b.Carries >= 0 || (uint)i >= (uint)_task.Length || _task[i].Duty is Duty.Help or Duty.Fetch or Duty.Build) return;
+        if (waiting == 0 || beds <= 0 || _medicCalm[i] < m.Calm || b.Carries >= 0 || b.Within >= 0 || (uint)i >= (uint)_task.Length || _task[i].Duty is Duty.Help or Duty.Fetch or Duty.Build) return;
         var best = -1; var bd = m.Reach * m.Reach; for (var k = 0; k < waiting; k++) { var c = _sleepers[k]; if (_sleeperTaken[c]) continue; ref var s = ref _b[c]; if (s.Carrier >= 0) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = c; } }
         if (best < 0) return; var to = WardFor(-1, b.X, b.Z); if (to is null) return; _medicFor[i] = best; _medicWard[i] = to.Slot; _sleeperTaken[best] = true; beds--;
     }
@@ -90,11 +90,11 @@ public sealed partial class BattleSim
         s.Held = held;
     }
 
-    /// <summary>A sleeper is carried in: he lies in the first free bed, inside the building.</summary>
-    private void Admit(Structure s, int v)
+    /// <summary>A sleeper is carried in: he lies in the first free bed, inside the building. False: no bed (Held said there was one; somebody else's Evict may leave it so), and nothing changed.</summary>
+    private bool Admit(Structure s, int v)
     {
-        var men = s.Men!; var bed = Array.IndexOf(men, -1); if (bed < 0) return; ref var b = ref _b[v]; b.Carrier = -1; men[bed] = v; s.Held++;
-        b.Within = s.Number; b.Port = bed; b.Where = 3; b.Work = 0; var (x, z) = BedAt(s, bed, men.Length); LayAt(ref b, x, z); Tally.Rescued++;
+        var men = s.Men!; var bed = Array.IndexOf(men, -1); if (bed < 0) return false; ref var b = ref _b[v]; b.Carrier = -1; men[bed] = v; s.Held++;
+        b.Within = s.Number; b.Port = bed; b.Where = 3; b.Work = 0; var (x, z) = BedAt(s, bed, men.Length); LayAt(ref b, x, z); Tally.Rescued++; return true;
     }
 
     /// <summary>He wakes in hospital: up at the door, and back to his squad. If nobody else of his squad stands, the squad is sent to the ship's meeting point.</summary>
