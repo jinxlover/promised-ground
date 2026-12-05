@@ -89,7 +89,7 @@ public sealed partial class BattleSim
     /// <summary>The ground as the bugs fear it, for the 4 m square a place is in. Eyes: how many lookouts see it (0: cover for them). Died: how freshly and how many of them died there, by those who remember it best.</summary>
     public (int Eyes, float Died, bool Closed) Fear(float x, float z) { var died = 0f; if (_w is not null) return (Many(_g.Seen(x, z)), 0, _g.Stuck(x, z)); var c = _g.CellAt(x, z); var at = HeatAt(x, z); foreach (var h in _houses) if (h.Able > 0) died = MathF.Max(died, h.Heat[at]); return (BitOperations.PopCount(_g.SeenBy[c]), died, _g.Rough[c] == 255); }
     /// <summary>Whether this squad sees this square now.</summary>
-    public bool Sees(int group, float x, float z) { if ((uint)group >= (uint)Infantry) return false; var q = _squads[group]; if (q.Able == 0) return false; return (OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (_g.Seen(x, z) & UInt128.One << q.Lookout) != 0) && (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)); }
+    public bool Sees(int group, float x, float z) { if ((uint)group >= (uint)Infantry) return false; var q = _squads[group]; if (q.Able == 0) return false; return (OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (_g.Seen(x, z) & EyeBit(q)) != 0) && (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)); }
     /// <summary>In a war: how much of the planet's ground, ways and footprints is kept just now.</summary>
     public string Ground() => _w is not { } w ? "" : $"pages {_g.PagesLive}, earth {_field.Land!.PageCount}, ways {w.Ways.PiecesLive}";
     /// <summary>Milliseconds since the start in: table, groups, bodies, what they did, the view.</summary>

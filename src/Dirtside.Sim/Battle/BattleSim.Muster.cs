@@ -70,7 +70,7 @@ public sealed partial class BattleSim
             sq.RearX = back; sq.RearZ = Math.Clamp(sq.PostZ[0], -half * 0.8f, half * 0.8f);
         }
         // Places kept free for soldiers put in later: squads of nobody.
-        // 64 squads is the most the squads' own bit masks hold (BattleSim.Squads.cs), so the breaking test makes those squads bigger instead of more.
+        // A battle keeps to 64 squads (its lookouts are 64 and squads share the nearest; the commander's masks hold 128), so the breaking test makes those squads bigger instead of more.
         var spareSize = setup.NoCaps ? Math.Max(q.Size, (setup.SpareMen + 63 - many) / Math.Max(1, 64 - many)) : q.Size;
         for (var s = many; s < Math.Min(64, many + setup.SpareMen / Math.Max(1, spareSize)); s++)
         {

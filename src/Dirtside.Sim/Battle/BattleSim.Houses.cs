@@ -60,7 +60,7 @@ public sealed partial class BattleSim
     /// <summary>What members see, if a Beadle or enough others are near to pass it on; what scouts bring back; and forgetting.</summary>
     private void Learn(Household h)
     {
-        var t = _d.Bugs; for (var k = 0; k < 64; k++) { h.Gun[k] = MathF.Max(0, h.Gun[k] - t.GunFade * HouseDt); h.Cost[k] = MathF.Max(0, h.Cost[k] - t.CostFade * HouseDt); }
+        var t = _d.Bugs; for (var k = 0; k < h.Gun.Length; k++) { h.Gun[k] = MathF.Max(0, h.Gun[k] - t.GunFade * HouseDt); h.Cost[k] = MathF.Max(0, h.Cost[k] - t.CostFade * HouseDt); }
         for (var k = 0; k < h.Heat.Length; k++) h.Heat[k] *= 0.994f; UInt128 saw = 0, guns = 0; var step = Math.Max(1, h.Count / 40); var off = _tick / Every % step;
         for (var i = h.First + off; i < h.First + h.Count; i += step) { ref var b = ref _b[i]; if (!b.Able || _task[i].Duty == Duty.Scout) continue; var m = _g.Seen(b.X, b.Z); guns |= m & _firedLast; saw |= b.Saw; }
         // A scout's news counts only when it reaches a Beadle.
@@ -102,7 +102,7 @@ public sealed partial class BattleSim
     /// <summary>How much dead ground lies close before a lookout: folds invite them.</summary>
     private float[] DeadGround()
     {
-        var d = new float[64]; for (var j = 0; j < _g.Lookout.Length; j++) { var l = _g.Lookout[j]; for (var c = 0; c < _g.SeenBy.Length; c++) { var m = _g.CellMiddle(c); float dx = m.X - l.X, dz = m.Y - l.Z; if (dx < -20 && dx > -95 && MathF.Abs(dz) < 24 && BitOperations.PopCount(_g.SeenBy[c]) < 3) d[j] += 0.05f; } } return d;
+        var d = new float[MostEyes]; for (var j = 0; j < _g.Lookout.Length; j++) { var l = _g.Lookout[j]; for (var c = 0; c < _g.SeenBy.Length; c++) { var m = _g.CellMiddle(c); float dx = m.X - l.X, dz = m.Y - l.Z; if (dx < -20 && dx > -95 && MathF.Abs(dz) < 24 && BitOperations.PopCount(_g.SeenBy[c]) < 3) d[j] += 0.05f; } } return d;
     }
     private readonly float[] _dead;
     private bool Hears(Household h, Household o) { float dx = h.X - o.Say.X, dz = h.Z - o.Say.Z, r = _d.Bugs.Signal * o.Say.Signal; return h.Beadles > 0 && o.Say.Beadles > 0 && dx * dx + dz * dz < r * r; }

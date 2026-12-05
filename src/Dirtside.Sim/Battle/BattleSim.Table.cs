@@ -13,6 +13,9 @@ public sealed partial class BattleSim
     /// <summary>The smallest rectangle round everybody of a household who lives.</summary>
     private struct Rect { public float X0, X1, Z0, Z1; public readonly bool Far(float x, float z, float r) => x < X0 - r || x > X1 + r || z < Z0 - r || z > Z1 + r; }
 
+    /// <summary>Households some of whose living are left out of the table this tick: a nest deep asleep, or one woken since the table was made. A burst looks them up by hand (BlastSleepers).</summary>
+    [Save.Made("worked out with the table every tick")] private readonly bool[] _asleep;
+
     private static int HashAxis(float v, float half) => (int)MathF.Floor((v + half) / HashCell);
     /// <summary>Squares cx to at most x1 of a row that lie one after another in the table: from where to where. Moves cx on; go on until it is past x1.</summary>
     private int Along(int cz, ref int cx, int x1, out int to) { var m = HashSide - 1; var a = cx & m; var n = Math.Min(x1 - cx, m - a); var at = (cz & m) * HashRow + a; cx += n + 1; to = _hashStart[at + n + 1]; return _hashStart[at]; }
@@ -46,7 +49,7 @@ public sealed partial class BattleSim
         }
         for (var h = 0; h < _houses.Length; h++)
         {
-            var o = _houses[h]; ref var x = ref _box[h]; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
+            var o = _houses[h]; ref var x = ref _box[h]; _asleep[h] = false; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; if (_hashCell[i] < 0 && !s.Riding) _asleep[h] = true; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
         }
     }
 

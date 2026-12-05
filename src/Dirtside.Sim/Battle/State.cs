@@ -74,7 +74,7 @@ internal enum Order : byte { Hold, Outpost, Reserve, FallBack, Counter, Reinforc
 
 internal sealed class Squad
 {
-    public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
+    public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout = -1, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
     /// <summary>Under the player's orders. Away: further from every lookout than it can share its eyes, so it looks for itself (Own: which 4 m squares it sees).</summary>
     public bool Player, Away, Quick; public float GoX, GoZ;
     /// <summary>Kept free for people put in later. Used: how many of its places are taken.</summary>

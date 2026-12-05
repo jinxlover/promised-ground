@@ -49,7 +49,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = _w is null ? Muster(setup) : MusterWar(setup); var n = _b.Length; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
         (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = []; _batteries = MakeBatteries();
-        _hashStart = new int[HashSide * HashRow]; _rowUsed = new bool[HashSide]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n]; Array.Fill(_hashCell, -1); _box = new Rect[_houses.Length];
+        _hashStart = new int[HashSide * HashRow]; _rowUsed = new bool[HashSide]; _hashAt = new Near[n]; _hashCell = new int[n]; _big = new int[n]; Array.Fill(_hashCell, -1); _box = new Rect[_houses.Length]; _asleep = new bool[_houses.Length];
         _bodyFx = new FxList[(n + Piece - 1) / Piece]; for (var i = 0; i < _bodyFx.Length; i++) _bodyFx[i] = new FxList(); _groupFx = new FxList[_squads.Length + _houses.Length]; for (var i = 0; i < _groupFx.Length; i++) _groupFx[i] = new FxList();
         _finders = new Finder[_crew.Workers]; for (var i = 0; i < _finders.Length; i++) _finders[i] = new Finder(_w is null ? _g.C * _g.C : 0);
         foreach (var h in _houses) { h.Heat = _w is null ? new float[HeatSide * HeatSide] : []; h.Field = _w is null ? new int[_g.C * _g.C] : []; }

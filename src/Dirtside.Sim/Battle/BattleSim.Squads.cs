@@ -30,13 +30,13 @@ public sealed partial class BattleSim
     {
         float x = 0, z = 0, ammo = 0, nerve = 0; var n = 0; var lead = -1; q.Fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; n++; x += b.X; z += b.Z; nerve += b.Nerve; var w = WeaponOf(b); ammo += (b.Mags + b.Rounds / (float)w.Magazine) / (w.Magazines + 1); if (lead < 0) lead = i; if (b.Press < _d.People.Pinned) q.Fit++; }
         q.Able = n; if (n == 0) return; q.X = x / n; q.Z = z / n; q.Ammo = ammo / n; q.Nerve = nerve / n; if (lead != q.Leader) { q.Leader = lead; fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, _b[lead].X, _b[lead].Z, _b[lead].Id); }
-        if (_w is not null) { q.Lookout = q.I < _g.Lookout.Length ? q.I : 64; return; } // in a war every squad is its own lookout
+        if (_w is not null) { q.Lookout = q.I < _g.Lookout.Length ? q.I : -1; return; } // in a war every squad is its own lookout; gun crews and gangs past them have none (EyeBit)
         var best = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++) { float dx = _g.Lookout[k].X - q.X, dz = _g.Lookout[k].Z - q.Z, d = dx * dx + dz * dz; if (d < best) { best = d; q.Lookout = k; } } q.Away = q.Player && best > _d.Commands.Away * _d.Commands.Away;
     }
 
     private void See(Squad q)
     {
-        var s = _d.Squads; var bit = UInt128.One << q.Lookout; q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
+        var s = _d.Squads; var bit = EyeBit(q); q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     /// <summary>What was seen goes up the line; it arrives one report later.</summary>
     private void Tell(Squad q)
     {
-        Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = UInt128.One << q.Lookout; var sight = _d.Kinds[Rifleman].Sight; var own = OwnEyes(q);
+        Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = EyeBit(q); var sight = _d.Kinds[Rifleman].Sight; var own = OwnEyes(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.InTrench || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z; if (dx * dx + dz * dz > sight * sight || (own is null ? (_g.Seen(t.X, t.Z) & bit) == 0 : !own[_g.CellAt(t.X, t.Z)]) || _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) continue; var cell = HeatAt(t.X, t.Z); var n = 0; while (n < q.ReportN && q.Report[n].Cell != cell) n++;
@@ -125,10 +125,10 @@ public sealed partial class BattleSim
     /// <summary>In a lull everyone left is spread along the front line again, with one squad in five kept back.</summary>
     private void Spread(int able)
     {
-        _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2 && !_squads[k].Player) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 5) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); var done = 0UL;
+        _movedAt = _tick; _secondLine = false; var live = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able >= 2 && !_squads[k].Player) live++; if (live == 0) return; var back = live >= 6 ? Math.Max(1, live / 5) : 0; var front = live - back; var n = 0; var half = _field.SectorHalf * Math.Clamp(able / (_front0 * 1.1f), 0.45f, 1); _front0 = Math.Max(1, able * (front / (float)live)); UInt128 done = 0;
         for (; n < live; n++)
         {
-            Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & 1UL << k) == 0 && _squads[k].Able >= 2 && !_squads[k].Player && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= 1UL << q.I;
+            Squad? q = null; for (var k = 0; k < Infantry; k++) if ((done & UInt128.One << k) == 0 && _squads[k].Able >= 2 && !_squads[k].Player && (q is null || _squads[k].Z < q.Z)) q = _squads[k]; if (q is null) break; done |= UInt128.One << q.I;
             var isBack = back > 0 && n % Math.Max(2, live / back) == live / back / 2; var z = -half + (n + 0.5f) * 2 * half / live; if (isBack && HasSecondLine) { Give(q, Order.Reinforce, NodeNear(1, 60, z)); q.Before = Order.Reserve; Log(q.I, true, Side.Humans, Choice.Reserve, Why.Quiet, q.X, q.Z, -1); continue; }
             Give(q, q.X > FrontAt(q.Z) + 20 ? Order.Counter : Order.Reinforce, NodeNear(0, 0, z)); Log(q.I, true, Side.Humans, Choice.TakePost, Why.Quiet, FrontAt(z), z, -1);
         }
@@ -149,7 +149,9 @@ public sealed partial class BattleSim
         Tally.ShellsLeft = 0; foreach (var t in _tubes) Tally.ShellsLeft += t.Rounds;
     }
 
-    private UInt128 Eyes() { UInt128 m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0 && !_squads[k].Away) m |= UInt128.One << _squads[k].Lookout; return m; }
+    /// <summary>A squad's bit in what every square says of who sees it; none for one without a lookout (-1), as a shift past 127 would wrap round onto another squad's.</summary>
+    private static UInt128 EyeBit(Squad q) => (uint)q.Lookout < MostEyes ? UInt128.One << q.Lookout : 0;
+    private UInt128 Eyes() { UInt128 m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0 && !_squads[k].Away) m |= EyeBit(_squads[k]); return m; }
     private bool Safe(float x, float z, float clear) { for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz < clear * clear) return false; } return true; }
 
     private bool Aim(Tube t, BattleData.Tube d, int gunner)
