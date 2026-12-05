@@ -372,6 +372,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Marksman** | Sacking over helmet and shoulders | One glint or one patch of white tells every linked bug where he is | His own side can't see him either |
 | **Launcher** | A fat pipe and three rockets in a rack | One man has to be able to stop a Bier (Truck bug) | Heavy, and the flame behind him shows everybody |
 | **Grenadier** | A basket on the chest | Grenades must come to hand while he swings from the side | Nobody likes to stand near it |
+| **Short gunner** | A short fat three-barrelled gun on a sling, nothing on his back | Something climbs out of a hole at three metres | Useless past thirty metres |
 | **Gas watch** | Any rifleman, with a rattle on his belt | Nobody has a better answer to gas than shouting early | He has to be looking the right way |
 
 ### 8.4 What they carry
@@ -392,6 +393,8 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Flamethrower** | A long thin pipe with holes near the mouth, a small pilot flame | The holes let in air, so the pilot stays lit | About 25 m, and ten seconds in all |
 | **Short gun** | Three fat barrels side by side | Something climbs out of a hole at three metres. One pull each, little to jam | Three shots, then six seconds of both hands |
 | **Charge** | A flat tin loaf with a strap | Hangs against a wall, a vent or a hinge | Somebody has to walk there |
+| **Stretcher** | Two poles rolled in canvas across the second medic's back | Gassed men sleep until carried | Two men of the squad no longer fire |
+| **Shell plate (kit)** | Extra plates strapped over the recruit's thin iron, front and sides only | Blades and splinters come from the front | Heavier and slower; nothing behind |
 | **Trench pick** | A point and a narrow adze, kept under the blanket roll | Everybody digs. *Never a broad blade, never on show, never a badge* | Slower than a spade would be |
 | **Automatic turret** | A machine gun on a low wide plate, with a motor box and one eye | Somebody must stand the corner nobody will stand. Wide, so the kick doesn't walk it | Shoots whatever moves, ours included |
 | **Mines** | Flat dishes | Shallow to bury, wide to step on. A post that needs no food | They stay after everyone has gone home |
@@ -517,7 +520,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Picket** | A short bent trench round a sandbagged core | Six people who shoot in front and not behind, because behind is where help comes from | Weak from behind |
 | **Bunker** *(Build 3: stand-in box; one squad goes inside)* | A buried box with slits on three sides, a machine gun nest at each front corner, a large steel door at the back | Men in a trench die to blades and blasts at the lip. One squad inside fires out through the slits with real shelter. The door faces where help comes from, and the slits cover the front and both flanks. The roof is thicker than the walls, because most of what hits it comes down | It can't move, it is blind behind, and a squad inside can't fetch ammunition. Bugs can't get in: they must break it |
 | **Hospital** *(stand-in box, built in Build 3)* | A long low ward with a white square on the roof | Gas puts men to sleep at the front, and only the bugs would move them. Medics carry sleepers here to wake | Iron 30, food 10, and it can be shelled: its sleepers come out at the door, still asleep |
-| **Fitting hall** *(stand-in name; planned, Build 3 locked it)* | A grey box with an open front and an orange counter bar | A squad must come to it to be fitted with kit, so kit is chosen behind the lines, not at the front | Iron 60, copper 15; the squad leaves the line to be fitted |
+| **Fitting hall** *(stand-in name)* | A grey box with an open front and an orange counter bar | A squad must come to it to be fitted with kit, so kit is chosen behind the lines, not at the front | Iron 60, copper 15; the squad leaves the line to be fitted |
 | **Dugout** | A steep stair under the parapet | Shells make the roof, stairs stop the splinters | Gas and floods come down stairs too |
 | **Watchtower, watch balloon** | A cage on legs; a fat bag on a rope | To see over, and to place shells for the guns | The man in it |
 | **Beacon mast** | A thin mast with long stay-wires and a hut | Calls from orbit need one within 4 km. Stays use less iron than legs | Three wires, three cuts |
