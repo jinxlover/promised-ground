@@ -193,11 +193,17 @@ internal abstract class HeldShape(Type t) : Shape(t)
     protected abstract object Body(In i, object? here);
     protected abstract void Body(Differ d, object a, object b, string path);
 
-    /// <summary>A row of things: plain ones as one block.</summary>
-    protected static void WriteRow(Out o, Shape of, ref byte first, long many) { if (of.Plain) { if (many > 0) o.Row(ref first, many * of.Size, ref Unsafe.NullRef<byte>()); } else for (long k = 0; k < many; k++) of.Write(o, ref Unsafe.AddByteOffset(ref first, (nint)(k * of.Size))); }
+    /// <summary>How many places from here on hold nothing.</summary>
+    private static int Empty(ref byte first, long from, long many) { var s = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<byte, long>(ref Unsafe.AddByteOffset(ref first, (nint)(from * 8))), (int)Math.Min(int.MaxValue, many - from)); var n = s.IndexOfAnyExcept(0); return n < 0 ? s.Length : n; }
+
+    /// <summary>A row of things: plain ones as one block; of objects, how many places in a row are empty is said once.</summary>
+    protected static void WriteRow(Out o, Shape of, ref byte first, long many)
+    {
+        if (of.Plain) { if (many > 0) o.Row(ref first, many * of.Size, ref Unsafe.NullRef<byte>()); return; } for (long k = 0; k < many; k++) { ref var at = ref Unsafe.AddByteOffset(ref first, (nint)(k * of.Size)); of.Write(o, ref at); if (of is HeldShape && Ref(ref at) is null) { var n = Empty(ref first, k, many); o.Count(n); k += n - 1; } }
+    }
     protected static void ReadRow(In i, Shape of, ref byte first, long many)
     {
-        if (many == 0) return; if (!of.Plain) { for (long k = 0; k < many; k++) of.Read(i, ref Unsafe.AddByteOffset(ref first, (nint)(k * of.Size))); return; } if (i.Old.Same(of)) { i.Row(ref first, many * of.Size, ref Unsafe.NullRef<byte>()); return; }
+        if (many == 0) return; if (!of.Plain) { for (long k = 0; k < many; k++) { ref var at = ref Unsafe.AddByteOffset(ref first, (nint)(k * of.Size)); of.Read(i, ref at); if (of is HeldShape && Ref(ref at) is null) { var e = i.Count(); if (e < 1 || e > many - k) throw In.Broken("more empty places than there are"); for (; e > 1; e--) Ref(ref Unsafe.AddByteOffset(ref first, (nint)(++k * 8))) = null; } } return; } if (i.Old.Same(of)) { i.Row(ref first, many * of.Size, ref Unsafe.NullRef<byte>()); return; }
         var n = i.Old.Of(of); var b = new byte[many * n.Size]; i.Row(ref b[0], b.Length, ref Unsafe.NullRef<byte>()); var p = (PlainShape)of; for (long k = 0; k < many; k++) p.From(i.Old, n, ref b[k * n.Size], ref Unsafe.AddByteOffset(ref first, (nint)(k * of.Size)));
     }
     protected static void CompareRow(Differ d, Shape of, ref byte a, ref byte b, long many, string path)

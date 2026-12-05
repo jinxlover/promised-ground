@@ -50,7 +50,7 @@ public class SaveTests
     [Fact]
     public void TheSameWarGoesOnAfterLoading()
     {
-        using var s = Fight(4); var file = New("a.war"); WarSave.Take(s, Info).Write(file); var then = s.Hash(); Assert.Equal("test", WarSave.Look(file).Info.Name); WarSave.Check(file);
+        using var s = Fight(4); var file = New("a.war"); WarSave.Take(s, Info).Write(file); var then = s.Hash(); Assert.Equal("test", WarSave.Look(file).Info.Name); Assert.Equal(400, WarSave.Look(file).Changed["war.buildings.depot.seconds"]); WarSave.Check(file);
         using (var same = WarSave.Load(file, 2)) { Assert.Equal(then, same.Hash()); Assert.Empty(same.DiffersFrom(s)); } for (var i = 0; i < 2000; i++) s.Step(); var end = s.Hash(); Assert.NotEqual(then, end);
         foreach (var threads in (int[])[1, 10]) { using var l = WarSave.Load(file, threads); Assert.Equal(threads, l.Threads); for (var i = 0; i < 2000; i++) l.Step(); Assert.Empty(l.DiffersFrom(s)); Assert.Equal(end, l.Hash()); }
     }
@@ -73,8 +73,8 @@ public class SaveTests
 
     private enum Word1 { A, B } private enum Word2 { A, B, C } private enum Word3 { B, A }
     private struct Spot1 { public short N; public float X; public Word1 W; } private struct Spot2 { public float New; [Starts(-1)] public int Minus; public float X; public Word2 W; public short N; }
-    private sealed class Was { public int Count; public Spot1[] Spots = []; public Spot1 One; public readonly int[,] Table = new int[2, 2]; public List<string> Words = []; public Was? Self; public Queue<int> Line = []; public Dictionary<int, string> Names = []; public int Useless; public (int, string) Pair; public int? Maybe; }
-    [Dropped("Useless")] private sealed class Now { public float Added = 7; public List<string> Words = []; public int Count; public Spot2 One; public Spot2[] Spots = []; [Grows] public readonly int[,] Table = new int[2, 3]; public Now? Self; public Queue<int> Line = []; public Dictionary<int, string> Names = []; public List<int> More = [1]; public (int, string) Pair; public int? Maybe; }
+    private sealed class Was { public int Count; public Spot1[] Spots = []; public Spot1 One; public readonly int[,] Table = new int[2, 2]; public List<string> Words = []; public Was? Self; public Queue<int> Line = []; public Dictionary<int, string> Names = []; public int Useless; public (int, string) Pair; public int? Maybe; public Queue<int>?[] Rare = new Queue<int>?[300]; }
+    [Dropped("Useless")] private sealed class Now { public float Added = 7; public List<string> Words = []; public int Count; public Spot2 One; public Spot2[] Spots = []; [Grows] public readonly int[,] Table = new int[2, 3]; public Now? Self; public Queue<int> Line = []; public Dictionary<int, string> Names = []; public List<int> More = [1]; public (int, string) Pair; public int? Maybe; public Queue<int>?[] Rare = new Queue<int>?[300]; }
     private sealed class Gone { public float Count; public Spot3 One; public readonly int[,] Table = new int[2, 2]; } private struct Spot3 { public Word3 W; }
 
     private static (MemoryStream, OldShapes) Keep(Was w, string to)
@@ -85,8 +85,8 @@ public class SaveTests
     [Fact]
     public void AnOlderSaveOpensWhenThingsWereOnlyAdded()
     {
-        var w = new Was { Count = 5, Spots = [new() { N = 1, X = 2, W = Word1.B }, new() { N = 3, X = 4 }], One = new() { N = 9, X = 8 }, Words = ["a", "a", "b"], Line = new([3, 1, 2]), Names = new() { [4] = "four" }, Useless = 3, Pair = (6, "six"), Maybe = 12 }; w.Table[0, 1] = 1; w.Table[1, 0] = 2; w.Self = w;
-        var (s, old) = Keep(w, "Now"); Assert.Empty(old.Troubles(SavedState.Reach(typeof(Now)))); var n = new Now(); n.Table[1, 2] = 77; SavedState.Fill(n, s, old); Assert.Same(n, n.Self); Assert.Equal((5, 7f), (n.Count, n.Added)); Assert.Equal(w.Words, n.Words); Assert.Equal([3, 1, 2], n.Line); Assert.Equal("four", n.Names[4]); Assert.Equal([1], n.More); Assert.Equal((6, "six"), n.Pair); Assert.Equal(12, n.Maybe);
+        var w = new Was { Count = 5, Spots = [new() { N = 1, X = 2, W = Word1.B }, new() { N = 3, X = 4 }], One = new() { N = 9, X = 8 }, Words = ["a", "a", "b"], Line = new([3, 1, 2]), Names = new() { [4] = "four" }, Useless = 3, Pair = (6, "six"), Maybe = 12 }; w.Table[0, 1] = 1; w.Table[1, 0] = 2; w.Self = w; w.Rare[250] = w.Line;
+        var (s, old) = Keep(w, "Now"); Assert.Empty(old.Troubles(SavedState.Reach(typeof(Now)))); var n = new Now(); n.Table[1, 2] = 77; SavedState.Fill(n, s, old); Assert.Same(n, n.Self); Assert.Same(n.Line, n.Rare[250]); Assert.Single(n.Rare, r => r is not null); Assert.Equal((5, 7f), (n.Count, n.Added)); Assert.Equal(w.Words, n.Words); Assert.Equal([3, 1, 2], n.Line); Assert.Equal("four", n.Names[4]); Assert.Equal([1], n.More); Assert.Equal((6, "six"), n.Pair); Assert.Equal(12, n.Maybe);
         Assert.Equal((2, (short)1, 2f, Word2.B, -1, 0f), (n.Spots.Length, n.Spots[0].N, n.Spots[0].X, n.Spots[0].W, n.Spots[0].Minus, n.Spots[0].New)); Assert.Equal((9, 8f, -1), (n.One.N, n.One.X, n.One.Minus)); Assert.Equal((1, 2, 0, 77), (n.Table[0, 1], n.Table[1, 0], n.Table[0, 2], n.Table[1, 2]));
     }
 
