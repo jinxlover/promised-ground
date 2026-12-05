@@ -33,6 +33,20 @@ public class WarOrdersTests
         s.Give(new Order(OrderKind.Move, g.Number, a.X, a.Y)); for (var i = 0; i < 10; i++) s.Give(new Order(OrderKind.Move, g.Number, a.X + i, a.Y, Then: true)); Assert.Equal(BattleSim.QueueMost, s.CopyQueue(g.Number, queue));
     }
 
+    /// <summary>The same orders, with ghosts and a queue, give the same war on one thread and on four.</summary>
+    [Fact]
+    public void TheSameOrdersGiveTheSameWarOnAnyThreads()
+    {
+        ulong Play(int threads)
+        {
+            using var s = Quiet(3, threads); Steps(s, 40); var all = Ours(s).Take(3).ToArray(); var mid = all.Aggregate(Vector2.Zero, (m, g) => m + At(g)) / all.Length; Vector2 a = mid + new Vector2(50, -30), b = mid + new Vector2(50, 30);
+            var orders = all.Select(g => new Order(OrderKind.Move, g.Number, a.X, a.Y, b.X, b.Y, What: 1)).ToArray(); var ghosts = new PostGuess[512]; var n = s.CopyPosts(orders, ghosts); var at = 0;
+            foreach (var o in orders) { var men = 0; while (at < n && s.GroupOf(ghosts[at].Body) == o.Group) { var p = ghosts[at++]; s.Give(new Order(OrderKind.Post, o.Group, p.X, p.Z, p.X, p.Z + 1, What: men++)); } s.Give(o); s.Give(new Order(OrderKind.Patrol, o.Group, mid.X, mid.Y, Then: true)); }
+            s.Give(new Order(OrderKind.Face, all[0].Number, mid.X, mid.Y - 50, Then: true)); Steps(s, 900); s.Give(new Order(OrderKind.Stop, all[1].Number)); Steps(s, 200); return s.Hash();
+        }
+        Assert.Equal(Play(1), Play(4));
+    }
+
     /// <summary>S: every order dropped, what waits too, and they halt where they stand.</summary>
     [Fact]
     public void StopDropsEverythingAndHalts()
