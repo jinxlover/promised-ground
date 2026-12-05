@@ -11,7 +11,7 @@ namespace Dirtside.Places;
 /// </summary>
 public sealed class WarYard : ILivePart
 {
-    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside; public bool Roof; public required BoxLot Lot; }
+    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
     private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
     private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof; private int _inside;
 
@@ -34,12 +34,22 @@ public sealed class WarYard : ILivePart
             // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
             var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
             if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;
-            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside) = (p.Id, p.Version, full, busy, good, roof, inside); _roof = roof; _inside = inside; Build(c, s.Lot, p, k, full, busy);
+            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K) = (p.Id, p.Version, full, busy, good, roof, inside, p, k); _roof = roof; _inside = inside; Build(c, s.Lot, p, k, full, busy);
         }
         _gone.Clear(); foreach (var (id, s) in _sites) if (s.Seen != _round) _gone.Add(id); foreach (var id in _gone) { _pass.Lots.Remove(_sites[id].Lot); _sites.Remove(id); _pass.Changed(); }
     }
 
-    public void Frame(LiveContext c) => _pass?.SetOrigin(c.OriginX, c.OriginZ);
+    public void Frame(LiveContext c)
+    {
+        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); if (_sites.Count == 0) return;
+        // The cut-away follows the camera every frame, so zooming in while the game is paused still takes the roof off (OnTick runs only when the rules step).
+        var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
+        foreach (var s in _sites.Values)
+        {
+            if (s.K.Does != Purpose.Bunker) continue; var roof = Vector3.Distance(eye, new Vector3((float)(s.P.X - c.OriginX), c.Sim.Ground(s.P.X, s.P.Z) + s.K.Height, (float)(s.P.Z - c.OriginZ))) >= roofFrom; if (roof == s.Roof) continue;
+            s.Roof = _roof = roof; _inside = s.Inside; Build(c, s.Lot, s.P, s.K, s.Full, s.Busy); _pass.Changed();
+        }
+    }
 
     private void Put(float x, float y, float z, float hx, float h, float hz, Vector3 colour, float glow = 0, float dirt = 1, float turn = 0)
     {

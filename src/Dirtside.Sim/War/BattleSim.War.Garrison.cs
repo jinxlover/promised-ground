@@ -24,6 +24,9 @@ public sealed partial class BattleSim
     /// <summary>By squad: the place in the war's list of the bunker it is told into (Squad.Enter), found again every tick before the men move.</summary>
     [Save.Made("found again from Squad.Enter every tick")] private int[] _enterSlot = [];
 
+    [Save.Made("words made from a number")] private string? _fullWhy;
+    [Save.Made("the number those words were made for")] private int _fullOf = -1;
+
     private const float PortBack = 0.7f, PortOut = 1.2f, AtDoor = 2.2f, DoorQuiet = 2.5f;
 
     // ---- The one finder, the question and the order
@@ -43,7 +46,7 @@ public sealed partial class BattleSim
         if (s!.Side != Side.Humans) return new(false, 0, "Not ours"); if (s.Ruin) return new(false, 0, "In ruins"); if (s.Built < 1) return new(false, 0, "Being built");
         var d = KindOf(s); var places = s.Men is null ? 0 : PlacesIn(d, s.Men.Length); if (places == 0) return new(false, 0, "No room inside"); if (PortsGassed(s)) return new(false, 0, "Gas at its ports");
         var free = 0; for (var k = 0; k < places; k++) if (s.Men![k] < 0 || Ours(q, s.Men[k])) free++;
-        return free == 0 ? new(false, 0, $"Full: {places} of {places}") : new(true, Math.Min(free, able), "");
+        if (free == 0) { if (_fullOf != places) { _fullOf = places; _fullWhy = $"Full: {places} of {places}"; } return new(false, 0, _fullWhy!); } return new(true, Math.Min(free, able), ""); // the cursor asks every frame: the words are made once
     }
 
     /// <summary>The one finder of what stands at X, Z to go into, for the cursor and the order alike: our finished bunker (its Number; whether there is room is for each group), or our cargo

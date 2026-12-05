@@ -74,3 +74,10 @@ The whole solution builds with no new warnings. B3BunkerTests: 4 passed, each se
 1. Stop and Hold keep a squad inside a bunker. You said Stop and Hold get them off a truck; for bunkers, only "a move elsewhere" takes them out. Is that right?
 2. Should a rifleman at the second machine gun nest fire a machine gun too? At the moment only the squad's gunner does.
 3. The cut-away starts at 90 m camera distance, which is quite close in (about a 50 m wide view). Is that fine, or should it start further out?
+
+## Review (5 Dec 2026)
+Read the whole diff against build3. The rules hold together: one finder (`EnterAt`) behind `CanEnter`, `EnterTarget`, `Enter` and `EnterPosts`; `Ride.Holds` defaults to -1, so ordinary lifts are untouched; haulers drop work when a lift is set; medics skip men inside; men inside are out of the neighbour table. Two defects fixed:
+- **The roof only changed when the rules stepped.** Zooming in on a paused game never took the roof off. `WarYard.Frame` now checks each bunker against the camera every frame and redraws it when the cut-away changes (no allocation: it walks the existing sites).
+- **"Full: 11 of 11" was a new string on every ask.** The cursor asks every frame. The words are now made once (`_fullWhy`, marked `Save.Made`).
+Built clean; B3BunkerTests (4) and SaveTests.EverythingIsSavedOrMarked passed. The game was not run.
+Left as the report says (other tracks' files): the panel's "Leave" button, "In the bunker" on the doing line, the Shift-queued "go in". Also noted, not fixed: men on their way in still enter a bunker whose ports are gassed until the first is inside (the gas check runs once someone is in); a man who can't reach the door keeps his place.
