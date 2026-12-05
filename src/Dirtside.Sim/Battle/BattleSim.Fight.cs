@@ -134,30 +134,47 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>Where and how hard a burst is, for each body it reaches.</summary>
+    private readonly record struct BurstAt(float X, float Z, float Eye, float Near, float Far, float Damage, float Pen, float Root, float At, int Node, int By, int What, int Struck, bool Inside);
+
+    /// <summary>
+    /// A nest deep asleep is left out of the table (BattleSim.Table.cs), so a burst near one looks its bodies up by hand: only nests whose rectangle the burst reaches, so sleepers still cost nothing on a quiet tick.
+    /// A nest woken this tick is looked at too: its bodies come back into the table only on the next.
+    /// </summary>
+    private void BlastSleepers(in BurstAt u, float r)
+    {
+        var deep = _hive.Deep; for (var n = 0; n < _houses.Length && n < deep.Length; n++)
+        {
+            var h = _houses[n]; if (!deep[n] && h.StungAt != _tick || h.Used == 0 || _box[n].Far(u.X, u.Z, r)) continue;
+            for (var i = h.First; i < h.First + h.Count; i++) if (_hashCell[i] < 0 && !_b[i].Riding) BlastBody(i, u);
+        }
+    }
+
+    /// <summary>What a burst does to one body.</summary>
+    private void BlastBody(int i, in BurstAt u)
+    {
+        ref var b = ref _b[i]; if (!b.Alive || b.Gone) return; var k = _d.Kinds[b.Kind]; float dx = b.X - u.X, dz = b.Z - u.Z, full = MathF.Sqrt(dx * dx + dz * dz), d = MathF.Max(0, full - k.Radius * 0.7f); if (d > u.Far) return;
+        var dug = DugIn(b); var shield = 1f; if (dug) shield = d < 1.2f ? 0.7f : _d.Builders.DugBlast; else if (b.InTrench) shield = u.Inside && b.Node >= 0 && _g.PathLength(b.Node, u.Node) < 4 ? 1.25f : d < 1.2f ? 0.7f : 0.1f; else if (u.Inside) shield = 0.25f; else if (full > 2 && !_g.Clear(u.X, u.Eye, u.Z, b.X, _s[i].Foot + (_s[i].Head - _s[i].Foot) * 0.6f, b.Z, 0.6f)) shield = 0.12f; if (b.Down || b.Act is Act.TakeCover or Act.Crawl && !b.InTrench) shield *= 0.6f;
+        var dir = new Vector3(dx, 1.2f + u.Near * 0.5f, dz) / MathF.Max(1, full); if (b.Side == Side.Humans) { b.Press = MathF.Min(1.4f, b.Press + (1 - d / u.Far) * (b.InTrench || dug ? 0.5f : 1.1f)); if (d < _d.People.ShellNear && _b[u.By].Side == Side.Humans && u.What < 2) b.Nerve -= 5; }
+        else { b.Hurt = 1; var h = _houses[b.Group]; if (_w is not null && _b[u.By].Side == Side.Humans) Stung(h, u.By); if (u.What < 2 && h.LastBlast != Tally.Blasts) { if (_tick - h.ShelledAt > 160) h.Shelled = 0; h.ShelledAt = _tick; h.LastBlast = Tally.Blasts; h.Shelled++; } }
+        var blast = d < u.Near ? u.Damage * (1 - 0.65f * d / u.Near) * shield : 0; var splinters = d < u.Near ? 0 : u.Damage * 0.34f * (1 - (d - u.Near) / (u.Far - u.Near)) * (1 - (d - u.Near) / (u.Far - u.Near)) * shield; if (i == u.Struck) blast = MathF.Max(blast, u.Damage);
+        if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / u.Far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }
+        if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (_b[u.By].Side == Side.Humans) Tally.FriendlyHits++; HurtPerson(i, hit, dir * (3 + 3 * u.Root), blast > b.Full * 2 ? 1 : 0.2f, u.At, _d.People.DownBlast); } return; }
+        var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (u.Pen * (1 - 0.5f * d / u.Far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) return; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
+        var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * u.Root), MathF.Min(1, share)));
+        var parts = Math.Min(5, (int)(share * 3.2f + b.Dice.Unit())); for (var p = 0; p < parts; p++) { var q = p == 0 ? part : b.Dice.Below(11); if ((b.PartsLost & 1 << q) == 0 && (q != 11 || b.Hp <= all)) Off(ref b, q, dir * (4 + 4 * u.Root), u.At); }
+        b.Hp -= Mighty(all, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; Kill(i, dir * (4 + 4 * u.Root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), u.At); }
+    }
+
     /// <summary>A burst: torn close by, splinters further out, both stopped by earth. Digs a hole if it is big enough.</summary>
     private void Blast(float x, float z, float up, int what, int by, int struck, float at, float size = 0)
     {
         var (kg, damage, pen) = what switch { Howitzer when size > 0 => (size, _d.Howitzer.Damage * MathF.Sqrt(size / MathF.Max(0.1f, _d.Howitzer.Kg)), _d.Howitzer.Pen), Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
         Tally.Blasts++; if (_w is not null) { Fought(x, z); _w.Squares.Heat(x, z, _tick + 200); } _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeOn(x, z); var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
-        var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half);
+        var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half); var u = new BurstAt(x, z, eye, near, far, damage, pen, root, at, node, by, what, struck, inside);
         for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
-        {
-            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
-            for (var e = from; e < to; e++)
-            {
-                var i = _hashAt[e].I; ref var b = ref _b[i]; if (!b.Alive || b.Gone) continue; var k = _d.Kinds[b.Kind]; float dx = b.X - x, dz = b.Z - z, full = MathF.Sqrt(dx * dx + dz * dz), d = MathF.Max(0, full - k.Radius * 0.7f); if (d > far) continue;
-                var dug = DugIn(b); var shield = 1f; if (dug) shield = d < 1.2f ? 0.7f : _d.Builders.DugBlast; else if (b.InTrench) shield = inside && b.Node >= 0 && _g.PathLength(b.Node, node) < 4 ? 1.25f : d < 1.2f ? 0.7f : 0.1f; else if (inside) shield = 0.25f; else if (full > 2 && !_g.Clear(x, eye, z, b.X, _s[i].Foot + (_s[i].Head - _s[i].Foot) * 0.6f, b.Z, 0.6f)) shield = 0.12f; if (b.Down || b.Act is Act.TakeCover or Act.Crawl && !b.InTrench) shield *= 0.6f;
-                var dir = new Vector3(dx, 1.2f + near * 0.5f, dz) / MathF.Max(1, full); if (b.Side == Side.Humans) { b.Press = MathF.Min(1.4f, b.Press + (1 - d / far) * (b.InTrench || dug ? 0.5f : 1.1f)); if (d < _d.People.ShellNear && _b[by].Side == Side.Humans && what < 2) b.Nerve -= 5; }
-                else { b.Hurt = 1; var h = _houses[b.Group]; if (_w is not null && _b[by].Side == Side.Humans) Stung(h, by); if (what < 2 && h.LastBlast != Tally.Blasts) { if (_tick - h.ShelledAt > 160) h.Shelled = 0; h.ShelledAt = _tick; h.LastBlast = Tally.Blasts; h.Shelled++; } }
-                var blast = d < near ? damage * (1 - 0.65f * d / near) * shield : 0; var splinters = d < near ? 0 : damage * 0.34f * (1 - (d - near) / (far - near)) * (1 - (d - near) / (far - near)) * shield; if (i == struck) blast = MathF.Max(blast, damage);
-                if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }
-                if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (_b[by].Side == Side.Humans) Tally.FriendlyHits++; HurtPerson(i, hit, dir * (3 + 3 * root), blast > b.Full * 2 ? 1 : 0.2f, at, _d.People.DownBlast); } continue; }
-                var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (pen * (1 - 0.5f * d / far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) continue; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
-                var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * root), MathF.Min(1, share)));
-                var parts = Math.Min(5, (int)(share * 3.2f + b.Dice.Unit())); for (var p = 0; p < parts; p++) { var q = p == 0 ? part : b.Dice.Below(11); if ((b.PartsLost & 1 << q) == 0 && (q != 11 || b.Hp <= all)) Off(ref b, q, dir * (4 + 4 * root), at); }
-                b.Hp -= Mighty(all, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; Kill(i, dir * (4 + 4 * root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), at); }
-            } }
-        }
+            for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) BlastBody(_hashAt[e].I, u); }
+        if (_w is not null) BlastSleepers(u, r);
         if (_w is not null) BlastWalls(x, z, damage, pen, near, by, at);
         if (kg >= 0.8f && !inside && (_w is null || !_g.Stuck(x, z))) { var hole = MathF.Min(3.4f, 1.25f * root + 0.25f); _g.Crater(x, z, hole); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, hole)); }
     }
