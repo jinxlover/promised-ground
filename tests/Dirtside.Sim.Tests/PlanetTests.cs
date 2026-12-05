@@ -4,7 +4,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Planets from a number. 200 of each size are looked at by "Dirtside.Tool planet --prove 200"; here a few, and what the tool doesn't ask.</summary>
+/// <summary>Planets from a number. 200 of each size are looked at by "Dirtside.Tool map --prove 200"; here a few, and what the tool doesn't ask.</summary>
 public class PlanetTests
 {
     private static readonly BattleData D = BattleData.Load();
@@ -49,7 +49,7 @@ public class PlanetTests
             // Any other line from one bank to another meets water, however it runs.
             var crossed = 0; for (var t = 0; t < 400; t++)
             {
-                var a = new Vector2(dice.Range(-15000, 15000), dice.Range(-15000, 15000)); var way = dice.Unit() * MathF.Tau; var b = a + 600 * new Vector2(MathF.Cos(way), MathF.Sin(way)); if (land.BankOf(a.X, a.Y) == land.BankOf(b.X, b.Y)) continue; var ford = false; var wet = false; for (var s = 0; s <= 600; s++) { var p = Vector2.Lerp(a, b, s / 600f); wet |= Water(p); foreach (var f in land.Fords) ford |= Vector2.Distance(f, p) < 70; } if (ford) continue; crossed++; Assert.True(wet, $"planet {seed}: dry from {a} to {b}");
+                var a = new Vector2(dice.Range(-15000, 15000), dice.Range(-15000, 15000)); var way = dice.Unit() * MathF.Tau; var b = a + 600 * new Vector2(MathF.Cos(way), MathF.Sin(way)); if (land.BankOf(a.X, a.Y) == land.BankOf(b.X, b.Y)) continue; var ford = false; var wet = false; for (var s = 0; s <= 600; s += 4) { var p = Vector2.Lerp(a, b, s / 600f); land.Sample(p.X, p.Y, out var k); wet |= k.Water >= 0.97f; foreach (var f in land.Fords) ford |= Vector2.Distance(f, p) < 70; } if (ford) continue; crossed++; Assert.True(wet, $"planet {seed}: dry from {a} to {b}");
             }
             Assert.True(crossed > 5); var shut = land.Passes.Count(p => land.Lie(p.X, p.Y, out _) == GroundKind.Steep); Assert.True(shut == 0, $"planet {seed}: {shut} of {land.Passes.Count} passes are steep");
             // Both starts are level and dry.

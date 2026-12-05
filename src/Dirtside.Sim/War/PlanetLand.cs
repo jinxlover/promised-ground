@@ -130,7 +130,8 @@ public sealed class PlanetLand : ILand
         var hollow = Smooth(0.12f, 0.42f, -n70 - 0.5f * n210 - 0.25f * n23) * (1 - Smooth(0.0f, 0.5f, up) * 0.6f); var wet = Math.Max(hollow * 0.85f, (1 - Smooth(4, 115, -water)) * (0.55f + 0.5f * n23)); var thin = Noise(rx / 47 + 2.2, rz / 47, 9).X; var bare = Smooth(0.28f, 0.55f, thin + 0.35f * n8 + 0.35f * up * Smooth(40, 140, ridge));
         var tall = Smooth(25, 110, crest); bare = MathF.Max(bare, tall * (0.75f + 0.6f * n70)); wet *= 1 - tall; var (dry, damp) = Tint(Look(x, z)); bare = MathF.Min(1, bare + dry * Smooth(-0.35f, 0.3f, thin)); wet = MathF.Min(1, wet + damp * Smooth(-0.2f, 0.3f, n70 + 0.5f * n23));
         if (at >= 0 && _oreAt[at] is { } ores) foreach (var i in ores) { var o = _ore[i]; var d = Far(new Vector2(o.X, o.Y), x, z) / o.Z + 0.5f * n23 + 0.25f * n8; var on = 1 - Smooth(0.75f, 1.1f, d); bare = MathF.Max(bare, on); wet *= 1 - on; }
-        var w = 0.5f + water / LandKind.WaterReach; if (w > 0.45f && Ford(x, z) is > 0 and var f) { w = MathF.Min(w, w + (0.46f - w) * MathF.Min(1, 2 * f)); bare = MathF.Max(bare, f); wet *= 1 - f; }
+        // Nobody wades: four metres from the bank the water is as deep as LandKind can say.
+        var w = 0.5f + (water > 0 ? 4 * water : water) / LandKind.WaterReach; if (w > 0.45f && Ford(x, z) is > 0 and var f) { w = MathF.Min(w, w + (0.46f - w) * MathF.Min(1, 2 * f)); bare = MathF.Max(bare, f); wet *= 1 - f; }
         kind = new LandKind(0, w, wet, bare); return h;
     }
 

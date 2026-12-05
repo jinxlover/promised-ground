@@ -7,14 +7,14 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Tool;
 
 /// <summary>Planets without a picture on the screen: are they fair, how long do they take, what do they look like.</summary>
-internal static class PlanetTool
+internal static class MapTool
 {
     public static int Run(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; const string usage = """
-            Dirtside.Tool planet --prove N [--common X] [--rich X]        N planets of each size: tries, distances, how even the two sides are, times
-            Dirtside.Tool planet --pictures FOLDER [--seeds 1,2,3,4] [--size small|standard|vast]
-            Dirtside.Tool planet --same                                   the same number asked in other orders and by many threads
+            Dirtside.Tool map --prove N [--common X] [--rich X]        N planets of each size: tries, distances, how even the two sides are, times
+            Dirtside.Tool map --pictures FOLDER [--seeds 1,2,3,4] [--size small|standard|vast]
+            Dirtside.Tool map --same                                   the same number asked in other orders and by many threads
             """;
         var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) if (args[i] == "--same") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } if (o.Count == 0) { Console.Error.WriteLine(usage); return 1; }
         var d = BattleData.Load(); WarSetup Setup(BattleData.PlanetSize s) => new(s.Across / 2, 0) { Common = o.TryGetValue("--common", out var c) ? float.Parse(c) : 1, Rich = o.TryGetValue("--rich", out var r) ? float.Parse(r) : 1 };
