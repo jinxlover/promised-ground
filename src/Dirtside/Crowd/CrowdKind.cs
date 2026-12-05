@@ -75,6 +75,7 @@ public sealed class CrowdKind
     {
         var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
+        if (info.Name == "plough" && !File.Exists(glb)) return Bake(info, Plough(), say);
         if (File.Exists(glb))
         {
             try { return Bake(info, FromFiles(info, assets, glb), say); }
@@ -154,6 +155,27 @@ public sealed class CrowdKind
         (new Vector3(r * 1.05f, h * 0.58f, 0), new Vector3(r * 0.45f, h * 0.40f, r * 0.62f)), (new Vector3(r * 1.62f, h * 0.36f, 0), new Vector3(r * 0.16f, h * 0.16f, r * 0.55f)), (new Vector3(-r * 0.35f, h * 0.31f, 0), new Vector3(r * 1.35f, h * 0.06f, r * 0.66f)),
         (new Vector3(-r * 0.55f, h * 0.45f, r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 0.55f, h * 0.45f, -r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 1.65f, h * 0.45f, 0), new Vector3(0.05f, h * 0.12f, r * 0.66f)),
         .. new[] { 1.1f, -0.7f, -1.3f }.SelectMany(x => new[] { -1, 1 }.Select(s => (new Vector3(x * r, h * 0.17f, s * r * 0.60f), new Vector3(r * 0.24f, h * 0.17f, r * 0.12f))))]));
+
+    /// <summary>STAND-IN for the Plough (plan J section 5; metres, +X the front): a white blade in front, a big toothed digging wheel behind, a low black cab with our one orange roof plate.
+    /// 9 m long, 3.4 wide and high. Each colour is its own tinted material, so the parts read apart (one painted look would make it all one colour).</summary>
+    private static CrowdSource Plough()
+    {
+        (string Material, Vector4 Tint)[] paints = [("metal", new(0.06f, 0.06f, 0.065f, 1)), ("metal", new(0.13f, 0.13f, 0.13f, 1)), ("paint", new(0.86f, 0.85f, 0.80f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.30f, 0.30f, 0.32f, 1)), ("planks", new(0.70f, 0.70f, 0.66f, 1))];
+        var black = new List<(Vector3, Vector3)> { (new(-0.2f, 1.4f, 0), new(2.8f, 0.5f, 1.3f)), (new(0.9f, 2.6f, 0), new(1.0f, 0.7f, 1.1f)), (new(2.8f, 0.9f, 1.2f), new(0.6f, 0.1f, 0.1f)), (new(2.8f, 0.9f, -1.2f), new(0.6f, 0.1f, 0.1f)), (new(-3.0f, 1.6f, 0), new(0.8f, 0.2f, 0.2f)) };
+        var soot = new List<(Vector3, Vector3)> { (new(-0.2f, 0.5f, 1.35f), new(3.2f, 0.5f, 0.35f)), (new(-0.2f, 0.5f, -1.35f), new(3.2f, 0.5f, 0.35f)) };
+        var white = new List<(Vector3, Vector3)> { (new(3.5f, 0.75f, 0), new(0.15f, 0.65f, 1.7f)), (new(1.92f, 2.6f, 0), new(0.025f, 0.25f, 0.4f)) };
+        var orange = new List<(Vector3, Vector3)> { (new(0.9f, 3.34f, 0), new(1.1f, 0.04f, 1.2f)) };
+        var iron = new List<(Vector3, Vector3)> { (new(-3.9f, 1.2f, 0), new(1.2f, 1.2f, 0.6f)) };
+        for (var k = 0; k < 8; k++) { var a = k * MathF.Tau / 8; orange.Add((new(-3.9f + 1.25f * MathF.Cos(a), 1.2f + 1.25f * MathF.Sin(a), 0), new(0.15f, 0.15f, 0.62f))); }
+        var timber = new List<(Vector3, Vector3)> { (new(-0.6f, 2.1f, 1.1f), new(1.5f, 0.25f, 0.2f)), (new(-0.6f, 2.1f, -1.1f), new(1.5f, 0.25f, 0.2f)) };
+        List<(Vector3, Vector3)>[] parts = [black, soot, white, orange, iron, timber];
+        var model = new Model
+        {
+            Path = "generated:plough", Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
+            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-5.1f, 0, -1.7f), BoundsMax = new Vector3(3.7f, 3.4f, 1.7f), Radius = 4.8f,
+        };
+        return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
+    }
 
     /// <summary>A heap of lumps about a metre across, coloured by its look: the carried load.</summary>
     public static CrowdSource Heap()
