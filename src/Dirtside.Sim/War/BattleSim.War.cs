@@ -21,10 +21,10 @@ internal sealed class Structure
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 9, Most = 400; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land); public readonly Squares Squares = new(g.Half);
+    public const int Goods = 9, Most = 1200; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land); public readonly Squares Squares = new(g.Half);
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
-    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[64];
+    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[64]; public readonly BattleSim.Ride[] Rides = new BattleSim.Ride[BattleSim.TruckSlots];
     /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
     public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
@@ -37,7 +37,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
 public sealed partial class BattleSim
 {
-    private WarState? _w; private int _gangs; private ushort[] _gen = []; private const int SquadSlots = 64, TubeSlots = 12, TruckSlots = 48, WorkerSlots = 160, Gang = 40, SparePages = 2500, MostTrodden = 5000;
+    private WarState? _w; private int _gangs; private ushort[] _gen = []; internal const int TruckSlots = 80; private const int SquadSlots = 64, TubeSlots = 12, WorkerSlots = 240, Gang = 40, SparePages = 2500, MostTrodden = 5000;
 
     /// <summary>A war from its number: the same number, setup, numbers and orders give the same war.</summary>
     public static BattleSim NewWar(ulong seed, WarSetup war, BattleData? data = null, int threads = 0)
@@ -183,7 +183,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
+        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); } if (!Frozen(Side.Bugs)) StepHive(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -230,6 +230,6 @@ public sealed partial class BattleSim
 
     private ulong HashWar(ulong h)
     {
-        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } return Dice.Mix(h ^ (ulong)(uint)w.WokenAt);
+        var w = _w!; foreach (var s in w.Buildings) { h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(s.Hp) ^ (ulong)BitConverter.SingleToUInt32Bits(s.Built) << 32); for (var g = 1; g < WarState.Goods; g++) h = Dice.Mix(h ^ (ulong)(uint)s.Has[g]); h = Dice.Mix(h ^ (ulong)(uint)s.Queue.Count ^ BitConverter.SingleToUInt32Bits(s.Part + s.Work)); } foreach (var r in w.Rides) if (r.Lift != Lift.None) h = Dice.Mix(h ^ (ulong)r.Lift ^ (ulong)(uint)r.Squad << 8 ^ (ulong)(uint)r.Since << 32); return Dice.Mix(h ^ (ulong)(uint)w.WokenAt ^ w.Ways.Worn);
     }
 }

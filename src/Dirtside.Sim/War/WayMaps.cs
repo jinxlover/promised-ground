@@ -70,10 +70,10 @@ internal sealed class WayMaps
         x0 = Tiled(x - r - Tile / 2); x1 = Tiled(x + r + Tile / 2); z0 = Tiled(z - r - Tile / 2); z1 = Tiled(z + r + Tile / 2); for (var i = 0; i < Maps; i++) if (_map[i].Goal >= 0) for (var tz = z0; tz <= z1; tz++) for (var tx = x0; tx <= x1; tx++) if (_map[i].At[tz * _t + tx] is not null) Enqueue(i, tz * _t + tx);
     }
 
-    /// <summary>Wheels went over a place. Roads come from that and from nothing else. One thread.</summary>
-    public void Wear(float x, float z, int much)
+    /// <summary>Wheels went over a place. Roads come from that and from nothing else. One thread. True: it has become a road, or a better one.</summary>
+    public bool Wear(float x, float z, int much)
     {
-        var tile = Tiled(z) * _t + Tiled(x); var r = _road[tile] ??= new byte[In * In]; int ix = (int)((x + _half) / Cell) & In - 1, iz = (int)((z + _half) / Cell) & In - 1; ref var w = ref r[iz * In + ix]; var was = w; w = (byte)Math.Min(255, w + much); if (was < 64 && w >= 64) { ref var p = ref _paved[BigAt(x, z)]; if (p < 255) p++; } Worn = Dice.Mix(Worn ^ (ulong)(uint)(tile * 1024 + iz * In + ix) ^ (ulong)w << 40);
+        var tile = Tiled(z) * _t + Tiled(x); var r = _road[tile] ??= new byte[In * In]; int ix = (int)((x + _half) / Cell) & In - 1, iz = (int)((z + _half) / Cell) & In - 1; ref var w = ref r[iz * In + ix]; var was = w; w = (byte)Math.Min(255, w + much); if (was < 64 && w >= 64) { ref var p = ref _paved[BigAt(x, z)]; if (p < 255) p++; } if (w != was) Worn = Dice.Mix(Worn ^ (ulong)(uint)(tile * 1024 + iz * In + ix) ^ (ulong)w << 40); return was < 64 && w >= 64 || was < 160 && w >= 160;
     }
     /// <summary>One number for all the roads there are.</summary>
     public ulong Worn { get; private set; }

@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     private void Man(int i, ref Body b, FxList fx)
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
-        if (b.Down) { Wounded(i, ref b, q, fx); return; }
+        if (b.Riding) { RidesAlong(ref b); return; } if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
         if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; fx.Decide(i, false, Choice.Run, Why.Afraid, q.RearX, q.RearZ); }
@@ -24,7 +24,7 @@ public sealed partial class BattleSim
         if (b.Role >= Role.Hand) { Hand(i, ref b, q, fx); return; }
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
-        if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
+        if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
         float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.

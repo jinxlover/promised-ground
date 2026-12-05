@@ -97,7 +97,7 @@ public sealed partial class BattleSim : ICheatable
     /// <summary>A body stands somewhere else, knowing nothing of the way.</summary>
     private void Stand(ref Body b, float x, float z, int node)
     {
-        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; b.Target = b.Threat = -1;
+        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; if (b.Riding && b.Side == Side.Humans) { b.Riding = false; b.Carrier = -1; } b.Target = b.Threat = -1;
     }
 
     private string BringTo(int group, float x, float z)

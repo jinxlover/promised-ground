@@ -81,7 +81,7 @@ internal sealed class Squad
     public bool Spare; public int Used;
     public bool[]? Own; public int OwnAt = -1;
     // ---- In a war. Trade: what they are. Way: 1 + the map to where they go. Site: the building they work at, or -1. HoldFire, Shape: as told. Kills: what they have lived through together.
-    public Trade Trade; public int Way, Site = -1, Kills; public bool HoldFire; public Formation Shape;
+    public Trade Trade; public int Way, Site = -1, Kills, Truck = -1; /* Truck: the one that fetches or carries them, or -1 */ public bool HoldFire; public Formation Shape;
     public readonly int[] Seen = new int[64]; public readonly float[] SeenAt = new float[64]; public int SeenN; public readonly float[] PostX, PostZ; public readonly int[] PostNode; public readonly Spot[] Report = new Spot[24], Told = new Spot[24]; public int ReportN, ToldN, ReportAt;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; }
 }
