@@ -1,22 +1,18 @@
 # Track loop/hive: report
 
-Copy: E:/Dirtside-data/wt/loop-hive, branch loop/hive, from loop/base at d1f91c3. Status: **stopped before building, waiting for a decision.**
+Copy: E:/Dirtside-data/wt/loop-hive, branch loop/hive, now on loop/base c704f64 (merged). Status: **building** (second run).
+The first run stopped to ask whether to build the whole Hive; the answer is yes, all of LOOP.md's Hive.
 
-## Why it stopped
-The request that started this run was the user's four words: *"Add one armed vehicle"* (4 December 2026, now in PLAN.md section 1).
-This track's brief is the whole Hive: waking, spreading over the planet, digging and sap, the link, a war that thinks,
-the arms race, F12 thoughts, and eight long proofs. None of that is the armed vehicle. The vehicle work in the brief is
-given to other tracks (BUILD, WORKS, HANDS, PANELS), not to the Hive.
+## Plan
+1. Wake: the nest that is hit answers, all awake within hive.wake s; hive.grace minutes of calm (carriers and new places keep hive.spare m off).
+2. Spread: places (tower, pit, gardens, burrow, nests); a new place when one is full and food is left.
+3. Digging, baskets, sap; every nest paid for; the dead carried home pay part back.
+4. The link: Hive 2 km, tower, Psybug; outside, they waver and go wild. Hive falls: all wild.
+5. War like somebody: home share, knows only what its bodies saw, targets that pay, gathers out of sight, calls back, pauses.
+6. Arms race (hive.change, 0 off). 7. CopyThoughts. 8. Cheap idle and crowding bugs.
 
-So the brief asks for far more than the words that started this run. Building it would take many hours, and the user did
-not ask for it in this run. Nothing was built and no code was changed.
+## Done so far
+- Read the docs and the code. Volumes hard-linked (15 of 15).
 
-## The question for the owner
-1. Should this run build only the armed vehicle (the truck with a gun and a crew, made at the gun works)? Then this
-   track has nothing to do and can be closed.
-2. Or should this run also carry on with the whole LOOP.md plan, the Hive included? Then say so and this track starts
-   from d1f91c3 as briefed.
-
-## Done
-- Read CLAUDE.md, the lore index, AgentInstruction section 1, LOOP.md, PLAN.md.
-- Nothing else. assets/volumes were not linked; nothing is running.
+## Measured
+(nothing yet)
