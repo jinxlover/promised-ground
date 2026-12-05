@@ -34,8 +34,27 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 /// <summary>What later passes (volumes, particles) get when they draw into the HDR scene.</summary>
 /// <param name="ViewProjNoJitter">This frame's view-projection without the TAA jitter (velocity).</param>
 /// <param name="PrevViewProj">Last frame's unjittered view-projection (this frame's after a cut), as TAA reprojects with.</param>
+/// <param name="FovDeg">The camera lens's vertical field of view (degrees); 18 for the commander, wider while driving by hand.</param>
+/// <param name="Near">The lens's near plane (m).</param>
+/// <param name="Far">Farthest anything is drawn (m); infinity for the commander's view.</param>
+/// <param name="Forward">Unit vector the camera looks along (for <see cref="ClampFar"/>).</param>
 public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
-    int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920);
+    int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920,
+    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default)
+{
+    /// <summary>Screen pixels per radian at the centre of the picture, through this frame's lens.</summary>
+    public float PixelsPerRadian => ScreenHeight / 2f / MathF.Tan(FovDeg * MathF.PI / 360f);
+
+    /// <summary>Puts a real far plane at <see cref="Far"/> in place of the camera frustum's plane at infinity (index 4 of
+    /// <see cref="MeshPass.FrustumPlanes"/>). Does nothing for the commander's view, whose far is infinite.</summary>
+    public void ClampFar(Span<Vector4> planes)
+    {
+        if (float.IsFinite(Far) && planes.Length > 4) planes[4] = new Vector4(-Forward, Vector3.Dot(Forward, CameraPosition) + Far);
+    }
+
+    /// <summary>True when a sphere lies wholly beyond <see cref="Far"/> (never for the commander's view).</summary>
+    public bool Beyond(Vector3 centre, float radius) => float.IsFinite(Far) && Vector3.Dot(centre - CameraPosition, Forward) - radius > Far;
+}
 
 /// <summary>
 /// Something that moves (the skinned soldiers): a shadow caster whose <see cref="IDepthCaster.ShadowVersion"/> changes
@@ -111,6 +130,7 @@ public sealed class FrameRenderer : IDisposable
     private readonly PostPass _post;
     private readonly GpuTimer _timer;
     private Matrix4x4? _previousViewProj;
+    private int _cut; private OrbitCamera? _cutCamera;
 
     public OffscreenTarget Output { get; }
     public SceneTargets Scene { get; }
@@ -233,6 +253,8 @@ public sealed class FrameRenderer : IDisposable
         var width = Output.Width;
         var height = Output.Height;
         var aspect = width / (float)height;
+        // A switch of lens or eye (direct control's T, in or out) is a cut: no history from the other view.
+        if (ReferenceEquals(camera, _cutCamera) && camera.Cut != _cut) _previousViewProj = null; _cutCamera = camera; _cut = camera.Cut;
         var viewProj = camera.ViewProj(aspect);
         var jitter = Jitter(frameIndex);
         var jitterMatrix = Matrix4x4.Identity;
@@ -260,7 +282,7 @@ public sealed class FrameRenderer : IDisposable
             // Penumbra half angle ~0.7 degrees: a little wider than the sun's disc (the reference's shadows are crisp).
             SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.012f),
             SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
-            SkyColour = new Vector4(Sun.SkyColour, OrbitCamera.NearPlane),
+            SkyColour = new Vector4(Sun.SkyColour, camera.Near),
             GroundColour = new Vector4(Ground is null ? GroundBounce(Sun) : (Sun.Colour * MathF.Max(Sun.Direction.Y, 0f) + Sun.SkyColour) * new Vector3(0.17f, 0.145f, 0.095f), Ground is null ? 1f : 0.85f),
             Horizon = Air is { } air ? new Vector4(air.Horizon, air.Haze) : default,
             Zenith = Air is { } a ? new Vector4(a.Zenith, a.HazeHeight) : new Vector4(0f, 0f, 0f, 1f),
@@ -273,7 +295,7 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward);
         LastVelocitySlot = _post.NextSlot;
         LastViewProj = viewProj;
         LastJitteredViewProj = jittered;

@@ -126,7 +126,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     /// <summary>Chooses what to draw and prepares uploads (before the frame is recorded).</summary>
     public void Prepare(in FrameInfo info)
     {
-        _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
+        _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(info.FovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
         var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
         var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
@@ -137,10 +137,10 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     /// their size while the camera drifts. Sky counts as 8 km: beyond that shadows drown in the haze. From high up, as far as there is land below.</summary>
     public (float Near, float Far) Seen(OrbitCamera camera, float aspect)
     {
-        var most = MathF.Max(8000, camera.Distance(aspect) * 1.7f); var eye = camera.Position(aspect); var forward = -camera.Backward; var right = camera.Right; var up = Vector3.Cross(right, forward); var t = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); float near = most, far = 1;
+        var reach = camera.HasEye ? 1f : camera.Distance(aspect); var most = MathF.Max(8000, reach * 1.7f); var eye = camera.Position(aspect); var forward = -camera.Backward; var right = camera.Right; var up = Vector3.Cross(right, forward); var t = MathF.Tan(camera.FovDeg * MathF.PI / 360f); float near = most, far = 1;
         for (var y = -2; y <= 2; y++) for (var x = -1; x <= 1; x++)
         {
-            var ray = forward + right * (x * t * aspect) + up * (y * 0.5f * t); var d = Math.Max(1, camera.Distance(aspect) * 0.15f);
+            var ray = forward + right * (x * t * aspect) + up * (y * 0.5f * t); var d = Math.Max(camera.HasEye ? 0.5f : 1, reach * 0.15f);
             for (; d < most; d *= 1.05f) { var p = eye + ray * d; if (p.Y < 420 && p.Y < Earth.Land.Height(p.X + Tiles.OriginX, p.Z + Tiles.OriginZ)) break; }
             near = Math.Min(near, d); far = Math.Max(far, Math.Min(d, most));
         }

@@ -41,7 +41,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
     public void Prepare(in FrameInfo frame)
     {
         _cursor = 0; var total = 1; foreach (var l in Lots) total += l.Boxes.Count; if (_boxes.Ensure((long)total * (ShadowPass.CascadeCount + 1) * sizeof(Box)) || _room == 0) _room = (int)(_boxes.Capacity / sizeof(Box));
-        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); var perRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); _first = 0;
+        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); frame.ClampFar(planes); var perRadian = frame.PixelsPerRadian; _first = 0;
         foreach (var l in Lots)
         {
             var mid = new Vector3((float)(l.X - _ox), l.Y + l.Height / 2, (float)(l.Z - _oz)); l.Drawn = MeshPass.SphereVisible(planes, mid, l.Radius); if (!l.Drawn) continue; l.Pixels = l.Radius / MathF.Max(1, Vector3.Distance(frame.CameraPosition, mid)) * perRadian; if (l.Pixels < 0.7f) { l.Drawn = false; continue; }

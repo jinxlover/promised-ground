@@ -165,14 +165,14 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     {
         // Seconds are kept small enough for a float.
         if (Now - _epoch > 900) { _epoch = Math.Floor(Now) - 60; for (var i = 0; i < _events.Length; i++) if (_start[i] > double.NegativeInfinity) { _events[i].At.W = (float)(_start[i] - _epoch); ((Event*)_mapped[0])[i] = _events[i]; } }
-        var m = frame.ViewProj; var eye = frame.CameraPosition; var pixels = frame.ScreenHeight * 0.5f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        var m = frame.ViewProj; var eye = frame.CameraPosition; var pixels = frame.PixelsPerRadian;
         Vector4 c1 = new(m.M11, m.M21, m.M31, m.M41), c2 = new(m.M12, m.M22, m.M32, m.M42), c4 = new(m.M14, m.M24, m.M34, m.M44);
         Set(0, c4 + c1); Set(1, c4 - c1); Set(2, c4 + c2); Set(3, c4 - c2); void Set(int i, Vector4 v) => _planes[i] = Plane.Normalize(new Plane(v));
         _count = 0; var n = 0;
         for (var i = 0; i < MaxBlasts + MaxFires; i++)
         {
             ref var e = ref _events[i]; var t = Now - _start[i]; if (t < 0 || t > e.More.Z) continue;
-            var p = new Vector3(e.At.X, e.At.Y, e.At.Z); if (!Seen(p + new Vector3(0, 5f * e.Dir.W, 0), (i < MaxBlasts ? 17f : 12f) * e.Dir.W + 4f)) continue;
+            var p = new Vector3(e.At.X, e.At.Y, e.At.Z); if (!Seen(p + new Vector3(0, 5f * e.Dir.W, 0), (i < MaxBlasts ? 17f : 12f) * e.Dir.W + 4f) || frame.Beyond(p, (i < MaxBlasts ? 22f : 17f) * e.Dir.W + 4f)) continue;
             _order[n++] = (-Vector3.DistanceSquared(p, eye), i);
         }
         // Far first. (By hand: the library sort makes garbage, and the order hardly changes from frame to frame.)

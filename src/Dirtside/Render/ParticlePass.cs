@@ -315,7 +315,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
             MidB = new Vector4(SnowMid, 0.05f, 0.8f * midAlpha, SnowFar),
             Near = new Vector4(eye + forward * 6.5f, 9f),
             NearB = new Vector4(SnowNear, 0.03f, 0.85f * nearAlpha, SnowFar + SnowMid),
-            Draw = new Vector4(frame.ScreenHeight * 0.5f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f), 4.5f, 0.6f, 0f),
+            Draw = new Vector4(frame.PixelsPerRadian, 4.5f, 0.6f, 0f),
         };
     }
 

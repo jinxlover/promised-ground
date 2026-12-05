@@ -3,6 +3,28 @@ using System.Numerics;
 namespace Dirtside.Scene;
 
 /// <summary>
+/// A camera's lens (Build 4, direct control): the vertical field of view in degrees, the near plane in metres, and the farthest
+/// anything is drawn in metres (infinity: no limit, the RTS picture). Depth stays reversed with an infinite far plane whatever the lens,
+/// so every shader that reads depth as near / d keeps working; <see cref="Far"/> only tells the passes what to leave out and how far
+/// the shadow cascades reach.
+/// </summary>
+public readonly record struct Lens(float FovDeg, float Near, float Far)
+{
+    /// <summary>The commander's lens: 18 degrees, 0.5 m, no far limit. Exactly the matrices of Build 3.</summary>
+    public static readonly Lens Orbit = new(OrbitCamera.VerticalFovDeg, OrbitCamera.NearPlane, float.PositiveInfinity);
+    /// <summary>Near plane while driving a body by hand: a rifle held at the face must not be cut.</summary>
+    public const float DirectNear = 0.08f;
+
+    /// <summary>The lens of a driven view: <paramref name="fovDeg"/> from data (steer.json fov 70, a scope 12 to 20), drawn out to
+    /// <paramref name="far"/> metres (steer.json farClamp). Values out of reason are held in reason, never thrown.</summary>
+    public static Lens Direct(float fovDeg, float far) =>
+        new(float.IsFinite(fovDeg) ? Math.Clamp(fovDeg, 1f, 150f) : 70f, DirectNear, float.IsNaN(far) ? 1200f : Math.Max(far, 10f));
+
+    /// <summary>Whether this is the commander's lens.</summary>
+    public bool IsOrbit => this == Orbit;
+}
+
+/// <summary>
 /// A camera that orbits a point on the ground at a fixed pitch, looking down through a narrow lens, like a
 /// top-down tactics game. Zoom changes how many metres the view spans across at the focus.
 /// Conventions: metres, Y up. Yaw 0 puts the camera on the +Z side looking toward -Z, with +X to the right.
@@ -21,6 +43,9 @@ public sealed class OrbitCamera
     public const float MinClearance = 3f;
 
     private float _pitchDeg = 40f;
+    private Lens _lens = Lens.Orbit;
+    private bool _eyeOn;
+    private Vector3 _eye, _forward = -Vector3.UnitZ;
     private float _viewWidth = 40f;
     private readonly float _minWidth = MinViewWidth;
     private readonly float _lowestPitch = MinPitch;
@@ -64,6 +89,59 @@ public sealed class OrbitCamera
     /// </summary>
     public Func<float, float, float>? Ground { get; set; }
 
+    /// <summary>This camera's lens (<see cref="Scene.Lens.Orbit"/> unless direct control set another). Changing it counts a <see cref="Cut"/>.</summary>
+    public Lens Lens
+    {
+        get => _lens;
+        set { if (value == _lens) return; _lens = value; Cut++; }
+    }
+
+    /// <summary>Vertical field of view of the current lens in degrees.</summary>
+    public float FovDeg => _lens.FovDeg;
+    /// <summary>Near plane of the current lens in metres.</summary>
+    public float Near => _lens.Near;
+    /// <summary>Farthest anything is drawn in metres (infinity for the commander's view).</summary>
+    public float Far => _lens.Far;
+
+    /// <summary>Counts every switch of lens or eye: the renderer starts its frame history afresh when it changes, so a switch is clean from one frame to the next.</summary>
+    public int Cut { get; private set; }
+
+    /// <summary>True while an eye override is set (<see cref="SetEye"/>): the camera stands at that eye looking along that forward, and the orbit
+    /// (focus, yaw, pitch, width) is kept untouched underneath, so <see cref="ClearEye"/> gives back exactly the view there was.</summary>
+    public bool HasEye => _eyeOn;
+
+    /// <summary>Stands the camera at <paramref name="position"/> (picture metres) looking along <paramref name="forward"/>. A forward with no length
+    /// keeps the last one; one straight up or down is tipped a hair so the view keeps its up.</summary>
+    public void SetEye(Vector3 position, Vector3 forward)
+    {
+        if (!_eyeOn) Cut++;
+        _eyeOn = true;
+        if (float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z)) _eye = position;
+        var length = forward.Length();
+        if (!(length > 1e-6f) || !float.IsFinite(length)) return;
+        var f = forward / length;
+        if (MathF.Abs(f.Y) > 0.9995f)
+        {
+            // Keep the heading it has, else the last one, else north.
+            var flat = new Vector2(f.X, f.Z);
+            if (flat.LengthSquared() < 1e-12f) flat = new Vector2(_forward.X, _forward.Z);
+            flat = flat.LengthSquared() < 1e-12f ? new Vector2(0, -1) : Vector2.Normalize(flat);
+            var y = MathF.Sign(f.Y) * 0.9995f; var r = MathF.Sqrt(1 - y * y);
+            f = new Vector3(flat.X * r, y, flat.Y * r);
+        }
+        _forward = f;
+    }
+
+    /// <summary>Back to the orbit: the view is the one there was before <see cref="SetEye"/>.</summary>
+    public void ClearEye()
+    {
+        if (_eyeOn) Cut++;
+        _eyeOn = false;
+    }
+
+    /// <summary>Unit vector the camera looks along.</summary>
+    public Vector3 Forward => -Backward;
+
     /// <summary>Multiplies the view width: above 1 zooms out, below 1 zooms in. The result is clamped.</summary>
     public void Zoom(float factor) => ViewWidthMetres = _viewWidth * factor;
 
@@ -72,6 +150,7 @@ public sealed class OrbitCamera
     {
         get
         {
+            if (_eyeOn) return -_forward;
             var yaw = Radians(YawDeg);
             var pitch = Radians(_pitchDeg);
             return new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
@@ -83,16 +162,19 @@ public sealed class OrbitCamera
     {
         get
         {
+            if (_eyeOn) return Vector3.Normalize(new Vector3(-_forward.Z, 0f, _forward.X));
             var yaw = Radians(YawDeg);
             return new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
         }
     }
 
     /// <summary>Distance from the camera to the focus that makes the view span <see cref="ViewWidthMetres"/>.</summary>
-    public float Distance(float aspect) => _viewWidth / 2f / (MathF.Tan(Radians(VerticalFovDeg) / 2f) * aspect);
+    public float Distance(float aspect) => _viewWidth / 2f / (MathF.Tan(Radians(_lens.FovDeg) / 2f) * aspect);
 
     public Vector3 Position(float aspect)
     {
+        if (_eyeOn)
+            return _eye;
         var back = Backward;
         var distance = Distance(aspect);
         var position = Focus + back * distance;
@@ -110,20 +192,27 @@ public sealed class OrbitCamera
         return position;
     }
 
-    public Matrix4x4 View(float aspect) => Matrix4x4.CreateLookAt(Position(aspect), Focus, Vector3.UnitY);
+    public Matrix4x4 View(float aspect) =>
+        _eyeOn ? Matrix4x4.CreateLookAt(_eye, _eye + _forward, Vector3.UnitY) : Matrix4x4.CreateLookAt(Position(aspect), Focus, Vector3.UnitY);
 
-    /// <summary>Reversed-Z perspective with an infinite far plane and a Vulkan (y down) clip space.</summary>
-    public static Matrix4x4 Projection(float aspect)
+    /// <summary>Reversed-Z perspective with an infinite far plane and a Vulkan (y down) clip space, through the commander's lens.</summary>
+    public static Matrix4x4 Projection(float aspect) => Projection(aspect, Lens.Orbit);
+
+    /// <summary>Reversed-Z perspective with an infinite far plane and a Vulkan (y down) clip space, through <paramref name="lens"/>.</summary>
+    public static Matrix4x4 Projection(float aspect, in Lens lens)
     {
-        var f = 1f / MathF.Tan(Radians(VerticalFovDeg) / 2f);
+        var f = 1f / MathF.Tan(Radians(lens.FovDeg) / 2f);
         return new Matrix4x4(
             f / aspect, 0f, 0f, 0f,
             0f, -f, 0f, 0f,
             0f, 0f, 0f, -1f,
-            0f, 0f, NearPlane, 0f);
+            0f, 0f, lens.Near, 0f);
     }
 
-    public Matrix4x4 ViewProj(float aspect) => View(aspect) * Projection(aspect);
+    /// <summary>This camera's projection (its own lens).</summary>
+    public Matrix4x4 LensProjection(float aspect) => Projection(aspect, _lens);
+
+    public Matrix4x4 ViewProj(float aspect) => View(aspect) * Projection(aspect, _lens);
 
     /// <summary>The four corners of the near plane in world space (top-left, top-right, bottom-right, bottom-left).</summary>
     public Vector3[] NearPlaneCorners(float aspect)
@@ -132,9 +221,9 @@ public sealed class OrbitCamera
         var forward = -Backward;
         var right = Right;
         var up = Vector3.Cross(right, forward);
-        var halfHeight = NearPlane * MathF.Tan(Radians(VerticalFovDeg) / 2f);
+        var halfHeight = _lens.Near * MathF.Tan(Radians(_lens.FovDeg) / 2f);
         var halfWidth = halfHeight * aspect;
-        var centre = eye + forward * NearPlane;
+        var centre = eye + forward * _lens.Near;
         return
         [
             centre + up * halfHeight - right * halfWidth,

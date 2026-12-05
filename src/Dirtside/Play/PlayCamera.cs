@@ -36,8 +36,30 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
     }
 
+    /// <summary>True while direct control holds the camera at a body's eye (<see cref="Hold"/>); the commander's hand is off it until <see cref="LetGo"/>.</summary>
+    public bool Held => camera.HasEye;
+
+    /// <summary>Direct control: stands the camera at an eye at map point (<paramref name="x"/>, <paramref name="z"/>), <paramref name="y"/> high, looking along
+    /// <paramref name="forward"/> through <paramref name="lens"/> (for example <see cref="Lens.Direct"/> from steer.json's fov and farClamp). Call it every frame while
+    /// driving; the view looked at follows the body (what is streamed in stays round it) and the picture's origin comes along. First person, over the shoulder,
+    /// the scope and the gun tank's view are all this call with another eye and lens.</summary>
+    public void Hold(double x, float y, double z, Vector3 forward, Lens lens)
+    {
+        _go = null; _hold = null; _grabbed = null; _zooming = false;
+        camera.Lens = lens; (X, Z) = (x, z); Origin(1200); Put(ground(X, Z));
+        camera.SetEye(new Vector3((float)(x - OriginX), y, (float)(z - OriginZ)), forward);
+    }
+
+    /// <summary>Back to the commander's view the next frame: his lens, his height, pitch and turn as they were, looking at where the body was.</summary>
+    public void LetGo()
+    {
+        if (!camera.HasEye && camera.Lens.IsOrbit) return;
+        camera.ClearEye(); camera.Lens = Lens.Orbit; Keep(); Put(camera.Focus.Y);
+    }
+
     public void Update(PlayInput input, Vector2 window, bool inside)
     {
+        if (camera.HasEye) return; // direct control has the camera (Hold); keys and mouse belong to the driven body
         if (camera.Focus != _set) { X = OriginX + camera.Focus.X; Z = OriginZ + camera.Focus.Z; } // somebody else looked elsewhere: a followed body, a chosen squad
         var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string key, string letter) => input.Held.Contains(key) || Letters && input.Held.Contains(letter) ? 1 : 0;
         var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") ? 1 : 0) - (input.Held.Contains("Q") ? 1 : 0);
@@ -98,7 +120,7 @@ public sealed class PlayView(OrbitCamera camera, Func<double, double, float> gro
     {
         _window = window; (_ox, _oz) = (originX, originZ); var a = window.X / MathF.Max(window.Y, 1); _share = a > aspect ? new Vector2(1, aspect / a) : new Vector2(a / aspect, 1); _there = camera.ViewProj(aspect); _eye = camera.Position(aspect);
         // From the lens itself: the way back through the matrix would lose a kilometre from a hundred kilometres up.
-        var tall = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360); _ahead = -camera.Backward; _right = camera.Right * (tall * aspect); _up = Vector3.Cross(camera.Right, _ahead) * tall;
+        var tall = MathF.Tan(camera.FovDeg * MathF.PI / 360); _ahead = -camera.Backward; _right = camera.Right * (tall * aspect); _up = Vector3.Cross(camera.Right, _ahead) * tall;
     }
 
     /// <summary>A point of the picture (metres from its origin).</summary>

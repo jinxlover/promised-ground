@@ -114,7 +114,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         *(Matrix4x4*)_partBuffer.Data = frame.PrevViewProj; ((Matrix4x4*)_partBuffer.Data)[1] = frame.ViewProjNoJitter; _partBuffer.Flush(bytes);
 
         // The camera's list: prepass, velocity and colour draw the same runs.
-        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); var perRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f); var data = (PlaceInstance*)_instances.Data;
+        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); frame.ClampFar(planes); var perRadian = frame.PixelsPerRadian; var data = (PlaceInstance*)_instances.Data;
         foreach (var k in _kinds)
         {
             for (var i = 0; i < k.Count; i++)

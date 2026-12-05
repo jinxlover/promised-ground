@@ -461,7 +461,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     {
         _instanceCursor = 0;
         var eye = frame.CameraPosition;
-        var pixelsPerRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        var pixelsPerRadian = frame.PixelsPerRadian;
         var needed = 0;
         foreach (var entry in _entries.Values)
         {

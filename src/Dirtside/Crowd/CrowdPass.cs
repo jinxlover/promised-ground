@@ -188,9 +188,10 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         {
             var planes = _planes.AsSpan(v * 6, 6); MeshPass.FrustumPlanes(v == 0 ? frame.ViewProj : frame.Cascades.ViewProj[v - 1], planes);
             for (var p = 0; p < 6; p++) { var length = new Vector3(planes[p].X, planes[p].Y, planes[p].Z).Length(); planes[p] = length > 1e-9f ? planes[p] / length : new Vector4(0, 0, 0, 1e9f); } // the far plane at infinity has no direction: always inside
+            if (v == 0) frame.ClampFar(planes); // a driven view draws only so far
             if (v > 0) _texel[v - 1] = frame.Cascades.TexelSize(v - 1);
         }
-        _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.ScreenHeight / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian;
         Fill?.Invoke(frame);
         *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight) }; _uniform.Flush(sizeof(FrameData));
     }
