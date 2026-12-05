@@ -40,6 +40,9 @@
     "hive_garden": {"many": "sap gardens", "one": "sap garden", "tab": "The Hive"},
     "bug_burrow": {"many": "burrows", "one": "burrow", "tab": "The Hive"},
     "psy_tower": {"many": "psy towers", "one": "psy tower", "tab": "The Hive"},
+    "trench_line": {"many": "trench lines", "one": "trench line", "tab": "Prices"},
+    "bunker": {"many": "bunkers", "one": "bunker", "tab": "Prices"},
+    "listening_post": {"many": "listening posts", "one": "listening post", "tab": "Prices"},
     "rounds": {"many": "a crate of rounds", "one": "a crate of rounds", "tab": "Prices"},
     "shells": {"many": "shells", "one": "shells", "tab": "Prices"},
     "howitzer": {"many": "a howitzer", "one": "a howitzer", "tab": "Prices"},
@@ -50,6 +53,10 @@
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
     "artillery": {"many": "research: artillery", "one": "research: artillery", "tab": "Prices"},
     "officer": {"many": "an officer", "one": "an officer", "tab": "Prices"},
+    "bigger_trucks": {"many": "research: bigger trucks", "one": "research: bigger trucks", "tab": "Prices"},
+    "officers": {"many": "research: officers", "one": "research: officers", "tab": "Prices"},
+    "listening": {"many": "research: listening post", "one": "research: listening post", "tab": "Prices"},
+    "deeper_mines": {"many": "research: deeper mines", "one": "research: deeper mines", "tab": "Prices"},
     "nest": {"many": "a nest of bugs", "one": "a nest of bugs", "tab": "The Hive"},
     "small": {"many": "small planets", "one": "small planet", "tab": "Planet"},
     "standard": {"many": "standard planets", "one": "standard planet", "tab": "Planet"},
@@ -91,7 +98,8 @@
       "*.crew": {"name": "{Many}: workers needed", "means": "With fewer it works slower.", "range": [0, 40]},
       "*.holds": {"name": "{Many}: room", "means": "Pieces of each kind of goods. A depot: of all goods together.", "range": [0, 100000]},
       "*.reach": {"name": "{Many}: reach (m)", "means": "Depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
-      "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its workers.", "range": [0, 600]}
+      "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its workers.", "range": [0, 600]},
+      "*.gap": {"name": "{Many}: metres to the next one", "means": "Of the same kind. Mines: so a field has room for only so many.", "range": [0, 500]}
     } },
     { "tab": "Prices", "group": "{Many}", "at": "war.recipes", "numbers": {
       "*.iron": {"name": "For {many}: iron", "means": "What the works needs each time.", "range": [0, 200]},
@@ -105,7 +113,8 @@
       "*.copper": {"name": "For {many}: copper", "means": "Taken when it is begun.", "range": [0, 500]},
       "*.nitre": {"name": "For {many}: nitre", "means": "Taken when it is begun.", "range": [0, 500]},
       "*.food": {"name": "For {many}: food", "means": "Taken when it is begun.", "range": [0, 500]},
-      "*.seconds": {"name": "Seconds for {many}", "means": "One thing at a time.", "range": [0.5, 900]}
+      "*.seconds": {"name": "Seconds for {many}", "means": "One thing at a time in each line: research, and everything else.", "range": [0.5, 900]},
+      "*.by": {"name": "{Many} raises its number by", "means": "Research: half as much again is 50%.", "range": [0, 5], "unit": "%"}
     } },
     { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
       "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
@@ -134,7 +143,13 @@
       "bankHeight": {"name": "Height of a bank (m)", "means": "", "range": [0.3, 2]},
       "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
       "refillReach": {"name": "Squads are filled up to this far from a depot (m)", "means": "", "range": [0, 2000]},
-      "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]}
+      "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]},
+      "afterThree": {"name": "Each team beyond three adds", "means": "On one building, as a share of a team. More teams build faster, with less gain after three.", "range": [0, 1], "unit": "%"},
+      "smallArms": {"name": "Rifles and machine guns against buildings", "means": "Share of their damage that counts, before the building's armour. Howitzers count in full.", "range": [0, 2], "unit": "%"},
+      "kit": {"name": "Banks a squad's engineer heaps in one place", "means": "Then his kit is empty until the squad moves on.", "range": [0, 40]},
+      "squadEngineer": {"name": "A squad's engineer builds as fast as", "means": "A share of a team of Engineers. Only banks and trench lines.", "range": [0, 2], "unit": "%"},
+      "lineStep": {"name": "A line's price pays for (m)", "means": "Banks and trench lines cost their price for each so many metres.", "range": [1, 100]},
+      "longest": {"name": "Longest line in one order (m)", "means": "Banks and trench lines.", "range": [10, 2000]}
     } },
     { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
       "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},

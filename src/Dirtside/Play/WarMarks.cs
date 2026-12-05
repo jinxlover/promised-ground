@@ -35,7 +35,7 @@ public sealed class WarMarks : IPlayPart, IMarks
         if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead) Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = (float)b.X, Z = (float)b.Z, Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default });
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does is Purpose.Bank) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue;
+            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does is Purpose.Bank or Purpose.Trench) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue;
             Add(new Thing { Sign = k.Does == Purpose.Headquarters ? ours ? Sign.Ship : Sign.Hive : Sign.Building, Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side) });
         }
         foreach (ref readonly var f in s.Fights) if (f.Heat > 8) Add(new Thing { Sign = Sign.Fight, Now = true, X = f.X, Z = f.Z, Group = -1, Building = -1, Many = (int)f.Heat, Share = 1, Text = "" });

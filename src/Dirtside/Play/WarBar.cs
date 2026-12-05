@@ -68,7 +68,7 @@ public sealed class WarBar : IPlayPart
     {
         if (Planned(c) is not { } k) { Drop(c); return; }
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; Drop(c); return; }
-        if (input.Take("R")) _yaw += TurnStep; var line = k.Does == Purpose.Bank;
+        if (input.Take("R")) _yaw += TurnStep; var line = k.Does is Purpose.Bank or Purpose.Trench;
         _at = input.OverPanel ? null : c.Ground(input.Mouse);
         if (!line && _press is { } p && input.LeftDown) { if (Vector2.Distance(p, input.Mouse) > DragPixels) _turning = true; if (_turning && _from is { } f && _at is { } a && Vector2.Distance(f, a) > 0.5f) _yaw = MathF.Atan2(a.X - f.X, a.Y - f.Y); }
         if (input.LeftPressed && !input.OverPanel && _at is { } here)
@@ -83,10 +83,12 @@ public sealed class WarBar : IPlayPart
     private static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
     private static Order Plan(in BuildingInfo k, Vector2 at, Vector2 to) => new(OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number);
 
+    private readonly GroupInfo[] _teams = new GroupInfo[256];
     private void Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
     {
         var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); _from = null; return; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); _from = null; return; }
-        c.Battle.Give(o); c.Deeds.Did("place " + k.Name); _from = null; if (!more) { Drop(c); _open = false; }
+        var team = -1; if (c.Chosen.Count > 0) { var n = _war!.CopyGroups(_teams); for (var i = 0; i < n && team < 0; i++) if (_teams[i].Kind == GroupKind.Engineers && c.Chosen.Contains(_teams[i].Number)) team = _teams[i].Number; } // chosen Engineers build it themselves
+        c.Battle.Give(team >= 0 ? o with { Group = team } : o); c.Deeds.Did("place " + k.Name); _from = null; if (!more) { Drop(c); _open = false; }
     }
 
     private string Price(Cost cost, string head = "")
@@ -97,7 +99,7 @@ public sealed class WarBar : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (_war is null || c.War is null || c.MapOpen) return;
-        if (Planned(c) is { } k) Ghost(c, ui, k);
+        if (Planned(c) is { } k) Ghost(c, ui, k); Lines(ui);
         // The button that opens it stays on the window, so that the bar can be found without knowing B.
         var at = new Vector2(ui.Size.X - 156, ui.Size.Y - 128); if (ui.Panel("build button", "", at, new Vector2(148, 0), false)) { ui.Call("build"); if (ui.Button(_open ? "Close (B)" : "Build (B)", 124)) { _open = !_open; if (_open) c.Deeds.Did("open build"); else Drop(c); } } ui.EndPanel();
         if (_open) Bar(c, ui);
@@ -144,10 +146,20 @@ public sealed class WarBar : IPlayPart
         var n = _war!.CopyBuildings(_all); var kinds = _war.BuildingKinds; for (var i = 0; i < n; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && b.Kind < kinds.Count && kinds[b.Kind].Name == kind) return b.Number; } return -1;
     }
 
+    /// <summary>Banks and trench lines still to be dug: a line on the ground, the dug part solid. The picture leaves lines out.</summary>
+    private void Lines(IUi ui)
+    {
+        var n = _war!.CopyBuildings(_all); for (var i = 0; i < n; i++)
+        {
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
+            ui.Line(a, e, Can with { W = 0.45f }, 2); ui.Line(a, a + dir * (b.Long * b.Built), Can, 4);
+        }
+    }
+
     /// <summary>The building's outline on the ground where it would stand, green or red, and the rules' reason beside it.</summary>
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
-        if (_at is not { } here) return; var line = k.Does == Purpose.Bank; var a = _from ?? here; var o = line ? Plan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10);
+        if (_at is not { } here) return; var line = k.Does is Purpose.Bank or Purpose.Trench; var a = _from ?? here; var o = line ? Plan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10);
         var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); }
         var ok = _guess.Can && _guess.CanPay; var ink = ok ? Can : Cannot;
         if (line) { ui.Line(a, here, ink, 4); if (_from is null) ui.Ring(here, 1.5f, ink, 2); }
