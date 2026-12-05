@@ -25,6 +25,22 @@ public class SleepAndSquadTests
         Assert.True(h.Awake, "the nest slept on after one of its bugs was shelled"); Assert.False(Deep()[nest]);
     }
 
+    /// <summary>A nest woken after the table was made (the once-a-second count, when one of ours comes near) still has its bodies outside the table until the next tick: a shell landing in that tick must find them all the same.</summary>
+    [Fact]
+    public void ABlastFindsANestWokenSinceTheTable()
+    {
+        using var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 5, Bugs: 600));
+        bool[] Deep() => (bool[])Field(Field(s, "_hive"), "Deep"); var houses = (Household[])Field(s, "_houses"); var b = (Body[])Field(s, "_b"); var cell = (int[])Field(s, "_hashCell");
+        var nest = -1; for (var t = 0; t < 20 * 120 && nest < 0; t++) { s.Step(); nest = Array.IndexOf(Deep(), true); }
+        Assert.True(nest >= 0, "no nest fell deep asleep in two minutes"); s.Step();
+        var h = houses.First(x => x.I == nest); var i = -1;
+        for (var k = h.First; k < h.First + h.Count && i < 0; k++) if (b[k].Alive && !b[k].Gone && !b[k].Riding && cell[k] < 0) i = k;
+        Assert.True(i >= 0, "the sleeping nest has nobody left out of the table");
+        Deep()[nest] = false; // woken by the count, after the table was made this tick
+        var hp = b[i].Hp; typeof(BattleSim).GetMethod("Blast", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(s, [b[i].X, b[i].Z, 0.1f, 0, 0, -1, 0f, 20f]);
+        Assert.True(!b[i].Alive || b[i].Hp < hp, $"a shell on a nest woken since the table left its bug whole ({b[i].Hp} of {hp})");
+    }
+
     /// <summary>A nest forgets the guns and losses of every lookout, not only the first 64; and a squad without eyes of its own (gun crews, gangs) never borrows squad 64's.</summary>
     [Fact]
     public void EverySquadPastSixtyFourCounts()

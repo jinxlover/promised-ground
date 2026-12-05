@@ -139,13 +139,13 @@ public sealed partial class BattleSim
 
     /// <summary>
     /// A nest deep asleep is left out of the table (BattleSim.Table.cs), so a burst near one looks its bodies up by hand: only nests whose rectangle the burst reaches, so sleepers still cost nothing on a quiet tick.
-    /// A nest woken this tick is looked at too: its bodies come back into the table only on the next.
+    /// Which nests have bodies outside the table is noted as the table is made (_asleep), not read from the Hive: a nest woken later in the same tick (stung, or by the once-a-second count) still has its bodies outside until the next.
     /// </summary>
     private void BlastSleepers(in BurstAt u, float r)
     {
-        var deep = _hive.Deep; for (var n = 0; n < _houses.Length && n < deep.Length; n++)
+        for (var n = 0; n < _houses.Length; n++)
         {
-            var h = _houses[n]; if (!deep[n] && h.StungAt != _tick || h.Used == 0 || _box[n].Far(u.X, u.Z, r)) continue;
+            var h = _houses[n]; if (!_asleep[n] || h.Used == 0 || _box[n].Far(u.X, u.Z, r)) continue;
             for (var i = h.First; i < h.First + h.Count; i++) if (_hashCell[i] < 0 && !_b[i].Riding) BlastBody(i, u);
         }
     }
