@@ -205,7 +205,7 @@
     { "tab": "The Hive", "group": "How it makes war", "at": "hive.hive", "numbers": {
       "wake": {"name": "Seconds until all of it is awake", "means": "From the first wound. The nest that was hit answers at once.", "range": [0, 900]},
       "boldness": {"name": "How bold it is", "means": "More: it attacks oftener, with more, and gives up later.", "range": [0, 1], "unit": "%"},
-      "between": {"name": "Seconds between attacks", "means": "At half boldness.", "range": [5, 1200]},
+      "between": {"name": "Seconds between attacks", "means": "At half boldness.", "range": [5, 7200]},
       "most1": {"name": "Most nests in one attack", "means": "", "range": [1, 60]},
       "keep": {"name": "Share that stays at home", "means": "", "range": [0, 1], "unit": "%"},
       "giveUp": {"name": "Called back after losing", "means": "", "range": [0.05, 1], "unit": "%"},
@@ -214,7 +214,16 @@
       "waver": {"name": "Seconds without a link until they turn back", "means": "", "range": [1, 120]},
       "think": {"name": "Seconds between its decisions", "means": "", "range": [1, 60], "more": true},
       "far": {"name": "Distance that halves a target's worth (m)", "means": "", "range": [50, 5000], "more": true},
-      "unknown": {"name": "Caution about places it doesn't know", "means": "", "range": [0, 3], "more": true}
+      "unknown": {"name": "Caution about places it doesn't know", "means": "", "range": [0, 3], "more": true},
+      "grace": {"name": "Minutes of calm at the start", "means": "Its carriers and new places keep away from our buildings.", "range": [0, 600]},
+      "spare": {"name": "How far they keep away in the calm (m)", "means": "", "range": [0, 5000]},
+      "guard": {"name": "Our people near its places are attacked within (m)", "means": "", "range": [100, 5000]},
+      "hear": {"name": "Round a hurt building it finds who did it (m)", "means": "", "range": [50, 3000]},
+      "gather": {"name": "An attack gathers this far from its aim (m)", "means": "Out of sight, if it can.", "range": [100, 3000]},
+      "long": {"name": "Seconds before an attack is called home", "means": "", "range": [60, 7200]},
+      "strong": {"name": "Fighters it needs before it goes for the ship", "means": "", "range": [0, 20000]},
+      "scout": {"name": "Seconds between scouting parties", "means": "When it knows of nothing worth attacking.", "range": [30, 7200], "more": true},
+      "change": {"name": "How fast they change", "means": "Share of new nests that take the shell that did best against what killed most of theirs. 0: never.", "range": [0, 1], "unit": "%"}
     } },
     { "tab": "The Hive", "group": "How it grows", "at": "hive.hive", "numbers": {
       "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 40000], "acts": "new"},
@@ -226,8 +235,15 @@
       "gardens": {"name": "Gardens it begins with", "means": "", "range": [0, 12], "acts": "new"},
       "burrows": {"name": "Burrows round it", "means": "", "range": [1, 24], "acts": "new"},
       "returns": {"name": "What comes back from the dead it carries home", "means": "Share of the price of a body.", "range": [0, 1], "unit": "%"},
-      "spread": {"name": "Seconds between new digs and towers", "means": "", "range": [10, 3600]},
-      "workers": {"name": "Share of them that work", "means": "", "range": [0, 0.5], "unit": "%"}
+      "spread": {"name": "Seconds between new places, at least", "means": "A place is a psy tower, a dig, gardens, a burrow and its nests.", "range": [10, 14400]},
+      "workers": {"name": "Share of them that work", "means": "", "range": [0, 0.5], "unit": "%"},
+      "home": {"name": "Bugs the Hive's own place feeds", "means": "", "range": [125, 20000]},
+      "place": {"name": "Bugs a new place feeds", "means": "", "range": [125, 10000]},
+      "reach": {"name": "How far it goes to raise a new place (m)", "means": "From the places it has.", "range": [500, 20000]},
+      "full": {"name": "Share of room taken before it spreads", "means": "", "range": [0, 1], "unit": "%"},
+      "dig": {"name": "Seconds to fill a basket", "means": "", "range": [1, 120]},
+      "basket": {"name": "Pieces in a basket", "means": "", "range": [1, 50]},
+      "fetch": {"name": "How far carriers go for the dead (m)", "means": "From their burrow.", "range": [50, 3000]}
     } },
     { "tab": "Soldiers", "group": "Courage", "at": "tactics.people", "numbers": {
       "nerve":      { "name": "Courage", "means": "What a calm, ordinary soldier has. Fear takes it, quiet gives it back.", "range": [20, 200] },

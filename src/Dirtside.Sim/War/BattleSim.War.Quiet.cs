@@ -18,6 +18,9 @@ internal sealed class Squares
     public void Heat(float x, float z, int until) { var s = At(x, z); if (_hot[s] >= until - 20) return; for (var n = 0; n < 9; n++) if (Beside(s, n) is >= 0 and var o) _hot[o] = Math.Max(_hot[o], until); }
     /// <summary>No enemy within 256 m, and nothing has burst there lately.</summary>
     public bool Calm(float x, float z, byte enemy, int tick) { var s = At(x, z); return (_near[s] & enemy) == 0 && _hot[s] <= tick; }
+    /// <summary>For the Hive's eyes (hive): the squares in use since the last survey, what is in one, whether bugs are in it or beside it, and its middle.</summary>
+    public int UsedN => _used.Count; public int UsedAt(int k) => _used[k]; public byte Who(int s) => _who[s]; public bool BugsNear(int s) => (_near[s] & Bugs) != 0;
+    public float MiddleX(int s) => (s % Side + 0.5f) * Size - _half; public float MiddleZ(int s) => (s / Side + 0.5f) * Size - _half;
 
 }
 
