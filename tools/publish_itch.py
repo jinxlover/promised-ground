@@ -75,6 +75,8 @@ def main():
         for r, _, fs in os.walk(game):
             for x in sorted(fs): p = os.path.join(r, x); f.write(p, os.path.relpath(p, now))
     os.replace(part, z); print(f"{z}: {os.path.getsize(z) / 1e6:.0f} MB. Made in {time.time() - t:.0f} s")
+    # The owner (5 December 2026): the zip is what goes to the Desktop; no unpacked copy stays on E:. --keep keeps it (tools/try_itch.py needs the zip only).
+    if "--keep" not in sys.argv: shutil.rmtree(now); print(f"{now}: removed, only the zip stays")
 
 def needs(game):
     """Every file the game opens (tools/release_needs.txt), every shader compiled, every volume the battle packs: one missing stops the packing."""
