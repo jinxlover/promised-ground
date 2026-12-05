@@ -72,7 +72,7 @@ public sealed class WarMap : IPlayPart
 
     private void Ask(IWar war)
     {
-        _asked = war.Tick; _patchesN = war.CopyPatches(_patches); _roadsN = war.CopyRoads(_roads); _linksN = war.CopyLinks(_links); _linesN = war.CopyLines(_lines); _ways.Clear(); for (var i = 0; i < _linesN; i++) { var n = war.CopyLineWay(_lines[i], _way); if (n < 2 && war.Building(_lines[i].From, out var f) && war.Building(_lines[i].To, out var t)) { _way[0] = new(f.X, f.Z); _way[1] = new(t.X, t.Z); n = 2; } if (n >= 2) _ways.Add((_way[..n], _lines[i])); }
+        _asked = war.Tick; _aideN = war.CopyAideLines(_aide); _patchesN = war.CopyPatches(_patches); _roadsN = war.CopyRoads(_roads); _linksN = war.CopyLinks(_links); _linesN = war.CopyLines(_lines); _ways.Clear(); for (var i = 0; i < _linesN; i++) { var n = war.CopyLineWay(_lines[i], _way); if (n < 2 && war.Building(_lines[i].From, out var f) && war.Building(_lines[i].To, out var t)) { _way[0] = new(f.X, f.Z); _way[1] = new(t.X, t.Z); n = 2; } if (n >= 2) _ways.Add((_way[..n], _lines[i])); }
     }
 
     private static Vector4 Ink(LineState s) => s switch { LineState.Moving => Green with { X = 0.45f, Y = 0.75f }, LineState.Waiting => Amber, LineState.Cut => Red, _ => Dim };
@@ -107,6 +107,7 @@ public sealed class WarMap : IPlayPart
         {
             var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var old = (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond; var r = (b.Able > 60 ? 3.2f : 2.2f) * k; ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Now ? Red : new Vector4(0.60f, 0.12f, 0.10f, Math.Clamp(1 - old / 1800, 0.3f, 0.75f)), r); if (big && !b.Now && _scale < 12) ui.TextAt(q + new Vector2(r + 3, -7), old < 90 ? $"{old:0} s ago" : $"{old / 60:0} min ago", Dim, 11);
         }
+        AideLines(ui, k); // the AI commander's lines, under our people
         foreach (ref readonly var g in s.Groups)
         {
             if (g.Side != Side.Humans || g.Able == 0) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var r = 1.9f * k; ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), new Vector4(0, 0, 0, 0.85f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, 0);
@@ -132,6 +133,23 @@ public sealed class WarMap : IPlayPart
         var metres = new[] { 100, 200, 500, 1000, 2000, 5000, 10000 }.FirstOrDefault(m => m / _scale > 90, 10000); var foot = _at + new Vector2(_size.X - metres / _scale - 24, _size.Y - 22); ui.Box(foot - new Vector2(10, 22), new Vector2(metres / _scale + 20, 36), Dark, 3); ui.Line2(foot, foot + new Vector2(metres / _scale, 0), Bone, 3); ui.TextAt(foot + new Vector2(0, -19), metres >= 1000 ? $"{metres / 1000} km" : $"{metres} m", Bone, 13);
         var help = "Click: go there    Right click: send who is chosen there    Wheel, drag: move the map    L or Esc: close"; var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Dark, 3); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
         if (!In(_mouse, _at, _size)) return; var m = OnMap(_mouse); var words = Under(war, s, m); if (words == "") return; var w = words.Length * 7.1f + 18; var p = _mouse + new Vector2(16, 14); if (p.X + w > _window.X) p.X -= w + 30; ui.Box(p, new Vector2(w, 24), Dark, 3); ui.TextAt(p + new Vector2(9, 3), words, Bone, 14);
+    }
+
+    // ---- The AI commander's lines (Build 3, item 21; track aide): L0, L1... dashed while planned or being dug, solid once dug, faint once left; an arrow the way it goes.
+    private readonly AideLineNow[] _aide = new AideLineNow[48]; private int _aideN; private static readonly Vector4 AideInk = new(0.3f, 0.78f, 0.86f, 1);
+    internal static readonly string[] LineNames = Enumerable.Range(0, 64).Select(n => "L" + n).ToArray();
+
+    private void AideLines(IUi ui, float k)
+    {
+        for (var i = 0; i < _aideN; i++)
+        {
+            ref var l = ref _aide[i]; Vector2 a = OnWindow(new(l.AX, l.AZ)), b = OnWindow(new(l.BX, l.BZ)); var ink = l.State == 4 ? AideInk with { W = 0.35f } : AideInk; var width = (l.State == 3 ? 3 : 2) * k;
+            if (l.State >= 2) Stroke(ui, a, b, ink, width); else { var n = Math.Max(1, (int)(Vector2.Distance(a, b) / 5)); for (var d = 0; d < n; d += 2) Stroke(ui, Vector2.Lerp(a, b, d / (float)n), Vector2.Lerp(a, b, (d + 1) / (float)n), ink, width); }
+            var mid = (a + b) / 2; if (Inside(mid, 8)) ui.TextAt(mid + new Vector2(5, -14), LineNames[Math.Min(i, 63)], ink, 12);
+        }
+        if (_aideN == 0) return; ref var last = ref _aide[_aideN - 1]; var along = new Vector2(last.BX - last.AX, last.BZ - last.AZ); if (along.LengthSquared() < 1) return; along = Vector2.Normalize(along);
+        var face = new Vector2(-along.Y, along.X); var from = OnWindow(new((last.AX + last.BX) / 2, (last.AZ + last.BZ) / 2)); var tip = OnWindow(new Vector2((last.AX + last.BX) / 2, (last.AZ + last.BZ) / 2) + face * 1) - from; if (tip.LengthSquared() < 1e-6f) return; tip = Vector2.Normalize(tip) * 18 * k;
+        Stroke(ui, from, from + tip, AideInk, 2.5f * k); var side = new Vector2(-tip.Y, tip.X) * 0.35f; Stroke(ui, from + tip, from + tip * 0.6f + side, AideInk, 2.5f * k); Stroke(ui, from + tip, from + tip * 0.6f - side, AideInk, 2.5f * k);
     }
 
     private string Under(IWar war, WarSight s, Vector2 m)

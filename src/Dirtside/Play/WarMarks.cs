@@ -11,8 +11,8 @@ namespace Dirtside.Play;
 public sealed class WarMarks : IPlayPart, IMarks
 {
     private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed }
-    private struct Mark { public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
-    private struct Thing { public Sign Sign; public bool Ours, Now, Short, Hurt, Work; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
+    private struct Mark { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
+    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1), Red = new(0.95f, 0.06f, 0.03f, 1), Amber = new(0.9f, 0.5f, 0.06f, 1);
     private Thing[] _things = new Thing[1024]; private int _n, _marksN, _groupsN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
@@ -30,7 +30,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         _n = _marksN = _groupsN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
         foreach (ref readonly var g in s.Groups)
-            if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind != Sign.Engineers, Hurt = g.Nerve < 0.5f, Text = g.Doing }); }
+            if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind != Sign.Engineers, Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 }); }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
         if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead) Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = (float)b.X, Z = (float)b.Z, Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default });
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
@@ -52,11 +52,11 @@ public sealed class WarMarks : IPlayPart, IMarks
             if (near > 0) for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (q.Sign != sign && !(q.Sign == Sign.Base && sign == Sign.Building) || q.Ours != t.Ours || q.Now != t.Now) continue; var d = (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z); if (d < least) { least = d; best = m; } }
             if (best < 0)
             {
-                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Sign = sign, Ours = t.Ours, Now = t.Now, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
+                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Aide = t.Aide, Sign = sign, Ours = t.Ours, Now = t.Now, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
             }
             else
             {
-                ref var q = ref _marks[best]; q.X += (t.X - q.X) / (q.Count + 1); q.Z += (t.Z - q.Z) / (q.Count + 1); q.Share = (q.Share * q.Count + t.Share) / (q.Count + 1); q.Count++; q.Many += t.Many; q.Age = MathF.Min(q.Age, t.Age); q.Short |= t.Short; q.Hurt |= t.Hurt; q.Work |= t.Work; if (q.Sign == Sign.Building) q.Sign = Sign.Base; if (t.Text != q.Text) q.Text = ""; if (q.Colour == default) q.Colour = t.Colour; _next[_last[best]] = i; _next[i] = -1; _last[best] = i;
+                ref var q = ref _marks[best]; q.X += (t.X - q.X) / (q.Count + 1); q.Z += (t.Z - q.Z) / (q.Count + 1); q.Share = (q.Share * q.Count + t.Share) / (q.Count + 1); q.Count++; q.Many += t.Many; q.Age = MathF.Min(q.Age, t.Age); q.Short |= t.Short; q.Hurt |= t.Hurt; q.Aide |= t.Aide; q.Work |= t.Work; if (q.Sign == Sign.Building) q.Sign = Sign.Base; if (t.Text != q.Text) q.Text = ""; if (q.Colour == default) q.Colour = t.Colour; _next[_last[best]] = i; _next[i] = -1; _last[best] = i;
             }
             if (t.Group >= 0 && Has(c.Chosen, t.Group)) _marks[best].Chosen = true; if (t.Building >= 0 && t.Building == c.ChosenBuilding) _marks[best].Chosen = true;
         }
@@ -81,7 +81,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     public void Draw(PlayContext c, IUi ui)
     {
-        Gather(c); _size = ui.Size; if (_marksN == 0) return; var now = c.Battle.Tick / (float)ISimView.TicksPerSecond; var project = (ui as Ui)?.Project; if (project is null) return;
+        AideLines(c, ui); Gather(c); _size = ui.Size; if (_marksN == 0) return; var now = c.Battle.Tick / (float)ISimView.TicksPerSecond; var project = (ui as Ui)?.Project; if (project is null) return;
         // Order on the window: fights, buildings, trucks, bugs, our people on top.
         for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; q.At = project(new Vector2(q.X, q.Z), 1, out var at) ? at : new Vector2(-9999); }
         Apart();
@@ -129,10 +129,30 @@ public sealed class WarMarks : IPlayPart, IMarks
                 if (q.Sign == Sign.Engineers) ui.TextAt(left, "E", ink, 14, true); else if (q.Sign == Sign.Armed) ui.TextAt(left, "GT", ink, 13, true); else if (q.Sign == Sign.Guns) { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(6, -5), ink, 2.6f); ui.Box(left + new Vector2(-6, 1), new Vector2(7, 7), ink, 4); } else { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(0, -4), ink, 2.2f); ui.Line2(left + new Vector2(0, -4), left + new Vector2(6, 4), ink, 2.2f); }
                 if (q.Count > 1) ui.TextAt(p + new Vector2(9, -1), Num(q.Count), ink, 14, true); Bar(ui, p + new Vector2(-h.X + 2, h.Y - 4), h.X * 2 - 4, q.Share, a); if (q.Hurt) ui.Box(p + new Vector2(-h.X - 3, -h.Y - 3), new Vector2(6, 6), Red with { W = a }, 3); break;
         }
+        if (q.Aide && q.Ours) ui.TextAt(p + new Vector2(-h.X - 8, -h.Y - 6), "C", AideInk with { W = a }, 13, true); // the AI commander has them
         if (q.Share < 0.95f && q.Sign is Sign.Building or Sign.Base) Bar(ui, p + new Vector2(-h.X + 1, h.Y - 3), h.X * 2 - 2, q.Share, a); if (q.Short) { ui.Box(p + new Vector2(h.X - 3, -h.Y - 5), new Vector2(9, 12), Amber with { W = a }, 2); ui.TextAt(p + new Vector2(h.X + 1.5f, -h.Y), "!", new Vector4(0, 0, 0, a), 12, true); }
     }
     private static void Bar(IUi ui, Vector2 at, float wide, float part, float a) { ui.Box(at, new Vector2(wide, 3), new Vector4(0.02f, 0.02f, 0.02f, a)); ui.Box(at, new Vector2(wide * Math.Clamp(part, 0.04f, 1), 3), new Vector4(part > 0.6f ? new Vector3(0.22f, 0.50f, 0.12f) : part > 0.3f ? new Vector3(0.9f, 0.5f, 0.06f) : new Vector3(0.9f, 0.06f, 0.03f), a)); }
     private static readonly string[] Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray(); private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
+
+    // ---- The AI commander's lines on the ground (Build 3, item 21; track aide): dashed while planned or being dug, solid once dug, faint once left; named L0, L1...; an arrow the way it goes.
+    private static readonly Vector4 AideInk = new(0.3f, 0.78f, 0.86f, 0.95f);
+    private readonly AideLineNow[] _aide = new AideLineNow[48]; private int _aideN; private long _aideAt = -100;
+
+    private void AideLines(PlayContext c, IUi ui)
+    {
+        if (c.MapOpen || c.War is not { } war) return; if (war.Tick - _aideAt >= 10) { _aideAt = war.Tick; _aideN = war.CopyAideLines(_aide); } if (_aideN == 0) return;
+        var wide = c.Camera.ViewWidthMetres; var w = wide > 480 ? 3f : 2.2f; var lift = MathF.Max(2, wide / 80);
+        for (var i = 0; i < _aideN; i++)
+        {
+            ref var l = ref _aide[i]; Vector2 a = new(l.AX, l.AZ), b = new(l.BX, l.BZ); var ink = l.State == 4 ? AideInk with { W = 0.3f } : AideInk;
+            if (l.State >= 2) ui.Line(a, b, ink, l.State == 3 ? w + 1 : w); else { var n = Math.Max(1, (int)(Vector2.Distance(a, b) / 6)); for (var d = 0; d < n; d += 2) ui.Line(Vector2.Lerp(a, b, d / (float)n), Vector2.Lerp(a, b, (d + 1) / (float)n), ink, w); }
+            ui.Word((a + b) / 2, lift, WarMap.LineNames[Math.Min(i, 63)], ink, 15);
+        }
+        ref var last = ref _aide[_aideN - 1]; var along = new Vector2(last.BX - last.AX, last.BZ - last.AZ); if (along.LengthSquared() < 1) return; along = Vector2.Normalize(along); var face = new Vector2(-along.Y, along.X);
+        var mid = new Vector2((last.AX + last.BX) / 2, (last.AZ + last.BZ) / 2); var arrow = MathF.Max(12, wide / 25); var tip = mid + face * arrow;
+        ui.Line(mid, tip, AideInk, w + 1); ui.Line(tip, tip - face * arrow * 0.35f + along * arrow * 0.25f, AideInk, w + 1); ui.Line(tip, tip - face * arrow * 0.35f - along * arrow * 0.25f, AideInk, w + 1);
+    }
 
     /// <summary>What a sign stands for, in words, under the mouse.</summary>
     private void Tell(PlayContext c, IUi ui, in Mark q)
