@@ -75,6 +75,8 @@
 | **Pannier** ✔ | The store that stands behind a trench | 2 | 18, loaded 20 | 6.0, 3.0, 2.6 | 6.5 / 4.5 | 3 |
 | **Litter** ✔ | Brings the hurt back | 3, and six hurt | 14 | 6.2, 3.2, 3.0 | 6 / 4.5 | 3 |
 | **Plough** ✔ | The Engineers' store and digger | 2 | 26 | 9.0, 3.4, 3.4 | 4 / 3 | 3; one at the start |
+
+*Build 3 stand-in: boxes, researched at the ship ("Research: Plough"), made there, at most 4. Digs trench lines as 4 Engineer squads, builds and mends the rest as 2, on top of any Engineers there.*
 | **Thatch** ✔ | Clears the sky over a place | 3 | 18 | 6.0, 3.0, 3.2 | 7.5 / 5 | 3 |
 | **Ox** ✔ | Kills big bodies, carries the attack | 4 | 46 | 7.2, 3.6, 2.7 | 5 / 3.8 | 5 |
 | **Span** ✔ | Lays a bridge | 2 | 44 | 9.5, 3.6, 3.3 | 5 / 3.5 | 5 |

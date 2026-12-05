@@ -10,7 +10,8 @@ Double-click **Play Dirtside.cmd**. Loading takes about 10 seconds (once 40 s af
 The bugs leave you alone until your side shoots at one of them. Your soldiers shoot by themselves at any bug in range, so the war usually starts by accident. F (hold fire) stops that.
 
 ## What keeps the war going
-- **Engineers build everything.** You put down an outline (B, then a building); they walk there and build it. Idle Engineers mend.
+- **Engineers build everything.** You put down an outline (B, then a building); they walk there and build it. Idle Engineers mend. Engineer squads stack on one building: 2 build at 150%, 3 at 200%, 4 at 250%. More go to other work. **The Plough** (research at the ship) digs and builds in the rear.
+- **Bunkers:** right-click one with a squad selected and they go in. Zoom in on a bunker to see through its roof. Zoomed out, the orange pips on the roof are the men inside.
 - **Mines** dig the ore they stand on: iron, copper, coal. Ore is coloured rocks on the ground, each ore its own colour (iron blue, copper orange, coal black). Rest the mouse on a field to see how much is left. **Farms** grow food. **Workers** from the ship work in them.
 - **Ammunition works** turn iron and coal into rounds or shells. Click the works to choose which.
 - **Trucks** carry everything by themselves to **depots**. Squads near a depot fill up by themselves. An empty box over a squad means nothing reaches it; the **Supply** panel says why.

@@ -115,7 +115,9 @@ The cursor changes **before** the click, so you know what it will do.
 
 **Build 3, the hands:**
 - **Badges by the pointer:** a faint shield (green high cover, red low, hollow none) where a right click sends them. An open door means they go in (bunker or truck), with "N go in" when not all fit. A shut door gives the reason. A flag means the meeting point. The badges can be switched off in Menu > Keys > "Hints by the cursor".
-- **Meeting point:** select the ship or the gun works, then right-click the ground or a building. A flag and line show while it is selected.
+- **Meeting point:** select the ship or the gun works, then right-click the ground or a building. A flag and line show while it is selected. On a bunker: soldiers go in, the rest take cover round it. On an unfinished building: new Engineers build it. On another building: cover round it. If it is lost they go to where it stood.
+- **Bunkers:** right-click a bunker of ours (open door): the squad goes in at the back door; who doesn't fit takes cover behind it. Any move takes them out by the door; Stop and Hold keep them in. T falls back into a bunker with room. The bunker's panel has **Leave**.
+- **Trucks:** right-click our cargo truck: they climb in; the next move is driven; Stop or Hold lets them off.
 - **Squad bar:** move the mouse to the bottom to show it. Arrows or the wheel slide it. Dead squads leave it. `xN` = joined squads, amber bars = veterancy.
 - **Hold Shift:** ghosts of where squads on their way will stand.
 - **Idle squads** go into new cover within 25 m by themselves (a trench, a bank, behind a building), unless told Hold (H).

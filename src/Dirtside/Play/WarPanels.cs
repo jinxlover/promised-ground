@@ -69,6 +69,17 @@ public sealed class WarPanels : IPlayPart
 
     // ---- The building in hand
 
+    /// <summary>A bunker of ours with men inside: "Leave" sends each squad inside to just behind its door (a move elsewhere takes them out; Stop and Hold keep them in). The bodies are read only on the click.</summary>
+    private static void Bunker(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
+    {
+        if (b.Side != Side.Humans || b.Inside <= 0) return;
+        ui.Text($"Inside: {b.Inside} of {b.Room}", Ui.Bone, 14); ui.Call("bunker.leave");
+        if (!ui.Button("Leave", 120)) return;
+        float x = b.X - MathF.Sin(b.Yaw) * (k.HalfDeep + 5), z = b.Z - MathF.Cos(b.Yaw) * (k.HalfDeep + 5); var sent = new HashSet<int>();
+        foreach (ref readonly var m in c.Battle.Bodies) if (m.Side == Side.Humans && m.Within == b.Number && m.Where == 3 && c.Battle.GroupOf(m.Id) is >= 0 and var g && sent.Add(g)) c.Battle.Give(new Order(OrderKind.Move, g, x, z));
+        c.Deeds.Did("bunker leave");
+    }
+
     private void Building(PlayContext c, IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
@@ -83,6 +94,7 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Headquarters: Headquarters(c, ui, b); break;
                 case Purpose.Works: Works(c, ui, b, k); break;
                 case Purpose.Depot: Depot(c, ui, b); break;
+                case Purpose.Bunker: Bunker(c, ui, b, k); break;
             }
         if (k.Does != Purpose.Headquarters && k.Does != Purpose.Depot) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
