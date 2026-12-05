@@ -23,7 +23,7 @@ public static class WarLook
     {
         var into = new Vector3?[Enum.GetValues<Good>().Max(g => (int)g) + 1];
         try { foreach (var o in Dirtside.Sim.Battle.BattleData.Load().Planet.Ores) if (o.Used && o.Good != Good.None && (int)o.Good < into.Length && into[(int)o.Good] is null && Hex(o.Colour) is { } c) into[(int)o.Good] = c; }
-        catch (Exception e) when (e is IOException or FormatException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException) { }
+        catch (Exception) { } // a type initializer must never throw: without the data, the old colours below stand
         return into;
     }
 

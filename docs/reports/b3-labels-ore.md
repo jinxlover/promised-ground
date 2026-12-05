@@ -37,3 +37,9 @@ Branch `track/b3-labels-ore`, worktree `E:/Dirtside-data/wt/b3-labels-ore`, cut 
 - Hover on ore says "Iron ore" and "Copper ore" but plain "Coal". Fine?
 - With Shift and a snap both possible, the snap wins (ends join even if the angle is not a clean step). Fine?
 - The "!" shows only closer in (under 300 m of view); further out the signs have their own "!". Fine?
+
+## Review (wave 1 reviewer)
+- **Fixed: ore fields were drawn black on the map.** In `WarMap.cs` a `//` comment ("coal is near black: a pale rim") sat mid-line and commented out the ore's coloured fill and the dug-out cross, so every found field showed as a dark disc (coal a pale ring). Made it a `/* */` comment; the fill and the cross draw again.
+- **Fixed: a crash risk at start.** `WarLook`'s ore colours are read from planet.json in a type initializer, which caught only some errors; a missing key in the data (KeyNotFoundException) would have stopped every part that colours anything. It now catches everything and keeps the old colours.
+- Checked by reading, no change: hover timing and reshow, Alt, the amber "!", chosen always labelled, ore hover words, Mine ghost, line chain/snap/Shift/Ctrl/right click twice, joints lengthened by FloorHalf, Engineers or Plough as Group, map style, no per-frame arrays.
+- `B3LabelsOreTests` run once after the fix: 3 of 3 pass. Built clean.
