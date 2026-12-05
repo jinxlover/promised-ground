@@ -10,17 +10,14 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarMap : IPlayPart
 {
-    private const float Little = 264, Edge = 10, OverStrip = 92; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Dark = new(0.006f, 0.006f, 0.007f, 0.94f), Red = new(0.95f, 0.05f, 0.03f, 1), Amber = new(0.95f, 0.50f, 0.05f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1), Green = new(0.28f, 0.52f, 0.16f, 1);
+    private const float Little = 264, Edge = 10, OverStrip = 92; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Red = new(0.95f, 0.05f, 0.03f, 1), Amber = new(0.95f, 0.50f, 0.05f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1), Green = new(0.28f, 0.52f, 0.16f, 1);
     private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
     private readonly Vector2[] _roads = new Vector2[16384]; private readonly LinkNow[] _links = new LinkNow[256]; private int _roadsN, _linksN; private static readonly Vector4 Road = new(0.42f, 0.33f, 0.20f, 0.9f), Link = new(0.62f, 0.02f, 0.42f, 0.85f);
-    /// <summary>Ore as planet.json colours it, the same as on the New war page.</summary>
-    private static readonly Dictionary<Good, Vector4> Ore = Ores();
-    private static Dictionary<Good, Vector4> Ores()
-    {
-        var d = new Dictionary<Good, Vector4>(); try { foreach (var o in Dirtside.Sim.Battle.BattleData.Load().Planet.Ores) if (o.Used && o.Good != Good.None && !d.ContainsKey(o.Good)) { var c = Convert.ToInt32(o.Colour[1..], 16); d[o.Good] = new Vector4(L(c >> 16), L(c >> 8 & 255), L(c & 255), 1); } } catch (Exception e) when (e is IOException or FormatException or InvalidDataException or System.Text.Json.JsonException) { }
-        return d; static float L(int v) { var f = v / 255f; return f <= 0.04045f ? f / 12.92f : MathF.Pow((f + 0.055f) / 1.055f, 2.4f); }
-    }
-    private static Vector4 OreInk(Good g) => Ore.TryGetValue(g, out var v) ? v : new Vector4(WarLook.Of(g) * 1.3f, 1);
+    /// <summary>Ore as planet.json colours it: the one source (<see cref="WarLook.Of(Good)"/>), the same on the ground, crates, trucks and labels.</summary>
+    private static Vector4 OreInk(Good g) => new(WarLook.Of(g), 1);
+    /// <summary>The frame and plates: the panels' glass (interface.json style), a little more solid so the map's words read.</summary>
+    private static readonly Vector4 Frame = UiStyle.Glass with { W = MathF.Max(UiStyle.Glass.W, UiStyle.Tip) }, Hairline = Bone with { W = UiStyle.EdgeAlpha };
+    private static readonly int[] Measures = [100, 200, 500, 1000, 2000, 5000, 10000]; private readonly Vector2[] _ends = new Vector2[4];
     private int _times = 1; private Vector2 _look; private bool _open, _looking, _pan; private float _now, _metres = 60; private Vector2 _mid, _mouse, _pressed; private Vector2 _at, _size; private float _scale; private Vector2 _window = new(1700, 950);
 
     public string Name => "Map";
@@ -65,7 +62,7 @@ public sealed class WarMap : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war) return; if (war.Tick - _asked >= 20) Ask(war); Lay(s);
-        if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Dark, 3); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
+        if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Frame, UiStyle.Round); Edges(ui, _at - new Vector2(3, 3), _size + new Vector2(6, 6)); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
         c.Labels.Keep(_at, _size); ui.Call("map.small", _at, _size); Things(c, ui, war, s, _open);
         if (_open) Legend(c, ui, war, s); else { ui.TextAt(_at + new Vector2(6, 3), "N", Bone with { W = 0.6f }, 12); ui.TextAt(_at + new Vector2(Little - 52, Little - 18), "L: map", Bone with { W = 0.6f }, 12); }
     }
@@ -83,7 +80,7 @@ public sealed class WarMap : IPlayPart
         var k = big ? 1.6f : 1f; var chosen = c.Chosen;
         for (var i = 0; i < _patchesN; i++)
         {
-            ref var p = ref _patches[i]; if (!p.Found) continue; var q = OnWindow(new(p.X, p.Z)); var r = MathF.Max(big ? 5 : 2.6f, p.Radius / _scale); if (!Inside(q, r)) continue; var ink = OreInk(p.Good); ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), new Vector4(0, 0, 0, 0.8f), r + 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), ink, r); if (p.Left <= 0) ui.Line2(q - new Vector2(r), q + new Vector2(r), Bone, 1.2f);
+            ref var p = ref _patches[i]; if (!p.Found) continue; var q = OnWindow(new(p.X, p.Z)); var r = MathF.Max(big ? 5 : 2.6f, p.Radius / _scale); if (!Inside(q, r)) continue; var ink = OreInk(p.Good); ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), ink.X + ink.Y + ink.Z < 0.1f ? Bone with { W = 0.55f } : new Vector4(0, 0, 0, 0.8f), r + 1); // coal is near black: a pale rim ui.Box(q - new Vector2(r), new Vector2(2 * r), ink, r); if (p.Left <= 0) ui.Line2(q - new Vector2(r), q + new Vector2(r), Bone, 1.2f);
             if (big && _scale < 34) ui.TextAt(q + new Vector2(r + 4, -8), $"{war.NameOf(p.Good)} {Short(p.Left)}", Bone with { W = 0.9f }, 13);
         }
         // Roads that wheels have worn, square by square, where somebody has seen them.
@@ -119,20 +116,20 @@ public sealed class WarMap : IPlayPart
             if (n.X == 0 && n.Z == 0 || n.Kind is not (NewsKind.Alarm or NewsKind.Bad)) continue; var age = (war.Tick - n.Tick) / (float)ISimView.TicksPerSecond; if (age is < 0 or > 14) continue; var q = OnWindow(new(n.X, n.Z)); var r = 6 + 26 * (1 - age * 0.7f % 1); if (Inside(q, 4)) Circle(ui, q, r * k, (n.Kind == NewsKind.Alarm ? Red : Amber) with { W = Math.Clamp(14 - age, 0, 1) }, 2.4f);
         }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }
-        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = new Vector2[4]; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], Bone with { W = 0.9f }, big ? 1.8f : 1.3f); (_at, _size) = (at, size); } if (c.Camera.ViewWidthMetres / _scale < 9) { var q = OnWindow(c.At); if (Inside(q, 0)) Circle(ui, q, 6 * k, Bone, 1.4f); }
+        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], Bone with { W = 0.9f }, big ? 1.8f : 1.3f); (_at, _size) = (at, size); } if (c.Camera.ViewWidthMetres / _scale < 9) { var q = OnWindow(c.At); if (Inside(q, 0)) Circle(ui, q, 6 * k, Bone, 1.4f); }
     }
 
     private static string Short(int n) => n >= 10000 ? $"{n / 1000}k" : n >= 1000 ? $"{n / 1000f:0.0}k" : n.ToString();
 
     private void Legend(PlayContext c, IUi ui, IWar war, WarSight s)
     {
-        var at = _at + new Vector2(12, 12); ui.Box(at, new Vector2(262, 363), Dark, 4); at += new Vector2(12, 8); ui.TextAt(at, "The map", Bone, 18); at.Y += 28; void Line(Vector4 ink, string words, bool line = false, float round = 0) { if (line) ui.Line2(at + new Vector2(0, 8), at + new Vector2(16, 8), ink, 3); else ui.Box(at + new Vector2(3, 3), new Vector2(10, 10), ink, round); ui.TextAt(at + new Vector2(25, 0), words, Bone, 13); at.Y += 19; }
+        var at = _at + new Vector2(12, 12); ui.Box(at, new Vector2(262, 363), Frame, UiStyle.Round); Edges(ui, at, new Vector2(262, 363)); at += new Vector2(12, 8); ui.TextAt(at, "The map", Bone, 18); at.Y += 28; void Line(Vector4 ink, string words, bool line = false, float round = 0) { if (line) ui.Line2(at + new Vector2(0, 8), at + new Vector2(16, 8), ink, 3); else ui.Box(at + new Vector2(3, 3), new Vector2(10, 10), ink, round); ui.TextAt(at + new Vector2(25, 0), words, Bone, 13); at.Y += 19; }
         foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal]) Line(OreInk(g), $"{war.NameOf(g)} in the ground", false, 5); at.Y += 4; Line(Ink(LineState.Moving), "Supply on its way", true); Line(Ink(LineState.Waiting), "Waits for something", true); Line(Ink(LineState.Cut), "Cut", true); Line(Ink(LineState.Quiet), "Nothing to bring", true); Line(Road, "A road the trucks have worn"); Line(Link, "The Hive's link reaches here", true); Line(Red, "Orbit saw the Hive in this circle", true); at.Y += 4;
         Line(Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, "Our squads"); Line(Amber, "Engineers, and what is being built"); Line(new Vector4(0.75f, 0.55f, 0.35f, 1), "Our buildings"); Line(Red, "Bugs somebody sees", false, 5); Line(new Vector4(0.60f, 0.12f, 0.10f, 0.7f), "Bugs, as last seen", false, 5); at.Y += 4; ui.TextAt(at, $"Dark: nobody has been there", Dim, 12);
         // A measure in round figures, and what lies under the cursor.
-        var metres = new[] { 100, 200, 500, 1000, 2000, 5000, 10000 }.FirstOrDefault(m => m / _scale > 90, 10000); var foot = _at + new Vector2(_size.X - metres / _scale - 24, _size.Y - 22); ui.Box(foot - new Vector2(10, 22), new Vector2(metres / _scale + 20, 36), Dark, 3); ui.Line2(foot, foot + new Vector2(metres / _scale, 0), Bone, 3); ui.TextAt(foot + new Vector2(0, -19), metres >= 1000 ? $"{metres / 1000} km" : $"{metres} m", Bone, 13);
-        var help = "Click: go there    Right click: send who is chosen there    Wheel, drag: move the map    L or Esc: close"; var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Dark, 3); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
-        if (!In(_mouse, _at, _size)) return; var m = OnMap(_mouse); var words = Under(war, s, m); if (words == "") return; var w = words.Length * 7.1f + 18; var p = _mouse + new Vector2(16, 14); if (p.X + w > _window.X) p.X -= w + 30; ui.Box(p, new Vector2(w, 24), Dark, 3); ui.TextAt(p + new Vector2(9, 3), words, Bone, 14);
+        var metres = 10000; foreach (var m0 in Measures) if (m0 / _scale > 90) { metres = m0; break; } var foot = _at + new Vector2(_size.X - metres / _scale - 24, _size.Y - 22); ui.Box(foot - new Vector2(10, 22), new Vector2(metres / _scale + 20, 36), Frame, UiStyle.Round); ui.Line2(foot, foot + new Vector2(metres / _scale, 0), Bone, 3); ui.TextAt(foot + new Vector2(0, -19), metres >= 1000 ? $"{metres / 1000} km" : $"{metres} m", Bone, 13);
+        var help = "Click: go there    Right click: send who is chosen there    Wheel, drag: move the map    L or Esc: close"; var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Frame, UiStyle.Round); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
+        if (!In(_mouse, _at, _size)) return; var m = OnMap(_mouse); var words = Under(war, s, m); if (words == "") return; var w = words.Length * 7.1f + 18; var p = _mouse + new Vector2(16, 14); if (p.X + w > _window.X) p.X -= w + 30; ui.Box(p, new Vector2(w, 24), Frame, UiStyle.Round); Edges(ui, p, new Vector2(w, 24)); ui.TextAt(p + new Vector2(9, 3), words, Bone, 14);
     }
 
     // ---- The AI commander's lines (Build 3, item 21; track aide): L0, L1... dashed while planned or being dug, solid once dug, faint once left; an arrow the way it goes.
@@ -156,9 +153,12 @@ public sealed class WarMap : IPlayPart
     {
         var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && s.Kinds[b.Kind].Does is not (Purpose.Bank or Purpose.Trench)) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {b.Built * 100:0}%" : b.Why != "" ? ". " + b.Why : "")}";
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound && Vector2.Distance(new(now.GuessX, now.GuessZ), m) < now.GuessR) return "Orbit saw the Hive somewhere in this circle. Send a squad to find it.";
-        for (var i = 0; i < _patchesN; i++) if (_patches[i].Found && Vector2.Distance(new(_patches[i].X, _patches[i].Z), m) < MathF.Max(reach, _patches[i].Radius)) return $"{war.NameOf(_patches[i].Good)}: {_patches[i].Left} left of {_patches[i].Full}";
+        for (var i = 0; i < _patchesN; i++) if (_patches[i].Found && Vector2.Distance(new(_patches[i].X, _patches[i].Z), m) < MathF.Max(reach, _patches[i].Radius)) return WarLabels.OreWords(war.NameOf(_patches[i].Good), _patches[i].Good, _patches[i].Left, _patches[i].Full);
         foreach (var (way, line) in _ways) if (line.Why != "") for (var i = 1; i < way.Length; i++) { var ab = way[i] - way[i - 1]; var t = Math.Clamp(Vector2.Dot(m - way[i - 1], ab) / MathF.Max(1, ab.LengthSquared()), 0, 1); if (Vector2.Distance(way[i - 1] + ab * t, m) < reach * 0.6f) return line.Why; } return "";
     }
+
+    /// <summary>The panels' hairline round a plate.</summary>
+    private static void Edges(IUi ui, Vector2 at, Vector2 size) { var e = UiStyle.Edge; ui.Box(at, new Vector2(size.X, e), Hairline); ui.Box(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), Hairline); ui.Box(at, new Vector2(e, size.Y), Hairline); ui.Box(at + new Vector2(size.X - e, 0), new Vector2(e, size.Y), Hairline); }
 
     // ---- Nothing is drawn outside its frame.
 

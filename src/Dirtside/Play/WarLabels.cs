@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Dirtside.Places;
@@ -5,42 +6,71 @@ using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
-/// <summary>Over each of the war's buildings: what it is, whose, what it is doing, what it lacks, and a bar when it is hurt. All of it close by, only the name further off; from far away the signs take over (WarMarks).</summary>
+/// <summary>
+/// Words over the war's buildings (Build 3, item 5): none until the mouse rests on a building (interface.json hover), then its name and what it is doing or
+/// what is wrong; the chosen building always. Our finished buildings with a problem carry a small amber "!" with no words. Hold Alt: every label in view, as
+/// before. Resting on a field of ore we found says which ore and how much is left. From far away the signs take over (WarMarks).
+/// </summary>
 public sealed class WarLabels : IPlayPart
 {
-    private sealed class Words { public string Name = "", Doing = "", Store = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; }
-    private const float Near = 420, Far = 950; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Green = new(0.42f, 0.66f, 0.26f, 1);
-    private readonly Dictionary<int, Words> _words = []; private readonly StoreNow[] _store = new StoreNow[16]; private readonly PatchNow[] _patches = new PatchNow[256]; private int _patchesN; private readonly List<(float Far, int At, Vector2 Where)> _seen = []; private readonly List<LabelLine> _lines = []; private Vector2 _mouse;
+    private sealed class Words { public string Name = "", Doing = "", Store = "", Extra = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; }
+    private const float Near = 420, Far = 950, SignsFrom = 300; private const int PatchBase = 1 << 24;
+    private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Green = new(0.42f, 0.66f, 0.26f, 1);
+    private static readonly IComparer<(float Far, int At, Vector2 Where)> Nearest = Comparer<(float Far, int At, Vector2 Where)>.Create(static (x, y) => x.Far.CompareTo(y.Far));
+    private readonly Dictionary<int, Words> _words = []; private readonly StoreNow[] _store = new StoreNow[16]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private readonly List<(float Far, int At, Vector2 Where)> _seen = []; private readonly List<LabelLine> _lines = [];
+    private readonly HoverRest _hover = new(InterfaceData.Now.Hover); private readonly float _nearLabel = InterfaceData.Now.Hover.NearLabel; private readonly Dictionary<int, string> _patchKeys = [];
+    private Vector2 _mouse; private Vector2? _ground; private bool _alt; private float _dt; private int _patchSaid = -1; private long _patchSaidAt = -1000; private string _patchWords = "";
 
     public string Name => "Labels";
     public int Order => 45;
+    public IReadOnlyList<(string Key, string What)> Keys => [("Rest the mouse on a building", "its name and what is wrong"), ("Hold Alt", "every building's label")];
+    /// <summary>The building (or PatchBase + field) whose label the mouse has called up, or -1. For the tests.</summary>
+    public int Hovered => _hover.Shown;
+
     public WarLabels(PlayContext c) { }
-    public void Update(PlayContext c, PlayInput input) => _mouse = input.OverPanel ? new Vector2(-999) : input.Mouse;
+    public void Update(PlayContext c, PlayInput input) { _mouse = input.OverPanel ? new Vector2(-999) : input.Mouse; _ground = input.OverPanel ? null : c.Ground(input.Mouse); _alt = input.Alt; _dt = input.Dt; }
 
     public void Draw(PlayContext c, IUi ui)
     {
-        var w = c.Camera.ViewWidthMetres; if (c.War is not { } war || c.Sight is not { } s || w > Far || c.MapOpen || (ui as Ui)?.Project is not { } project) return; var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (war.Tick % 20 == 0 || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
+        var w = c.Camera.ViewWidthMetres; if (c.War is not { } war || c.Sight is not { } s || w > Far || c.MapOpen || (ui as Ui)?.Project is not { } project) { _hover.Step(-1, _dt); return; }
+        var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (war.Tick % 20 == 0 || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
+        // What the mouse is on: a building's footprint first, else the nearest place its label would stand, else a field of ore we found.
+        var under = -1; var underFar = _nearLabel * _nearLabel; var onFoot = false;
         var all = s.Buildings; for (var i = 0; i < all.Length; i++)
         {
             ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (!b.Known || k.Does is Purpose.Bank or Purpose.Trench || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
+            var foot = !onFoot && _ground is { } g && Footprint.Holds(b, k, g, 0.5f); if (foot) { under = b.Number; onFoot = true; }
             if (!project(new Vector2(b.X, b.Z), (b.Ruin ? 2 : k.Height * 1.1f) + 1, out var at) || at.X < -100 || at.Y < -20 || at.X > ui.Size.X + 100 || at.Y > ui.Size.Y + 60) continue; _seen.Add(((b.Number == c.ChosenBuilding ? -1e9f : k.Does == Purpose.Headquarters ? -1e8f : 0) + Vector2.DistanceSquared(at, ui.Size / 2), i, at));
+            var d = Vector2.DistanceSquared(at, _mouse); if (!onFoot && d < underFar) { underFar = d; under = b.Number; }
         }
-        _seen.Sort(static (x, y) => x.Far.CompareTo(y.Far)); var fade = Math.Clamp((Far - w) / 200, 0, 1); if (_words.Count > 4000) _words.Clear();
-        for (var n = 0; n < _seen.Count && n < 90; n++) One(c, ui, war, s, all[_seen[n].At], _seen[n].Where, w, fade);
+        if (under < 0 && _ground is { } m) for (var i = 0; i < _patchesN; i++) { ref var p = ref _patches[i]; if (p.Found && Vector2.DistanceSquared(new(p.X, p.Z), m) < p.Radius * p.Radius) { under = PatchBase + p.Number; break; } }
+        var shown = _hover.Step(under, _dt);
+
+        _seen.Sort(Nearest); var fade = Math.Clamp((Far - w) / 200, 0, 1); if (_words.Count > 4000) _words.Clear();
+        if (_alt) { for (var n = 0; n < _seen.Count && n < 90; n++) One(c, ui, war, s, all[_seen[n].At], _seen[n].Where, w, fade, shown, true); }
+        else for (var n = 0; n < _seen.Count; n++)
+        {
+            ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
+            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && b.Why != "") Pip(ui, _seen[n].Where, fade); // our finished building with a problem: "!" and no words
+        }
+        if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
 
-    private void One(PlayContext c, IUi ui, IWar war, WarSight s, in BuildingNow b, Vector2 at, float w, float fade)
+    /// <summary>The small amber "!" the far signs use, over a building, with no words.</summary>
+    private static void Pip(IUi ui, Vector2 at, float fade) { var a = fade; ui.Box(at + new Vector2(-5, -12), new Vector2(10, 13), Amber with { W = a }, 2); ui.TextAt(at + new Vector2(0, -6), "!", new Vector4(0, 0, 0, a), 12, true); }
+
+    private void One(PlayContext c, IUi ui, IWar war, WarSight s, in BuildingNow b, Vector2 at, float w, float fade, int shown, bool alt)
     {
-        var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < 0.97f && b.Built >= 1;
-        // Near: everything. Further off: the name, and what is wrong.
-        var full = w < Near || chosen || Vector2.Distance(_mouse, at) < 40; var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (small && !chosen && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin; var lines = 1 + (full && t.Doing != "" || lack ? 1 : 0) + (full && t.Store != "" ? 1 : 0);
-        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (lines > 1 && t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
+        var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; var rested = b.Number == shown; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < 0.97f && b.Built >= 1;
+        // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
+        var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
+        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
         c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : -1, fade);
     }
 
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
-        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown + (b.First ? "  FIRST" : ""); t.Store = ""; t.Ink = Dim;
+        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown + (b.First ? "  FIRST" : ""); t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim;
         if (b.Ruin) { t.Name = k.Shown + ", in ruins"; t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }
@@ -48,11 +78,39 @@ public sealed class WarLabels : IPlayPart
         {
             t.Ink = Green; t.Doing = k.Does switch
             {
-                Purpose.Mine => Ore(b) is { } p ? $"Digs {war.NameOf(p.Good).ToLowerInvariant()}, {p.Left} left" : "Digs", Purpose.Farm => "Grows food", Purpose.Works => b.Recipe >= 0 && b.Recipe < s.Recipes.Count ? $"Makes {s.Recipes[b.Recipe].Shown.ToLowerInvariant()}" : "Stands still", Purpose.Depot => "Open", Purpose.Gun => b.CrewFull > 0 ? $"Crew {b.Crew} of {b.CrewFull}" : "", _ => "",
+                Purpose.Mine => Ore(b) is { } p ? $"Digs {war.NameOf(p.Good).ToLowerInvariant()}, {Count(p.Left)} left" : "Digs", Purpose.Farm => "Grows food", Purpose.Works => b.Recipe >= 0 && b.Recipe < s.Recipes.Count ? $"Makes {s.Recipes[b.Recipe].Shown.ToLowerInvariant()}" : "Stands still", Purpose.Depot => "Open", Purpose.Gun => b.CrewFull > 0 ? $"Crew {b.Crew} of {b.CrewFull}" : "", _ => "",
             }; if (b.Recipe < 0 && k.Does == Purpose.Works) t.Ink = Amber;
         }
         if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.Works && b.CrewFull > 0 && b.Crew < b.CrewFull) t.Doing += $"  ({b.Crew} of {b.CrewFull} workers)";
         var n = war.CopyStore(b.Number, _store); for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0 && k.Does is not (Purpose.Depot or Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" +{g.Coming}" : "")}"; }
+    }
+
+    /// <summary>
+    /// The Build 3 lines: Engineers at work on it ("Engineers: 3 squads, 200%": how fast against one team alone), who is inside a bunker ("Bunker: 9 of 11"),
+    /// and the sleepers in a hospital ("Hospital: 3 asleep"). Empty when there is nothing to say.
+    /// </summary>
+    public static string Extra(in BuildingNow b, in BuildingInfo k)
+    {
+        var s = ""; if (b.Teams > 0 && !b.Ruin && (b.Built < 1 || b.Health < b.HealthFull))
+        {
+            var seconds = k.Seconds * (b.Long > 0 ? MathF.Max(2, b.Long) : 1); var pace = seconds > 0 && b.Gain > 0 ? b.Gain * seconds * 100 : 0;
+            s = $"Engineers: {b.Teams} {(b.Teams == 1 ? "squad" : "squads")}{(pace > 0 ? $", {pace:0}%" : "")}";
+        }
+        if (b.Built >= 1 && !b.Ruin) { var inside = k.Does == Purpose.Hospital ? $"{k.Shown}: {b.Inside} asleep" : b.Room > 0 ? $"{k.Shown}: {b.Inside} of {b.Room}" : ""; if (inside != "") s += (s == "" ? "" : "   ") + inside; }
+        return s;
+    }
+
+    /// <summary>"Iron ore: 27,400 left of 30,000". Coal is named alone.</summary>
+    public static string OreWords(string shown, Good good, int left, int full) => $"{shown}{(good is Good.Iron or Good.Copper ? " ore" : "")}: {Count(Math.Max(0, left))} left of {Count(full)}";
+    private static string Count(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>The field of ore the mouse rests on: its name and what is left, in its colour.</summary>
+    private void Patch(PlayContext c, IUi ui, IWar war, int number, float fade)
+    {
+        var i = 0; for (; i < _patchesN; i++) if (_patches[i].Number == number) break; if (i == _patchesN || (ui as Ui)?.Project is not { } project) return; ref var p = ref _patches[i];
+        if (!project(new Vector2(p.X, p.Z), 2, out var at)) return; if (_patchSaid != number || war.Tick - _patchSaidAt >= 20) { _patchSaid = number; _patchSaidAt = war.Tick; _patchWords = OreWords(war.NameOf(p.Good), p.Good, p.Left, p.Full); }
+        if (!_patchKeys.TryGetValue(number, out var key)) _patchKeys[number] = key = "ore " + number;
+        _lines.Clear(); _lines.Add(new LabelLine(_patchWords, Bone, 14)); c.Labels.Say(key, at, Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(WarLook.Of(p.Good), 1), -1, fade);
     }
 
     private PatchNow? Ore(in BuildingNow b) { PatchNow? best = null; var least = 1e9f; for (var i = 0; i < _patchesN; i++) { var p = _patches[i]; var d = MathF.Sqrt((p.X - b.X) * (p.X - b.X) + (p.Z - b.Z) * (p.Z - b.Z)) - p.Radius; if (d < least && d < 40) { least = d; best = p; } } return best; }
