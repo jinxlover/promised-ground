@@ -117,7 +117,7 @@ public sealed partial class BattleSim
         var m = _hive; foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || (uint)h.I < (uint)m.Deep.Length && m.Deep[h.I]) continue;
-            for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (b.Able && !b.Riding && (b.Hurt > 0 || b.Threat >= 0)) Fight(b.X, b.Z); }
+            for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if ((i + _tick / 20 & 3) == 0 && b.Able && !b.Riding && (b.Hurt > 0 || b.Threat >= 0)) Fight(b.X, b.Z); } // a quarter of them each second: a fight has many bugs in it
         }
         var reach = (Carrying).MarkReach; var since = _tick - 2 * ISimView.TicksPerSecond;
         for (var i = 0; i < FirstBug; i++)
