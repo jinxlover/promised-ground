@@ -101,7 +101,8 @@ public sealed partial class BattleSim
     private void WakeUp(ref Body b, Structure s, int bed)
     {
         OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth); b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
-        if ((uint)b.Group < (uint)Infantry && Standing(_squads[b.Group]) <= 1 && _w!.Ship is { } ship) Send(_squads[b.Group], Order.Hold, ship.RallyX, ship.RallyZ);
+        if ((uint)b.Group >= (uint)Infantry || Standing(_squads[b.Group]) > 1 || _w!.Ship is not { } ship) return; var edge = _g.Half - 6; float x = Math.Clamp(ship.RallyX, -edge, edge), z = Math.Clamp(ship.RallyZ, -edge, edge);
+        GiveHands(_squads[b.Group], new Dirtside.Sim.Order(OrderKind.Move, b.Group, x, z), x, z); // as the player's Move, without the player's door
     }
 
     /// <summary>Out of the building at its door, as he is (asleep or not).</summary>
