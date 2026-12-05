@@ -2,6 +2,15 @@
 
 An early test copy of a real-time strategy game: a human colony at war with a planet of bugs. It's not finished, and new things are plain shapes with a label.
 
+![Infantry firing from a trench](screenshots/shot2.jpg)
+
+| | |
+|---|---|
+| ![A shell bursts in the swarm](screenshots/shot1.jpg) | ![The swarm reaches the trench line](screenshots/shot3.jpg) |
+| ![Artillery hits the bugs](screenshots/shot4.jpg) | ![The colony: the ship, farms, depot and bunkers](screenshots/shot5.jpg) |
+
+*Pictures from early builds. The look is still changing.*
+
 ## Play it
 
 1. Open **[Releases](../../releases)** and download the newest `Promised Ground` zip. Older builds stay there too.
