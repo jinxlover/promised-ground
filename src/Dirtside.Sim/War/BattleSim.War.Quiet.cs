@@ -49,13 +49,15 @@ public sealed partial class BattleSim
     }
 
     // ---- Who looks about next. Those in a fight every two seconds, those on the way when they have come some distance, the rest seldom.
+    // One who stands where he last looked from, far from any enemy, would see the same again: every ten minutes is enough. (Once a minute made the ground round
+    // every such squad again and again, for squads spread over the planet the most of all page making.)
 
     private void ChooseEyes()
     {
         var w = _w!; w.Look0 = w.Look1 = w.Look2 = -1; float s0 = 1, s1 = 1, s2 = 0.6f; for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; var at = _g.Lookout[k]; float score; if (q.Able == 0) { if (at == Nowhere) continue; score = 5; }
-            else if (at == Nowhere) score = 1000; else { var moved = MathF.Sqrt((q.X - at.X) * (q.X - at.X) + (q.Z - at.Z) * (q.Z - at.Z)); float age = _tick - w.Looked[k]; score = CalmAt(q.X, q.Z, Side.Humans) ? moved / 40 + age / 1200 : moved / 6 + age / (q.Near + q.Crowd > 0 || q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? 40 : 100); }
+            else if (at == Nowhere) score = 1000; else { var moved = MathF.Sqrt((q.X - at.X) * (q.X - at.X) + (q.Z - at.Z) * (q.Z - at.Z)); float age = _tick - w.Looked[k]; score = CalmAt(q.X, q.Z, Side.Humans) ? moved / 40 + age / (moved < 4 ? 12000 : 1200) : moved / 6 + age / (q.Near + q.Crowd > 0 || q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? 40 : 100); }
             if (score > s0) { w.Look2 = w.Look1; s2 = s1; w.Look1 = w.Look0; s1 = s0; w.Look0 = k; s0 = score; } else if (score > s1) { w.Look2 = w.Look1; s2 = s1; w.Look1 = k; s1 = score; } else if (score > s2) { w.Look2 = k; s2 = score; }
         }
         // Two look in the next tick; the ground round the third is made ready meanwhile.
