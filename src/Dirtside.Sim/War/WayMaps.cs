@@ -127,6 +127,8 @@ internal sealed class WayMaps : ILoaded
             {
                 var best = c; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = c % Wide + ox, qz = c / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best == c) break; c = best;
             }
+            // Pushed off the way, onto a square nobody gets through (the edge of a river): back to the cheapest one beside it.
+            if (d[at] >= None) { var best = at; for (var oz = -2; oz <= 2; oz++) for (var ox = -2; ox <= 2; ox++) { int qx = at % Wide + ox, qz = at / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best != at) { nx = (best % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half; nz = (best / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; return true; } }
             if (c != at && d[at] < None) { nx = (c % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half; nz = (c / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; return true; }
         }
         else if (!looking && m.Asked[tile] != _tick) { m.Asked[tile] = _tick; var n = Interlocked.Increment(ref _wantN) - 1; if (n < _want.Length) _want[n] = map << 16 | tile; }

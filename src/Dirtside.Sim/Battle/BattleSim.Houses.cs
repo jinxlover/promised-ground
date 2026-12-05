@@ -61,11 +61,11 @@ public sealed partial class BattleSim
     private void Learn(Household h)
     {
         var t = _d.Bugs; for (var k = 0; k < 64; k++) { h.Gun[k] = MathF.Max(0, h.Gun[k] - t.GunFade * HouseDt); h.Cost[k] = MathF.Max(0, h.Cost[k] - t.CostFade * HouseDt); }
-        for (var k = 0; k < h.Heat.Length; k++) h.Heat[k] *= 0.994f; ulong saw = 0, guns = 0; var step = Math.Max(1, h.Count / 40); var off = _tick / Every % step;
+        for (var k = 0; k < h.Heat.Length; k++) h.Heat[k] *= 0.994f; UInt128 saw = 0, guns = 0; var step = Math.Max(1, h.Count / 40); var off = _tick / Every % step;
         for (var i = h.First + off; i < h.First + h.Count; i += step) { ref var b = ref _b[i]; if (!b.Able || _task[i].Duty == Duty.Scout) continue; var m = _g.Seen(b.X, b.Z); guns |= m & _firedLast; saw |= b.Saw; }
         // A scout's news counts only when it reaches a Beadle.
         for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.State != 2) continue; saw |= b.Saw; guns |= b.SawGun; }
-        h.Empty &= ~(saw | guns); for (var k = 0; k < _g.Lookout.Length; k++) { var bit = 1UL << k; if ((guns & bit) != 0) h.Gun[k] = MathF.Min(1, h.Gun[k] + 0.25f); else if ((saw & bit) != 0) h.Gun[k] = MathF.Max(h.Gun[k], 0.45f); }
+        h.Empty &= ~(saw | guns); for (var k = 0; k < _g.Lookout.Length; k++) { var bit = UInt128.One << k; if ((guns & bit) != 0) h.Gun[k] = MathF.Min(1, h.Gun[k] + 0.25f); else if ((saw & bit) != 0) h.Gun[k] = MathF.Max(h.Gun[k], 0.45f); }
     }
 
     private int NearLookout(float x, float z, int from) { var best = 0; var bd = 1e9f; for (var k = from; k < _frontLookouts; k++) { float dx = _g.Lookout[k].X - x, dz = _g.Lookout[k].Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } } return best; }
@@ -138,7 +138,7 @@ public sealed partial class BattleSim
     }
 
     private float Exposed(Household h, int c) => Exposed(h, _g.SeenBy[c]);
-    private static float Exposed(Household h, ulong m) { var e = 0f; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; e += h.Gun[k]; } return e; }
+    private static float Exposed(Household h, UInt128 m) { var e = 0f; while (m != 0) { var k = First(m); m &= m - 1; e += h.Gun[k]; } return e; }
 
     private void Strike(Household h, FxList fx, Why why)
     {
@@ -152,12 +152,12 @@ public sealed partial class BattleSim
         var t = _d.Bugs; var lost = 1 - h.Fighters / (float)Math.Max(1, h.AbleThen); if (h.Inside >= 5 || h.Front < 5) { h.Breach = h.Target; h.Reached = _tick; } else if (_tick - h.Reached > 160) h.Breach = -1; var holding = h.Reached > 0 && _tick - h.Reached < 100; var nerve = h.Nerve + (holding ? 0.34f : h.Front < t.NoReturn ? 0.25f : 0) + (h.Beadles == 0 ? -0.12f : 0) + 0.05f * Math.Min(3, Others(h).Item1);
         if (lost > nerve || since > 100 && !holding && h.Front > 30) { h.Cost[h.Target] += holding ? 0.5f : 1.2f; h.Accord = t.AccordLost; Retreat(h, 0); Set(h, Plan.Back, fx, Choice.PullBack, lost > nerve ? Why.CostTooMuch : Why.Waited); return; }
         // Neighbours who broke in call others to the place; those still on their way turn to it.
-        if (h.Breach < 0 && h.Front > 40) foreach (var o in _houses) if (o != h && o.Say.Breach >= 0 && o.Say.Breach != h.Target && (h.Empty & 1UL << o.Say.Breach) == 0 && Hears(h, o) && Bound(o.Say.Breach) < t.Partners) { var l = _g.Lookout[o.Say.Breach]; if ((l.X - h.X) * (l.X - h.X) + (l.Z - h.Z) * (l.Z - h.Z) < t.BreachCall * t.BreachCall) { h.Target = o.Say.Breach; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.Breach, l.X, l.Z, h.Target); break; } }
+        if (h.Breach < 0 && h.Front > 40) foreach (var o in _houses) if (o != h && o.Say.Breach >= 0 && o.Say.Breach != h.Target && (h.Empty & UInt128.One << o.Say.Breach) == 0 && Hears(h, o) && Bound(o.Say.Breach) < t.Partners) { var l = _g.Lookout[o.Say.Breach]; if ((l.X - h.X) * (l.X - h.X) + (l.Z - h.Z) * (l.Z - h.Z) < t.BreachCall * t.BreachCall) { h.Target = o.Say.Breach; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.Breach, l.X, l.Z, h.Target); break; } }
         if (!holding || h.Front > 12 || _tick - h.Turned < 120) return; { var l = _g.Lookout[h.Target]; if (Closest(l.X, l.Z, 16, Side.Humans, true) >= 0) return; }
         // Nobody left here: on to the next place where they know of somebody, then to what lies behind the line, until there is nobody left to look for.
-        h.Empty |= 1UL << h.Target; h.Gun[h.Target] = 0; h.Turned = _tick; var best = -1; var bs = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++)
+        h.Empty |= UInt128.One << h.Target; h.Gun[h.Target] = 0; h.Turned = _tick; var best = -1; var bs = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++)
         {
-            if (k == h.Target || (h.Empty & 1UL << k) != 0 || h.Gun[k] < 0.2f && k < _frontLookouts && Math.Abs(k - h.Target) > 3) continue; var l = _g.Lookout[k]; float dx = l.X - h.X, dz = l.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz) - h.Gun[k] * 35 + h.Cost[k] * 20 + Bound(k) * 14; if (d < bs) { bs = d; best = k; }
+            if (k == h.Target || (h.Empty & UInt128.One << k) != 0 || h.Gun[k] < 0.2f && k < _frontLookouts && Math.Abs(k - h.Target) > 3) continue; var l = _g.Lookout[k]; float dx = l.X - h.X, dz = l.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz) - h.Gun[k] * 35 + h.Cost[k] * 20 + Bound(k) * 14; if (d < bs) { bs = d; best = k; }
         }
         if (best >= 0) { h.Since = _tick; h.Target = best; NewGoal(h, GoalCell(h)); fx.House(h.I, Choice.Exploit, Why.NobodyHere, _g.Lookout[best].X, _g.Lookout[best].Z, best); return; }
         Set(h, Plan.Leave, fx, Choice.Leave, Why.BattleOver); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ));
@@ -224,5 +224,5 @@ public sealed partial class BattleSim
         if (h.Plan == Plan.Leave || b.Role != Role.Porter && h.Plan != Plan.Regroup) { k.Duty = Duty.Leave; k.X = h.HomeX; k.Z = h.HomeZ; return; } k.Duty = Duty.Rest; var a = b.Slot * 2.4f; k.X = h.GoX - 12 + 5 * MathF.Cos(a); k.Z = h.GoZ + 7 * MathF.Sin(a);
     }
 
-    private bool QuietAt(float x, float z) { var m = _g.Seen(x, z); var since = _tick - (int)(_d.Bugs.CarryQuiet * ISimView.TicksPerSecond); while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; if (_fired[k] > since) return false; } return true; }
+    private bool QuietAt(float x, float z) { var m = _g.Seen(x, z); var since = _tick - (int)(_d.Bugs.CarryQuiet * ISimView.TicksPerSecond); while (m != 0) { var k = First(m); m &= m - 1; if (_fired[k] > since) return false; } return true; }
 }

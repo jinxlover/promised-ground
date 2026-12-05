@@ -78,7 +78,7 @@ public sealed partial class BattleSim
     {
         var mask = _g.Seen(x, z); for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & 1UL << q.Lookout) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
+            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & UInt128.One << q.Lookout) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
         }
         return false;
     }

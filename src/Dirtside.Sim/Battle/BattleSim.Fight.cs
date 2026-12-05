@@ -13,7 +13,7 @@ public sealed partial class BattleSim
             switch (f.Kind)
             {
                 case FxKind.Shot:
-                    _h.Add(new Happening(HappeningKind.Shot, f.At, _b[f.A].Id, f.B < 0 ? -1 : _b[f.B].Id, f.W, f.X, f.Z, f.Y, new Vector3(f.DX, f.DY, f.DZ), f.P)); Tally.Shots++; Fought(f.X, f.Z); if (f.V < 64) { _firedNow |= 1UL << f.V; _fired[f.V] = _tick; } break;
+                    _h.Add(new Happening(HappeningKind.Shot, f.At, _b[f.A].Id, f.B < 0 ? -1 : _b[f.B].Id, f.W, f.X, f.Z, f.Y, new Vector3(f.DX, f.DY, f.DZ), f.P)); Tally.Shots++; Fought(f.X, f.Z); if (f.V < MostEyes) { _firedNow |= UInt128.One << f.V; _fired[f.V] = _tick; } break;
                 case FxKind.Round: Round(f); break;
                 case FxKind.Strike: Struck(f); Fought(f.X, f.Z); break;
                 case FxKind.Throw: Launch(f.W, f.X, f.Z, f.P, f.A); break;

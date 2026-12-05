@@ -37,7 +37,7 @@ internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
-    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public ulong Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
+    public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public UInt128 Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
     /// <summary>How much of the load (Load is what). 0 counts as one.</summary>
@@ -103,7 +103,7 @@ internal sealed class Household
 {
     public int I, First, Count, Start, Able, Fighters, Beadles, Inside, Target = -1, Goal = -1, Flank, Since, AbleThen, Shelled, ShelledAt, LastBlast, Shock, FieldAt = -10000, FieldGoal = -1, Breach = -1, Reached, Turned, Probes, ScoutsOut, Attacks, Fetch; public Plan Plan; public byte Seam;
     /// <summary>Its way in: HomeX, HomeZ is the mouth.</summary>
-    public int Burrow; public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready, MovedUp, Driven; public ulong Empty; public Say Say; public readonly float[] Gun = new float[64], Cost = new float[64]; public float[] Heat = [];
+    public int Burrow; public float X, Z, HomeX, HomeZ, MassX, MassZ, GoX, GoZ, Accord, Boldness, Nerve, Patience, Front, Signal = 1; public bool Ready, MovedUp, Driven; public UInt128 Empty; public Say Say; public readonly float[] Gun = new float[BattleSim.MostEyes], Cost = new float[BattleSim.MostEyes]; public float[] Heat = [];
     /// <summary>Under the player's orders (a cheat). Spare: kept free for bugs put in later; Used: how many places are taken.</summary>
     public bool Player, Spare; public int Used;
     /// <summary>When a squad that came to them last hit one of them.</summary>

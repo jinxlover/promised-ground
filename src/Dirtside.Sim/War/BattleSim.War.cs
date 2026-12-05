@@ -24,7 +24,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public const int Goods = 9, Most = 1200; public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map?.Overview); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
-    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[64]; public readonly BattleSim.Ride[] Rides = new BattleSim.Ride[BattleSim.TruckSlots];
+    public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = new BattleSim.Ride[BattleSim.TruckSlots];
     /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
     public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
@@ -37,7 +37,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
 public sealed partial class BattleSim
 {
-    private WarState? _w; private int _gangs; private ushort[] _gen = []; internal const int TruckSlots = 80; private const int SquadSlots = 64, TubeSlots = 12, WorkerSlots = 240, Gang = 40, SparePages = 2500, MostTrodden = 5000;
+    private WarState? _w; private int _gangs; private ushort[] _gen = []; internal const int TruckSlots = 80; private const int SquadSlots = MostEyes, TubeSlots = 12, WorkerSlots = 240, Gang = 40, SparePages = 2500, MostTrodden = 5000;
 
     /// <summary>A war from its number: the same number, setup, numbers and orders give the same war.</summary>
     public static BattleSim NewWar(ulong seed, WarSetup war, BattleData? data = null, int threads = 0)
@@ -216,16 +216,16 @@ public sealed partial class BattleSim
     private float LongWay(ref Body b, float x, float z)
     {
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 60) return 0; float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 4) return b.WayLong;
-        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } else if (!_g.Open(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
+        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
     private bool WayOut(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
         ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz)) return false;
-        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Open(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
+        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
         // Something stands there: straight down the map, and round a corner step by step.
-        if (!_g.Open(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;
+        if (!_g.Clear(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;
     }
 
     /// <summary>A bug of a sleeping nest that lies where it should needs hardly any thought.</summary>

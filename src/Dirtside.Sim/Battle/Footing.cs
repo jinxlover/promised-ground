@@ -4,7 +4,7 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>
 /// The ground as the battle uses it: heights on a 1 m grid (craters and banks included) that walking, rounds, blasts and eyes all share; the trench
-/// as a net of points; and for up to 64 lookouts which 4 m squares each can see. A battle has it all in one piece; a war, on a planet, in pages (Footing.Pages.cs).
+/// as a net of points; and for up to 128 lookouts (a battle: 64) which 4 m squares each can see. A battle has it all in one piece; a war, on a planet, in pages (Footing.Pages.cs).
 /// </summary>
 internal sealed partial class Footing : Save.ILoaded
 {
@@ -189,7 +189,7 @@ internal sealed partial class Footing : Save.ILoaded
     public void Look(int k)
     {
         // Only the squares it can reach, and those it could reach from where it stood the last time.
-        var bit = 1UL << k; var eye = Lookout[k]; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) Interlocked.CompareExchange(ref _lookedFrom, new Vector3[Lookout.Length], _lookedFrom); if (_war) { LookFar(k); return; } var was = _lookedFrom![k]; _lookedFrom[k] = eye;
+        var eye = Lookout[k]; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) Interlocked.CompareExchange(ref _lookedFrom, new Vector3[Lookout.Length], _lookedFrom); if (_war) { LookFar(k); return; } var bit = 1UL << k; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
         if (was != eye && was != default) { var (a0, a1, b0, b1) = Round(was, 204); for (var z = b0; z <= b1; z++) for (var x = a0; x <= a1; x++) if ((SeenBy[z * C + x] & bit) != 0) Interlocked.And(ref SeenBy[z * C + x], ~bit); }
         var (x0, x1, z0, z1) = Round(eye, 204); for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++)
         {

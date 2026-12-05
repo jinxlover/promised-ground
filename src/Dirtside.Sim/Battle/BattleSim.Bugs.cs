@@ -48,7 +48,7 @@ public sealed partial class BattleSim
     private void Sense(int i, ref Body b, Household h, ref Task t)
     {
         if (b.Role == Role.Porter || _w is not null && !h.Awake) return; var reach = t.Duty == Duty.Attack ? b.Rushed || b.InTrench ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer) reach = 3; else if (_tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = Closest(b.X, b.Z, reach, Side.Humans, true); if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false);
-        if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.Seen(b.X, b.Z); b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= 1UL << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
+        if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.Seen(b.X, b.Z); b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = First(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= UInt128.One << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
     }
 
     /// <summary>At somebody's throat, or on the way there: over the lip, down into the trench and along it.</summary>
@@ -119,7 +119,7 @@ public sealed partial class BattleSim
     /// <summary>Looks for a hole or fold a few steps ahead that the gun it fears can't see into.</summary>
     private void Hole(int i, ref Body b, Household h, float ux, float uz, FxList fx)
     {
-        var m = _g.Seen(b.X, b.Z); var worst = -1; var w = 0.1f; while (m != 0) { var k = BitOperations.TrailingZeroCount(m); m &= m - 1; if (h.Gun[k] > w) { w = h.Gun[k]; worst = k; } } if (worst < 0) return; var l = _g.Lookout[worst];
+        var m = _g.Seen(b.X, b.Z); var worst = -1; var w = 0.1f; while (m != 0) { var k = First(m); m &= m - 1; if (h.Gun[k] > w) { w = h.Gun[k]; worst = k; } } if (worst < 0) return; var l = _g.Lookout[worst];
         for (var n = 0; n < 7; n++)
         {
             var a = b.Dice.Range(-0.9f, 0.9f); var r = b.Dice.Range(3, 9.5f); float c = MathF.Cos(a), s = MathF.Sin(a), x = b.X + (ux * c - uz * s) * r, z = b.Z + (ux * s + uz * c) * r; if (MathF.Abs(x) > _g.Half - 4 || MathF.Abs(z) > _g.Half - 4 || _g.Clear(l.X, l.Y, l.Z, x, _g.Walk(x, z) + 0.55f, z, 0.5f)) continue;
@@ -142,13 +142,13 @@ public sealed partial class BattleSim
     private void Scouts(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, bool think, FxList fx)
     {
         if (b.State == 0) { b.State = 1; b.Saw = b.SawGun = 0; b.Work = 0; b.Rushed = false; } if (b.State == 2) { b.Work -= Dt; Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); if (b.Work <= 0) { b.State = 0; t.Duty = Duty.Rest; t.X = h.HomeX; t.Z = h.HomeZ; } return; }
-        float dx = t.X - b.X, dz = t.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var back = b.Rushed; if (!back && (BitOperations.PopCount(b.Saw) >= 7 || b.Work > 9 || b.Hp < b.Full * 0.6f)) { b.Rushed = back = true; fx.Decide(i, false, Choice.Report, b.Hp < b.Full * 0.6f ? Why.UnderFire : b.Saw != 0 ? Why.FoundGuns : Why.FoundGap, b.X, b.Z, BitOperations.PopCount(b.Saw)); }
+        float dx = t.X - b.X, dz = t.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var back = b.Rushed; if (!back && (Many(b.Saw) >= 7 || b.Work > 9 || b.Hp < b.Full * 0.6f)) { b.Rushed = back = true; fx.Decide(i, false, Choice.Report, b.Hp < b.Full * 0.6f ? Why.UnderFire : b.Saw != 0 ? Why.FoundGuns : Why.FoundGap, b.X, b.Z, Many(b.Saw)); }
         if (back) { dx = h.X - b.X; dz = h.Z - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < _d.Bugs.ReportReach) { b.State = 2; b.Work = 0.8f; return; } }
         else if (d < 2.5f) { if (b.Work == 0) fx.Decide(i, false, Choice.Observe, Why.Reached, b.X, b.Z, t.Other); b.Work += Dt; Move(i, ref b, 0, 0, false); Do(ref b, Act.TakeCover); return; }
         if (think)
         {
             // Of seven headings the one that gains ground and keeps lowest.
-            var bs = 1e9f; var to = MathF.Atan2(dx, dz); for (var n = -3; n <= 3; n++) { var a = to + n * 0.42f; float ux = MathF.Sin(a), uz = MathF.Cos(a), seen = 0; for (var r = 5f; r < 20; r += 5) seen += BitOperations.PopCount(_g.Seen(b.X + ux * r, b.Z + uz * r)); var score = MathF.Abs(n) * (d < 25 ? 9 : 3.2f) + seen * 0.35f + (MathF.Abs(Angle(a, b.Yaw)) * 1.5f); if (score < bs) { bs = score; b.WX = ux; b.WZ = uz; } }
+            var bs = 1e9f; var to = MathF.Atan2(dx, dz); for (var n = -3; n <= 3; n++) { var a = to + n * 0.42f; float ux = MathF.Sin(a), uz = MathF.Cos(a), seen = 0; for (var r = 5f; r < 20; r += 5) seen += Many(_g.Seen(b.X + ux * r, b.Z + uz * r)); var score = MathF.Abs(n) * (d < 25 ? 9 : 3.2f) + seen * 0.35f + (MathF.Abs(Angle(a, b.Yaw)) * 1.5f); if (score < bs) { bs = score; b.WX = ux; b.WZ = uz; } }
         }
         var v = k.Run * pace * (b.Hurt > 0 || back ? 1 : 0.75f); { float ux = b.WX, uz = b.WZ; if (d < 8) { ux = dx / d; uz = dz / d; } Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Run); }
     }

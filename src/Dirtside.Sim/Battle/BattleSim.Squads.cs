@@ -36,7 +36,7 @@ public sealed partial class BattleSim
 
     private void See(Squad q)
     {
-        var s = _d.Squads; var bit = 1UL << q.Lookout; q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
+        var s = _d.Squads; var bit = UInt128.One << q.Lookout; q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     /// <summary>What was seen goes up the line; it arrives one report later.</summary>
     private void Tell(Squad q)
     {
-        Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = 1UL << q.Lookout; var sight = _d.Kinds[Rifleman].Sight; var own = OwnEyes(q);
+        Array.Copy(q.Report, q.Told, q.ReportN); q.ToldN = q.ReportN; q.ReportN = 0; q.ReportAt = _tick; var bit = UInt128.One << q.Lookout; var sight = _d.Kinds[Rifleman].Sight; var own = OwnEyes(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.InTrench || t.Riding) continue; float dx = t.X - q.X, dz = t.Z - q.Z; if (dx * dx + dz * dz > sight * sight || (own is null ? (_g.Seen(t.X, t.Z) & bit) == 0 : !own[_g.CellAt(t.X, t.Z)]) || _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) continue; var cell = HeatAt(t.X, t.Z); var n = 0; while (n < q.ReportN && q.Report[n].Cell != cell) n++;
@@ -149,7 +149,7 @@ public sealed partial class BattleSim
         Tally.ShellsLeft = 0; foreach (var t in _tubes) Tally.ShellsLeft += t.Rounds;
     }
 
-    private ulong Eyes() { ulong m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0 && !_squads[k].Away) m |= 1UL << _squads[k].Lookout; return m; }
+    private UInt128 Eyes() { UInt128 m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0 && !_squads[k].Away) m |= UInt128.One << _squads[k].Lookout; return m; }
     private bool Safe(float x, float z, float clear) { for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz < clear * clear) return false; } return true; }
 
     private bool Aim(Tube t, BattleData.Tube d, int gunner)

@@ -39,14 +39,15 @@ public sealed partial class BattleData
     /// <param name="Kills">Bugs a squad has to bring down before it counts as fully seasoned.</param>
     public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Kills);
 
+    /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
+    public sealed record SightData(float Far, float Building, float Bugs, float Landed);
+
     /// <param name="RideFrom">Squads told to move at least this far are fetched by a truck.</param>
     /// <param name="RideReach">If an empty one is this near.</param>
     /// <param name="Boarding">Seconds a truck waits for those who aren't in yet.</param>
     /// <param name="GetOut">They get out this far before the place.</param>
     /// <param name="RoadFaster">How much faster trucks are on a worn road.</param>
     /// <param name="Wading">How much of everybody's speed deep water takes.</param>
-    /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
-    public sealed record SightData(float Far, float Building, float Bugs, float Landed);
     public sealed record MarchData(float RideFrom, float RideReach, float Boarding, float GetOut, float RoadFaster, float Wading);
 
     /// <param name="Most">The most bugs alive at once.</param>

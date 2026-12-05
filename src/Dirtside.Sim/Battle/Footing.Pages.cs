@@ -53,7 +53,7 @@ internal sealed partial class Footing
     /// <summary>In a war: which building stands there, its place in the list + 1. Nobody's: 0.</summary>
     public int OwnerAt(float x, float z) { if (!_war) return 0; int ix = Near(x), iz = Near(z); var w = PageFor(ix, iz).Walls; return w is null ? 0 : w.Owner[(iz & 31) << 5 | ix & 31]; }
     /// <summary>Which lookouts see the 4 m square a place is in, bit by bit.</summary>
-    public ulong Seen(float x, float z) { if (!_war) return SeenBy[CellAt(x, z)]; int cx = CellOf(x), cz = CellOf(z); return Volatile.Read(ref _seen[(cz >> 3) * _across + (cx >> 3)]) is { } p ? p[(cz & 7) << 3 | cx & 7] : 0; }
+    public UInt128 Seen(float x, float z) { if (!_war) return SeenBy[CellAt(x, z)]; int cx = CellOf(x), cz = CellOf(z); return Volatile.Read(ref _seen[(cz >> 3) * _across + (cx >> 3)]) is { } p ? new UInt128(p[64 | (cz & 7) << 3 | cx & 7], p[(cz & 7) << 3 | cx & 7]) : 0; }
     /// <summary>How deep one stands in water: 0 dry .. 1 over the head. The old battle has none.</summary>
     public float Water(float x, float z) { if (!_war) return 0; int ix = Near(x), iz = Near(z); var p = PageFor(ix, iz); return p.Wet ? p.Water[(iz >> 2 & 7) << 3 | ix >> 2 & 7] / 255f : 0; }
 
@@ -152,8 +152,8 @@ internal sealed partial class Footing
 
     private void LookFar(int k)
     {
-        var bit = 1UL << k; var eye = Lookout[k]; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
-        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[i] & bit) != 0) { Interlocked.And(ref p[i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
+        var bit = 1UL << (k & 63); var off = k & 64; /* the first 64 squads are in the first half of a page, the others in the second */ var eye = Lookout[k]; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
+        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[off | i] & bit) != 0) { Interlocked.And(ref p[off | i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
         if (MathF.Abs(eye.X) > Half) return;
         // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
         const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
@@ -168,14 +168,14 @@ internal sealed partial class Footing
         {
             if (!Touches(eye, x, z)) continue; var p = Volatile.Read(ref _seen[z * _across + x]); var dim = false; for (var i = 0; i < 64; i++)
             {
-                int sx = x * 8 + (i & 7) - c0, sz = z * 8 + (i >> 3) - d0; var see = (uint)sx < side && (uint)sz < side && sees[sz * side + sx]; var had = p is not null && (p[i] & bit) != 0; if (see && !had) { p ??= SeenPage(z * _across + x); Interlocked.Or(ref p[i], bit); } else if (!see && had) { Interlocked.And(ref p![i], ~bit); dim = true; }
+                int sx = x * 8 + (i & 7) - c0, sz = z * 8 + (i >> 3) - d0; var see = (uint)sx < side && (uint)sz < side && sees[sz * side + sx]; var had = p is not null && (p[off | i] & bit) != 0; if (see && !had) { p ??= SeenPage(z * _across + x); Interlocked.Or(ref p[off | i], bit); } else if (!see && had) { Interlocked.And(ref p![off | i], ~bit); dim = true; }
             }
             if (dim) lock (_dim) _dim.Add(z * _across + x);
         }
     }
     private static readonly Vector2[] Ray = Enumerable.Range(0, 640).Select(a => new Vector2((float)Math.Cos(a * Math.Tau / 640), (float)Math.Sin(a * Math.Tau / 640))).ToArray();
 
-    private ulong[] SeenPage(int at) { lock (_spareSeen) { if (_seen[at] is { } there) return there; var s = _spareSeen.Count > 0 ? _spareSeen.Pop() : new ulong[64]; Volatile.Write(ref _seen[at], s); return s; } }
+    private ulong[] SeenPage(int at) { lock (_spareSeen) { if (_seen[at] is { } there) return there; var s = _spareSeen.Count > 0 ? _spareSeen.Pop() : new ulong[128]; Volatile.Write(ref _seen[at], s); return s; } }
 
     /// <summary>After loading: pages and corners made for the war as it began are let go, and come again from the Earth and from what stands now.</summary>
     void Save.ILoaded.Loaded() { if (!_war) return; foreach (var p in _live) { _page[p.Z * _across + p.X] = null; if (p.Walls is { } w) { _spareWalls.Push(w); p.Walls = null; } _spare.Push(p); } _live.Clear(); Array.Clear(_sets); }

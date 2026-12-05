@@ -15,10 +15,11 @@ internal static class PlanetTool
             Dirtside.Tool planet --march            squads in trucks and on foot, and nests, all the way from one headquarters to the other, time run fast
             Dirtside.Tool planet --hour             an hour of a quiet war as fast as it goes
             Dirtside.Tool planet --hash [--also]    the fight's number at 1, 4 and 10 threads
+            --march --where: where those still on the way are, every ten minutes
             All: [--seed N] [--half M] [--apart M] [--threads N] [--seconds S] [--bugs N] [--squads N]
             --again N: the same fight N times, and for each tick the quickest, so that what else the PC does counts less
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--fight" or "--also" or "--march" or "--hour" or "--hash") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } } if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--fight" or "--also" or "--march" or "--hour" or "--hash" or "--where") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } } if (args.Length == 0) { Console.Error.WriteLine(usage); return 1; }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 7); float half = (float)Num("--half", 16000), apart = (float)Num("--apart", half >= 8000 ? half >= 16000 ? half >= 24000 ? 27000 : 18000 : 9000 : 1600); var also = o.ContainsKey("--also"); var threads = (int)Num("--threads", 4);
         BattleSim Make(int squads, int bugs, int on) => BattleSim.NewWar(seed, new WarSetup(half, apart, squads, bugs), null, on);
         if (o.ContainsKey("--hash"))
@@ -33,7 +34,7 @@ internal static class PlanetTool
             }
             Console.WriteLine($"the quickest of the runs for each tick (the PC had other work too): {Times.Say(least!)}; the dearest ticks: {string.Join(", ", least!.Select((t, i) => (t, i)).OrderByDescending(x => x.t).Take(5).Select(x => $"{x.i + 1} ({x.t:F0} ms)"))}"); return 0;
         }
-        if (o.ContainsKey("--march")) { using var s = Make((int)Num("--squads", 20), (int)Num("--bugs", 5000), threads); March(s, Num("--seconds", 7200)); return 0; }
+        if (o.ContainsKey("--march")) { Where = o.ContainsKey("--where"); using var s = Make((int)Num("--squads", 20), (int)Num("--bugs", 5000), threads); March(s, Num("--seconds", 7200)); return 0; }
         if (o.ContainsKey("--hour"))
         {
             using var s = Make((int)Num("--squads", 10), (int)Num("--bugs", 5000), threads); Console.WriteLine($"made in {made.Elapsed.TotalSeconds:F1} s"); var w = Stopwatch.StartNew(); var all = (int)(Num("--seconds", 3600) * 20); var done = 0; var worst = 0.0; var stops = 0; while (done < all) { var t = Stopwatch.GetTimestamp(); var n = s.Run(Math.Min(20, all - done), out var why); done += n; worst = Math.Max(worst, Stopwatch.GetElapsedTime(t).TotalMilliseconds / n); if (why != "" && stops++ < 5) Console.WriteLine($"stopped at {done / 20} s: {why}"); }
@@ -54,7 +55,7 @@ internal static class PlanetTool
             foreach (var h in Houses(s)) if (!before.Contains(h)) s.Give(new Order(OrderKind.Attack, h, x + 12, z + (h % 10 - 4.5f) * 26));
         }
     }
-    private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
+    private static bool Where; private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
     private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[1024]; return g[..s.CopyGroups(g)]; }
     private static HashSet<int> Houses(BattleSim s) => Groups(s).Where(g => g.Kind == GroupKind.Household && g.Able > 0).Select(g => g.Number).ToHashSet();
 
@@ -68,7 +69,7 @@ internal static class PlanetTool
         Console.WriteLine($"headquarters {far / 1000:F1} km apart; {squads.Length} squads (every second told to move, so by truck; {s.War.Trucks} trucks) and {nests.Length} nests set out"); var there = new Dictionary<int, double>(); var start = s.Tick; var w = Stopwatch.StartNew(); var r = new Times(s); var slow = 0L; var last = 0L; while (s.Tick - start < seconds * 20 && there.Count < goal.Count)
         {
             var n = s.Run(20, out var why); if (n == 1 && why != "") slow++; var t = (s.Tick - start) / 20.0; foreach (var g in Groups(s)) if (goal.TryGetValue(g.Number, out var q) && !there.ContainsKey(g.Number) && System.Numerics.Vector2.Distance(new(g.X, g.Z), q.To) < 60) { there[g.Number] = t; var d = System.Numerics.Vector2.Distance(q.From, q.To); Console.WriteLine($"  {t / 60,5:F1} min: {g.Kind} {g.Number} is there with {g.Able} of {g.Full}, {d / 1000:F1} km as the crow flies, {d / t:F1} m/s"); }
-            if ((s.Tick - start) / 12000 == last) continue; last = (s.Tick - start) / 12000; Console.WriteLine($"  {t / 60,5:F0} min in {w.Elapsed.TotalSeconds:F0} s ({t / w.Elapsed.TotalSeconds:F0} times as fast), {why} | " + string.Join(", ", Groups(s).Where(g => goal.ContainsKey(g.Number) && !there.ContainsKey(g.Number)).Take(6).Select(g => $"{g.Number} {g.Doing} {System.Numerics.Vector2.Distance(new(g.X, g.Z), goal[g.Number].To) / 1000:F1} km")));
+            if ((s.Tick - start) / 12000 == last) continue; if (Where) s.ShowAll = true; if (Where) foreach (var g in Groups(s)) if (goal.ContainsKey(g.Number) && !there.ContainsKey(g.Number) && g.Able > 0) { var held = 0; float hx = 0, hz = 0; foreach (ref readonly var b in s.Bodies) if (b.Act != Act.Dead && s.GroupOf(b.Id) == g.Number && b.Velocity.LengthSquared() < 0.04f) { held++; hx = (float)b.X; hz = (float)b.Z; } var k = s.Map is { } m ? m.Land.Lie(g.X, g.Z, out _).ToString() : ""; Console.WriteLine($"      {g.Kind} {g.Number}: {g.Able} at {g.X:F0}, {g.Z:F0} ({k}), {g.Doing}, {held} stand still, one at {hx:F0}, {hz:F0} {(s.Map is { } map && held > 0 ? map.Land.Lie(hx, hz, out _) : "")}"); } last = (s.Tick - start) / 12000; Console.WriteLine($"  {t / 60,5:F0} min in {w.Elapsed.TotalSeconds:F0} s ({t / w.Elapsed.TotalSeconds:F0} times as fast), {why} | " + string.Join(", ", Groups(s).Where(g => goal.ContainsKey(g.Number) && !there.ContainsKey(g.Number)).Take(6).Select(g => $"{g.Number} {g.Doing} {System.Numerics.Vector2.Distance(new(g.X, g.Z), goal[g.Number].To) / 1000:F1} km")));
         }
         var sec = w.Elapsed.TotalSeconds; var ticks = s.Tick - start; Console.WriteLine($"{there.Count} of {goal.Count} there; {ticks / 20 / 60} min of war in {sec:F0} s, {ticks / 20 / sec:F0} times as fast, {sec * 1000 / ticks:F2} ms a tick, {slow} steps alone; stuck {s.Tally.StuckMen} people, {s.Tally.StuckBugs} bugs; lost {s.Tally.MenLost} and {s.Tally.BugsLost}"); r.End();
     }

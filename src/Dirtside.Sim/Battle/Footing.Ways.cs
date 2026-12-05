@@ -104,6 +104,12 @@ internal sealed partial class Footing
         for (var i = 1; i <= n; i++) { if (!Stuck(ax + dx * i, az + dz * i)) { inside = false; continue; } if (!inside) return false; } return true;
     }
 
+    /// <summary>The same, and no deep water between. For the long ways of a war, which keep near rivers.</summary>
+    public bool Clear(float ax, float az, float bx, float bz)
+    {
+        if (!Open(ax, az, bx, bz)) return false; float dx = bx - ax, dz = bz - az; var n = (int)(MathF.Sqrt(dx * dx + dz * dz) / 3) + 1; for (var i = 1; i <= n; i++) if (WaterAt(Near(ax + dx * i / n), Near(az + dz * i / n)) == 255) return false; return true;
+    }
+
     /// <summary>Metres to walk from a to b round everything that stands, and where to walk to first. 1e9 when there is no way.</summary>
     public float Way(float ax, float az, float bx, float bz, out float x, out float z)
     {

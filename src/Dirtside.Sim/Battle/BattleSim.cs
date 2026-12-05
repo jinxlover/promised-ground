@@ -31,7 +31,10 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private BattleData _d; private readonly Footing _g; private readonly Crew _crew; private readonly BattleField _field;
     private readonly Body[] _b; private readonly Snap[] _s; private readonly Task[] _task; private readonly BodyView[] _out; private int _outN; private readonly PlaceView[] _places; private readonly List<Happening> _h = new(8192);
     private readonly Squad[] _squads; private readonly Household[] _houses; private readonly Tube[] _tubes; private readonly FxList[] _bodyFx, _groupFx; private readonly Finder[] _finders; private readonly Action<int, int> _snap, _prepare, _groups, _bodies, _look;
-    private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[64]; private ulong _firedNow, _firedLast; private int _tick; private readonly float _dumpX, _dumpZ; private int _dump; private readonly int _dumpNode;
+    private readonly Flying[] _fly = new Flying[2048]; private int _flyN; private readonly int[] _fired = new int[MostEyes]; private UInt128 _firedNow, _firedLast;
+    /// <summary>The most squads that can look about at once: one bit for each, in what every 4 m square says of who sees it.</summary>
+    internal const int MostEyes = 128; private static int First(UInt128 eyes) => (int)UInt128.TrailingZeroCount(eyes); private static int Many(UInt128 eyes) => (int)UInt128.PopCount(eyes);
+    private int _tick; private readonly float _dumpX, _dumpZ; private int _dump; private readonly int _dumpNode;
     private readonly Decision[] _log = new Decision[1 << 16]; private long _logN; private long _logTick; private Dice _dice; private bool _first = true; private readonly KindInfo[] _kinds;
 
     /// <summary>Counts of what happened so far, for curves and checks.</summary>
@@ -53,7 +56,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         {
             land.Wear(t.X + 1, t.Z, t.Mortar ? 3.5f : 6.5f, 0.85f); var out_ = t.Mortar ? 1.9f : 3.4f; for (var i = -2; i <= 2; i++) { var a = i * 0.42f; _g.Mound(t.X - MathF.Cos(a) * out_, t.Z + MathF.Sin(a) * out_ * 1.15f, t.Mortar ? 0.8f : 1.35f, t.Mortar ? 0.5f : 0.85f); }
         }
-        _g.Lookout = _w is null ? MakeLookouts() : WarLookouts(); Array.Fill(_fired, -100000); if (_w is null) _crew.Run(_look, _g.Lookout.Length); _dead = _w is null ? DeadGround() : new float[64]; if (_w is null) Settle(setup.Gathered); else SettleWar(); _places = _w is null ? MakePlaces() : WarPlaces(); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i); for (var i = 0; i < _squads.Length; i++) Count(_squads[i], _groupFx[i]);
+        _g.Lookout = _w is null ? MakeLookouts() : WarLookouts(); Array.Fill(_fired, -100000); if (_w is null) _crew.Run(_look, _g.Lookout.Length); _dead = _w is null ? DeadGround() : new float[MostEyes]; if (_w is null) Settle(setup.Gathered); else SettleWar(); _places = _w is null ? MakePlaces() : WarPlaces(); for (var i = 0; i < n; i++) if (_b[i].Side == Side.Humans) SetPost(i); for (var i = 0; i < _squads.Length; i++) Count(_squads[i], _groupFx[i]);
         Show();
     }
 
@@ -132,7 +135,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     }
 
     /// <summary>How many lookouts of the line see a place (0: dead ground).</summary>
-    public int SeenFrom(float x, float z) => System.Numerics.BitOperations.PopCount(_g.Seen(x, z));
+    public int SeenFrom(float x, float z) => Many(_g.Seen(x, z));
 
     /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
     public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
