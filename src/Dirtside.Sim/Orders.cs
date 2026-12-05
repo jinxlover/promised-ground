@@ -69,8 +69,9 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
     /// <summary>A gun truck: a truck with a gun and its crew. It takes every order a squad takes and is driven like a truck.</summary>
     Vehicle }
 
-/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.</summary>
-public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0);
+/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.
+/// Suspended: hold fire is on but off while an attack order lasts. Queued: orders waiting after this one (<see cref="ICommanded.CopyQueue"/>).</summary>
+public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0);
 
 /// <summary>Where one man would stand if an order were given now: for the ghosts. Cover: 0 in the open .. 1 hidden. Act: how he would stand (<see cref="Act.Aim"/>, <see cref="Act.TakeCover"/>). Trench: in one.</summary>
 public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench);

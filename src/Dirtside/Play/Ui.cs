@@ -282,6 +282,8 @@ public sealed class Ui(UiPass pass) : IUi
     public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px, Friendly).Wide; return w / Scale; }
     /// <summary>Words from now on are in the tutorial's letters (Comic Sans), until set back. Only the tutorial sets it.</summary>
     public bool Friendly { get; set; }
+    /// <summary>Letters typed since the last frame (for the keys page, which listens for one).</summary>
+    public string Typed => _typed;
     /// <summary>The name of the tutorial's letters, for the log and the tests.</summary>
     public string FriendlyName => pass.Friendly?.Name ?? pass.Font.Name;
     private string Fit(string text, float width, float size) { if (Measure(text, size) <= width) return text; while (text.Length > 1 && Measure(text + "…", size) > width) text = text[..^1]; return text + "…"; }

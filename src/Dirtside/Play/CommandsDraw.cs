@@ -7,15 +7,23 @@ namespace Dirtside.Play;
 public sealed partial class Commands
 {
     private static readonly Vector4 White = new(0.85f, 0.83f, 0.76f, 0.9f), Quiet = new(0.85f, 0.83f, 0.76f, 0.42f), Orange = new(1f, 0.36f, 0.05f, 0.95f), Red = new(0.95f, 0.06f, 0.03f, 0.95f), Grey = new(0.4f, 0.4f, 0.4f, 0.6f), Dark = new(0.012f, 0.012f, 0.014f, 0.72f), Green = new(0.16f, 0.5f, 0.16f, 0.9f), Amber = new(0.9f, 0.5f, 0.06f, 0.9f);
-    private readonly Vector2[] _stakes = new Vector2[16]; private readonly (GroupInfo Was, string Text)[] _labels = new (GroupInfo, string)[512]; private Vector2 _ui = new(1920, 1080), _cell, _stripAt; private int _cells, _stripOver = -1; private readonly int[] _cellOf = new int[64];
+    private readonly Vector2[] _stakes = new Vector2[16]; private readonly (GroupInfo Was, string Text)[] _labels = new (GroupInfo, string)[512]; private Vector2 _ui = new(1920, 1080), _cell, _stripAt; private int _cells, _cols = 1, _rows = 1, _stripOver = -1; private readonly int[] _cellOf = new int[512];
 
     public void Draw(PlayContext c, IUi ui)
     {
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
-        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, White, 2);
+        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : White, 2);
+        DrawOrders(c, ui); Holding(ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(c, ui);
+        DrawStrip(c, ui); DrawButtons(c, ui);
+    }
+
+    /// <summary>Before the war: the red ring that fills while the button is held on the target.</summary>
+    private void Holding(IUi ui)
+    {
+        float part; Vector2? at; if (_hand == Hand.Right && _rBug >= 0 && NeedsHold(OrderKind.Attack) && Vector2.Distance(_rPress, _mouse) < DragPixels) { part = _rHeld; at = _rAt; } else if (_hand == Hand.Armed && NeedsHold(_armedKind) && Vector2.Distance(_press, _mouse) < DragPixels) { part = _held; at = _holdAt; } else if (_hand == Hand.Hold) { part = _held; at = _at; } else return;
+        if (at is not { } p) return; ui.Ring(p, 5, Red with { W = 0.25f }, 3); ui.Ring(p, 5, Red, 4, Math.Clamp(part / HoldSeconds, 0, 1));
     }
 
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
@@ -97,7 +105,10 @@ public sealed partial class Commands
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } _cell = new Vector2(Math.Clamp((_ui.X - 40) / Math.Max(1, _cells), 24, 84), 44); _stripAt = new Vector2((_ui.X - _cell.X * _cells) / 2, _ui.Y - _cell.Y - 8);
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; }
+        // Many squads: rows of cells no narrower than a number and its count can be read in, four rows at most.
+        const float least = 38; var room = _ui.X - 40; _cols = Math.Max(1, _cells); _rows = 1; if (room / _cols < least) { var fit = Math.Max(1, (int)(room / least)); _rows = Math.Min(4, (_cells + fit - 1) / fit); _cols = (_cells + _rows - 1) / _rows; }
+        _cell = new Vector2(Math.Clamp(room / _cols, 24, 84), _rows == 1 ? 44 : 32); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y * _rows - 8);
     }
 
     private float Rank(int i) => _g[i].Kind switch { GroupKind.Howitzers => 2e6f, GroupKind.Mortars => 3e6f, _ => _rank[_g[i].Number] };
@@ -105,25 +116,26 @@ public sealed partial class Commands
     /// <summary>The mouse on the strip. True when it was used up there.</summary>
     private bool Strip(PlayContext c, PlayInput input)
     {
-        Layout(); _stripOver = -1; if (input.OverPanel) return false; var p = input.Mouse - _stripAt; if (p.X < 0 || p.Y < 0 || p.Y > _cell.Y || p.X >= _cell.X * _cells) return false;
-        ref var g = ref _g[_cellOf[(int)(p.X / _cell.X)]]; if (g.Able > 0) { _stripOver = g.Number; if (input.LeftPressed) Click(c, g.Number, input.Shift, true); } _at = null; Take(input); return true;
+        Layout(); _stripOver = -1; if (input.OverPanel) return false; var p = input.Mouse - _stripAt; if (p.X < 0 || p.Y < 0 || p.Y >= _cell.Y * _rows || p.X >= _cell.X * _cols) return false; var cell = (int)(p.Y / _cell.Y) * _cols + (int)(p.X / _cell.X); if (cell >= _cells) return false;
+        ref var g = ref _g[_cellOf[cell]]; if (g.Able > 0) { _stripOver = g.Number; if (input.LeftPressed) Click(c, g.Number, input.Shift, true); } _at = null; Take(input); return true;
     }
 
     private void DrawStrip(PlayContext c, IUi ui)
     {
         Layout(); const float pad = 2; for (var k = 0; k < _cells; k++)
         {
-            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k * _cell.X + pad, 0); var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
+            ref var g = ref _g[_cellOf[k]]; var at = _stripAt + new Vector2(k % _cols * _cell.X + pad, k / _cols * _cell.Y); var low = _rows > 1; var size = new Vector2(_cell.X - 2 * pad, _cell.Y); var mine = _chosen.Contains(g.Number); var gone = g.Able == 0; if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size - new Vector2(0, low ? 2 : 0), mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
             ui.Box(at, new Vector2(size.X, 3), gone ? Grey with { W = 0.3f } : State(g));
-            ui.TextAt(at + new Vector2(5, 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if (!Guns(g) || _cell.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), 5), Num(g.Able), gone ? Grey : White, 15); if (gone) continue;
-            Bar(27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
+            ui.TextAt(at + new Vector2(4, low ? 4 : 6), Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : Num(g.Number + 1), gone ? Grey : g.Player ? Orange : White, 13); if ((!Guns(g) || _cell.X > 60) && (!low || _cell.X >= 44)) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 21 : 13), low ? 3 : 5), Num(g.Able), gone ? Grey : White, low ? 13 : 15); if (gone) continue;
+            Bar(low ? 21 : 27, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(low ? 26 : 34, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f }); if (g.HoldsFire) ui.Box(at + new Vector2(size.X - 7, low ? 15 : 20), new Vector2(4, 4), g.Suspended ? Grey : Red, 1);
             void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(5, y), new Vector2(size.X - 10, 3.5f), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(5, y), new Vector2((size.X - 10) * Math.Clamp(part, 0.02f, 1), 3.5f), colour); }
         }
-        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); c.Labels.Keep(_stripAt, new Vector2(_cell.X * _cells, _cell.Y)); ui.Call("squads.strip", _stripAt, new Vector2(_cell.X * _cells, _cell.Y)); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
+        var line = new Vector2(_ui.X / 2, _stripAt.Y - 24); c.Labels.Keep(_stripAt, new Vector2(_cell.X * _cols, _cell.Y * _rows)); ui.Call("squads.strip", _stripAt, new Vector2(_cell.X * _cols, _cell.Y * _rows)); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
     }
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };
 
+    private string _helpKey = "", _helpWalk = "", _helpGuns = "";
     private bool Waiting() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Player && _g[i].Doing == "Ready") return true; return false; }
 
     /// <summary>One line that says what the hands will do now.</summary>
@@ -132,9 +144,12 @@ public sealed partial class Commands
         switch (_hand)
         {
             case Hand.Aim: return _smoke ? "Press and drag a line for the smoke, then let go.  Esc or right click: never mind" : _size switch { FireSize.Short => "Press and drag a line where the shells should fall, then let go.  Now: short (G: longer)  Esc or right click: never mind", FireSize.Full => "Press and drag a line where the shells should fall, then let go.  Now: long (G: until you say stop)  Esc or right click: never mind", _ => "Press and drag a line where the shells should fall, then let go.  They fire until you select them and press H (G: short)  Esc or right click: never mind" };
-            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return "Click where they should go.  Esc: never mind"; case Hand.Box: return "Let go to select everybody inside";
+            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
         }
-        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_chosen.Count == 0) return _over >= 0 ? "Click to select them.  Double click: all of that kind" : "Click a soldier or drag a box to take command.  G: draw artillery on the ground";
-        if (!HasWalkers() && Waiting()) return "These guns wait for you.  G: draw where the shells fall  Right click: a short one there  U: let the computer fire them"; return HasWalkers() ? "Right click: go there, or attack.  M: run there  H: hold here  B: fall back  U: back to the computer  G: artillery  Shift+G: smoke" : "G: draw where the shells fall.  Shift+G: smoke  Right click: a short one there  H: stop firing  U: back to the computer";
+        if (_hand == Hand.Right) return _faceMode ? "Drag the way they should look, then let go" : _rBug >= 0 && NeedsHold(OrderKind.Attack) ? "Hold on the bug for one second to attack it: this starts the war. Let go sooner: they only go near" : "Drag: the line they stand on. Let go: they go. Left click: never mind";
+        if (_hand == Hand.Armed) return NeedsHold(_armedKind) ? "Hold the button for one second: this starts the war" : "Drag a line, or let go"; if (_hand == Hand.Hold) return "Hold the left button for one second to send them: this starts the war.  Right click: never mind";
+        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_chosen.Count == 0) return _over >= 0 ? "Click to select them.  Double click: all of that kind" : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
+        if (_helpKey != _map["attack"] + _map["stop"]) { _helpKey = _map["attack"] + _map["stop"]; string K(string d) => KeyMap.Shown(_map[d]); _helpWalk = $"Right click: go there.  Right-drag: line them up.  {K("attack")}: attack-move  {K("stop")}: stop  {K("hold")}: hold  {K("holdfire")}: hold fire  {K("back")}: fall back  Shift: next"; _helpGuns = $"{K("artillery")}: draw where the shells fall.  Shift+{K("artillery")}: smoke  Right click: a short one there  {K("stop")}: stop firing  Ctrl+U: back to the computer"; }
+        if (!HasWalkers() && Waiting()) return "These guns wait for you.  Draw where the shells fall, or right click for a short one"; return HasWalkers() ? _helpWalk : _helpGuns;
     }
 }
