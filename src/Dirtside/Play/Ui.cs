@@ -34,7 +34,8 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>Metres the picture is wide, to choose how finely lines follow the ground.</summary>
     public float ViewWidth { get; set; } = 100;
 
-    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / 1700, height / 950), 0.8f, 4);
+    /// <summary>Scale 1 at the style's window size (1920x1080, interface.json): about 12% smaller than before (Build 3, item 20; this line alone can be undone).</summary>
+    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4);
 
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
