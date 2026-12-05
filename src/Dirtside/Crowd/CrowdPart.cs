@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Dirtside.Assets;
 using Dirtside.Live;
 using Dirtside.Render;
 using Dirtside.Sim;
@@ -29,6 +30,9 @@ public sealed unsafe class CrowdPart : ILivePart
         public Vector3 Sag0, Sag1;
         // As last drawn, for the velocity target.
         public Vector3 WasAt, WasPose; public Quaternion WasTurn;
+        /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
+        /// Level and Role as the rules give them, for the rank bars and the kit.</summary>
+        public float Drift; public bool Scout, Glasses; public byte Level, Role;
     }
 
     /// <summary>The crowd of the running picture, for parts that need to know where a limb is (gore) or where a load hangs. Null before it is made.</summary>
@@ -42,6 +46,16 @@ public sealed unsafe class CrowdPart : ILivePart
     private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private readonly List<(float Z, int Slot)> _men = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
+    // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, kit stand-ins ----
+    /// <summary>Roles as numbered in Battle/State.cs: who keeps his own clips (gun crews, workers, drivers), and the kit soldiers.</summary>
+    private const byte RoleCrew = 6, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
+    /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
+    private const float PropsNear = 70;
+    private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
+    /// <summary>The prop kinds: binoculars, rank bar, flamer's bottle, marksman's sleeve, short gun.</summary>
+    private readonly int _glasses, _bar, _bottle, _sleeve, _stub;
+    /// <summary>By kind: the head, left upper arm (the orange shoulder), upper back and rifle joints, -1 when it has none.</summary>
+    private readonly int[] _jHead, _jArm, _jBack, _jGun; private int[] _loadKind = new int[4096]; private Vector3 _eye;
 
     public string Name => "crowd";
     public int Order => 20;
@@ -52,7 +66,16 @@ public sealed unsafe class CrowdPart : ILivePart
         Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
         for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) kinds.Add(k); }
         _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
-        _kinds = [.. kinds]; _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        // STAND-IN props, plain boxes (gameplay before looks): binoculars, a rank bar, the flamer's bottle, the marksman's sleeve, the short gun.
+        static CrowdLook Paint(Vector3 c, float rough, float metal) => new(c, rough, metal, c * 1.4f);
+        (string Name, Vector3 Half, CrowdLook Look)[] props = [("prop_glasses", new(0.05f, 0.035f, 0.075f), Paint(new(0.02f, 0.02f, 0.022f), 0.5f, 0.3f)), ("prop_bar", new(0.014f, 0.010f, 0.05f), Paint(new(0.8f, 0.8f, 0.78f), 0.5f, 0)),
+            ("prop_bottle", new(0.075f, 0.2f, 0.075f), Paint(new(0.8f, 0.25f, 0.03f), 0.5f, 0.2f)), ("prop_sleeve", new(0.04f, 0.2f, 0.04f), Paint(new(0.45f, 0.36f, 0.22f), 0.9f, 0)), ("prop_stub", new(0.065f, 0.15f, 0.065f), Paint(new(0.05f, 0.05f, 0.055f), 0.4f, 0.7f))];
+        var first = kinds.Count; foreach (var (name, half, look) in props) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
+        (_glasses, _bar, _bottle, _sleeve, _stub) = (first, first + 1, first + 2, first + 3, first + 4);
+        _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
+        _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
+        for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); }
+        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); Current = this;
     }
 
@@ -105,8 +128,35 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         Seat(bodies);
         Crush(bodies);
+        Leads(bodies, c);
         fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
+    }
+
+    /// <summary>Item 9: which man of each squad is its officer this tick (the sergeant, place 0; place 1 when he is dead or asleep), and the idle row of each
+    /// kind of building. Nothing is allocated once the arrays are big enough.</summary>
+    private void Leads(ReadOnlySpan<BodyView> bodies, LiveContext c)
+    {
+        if (_rowOf is null && c.Sim is IWar w && w.BuildingKinds.Count > 0)
+        {
+            var most = 0; foreach (var k in w.BuildingKinds) most = Math.Max(most, k.Number); _rowOf = new int[most + 1]; Array.Fill(_rowOf, 5);
+            foreach (var k in w.BuildingKinds) if (k.Number >= 0) _rowOf[k.Number] = _idles.Row(5, k.Does, k.Name);
+        }
+        var tick = c.Sim.Tick; _groupCount = 0; var cmd = c.Sim as ICommanded;
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            ref readonly var b = ref bodies[i]; _slots[_slotOfBody[i]].Scout = false;
+            if (cmd is null || b.Slot > 1 || b.Act == Act.Dead || b.Asleep || b.Role is RoleCrew or RoleHand or RoleDriver || _infos[b.Kind].Side != Side.Humans || _infos[b.Kind].IsPlace) continue;
+            var g = cmd.GroupOf(b.Id); if (g < 0) continue;
+            if (g >= _lead0.Length) { var n = Math.Max(g + 1, _lead0.Length * 2); Array.Resize(ref _lead0, n); Array.Resize(ref _lead1, n); Array.Resize(ref _lead0At, n); Array.Resize(ref _lead1At, n); }
+            if (b.Slot == 0) { _lead0[g] = i; _lead0At[g] = tick + 1; } else { _lead1[g] = i; _lead1At[g] = tick + 1; } // tick + 1: a fresh (zero) entry never counts as this tick
+            if (_groupCount == _groups.Length) Array.Resize(ref _groups, _groupCount * 2); _groups[_groupCount++] = g;
+        }
+        for (var n = 0; n < _groupCount; n++)
+        {
+            var g = _groups[n]; var i = _lead0At[g] == tick + 1 ? _lead0[g] : _lead1At[g] == tick + 1 ? _lead1[g] : -1;
+            if (i >= 0 && bodies[i].Act == Act.Idle) _slots[_slotOfBody[i]].Scout = true;
+        }
     }
 
     /// <summary>Who rides whom, each in a seat it keeps.</summary>
@@ -190,10 +240,19 @@ public sealed unsafe class CrowdPart : ILivePart
         {
             s.Own = Hash(b.Id, 1); s.Size = human ? 0.97f + 0.06f * Hash(b.Id, 2) : 0.92f + 0.16f * Hash(b.Id, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(b.Id, 3) : 0.35f + 0.65f * Hash(b.Id, 3); s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y; s.DeadFor = 0;
         }
+        // Item 9 (looks only): an idle soldier is never a statue. He takes a pose from the mix for where he stands and looks off his post, changing every
+        // few seconds, never with a squad mate on the same tick; the officer sweeps with binoculars. Gun crews, workers and drivers keep their own clips.
+        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Glasses = false;
+        if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
+        {
+            var row = b.Where == 5 && b.By >= 0 && _rowOf is { } rows && b.By < rows.Length ? rows[b.By] : _idles.Row(b.Where, null, null);
+            var pick = IdleLooks.Pick(_idles, row, b.Id, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; s.Drift = fresh ? pick.Yaw : s.Drift + (pick.Yaw - s.Drift) * 0.06f;
+        }
+        else s.Drift *= 0.8f;
         // Where it stands.
         s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y;
         // The rules may turn a bug faster than its weight allows: the picture's body follows, the heavier the slower.
-        var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want; else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
+        var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want + (human ? s.Drift : 0); else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
         if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
@@ -209,18 +268,20 @@ public sealed unsafe class CrowdPart : ILivePart
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
         var act = b.Act; if (human && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
-        if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
+        if (pose >= 0) play = kind.Poses![pose];
+        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
-        var again = play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        var again = pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
-            s.T0 = play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+            s.T0 = pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(b.Id, 17)) * length : clip.Loops ? Hash(b.Id, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
         if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch ? s.T0 : s.T0 + Dt; if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
         s.Act = b.Act; s.ActTime = b.ActTime;
@@ -302,10 +363,11 @@ public sealed unsafe class CrowdPart : ILivePart
     /// <summary>Called by the pass once it knows the camera and the sun's cascades.</summary>
     private void Fill(FrameInfo frame)
     {
-        _watch.Restart(); _loadCount = 0; if (_loads.Length < _used) _loads = new CrowdPass.Body[_slots.Length]; _pass.Room(_used * 2 + 16);
+        // Loads and props share one list after the bodies: a load each, and up to five props a man (binoculars, three bars, a kit).
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 6 + 16) { _loads = new CrowdPass.Body[_slots.Length * 6 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
-        for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _heap, in _loads[l], true);
+        _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
@@ -330,7 +392,8 @@ public sealed unsafe class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = s.Lost, Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
-        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
+        if (s.Shown && kind.Human && s.Act != Act.Dead && (s.Glasses || s.Level > 0 || s.Role is RoleFlamer or RoleMarksman or RoleShortgun) && Vector3.DistanceSquared(at, _eye) < PropsNear * PropsNear) Props(in s, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
 
     /// <summary>How far one of the dead has sunk together (each its own share, small ones most), and where the ground is above its place: crowdSunk in the shader.</summary>
@@ -401,7 +464,7 @@ public sealed unsafe class CrowdPart : ILivePart
     /// <summary>The heap a body carries, where it was and where it is.</summary>
     private void Carry(in Slot s, CrowdKind kind, in CrowdPass.Body on)
     {
-        var l = Interlocked.Increment(ref _loadCount) - 1; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * (kind.Bed ? 0.8f : 0.42f) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
+        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = _heap; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * (kind.Bed ? 0.8f : 0.42f) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
         Vector3 Spot(Vector4 place, Quaternion turn, float frame) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, at) * own, turn);
         _loads[l] = new CrowdPass.Body
         {
@@ -409,6 +472,36 @@ public sealed unsafe class CrowdPart : ILivePart
             Look = (uint)(_kinds[_heap].FirstLook + Math.Min(s.Load.Item, _kinds[_heap].Looks.Length - 1)),
         };
     }
+
+    /// <summary>STAND-INS on a man (item 9, plan K): binoculars at the head, 0-3 white bars on the orange (left) shoulder for his level, and his kit: the flamer's
+    /// orange bottle on the back, the marksman's tan sleeve on the rifle, the short gun's fat box. Points are in the bind pose (+X forward, -Z left).</summary>
+    private void Props(in Slot s, in CrowdPass.Body on)
+    {
+        var k = s.Kind; var kind = _kinds[k];
+        if (s.Glasses && _jHead[k] >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
+        if (_jArm[k] >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
+        if (s.Role == RoleFlamer && _jBack[k] >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);
+        else if (s.Role is RoleMarksman or RoleShortgun && _jGun[k] >= 0)
+        {
+            // Along the rifle: its barrel runs up the Rifle joint's own Y (the muzzle is at 0.66 m).
+            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind);
+            Prop(s.Role == RoleMarksman ? _sleeve : _stub, kind, j, Vector3.Transform(new Vector3(0, s.Role == RoleMarksman ? 0.4f : 0.2f, 0.018f), bind), along, in on, s);
+        }
+    }
+
+    private void Prop(int prop, CrowdKind kind, int joint, Vector3 point, Quaternion local, in CrowdPass.Body on, in Slot s)
+    {
+        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; var size = s.Size;
+        _loads[l] = new CrowdPass.Body
+        {
+            Place = new Vector4(PropAt(kind, joint, point, on.Place, on.Turn, on.Pose.X, size), size), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * local),
+            OldPlace = new Vector4(PropAt(kind, joint, point, on.OldPlace, on.OldTurn, on.OldPose.X, size), s.Own), OldTurn = Quaternion.Normalize(on.OldTurn * kind.TurnOf(on.OldPose.X, joint) * local),
+            Look = (uint)_kinds[prop].FirstLook,
+        };
+        _loadKind[l] = prop;
+    }
+
+    private static Vector3 PropAt(CrowdKind kind, int joint, Vector3 point, Vector4 place, Quaternion turn, float frame, float size) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, point) * size, turn);
 
     // ---- For the other parts ----------------------------------------------------------------------------------------------
 

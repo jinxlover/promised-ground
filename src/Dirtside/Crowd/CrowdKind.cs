@@ -28,6 +28,8 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     public Dictionary<string, Vector3> Points { get; init; } = [];
     /// <summary>The army may repaint it: its colours come from a scheme through its masks. Null: the textures stay as they are.</summary>
     public CrowdCoat? Coat { get; init; }
+    /// <summary>Clips loaded for no act, by name (a soldier's "kneel_aim", "prone_aim"): the idle poses use them (item 9).</summary>
+    public Dictionary<string, int> Extra { get; init; } = [];
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -48,6 +50,8 @@ public sealed class CrowdKind
     public required Baked[] Clips { get; init; }
     /// <summary>By (int)Act. More than one entry (Dead, Dead2, Dead3...): a body picks one by its Id. Empty: only for Dead, when there is no such clip.</summary>
     public required Play[][] Acts { get; init; }
+    /// <summary>By (int)<see cref="IdlePose"/>: what an idle soldier plays in each pose. Null: this kind has no idle poses (bugs, machines, stand-ins).</summary>
+    public Play[]? Poses { get; init; }
     public required Vector3 Centre { get; init; }
     public required float Radius { get; init; }
     /// <summary>How wide it looks standing (m, the side of a square as big as what one sees of it): what its level of detail is picked by.</summary>
@@ -105,6 +109,14 @@ public sealed class CrowdKind
                     acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
                 }
             }
+            // A soldier also gets the shared kneeling and lying watch clips for his idle poses (item 9), when they fit his skeleton; when not, the poses fall back to his own.
+            var extra = new Dictionary<string, int>();
+            if (info.Side == Side.Humans && model.Skeleton is { } skin)
+                foreach (var name in IdleTable.ExtraClips)
+                {
+                    var path = Path.Combine(assets, "anim", $"{info.Name}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
+                    try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
+                }
             var parts = new List<(string, string[])>();
             if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray()) parts.Add((p.GetProperty("name"u8).GetString()!, [.. p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!)]));
             var sockets = new Dictionary<string, string>(); if (root.TryGetProperty("sockets"u8, out var so)) foreach (var s in so.EnumerateObject()) sockets[s.Name] = s.Value.GetString()!;
@@ -120,7 +132,7 @@ public sealed class CrowdKind
                 var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
                 coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default);
             }
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat };
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -150,6 +162,9 @@ public sealed class CrowdKind
         for (var i = 0; i < 16; i++) { var a = d.Range(0, MathF.Tau); var r = MathF.Sqrt(d.Unit()) * 0.36f; var s = d.Range(0.08f, 0.17f); boxes.Add((new Vector3(MathF.Cos(a) * r, 0.05f + (0.40f - r) * d.Range(0.4f, 0.9f), MathF.Sin(a) * r), new Vector3(s, s * 0.8f, s * d.Range(0.7f, 1.2f)))); }
         return Still("load", "leather", Boxes(boxes, d)) with { Painted = true };
     }
+
+    /// <summary>STAND-IN prop: one plain box of a colour (binoculars, rank bars, kit). Carried on a man's joint by the crowd, like a load.</summary>
+    public static CrowdSource Prop(string name, Vector3 half, CrowdLook look) => Still(name, "leather", Boxes([(Vector3.Zero, half)])) with { Painted = true, Looks = new() { ["plain"] = look } };
 
     private static CrowdSource Still(string name, string material, ModelPart part)
     {
@@ -218,6 +233,19 @@ public sealed class CrowdKind
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);
         }
 
+        // Item 9: what each idle pose plays, for a soldier with his own clips. Crouch is his crouched walk held still.
+        Play[]? poses = null;
+        if (info.Side == Side.Humans && model.Skeleton is not null && !source.Painted && Own(Act.Idle) is { Length: > 0 } idle)
+        {
+            Play Pick(Play[] p, Play other) => p.Length > 0 ? p[0] : other; Play Held(Play p) => p with { Speed = 0, Hold = !source.Clips[p.Clip].Loops };
+            Play? Extra(string name) => source.Extra.TryGetValue(name, out var c) ? new Play((byte)c, 0, !source.Clips[c].Loops) : null;
+            var cover = Held(Pick(Own(Act.TakeCover), idle[0]));
+            poses = new Play[IdleTable.PoseNames.Length];
+            poses[(int)IdlePose.Idle] = idle[0] with { Speed = 0 }; poses[(int)IdlePose.Aim] = Pick(Own(Act.Aim), idle[0]) with { Speed = 0, Hold = false }; poses[(int)IdlePose.Cover] = cover;
+            poses[(int)IdlePose.Prone] = Extra("prone_aim") ?? Held(Pick(Own(Act.Wounded), cover)); poses[(int)IdlePose.KneelAim] = Extra("kneel_aim") ?? cover;
+            poses[(int)IdlePose.Crouch] = Pick(Own(Act.Walk), cover) with { Speed = 0, Hold = true }; poses[(int)IdlePose.Reload] = Pick(Own(Act.Reload), idle[0]) with { Speed = 0, Hold = false };
+        }
+
         var lods = new List<CrowdLod>(); var given = model.Lods.Select(l => l.Parts).ToList(); var first = given[0].Sum(p => p.Indices.Length / 3);
         if (given.Count < 2 && first > 2500) { given.Add(Simpler(given[0], Math.Max(1800, first / 8))); }
         if (given.Count < 3 && first > 600) { given.Add(Simpler(given[^1], Math.Max(300, first / 60))); }
@@ -233,7 +261,7 @@ public sealed class CrowdKind
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
         say($"{info.Name}: {(model.Path.StartsWith("generated") ? "stand-in" : Path.GetFileName(model.Path))}, {string.Join(" / ", lods.Select(l => l.Triangles))} triangles, {n} joints, {source.Clips.Length} clips, {rows.Length * 16 / 1024} KB of poses, reaches {kind.Radius:F1} m");
@@ -253,4 +281,164 @@ public sealed class CrowdKind
     {
         var o = ((int)frame * Joints + joint) * 3; var (a, b, c) = (Rows[o], Rows[o + 1], Rows[o + 2]); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(a.X, b.X, c.X, 0, a.Y, b.Y, c.Y, 0, a.Z, b.Z, c.Z, 0, 0, 0, 0, 1)));
     }
+}
+
+/// <summary>How an idle soldier stands (item 9, looks only: the rules still have him standing). Each plays an existing clip; no new art.</summary>
+public enum IdlePose : byte { Idle, Aim, Cover, Prone, KneelAim, Crouch, Reload }
+
+/// <summary>What an idle man shows now: his pose, how far he looks off his post (radians), and whether he is the one with the binoculars.</summary>
+public readonly record struct IdlePick(IdlePose Pose, float Yaw, bool Glasses);
+
+/// <summary>
+/// The idle mix (item 9): for each place a man can idle, the share of each pose and how far he may look off his post. Rows: one per
+/// <see cref="BodyView.Where"/> (open, trench, bank, bunker, truck, building), then one per <see cref="Purpose"/>, then any by building name
+/// ("gun_works"). Read from assets/anim/idles.json; without it, or for a row it leaves out, the built-in mix below. Shares only, not balance.
+/// </summary>
+public sealed class IdleTable
+{
+    public static readonly string[] WhereNames = ["open", "trench", "bank", "bunker", "truck", "building"];
+    public static readonly string[] PoseNames = ["idle", "aim", "cover", "prone", "kneel_aim", "crouch", "reload"];
+    /// <summary>Clips a soldier loads for no act, for his poses.</summary>
+    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim"];
+    private static readonly int Purposes = Enum.GetValues<Purpose>().Length;
+    private const int Poses = 7;
+
+    /// <summary>Per row, the running total of the shares, ending at 1.</summary>
+    private readonly float[] _upTo; private readonly float[] _drift; private readonly Dictionary<string, int> _named;
+    /// <summary>It came from the file (false: the built-in mix).</summary>
+    public bool FromFile { get; }
+    public int Rows => _drift.Length;
+
+    private IdleTable(float[] upTo, float[] drift, Dictionary<string, int> named, bool fromFile) { _upTo = upTo; _drift = drift; _named = named; FromFile = fromFile; }
+
+    /// <summary>The row of a man standing <paramref name="where"/> (BodyView.Where), beside a building of this purpose and name when at one (Where 5).</summary>
+    public int Row(byte where, Purpose? purpose, string? building)
+    {
+        if (where != 5) return where < 5 ? where : 0;
+        if (building is not null && _named.TryGetValue(building, out var r)) return r;
+        return purpose is { } p && (int)p < Purposes ? WhereNames.Length + (int)p : 5;
+    }
+
+    public IdlePose Choose(int row, float u)
+    {
+        row = (uint)row < (uint)Rows ? row : 0; for (var i = 0; i < Poses - 1; i++) if (u < _upTo[row * Poses + i]) return (IdlePose)i; return (IdlePose)(Poses - 1);
+    }
+
+    /// <summary>How far, in radians, a man of this row may look off his post.</summary>
+    public float Drift(int row) => _drift[(uint)row < (uint)Rows ? row : 0];
+
+    // ---- The built-in mix ------------------------------------------------------------------------------------------------
+
+    /// <summary>(pose, share) by name; "drift" in degrees.</summary>
+    private static readonly (string Row, string Mix)[] Builtin =
+    [
+        ("open", "cover 30 prone 25 crouch 10 kneel_aim 10 idle 15 aim 10 drift 45"), ("trench", "idle 45 aim 35 cover 20 drift 45"), ("bank", "cover 45 aim 25 kneel_aim 15 prone 15 drift 45"),
+        ("bunker", "aim 55 idle 35 reload 10 drift 20"), ("truck", "cover 50 crouch 40 idle 10 drift 30"), ("building", "idle 50 crouch 20 cover 20 reload 10 drift 40"),
+        ("headquarters", "idle 50 aim 20 reload 15 crouch 15 drift 45"), ("mine", "crouch 40 cover 30 idle 30 drift 40"), ("farm", "cover 40 idle 40 crouch 20 drift 40"), ("works", "idle 45 reload 30 crouch 25 drift 35"),
+        ("depot", "crouch 35 reload 35 idle 30 drift 35"), ("gun", "kneel_aim 30 cover 30 idle 25 reload 15 drift 45"), ("bank", "cover 45 aim 25 kneel_aim 15 prone 15 drift 45"), ("burrow", "aim 50 kneel_aim 30 cover 20 drift 45"),
+        ("tower", "aim 50 kneel_aim 30 prone 20 drift 45"), ("trench", "idle 45 aim 35 cover 20 drift 45"), ("bunker", "cover 35 idle 35 aim 30 drift 45"), ("post", "prone 35 kneel_aim 35 aim 30 drift 45"),
+        ("hospital", "cover 45 crouch 30 idle 25 drift 30"), ("fitting", "idle 40 reload 40 crouch 20 drift 35"),
+    ];
+    private static readonly (string Name, string Mix)[] BuiltinNamed = [("gun_works", "reload 40 idle 30 crouch 30 drift 35"), ("ammo_works", "reload 50 crouch 25 idle 25 drift 35")];
+
+    public static IdleTable Default()
+    {
+        var rows = WhereNames.Length + Purposes; var shares = new float[rows * Poses]; var drift = new float[rows];
+        for (var r = 0; r < rows; r++) { var (_, mix) = r < Builtin.Length ? Builtin[r] : Builtin[5]; Words(mix, shares.AsSpan(r * Poses, Poses), out drift[r]); }
+        return Make(shares, drift, Named(), false);
+    }
+
+    private static List<(string Name, float[] Shares, float Drift)> Named()
+    {
+        var all = new List<(string, float[], float)>(); foreach (var (name, mix) in BuiltinNamed) { var s = new float[Poses]; Words(mix, s, out var d); all.Add((name, s, d)); }
+        return all;
+    }
+
+    private static void Words(string mix, Span<float> into, out float drift)
+    {
+        drift = 45; var w = mix.Split(' ');
+        for (var i = 0; i + 1 < w.Length; i += 2) { var v = float.Parse(w[i + 1], System.Globalization.CultureInfo.InvariantCulture); if (w[i] == "drift") drift = v; else into[Array.IndexOf(PoseNames, w[i])] = v; }
+    }
+
+    private static IdleTable Make(float[] shares, float[] drift, List<(string Name, float[] Shares, float Drift)> named, bool fromFile)
+    {
+        var rows = drift.Length + named.Count; var upTo = new float[rows * Poses]; var turn = new float[rows]; var names = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var r = 0; r < rows; r++)
+        {
+            ReadOnlySpan<float> s = r < drift.Length ? shares.AsSpan(r * Poses, Poses) : named[r - drift.Length].Shares; turn[r] = (r < drift.Length ? drift[r] : named[r - drift.Length].Drift) * (MathF.PI / 180);
+            var sum = 0f; foreach (var v in s) sum += MathF.Max(0, v); var run = 0f;
+            for (var i = 0; i < Poses; i++) { run += sum > 0 ? MathF.Max(0, s[i]) / sum : i == 0 ? 1 : 0; upTo[r * Poses + i] = run; }
+            upTo[r * Poses + Poses - 1] = 1; if (r >= drift.Length) names[named[r - drift.Length].Name] = r;
+        }
+        return new IdleTable(upTo, turn, names, fromFile);
+    }
+
+    // ---- The file --------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// assets/anim/idles.json: <c>{ "where": { "open": { "cover": 30, "prone": 25, "drift": 45 }, ... }, "purpose": { "mine": {...} }, "building": { "gun_works": {...} } }</c>.
+    /// Missing or broken: the built-in mix, said once. A row or pose it leaves out keeps the built-in one.
+    /// </summary>
+    public static IdleTable Load(string path, Action<string>? say = null)
+    {
+        if (!File.Exists(path)) { say?.Invoke($"no {Path.GetFileName(path)}: idle men use the built-in mix"); return Default(); }
+        try { return Parse(File.ReadAllText(path)); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or ArgumentException)
+        {
+            say?.Invoke($"BROKEN FILE {path}, idle men use the built-in mix: {e.Message}"); return Default();
+        }
+    }
+
+    public static IdleTable Parse(string json)
+    {
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var root = doc.RootElement;
+        var rows = WhereNames.Length + Purposes; var shares = new float[rows * Poses]; var drift = new float[rows]; var builtin = Default();
+        for (var r = 0; r < rows; r++) { drift[r] = builtin._drift[r] * (180 / MathF.PI); for (var i = 0; i < Poses; i++) shares[r * Poses + i] = builtin._upTo[r * Poses + i] - (i > 0 ? builtin._upTo[r * Poses + i - 1] : 0); }
+        if (root.TryGetProperty("where"u8, out var where)) foreach (var w in where.EnumerateObject()) { var r = Array.IndexOf(WhereNames, w.Name); if (r >= 0) Read(w.Value, shares.AsSpan(r * Poses, Poses), ref drift[r]); }
+        if (root.TryGetProperty("purpose"u8, out var purpose)) foreach (var p in purpose.EnumerateObject()) if (Enum.TryParse<Purpose>(p.Name, true, out var which) && Enum.IsDefined(which)) { var r = WhereNames.Length + (int)which; Read(p.Value, shares.AsSpan(r * Poses, Poses), ref drift[r]); }
+        var named = Named();
+        if (root.TryGetProperty("building"u8, out var building))
+            foreach (var b in building.EnumerateObject())
+            {
+                var at = named.FindIndex(n => n.Name.Equals(b.Name, StringComparison.OrdinalIgnoreCase)); (string Name, float[] Shares, float Drift) row = at >= 0 ? named[at] : (b.Name, new float[Poses], 45f);
+                Read(b.Value, row.Shares, ref row.Drift); if (at >= 0) named[at] = row; else named.Add(row);
+            }
+        return Make(shares, drift, named, true);
+
+        static void Read(JsonElement row, Span<float> into, ref float drift)
+        {
+            var any = false; Span<float> given = stackalloc float[Poses];
+            foreach (var v in row.EnumerateObject())
+            {
+                if (v.Name == "drift") { drift = v.Value.GetSingle(); continue; }
+                var i = Array.IndexOf(PoseNames, v.Name); if (i < 0) continue; given[i] = v.Value.GetSingle(); any = true;
+            }
+            if (any) given.CopyTo(into);
+        }
+    }
+}
+
+/// <summary>Item 9 (looks only): which pose an idle man shows, and where he looks, as a pure function of who he is and the tick.</summary>
+public static class IdleLooks
+{
+    /// <summary>Ticks between the moments a man may change (1 s). Man of place p changes only on ticks t with t mod Grid == p mod Grid, so no two
+    /// men of a squad (places 0..19) ever change on the same tick.</summary>
+    public const int Grid = ISimView.TicksPerSecond;
+    /// <summary>The officer's sweep: ±60 degrees over 8 s.</summary>
+    public const float Sweep = 60 * MathF.PI / 180; public const int SweepTicks = 8 * ISimView.TicksPerSecond;
+
+    /// <summary>
+    /// The pose and look of an idle man: he keeps one for 4 to 9 s (by a hash of his Id), then takes another from his row's mix and looks a new way, up to the row's
+    /// drift off his post. The officer (the sergeant, or place 1 when he is dead) instead holds his binoculars up and sweeps.
+    /// </summary>
+    public static IdlePick Pick(IdleTable table, int row, int id, int place, long tick, bool officer)
+    {
+        if (officer) return new IdlePick(IdlePose.Aim, MathF.Sin((float)((tick + (long)(Hash(id, 0, 70) * SweepTicks)) % SweepTicks / (double)SweepTicks) * MathF.Tau) * Sweep, true);
+        var r = (int)((uint)place % Grid); var step = FloorDiv(tick - r, Grid);
+        var every = 4 + Math.Min(5, (int)(Hash(id, 0, 71) * 6)); var epoch = FloorDiv(step + (long)(Hash(id, 0, 72) * every), every);
+        return new IdlePick(table.Choose(row, Hash(id, epoch, 73)), (Hash(id, epoch, 74) * 2 - 1) * table.Drift(row), false);
+    }
+
+    private static long FloorDiv(long a, long b) => a >= 0 ? a / b : -((-a + b - 1) / b);
+    private static float Hash(int id, long epoch, int what) => (Dice.Mix(Dice.Mix((ulong)(uint)id * 131 + (ulong)what) ^ (ulong)epoch) >> 40) * (1f / 16777216f);
 }
