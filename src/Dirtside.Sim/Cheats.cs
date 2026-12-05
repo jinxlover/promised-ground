@@ -23,6 +23,8 @@ public enum CheatKind : byte
     /// <summary>The group What stands at X, Z at once.</summary>
     Bring,
     ClearDead, Win, Lose,
+    /// <summary>The Hive learns lesson What at once (its place in hive.json "lessons"), and those it needs first (Build 3, item 2). Last, so the numbers above keep their meaning.</summary>
+    Teach,
 }
 
 public readonly record struct Cheat(CheatKind Kind, int What = 0, int Many = 0, float X = 0, float Z = 0, float Size = 0);

@@ -31,6 +31,7 @@ public sealed partial class BattleSim
         else if (second == 9) GrowHive();
         else if (second == 15) WorkHive();
         else if (second == 17) WildHive();
+        else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
         FlushHand();
         if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }

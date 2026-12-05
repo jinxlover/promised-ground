@@ -79,7 +79,7 @@ public sealed partial class BattleSim
         {
             var k = (from + j) % n; var p = m.Places[k]; var can = p.State == HivePlace.Standing && (k == 0 || p.Den is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost);
             if (!Noticed(RaiseClock + k, can)) continue;
-            var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = SeamFor(); var got = RaiseHouse(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
+            var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = SeamFor(); var got = RaiseNest(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; // an order decided for the dead nest that had this slot is not this one's
             SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; break;
         }
@@ -200,7 +200,8 @@ public sealed partial class BattleSim
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || !Worker(b) || b.Role != Role.Porter && !home) continue; ref var t = ref _task[i];
-                if (t.Duty == Duty.Carry && t.Other >= 0 && _b[t.Other].Act == Act.Dead && !_b[t.Other].Gone) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
+                if (t.Duty == Duty.Carry && t.Other >= 0 && b.Carries < 0 && Fetchable(_b[t.Other]) && !MayCarry(t.Other)) { t.Duty = Duty.Rest; t.Other = -1; } // a fight came near: it waits
+                if (t.Duty == Duty.Carry && t.Other >= 0 && Fetchable(_b[t.Other])) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
                 if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && Ours(p, w.Buildings[t.Other]) && w.Buildings[t.Other].Stands && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
                 var dead = FreeDead(h, i); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; continue; }
                 var src = Fullest(p, i); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 };
@@ -225,8 +226,8 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Every five seconds: our dead lying anywhere join the list of the dead (its own are put there when they fall).</summary>
-    private void FindDead() { var d = _hive.Dead; for (var i = 0; i < FirstBug && d.Count < 500; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead && !b.Gone && b.Carrier < 0 && b.Role is not (Role.Driver or Role.Hand) && !d.Contains(i)) { d.Add(i); _hive.DeadBy.Add(-1); } } }
-    private void Prune() { var d = _hive.Dead; var by = _hive.DeadBy; for (var k = d.Count - 1; k >= 0; k--) { ref var b = ref _b[d[k]]; if (b.Act != Act.Dead || b.Gone) { d.RemoveAt(k); by.RemoveAt(k); } else if (by[k] >= 0 && (_task[by[k]].Duty != Duty.Carry || _task[by[k]].Other != d[k] || !_b[by[k]].Able)) by[k] = -1; } }
+    private void FindDead() { var d = _hive.Dead; for (var i = 0; i < FirstBug && d.Count < 500; i++) { ref var b = ref _b[i]; if (Fetchable(b) && b.Marked && b.Carrier < 0 && b.Within < 0 && b.Role is not (Role.Driver or Role.Hand) && !d.Contains(i)) { d.Add(i); _hive.DeadBy.Add(-1); } } }
+    private void Prune() { var d = _hive.Dead; var by = _hive.DeadBy; for (var k = d.Count - 1; k >= 0; k--) { ref var b = ref _b[d[k]]; if (!Fetchable(b)) { d.RemoveAt(k); by.RemoveAt(k); } else if (by[k] >= 0 && (_task[by[k]].Duty != Duty.Carry || _task[by[k]].Other != d[k] || !_b[by[k]].Able)) by[k] = -1; } }
 
     /// <summary>A body lying near this nest's burrow that nobody fetches yet, where nothing has been fired lately. In the calm at the start, not near us.</summary>
     private int FreeDead(Household h, int bearer)
@@ -234,7 +235,7 @@ public sealed partial class BattleSim
         var w = _w!; var reach = _d.Hive.Fetch; var calm = _tick * Dt < _d.Hive.Grace * 60; var best = -1; var bd = reach * reach; var d = _hive.Dead;
         for (var k = 0; k < d.Count; k++)
         {
-            if (_hive.DeadBy[k] >= 0) continue; ref var v = ref _b[d[k]]; if (v.Carrier >= 0) continue; float dx = v.X - h.HomeX, dz = v.Z - h.HomeZ, e = dx * dx + dz * dz; if (e >= bd || !QuietAt(v.X, v.Z)) continue;
+            if (_hive.DeadBy[k] >= 0) continue; ref var v = ref _b[d[k]]; if (v.Carrier >= 0) continue; float dx = v.X - h.HomeX, dz = v.Z - h.HomeZ, e = dx * dx + dz * dz; if (e >= bd || !QuietAt(v.X, v.Z) || !MayCarry(d[k])) continue; // never during a fight (the owner's rule)
             if (calm && NearOurs(v.X, v.Z, _d.Hive.Spare)) continue;
             bd = e; best = k;
         }
@@ -245,6 +246,8 @@ public sealed partial class BattleSim
     private void Fallen(int body)
     {
         var m = _hive; var t = Tally; var c = t.ByRounds != m.ByRounds ? 0 : t.ByBlast != m.ByBlast ? 1 : 2; m.ByRounds = t.ByRounds; m.ByBlast = t.ByBlast; m.ByBlade = t.ByBlade; m.Killed[c, _b[body].Shell & 15]++;
+        // What it learns from: its melee (Blade and Shield bugs) of a nest that was attacking, killed by rounds or blasts.
+        var g = _b[body].Group; if (c < 2 && _b[body].Role is Role.Swarm or Role.Shield && (uint)g < (uint)m.Doing.Length && (m.Doing[g] == HiveMind.Attacking || _houses[g].Plan == Plan.Attack)) m.MeleeLost++;
         if (m.Dead.Count < 500 && m.PlaceOf.Length > 0 && _b[body].Kind != BierKind) { m.Dead.Add(body); m.DeadBy.Add(-1); }
     }
 
@@ -252,7 +255,7 @@ public sealed partial class BattleSim
     private void BroughtHome(int bearer, int body)
     {
         var w = _w!; var m = _hive; ref var v = ref _b[body]; var r = _d.Hive.Returns; if (v.Side == Side.Bugs) { if (NestMake() is { } nest) { var each = r / MathF.Max(1, _d.Household.Size); for (var g = 1; g < WarState.Goods; g++) m.Owed[g] += nest.Cost[(Good)g] * each; } }
-        else { m.Owed[(int)Good.Food] += 2 * r; m.Owed[(int)Good.Iron] += r; }
+        else { m.Owed[(int)Good.Food] += 2 * r; m.Owed[(int)Good.Iron] += r; Taken(ref v); }
         for (var g = 1; g < WarState.Goods; g++) { var whole = (int)m.Owed[g]; if (whole <= 0) continue; m.Owed[g] -= whole; if (!w.Hive.Ruin) { w.Hive.Has[g] += whole; w.In[(int)Side.Bugs, g] += whole; m.Returned += whole; } }
         ref var t = ref _task[bearer]; t.Duty = Duty.Rest; t.Other = -1;
     }

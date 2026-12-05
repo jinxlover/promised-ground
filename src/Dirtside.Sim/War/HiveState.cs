@@ -29,6 +29,9 @@ internal sealed class HiveAttack
     public float X, Z, GX, GZ, GX2, GZ2; public int Target = -1, Began, StruckAt = -1, Start, Most; public byte Phase; public string What = "";
     public const byte Gathering = 0, Striking = 1, Ended = 2;
     public readonly List<int> Nests = new(16);
+    /// <summary>Soak waves (Build 3, item 2): the nests sent first to soak up fire and open a breach (a part of Nests). Wave: 0 one wave, 1 the main body waits, 2 it goes for the gap, 3 it is on the aim.
+    /// SoakStart, MainStart: fighters of each at the strike. Gap: where a soak bug came nearest the aim (GapD its distance, -1 none yet). Released: when the main body went.</summary>
+    public readonly List<int> Soak = new(16); public byte Wave; public int SoakStart, MainStart, Released = -1; public float GapX, GapZ, GapD = -1;
 }
 
 internal sealed class HiveMind
@@ -57,6 +60,10 @@ internal sealed class HiveMind
     public long Returned, PaidNests, PaidPlaces, Delivered;
     /// <summary>The lessons it has learnt, a bit for each <see cref="Lesson"/> (smoke is known from the start). MeleeLost, MeleeWon: bugs lost and men killed at close quarters. HumansHome: our men it has carried home.</summary>
     public ulong Known = 1; public int MeleeLost, MeleeWon, HumansHome;
+    /// <summary>By lesson: the tick its need was first met (it is learnt hive "settle" seconds later), -1 not met. Used: a bit for each lesson the player has been told of.</summary>
+    public readonly int[] LearnAt = [-1, -1, -1, -1, -1, -1, -1, -1]; public ulong Used = 1;
+    /// <summary>Where bugs fought lately (a bug hurt, or at somebody's throat), merged within 25 m, and when: carriers keep away from these (hive "carry"). A ring; Fights: the next to reuse.</summary>
+    public readonly float[] FightX = new float[256], FightZ = new float[256]; public readonly int[] FightAt = new int[256]; public int Fights, FightLast;
     /// <summary>Its seat at the table (Build 3, item 4): every order it gives waits hive.delay seconds and passes the hand limit. Clocks: see <see cref="BattleSim"/> HiveHand.</summary>
     public readonly Seat Seat = new();
     /// <summary>Something new seen (a square not seen lately, a building of ours found or seen fallen): counted, so a new attack is planned only when there is news, or every ten seconds.</summary>
