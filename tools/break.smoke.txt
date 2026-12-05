@@ -1,0 +1,8 @@
+# The breaking test (docs/DEMO.md "The last test"): bugs and soldiers put in, in steps, all in view and fighting, until it can't be played.
+# One run each, never rerun:
+#   python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/break.smoke.txt --quality normal
+#   (tools/break-far.smoke.txt for the same seen from far out; --quality low for Low graphics)
+wait 30
+click Arrows move the view
+wait 10
+break close 13

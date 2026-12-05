@@ -12,6 +12,8 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
     /// <summary>Places kept free for people and bugs that come later (<see cref="CheatKind.Put"/>). None: the battle can't grow.</summary>
     public int SpareMen { get; init; }
     public int SpareBugs { get; init; }
+    /// <summary>The breaking test only (docs/DEMO.md): the places for soldiers put in later are not held to squads of the usual size, so the PC is the limit and not a number in our code. Never set in a real game.</summary>
+    public bool NoCaps { get; init; }
     /// <summary>A war on a large map (the field must come from <see cref="Planet"/>; use <see cref="BattleSim.NewWar"/>). Null: a battle.</summary>
     public WarSetup? War { get; init; }
 }

@@ -112,7 +112,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     /// <summary>Before each frame of a battle. False when the script is over.</summary>
     public bool Before()
     {
-        Note(); if (++_frames > (Script is null ? 22000 : 70000) && !Long) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (Long && _steps.Count == 0) PlayOn(); if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
+        Note(); if (++_frames > (Script is null ? 22000 : 70000) && !Long && !RealTime) { Check(false, "the script took too long"); return false; } if (_until is { } u) { if (u()) _until = null; else if (--_left < 0) { Check(false, _what); _until = null; } else return true; } if (_wait-- > 0) return true; if (Long && _steps.Count == 0) PlayOn(); if (!_steps.TryDequeue(out var s)) { Check(false, "Quit didn't quit"); return false; } _wait = s.Wait - 1; s.Do(); return true;
     }
     public void Skipped() => _skipped++;
     public void After()

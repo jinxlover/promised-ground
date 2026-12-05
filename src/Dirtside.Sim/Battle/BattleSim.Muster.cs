@@ -70,9 +70,11 @@ public sealed partial class BattleSim
             sq.RearX = back; sq.RearZ = Math.Clamp(sq.PostZ[0], -half * 0.8f, half * 0.8f);
         }
         // Places kept free for soldiers put in later: squads of nobody.
-        for (var s = many; s < Math.Min(64, many + setup.SpareMen / Math.Max(1, q.Size)); s++)
+        // 64 squads is the most the squads' own bit masks hold (BattleSim.Squads.cs), so the breaking test makes those squads bigger instead of more.
+        var spareSize = setup.NoCaps ? Math.Max(q.Size, (setup.SpareMen + 63 - many) / Math.Max(1, 64 - many)) : q.Size;
+        for (var s = many; s < Math.Min(64, many + setup.SpareMen / Math.Max(1, spareSize)); s++)
         {
-            var sq = new Squad(q.Size) { I = s, First = bodies.Count, Count = q.Size, Leader = bodies.Count, OldLeader = bodies.Count, Order = Order.Reserve, Nerve = 1, Spare = true, RearX = back }; squads.Add(sq); for (var m = 0; m < q.Size; m++) { sq.PostNode[m] = -1; bodies.Add(Nobody(id++, s, m, Side.Humans)); }
+            var sq = new Squad(spareSize) { I = s, First = bodies.Count, Count = spareSize, Leader = bodies.Count, OldLeader = bodies.Count, Order = Order.Reserve, Nerve = 1, Spare = true, RearX = back }; squads.Add(sq); for (var m = 0; m < spareSize; m++) { sq.PostNode[m] = -1; bodies.Add(Nobody(id++, s, m, Side.Humans)); }
         }
         for (var t = 0; t < tubeCount; t++)
         {
