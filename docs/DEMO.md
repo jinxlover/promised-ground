@@ -53,6 +53,11 @@ Each one is in the user's hands before the next begins, and what they say change
 - **Ammunition is made and carried, and must not be a chore.** Few kinds, short chains. Carrying, sharing out and refilling happen by themselves; the player decides where depots stand and what comes first, and acts only when something is wrong. No ammunition by the man or by the squad to manage by hand.
 - When in doubt, leave it out. This wins over every longer chain in `docs/design`, the soldier's rifle and kit in PEOPLE.md included.
 
+**Who shoots first** ✔ (4 December 2026): *"make the enemy ai bugs passive until attacked by the player, but have the players units auto attack enemies in range, they wait longer to engage at a closer range (with more accuracy) if they are veterans or have commanding officers in the squad or nearby"*.
+- **The bugs are passive until the player attacks them** ✔. They dig, carry, grow and walk past. They never start it.
+- **The player's units open fire by themselves on any bug in range** ✔. So the war usually begins because our own people shot at something walking by. Nobody says so in words.
+- **Green soldiers fire early, far and badly. Veterans, and squads with an officer in them or nearby, hold their fire, let them come closer and hit more** ✔. One rule for the range at which a squad opens up and its accuracy: experience plus officer. Soldiers earn experience by living through fights. Both show on the squad's label.
+- *Proposals, all settings on F1:* attacked means shot at, shelled, or a building of theirs damaged, by hand or by itself. The nest that was hit answers at once and the link wakes the rest of the hive within a minute; after that it is war for good. An order "hold fire" lets the player delay it.
 Build 2 takes in what used to be two builds (headquarters, then the works), because resources and supply **are** the game the user asked for (4 December 2026: *"HQ vs HQ large map with resources, supply chain etc"*). **The itch.io page is on hold** ✔ until the game is that. The user plays with 10,000 bugs and 600 soldiers.
 
 ## 5. Settings in the menu from build 2
