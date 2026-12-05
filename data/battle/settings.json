@@ -149,7 +149,9 @@
       "kit": {"name": "Banks a squad's engineer heaps in one place", "means": "Then his kit is empty until the squad moves on.", "range": [0, 40]},
       "squadEngineer": {"name": "A squad's engineer builds as fast as", "means": "A share of a team of Engineers. Only banks and trench lines.", "range": [0, 2], "unit": "%"},
       "lineStep": {"name": "A line's price pays for (m)", "means": "Banks and trench lines cost their price for each so many metres.", "range": [1, 100]},
-      "longest": {"name": "Longest line in one order (m)", "means": "Banks and trench lines.", "range": [10, 2000]}
+      "longest": {"name": "Longest line in one order (m)", "means": "Banks and trench lines.", "range": [10, 2000]},
+      "dugStrike": {"name": "A bug's blow into a trench line does", "means": "Share of the blow that reaches a man standing in a dug trench line.", "range": [0, 1], "unit": "%"},
+      "dugBlast": {"name": "Splinters into a trench line do", "means": "Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.", "range": [0, 1], "unit": "%"}
     } },
     { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
       "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},
@@ -243,7 +245,8 @@
       "long": {"name": "Seconds before an attack is called home", "means": "", "range": [60, 7200]},
       "strong": {"name": "Fighters it needs before it goes for the ship", "means": "", "range": [0, 20000]},
       "scout": {"name": "Seconds between scouting parties", "means": "When it knows of nothing worth attacking.", "range": [30, 7200], "more": true},
-      "change": {"name": "How fast they change", "means": "Share of new nests that take the shell that did best against what killed most of theirs. 0: never.", "range": [0, 1], "unit": "%"}
+      "change": {"name": "How fast they change", "means": "Share of new nests that take the shell that did best against what killed most of theirs. 0: never.", "range": [0, 1], "unit": "%"},
+      "guess": {"name": "Orbit saw the Hive within (m)", "means": "At the landing the map shows a circle this wide in which the Hive stands. Scouts find the place itself. 0: no circle.", "range": [0, 10000]}
     } },
     { "tab": "The Hive", "group": "How it grows", "at": "hive.hive", "numbers": {
       "most": {"name": "Most bugs alive at once", "means": "", "range": [500, 40000], "acts": "new"},

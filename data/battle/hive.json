@@ -5,6 +5,6 @@
     "wake": 60, "think": 10, "keep": 0.4, "boldness": 0.5, "most1": 24, "between": 900, "giveUp": 0.45, "far": 900, "unknown": 0.6,
     "returns": 0.5, "link": 2000, "linkPsybug": 80, "waver": 15, "spread": 2400, "workers": 0.1,
     "grace": 60, "spare": 800, "home": 4000, "place": 1500, "reach": 6000, "full": 0.9, "dig": 8, "basket": 5, "fetch": 400,
-    "guard": 1200, "hear": 1000, "gather": 800, "long": 1200, "strong": 4000, "scout": 600, "change": 0.5
+    "guard": 1200, "hear": 1000, "gather": 800, "long": 1200, "strong": 4000, "scout": 600, "change": 0.5, "guess": 2500
   }
 }

@@ -31,13 +31,13 @@ public sealed partial class BattleSim
             case OrderKind.Make:
             {
                 if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= 40 || !Unlocked(_d.Makes[o.What].Needs)) return;
-                if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); break;
+                if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(_d.Makes[o.What].Made == Made.Refill && o.X >= 1 ? (int)o.X - 1 : -1); break;
             }
             case OrderKind.Unmake:
             {
                 if (ours is null || (uint)o.What >= (uint)ours.Queue.Count) return; var research = _d.Makes[ours.Queue[o.What]].Made == Made.Research;
                 if (o.What == Head(ours, research)) { ref var paid = ref research ? ref ours.RPaid : ref ours.Paid; if (paid) PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); paid = false; if (research) ours.RPart = 0; else ours.Part = 0; }
-                ours.Queue.RemoveAt(o.What); break;
+                ours.Queue.RemoveAt(o.What); if (o.What < ours.For.Count) ours.For.RemoveAt(o.What); break;
             }
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && _d.Recipes[o.What].At != KindOf(ours).Name) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
             case OrderKind.Rally: if (ours is not null) { ours.RallyX = o.X; ours.RallyZ = o.Z; } break;
@@ -270,12 +270,18 @@ public sealed partial class BattleSim
 
     private int HandsAlive() { var n = 0; for (var g = Infantry + _tubes.Length; g < _squads.Length; g++) { var q = _squads[g]; if (q.Trade != Trade.Workers) continue; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act != Act.Dead || !_b[i].Gone) n++; } return n; }
 
-    /// <summary>The soldiers' squad with the largest share of empty places, or -1.</summary>
+    /// <summary>True: this soldiers' squad still stands and has a dead man's place to fill (lying on the field or gone).</summary>
+    private bool Short(int k)
+    {
+        if ((uint)k >= (uint)Infantry) return false; var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Used == 0) return false; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act == Act.Dead) return true; return false;
+    }
+
+    /// <summary>The soldiers' squad with the largest share of empty places, or -1. A dead man still on the field counts as an empty place: the new man takes it at once.</summary>
     private int Thinnest()
     {
         var best = -1; var least = 1f; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Used == 0) continue; var open = false; for (var i = q.First; i < q.First + q.Count && !open; i++) open = _b[i].Act == Act.Dead && _b[i].Gone; if (!open) continue;
+            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Used == 0) continue; var open = false; for (var i = q.First; i < q.First + q.Count && !open; i++) open = _b[i].Act == Act.Dead; if (!open) continue;
             var share = q.Able / (float)q.Count; if (share < least) { least = share; best = k; }
         }
         return best;
@@ -290,14 +296,14 @@ public sealed partial class BattleSim
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; ref var paid = ref research ? ref s.RPaid : ref s.Paid; ref var part = ref research ? ref s.RPart : ref s.Part;
         if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; }
-        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; switch (m.Made)
+        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); var forSquad = at < s.For.Count ? s.For[at] : -1; if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; switch (m.Made)
         {
             case Made.Squad or Made.Engineers:
             {
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; Send(q, Order.Reinforce, s.RallyX, s.RallyZ); q.Hand = m.Made == Made.Engineers ? 1 : 0; }
                 Tell(NewsKind.Good, m.Shown + " ready", x, z); break;
             }
-            case Made.Refill: { var k = Thinnest(); if (k < 0 || RaiseInto(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }
+            case Made.Refill: { var k = Short(forSquad) ? forSquad : Thinnest(); if (k < 0 || RaiseInto(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }
             case Made.Worker: for (var n = 0; n < 4; n++) RaiseHand(Trade.Workers, x + n, z - 8); break;
             case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;

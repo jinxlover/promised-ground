@@ -52,8 +52,10 @@ public sealed partial class BattleData
     /// <param name="SquadEngineer">What a squad's own engineer builds, as a share of a team of Engineers (his squad digs with him).</param>
     /// <param name="LineStep">Metres of a bank or trench line that one price pays for.</param>
     /// <param name="Longest">The longest bank or trench line one order draws.</param>
+    /// <param name="DugStrike">Share of a bug's blow that reaches a man standing in a dug trench line (it must reach down to him).</param>
+    /// <param name="DugBlast">Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.</param>
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
-        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300);
+        float AfterThree = 0.35f, float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f);
 
     public sealed record StartData(int Iron, int Copper, int Nitre, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
@@ -92,9 +94,10 @@ public sealed partial class BattleData
     /// <param name="Dig">Seconds a worker digs or picks to fill a basket; Basket: pieces in one. Fetch: how far from a burrow carriers go for the dead.</param>
     /// <param name="Guard">Metres round a place in which our people are attacked. Hear: round a hurt building of theirs, they find who did it.</param>
     /// <param name="Gather">Metres from its aim at which an attack gathers. Long: seconds an attack may last. Strong: fighters it must have before it goes for the ship. Scout: seconds between scouting parties.</param>
+    /// <param name="Guess">Metres: the circle in which orbit saw the Hive at the landing, shown on the map until the Hive is found. 0: none.</param>
     /// <param name="Change">How fast it changes: the share of new nests that take the shell that did best against what killed most of them. 0: never.</param>
     public sealed record HiveData(int Most, int Iron, int Copper, int Nitre, int Food, int Pits, int Gardens, int Burrows, float Wake, float Think, float Keep, float Boldness, int Most1, float Between, float GiveUp, float Far, float Unknown,
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
-        float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f);
+        float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500);
 }

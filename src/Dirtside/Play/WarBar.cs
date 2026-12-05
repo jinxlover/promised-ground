@@ -129,7 +129,7 @@ public sealed class WarBar : IPlayPart
         if (_makes.Count == 0 && _recipes.Count == 0) return; ui.Space(4); ui.Text("Make", Ui.Dim, 14); var ship = _war!.War.Ours; var n = 0;
         foreach (var m in _makes)
         {
-            if (n++ % 4 != 0) ui.SameLine(); ui.Call("make." + m.Name); if (ui.Button(m.Shown, 176, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (n++ % 4 != 0) ui.SameLine(); ui.Call("make." + m.Name); if (ui.Button(WarPanels.Shown(c, m), 176, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, ship, WarPanels.FillFor(c, m), What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
         foreach (var r in _recipes)
         {

@@ -96,13 +96,21 @@ public sealed class WarPanels : IPlayPart
         var n = 0; foreach (var m in _makes)
         {
             if (m.Side != Side.Humans || m.Made == Made.Research) continue; if (n++ % 2 == 1) ui.SameLine(); ui.Call("make." + m.Name);
-            if (ui.Button(m.Shown, 180, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (ui.Button(Shown(c, m), 180, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, FillFor(c, m), What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
         foreach (var m in _makes) if (m.Side == Side.Humans && m.Made != Made.Research) ui.Text($"{m.Shown}: {Price(m.Cost)}, {m.Seconds:0} s. {m.Means}", Ui.Dim, 13);
         ui.Text("Waiting now (click one to take it back and get its price back):", Ui.Dim, 13);
         Queue(c, ui, b, false); ui.Space(4); ui.Text("Research (one at a time)", Ui.Bone, 15); ResearchButtons(c, ui, b.Number); Queue(c, ui, b, true);
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground..." : "Meeting point", 180)) _rally = !_rally; ui.SameLine(); ui.Text(b.RallyX != 0 || b.RallyZ != 0 ? "New people go there." : "New people wait at the ship.", Ui.Dim, 13);
     }
+
+    /// <summary>Fill a squad goes to the chosen squad (its group number + 1), else to the thinnest (0).</summary>
+    internal static float FillFor(PlayContext c, in MakeInfo m)
+    {
+        if (m.Made != Made.Refill || c.Sight is not { } s) return 0; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && c.Chosen.Contains(g.Number)) return g.Number + 1; return 0;
+    }
+    /// <summary>"Fill squad 5" while squad 5 is chosen.</summary>
+    internal static string Shown(PlayContext c, in MakeInfo m) { var f = FillFor(c, m); return f >= 1 ? $"Fill squad {f:0}" : m.Shown; }
 
     /// <summary>What waits in one of the two lines. A click takes one back and pays it back.</summary>
     private void Queue(PlayContext c, IUi ui, in BuildingNow b, bool research)

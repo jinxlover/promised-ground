@@ -24,6 +24,8 @@ public sealed partial class PlaySmoke
             { var p = from + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); var g = W.CanBuild(new Order(OrderKind.Build, -1, p.X, p.Y, p.X, p.Y + 10, k)); if (g.Can && g.CanPay) return p; }
         var why = W.CanBuild(new Order(OrderKind.Build, -1, from.X, from.Y, from.X, from.Y + 10, k)); Check(false, $"nowhere for a {kind}: {why.Why}"); return from;
     }
+    /// <summary>The nearest found field of this ore to the ship.</summary>
+    private Vector2 Field(Good good) { var s = Ship(); var best = new Vector2(s.X, s.Z); var least = float.MaxValue; var p = new PatchNow[256]; var n = W.CopyPatches(p); for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && Vector2.Distance(new(p[i].X, p[i].Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = new(p[i].X, p[i].Z); } return best; }
     /// <summary>Looks there, then puts the building in hand down by a click.</summary>
     private void PutDown(Func<Vector2> at) { var p = Vector2.Zero; Do(2, () => { p = at(); See(p, 160); Console.WriteLine($"  putting it at {p.X:0} {p.Y:0}"); }); Do(40, () => { }); Mouse(() => Seen(p), 4); Button(0); Do(10, () => { }); }
     private GroupInfo? Nearest(GroupKind kind) { var s = Ship(); GroupInfo? best = null; var least = float.MaxValue; foreach (ref readonly var g in C.Sight!.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = g; } return best; }
@@ -52,15 +54,23 @@ public sealed partial class PlaySmoke
         ClickGroup(GroupKind.Squad); Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 25, g.Z + 10)) : new Vector2(5), 4); Button(1); Step("move", 300);
         ClickGroup(GroupKind.Engineers); Step("engineers", 300);
         ClickName("build"); Step("bar", 120); ClickName("build.mine"); Step("mine", 120); Picture("tutorial_mine.png", 5);
-        PutDown(() => { var s = Ship(); var best = new Vector2(s.X, s.Z); var least = float.MaxValue; var p = new PatchNow[256]; var n = W.CopyPatches(p); for (var i = 0; i < n; i++) if (p[i].Good == Good.Iron && p[i].Found && Vector2.Distance(new(p[i].X, p[i].Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = new(p[i].X, p[i].Z); } return Spot("mine", best); }); Step("place mine", 300);
+        PutDown(() => Spot("mine", Field(Good.Iron))); Step("place mine", 300);
         ClickName("build"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
-        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 9000); Do(2, () => C.Speed = 1);
+        ClickName("build"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Nitre))); Step("nitre", 300);
+        ClickName("build"); ClickName("build.farm"); PutDown(() => { var s = Ship(); return Spot("farm", new Vector2(s.X - 60, s.Z + 50)); }); Step("farm", 300);
+        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => C.Speed = 1);
         ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300);
         Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10); ClickName("make.squad"); Step("squad", 300);
         ClickName("build"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
-        foreach (var id in (string[])["trucks", "box", "think", "green", "orders", "ghosts", "formations"]) { if (id == "orders") Picture("tutorial_orders.png", 5); if (id == "formations") Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("tutorial.next"); Step(id, 60); }
-        Picture("tutorial_holdfire.png", 10); ClickName("tutorial.next"); Step("hold fire", 60); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go"));
-        Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
+        foreach (var id in (string[])["trucks", "box", "think", "green"]) { ClickName("tutorial.next"); Step(id, 60); }
+        // The orders are practised: each step waits for its key or button; Next is not offered.
+        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); Mouse(() => Nearest(GroupKind.Squad) is { } a ? Seen(new Vector2(a.X + 20, a.Z - 15)) : new Vector2(5), 4); Button(0); Step("attack", 120);
+        ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60);
+        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
+        Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);
+        Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("formation.line"); Step("formations", 60);
+        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
+        Do(2, () => Check(_app.Ui.Where("map.hive", out _), "the goal step has no circle for the Hive on the map")); Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
 
         // ---- Every panel's buttons, once.
         Do(2, () => C.ChosenBuilding = -1); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; });

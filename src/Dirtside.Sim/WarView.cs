@@ -89,8 +89,10 @@ public enum NewsKind : byte { Told, Good, Bad, Alarm }
 /// <summary>Something the player should hear of. Plain words, no names of soldiers, no jokes.</summary>
 public readonly record struct News(int Tick, NewsKind Kind, string Words, float X, float Z);
 
-/// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the bugs fight. Left: how many more squads fit into this war.</summary>
-public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link);
+/// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the bugs fight. Left: how many more squads fit into this war.
+/// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.</summary>
+public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link,
+    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false);
 
 /// <summary>A battle that is part of a war: headquarters, digging, making, carrying, building. Called between steps, from one thread. All Copy calls fill what fits and return how many.</summary>
 public interface IWar : ICommanded

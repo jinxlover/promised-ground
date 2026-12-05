@@ -191,7 +191,7 @@ public sealed partial class BattleSim
                 for (var i = 0; i < q.Count && n < into.Length; i++)
                 {
                     ref var b = ref _b[q.First + i]; if (!b.Able) continue; var yaw = o.Kind == OrderKind.Face ? MathF.Atan2(o.X - q.X, o.Z - q.Z) : float.IsNaN(q.PostYaw[i]) ? MathF.Atan2(q.PostX[i] - b.X, q.PostZ[i] - b.Z) : q.PostYaw[i];
-                    float px = o.Kind == OrderKind.Face ? b.X : q.PostX[i], pz = o.Kind == OrderKind.Face ? b.Z : q.PostZ[i]; var trench = o.Kind == OrderKind.Face ? b.InTrench : q.PostNode[i] >= 0; var cover = trench ? 1 : CoverAt(px, pz, yaw);
+                    float px = o.Kind == OrderKind.Face ? b.X : q.PostX[i], pz = o.Kind == OrderKind.Face ? b.Z : q.PostZ[i]; var trench = (o.Kind == OrderKind.Face ? b.InTrench : q.PostNode[i] >= 0) || _w is not null && _g.DugIn(px, pz); var cover = trench ? 1 : CoverAt(px, pz, yaw);
                     into[n++] = new PostGuess(b.Id, px, pz, yaw, cover, trench || cover > 0.35f ? Act.TakeCover : Act.Aim, trench); if (_takenN < _taken.Length) _taken[_takenN++] = new Vector2(px, pz);
                 }
                 Array.Copy(_keepX, q.PostX, size); Array.Copy(_keepZ, q.PostZ, size); Array.Copy(_keepYaw, q.PostYaw, size); Array.Copy(_keepNode, q.PostNode, size); q.Anchor = anchor; q.Face = face;

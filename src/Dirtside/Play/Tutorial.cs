@@ -53,20 +53,25 @@ public sealed class Tutorial : IPlayPart
             new("mine", "Click Mine.", "The bar is open at the bottom. Click the button that says Mine.", c => Bar(c) ? "build.mine" : "build", c => Planning(c, "mine") || Stands(c, "mine")),
             new("place mine", "A mine digs the ore under it. Ore shows as coloured ground. Click on the lit iron. Green means it can stand there.", "Move the mouse over the lit place. Where the outline is green, click. Red says why not.", c => Planning(c, "mine") ? "land:iron" : Bar(c) ? "build.mine" : "build", c => Stands(c, "mine")),
             new("works", "Now an ammunition works. Press Build, click Ammunition works, and put it on open ground near the ship.", "Build, then Ammunition works, then a click where the outline is green.", c => Planning(c, "ammo_works") ? "" : Bar(c) ? "build.ammo_works" : "build", c => Stands(c, "ammo_works")),
-            new("wait", "The Engineers walk there and build, one outline after another. When nothing is left to build, they mend. Make time go faster: click 16x at the top. It slows down by itself when something happens.", "Wait until both are built. 16x at the top makes it quicker.", _ => "time.16x", c => Finished(c, "mine") && Finished(c, "ammo_works")),
+            new("nitre", "Ammunition is made from iron and nitre. You need a mine on nitre too. Press Build, click Mine, and click on the lit nitre.", "Build, then Mine, then a click on the lit nitre, where the outline is green.", c => Planning(c, "mine") ? "land:nitre" : Bar(c) ? "build.mine" : "build", c => MineOn(c, Good.Nitre)),
+            new("farm", "New people cost food. Build a farm: Build, Farm, then a click on open ground near the ship. Workers from the ship work the mines, the farm and the works.", "Build, then Farm, then a click where the outline is green.", c => Planning(c, "farm") ? "" : Bar(c) ? "build.farm" : "build", c => Stands(c, "farm")),
+            new("wait", "The Engineers walk there and build, one outline after another. When nothing is left to build, they mend. Make time go faster: click 16x at the top. It slows down by itself when something happens.", "Wait until all four are built. 16x at the top makes it quicker.", _ => "time.16x", c => Finished(c, "ammo_works") && Finished(c, "farm") && MineOn(c, Good.Iron, true) && MineOn(c, Good.Nitre, true)),
             new("recipe", "Click your ammunition works. Then click Rounds. Rounds are ammunition for rifles.", "First click the ammunition works on the ground. Its panel opens. Then click Rounds.", c => Chosen(c, "ammo_works") ? "recipe.rounds" : "land:ammo_works", c => Makes(c, "ammo_works", "Rounds")),
             new("ship", "Now order new people. Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
-            new("squad", "Click Rifle squad. It costs food. Several orders can wait in line.", "In the ship's panel, click the button that says Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? "make.squad" : "land:ship", c => c.Deeds.Times("make squad") > 0 || c.Deeds.Times("press make.squad") > 0),
+            new("squad", "Click Rifle squad. It costs food. Several orders can wait in line. Fill a squad sends one new man to a squad that has lost men.", "In the ship's panel, click the button that says Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? "make.squad" : "land:ship", c => c.Deeds.Times("make squad") > 0 || c.Deeds.Times("press make.squad") > 0),
             new("depot", "Ammunition travels by itself. Build a depot near your soldiers: Build, Depot, then click.", "Build, then Depot, then a click where the outline is green.", c => Planning(c, "depot") ? "" : Bar(c) ? "build.depot" : "build", c => Stands(c, "depot")),
             new("trucks", "Trucks fill the depot by themselves. Squads near it take what they need. You never hand it out. The Supply panel shows how it goes.", "Click Next when you have read this.", _ => "panel.supply", _ => false, Next: true),
-            new("box", "When a squad runs out, an empty box shows over it. It means no ammunition reaches them. The Supply panel says why.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
+            new("box", "When a squad runs out, an empty box shows over it. It means no ammunition reaches them. The Supply panel says why: often a mine, the farm or the works is short of something.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
             new("think", "Your soldiers look after themselves. They take cover, help each other, fetch ammunition and shoot.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
             new("green", "Green soldiers shoot early, far and badly. Veterans, and squads with an officer near them, wait until bugs come closer. Then they hit more.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
-            new("orders", $"What each order does. Right click: go there. Right click a bug: attack it. {KeyMap.Shown(K("attack"))}: attack-move, fight whatever they meet. {KeyMap.Shown(K("stop"))}: stop. {K("hold")}: hold here. {K("back")}: fall back, away from the bugs. Hold Shift: do this next. The buttons at the bottom left do the same. The armed truck from the gun works takes the same orders.", "Click Next when you have read this.", _ => "order.move", _ => false, Next: true),
-            new("ghosts", "Select a squad. Hold the right button and drag. Each soldier shows a ghost where he will stand. Let go, and they go there.", "Select soldiers first. Then hold the right button down, move the mouse, and let go.", _ => "", c => c.Deeds.Times("ghosts") > 0, Next: true),
-            new("formations", $"{K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the buttons at the bottom left, choose how a squad stands: line, loose, column, ring.", "Click Next when you have read this.", _ => "", c => c.Deeds.Times("formation line") + c.Deeds.Times("formation loose") + c.Deeds.Times("formation column") + c.Deeds.Times("formation ring") > 0, Next: true),
-            new("hold fire", $"Until now your squads held their fire. The tutorial did that. From now on they shoot at any bug in range. {K("holdfire")} turns hold fire on and off. The bugs leave you alone until your side shoots at them. Then the whole Hive comes.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
-            new("goal", "Your goal: collect resources, build, and destroy the Hive. Keep your ship standing. The tutorial ends here.", "Click Done.", _ => "", _ => false, Next: true),
+            new("attack", $"Now the orders. Attack-move: select a squad, press {KeyMap.Shown(K("attack"))} or the Attack button, then click on the ground. They walk there and fight whatever they meet on the way.", $"Click a soldier first. Then {KeyMap.Shown(K("attack"))}, then a click on the ground a little away.", c => Has(c, GroupKind.Squad) ? "order.attack" : "land:squad", c => Since(c, "order attack") > 0),
+            new("stop", $"Stop: press {KeyMap.Shown(K("stop"))} or the Stop button. They stop where they are and forget the order.", $"With the squad still selected, press {KeyMap.Shown(K("stop"))}.", c => Has(c, GroupKind.Squad) ? "order.stop" : "land:squad", c => Since(c, "order stop") > 0),
+            new("hold", $"Hold: press {K("hold")} or the Hold button. They stay on this spot and fight from it. They will not chase.", $"With the squad selected, press {K("hold")}.", c => Has(c, GroupKind.Squad) ? "order.hold" : "land:squad", c => Since(c, "order hold") > 0),
+            new("back", $"Fall back: press {K("back")} or the Fall back button. They go away from the bugs, into a trench line, behind a bank or to a depot. Hold Shift with any order: they do it after what they do now. The armed truck takes the same orders.", $"With the squad selected, press {K("back")}.", c => Has(c, GroupKind.Squad) ? "order.back" : "land:squad", c => Since(c, "order back") > 0),
+            new("ghosts", "Select a squad. Hold the right button and drag. Each soldier shows a ghost where he will stand. Let go, and they go there.", "Select soldiers first. Then hold the right button down, move the mouse, and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0),
+            new("formations", $"Formations: {K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the buttons at the bottom left, choose how a squad stands: line, loose, column, ring. Pick one now.", $"With a squad selected, press {K("line")} or click Line at the bottom left.", c => Has(c, GroupKind.Squad) ? "formation.line" : "land:squad", c => Since(c, "formation line") + Since(c, "formation loose") + Since(c, "formation column") + Since(c, "formation ring") > 0),
+            new("hold fire", $"Until now your squads held their fire. The tutorial did that. From now on they shoot at any bug in range. The bugs leave you alone until your side shoots at them. Then the whole Hive comes. {K("holdfire")} turns hold fire on and off: press it twice now, on and off again.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2),
+            new("goal", $"Your goal: find and destroy the Hive. Keep your ship standing. Orbit saw the Hive inside the red circle on the map at the bottom right ({K("map")}: the whole map). Send a squad there to find it. Keep collecting resources and building. The tutorial ends here.", "Click Done.", _ => "map.hive", _ => false, Next: true),
         ];
     }
 
@@ -79,6 +84,16 @@ public sealed class Tutorial : IPlayPart
     private static bool Zoomed(PlayContext c) => Of(c) is { } t && (c.Camera.ViewWidthMetres > t._width * 1.5f || c.Camera.ViewWidthMetres < t._width / 1.5f);
     private static bool Has(PlayContext c, GroupKind kind) { if (c.Sight is not { } s) return false; foreach (ref readonly var g in s.Groups) if (g.Kind == kind && g.Side == Side.Humans && c.Chosen.Contains(g.Number)) return true; return false; }
     private static bool Bar(PlayContext c) => c.BarOpen || c.Planning >= 0;
+    /// <summary>How often the player has done this since the step began.</summary>
+    private static int Since(PlayContext c, string deed) => Of(c) is { } t ? c.Deeds.Times(deed) - t._was.GetValueOrDefault(deed) : 0;
+    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring"];
+    private readonly Dictionary<string, int> _was = [];
+    /// <summary>One of our mines stands on (finished: and is built on) the nearest found field of this ore to the ship.</summary>
+    private static bool MineOn(PlayContext c, Good good, bool finished = false)
+    {
+        if (c.Sight is not { } s || Land(c, good == Good.Nitre ? "nitre" : "iron") is not { } f) return false; var k = KindNumber(c, "mine"); if (k < 0) return false;
+        foreach (ref readonly var b in s.Buildings) if (b.Side == Side.Humans && b.Kind == k && !b.Ruin && (!finished || b.Built >= 1) && Vector2.Distance(new(b.X, b.Z), f.At) < f.Radius + 12) return true; return false;
+    }
     private static bool Sent(PlayContext c)
     {
         if (c.Sight is not { } s || Of(c) is not { } t) return false; if (c.Deeds.Times("order move") + c.Deeds.Times("order attack") > 0 && t._entered == t._step && c.Deeds.Last.StartsWith("order", StringComparison.Ordinal)) return true;
@@ -101,7 +116,7 @@ public sealed class Tutorial : IPlayPart
     {
         _now += input.Dt; _current = this; if (_step < 0 || c.War is null) return; if (_step >= _steps.Count) { _step = -1; return; }
         if (_entered != _step) Enter(c);
-        var s = _steps[_step]; if (!s.Next && s.Done(c)) { Advance(); return; } if (s.Next && s.Done(c) && s.Id is "ghosts" or "formations") { Advance(); return; }
+        var s = _steps[_step]; if (!s.Next && s.Done(c)) { Advance(); return; }
         // A wrong click does no harm: before the soldiers are told to move, the right button gives no order. Either way the step says again what to do.
         var wrong = input.LeftPressed && !input.OverPanel || input.RightPressed && !input.OverPanel; if (wrong && _now - _enteredAt > 0.4f) { _wrong++; _againAt = _now; }
         if (_step < 5 && input.RightPressed && !input.OverPanel) input.RightPressed = false;
@@ -115,7 +130,7 @@ public sealed class Tutorial : IPlayPart
 
     private void Enter(PlayContext c)
     {
-        _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear();
+        _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear(); _was.Clear(); foreach (var d in Watched) _was[d] = c.Deeds.Times(d);
         if (c.Sight is { } s) foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans) _sentFrom[g.Number] = new Vector2(g.ToX, g.ToZ);
         c.Deeds.Did("tutorial " + _steps[_step].Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {_steps[_step].Id}");
         if (_steps[_step].Id == "hold fire" && _holding) { _holding = false; Hold(c, false); }
@@ -174,7 +189,7 @@ public sealed class Tutorial : IPlayPart
         var r = Math.Clamp(m.Radius / MathF.Max(1, c.Camera.ViewWidthMetres) * ui.Size.X, 40, 220); hole = new Vector4(q - new Vector2(r), q.X + r, q.Y + r); _pointAt = q; return true;
     }
 
-    /// <summary>What on the land: our first squad, our Engineers, the ship, a building, the iron nearest the ship.</summary>
+    /// <summary>What on the land: our first squad, our Engineers, the ship, a building, the iron or nitre nearest the ship.</summary>
     private static (Vector2 At, float Radius)? Land(PlayContext c, string what)
     {
         if (c.Sight is not { } s || c.War is not { } war) return null; war.Building(war.War.Ours, out var ship); var home = new Vector2(ship.X, ship.Z);
@@ -183,9 +198,9 @@ public sealed class Tutorial : IPlayPart
             case "ship": return (home, 40);
             case "squad" or "engineers":
                 { var kind = what == "squad" ? GroupKind.Squad : GroupKind.Engineers; (Vector2, float)? best = null; var least = float.MaxValue; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), home) is var d && d < least) { least = d; best = (new(g.X, g.Z), 12); } return best; }
-            case "iron":
+            case "iron" or "nitre":
                 {
-                    Span<PatchNow> p = stackalloc PatchNow[256]; var n = war.CopyPatches(p); (Vector2, float)? best = null; var least = float.MaxValue; for (var i = 0; i < n; i++) if (p[i].Good == Good.Iron && p[i].Found && p[i].Left > 0 && Vector2.Distance(new(p[i].X, p[i].Z), home) is var d && d < least) { least = d; best = (new(p[i].X, p[i].Z), MathF.Max(15, p[i].Radius)); }
+                    var good = what == "iron" ? Good.Iron : Good.Nitre; Span<PatchNow> p = stackalloc PatchNow[256]; var n = war.CopyPatches(p); (Vector2, float)? best = null; var least = float.MaxValue; for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && p[i].Left > 0 && Vector2.Distance(new(p[i].X, p[i].Z), home) is var d && d < least) { least = d; best = (new(p[i].X, p[i].Z), MathF.Max(15, p[i].Radius)); }
                     return best;
                 }
             default: return Ours(c, what) is { } b ? (new Vector2(b.X, b.Z), 20) : null;

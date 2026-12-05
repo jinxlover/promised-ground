@@ -13,6 +13,8 @@ internal sealed class Structure
     public int Patch = -1, Recipe = -1, Crew, Tube = -1; public float Work, RallyX, RallyZ; public int HurtAt = -100000;
     /// <summary>A headquarters' list of things to make (<see cref="BattleData.Makes"/>), and how much of the first is done.</summary>
     public readonly List<int> Queue = new(64); public float Part; public bool Paid;
+    /// <summary>Beside <see cref="Queue"/>, one for each: the squad a Fill a squad is for, or -1: the thinnest.</summary>
+    public readonly List<int> For = new(64);
     /// <summary>Why it stands still, for the player. "": it doesn't.</summary>
     public string Why = "";
     // ---- build (BattleSim.War.Build.cs). Long: a bank or trench line this many metres long through X, Z along Yaw; Laid: metres of it dug so far. Hands: men's ticks of work since the last count.
@@ -114,17 +116,20 @@ public sealed partial class BattleSim
     }
 
     /// <summary>New men fill the places of the dead in a squad that still stands. They are put down at x, z, armed, and go to their places in the squad (far away: give them a way, or a ride).
-    /// How many came; 0: no such squad, or nobody is missing. This is how the ship fills a thin squad. One thread.</summary>
+    /// How many came; 0: no such squad, or nobody is missing. A dead man still lying on the field gives his place at once (he is taken off it). This is how the ship fills a thin squad. One thread.</summary>
     private int RaiseInto(int squad, int many, float x, float z)
     {
         if ((uint)squad >= (uint)Infantry) return 0; var q = _squads[squad]; if (q.Able == 0) return 0; var n = 0;
         for (var m = 0; m < q.Count && n < many; m++)
         {
-            var i = q.First + m; if (_b[i].Act != Act.Dead || !_b[i].Gone) continue; var role = q.Trade == Trade.Engineers || m == 5 ? Role.Engineer : m switch { 1 => Role.Gunner, 2 => Role.Assistant, 3 => Role.Launcher, 4 => Role.Medic, _ => Role.Rifleman };
+            var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); var role = q.Trade == Trade.Engineers || m == 5 ? Role.Engineer : m switch { 1 => Role.Gunner, 2 => Role.Assistant, 3 => Role.Launcher, 4 => Role.Medic, _ => Role.Rifleman };
             _b[i] = Person(NewId(i), q.I, m, role, _dice.Range(_d.People.SkillLeast, _d.People.SkillMost)); Stand(ref _b[i], x + n % 4 * 1.5f, z + n / 4 * 1.5f, -1); SetPost(i); n++; q.Used = Math.Max(q.Used, m + 1);
         }
         q.Able += n; q.Fit += n; return n;
     }
+
+    /// <summary>A dead man still on the field is taken off it, so that a new man can have his place at once (Fill a squad). A bug carrying him lets go. One thread.</summary>
+    private void TakeOff(int i) { ref var b = ref _b[i]; if (b.Carrier >= 0 && b.Carrier < _b.Length && _b[b.Carrier].Carries == i) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; } b.Carrier = -1; b.Gone = true; }
 
     // ---- Buildings
 
@@ -207,7 +212,7 @@ public sealed partial class BattleSim
     {
         for (var g = Infantry + _tubes.Length; g < _squads.Length; g++)
         {
-            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead || !_b[i].Gone) continue; var kind = trade == Trade.Trucks ? "truck" : "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); return true; }
+            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); var kind = trade == Trade.Trucks ? "truck" : "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); return true; }
         }
         return false;
     }

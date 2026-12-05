@@ -73,10 +73,13 @@ public sealed partial class BattleSim
         if (part == 11 && On(CheatKind.TheirsLive)) return; b.PartsLost |= (ushort)(1 << part); Tally.PartsOff++; _h.Add(new Happening(HappeningKind.PartOff, at, b.Id, -1, (ushort)part, b.X, b.Z, _d.Kinds[b.Kind].Height * 0.5f, push, 1)); if (part < 6) b.Bleed += b.Full * 0.012f; if (part == 11) b.Hp = 0;
     }
 
+    /// <summary>A man of ours standing in a dug trench line of a war (the old battle's trenches use <see cref="Body.InTrench"/>). One thread.</summary>
+    private bool DugIn(in Body b) => _w is not null && b.Side == Side.Humans && !b.InTrench && !b.Riding && _g.DugIn(b.X, b.Z);
+
     private void Struck(in Fx f)
     {
         ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
-        if (v.Side == Side.Humans) { _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind && !On(CheatKind.NoStun)) { v.Climb = MathF.Max(v.Climb, 0.8f); } HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); }
+        if (v.Side == Side.Humans) { var dug = DugIn(v); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full))); if (a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun)) { v.Climb = MathF.Max(v.Climb, 0.8f); } HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); }
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Kill(f.B, dir * 3, 0, f.At); } }
     }
 
@@ -143,8 +146,8 @@ public sealed partial class BattleSim
             for (var e = from; e < to; e++)
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (!b.Alive || b.Gone) continue; var k = _d.Kinds[b.Kind]; float dx = b.X - x, dz = b.Z - z, full = MathF.Sqrt(dx * dx + dz * dz), d = MathF.Max(0, full - k.Radius * 0.7f); if (d > far) continue;
-                var shield = 1f; if (b.InTrench) shield = inside && b.Node >= 0 && _g.PathLength(b.Node, node) < 4 ? 1.25f : d < 1.2f ? 0.7f : 0.1f; else if (inside) shield = 0.25f; else if (full > 2 && !_g.Clear(x, eye, z, b.X, _s[i].Foot + (_s[i].Head - _s[i].Foot) * 0.6f, b.Z, 0.6f)) shield = 0.12f; if (b.Down || b.Act is Act.TakeCover or Act.Crawl && !b.InTrench) shield *= 0.6f;
-                var dir = new Vector3(dx, 1.2f + near * 0.5f, dz) / MathF.Max(1, full); if (b.Side == Side.Humans) { b.Press = MathF.Min(1.4f, b.Press + (1 - d / far) * (b.InTrench ? 0.5f : 1.1f)); if (d < _d.People.ShellNear && _b[by].Side == Side.Humans && what < 2) b.Nerve -= 5; }
+                var dug = DugIn(b); var shield = 1f; if (dug) shield = d < 1.2f ? 0.7f : _d.Builders.DugBlast; else if (b.InTrench) shield = inside && b.Node >= 0 && _g.PathLength(b.Node, node) < 4 ? 1.25f : d < 1.2f ? 0.7f : 0.1f; else if (inside) shield = 0.25f; else if (full > 2 && !_g.Clear(x, eye, z, b.X, _s[i].Foot + (_s[i].Head - _s[i].Foot) * 0.6f, b.Z, 0.6f)) shield = 0.12f; if (b.Down || b.Act is Act.TakeCover or Act.Crawl && !b.InTrench) shield *= 0.6f;
+                var dir = new Vector3(dx, 1.2f + near * 0.5f, dz) / MathF.Max(1, full); if (b.Side == Side.Humans) { b.Press = MathF.Min(1.4f, b.Press + (1 - d / far) * (b.InTrench || dug ? 0.5f : 1.1f)); if (d < _d.People.ShellNear && _b[by].Side == Side.Humans && what < 2) b.Nerve -= 5; }
                 else { b.Hurt = 1; var h = _houses[b.Group]; if (_w is not null && _b[by].Side == Side.Humans) Stung(h, by); if (what < 2 && h.LastBlast != Tally.Blasts) { if (_tick - h.ShelledAt > 160) h.Shelled = 0; h.ShelledAt = _tick; h.LastBlast = Tally.Blasts; h.Shelled++; } }
                 var blast = d < near ? damage * (1 - 0.65f * d / near) * shield : 0; var splinters = d < near ? 0 : damage * 0.34f * (1 - (d - near) / (far - near)) * (1 - (d - near) / (far - near)) * shield; if (i == struck) blast = MathF.Max(blast, damage);
                 if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }

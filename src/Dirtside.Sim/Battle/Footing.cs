@@ -130,6 +130,9 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>Digs a shell hole: a bowl 0.3 r deep with a raised rim. Holes deepen each other, to a limit.</summary>
     public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f); } else Stamp(x, z, r * 1.7f, r, 0); }
 
+    /// <summary>In a war: true where a trench line has been dug (on its floor). The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs). Read from one thread only.</summary>
+    public bool DugIn(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t < Earth.FloorHalf + 0.25f;
+
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
     public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); Resample((x0 + x1) / 2, (z0 + z1) / 2, MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4); }
 

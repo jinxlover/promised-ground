@@ -16,6 +16,13 @@ public sealed partial class BattleSim : IWar
     public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, "")).ToArray();
     public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i))).ToArray();
 
+    /// <summary>Where orbit saw the Hive at the landing: a circle of radius Guess that holds it, its middle off the Hive by up to half of that, the same in every run of this war.</summary>
+    private (float X, float Z, float R) HiveGuess()
+    {
+        var w = _w!; var r = _d.Hive.Guess; if (r <= 0) return (0, 0, 0); var h = Dice.Mix((ulong)w.Hive.Number * 0x9E3779B97F4A7C15UL ^ BitConverter.SingleToUInt32Bits(w.Hive.X) ^ (ulong)BitConverter.SingleToUInt32Bits(w.Hive.Z) << 32);
+        var a = (h & 0xFFFF) / 65536f * MathF.Tau; var off = (h >> 16 & 0xFFFF) / 65536f * 0.5f * r; return (w.Hive.X + MathF.Sin(a) * off, w.Hive.Z + MathF.Cos(a) * off, r);
+    }
+
     public WarNow War
     {
         get
@@ -26,7 +33,7 @@ public sealed partial class BattleSim : IWar
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthOf(w.Hive), w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link);
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthOf(w.Hive), w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known);
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
