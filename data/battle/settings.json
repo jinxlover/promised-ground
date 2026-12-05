@@ -48,6 +48,7 @@
     "refill": {"many": "one new soldier for a thin squad", "one": "one new soldier for a thin squad", "tab": "Prices"},
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
     "artillery": {"many": "research: artillery", "one": "research: artillery", "tab": "Prices"},
+    "officer": {"many": "an officer", "one": "an officer", "tab": "Prices"},
     "nest": {"many": "a nest of bugs", "one": "a nest of bugs", "tab": "The Hive"},
     "small": {"many": "small planets", "one": "small planet", "tab": "Planet"},
     "standard": {"many": "standard planets", "one": "standard planet", "tab": "Planet"},

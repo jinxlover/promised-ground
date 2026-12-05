@@ -3,6 +3,6 @@
   "hive": {
     "most": 20000, "iron": 200, "copper": 60, "nitre": 60, "food": 400, "pits": 2, "gardens": 3, "burrows": 8,
     "wake": 60, "think": 10, "keep": 0.4, "boldness": 0.5, "most1": 8, "between": 75, "giveUp": 0.45, "far": 900, "unknown": 0.6,
-    "returns": 0.5, "link": 700, "linkPsybug": 80, "waver": 15, "spread": 300, "workers": 0.1
+    "returns": 0.5, "link": 2000, "linkPsybug": 80, "waver": 15, "spread": 300, "workers": 0.1
   }
 }

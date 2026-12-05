@@ -43,7 +43,7 @@ public readonly record struct BuildingInfo(int Number, string Name, string Shown
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
 public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);
 
-public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest }
+public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest, Officer }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.</summary>
 public readonly record struct MakeInfo(int Number, string Name, string Shown, string Means, Side Side, Made Made, Cost Cost, float Seconds, bool Done, string Why);
@@ -59,6 +59,9 @@ public readonly record struct StockNow(Good Good, int Has, float In, float Out);
 
 /// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
 public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why);
+
+/// <summary>A circle in which the Hive's link reaches every bug: its own, a psy tower's. Only those our side knows of.</summary>
+public readonly record struct LinkNow(int Building, float X, float Z, float Reach);
 
 public enum LineState : byte { Quiet, Moving, Waiting, Cut }
 
@@ -104,6 +107,11 @@ public interface IWar : ICommanded
     int CopyLines(Span<LineNow> into);
     /// <summary>The way of a line, as the trucks drive it.</summary>
     int CopyLineWay(in LineNow line, Span<Vector2> into);
+    /// <summary>The roads wheels have worn: the middle of every 64 m square through which one runs.</summary>
+    int CopyRoads(Span<Vector2> into);
+    int CopyLinks(Span<LinkNow> into);
+    /// <summary>For the developer panel only: what the Hive is about, in plain words with places, newest first. It tells what our side can't know.</summary>
+    int CopyThoughts(Span<News> into);
     int CopyPatches(Span<PatchNow> into);
     /// <summary>The planet as it was made: headquarters, every field (the hidden ones too), the ground and its coarse overview. Null: the war is on a small proving ground.</summary>
     PlanetMap? Map => null;

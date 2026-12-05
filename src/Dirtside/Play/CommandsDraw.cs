@@ -40,7 +40,7 @@ public sealed partial class Commands
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); }
-            if (!signs) c.Labels.Say((Ui)ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
+            if (!signs) c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
         }
     }
 

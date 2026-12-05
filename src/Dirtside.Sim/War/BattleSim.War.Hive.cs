@@ -38,6 +38,10 @@ public sealed partial class BattleSim
         }
     }
 
+    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !s.Stands || !s.Known && !ShowAll) continue; var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
+    /// <summary>STAND-IN: it has no thoughts yet.</summary>
+    public int CopyThoughts(Span<News> into) => 0;
+
     /// <summary>Which way a waiting household looks: towards our ship.</summary>
     private Vector3 Facing(Household h) => new(_w!.Ship.X, 0, _w.Ship.Z);
     /// <summary>Where a household goes that is called back: home, each to its own place round the Hive.</summary>

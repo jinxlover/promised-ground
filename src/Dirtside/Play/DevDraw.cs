@@ -36,14 +36,14 @@ public sealed partial class DevPart
             var n = ((ICommanded)s).CopyGroups(_g); for (var i = 0; i < n; i++)
             {
                 ref var g = ref _g[i]; if (g.Able == 0) continue; var ink = g.Side == Side.Humans ? Pale with { W = 0.95f } : Rust with { W = 1 }; var at = new Vector2(g.X, g.Z); if (_paths) Path(ui, s.CopyGroupWay(g.Number, _way), ink with { W = 0.5f });
-                if (_going && s.Wants(g.Number, out var from, out var to)) { ui.Line(from, to, ink with { W = 0.35f }, 1.5f); ui.Ring(to, 2.5f, ink, 2); c.Labels.Say((Ui)ui, _feed!.Name(g.Number) + " goes", to, 1, Labels.Debug, _feed.Name(g.Number), ink, 12); }
+                if (_going && s.Wants(g.Number, out var from, out var to)) { ui.Line(from, to, ink with { W = 0.35f }, 1.5f); ui.Ring(to, 2.5f, ink, 2); c.Labels.Say(ui, _feed!.Name(g.Number) + " goes", to, 1, Labels.Debug, _feed.Name(g.Number), ink, 12); }
                 if (!told || Vector2.Distance(at, f) > (c.Camera.ViewWidthMetres > 480 ? c.Camera.ViewWidthMetres * 0.6f : r * 2.2f)) continue; var pen = (Ui)ui; if (pen.Project is null || !pen.Project(at, 3, out var on)) continue; var key = Labels.Group(g.Number);
                 // From far only numbers. Why they do it: only for those in hand and for whoever is under the cursor.
                 if (c.Camera.ViewWidthMetres > 480) { if (c.War is not null || !c.Chosen.Contains(g.Number)) c.Labels.Say(key, on, Labels.Debug, [new LabelLine(_feed!.Name(g.Number), ink, 12)]); continue; } if (!c.Chosen.Contains(g.Number)) /* else his ordinary label says it */ c.Labels.Say(key, on, Labels.Debug, [new LabelLine($"{_feed!.Name(g.Number)}: {s.DoingOf(g.Number)} ({g.Able})", ink, 13)]);
                 if ((c.Chosen.Contains(g.Number) || Vector2.Distance(on, _cursor) < 60) && _feed!.Last(g.Number, out var d)) c.Labels.Say(key, on, Labels.Debug, [new LabelLine(FormattableString.Invariant($"{(s.Tick - d.Tick) / 20:0} s ago: {BattleSim.Spaced(d.What.ToString())}{(d.Why == Why.None ? "" : ", because: " + BattleSim.Spaced(d.Why.ToString()))}"), ink with { W = 0.75f }, 12)]);
             }
         }
-        if (_shells) { var n = s.CopyShells(_falling); for (var i = 0; i < n; i++) { ref var b = ref _falling[i]; var at = new Vector2(b.X, b.Z); ui.Ring(at, MathF.Max(0.6f, 2.3f * MathF.Cbrt(b.Kg)), Red, 2); if (b.Seconds > 0.3f) c.Labels.Say((Ui)ui, Labels.Building(i) + " falls", at, 1, Labels.Debug, FormattableString.Invariant($"{b.What} {b.Seconds:0.0}"), Red, 12); } }
+        if (_shells) { var n = s.CopyShells(_falling); for (var i = 0; i < n; i++) { ref var b = ref _falling[i]; var at = new Vector2(b.X, b.Z); ui.Ring(at, MathF.Max(0.6f, 2.3f * MathF.Cbrt(b.Kg)), Red, 2); if (b.Seconds > 0.3f) c.Labels.Say(ui, Labels.Building(i) + " falls", at, 1, Labels.Debug, FormattableString.Invariant($"{b.What} {b.Seconds:0.0}"), Red, 12); } }
     }
 
     private void Path(IUi ui, int n, Vector4 ink) { for (var i = 1; i < n; i++) ui.Line(_way[i - 1], _way[i], ink, 2); }

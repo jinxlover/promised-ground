@@ -24,6 +24,14 @@ public enum OrderKind : byte
     Patrol,
     /// <summary>What = 1: shoot only at what is close enough to bite. 0: shoot at will.</summary>
     HoldFire,
+    /// <summary>Drop every order, what waits in the queue too, and halt. Automatic fire is back unless fire is held. Guns stop firing at once.</summary>
+    Stop,
+    /// <summary>Turn on the spot to look towards X, Z. Nobody leaves his cover.</summary>
+    Face,
+    /// <summary>One man's place for the order that follows in the same tick: What = his number in the group (0 first), X, Z = the place, ToX, ToZ = a point he looks at. The hands send what <see cref="ICommanded.CopyPosts"/> answered, so everybody goes to the very ghost the player saw.</summary>
+    Post,
+    /// <summary>Go with the group What and fight beside it.</summary>
+    Follow,
 
     // ---- Only in a war (IWar). Group is not a group here unless it says so.
     /// <summary>Build What (<see cref="BuildingInfo.Number"/>) at X, Z; ToX, ToZ: a point it faces, or the end of the line for banks. Group: the Engineers who shall do it, or -1: whoever is free.</summary>
@@ -59,8 +67,8 @@ public readonly record struct Order(OrderKind Kind, int Group, float X = 0, floa
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
 public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers }
 
-/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near.</summary>
-public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false);
+/// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.</summary>
+public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0);
 
 /// <summary>Where one man would stand if an order were given now: for the ghosts. Cover: 0 in the open .. 1 hidden. Act: how he would stand (<see cref="Act.Aim"/>, <see cref="Act.TakeCover"/>). Trench: in one.</summary>
 public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench);
@@ -85,6 +93,8 @@ public interface ICommanded : ISim
     FireNow Firing(int group) => default;
     /// <summary>The very places the men of a squad would take if this order (Move, Attack) were given now. Asking changes nothing.</summary>
     int CopyPosts(in Order go, Span<PostGuess> into) => 0;
+    /// <summary>The same for several squads at once, side by side and never two men in one hole: one order for each squad, all with the same line and shape. Their men follow one another in the answer, in the order of the orders.</summary>
+    int CopyPosts(ReadOnlySpan<Order> go, Span<PostGuess> into) { var n = 0; foreach (var o in go) n += CopyPosts(o, into[n..]); return n; }
     /// <summary>What a group has been told to do after this, for the lines of a queue on the ground.</summary>
     int CopyQueue(int group, Span<Order> into) => 0;
 }

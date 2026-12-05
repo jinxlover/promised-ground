@@ -37,7 +37,7 @@ public sealed class Labels
         if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "") o.Lines.Add(l);
     }
     /// <summary>One line over a place on the land, if it is on the window.</summary>
-    public void Say(Ui ui, string key, Vector2 map, float lift, int weight, string text, Vector4 ink, float size = 14) { if (ui.Project is { } p && p(map, lift, out var at) && at.X > -50 && at.Y > -20 && at.X < ui.Size.X + 50 && at.Y < ui.Size.Y + 50) Say(key, at, weight, [new LabelLine(text, ink, size)]); }
+    public void Say(IUi paper, string key, Vector2 map, float lift, int weight, string text, Vector4 ink, float size = 14) { if (paper is not Ui ui) { paper.Word(map, lift, text, ink, size); return; } if (ui.Project is { } p && p(map, lift, out var at) && at.X > -50 && at.Y > -20 && at.X < ui.Size.X + 50 && at.Y < ui.Size.Y + 50) Say(key, at, weight, [new LabelLine(text, ink, size)]); }
 
     /// <summary>Nothing is written here in this frame: a strip, a map in the corner.</summary>
     public void Keep(Vector2 at, Vector2 size) => _shut.Add(new Vector4(at, at.X + size.X, at.Y + size.Y));

@@ -8,6 +8,8 @@ public sealed partial class BattleSim
     private float Seasoned(Squad q) => 0;
     /// <summary>An officer is with them, or near enough.</summary>
     private bool Officered(Squad q) => false;
+    /// <summary>The ship has sent out an officer: he joins a squad that has none. STAND-IN: he doesn't come.</summary>
+    private void Commission(float x, float z) { }
     /// <summary>The distance at which this squad opens fire by itself.</summary>
     private float OpensFrom(Squad q) => q.HoldFire ? 12 : _d.Squads.FireFrom;
     /// <summary>Times the ordinary spread of their rounds.</summary>

@@ -29,7 +29,8 @@
     { "name": "worker",    "shown": "Workers",        "at": "ship", "made": "worker",    "means": "Four people for mines, farms and works.", "seconds": 12, "iron": 0, "copper": 0, "nitre": 0, "food": 8 },
     { "name": "truck",     "shown": "Truck",          "at": "ship", "made": "truck",     "means": "With its driver. It carries by itself.", "seconds": 30, "iron": 10, "copper": 0, "nitre": 0, "food": 2 },
     { "name": "artillery", "shown": "Research: artillery", "at": "ship", "made": "research", "means": "Unlocks the gun works and the pits.", "seconds": 180, "iron": 40, "copper": 20, "nitre": 20, "food": 0 },
-    { "name": "nest",      "shown": "Nest of bugs",   "at": "hive", "made": "nest",      "means": "A household of fighters.", "seconds": 90, "iron": 30, "copper": 0, "nitre": 8, "food": 120 }
+    { "name": "nest",      "shown": "Nest of bugs",   "at": "hive", "made": "nest",      "means": "A household of fighters.", "seconds": 90, "iron": 30, "copper": 0, "nitre": 8, "food": 120 },
+    { "name": "officer",   "shown": "Officer",        "at": "ship", "made": "officer",   "means": "Joins a squad. It and those near it hold their fire and hit more.", "seconds": 60, "iron": 0, "copper": 0, "nitre": 0, "food": 30 }
   ],
   "supply": { "fetch": 250, "lowDepot": 0.5, "truckHolds": 20, "truckLoading": 0.4, "bombsPerShell": 4, "rocketsPerCrate": 4, "roundsPerCrate": 1800, "walkBeside": 60, "carryMen": 4, "cutFor": 120 },
   "builders": { "near": 4, "busy": 0.25, "mend": 120, "mendIron": 1, "takenDown": 0.5, "steep": 0.22, "digAfter": 12, "bankSeconds": 9, "bankHeight": 0.9, "bankRadius": 1.5, "refillReach": 150, "deadLie": 240 },

@@ -67,6 +67,7 @@ public sealed partial class BattleSim
         {
             case Made.Squad or Made.Engineers: { var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) Send(_squads[k], Order.Reinforce, s.RallyX, s.RallyZ); Tell(NewsKind.Good, m.Shown + " ready", x, z); break; }
             case Made.Worker: for (var n = 0; n < 4; n++) RaiseHand(Trade.Workers, x + n, z - 8); break;
+            case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;
             case Made.Research: _w.Known.Add(m.Name); Tell(NewsKind.Good, "Known now: " + m.Shown, s.X, s.Z); break;
         }
