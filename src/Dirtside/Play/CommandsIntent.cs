@@ -62,7 +62,7 @@ public sealed partial class Commands
     public static bool SendsTroops(PlayContext c, int building)
     {
         if (c.War is not { } w || !w.Building(building, out var b) || b.Side != Side.Humans || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
-        foreach (var r in w.Recipes) if (r.Building == k.Name && r.Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
+        for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
     }
 
     /// <summary>Right click with a building in hand and no squad: its meeting point. On one of our buildings: they go to that building (What = its number + 1).</summary>
