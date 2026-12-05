@@ -169,13 +169,14 @@ public sealed partial class BattleSim
     {
         var m = _hive; var w = _w!; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 3600 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h);
+            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 9000 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h);
         }
         if (m.Now is not null || _tick < m.NextScout || _tick < m.RestUntil) return; m.NextScout = _tick + (int)(_d.Hive.Scout * ISimView.TicksPerSecond);
         // Beyond the newest sighting, away from home; or, knowing nothing, out in a new direction each time.
-        var newest = -1; for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenMen[s] > 0 && (newest < 0 || m.SeenAt[s] > m.SeenAt[newest])) newest = s; float x, z; var edge = _g.Half - 300;
+        var newest = -1; for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenAt[s] > 0 && (newest < 0 || m.SeenAt[s] > m.SeenAt[newest])) newest = s; float x, z; var edge = _g.Half - 300;
         // Each party goes further than the last, up to the edge of the planet, then begins near again: the way they came from first, a little to either side.
-        var far = 3000 + 1500 * (m.ScoutN % 10);
+        // The newest sighting counts even when that square has since been seen empty (the stinger died): it is still the way they came from. Ten steps reach across the planet.
+        var far = 3000 + Math.Max(1500f, (_g.Half * 1.6f - 3000) / 9) * (m.ScoutN % 10);
         if (newest >= 0) { float dx = m.SeenX[newest] - w.Hive.X, dz = m.SeenZ[newest] - w.Hive.Z; var a = MathF.Atan2(dx, dz) + (m.ScoutN % 5 - 2) * 0.3f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         else { var a = m.ScoutN * 2.39996f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); Household? pick = null; var pd = float.MaxValue;
