@@ -8,6 +8,8 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
 {
     /// <summary>The second key layout (W A S D move the view), and keys the player changed: deed and key (<see cref="KeyMap"/>). Asked: the first question has been answered.</summary>
     public bool Wasd { get; init; } public Dictionary<string, string>? Keys { get; init; } public bool KeysAsked { get; init; }
+    /// <summary>The tutorial has been offered once (on the first start).</summary>
+    public bool TutorialAsked { get; init; }
 
     /// <summary>Minutes between automatic saves; 0: only when the player leaves.</summary>
     public float Autosave { get; init; } = 5;

@@ -1,0 +1,111 @@
+using System.Numerics;
+using Dirtside.Sim;
+using Dirtside.Sim.Battle;
+
+namespace Dirtside.Play;
+
+// --play-smoke FOLDER --only panels: the tutorial from its first step to its last on the standard planet, by the player's hands; then every panel's buttons once,
+// fast time at 64x until a fight stops it, and a setting of the New war page that reaches the war and survives a save.
+public sealed partial class PlaySmoke
+{
+    private Tutorial Tut => _app.Parts.OfType<Tutorial>().First();
+    private IWar W => C.War!;
+
+    /// <summary>Clicks the thing with this name (ui.Call), wherever it was drawn.</summary>
+    private void ClickName(string name, int wait = 3) { Mouse(() => { var ok = _app.Ui.Where(name, out var p); Check(ok, $"\"{name}\" is not on the window"); return ok ? p.At + p.Size / 2 : new Vector2(5); }, wait); Button(0); }
+    private void Step(string id, int most = 1200) => Until(most, () => Tut.Now != id, $"the tutorial stayed at \"{id}\"");
+    private int KindNo(string name) { foreach (var k in W.BuildingKinds) if (k.Name == name) return k.Number; return -1; }
+    private BuildingNow Ship() { W.Building(W.War.Ours, out var s); return s; }
+    private BuildingNow? Mine(string kind) { var all = new BuildingNow[1300]; var n = W.CopyBuildings(all); var k = KindNo(kind); for (var i = 0; i < n; i++) if (all[i].Side == Side.Humans && all[i].Kind == k && !all[i].Ruin) return all[i]; return null; }
+    /// <summary>A place where the rules say this building may stand, searched outwards from a point.</summary>
+    private Vector2 Spot(string kind, Vector2 from)
+    {
+        var k = KindNo(kind); for (var r = 0f; r < 400; r += 6) for (var a = 0f; a < MathF.Tau; a += r < 1 ? 9 : 6 / MathF.Max(6, r))
+            { var p = from + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); var g = W.CanBuild(new Order(OrderKind.Build, -1, p.X, p.Y, p.X, p.Y + 10, k)); if (g.Can && g.CanPay) return p; }
+        Check(false, $"nowhere for a {kind}"); return from;
+    }
+    /// <summary>Looks there, then puts the building in hand down by a click.</summary>
+    private void PutDown(Func<Vector2> at) { var p = Vector2.Zero; Do(2, () => { p = at(); See(p, 160); Console.WriteLine($"  putting it at {p.X:0} {p.Y:0}"); }); Do(40, () => { }); Mouse(() => Seen(p), 4); Button(0); Do(10, () => { }); }
+    private GroupInfo? Nearest(GroupKind kind) { var s = Ship(); GroupInfo? best = null; var least = float.MaxValue; foreach (ref readonly var g in C.Sight!.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = g; } return best; }
+    /// <summary>Clicks on one of that group's people.</summary>
+    private void ClickGroup(GroupKind kind)
+    {
+        var body = new Vector2(); Do(2, () => { if (Nearest(kind) is not { } g) { Check(false, $"no {kind}"); return; } foreach (ref readonly var b in C.Battle.Bodies) if (b.Act != Act.Dead && C.Battle.GroupOf(b.Id) == g.Number) { body = new((float)b.X, (float)b.Z); break; } See(body, 70); }); Do(40, () => { });
+        Mouse(() => Seen(body, 0.9f), 4); Button(0); Do(10, () => { });
+    }
+    private void ClickBuilding(Func<BuildingNow?> b) { var p = Vector2.Zero; Do(2, () => { if (b() is { } x) { p = new(x.X, x.Z); See(p, 120); } else Check(false, "no such building"); }); Do(40, () => { }); Mouse(() => Seen(p, 1), 4); Button(0); Do(10, () => { }); }
+
+    private void Panels()
+    {
+        // ---- The tutorial, offered on the first start.
+        Do(60, () => { }); Do(1, () => Check(_app.Ui.Find("Play the tutorial") is not null, "the tutorial wasn't offered on the first start")); Picture("first_start.png", 5); Click("Play the tutorial");
+        Until(3000, () => _app.Battles == 2 && _app.Context?.War is not null && !_app.Menu.Open, "the tutorial's war never began"); Do(30, () => { Check(Tut.On && Tut.Now == "welcome", $"the tutorial isn't at its start: {Tut.Now}"); Console.WriteLine($"  tutorial letters: {_app.Ui.FriendlyName}"); });
+        Picture("tutorial_welcome.png", 20); ClickName("tutorial.next"); Step("welcome", 60);
+        Hold("Right", 50); Step("look", 300);
+        Mouse(() => _app.Ui.Size * 0.5f); Do(2, () => _app.Hands.Button(2, true)); Mouse(() => _app.Ui.Size * new Vector2(0.62f, 0.5f), 6); Do(2, () => _app.Hands.Button(2, false)); Step("turn", 300);
+        Mouse(() => _app.Ui.Size * 0.5f); Do(40, () => _app.Hands.Wheel(-6)); Step("zoom", 300);
+        Do(2, () => HoldsFire(true, "a squad doesn't hold fire in the tutorial"));
+        Picture("tutorial_select.png", 30); ClickGroup(GroupKind.Squad); Step("select", 300);
+        // A wrong click first: harmless, and the step says it again.
+        Mouse(() => new Vector2(_app.Ui.Size.X * 0.5f, 30)); Button(0); Do(10, () => Check(Tut.Now == "move", "a wrong click changed the step"));
+        ClickGroup(GroupKind.Squad); Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 25, g.Z + 10)) : new Vector2(5), 4); Button(1); Step("move", 300);
+        ClickGroup(GroupKind.Engineers); Step("engineers", 300);
+        ClickName("build"); Step("bar", 120); ClickName("build.mine"); Step("mine", 120); Picture("tutorial_mine.png", 5);
+        PutDown(() => { var s = Ship(); var best = new Vector2(s.X, s.Z); var least = float.MaxValue; var p = new PatchNow[256]; var n = W.CopyPatches(p); for (var i = 0; i < n; i++) if (p[i].Good == Good.Iron && p[i].Found && Vector2.Distance(new(p[i].X, p[i].Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = new(p[i].X, p[i].Z); } return Spot("mine", best); }); Step("place mine", 300);
+        ClickName("build"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
+        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 9000); Do(2, () => C.Speed = 1);
+        ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300);
+        Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10); ClickName("make.squad"); Step("squad", 300);
+        ClickName("build"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
+        foreach (var id in (string[])["trucks", "box", "think", "green", "orders", "ghosts", "formations"]) { if (id == "orders") Picture("tutorial_orders.png", 5); ClickName("tutorial.next"); Step(id, 60); }
+        Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so"));
+        Picture("tutorial_holdfire.png", 10); ClickName("tutorial.next"); Step("hold fire", 60); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go"));
+        Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
+
+        // ---- Every panel's buttons, once.
+        Do(2, () => C.ChosenBuilding = -1); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; });
+        Do(5, () => { foreach (var m in W.Makes) if (m.Side == Side.Humans) _names.Add(m.Made == Made.Research ? "research." + m.Name : "make." + m.Name); });
+        PressAll(); ClickName("queue.make.0"); ClickName("rally"); Mouse(() => Seen(new Vector2(Ship().X + 60, Ship().Z)), 3); Button(0); Do(10, () => Check(Ship().RallyX != 0 || Ship().RallyZ != 0, "the meeting point wasn't set"));
+        Picture("panel_ship.png", 10);
+        ClickName("panel.research"); ClickName("panel.supply"); ClickName("panel.alerts"); ClickName("panel.alerts"); Picture("panel_side.png", 10);
+        ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("depot.first"); _names.Add("recipe.none"); }); PressAll(); Picture("panel_works.png", 10);
+        Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
+        Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _names.Add("build." + k.Name); }); ClickName("build"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
+        Do(5, () => { foreach (var n in (string[])["time.1/4", "time.1/2", "time.1x", "time.2x", "time.4x", "time.16x", "time.1x"]) _names.Add(n); }); PressAll();
+        Press("F12"); Click("The Hive thinks"); Picture("dev_thoughts.png", 10); Press("F12");
+        Press("L"); Picture("map.png", 20); Press("L");
+
+        // ---- Fast time stops by itself when a fight begins.
+        Do(2, () => C.Speed = 1); ClickName("time.64x"); Do(120, () => Console.WriteLine($"  at 64x: {C.Speed}x, {C.Time:0} s of war"));
+        Do(2, () => { if (C.Battle is ICheatable k && Nearest(GroupKind.Squad) is { } g) { var bug = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Side == Side.Bugs) { bug = i; break; } Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, bug, 20, g.X + 25, g.Z))); C.Battle.Give(new Order(OrderKind.Attack, g.Number, g.X + 25, g.Z)); } });
+        Until(2400, () => C.Speed == 1 && _app.Stopped != "", "fast time didn't stop when the fight began"); Do(2, () => Console.WriteLine($"  fast time stopped: {_app.Stopped}")); Picture("fast_stopped.png", 5);
+
+        // ---- A New war page setting reaches the war, and a save keeps it.
+        Press("Escape"); Click("New war"); Do(30, () => { }); Mouse(() => Where("New war") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
+        Mouse(() => Where("Hive's link (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
+        Until(3000, () => _app.Battles == 3 && _app.Context?.War is not null && !_app.Menu.Open, "the new war never began"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"the link is {W.War.Link} m, not 1500"));
+        Do(2, () => _app.Hands.Key("Ctrl", true)); Press("S"); Do(2, () => _app.Hands.Key("Ctrl", false)); Do(240, () => { }); Press("F9");
+        Until(3000, () => _app.Battles == 4 && _app.Context?.War is not null, "the save didn't load"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"after loading, the link is {W.War.Link} m, not 1500"));
+        Press("Escape"); Click("Quit"); Do(5, () => { });
+    }
+
+    /// <summary>Whether our squads hold their fire, as GroupInfo.HoldsFire says. The stand-in rules don't fill it yet (HANDS does): then it is only said.</summary>
+    private void HoldsFire(bool want, string what)
+    {
+        var any = false; var all = true; var n = 0; foreach (ref readonly var g in C.Sight!.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && g.Able > 0) { n++; any |= g.HoldsFire; all &= g.HoldsFire == want; }
+        if (!any && want) { Console.WriteLine($"  NOTE: the rules don't say whether squads hold fire yet ({n} squads); not checked"); return; } Check(all, what);
+    }
+    private readonly List<string> _names = []; private string[] _pressing = [];
+    /// <summary>Every name in the list pressed once, in turn; Escape after each if they pick something up. The list is made while the script runs, so there are places for 28.</summary>
+    private void PressAll(bool escape = false)
+    {
+        Do(1, () => { _pressing = [.. _names.Distinct()]; _names.Clear(); Console.WriteLine($"  pressing {string.Join(", ", _pressing)}"); });
+        for (var i = 0; i < 28; i++)
+        {
+            var k = i; bool Has() => k < _pressing.Length;
+            Do(6, () => { if (!Has()) return; if (_app.Ui.Where(_pressing[k], out var p)) _app.Hands.Move((p.At + new Vector2(MathF.Min(p.Size.X / 2, 30), p.Size.Y / 2)) * _app.Ui.Scale); else Check(false, $"\"{_pressing[k]}\" is not on the window"); });
+            Do(2, () => { if (Has()) _app.Hands.Button(0, true); }); Do(3, () => { if (Has()) _app.Hands.Button(0, false); });
+            Do(6, () => { if (Has() && C.Deeds.Times("press " + _pressing[k]) == 0) Check(false, $"\"{_pressing[k]}\" was not pressed"); if (Has() && escape && C.Planning >= 0) _app.Hands.Key("Escape", true); }); Do(2, () => _app.Hands.Key("Escape", false));
+        }
+    }
+}

@@ -95,6 +95,8 @@ public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, s
     public WarSetup? War { get; init; }
     /// <summary>A save to go on with instead of a new war. The running war's own setup doesn't have it: "Again" means from the beginning.</summary>
     public string? Save { get; init; }
+    /// <summary>The war begins with the tutorial (Tutorial.cs).</summary>
+    public bool Tutorial { get; init; }
 }
 
 /// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>
@@ -121,6 +123,8 @@ public interface IUi
     /// <summary>The same for something that isn't a button.</summary>
     void Call(string name, Vector2 at, Vector2 size) { }
     bool Button(string text, float width = 0);
+    /// <summary>Off: why it can't be pressed now (it is grey and says so under the mouse), or null for an ordinary button.</summary>
+    bool Button(string text, float width, string? off) { if (off is null) return Button(text, width); Text(text, new Vector4(0.36f, 0.34f, 0.30f, 1), 15); return false; }
     bool Toggle(string text, ref bool on);
     /// <summary>A toggle whose words are orange while it is on: for things that change the game.</summary>
     bool Cheat(string text, ref bool on) => Toggle(text, ref on);

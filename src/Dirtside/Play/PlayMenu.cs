@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
@@ -20,6 +21,9 @@ public sealed class PlayMenu(PlayApp app)
 
     public NewWar War { get; } = new(app);
 
+    /// <summary>A new war on the standard planet, with the tutorial.</summary>
+    public void Learn() { app.Remember(app.Settings with { TutorialAsked = true }); app.Begin(app.Setup with { Seed = 1, War = WarSetup.Standard, Data = null, Save = null, Replay = null, Tutorial = true }); }
+
     public void Close() { Open = Front = false; Shown = Page.None; Trouble = null; }
     public void Show(Page page = Page.None) { Open = true; Shown = page; }
 
@@ -29,10 +33,16 @@ public sealed class PlayMenu(PlayApp app)
         ui.TextAt(new Vector2(left, top), "PROMISED GROUND", Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); top += 112;
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
-            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
+            const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); ui.Call("menu.tutorial"); if (ui.Button("Tutorial", w)) Learn(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
             if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("How to play", w)) Turn(Page.Keys); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
+        var offer = Front && !app.Settings.TutorialAsked && Shown == Page.None; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
+        {
+            ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
+            finally { ui.Friendly = false; }
+        }
+        if (offer) ui.EndPanel();
         if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 366 : 334)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
         if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } var wide = MathF.Min(Shown == Page.Keys ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
