@@ -66,7 +66,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Building(PlayContext c, IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
     {
-        if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, 0))) { ui.EndPanel(); return; }
+        if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, 0), false)) { ui.EndPanel(); return; }
         ui.Text(k.Means, Ui.Dim, 14);
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
@@ -172,7 +172,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Research(PlayContext c, IUi ui, Vector2 at)
     {
-        if (ui.Panel("research", "Research", at, new Vector2(Wide, 0)))
+        if (ui.Panel("research", "Research", at, new Vector2(Wide, 0), false))
         {
             ui.Text("The ship researches one thing at a time. Most open something new.", Ui.Dim, 14); var ship = _war!.War.Ours; ResearchButtons(c, ui, ship);
             foreach (var m in _makes) if (m.Side == Side.Humans && m.Made == Made.Research) ui.Text($"{m.Shown}: {m.Means} {Price(m.Cost)}, {m.Seconds / 60:0.#} min.", m.Done ? Ui.Dim : Ui.Bone, 13);
@@ -183,7 +183,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
-        if (ui.Panel("supply", "Supply", at, new Vector2(Wide, 0)))
+        if (ui.Panel("supply", "Supply", at, new Vector2(Wide, 0), false))
         {
             var w = _war!.War; ui.Text($"Trucks {w.Trucks}, {w.TrucksIdle} with nothing to do.    Workers {w.Workers}, {w.WorkersFree} free.", Ui.Bone, 14);
             ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;

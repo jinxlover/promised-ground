@@ -49,15 +49,15 @@ public sealed class NewWar(PlayApp app)
     private static readonly string[] People = ["squad", "refill", "engineers", "worker", "officer"];
     private readonly Setting[] _sides =
     [
-        new("hive stock", "What the Hive begins with (%)", "Iron, copper, nitre and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.nitre", "hive.hive.food"], true, 0, 1000),
-        new("ship health", "Our ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
-        new("ship armour", "Our ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
-        new("hive health", "The Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
-        new("hive armour", "The Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
-        new("people price", "What people cost (%)", "Squads, new soldiers, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
-        new("link", "The Hive's link reaches (m)", "Inside it no bug goes wild.", ["hive.hive.link"], false, 200, 3000),
-        new("spread", "How fast the Hive spreads (%)", "New digs and towers come oftener.", ["hive.hive.spread"], true, 10, 500, Inverse: true),
-        new("change", "How fast they change (%)", "New nests lean towards the shell that does best against what kills them. 0: they never change.", ["hive.hive.change"], true, 0, 500),
+        new("hive stock", "Hive's stock (%)", "Iron, copper, nitre and sap at the Great Comb.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.nitre", "hive.hive.food"], true, 0, 1000),
+        new("ship health", "Ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
+        new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
+        new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
+        new("hive armour", "Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
+        new("people price", "Price of people (%)", "Squads, new soldiers, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
+        new("link", "Hive's link (m)", "How far the Hive's link reaches. Inside it no bug goes wild.", ["hive.hive.link"], false, 200, 3000),
+        new("spread", "Hive spreads (%)", "How fast the Hive spreads: new digs and towers come oftener.", ["hive.hive.spread"], true, 10, 500, Inverse: true),
+        new("change", "Hive changes (%)", "How fast they change: new nests lean towards the shell that does best against what kills them. 0: they never change.", ["hive.hive.change"], true, 0, 500),
     ];
 
     private void Sides(Ui ui, SettingsState state)

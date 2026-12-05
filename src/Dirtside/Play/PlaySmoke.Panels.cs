@@ -68,8 +68,8 @@ public sealed partial class PlaySmoke
         PressAll(); ClickName("queue.make.0"); ClickName("rally"); Mouse(() => Seen(new Vector2(Ship().X + 60, Ship().Z)), 3); Button(0); Do(10, () => Check(Ship().RallyX != 0 || Ship().RallyZ != 0, "the meeting point wasn't set"));
         Picture("panel_ship.png", 10);
         ClickName("panel.research"); ClickName("panel.supply"); ClickName("panel.alerts"); ClickName("panel.alerts"); Picture("panel_side.png", 10);
-        ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("recipe.none"); _names.Add("depot.first"); }); PressAll(); Picture("panel_works.png", 10);
-        ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
+        ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("depot.first"); _names.Add("recipe.none"); }); PressAll(); Picture("panel_works.png", 10);
+        Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
         Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _names.Add("build." + k.Name); }); ClickName("build"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
         Do(5, () => { foreach (var n in (string[])["time.1/4", "time.1/2", "time.1x", "time.2x", "time.4x", "time.16x", "time.1x"]) _names.Add(n); }); PressAll();
         Press("F12"); Click("The Hive thinks"); Picture("dev_thoughts.png", 10); Press("F12");
@@ -77,12 +77,12 @@ public sealed partial class PlaySmoke
 
         // ---- Fast time stops by itself when a fight begins.
         Do(2, () => C.Speed = 1); ClickName("time.64x"); Do(120, () => Console.WriteLine($"  at 64x: {C.Speed}x, {C.Time:0} s of war"));
-        Do(2, () => { if (C.Battle is ICheatable k && Nearest(GroupKind.Squad) is { } g) { var bug = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Side == Side.Bugs) { bug = i; break; } Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, bug, 20, g.X + 60, g.Z))); } });
+        Do(2, () => { if (C.Battle is ICheatable k && Nearest(GroupKind.Squad) is { } g) { var bug = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Side == Side.Bugs) { bug = i; break; } Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, bug, 20, g.X + 25, g.Z))); C.Battle.Give(new Order(OrderKind.Attack, g.Number, g.X + 25, g.Z)); } });
         Until(2400, () => C.Speed == 1 && _app.Stopped != "", "fast time didn't stop when the fight began"); Do(2, () => Console.WriteLine($"  fast time stopped: {_app.Stopped}")); Picture("fast_stopped.png", 5);
 
         // ---- A New war page setting reaches the war, and a save keeps it.
         Press("Escape"); Click("New war"); Do(30, () => { }); Mouse(() => Where("New war") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
-        Mouse(() => Where("The Hive's link reaches (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
+        Mouse(() => Where("Hive's link (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
         Until(3000, () => _app.Battles == 3 && _app.Context?.War is not null && !_app.Menu.Open, "the new war never began"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"the link is {W.War.Link} m, not 1500"));
         Do(2, () => _app.Hands.Key("Ctrl", true)); Press("S"); Do(2, () => _app.Hands.Key("Ctrl", false)); Do(240, () => { }); Press("F9");
         Until(3000, () => _app.Battles == 4 && _app.Context?.War is not null, "the save didn't load"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"after loading, the link is {W.War.Link} m, not 1500"));
@@ -103,9 +103,9 @@ public sealed partial class PlaySmoke
         for (var i = 0; i < 28; i++)
         {
             var k = i; bool Has() => k < _pressing.Length;
-            Do(3, () => { if (!Has()) return; if (_app.Ui.Where(_pressing[k], out var p)) _app.Hands.Move((p.At + new Vector2(MathF.Min(p.Size.X / 2, 30), p.Size.Y / 2)) * _app.Ui.Scale); else Check(false, $"\"{_pressing[k]}\" is not on the window"); });
+            Do(6, () => { if (!Has()) return; if (_app.Ui.Where(_pressing[k], out var p)) _app.Hands.Move((p.At + new Vector2(MathF.Min(p.Size.X / 2, 30), p.Size.Y / 2)) * _app.Ui.Scale); else Check(false, $"\"{_pressing[k]}\" is not on the window"); });
             Do(2, () => { if (Has()) _app.Hands.Button(0, true); }); Do(3, () => { if (Has()) _app.Hands.Button(0, false); });
-            Do(3, () => { if (Has() && C.Deeds.Times("press " + _pressing[k]) == 0) Check(false, $"\"{_pressing[k]}\" was not pressed"); if (Has() && escape) _app.Hands.Key("Escape", true); }); Do(2, () => { if (escape) _app.Hands.Key("Escape", false); });
+            Do(6, () => { if (Has() && C.Deeds.Times("press " + _pressing[k]) == 0) Check(false, $"\"{_pressing[k]}\" was not pressed"); if (Has() && escape && C.Planning >= 0) _app.Hands.Key("Escape", true); }); Do(2, () => _app.Hands.Key("Escape", false));
         }
     }
 }

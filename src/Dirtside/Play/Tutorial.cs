@@ -105,11 +105,17 @@ public sealed class Tutorial : IPlayPart
         // A wrong click does no harm: before the soldiers are told to move, the right button gives no order. Either way the step says again what to do.
         var wrong = input.LeftPressed && !input.OverPanel || input.RightPressed && !input.OverPanel; if (wrong && _now - _enteredAt > 0.4f) { _wrong++; _againAt = _now; }
         if (_step < 5 && input.RightPressed && !input.OverPanel) input.RightPressed = false;
+        // Something on the land that isn't on the window: the view goes there, once for each thing.
+        var point = s.Point(c); if (point.StartsWith("land:", StringComparison.Ordinal) && point != _wentFor && c.Live is not null && Land(c, point[5..]) is { } m) { _wentFor = point; if (!OnWindow(c, m.At)) c.Go(m.At, Math.Clamp(c.Camera.ViewWidthMetres, 120, 260)); }
     }
+    private string _wentFor = "";
+    private Vector2 _size = new(1700, 950);
+    private bool OnWindow(PlayContext c, Vector2 at) => _project is { } p && p(at, 2, out var q) && q.X > 60 && q.Y > 60 && q.X < _size.X - 60 && q.Y < _size.Y - 60;
+    private Ui.Projection? _project;
 
     private void Enter(PlayContext c)
     {
-        _entered = _step; _enteredAt = _now; _wrong = 0; _againAt = -9; _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear();
+        _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear();
         if (c.Sight is { } s) foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans) _sentFrom[g.Number] = new Vector2(g.ToX, g.ToZ);
         c.Deeds.Did("tutorial " + _steps[_step].Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {_steps[_step].Id}");
         if (_steps[_step].Id == "hold fire" && _holding) { _holding = false; Hold(c, false); }
@@ -135,7 +141,7 @@ public sealed class Tutorial : IPlayPart
 
     public void Draw(PlayContext c, IUi paper)
     {
-        if (_step < 0 || _step >= _steps.Count || c.War is null || paper is not Ui ui || c.MapOpen) return; var s = _steps[_step]; var wide = MathF.Min(460, ui.Size.X * 0.32f); var at = new Vector2(12, 64);
+        if (_step < 0 || _step >= _steps.Count || c.War is null || paper is not Ui ui || c.MapOpen) return; _project = ui.Project; _size = ui.Size; var s = _steps[_step]; var wide = MathF.Min(460, ui.Size.X * 0.32f); var at = new Vector2(12, 64);
         ui.Friendly = true; try
         {
             if (ui.Panel("tutorial", "", at, new Vector2(wide, 0), false))

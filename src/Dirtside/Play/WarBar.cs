@@ -106,7 +106,7 @@ public sealed class WarBar : IPlayPart
 
     private void Bar(PlayContext c, IUi ui)
     {
-        const float wide = 760; var at = new Vector2(MathF.Max(0, (ui.Size.X - wide) / 2), ui.Size.Y - 300);
+        const float wide = 740; var at = new Vector2(MathF.Max(270, (ui.Size.X - wide) / 2 - 120), ui.Size.Y - 340);
         if (ui.Panel("build", "Build", at, new Vector2(wide, 0), false))
         {
             ui.Text(c.Planning >= 0 ? "Click on the ground to put it there. R turns it. Right click puts it back." : "Pick a building. Engineers build it. Nothing is paid until you put it down.", Ui.Dim, 14);
