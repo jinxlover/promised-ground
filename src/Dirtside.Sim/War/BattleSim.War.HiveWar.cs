@@ -101,7 +101,7 @@ public sealed partial class BattleSim
         float bx = 0, bz = 0, bs = 0; var bt = -1; var bneed = 0; var bwhat = ""; var bmen = 0;
         void Weigh(float x, float z, float worth, int target, string what)
         {
-            if (worth <= 0) return; var men = MenNear(x, z, 400, Stale, out _, out _); var guns = GunsNear(x, z, 900); var need = 100 + 10 * men + 120 * guns; if (need * 1.2f > strength) return;
+            if (worth <= 0) return; foreach (var p in m.Places) if (p.State == HivePlace.Standing && (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < hd.Guard * hd.Guard) return; /* beside a place of its own: that is defence */ var men = MenNear(x, z, 400, Stale, out _, out _); var guns = GunsNear(x, z, 900); var need = 100 + 10 * men + 120 * guns; if (need * 1.2f > strength) return;
             var nd = float.MaxValue; foreach (var h in _houses) if (Free(h)) nd = MathF.Min(nd, (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z)); var score = worth / (1 + MathF.Sqrt(nd) / MathF.Max(1, hd.Far)) / (1 + hd.Unknown * guns);
             if (score > bs) { bs = score; bx = x; bz = z; bt = target; bneed = need; bwhat = what; bmen = men; }
         }

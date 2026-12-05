@@ -18,13 +18,14 @@ internal static class HiveTool
             Dirtside.Tool hive --hash [--minutes 20] the awake war on 1 and 4 threads, and saved half way and loaded
             All: [--seed N] [--threads N] [--quiet] (no thoughts printed)
             """;
-        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--grow" or "--alloc" or "--small" or "--far" or "--stuck" or "--near" or "--war" or "--fall" or "--hash" or "--quiet") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } }
+        var o = new Dictionary<string, string>(); for (var i = 0; i < args.Length; i++) { if (args[i] is "--siege" or "--grow" or "--alloc" or "--small" or "--far" or "--stuck" or "--near" or "--war" or "--fall" or "--hash" or "--quiet") o[args[i]] = ""; else if (i + 1 < args.Length) { o[args[i]] = args[i + 1]; i++; } }
         double Num(string k, double d) => o.TryGetValue(k, out var v) ? double.Parse(v) : d; var seed = (ulong)Num("--seed", 1); var threads = (int)Num("--threads", 4); Quiet = o.ContainsKey("--quiet");
         Keep = o.GetValueOrDefault("--keep"); From = o.GetValueOrDefault("--from");
         if (o.ContainsKey("--grow")) return Grow(seed, threads, Num("--hours", 10));
         if (o.ContainsKey("--near")) return Near(seed, threads);
         if (o.ContainsKey("--war")) return War(seed, threads, Num("--hours", 2));
         if (o.ContainsKey("--fall")) return Fall(seed, threads);
+        if (o.ContainsKey("--siege")) return Siege(seed, threads);
         if (o.ContainsKey("--hash")) return Hash(seed, Num("--minutes", 20));
         if (o.ContainsKey("--alloc")) return Alloc(seed, Num("--minutes", 60));
         if (o.ContainsKey("--far")) { using var s = BattleSim.NewWar(4, new WarSetup(16000, 18000, Squads: 6, Bugs: 600), null, 3); s.Building(s.War.Ours, out var ship); s.Do(new Cheat(CheatKind.Put, Index(s, "Bugs, mixed"), 40, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Attack, 0, ship.X - 900, ship.Z)); s.Give(new Order(OrderKind.Move, 1, ship.X - 400, ship.Z + 2500));
@@ -104,6 +105,16 @@ internal static class HiveTool
         }
         var h = s.Hive(); Console.WriteLine($"{At(s.Tick)}: {Line(s)}; the war is {s.End}; PC time {w.Elapsed.TotalMinutes:F1} min");
         var fail = 0; if (h.Attacks < 2) { Console.WriteLine("FAIL: fewer than two attacks"); fail++; } if (h.CalledBack < 1) { Console.WriteLine("FAIL: no attack called back"); fail++; } Console.WriteLine(fail == 0 ? "it made war" : $"{fail} checks failed"); return fail == 0 ? 0 : 1;
+    }
+
+    /// <summary>A siege: eight squads 650 m from the Hive, and shells on its walls every 20 s for ten minutes (a cheat's shells count as fired from the ship). It must answer with its nests, not sit under them.</summary>
+    private static int Siege(ulong seed, int threads)
+    {
+        using var s = BattleSim.NewWar(seed, WarSetup.Standard, null, threads); s.Building(s.War.Theirs, out var hive); s.Building(s.War.Ours, out var ship); float dx = ship.X - hive.X, dz = ship.Z - hive.Z, l = MathF.Sqrt(dx * dx + dz * dz); dx /= l; dz /= l;
+        for (var k = 0; k < 8; k++) Put(s, hive.X + dx * 650 - dz * (k - 3.5f) * 28, hive.Z + dz * 650 + dx * (k - 3.5f) * 28); var men0 = s.Tally.MenLost; var bugs0 = s.Tally.BugsLost; var most = 0;
+        for (var t = 0; t < 20 * 600; t++) { if (t % 400 == 0) s.Do(new Cheat(CheatKind.Burst, X: hive.X + dx * 22, Z: hive.Z + dz * 22, Size: 20)); s.Step(); if (t % 200 == 0) { most = Math.Max(most, s.Hive().Defending); Thoughts(s); } }
+        Thoughts(s); s.Building(s.War.Theirs, out var after); Console.WriteLine($"ten minutes of siege: {Line(s)}; at most {most} nests defending; ours lost {s.Tally.MenLost - men0} of 88, bugs lost {s.Tally.BugsLost - bugs0}; Hive health {after.Health / after.HealthFull * 100:F1}%");
+        var ok = most >= 6 && s.Tally.MenLost - men0 > 40; Console.WriteLine(ok ? "it answered the siege" : "FAIL: it sat under the shells"); return ok ? 0 : 1;
     }
 
     /// <summary>The Hive woken and then brought down: every nest goes wild.</summary>
