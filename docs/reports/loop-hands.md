@@ -1,8 +1,17 @@
 # Track loop/hands: report
 
-Copy: E:/Dirtside-data/wt/loop-hands, branch loop/hands, from loop/base at d1f91c3. **State: done for the armed vehicle's part; the rest waits for the owner (below).**
+Copy: E:/Dirtside-data/wt/loop-hands, branch loop/hands, now on loop/base c704f64. **State: second run, building the whole brief (CONTROLS.md).** The question at the end of the first run is answered: yes, all of it.
 
-## What started this run, and what I build
+## Second run: plan and progress (kept current)
+1. Rules: queue of 8 with Shift, Stop, Face, Post, Patrol, Follow, hold fire suspended by attacks, fall back away from the bugs, no fixed "west". **in progress**
+2. Rules: CopyPosts for many squads, one calculation for answering and carrying out; formations Line, Loose, Column, Ring; lines drawn with the mouse.
+3. Gun truck: every order; the gunner sees and shoots from up on the truck.
+4. Window: every key through c.Map, both layouts, tap rule, right button on release, ghosts, formations row, one-second hold, red and yellow warnings, Ctrl+A, idle keys, Tab, Shift+number.
+5. First question, keys page (KeysPage.cs), WASD only in that layout. Strip at 50+ squads.
+6. Proofs: rule tests, ghost test (broken once), hidden-window key script in both layouts.
+
+## First run (kept for the record)
+### What started the first run, and what I build
 The run was started by the user's four words *"Add one armed vehicle"*. The brief for this track is the whole of
 CONTROLS.md (orders on keys, ghosts, two layouts, keys page, strip at 50 squads), which is far more than those words.
 The harness says the user's words win. So this run builds only what HANDS owes the armed vehicle:
