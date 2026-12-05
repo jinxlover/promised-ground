@@ -14,9 +14,16 @@ public sealed partial class BattleSim
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) GiveBand(order); return; } // bands: before the war-only orders (BattleSim.Bands.cs)
         var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
-        if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWar(o); return; }
+        if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWarBand(o); return; }
         if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
-        var q = _squads[o.Group]; if (Standing(q) == 0) return; if (_w is not null && q.Trade == Trade.Engineers && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } // a band: every member takes it (BattleSim.Bands.cs)
+        GiveSquad(q, o);
+    }
+
+    /// <summary>One squad's order, after <see cref="Give"/> has asked the door and mixed it into the battle's number.</summary>
+    private void GiveSquad(Squad q, in Told o)
+    {
+        if (Standing(q) == 0) return; if (_w is not null && q.Trade == Trade.Engineers && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         if (o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: they go to its middle
         if (GiveHands(q, o, x, z)) return; // Move, Attack, Hold, Back, Stop, Face, Post, Patrol, Follow, the queue: BattleSim.Hands.cs
         switch (o.Kind)
@@ -88,14 +95,14 @@ public sealed partial class BattleSim
 
     public int GroupOf(int body)
     {
-        body = SlotOf(body); if (body < 0) return -1; ref var b = ref _b[body]; if (b.Side == Side.Humans && b.Group >= Infantry + _tubes.Length) return -1; if (b.Side == Side.Bugs) return Infantry + _batteries.Length + b.Group; if (b.Group < Infantry) return b.Group; return Infantry + (_batteries.Length > 1 && _tubes[b.Group - Infantry].Mortar ? 1 : 0);
+        body = SlotOf(body); if (body < 0) return -1; ref var b = ref _b[body]; if (b.Side == Side.Humans && b.Group >= Infantry + _tubes.Length) return -1; if (b.Side == Side.Bugs) return Infantry + _batteries.Length + b.Group; if (b.Group < Infantry) return _squads[b.Group].Band >= 0 ? _squads[b.Group].Band : b.Group; /* a band member's man: the band's head */ return Infantry + (_batteries.Length > 1 && _tubes[b.Group - Infantry].Mortar ? 1 : 0);
     }
 
     public int CopyGroups(Span<GroupInfo> into)
     {
         var n = 0; for (var k = 0; k < Infantry && n < into.Length; k++)
         {
-            var q = _squads[k]; if (q.Spare && q.Used == 0) continue; var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
+            var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Band >= 0 && q.Band != k) continue; if (q.Band == k) { into[n++] = BandInfo(q); continue; } var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
             var (level, toNext, kits, asleep) = MenOf(q);
             into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player && q.Aide == 0, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle }; if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
             into[n - 1] = into[n - 1] with { Squads = 1, Level = level, ToNext = toNext, Kits = kits, Aide = q.Aide, Asleep = asleep };
@@ -111,12 +118,19 @@ public sealed partial class BattleSim
     }
 
     /// <summary>What a squad's men carry between them: the mean veterancy of the able ones (rounded) and how far towards the next, a bit for each kit kind, and how many lie asleep from gas.</summary>
-    private (int Level, float ToNext, uint Kits, int Asleep) MenOf(Squad q)
+    private (int Level, float ToNext, uint Kits, int Asleep) MenOf(Squad q) { float xp = 0, level = 0; var able = 0; uint kits = 0; var asleep = 0; AddMen(q, ref xp, ref level, ref able, ref kits, ref asleep); return MenOf(xp, level, able, kits, asleep); }
+
+    /// <summary>Adds up a squad's men for <see cref="MenOf(Squad)"/>; a band adds up all its members'.</summary>
+    private void AddMen(Squad q, ref float xp, ref float level, ref int able, ref uint kits, ref int asleep)
     {
-        float xp = 0, level = 0; var able = 0; uint kits = 0; var asleep = 0; for (var i = q.First; i < q.First + q.Count; i++)
+        for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; if (b.Gone || b.Act == Act.Dead) continue; if (b.Asleep) asleep++; if (b.Kit > 0 && b.Kit <= 32) kits |= 1u << (b.Kit - 1); if (!b.Able) continue; able++; xp += b.Xp; level += b.Level;
         }
+    }
+
+    private (int Level, float ToNext, uint Kits, int Asleep) MenOf(float xp, float level, int able, uint kits, int asleep)
+    {
         if (able == 0) return (0, 0, kits, asleep); var l = Math.Clamp((int)MathF.Round(level / able), 0, 3); var steps = _d.Veterancy.Levels; if (steps is null || l >= steps.Length) return (l, 0, kits, asleep);
         float from = l == 0 ? 0 : steps[l - 1].Xp, to = steps[l].Xp; return (l, to > from ? Math.Clamp((xp / able - from) / (to - from), 0, 1) : 0, kits, asleep);
     }
