@@ -47,3 +47,15 @@ Branch `track/b3-crowd-looks`, cut from build3 at d64db7e.
 ## Questions for the owner
 - In a band of merged squads, one officer scans for the whole band (the picture only knows the band). One per original squad instead?
 - In a band of more than 20 men, two men with places 20 apart may change on the same tick. Fine?
+
+## Review (wave 3 reviewer)
+Read the whole diff against the plans (E item 9 section 4, K section 6 and step 10, EXEC 7.3). Role numbers, joint names
+(Head, LeftArm, Spine2, Rifle), Purpose rows and the props list sizing all check out; no sim, data or joint file touched.
+- **Fixed: a crash at load.** A purpose written as a number in idles.json (`"99"`) parsed as a Purpose that does not exist and
+  threw past the fallback. Now skipped, and any argument error falls back to the built-in mix. The idles check gained a line
+  for it, seen failing (the crash) before the fix and passing after.
+- **Fixed: a wrong officer on tick 0.** A squad with no sergeant read an empty (zero) entry as "this tick" and could hand the
+  binoculars to body 0. Entries are now marked tick + 1.
+- **Not this track, but it hides most of item 9:** the sim never fills `Where` 1/2/4/5 or `By`. That was the cover track's job
+  (EXEC wave 1), which was never run (join-1 report). Until it is, every idle man uses the "open" mix; play list items 2 and 3
+  will look the same as item 1. Rank bars and kit props likewise wait for the track that sets `Level` and the kit roles.

@@ -55,5 +55,7 @@ public class B3IdleTests
         var broken = Path.Combine(Path.GetTempPath(), $"broken-idles-{Guid.NewGuid():N}.json"); File.WriteAllText(broken, "{ \"where\": { \"open\": { \"cover\": \"lots\" ");
         try { var b = IdleTable.Load(broken, said.Add); Assert.False(b.FromFile); Assert.Equal(2, said.Count); }
         finally { File.Delete(broken); }
+        // A purpose named by number that is no purpose (a slip in the file) is skipped, not a crash at load.
+        var odd = IdleTable.Parse("{ \"purpose\": { \"99\": { \"idle\": 1 }, \"-1\": { \"aim\": 1 } } }"); Assert.Equal(IdleTable.Default().Rows, odd.Rows);
     }
 }

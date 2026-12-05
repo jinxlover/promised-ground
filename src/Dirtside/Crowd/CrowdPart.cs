@@ -149,12 +149,12 @@ public sealed unsafe class CrowdPart : ILivePart
             if (cmd is null || b.Slot > 1 || b.Act == Act.Dead || b.Asleep || b.Role is RoleCrew or RoleHand or RoleDriver || _infos[b.Kind].Side != Side.Humans || _infos[b.Kind].IsPlace) continue;
             var g = cmd.GroupOf(b.Id); if (g < 0) continue;
             if (g >= _lead0.Length) { var n = Math.Max(g + 1, _lead0.Length * 2); Array.Resize(ref _lead0, n); Array.Resize(ref _lead1, n); Array.Resize(ref _lead0At, n); Array.Resize(ref _lead1At, n); }
-            if (b.Slot == 0) { _lead0[g] = i; _lead0At[g] = tick; } else { _lead1[g] = i; _lead1At[g] = tick; }
+            if (b.Slot == 0) { _lead0[g] = i; _lead0At[g] = tick + 1; } else { _lead1[g] = i; _lead1At[g] = tick + 1; } // tick + 1: a fresh (zero) entry never counts as this tick
             if (_groupCount == _groups.Length) Array.Resize(ref _groups, _groupCount * 2); _groups[_groupCount++] = g;
         }
         for (var n = 0; n < _groupCount; n++)
         {
-            var g = _groups[n]; var i = _lead0At[g] == tick ? _lead0[g] : _lead1At[g] == tick ? _lead1[g] : -1;
+            var g = _groups[n]; var i = _lead0At[g] == tick + 1 ? _lead0[g] : _lead1At[g] == tick + 1 ? _lead1[g] : -1;
             if (i >= 0 && bodies[i].Act == Act.Idle) _slots[_slotOfBody[i]].Scout = true;
         }
     }

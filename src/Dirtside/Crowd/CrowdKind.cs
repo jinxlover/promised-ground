@@ -383,7 +383,7 @@ public sealed class IdleTable
     {
         if (!File.Exists(path)) { say?.Invoke($"no {Path.GetFileName(path)}: idle men use the built-in mix"); return Default(); }
         try { return Parse(File.ReadAllText(path)); }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or ArgumentException)
         {
             say?.Invoke($"BROKEN FILE {path}, idle men use the built-in mix: {e.Message}"); return Default();
         }
@@ -395,7 +395,7 @@ public sealed class IdleTable
         var rows = WhereNames.Length + Purposes; var shares = new float[rows * Poses]; var drift = new float[rows]; var builtin = Default();
         for (var r = 0; r < rows; r++) { drift[r] = builtin._drift[r] * (180 / MathF.PI); for (var i = 0; i < Poses; i++) shares[r * Poses + i] = builtin._upTo[r * Poses + i] - (i > 0 ? builtin._upTo[r * Poses + i - 1] : 0); }
         if (root.TryGetProperty("where"u8, out var where)) foreach (var w in where.EnumerateObject()) { var r = Array.IndexOf(WhereNames, w.Name); if (r >= 0) Read(w.Value, shares.AsSpan(r * Poses, Poses), ref drift[r]); }
-        if (root.TryGetProperty("purpose"u8, out var purpose)) foreach (var p in purpose.EnumerateObject()) if (Enum.TryParse<Purpose>(p.Name, true, out var which)) { var r = WhereNames.Length + (int)which; Read(p.Value, shares.AsSpan(r * Poses, Poses), ref drift[r]); }
+        if (root.TryGetProperty("purpose"u8, out var purpose)) foreach (var p in purpose.EnumerateObject()) if (Enum.TryParse<Purpose>(p.Name, true, out var which) && Enum.IsDefined(which)) { var r = WhereNames.Length + (int)which; Read(p.Value, shares.AsSpan(r * Poses, Poses), ref drift[r]); }
         var named = Named();
         if (root.TryGetProperty("building"u8, out var building))
             foreach (var b in building.EnumerateObject())
