@@ -7,14 +7,15 @@ using Dirtside.Sim.Save;
 
 namespace Dirtside.Tool;
 
-/// <summary>Supply on the standard planet, without a picture and made only from player orders: a base, a chain of depots out to a squad, a works beside a far mine, a truck lost and its road healing,
-/// a save in the middle of hauling, the same war on 1 and 4 threads, and what a quiet war with trucks allocates.</summary>
+/// <summary>Supply on the standard planet, without a picture and made only from player orders: a base, a chain of supply depots out to a squad, a works beside a far mine, a man carrying
+/// ammunition lost and his walk drawn red then healing, a save in the middle of carrying, the same war on 1 and 4 threads, and what a quiet war allocates.
+/// v0.1.1 (A2): trucks carry no ammunition; workers carry it on foot from the works to the emptiest supply depot.</summary>
 internal static class SupplyTool
 {
     public static int Run(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; const string usage = """
-            Dirtside.Tool supply --chain    a base built by orders feeds a chain of depots to a squad 8 km out; then a truck is killed, a save is made while trucks haul, and a quiet stretch is measured
+            Dirtside.Tool supply --chain    a base built by orders feeds a chain of supply depots to a squad 8 km out (workers carry the ammunition); then a carrier is killed, a save is made while men carry, and a quiet stretch is measured
             Dirtside.Tool supply --far      a mine on a far field with an ammunition works beside it: the works takes its iron there
             Dirtside.Tool supply --hash     the chain for --minutes (30) on 1 and 4 threads: the same war?
             All: [--seed N] [--threads N] [--km K] [--minutes M]
@@ -92,27 +93,27 @@ internal static class SupplyTool
         var arrived = -1.0; while (s.Tick < minutes * 1200)
         {
             b.Play(1200 * 5, quiet: true); Console.WriteLine($"{s.Tick / 1200,4} min ({w.Elapsed.TotalSeconds:F0} s): {b.Say()}"); if (Verbose) Console.WriteLine("      " + b.Works());
-            if (arrived < 0 && b.RoundsAtLast() > 0) { arrived = s.Tick / 1200.0; Console.WriteLine($"CRATES ARRIVED at the last depot after {arrived:F0} min"); b.Shells(); }
+            if (arrived < 0 && b.RoundsAtLast() > 0) { arrived = s.Tick / 1200.0; Console.WriteLine($"ROUNDS ARRIVED at the last supply depot after {arrived:F0} min"); b.Shells(); }
             if (arrived >= 0 && s.Tick / 1200.0 > arrived + 10) break;
         }
-        if (arrived < 0) { Console.WriteLine("FAILED: no crates at the last depot"); return 1; }
+        if (arrived < 0) { Console.WriteLine("FAILED: no rounds at the last supply depot"); return 1; }
 
-        // A truck is killed on its way: its line is cut, nobody drives it, and later it heals.
-        var lines = new LineNow[512]; var bodies = new List<(int Id, Vector2 At)>(); var truck = s.Kinds.Select((k, i) => (k, i)).First(x => x.k.Name == "truck").i; LineNow hit = default; Vector2 at = default;
+        // v0.1.1 (A2): a man carrying ammunition is killed on his way: his walk is drawn red (sending goes on), and later it is drawn as before.
+        var lines = new LineNow[512]; LineNow hit = default; Vector2 at = default;
         for (var tries = 0; tries < 2400 && hit.From == 0; tries++)
         {
-            s.Step(); var n = s.CopyLines(lines); foreach (var l in lines[..n]) { if (l.State != LineState.Moving || !s.Building(l.From, out var a) || !s.Building(l.To, out var c)) continue; var A = new Vector2(a.X, a.Z); var C = new Vector2(c.X, c.Z); if (Vector2.Distance(A, C) < 1500) continue;
-                foreach (ref readonly var x in s.Bodies) { if (x.Kind != truck || x.Act == Act.Dead || x.Velocity.LengthSquared() < 4) continue; var p = new Vector2((float)x.X, (float)x.Z); if (Vector2.Distance(p, A) < 400 || Vector2.Distance(p, C) < 400) continue; var along = Vector2.Dot(p - A, Vector2.Normalize(C - A)); var off = Vector2.Distance(p, A + Vector2.Normalize(C - A) * along); if (off < 200 && along > 0 && along < Vector2.Distance(A, C)) { hit = l; at = p; break; } } if (hit.From != 0) break; }
+            s.Step(); var n = s.CopyLines(lines); foreach (var l in lines[..n]) { if (!l.Men || l.State != LineState.Moving || !s.Building(l.From, out var a) || !s.Building(l.To, out var c)) continue; var A = new Vector2(a.X, a.Z); var C = new Vector2(c.X, c.Z); if (Vector2.Distance(A, C) < 1500) continue;
+                foreach (ref readonly var x in s.Bodies) { if (!x.Load.Any || x.Side != Side.Humans || x.Act == Act.Dead || x.Velocity.LengthSquared() < 1) continue; var p = new Vector2((float)x.X, (float)x.Z); if (Vector2.Distance(p, A) < 400 || Vector2.Distance(p, C) < 400) continue; var along = Vector2.Dot(p - A, Vector2.Normalize(C - A)); var off = Vector2.Distance(p, A + Vector2.Normalize(C - A) * along); if (off < 200 && along > 0 && along < Vector2.Distance(A, C)) { hit = l; at = p; break; } } if (hit.From != 0) break; }
         }
-        if (hit.From == 0) { Console.WriteLine("FAILED: found no truck on a long line"); return 1; }
-        s.Do(new Cheat(CheatKind.Kill, X: at.X, Z: at.Y, Size: 4)); for (var i = 0; i < 40; i++) s.Step(); var cut = Find(s, hit); if (cut.State != LineState.Cut) { var all = new LineNow[512]; var an = s.CopyLines(all); foreach (var l in all[..an]) if (l.State == LineState.Cut) { Console.WriteLine($"  (the truck killed was hauling on {l.From} -> {l.To}, not on the line it was found beside)"); hit = l; cut = l; break; } } Console.WriteLine($"truck killed at {at.X:F0}, {at.Y:F0} on the line {hit.From} -> {hit.To}: now {cut.State} at {cut.X:F0}, {cut.Z:F0} ({cut.Why})"); if (cut.State != LineState.Cut) { Console.WriteLine("FAILED: the line isn't cut"); return 1; }
-        for (var i = 0; i < 20 * 60 && Find(s, hit).State == LineState.Cut; i++) s.Step(); var t0 = s.Tick; for (var i = 0; i < 20 * 120 && Find(s, hit).State == LineState.Cut; i++) s.Step(); var healed = Find(s, hit); Console.WriteLine($"then: {healed.State} after {(s.Tick - t0) / 20 + 60} s ({healed.Trucks} trucks)"); if (healed.State == LineState.Cut) { Console.WriteLine("FAILED: the line never heals"); return 1; }
+        if (hit.From == 0) { Console.WriteLine("FAILED: found no man carrying on a long walk"); return 1; }
+        s.Do(new Cheat(CheatKind.Kill, X: at.X, Z: at.Y, Size: 4)); for (var i = 0; i < 40; i++) s.Step(); var cut = Find(s, hit); if (cut.State != LineState.Cut) { var all = new LineNow[512]; var an = s.CopyLines(all); foreach (var l in all[..an]) if (l.State == LineState.Cut && l.Men) { Console.WriteLine($"  (the man killed was carrying on {l.From} -> {l.To}, not on the walk he was found beside)"); hit = l; cut = l; break; } } Console.WriteLine($"carrier killed at {at.X:F0}, {at.Y:F0} on the walk {hit.From} -> {hit.To}: now {cut.State} at {cut.X:F0}, {cut.Z:F0} ({cut.Why})"); if (cut.State != LineState.Cut) { Console.WriteLine("FAILED: the walk isn't drawn red"); return 1; }
+        for (var i = 0; i < 20 * 60 && Find(s, hit).State == LineState.Cut; i++) s.Step(); var t0 = s.Tick; for (var i = 0; i < 20 * 180 && Find(s, hit).State == LineState.Cut; i++) s.Step(); var healed = Find(s, hit); Console.WriteLine($"then: {healed.State} after {(s.Tick - t0) / 20 + 60} s ({healed.Trucks} carrying)"); if (healed.State == LineState.Cut) { Console.WriteLine("FAILED: the walk stays red"); return 1; }
 
-        // A save while trucks haul loads to the same war.
+        // A save while men carry loads to the same war.
         b.Play(20 * 30, quiet: false); var moving = s.CopyLines(lines); var file = Path.Combine(Path.GetTempPath(), $"dirtside-supply-{Environment.ProcessId}.war"); WarSave.Take(s, new SaveInfo("supply", "", default, 0, "", "")).Write(file);
-        using (var l = WarSave.Load(file, threads)) { for (var i = 0; i < 2000; i++) { s.Step(); l.Step(); } var same = s.Hash() == l.Hash(); Console.WriteLine($"saved with {lines[..moving].Count(x => x.State == LineState.Moving)} lines moving; loaded and 100 s on: {(same ? "the same war" : "DIFFERENT: " + string.Join("; ", l.DiffersFrom(s).Take(5)))} ({s.Hash():X16})"); File.Delete(file); if (!same) return 1; }
+        using (var l = WarSave.Load(file, threads)) { for (var i = 0; i < 2000; i++) { s.Step(); l.Step(); } var same = s.Hash() == l.Hash(); Console.WriteLine($"saved with {lines[..moving].Count(x => x.State == LineState.Moving)} lines moving ({lines[..moving].Count(x => x.State == LineState.Moving && x.Men)} on foot); loaded and 100 s on: {(same ? "the same war" : "DIFFERENT: " + string.Join("; ", l.DiffersFrom(s).Take(5)))} ({s.Hash():X16})"); File.Delete(file); if (!same) return 1; }
 
-        // A quiet stretch with trucks driving: what is allocated each tick.
+        // A quiet stretch with men carrying and trucks driving: what is allocated each tick.
         b.Play(20 * 20, quiet: false); using var probe = new Allocations(); var before = GC.GetTotalAllocatedBytes(true); var ticks = 0; var t = Stopwatch.StartNew(); while (ticks < 6000) ticks += s.Run(200, out _); var bytes = (GC.GetTotalAllocatedBytes(true) - before) / (double)ticks;
         Console.WriteLine($"quiet: {ticks / 20 / 60} min with {s.War.Trucks - s.War.TrucksIdle} trucks busy, {bytes:F0} bytes a tick, {t.Elapsed.TotalMilliseconds / ticks:F2} ms a tick; {b.Say()}");
         Console.WriteLine($"done in {w.Elapsed.TotalSeconds:F0} s"); if (bytes > 0) Console.WriteLine("allocated (samples by type): " + probe.Say()); return 0;
