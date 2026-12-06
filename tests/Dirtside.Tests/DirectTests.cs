@@ -53,6 +53,16 @@ public class DirectTests
         d.C.Chosen = []; d.Frame(T); Assert.Equal(DirectView.None, d.C.Direct); // nobody in hand: T takes nobody and says why
     }
 
+    /// <summary>Build 5 (gaps; item 24): with a loose man in hand, T takes him, not the first able man of his squad.</summary>
+    [Fact]
+    public void TTakesTheLooseManInHand()
+    {
+        using var d = new Desk(); d.Frame(); d.Frame(T); var first = d.Sim.Steering().Body; Assert.True(first >= 0); d.Frame(Esc); Assert.Equal(-1, d.Sim.Steering().Body);
+        var kinds = d.Sim.Kinds; var other = -1;
+        foreach (var b in d.Sim.Bodies) if (b.Id != first && b.Side == Side.Humans && b.Act != Act.Dead && b.Carrier < 0 && b.Within < 0 && kinds[b.Kind].Name.StartsWith("soldier", StringComparison.Ordinal)) { other = b.Id; break; }
+        Assert.True(other >= 0, "no other soldier"); d.C.ChosenMan = other; d.Frame(T); Assert.Equal(other, d.Sim.Steering().Body); Assert.Equal(other, d.C.DirectBody);
+    }
+
     [Fact]
     public void DMovesHimToTheRightOfThePicture()
     {

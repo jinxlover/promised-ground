@@ -294,6 +294,7 @@ public sealed class DirectPart : IPlayPart
     private void Enter(PlayContext c, PlayInput input)
     {
         var id = -1; var picked = c.Pick(input.Mouse, 18); if (picked >= 0 && Find(c, picked, out var pb) && pb.Side == Side.Humans) id = picked;
+        if (id < 0 && c.ChosenMan >= 0 && Find(c, c.ChosenMan, out var man) && man.Side == Side.Humans) id = c.ChosenMan; // Build 5 (gaps; item 24): loose men in hand: T takes one of them
         if (id < 0) foreach (var g in c.Chosen) { id = Member(c, g); if (id >= 0) break; }
         if (id < 0) { Say("Select a squad or a vehicle first, or point at one of our men"); return; }
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
