@@ -17,7 +17,7 @@ The bugs leave you alone until your side shoots at one of them. Your soldiers sh
 - **Iron ore must be smelted.** A **hand furnace** (3 workers) burns coal and turns iron ore into iron; trucks bring ore and coal and take the iron away. You start with 40 iron ore and a furnace beside the ship.
 - **Ammunition works** turn iron and coal into rounds or shells. Click the works to choose which.
 - **Power, like Factorio** (research steam power): an **offshore pump** on a lake shore, a **pipe** to a **boiler** (trucks bring it coal), a **steam engine** touching the boiler, and **poles**. A pole's square gives power to what it touches; poles in wire reach of each other make one grid. Too little power and everything on that grid slows. Hold Alt to see it.
-- **Belts and arms, like Factorio** (research logistics and automation): an **electric mine** puts ore on a belt, an **arm** lifts it into an **electric furnace**, and so on. They need power, and Engineers lay each belt tile. Grid pieces sit in a yard of 768 m; trucks join yards.
+- **Belts and arms, like Factorio** (research logistics and automation): an **electric mine** puts ore on a belt, an **arm** lifts it into an **electric furnace**, and so on. They need power, and Engineers lay each belt tile. Moving amber arrows: running; grey: no power; dull amber and still: stuck. Shells (yours too) break belts: items fall, Engineers mend them, and Basket bugs come for loaded belts and wrecks. Grid pieces sit in a yard of 768 m; trucks join yards.
 - **Digging:** Engineers, and the riflemen of a squad that holds beside their engineer, dig trenches with shovels. Draw a trench or bank line with "Dug by: workers" and free workers dig it.
 - **Trucks** carry everything by themselves to **depots**. Squads near a depot fill up by themselves. An empty box over a squad means nothing reaches it; the **Supply** panel says why.
 - **The ship** makes new squads, Engineers, workers, trucks and officers (they cost food), and does research. **Fill a squad** sends one new man to the squad you have selected, or else to the thinnest.
@@ -29,7 +29,7 @@ The bugs leave you alone until your side shoots at one of them. Your soldiers sh
 
 ## The bugs dig and probe
 - **Tunnels.** A trembling ring on the map means bugs are digging below. A listening post hears it sharper. Shell a heaving spot before it opens: the tunnel falls in on those inside. At first holes open just out of rifle range; later the bugs learn to come up right under your men.
-- **The sonic fence** stops tunnels: thump posts on power, a line you draw. Bugs must dig round it; a closed ring keeps them out. The Hive hears every post.
+- **The sonic fence** stops tunnels: thump posts on power, a line you draw. Bugs must dig round it; a closed ring keeps them out. The Hive hears every post. The ground line is orange where it holds and grey at a gap; a dull cap means that post has no power. Enemy blasts break posts.
 - **Probes.** Before a big attack the bugs send small groups to test your lines. Beat them off fast with guns and fresh men, and the bugs believe you are strong there. Answer slowly, and that is where the big attack comes.
 
 ## Keys (Classic; the WASD layout moves some, see the menu's Keys page)

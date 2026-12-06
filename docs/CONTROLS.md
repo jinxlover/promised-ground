@@ -4,7 +4,7 @@
 
 **Built (loop/hands, 5 December 2026):** sections 1 to 4 and 6 for squads, Engineers and the gun truck: every key through the key map in both layouts, A and S tapped in Classic, Shift queue of 8, Stop, Hold, Hold fire with suspend, Patrol, Fall back away from the bugs, Face, Follow, formations (keys and buttons), ghosts from the rules sent as each man's place, right button on release, the one-second hold, red and yellow marks, Ctrl+A, idle keys, Tab, Shift+number, Ctrl+U, the keys page and the first question. **Not yet:** moving guns (5.7), meeting points, minimap orders, Alt for orders and health, guns' Hold fire, the build bar's own rules, aiming keys for guns. Report: `reports/loop-hands.md`.
 
-**Built (Build 4, 5 December 2026):** direct control on T (section 1b), Fall back on O, the research tree on I, the Power tab, the hide key rebindable (section 1c). The Works tab, belt drag and R turning grid things come with wave 5 (`b4-yards-look`); until it is joined, belts and arms sit on the Buildings tab. Reports: `reports/b4-steer-look.md`, `b4-ox.md`, `b4-research.md`, `b4-power.md`, `b4-yards.md`, `b4-gaps.md`, `b4-yards-look.md`.
+**Built (Build 4, 5 December 2026):** direct control on T (section 1b), Fall back on O, the research tree on I, the Power tab, the Works tab with the belt drag and R turning grid things, the sonic fence, the hide key rebindable (section 1c). Reports: `reports/b4-steer-look.md`, `b4-ox.md`, `b4-research.md`, `b4-power.md`, `b4-yards.md`, `b4-gaps.md`, `b4-yards-look.md`.
 
 ✔ is the user's. The rest is a proposal, and every number is a first guess and a setting. **This is a plan: "exists" means in the battle build today, "change" and "new" are still to be built.** It wins over older key lists. **A newcomer needs only left click, right click and Space.**
 
@@ -124,10 +124,11 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 ## 1c. Research, works and power (Build 4)
 - **I**, the Research button, or the ship's "Research tree" button: the research tree. Drag to move it, wheel to zoom, click a card. Green: known. Amber: can start now. Red: needs something first. The card's buttons: **Research** (adds it, and what it needs, to the queue), **Research this first**, **Take it out of the queue**. The queue runs along the top. I or Esc closes it.
 - **Build bar tabs: Buildings, Works, Power.**
-  - **Works:** belt, arm, yard box, electric mine, electric furnace, hand furnace. **Belts: click and drag on the grid**; the path bends once, like an L. Dragging over a belt turns it your way. **R turns** an arm or machine a quarter while its ghost is in hand. The **take-up tool** removes belts and arms (price back).
+  - **Works:** belt, arm, yard box, electric mine, electric furnace, hand furnace. **Belts: click and drag on the grid**; the path bends once, like an L. Dragging over a belt turns it your way. **R turns** an arm or machine a quarter while its ghost is in hand. The **take-up tool** removes belts and arms (price back): drag a square. The hand furnace moved here from the Buildings tab.
+  - **Reading a belt:** amber arrows moving = running; grey and still = no power; dull amber and still = stuck (full at the end). Rest the mouse on a belt or arm for what it carries and why it stops. Alt (or the Works tab) shows belts green or red by power.
   - **Power:** offshore pump (only on a shore; R so its arrow faces the water), pipe (drawn as a line), boiler, steam engine, small, medium and big poles. **Poles: click for one, hold and drag for a line.** **Take down a pole:** click near one.
   - **The power view** comes by itself while a power thing is in hand or chosen, or the Power tab is open. **Hold Alt** to see it any time. Each pole's square is tinted by its grid; steam engines say "Grid: 640 of 900 kW".
-- **Sonic fence** (research "sonic fence"): drawn as a line, like a trench. Its thump posts need power from a pole.
+- **Sonic fence** (research "sonic fence"): drawn as a line, like a trench. Its thump posts need power from a pole, so run poles along it (Alt shows their squares). The ground line is orange where the fence holds and grey at a gap; a dull cap means no power.
 - **Hide the interface:** F10 unless changed in Menu > Keys (function keys only: F3 to F8, F10).
 - **Menu > Graphics > Gore:** Off, Less or Full (Full at first). **Menu > Sound:** Effects and Music, each its own slider.
 
