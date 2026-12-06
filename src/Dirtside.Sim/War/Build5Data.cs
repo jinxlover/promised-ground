@@ -43,8 +43,9 @@ public sealed partial class BattleData
     /// <summary>Ctrl+number on selected men (AA 4): the most men one Detach takes.</summary>
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Dig in on arrival (item 33; builders W2): a foxhole is Foxhole metres of trench for PerFoxhole men; Most: most foxholes in the war at once; Deepen: seconds to full depth;
-    /// JoinAfter: seconds a squad stays before its foxholes are joined into a trench. After (builders W2): seconds a squad stands before it starts.</summary>
-    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8);
+    /// JoinAfter: seconds a squad stays, once its foxholes are dug, before they are made one trench. After (builders W2): seconds a squad stands before it starts.
+    /// JoinNear (v0.1.1, item 17): a row of foxholes whose end comes this near (m) another of our trench lines is joined to it by a short dug piece.</summary>
+    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6);
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>

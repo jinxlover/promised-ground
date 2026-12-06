@@ -69,7 +69,8 @@ public class B5BuildersTests
         }
     }
 
-    /// <summary>Item 33: a squad stopped in the open scrapes foxholes, digs them, and after digIn.joinAfter they are joined by a trench; when it is dug the foxholes go.</summary>
+    /// <summary>Item 33: a squad stopped in the open scrapes foxholes, digs them, and digIn.joinAfter after they are dug they become one trench line along the row (v0.1.1: laid at once,
+    /// its ground dug already); the foxholes go.</summary>
     [Fact]
     public void ASquadInTheOpenDigsFoxholesThatJoin()
     {
@@ -78,9 +79,9 @@ public class B5BuildersTests
         for (var i = 0; i < 20 * 90 && q.Order.ToString() != "Hold"; i++) s.Step(); Assert.Equal("Hold", q.Order.ToString());
         var w = War(s); var len = s.Data.DigIn.Foxhole + 0.01f; int Holes() => w.Buildings.Count(x => x.Fox == q.I && !x.Ruin && x.Long <= len);
         var most = 0; for (var i = 0; i < 20 * 10; i++) { s.Step(); most = Math.Max(most, Holes()); } Assert.True(most >= 2, $"{most} foxholes laid");
-        Structure? join = null; for (var i = 0; i < 20 * 120 && join is null; i++) { s.Step(); join = w.Buildings.FirstOrDefault(x => x.Fox == q.I && !x.Ruin && x.Long > len); }
-        Assert.NotNull(join);
-        for (var i = 0; i < 20 * 240 && Holes() > 0; i++) s.Step(); Assert.True(join.Built >= 1, $"the joining trench is {join.Built:P0} dug"); Assert.Equal(0, Holes());
+        bool Joined(Structure x) => x.Fox < 0 && !x.Ruin && x.Long > len && x.Built >= 1 && Vector2.Distance(new(x.X, x.Z), new(q.X, q.Z)) < 30;
+        Structure? join = null; for (var i = 0; i < 20 * 120 && join is null; i++) { s.Step(); join = w.Buildings.FirstOrDefault(Joined); }
+        Assert.NotNull(join); Assert.Equal(0, Holes()); Assert.True(join.Long >= most * s.Data.DigIn.Foxhole - 0.05f, $"the trench is {join.Long:0.0} m for {most} foxholes");
     }
 
     /// <summary>Crews come from idle workers: a squad with too few is refused with the count; with enough the workers are taken when it is paid and given back when it is taken back.</summary>
