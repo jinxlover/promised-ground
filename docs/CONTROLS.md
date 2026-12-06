@@ -24,7 +24,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | **Fall back** | O | Run to the nearest trench or depot of ours, away from the bugs. With none, to headquarters. O again: one further | Pack up and leave. The label shows the seconds | CoH1, CoH2 (theirs goes to base) | Change: was T (Build 4), before that B |
 | **Direct control** | T | Take one man (or a vehicle) by hand. T: through his eyes; T again: over the shoulder; T a third time: back to commanding. Esc also leaves. Inside: W A S D, mouse, Shift sprint, C crouch, Z prone, R reload, G grenade, Space vault, 1-9 men, middle click orders the squad | Vehicles: the gunner's sight, then the chase camera. The howitzer tank: its top-down aim view, then the chase camera | Call to Arms | New (Build 4) |
 | **Research tree** | I, or its button | Opens the research tree: cards, prerequisites, a queue | | Factorio | New (Build 4) |
-| **Hide the interface** | F10 | For pictures. F10 or Esc brings it back. Can be changed in Menu > Keys | | | Build 3 |
+| **Hide the interface** | F10 (unless changed in Menu > Keys; function keys only: F3-F8, F10) | For pictures. The same key or Esc brings it back | | | Build 3; rebindable Build 4 |
 | **Face this way** | Right-drag that starts **on** a selected squad or gun. Also a button | Turn on the spot, all of them the same way. Nobody leaves cover | Turn in place, slowly, without packing up | GoH (has the order, on R) | New |
 | **Do this next** | Hold Shift | One order after another, up to 8 | Same: move, **then** shell | SC2, WC3, CoH, DoW, GoH, BAR | New for squads |
 | **Artillery** | G, then left-drag | Works with nobody selected | Shell along the line. G again: more shells | WC3, CoH2, DoW ("attack ground") | Exists |
@@ -57,9 +57,9 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | Show everybody's orders and health | Hold Alt | SC2 (health); TW uses Space | New |
 | Show every building's label | Hold Alt | Factorio (alt-mode) | New (Build 3) |
 | Join selected squads into one / split a joined squad | J / K (both layouts; one kind only, any number) | Ours | New (Build 3) |
-| Hide the interface for pictures | F10 (F10 or Esc brings it back) | TW uses K | New ✔ (Build 3, item 3) |
+| Hide the interface for pictures | F10 unless changed in Menu > Keys, function keys only (that key or Esc brings it back) | TW uses K | New ✔ (Build 3, item 3; rebindable Build 4) |
 
-**Key precedence (Build 3).** When one key could mean two things, the first of these that is active takes it: **F10 mode** (only F10 and Esc work; camera, pause and speed keep working), then **the build bar** (a line being drawn), then **the hands** (orders: Shift queues), then **the menu** (Esc). Shift = queue an order, and held it shows ghosts of where squads on their way will stand; Alt = show orders and health, and every building's label.
+**Key precedence (Build 3).** When one key could mean two things, the first of these that is active takes it: **Hide-interface mode** (F10 unless changed in Menu > Keys; function keys only. Only that key and Esc work; camera, pause and speed keep working), then **the build bar** (a line being drawn), then **the hands** (orders: Shift queues), then **the menu** (Esc). Shift = queue an order, and held it shows ghosts of where squads on their way will stand; Alt = show orders and health, and every building's label.
 
 Building labels show when the mouse rests on a building; an amber ! marks ours with a problem.
 
@@ -86,7 +86,7 @@ Building labels show when the mouse rests on a building; an amber ! marks ours w
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
-- **Placing a building.** The bar's letters are off. R turns it, or hold left and drag. Grid things (belts, arms, yard boxes) turn a quarter at a time with R while their ghost is in hand. Power: no letter; poles show their reach while a power thing is the tool or selected, and with Alt.
+- **Placing a building.** The bar's letters are off. R turns it, or hold left and drag. Grid things (belts, arms, yard boxes) turn a quarter at a time with R while their ghost is in hand. Works: drag a belt piece; R turns an arm or machine; the take-up tool removes belts and arms. Power: no letter; poles show their reach while a power thing is the tool or selected, and with Alt.
 - **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. O still means fall back and drops the aim.
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
 - **Numbers** are always groups.

@@ -11,14 +11,14 @@ The bugs leave you alone until your side shoots at one of them. Your soldiers sh
 
 ## What keeps the war going
 - **Engineers build everything.** You put down an outline (B, then a building); they walk there and build it. Idle Engineers mend. Engineer squads stack on one building: 2 build at 150%, 3 at 200%, 4 at 250%. More go to other work. **The Plough** (research at the ship) digs and builds in the rear.
-- **Bunkers:** right-click one with a squad selected and they go in. Zoom in on a bunker to see through its roof. Zoomed out, the orange pips on the roof are the men inside.
+- **Bunkers:** right-click one with a squad selected and they go in. Zoom in on a bunker to see through its roof. Zoomed out, the orange pips on the roof are the men inside. A squad in a bunker sends one man out by the back door for ammunition; he waits only while the bunker itself is being hit. The commander puts single squads into bunkers you built near its lines.
 - **Kit:** research Field kit at the ship, build a Fitting hall, research a kit, and bring a squad within reach of the hall. Click the hall and press the kit. Each squad takes two kits, each once. The men keep their kit, and a new man takes a dead man's. Veterans can't be bought: men become Blooded, Seasoned and Veteran only by fighting. The amber bars on a squad's card show it.
 - **Mines** dig the ore they stand on: iron, copper, coal. Ore is coloured rocks on the ground, each ore its own colour (iron blue, copper orange, coal black). Rest the mouse on a field to see how much is left. **Farms** grow food. **Workers** from the ship work in them.
 - **Ammunition works** turn iron and coal into rounds or shells. Click the works to choose which.
 - **Trucks** carry everything by themselves to **depots**. Squads near a depot fill up by themselves. An empty box over a squad means nothing reaches it; the **Supply** panel says why.
 - **The ship** makes new squads, Engineers, workers, trucks and officers (they cost food), and does research. **Fill a squad** sends one new man to the squad you have selected, or else to the thinnest.
 - **Research** opens the gun works (howitzers, mortars, the gun truck).
-- **Trench lines** (drawn like a line) protect who stands in them; Fall back goes to them. Earth banks give cover.
+- **Trench lines** (drawn like a line) protect who stands in them; Fall back goes to them. Earth banks give cover. Joined squads find cover together when idle.
 
 ## Keys (Classic; the WASD layout moves some, see the menu's Keys page)
 | Looking | |
