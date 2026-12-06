@@ -49,6 +49,7 @@ void main()
     float soak = smoothstep(0.004, 0.08, s.a) * 0.22;
 
     float birth = s.r / max(s.b, 1e-3) * 1000.0, human = clamp(s.g / max(s.b, 1e-3), 0.0, 1.0);
+    human = 1.0 - marbled(1.0 - human, map, GORE_TIME, max(GORE_TIME - birth, 0.0)); // red and purple stay apart in streaks, never brown
     float height = stand(amount), age = max(GORE_TIME - birth, 0.0);
     float dry = smoothstep(12.0, 70.0 + 160.0 * height, age * (0.8 + 0.5 * coarse)), skin = smoothstep(6.0, 60.0, age);
 
@@ -80,7 +81,10 @@ void main()
     float rough = mix(mix(0.22, 0.30, skin), 0.62, dry); rough = mix(max(rough, 0.42), rough, smoothstep(0.1, 0.45, height)); rough = min(rough + crack * 0.3, 1.0);
     rough = max(rough, 0.5 * smoothstep(0.025, 0.09, pixel)); // from afar the swells are smaller than a pixel: many small mirrors are a dull one
     float ao = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r * (1.0 - 0.6 * crack);
-    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.03, rough, mix(0.08, 1.0, smoothstep(0.35, 0.85, height)) * mix(1.0, 0.16, dry) * mix(0.8, 0.22, smoothstep(0.012, 0.05, pixel)), ao, lightingNoise(gl_FragCoord.xy));
+    // Bug juice keeps its metal and shimmer as it sets and dries (a graphite-violet crust with an oily sheen); blood dries to a matte crust.
+    rough = mix(rough, min(rough, fluidRough(dry, skin, 0.0) + 0.04 * crack), 1.0 - human);
+    float metal = fluidMetal(dry, human) * (1.0 - crack), film = fluidFilm(dry, skin, human), filmThick = height * 1.3 + coarse * 0.8 + 0.25 * sin(GORE_TIME * 0.21 + grain * 6.0) * wetness;
+    vec3 c = shadeFluid(n, geo, p, albedo * (1.0 - 0.5 * crack), through * 0.03, rough, mix(0.08, 1.0, smoothstep(0.35, 0.85, height)) * mix(1.0, 0.16, dry * human) * mix(0.8, 0.22, smoothstep(0.012, 0.05, pixel)), ao, lightingNoise(gl_FragCoord.xy), metal, film, filmThick);
     float alpha = low * max(cover * mix(0.80, 0.985, thick), soak);
     if (!(alpha >= 0.0)) discard;
     o = vec4(goreAir(c, p) * alpha, alpha);

@@ -1,0 +1,79 @@
+#version 450
+// The card's own flow of blood and bug juice near the camera (Build 5, liquid-look W3; U-liquids.md 3D): virtual pipes on quarter-metre cells over the real ground, held to the
+// rules' volume metre by metre, so it finds the true crater floor and trench floor and its totals never drift. It keeps its state from frame to frame. Only blocks of 16 m that
+// are wet and watched by our side run; a block nobody watches is held as last seen. Recorded before the ground is drawn (C0's hook), so the picture of this frame shows it.
+// One workgroup is a quarter of a quarter of a block: 16 x 16 cells, which is 4 x 4 of the rules' metre cells.
+#include "liquid_common.glsl"
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(push_constant) uniform Push { int mode; int count; float pad0, pad1; } pc;
+
+#define START 0
+#define FLUX 1
+#define DEPTH 2
+#define NUDGE 3
+#define PULL 8.83
+
+shared float sVolume[256], sSurface[256];
+
+// How freely it runs: thickens as it ages, as real blood does (rivers form in the first minutes, then stop where they lie).
+float runs(float age) { return mix(1.0, lp.rules.z, smoothstep(lp.rules.x, lp.rules.y, age)); }
+
+void main()
+{
+    int e = int(gl_WorkGroupID.x) / 16, sub = int(gl_WorkGroupID.x) % 16; if (e >= pc.count) return;
+    ivec4 run = runBlocks[e];
+    ivec2 local = ivec2((sub & 3) * 16, (sub >> 2) * 16) + ivec2(gl_LocalInvocationID.xy), cell = ivec2(run.y, run.z) * BLOCK_CELLS + local;
+    int i = fineIndex(cell); const float c = FINE_CELL, area = FINE_CELL * FINE_CELL; float dt = lp.step.x;
+    ivec2 nb[4] = ivec2[4](cell + ivec2(1, 0), cell - ivec2(1, 0), cell + ivec2(0, 1), cell - ivec2(0, 1));
+
+    if (pc.mode == START)
+    {
+        // A block that has just come into the window starts from the rules' copy: each cell holds its metre's mean depth; it runs to the low places within a second.
+        vec3 v; coarseAt(ivec2(floor(vec2(cell) * c)), v);
+        if (run.w == 1) { fineCells[i] = vec4(v.x, v.y, v.z, 0.0); fluxCells[i] = vec4(0.0); }
+        return;
+    }
+    if (pc.mode == FLUX)
+    {
+        vec4 me = fineCells[i]; float h = fineGround[i] + me.x; vec4 f = fluxCells[i] * (1.0 - lp.step.z), out_;
+        float k = dt * c * lp.step.y * runs(me.z);
+        for (int n = 0; n < 4; n++)
+        {
+            // A neighbour that doesn't flow now (empty, or held as last seen) is a wall this step.
+            float d = 0.0; if (fineState(nb[n]) == 1) { int j = fineIndex(nb[n]); d = h - (fineGround[j] + fineCells[j].x); }
+            float o = fineState(nb[n]) == 1 ? max(0.0, f[n] + k * d) : 0.0; out_[n] = o;
+        }
+        // A film stays put, and never more goes out than the cell holds.
+        float sum = out_.x + out_.y + out_.z + out_.w; if (me.x <= lp.rules.w) out_ = vec4(0.0);
+        else if (sum * dt > me.x * area) out_ *= me.x * area / (sum * dt);
+        fluxCells[i] = all(lessThan(abs(out_), vec4(1e6))) ? out_ : vec4(0.0);
+        return;
+    }
+    if (pc.mode == DEPTH)
+    {
+        vec4 me = fineCells[i], f = fluxCells[i]; float out_ = (f.x + f.y + f.z + f.w) * dt, in_ = 0.0, juice = 0.0, age = 0.0; vec2 net = vec2(f.x - f.y, f.z - f.w);
+        for (int n = 0; n < 4; n++)
+        {
+            if (fineState(nb[n]) != 1) continue; int j = fineIndex(nb[n]); int back = n ^ 1; float g = fluxCells[j][back] * dt;
+            in_ += g; juice += g * fineCells[j].y; age += g * fineCells[j].z; float q = fluxCells[j][back];
+            if (n == 0) net.x -= q; else if (n == 1) net.x += q; else if (n == 2) net.y -= q; else net.y += q;
+        }
+        float stays = max(me.x * area - out_, 0.0), v = stays + in_; float d = v / area;
+        vec4 now = vec4(d, v > 1e-9 ? (stays * me.y + juice) / v : me.y, v > 1e-9 ? (stays * me.z + age) / v : me.z, length(net) * 0.5 / (c * max(d, 0.004)));
+        fineCells[i] = all(lessThan(abs(now), vec4(1e6))) && d >= 0.0 ? now : vec4(0.0, me.y, me.z, 0.0);
+        return;
+    }
+    // NUDGE: each metre's fine cells are drawn toward the rules' volume (added at the lowest, taken in proportion), its juice share toward the rules', its age taken.
+    int l = int(gl_LocalInvocationID.y * 16u + gl_LocalInvocationID.x); vec4 me = fineCells[i]; float g = fineGround[i];
+    sVolume[l] = me.x * area; sSurface[l] = g + me.x; barrier();
+    ivec2 first = ivec2(gl_LocalInvocationID.xy) & ~3; float sum = 0.0, low = 1e9;
+    for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) { int k = (first.y + b) * 16 + first.x + a; sum += sVolume[k]; low = min(low, sSurface[k]); }
+    float wSum = 0.0; for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) { int k = (first.y + b) * 16 + first.x + a; wSum += exp(-(sSurface[k] - low) / 0.03); }
+    vec3 v; if (!coarseAt(ivec2(floor(vec2(cell) * c)), v)) return;
+    float rate = 1.0 - exp(-dt / 0.35), diff = (v.x - sum) * rate;
+    if (diff > 0.0) me.x += diff * exp(-(g + me.x - low) / 0.03) / max(wSum, 1e-6) / area;
+    else if (sum > 1e-9) me.x *= max(sum + diff, 0.0) / sum;
+    if (v.x <= 1e-7) me.x = max(me.x - dt * 0.02, 0.0); // the rules say dry: what the card still holds goes
+    me.y = mix(me.y, v.y, rate); me.z = v.z;
+    fineCells[i] = me;
+}

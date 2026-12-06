@@ -88,6 +88,25 @@ public struct FrameConstants
     public Vector4 LookBlood;
     /// <summary>rgb bug juice (purple), w how metallic it is.</summary>
     public Vector4 LookJuice;
+    // ---- How blood and bug juice look (liquid-look W3; planet.json "look" "liquid", filled by Liquid/LiquidColours.cs). Every gore, crowd, ground and liquid shader reads these.
+    /// <summary>rgb deep blood, w fresh blood's roughness.</summary>
+    public Vector4 LookBloodDeep;
+    /// <summary>rgb dried blood, w its roughness.</summary>
+    public Vector4 LookBloodDry;
+    /// <summary>rgb light through thin blood, w how dark soaked soil gets.</summary>
+    public Vector4 LookBloodThrough;
+    /// <summary>rgb deep bug juice, w fresh juice's roughness.</summary>
+    public Vector4 LookJuiceDeep;
+    /// <summary>rgb dried bug juice, w how metallic it is dried.</summary>
+    public Vector4 LookJuiceDry;
+    /// <summary>rgb light through thin juice, w its roughness once set.</summary>
+    public Vector4 LookJuiceThrough;
+    /// <summary>rgb the tint blood leaves in soaked soil, w how much soaked soil takes the colour.</summary>
+    public Vector4 LookSoakBlood;
+    /// <summary>rgb the tint bug juice leaves in soaked soil, w how strongly a plume colours a river.</summary>
+    public Vector4 LookSoakJuice;
+    /// <summary>x shimmer, y share of it left once set, z shimmer bands, w unused.</summary>
+    public Vector4 LookFilm;
 }
 
 /// <summary>

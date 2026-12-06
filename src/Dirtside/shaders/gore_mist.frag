@@ -16,6 +16,7 @@ void main()
     float d = texelFetch(goreDepth, ivec2(gl_FragCoord.xy), 0).r;
     if (d > 0.0) a *= clamp((frame.skyColour.w / d - frame.skyColour.w / gl_FragCoord.z) / (lit.w * 0.5), 0.0, 1.0);
     a *= shape.y * smoothstep(0.0, 0.05, shape.x) * (1.0 - shape.x) * (1.0 - shape.x * 0.5);
-    vec3 c = mix(vec3(0.135, 0.0085, 0.028), vec3(0.32, 0.03, 0.02), shape.w) * lit.rgb;
+    // Mist is the fluid in fine droplets: red blood, purple juice whose droplets glint (colours from planet.json through the frame block).
+    vec3 c = mix(frame.lookJuice.rgb * (0.6 + 0.5 * frame.lookJuice.w * ghash1(uvec3(uvec2(ivec2(world.xz * 90.0 + 4000.0)), 7u))), frame.lookBlood.rgb, shape.w) * lit.rgb;
     o = vec4(goreAir(c, world) * a, a);
 }

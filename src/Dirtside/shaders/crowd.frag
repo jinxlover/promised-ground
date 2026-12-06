@@ -158,22 +158,24 @@ void main()
     metallic *= 1.0 - mud;
     wet *= 1.0 - mud;
 
-    // Blood: violet and wet while fresh, drying to black tar.
-    float old = clamp(float(lookAge.y) / 80.0, 0.0, 1.0);
+    // Wounds (Build 5, liquid-look W3): a man bleeds red; a bug bleeds purple, metallic juice that keeps its metal as it dries. Colours from planet.json through the frame block.
+    float old = clamp(float(lookAge.y) / 80.0, 0.0, 1.0), juiceWound = 0.0;
     if (mood.z > 0.0)
     {
         float run = noise3(at * vec3(3.2, 1.8, 3.2) + 71.0) * 0.42 + noise3(at * vec3(11.0, 5.0, 11.0) + 29.0) * 0.36 + fine * 0.22;
         float line = 0.80 - mood.z * 0.27;
         float blood = smoothstep(line, line + 0.09, run);
-        albedo = mix(albedo, mix((flags & 8) != 0 ? vec3(0.085, 0.004, 0.003) : vec3(0.046, 0.0025, 0.016), vec3(0.010, 0.006, 0.008), old), blood * 0.92);
-        roughness = mix(roughness, mix(0.12, 0.4, old), blood);
-        metallic *= 1.0 - blood;
-        wet = max(wet, blood);
+        float humanBlood = (flags & 8) != 0 ? 1.0 : 0.0; // mixed, not branched (spirv-val, as below)
+        vec3 fresh = mix(mix(frame.lookJuice.rgb, frame.lookJuiceDeep.rgb, 0.5), mix(frame.lookBlood.rgb, frame.lookBloodDeep.rgb, 0.55), humanBlood);
+        albedo = mix(albedo, mix(fresh, mix(frame.lookJuiceDry.rgb, frame.lookBloodDry.rgb, humanBlood), old), blood * 0.92);
+        roughness = mix(roughness, mix(mix(frame.lookJuiceDeep.w, frame.lookJuiceThrough.w, old), mix(frame.lookBloodDeep.w, frame.lookBloodDry.w, old), humanBlood), blood);
+        metallic = mix(metallic, mix(mix(frame.lookJuice.w, frame.lookJuiceDry.w, old), 0.0, humanBlood), blood);
+        wet = max(wet, blood); juiceWound = blood * (1.0 - humanBlood);
     }
     // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
     float top = smoothstep(0.15, 0.85, n0.y);
     float bleach = (flags & 24) == 8 ? 1.0 : 0.0, man = (flags & 8) != 0 ? 1.0 : 0.0, dead = lookAge.y > 0u ? 1.0 : 0.0; // mixed, not branched: from branches the compiler made a choice between vectors that spirv-val refuses
-    float gone = dead * smoothstep(0.1, 1.0, old), grey = brightness(albedo);
+    float gone = dead * smoothstep(0.1, 1.0, old) * (1.0 - 0.8 * juiceWound), grey = brightness(albedo); // bug juice on the dead keeps its metal and colour
     vec3 dust = mix(vec3(grey) * vec3(0.62, 0.54, 0.46), earth * 0.62, 0.30 + 0.35 * top * (0.4 + 0.9 * broad));
     // Helmets and shoulders are bleached and dusty: men show as light points in a dark trench. On a living bug's back lie sun and the dust of the road.
     vec3 bleached = mix(albedo, max(albedo * 1.9, vec3(0.200, 0.180, 0.142) * (0.7 + 0.6 * fine)), smoothstep(1.18, 1.45, pattern.y) * top * 0.80 * bleach); // a painted army is never bleached: its white and its orange stay what they are
