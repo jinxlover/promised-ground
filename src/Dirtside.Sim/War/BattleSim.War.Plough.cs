@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone", BugsHeld = "Bugs near: holding, arm stowed";
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }
@@ -143,7 +143,7 @@ public sealed partial class BattleSim
     /// <summary>What a Plough is doing, for the strip of squads and its hover. Allocates nothing after the first time each percentage is asked.</summary>
     private string Ploughing(Squad q)
     {
-        if (q.Truck < 0 || _w is null) return "Lost"; var r = _w.Rides[q.Truck - FirstTruck]; if (!r.Plough) return "Lost"; if (_tick < r.CrateAt && !(q.Hand != 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack)) return BackingOff;
+        if (q.Truck < 0 || _w is null) return "Lost"; var r = _w.Rides[q.Truck - FirstTruck]; if (!r.Plough) return "Lost"; if (_tick < r.CrateAt && !(q.Hand != 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack)) return q.Hand == 2 && q.Aide == 0 ? BugsHeld : BackingOff;
         if (Site(q) is not { } s) return q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? OnTheWay : NoWork;
         if (s.Built >= 1) return Mending; if (s.Long <= 0) return Raising;
         var n = Math.Clamp((int)(s.Built * 100), 0, 100); _digging ??= new string?[101]; return _digging[n] ??= $"Digging line, {n}%";
@@ -178,7 +178,8 @@ public sealed partial class BattleSim
             var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && PloughAims(q, s, i, ref r);
             if (!float.IsFinite(r.AimPitch))
             {
-                var want = work ? r.AimX : site is null || i == _steerI ? b.Yaw : r.AimYaw; // stowed: forward to drive, or kept where it is while it moves on along its work r.AimYaw += Math.Clamp(Angle(r.AimYaw, want), -p.Slew * Dt, p.Slew * Dt); // the deck slews round to the cut, or forward to drive
+                var want = work ? r.AimX : site is null || i == _steerI ? b.Yaw : r.AimYaw; // stowed: forward to drive, or kept where it is while it moves on along its work
+                r.AimYaw += Math.Clamp(Angle(r.AimYaw, want), -p.Slew * Dt, p.Slew * Dt); // the deck slews round to the cut, or forward to drive
                 if (work && MathF.Abs(Angle(r.AimYaw, r.AimX)) < 0.05f) { r.ArmPhase = 0; r.Shells = 0; r.AimPitch = PloughArm(0, r.TurnTo, r.Ranged != 0); _h.Add(new Happening(HappeningKind.Plough, 0, b.Id, -1, 0, b.X, b.Z, 0, default, 0)); }
             }
             else
