@@ -79,7 +79,7 @@ Item 1 (bug building art), A1 owner answers 1-11, A6.7 builder bugs in the growt
 - Hole states: open `bug_hole.place`, shovelled shut `bug_hole_filled.place` (Engineers), blown in `bug_hole_ruin.place`
   (explosives). The wiring picks the piece by how it was closed.
 - names.json has no bug lines, so `<kind>.place` is picked up with no lookup change.
-- BUG_INDUSTRY 4's Comb row still says "No glow, no noise"; the owner's answer 9 gives the vents a faint night glow. Left for docs.
+- BUG_INDUSTRY 4's Comb row now says the vents glow faintly at night (answer 9); it said "No glow" (fixed in review).
 
 ## Questions for the owner
 1. **Builder bug stand-in:** the growth pictures show the Porter's body, splashed grey, as the builder (the opening track's
@@ -109,3 +109,23 @@ Item 1 (bug building art), A1 owner answers 1-11, A6.7 builder bugs in the growt
   - round 5 (1): the hole's stages again without builder bugs (round 3's row wrongly had two; a hole opens at once).
 - Known in the pictures: at 1,100 m across the works are a few pixels (that is their real size there; the far levels carry the
   dark mass). The garden and dig have no vents, so no night glow.
+
+## Review (adversarial pass, 6 Dec 2026)
+Read the whole diff against v011, the scripts, checks, PlaceTests, layers and the pictures. Layers, sizes (1024), the renderer's
+layer table (reads layers.json, so 25 layers load), the 30 copper and 500 m, answers 1-11 and A6.7 all hold. Fixed:
+1. **A vent breathing in mid-air.** The burrow's third chimney and two of the Hive's six were optional pieces (group 6) but their
+   vents (smokes) were not: a seed that left the chimney out kept its mist by day and its glow at night floating above the turf
+   (round 1's night shows it). Chimneys that carry a vent now always grow (`build_works.py`).
+2. **Fallen works still breathed.** `hive_ruin` and `psy_tower_ruin` carried 6 and 2 smokes/vents: a dead work misting and
+   glowing. `grown.write` now writes no smokes or vents for any `_ruin` (the fallen state is the last state, answer 4).
+3. New check in `check_bug_places`: a ruin with vents fails; broken once in the selftest ("a ruin with vents": caught). Bug
+   selftest run once (`--bugs-only --selftest`, 0.7 s): all caught, the real files pass.
+4. Rebuilt bug_burrow, hive, hive_ruin, psy_tower_ruin (build is deterministic: an unchanged rebuild matched the committed files
+   byte for byte first). Round 6 re-renders the anchor place, the burrow and the Hive (33 pictures, in OWNER_LOOP.md).
+5. BUG_INDUSTRY 4 Comb row: "No glow" changed to the faint night glow in its vents (answer 9).
+Left for the owner (art, not a defect I may decide): the Hive's crown of Combs and the tower rise tall and stepped; the brief
+says "low ... never gothic" and the height check passes, but the owner should say whether the Great Comb reads too much like a
+spire (question 4). Labels in the pictures show a soft shadow copy on the ground (picture only).
+
+## Questions for the owner (added in review)
+4. Do the Hive's Combs and the psy tower read too tall or spire-like (round 6 night and front three-quarter)?

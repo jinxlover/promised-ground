@@ -71,6 +71,7 @@ def write(name, build, info=None, folder=None):
         for r in range(nv): o = r * 32; a[o + 31] = a[o + 30]; a[o + 30] = 0
         levels.append(dict(vertices=nv, indices=len(i), still=st)); blob += bytes(a) + i.tobytes(); kits.append(k)
     k = kits[0]; P = np.array([list(p) for f in k.faces for p in f[0]]); lo, hi = P.min(0), P.max(0)
+    if name.endswith("_ruin"): k.smokes = []   # a fallen work is dead: no mist, no night glow from its vents
     head = dict(name=name, min=[round(float(x), 3) for x in lo], max=[round(float(x), 3) for x in hi], levels=levels, parts=[],
                 smokes=[[round(float(c), 3) for c in s] for s in k.smokes], lights=[[round(float(c), 3) for c in s] for s in k.lights],
                 grown=True, spare="growth << 3 | optional (growth 0 frame .. 31 life; optional 0 always, 1-7 left out by the seed)",

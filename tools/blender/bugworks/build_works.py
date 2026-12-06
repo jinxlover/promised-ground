@@ -172,7 +172,7 @@ def burrow_skin(k, H0, slump=0.0, torn=0.0):
 
 def chimneys(k, H0, spots, g=.75):
     for i, (x, z) in enumerate(spots):
-        y = gr.burrow_ground(x, z) - H0; tube(k, (x, y - .3, z), (x + .1, y + .9, z), .34, .2, "paste", seed=30 + i, courses=2, n=8, g0=g - .1, g1=g, inner=.4, opt=6 if i == 2 else 0)
+        y = gr.burrow_ground(x, z) - H0; tube(k, (x, y - .3, z), (x + .1, y + .9, z), .34, .2, "paste", seed=30 + i, courses=2, n=8, g0=g - .1, g1=g, inner=.4)   # a chimney with a vent is never left out (the vent would breathe in mid-air)
         if k.d == 0: k.smoke((x + .1, y + .9, z), .2, .5)
 
 
@@ -394,7 +394,7 @@ def hive_parts(k, fallen=False):
     # earth chimneys on the shoulder: mist by day, a faint breathing glow at night
     for i in range(6):
         a = i * 1.047 + .4; rr = R * .62; y = Hm * (1 - (.62) ** 2) ** .5; x, z = math.cos(a) * rr, math.sin(a) * rr
-        tube(k, (x, y - .6, z), (x * 1.02, y + 1.6, z * 1.02), .7, .42, "paste", seed=120 + i, courses=3, n=9, g0=.6, g1=.8, inner=.6, opt=6 if i % 3 == 2 else 0)
+        tube(k, (x, y - .6, z), (x * 1.02, y + 1.6, z * 1.02), .7, .42, "paste", seed=120 + i, courses=3, n=9, g0=.6, g1=.8, inner=.6)   # never left out: it carries a vent
         if k.d == 0: k.smoke((x * 1.02, y + 1.6, z * 1.02), .4, .7)
     # round the foot, inside the footprint: the nursery, the store, the Turning place and the Name wall
     for q in range(4):

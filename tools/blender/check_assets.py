@@ -825,6 +825,8 @@ def check_bug_places(folder=None, layers_json=None):
         if not bugs:
             continue
         head, pts, what, tris = read_near(os.path.join(folder, f))
+        if name.endswith("_ruin") and (head.get("smokes") or head.get("vents")):
+            problems.append(f"{f}: a fallen work with smoking or glowing vents")
         if len(tris) >= NEAR_MOST:
             problems.append(f"{f}: near level {len(tris)} triangles; PlaceTests allows under {NEAR_MOST}")
         grow = {sp >> 3 for _, sp in what}
@@ -855,8 +857,8 @@ def check_bug_places(folder=None, layers_json=None):
 def selftest_bug_places():
     """Each bug check is broken once on purpose: a layer past the table, a human layer on a bug work, a bug layer on ours, growth not
     spread, all wild ground, a mass above the height, a burrow past its reach, a missing ruin. The real files, if present, pass."""
-    def tri_place(path, name, layer, spare, pts=((0, 0, 0), (1, 0, 0), (0, 0, 1))):
-        tris = [[(p[0] + i, p[1], p[2]) for p in pts] for i in range(6)]; head = {"name": name, "min": [0, 0, 0], "max": [1, 1, 1], "levels": [{"vertices": 18, "indices": 18, "still": 18}] * 3, "parts": [], "smokes": [], "lights": []}
+    def tri_place(path, name, layer, spare, pts=((0, 0, 0), (1, 0, 0), (0, 0, 1)), vents=()):
+        tris = [[(p[0] + i, p[1], p[2]) for p in pts] for i in range(6)]; head = {"name": name, "min": [0, 0, 0], "max": [1, 1, 1], "levels": [{"vertices": 18, "indices": 18, "still": 18}] * 3, "parts": [], "smokes": list(vents), "lights": [], "vents": list(vents)}
         js = json.dumps(head).encode(); js += b" " * (-len(js) % 4); blob = b""
         for _ in range(3):
             for i, t in enumerate(tris):
@@ -877,7 +879,8 @@ def selftest_bug_places():
                                    ("all wild ground", lambda: tri_place(os.path.join(tmp, "hive_garden.place"), "hive_garden", L["turf"], spread), "wild ground"),
                                    ("a mass above the height", lambda: tri_place(os.path.join(tmp, "psy_tower.place"), "psy_tower", L["paste"], spread, ((0, 20, 0), (1, 20, 0), (0, 20, 1))), "stands above"),
                                    ("a burrow past its reach", lambda: tri_place(os.path.join(tmp, "bug_burrow.place"), "bug_burrow", L["paste"], spread, ((0, 0, 0), (1, 0, 0), (0, 0, 14))), "reach from hive.json"),
-                                   ("a missing ruin", lambda: os.remove(os.path.join(tmp, "bug_hole_ruin.place")), "bug_hole_ruin.place: missing")):
+                                   ("a missing ruin", lambda: os.remove(os.path.join(tmp, "bug_hole_ruin.place")), "bug_hole_ruin.place: missing"),
+                                   ("a ruin with vents", lambda: tri_place(os.path.join(tmp, "hive_ruin.place"), "hive_ruin", L["paste"], spread, vents=[[0, 1, 0, .4]]), "smoking or glowing vents")):
             good(tmp); fix(); probs = check_bug_places(tmp); hit = any(expect in p for p in probs); print(f"{'caught' if hit else 'MISSED'}: {label} -> {probs[:1]}"); out.append(hit)
     global NEAR_MOST
     with tempfile.TemporaryDirectory() as tmp:   # the near-level cap, lowered under the fixture's six triangles
