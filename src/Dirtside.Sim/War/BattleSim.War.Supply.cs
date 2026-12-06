@@ -14,7 +14,7 @@ public sealed partial class BattleSim
         var d = KindOf(s); return d.Does switch
         {
             Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds / 2 : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
-            Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, _ => 0,
+            Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, Purpose.Boiler => g == Good.Coal ? d.Holds : 0, _ => 0,
         };
     }
     private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells;
@@ -24,10 +24,10 @@ public sealed partial class BattleSim
     private Good DugAt(Structure s) { var p = _w!.Planet.Patches[s.Patch]; return s.Side == Side.Humans ? p.Dug : p.Good; }
 
     // ---- Makers: works with a recipe, and the hand furnace (works.json handFurnace: ore and coal in, iron out). Trucks feed them and take what they made (.Haul.cs).
-    /// <summary>A works with something chosen, or a hand furnace.</summary>
-    private bool Maker(Structure s) { var p = KindOf(s).Does; return p == Purpose.HandFurnace || p == Purpose.Works && s.Recipe >= 0; }
+    /// <summary>A works with something chosen, a hand furnace, or a boiler (Build 4 power: trucks keep it in coal; it burns it in StepPower, BattleSim.War.Power.cs).</summary>
+    private bool Maker(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.Boiler || p == Purpose.Works && s.Recipe >= 0; }
     /// <summary>How many of a good a maker uses each time (0: it doesn't).</summary>
-    private int InEach(Structure s, Good g) { var p = KindOf(s).Does; if (p == Purpose.HandFurnace) { var f = _d.Works.HandFurnace; return g == Good.IronOre ? f.Ore : g == Good.Coal ? f.Coal : 0; } return p == Purpose.Works && s.Recipe >= 0 ? _d.Recipes[s.Recipe].Cost[g] : 0; }
+    private int InEach(Structure s, Good g) { var p = KindOf(s).Does; if (p == Purpose.Boiler) return g == Good.Coal ? 1 : 0; if (p == Purpose.HandFurnace) { var f = _d.Works.HandFurnace; return g == Good.IronOre ? f.Ore : g == Good.Coal ? f.Coal : 0; } return p == Purpose.Works && s.Recipe >= 0 ? _d.Recipes[s.Recipe].Cost[g] : 0; }
     /// <summary>How many come out each time.</summary>
     private int OutEach(Structure s) => KindOf(s).Does == Purpose.HandFurnace ? Math.Max(1, _d.Works.HandFurnace.Makes) : s.Recipe >= 0 ? _d.Recipes[s.Recipe].Many : 1;
 

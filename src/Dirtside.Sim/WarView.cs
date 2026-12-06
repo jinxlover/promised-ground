@@ -162,8 +162,8 @@ public readonly record struct LaneStrip(int Yard, int FromX, int FromZ, int ToX,
 /// <summary>One item riding a belt: where it is and what it is (<see cref="Good"/>).</summary>
 public readonly record struct Rider(float X, float Z, Good Good);
 
-/// <summary>A power pole (<see cref="Purpose.PowerPole"/>): where, size 0 small 1 medium 2 big, its grid, and how many wires leave it (<see cref="PowerLink"/>).</summary>
-public readonly record struct PowerPoleView(int Number, float X, float Z, byte Size, int Grid, int Links);
+/// <summary>A power pole (<see cref="Purpose.PowerPole"/>): where, size 0 small 1 medium 2 big, its grid, and how many wires leave it (<see cref="PowerLink"/>). Built: 0..1 while it rises (power track).</summary>
+public readonly record struct PowerPoleView(int Number, float X, float Z, byte Size, int Grid, int Links, float Built = 1);
 /// <summary>A wire between two poles.</summary>
 public readonly record struct PowerLink(int A, int B);
 /// <summary>A grid of linked poles: what its engines give and its machines ask for (kW), and the share everything on it runs at now (0..1).</summary>
@@ -250,6 +250,8 @@ public interface IWar : ICommanded
     int CopyPowerLinks(Span<PowerLink> into) => 0;
     int CopyGrids(Span<PowerView> into) => 0;
     int CopySteam(Span<SteamPiece> into) => 0;
+    /// <summary>The power grid a building is on (<see cref="PowerView.Grid"/>): a steam engine the grid it feeds, a powered building the one it draws from; -1 none (power track).</summary>
+    int GridOf(int building) => -1;
     int CopyTremors(Span<TremorView> into) => 0;
     int CopyFence(Span<FenceView> into) => 0;
     /// <summary>The research queue: make numbers (<see cref="MakeInfo.Number"/>) in order, the first being researched.</summary>

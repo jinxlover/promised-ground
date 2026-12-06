@@ -15,22 +15,35 @@ internal sealed class YardBook
 
 internal struct Yard { public int Number; public float X, Z, Half; public Side Side; public bool Used; }
 
-/// <summary>The war's power net (owned by the power track; contract in EXEC4.md section 0). Poles are war-level, not buildings and not in yards. Two poles link when each
-/// is within the other's wire reach; linked poles form one grid. Grids are formed again only when a pole is added or lost (<see cref="Version"/>), never each tick.</summary>
+/// <summary>The war's power net (owned by the power track; contract in EXEC4.md section 0; rules in War/BattleSim.War.Power.cs). Poles are war-level, not buildings and not in yards.
+/// Two poles link when each is within the other's wire reach; linked poles form one grid. Grids are formed again only when a pole is added or lost (<see cref="Version"/>), never each tick.
+/// Plain numbers in fixed arrays: saved with the war, nothing allocated while it runs.</summary>
 internal sealed class PowerNet
 {
-    public const int Poles = 2000, Links = 8000, Grids = 512, Steam = 512;
-    /// <summary>By pole: where, size (0 small, 1 medium, 2 big), side, its grid (-1 none), whether it stands.</summary>
+    public const int Poles = 2000, Links = 8000, Grids = 512, Steam = 512, Buckets = 4096, Cell = 32;
+    /// <summary>By pole: where, size (0 small, 1 medium, 2 big), side, its grid (-1 none), whether it stands. Used: the slot holds a pole (standing, or still rising: Built below 1).
+    /// Kind: its building row (war.json small_pole...). Wires: how many wires leave it.</summary>
     public readonly float[] PoleX = new float[Poles], PoleZ = new float[Poles]; public readonly byte[] PoleSize = new byte[Poles]; public readonly Side[] PoleSide = new Side[Poles];
     public readonly int[] PoleGrid = Minus(Poles); public readonly bool[] PoleUp = new bool[Poles]; public int PoleN;
+    public readonly bool[] PoleUsed = new bool[Poles]; public readonly float[] PoleBuilt = new float[Poles]; public readonly int[] PoleKind = new int[Poles]; public readonly byte[] PoleWires = new byte[Poles];
     /// <summary>Wires: the two poles of each.</summary>
     public readonly int[] LinkA = new int[Links], LinkB = new int[Links]; public int LinkN;
-    /// <summary>By grid: what its engines gave and its machines asked for over the last half second (kW), and the share everything on it runs at (0..1).</summary>
-    public readonly float[] Supply = new float[Grids], Demand = new float[Grids], Share = new float[Grids]; public int GridN;
-    /// <summary>The steam chain's pieces (pump, pipe, boiler, engine): the building's number, and which grid its engine feeds (-1 none). Water and steam are sums per half second.</summary>
-    public readonly int[] SteamBuilding = new int[Steam], SteamGrid = Minus(Steam); public int SteamN;
+    /// <summary>By grid: what its engines gave and its machines asked for over the last half second (kW), and the share everything on it runs at (0..1). Poles: how many stand in it.
+    /// Asked: what things that are not buildings (belt runs, arms) asked for since the last half second (<c>AskPowerAt</c>), added to the next count.</summary>
+    public readonly float[] Supply = new float[Grids], Demand = new float[Grids], Share = new float[Grids], Asked = new float[Grids]; public readonly int[] GridPoles = new int[Grids]; public int GridN;
+    /// <summary>The steam chain's pieces (pump, pipe, boiler, engine): the building's number and place in the war's list, which grid its engine feeds (-1 none), and which steam net it is in.
+    /// Water and steam are sums per half second. Sig: what the pieces were when the nets were last formed.</summary>
+    public readonly int[] SteamBuilding = new int[Steam], SteamGrid = Minus(Steam), SteamSlot = new int[Steam], SteamNet = new int[Steam]; public int SteamN, SteamNets, SteamSig = -1;
+    /// <summary>By steam net, this half second: water pumped, steam the fed boilers could make, steam the engines could use, steam used; fed boilers in it; the steam engines get (0..1).</summary>
+    public readonly float[] NetWater = new float[Steam], NetBoil = new float[Steam], NetEngine = new float[Steam], NetUsed = new float[Steam], NetRatio = new float[Steam]; public readonly int[] NetBoilers = new int[Steam], NetHas = new int[Steam];
+    /// <summary>By building place in the war's list: the grid a powered building is on (-1 none), as the last half second found it.</summary>
+    public readonly int[] BuildingGrid = Minus(WarState.Most + 64);
     /// <summary>Grows when a pole is added or lost: the grids are formed again then.</summary>
     public int Version, FormedVersion = -1;
+    /// <summary>The poles by place: the first pole in each bucket of <see cref="Cell"/> m squares, and the next in the same bucket (-1: none). Made again with the grids.</summary>
+    public readonly int[] Head = Minus(Buckets), Next = Minus(Poles);
+    /// <summary>Scratch while grids are formed: each pole's root, and each root's grid.</summary>
+    public readonly int[] Up = new int[Poles], Named = new int[Poles];
     private static int[] Minus(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
 

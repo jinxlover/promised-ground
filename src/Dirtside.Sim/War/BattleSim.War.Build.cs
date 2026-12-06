@@ -18,7 +18,7 @@ public sealed partial class BattleSim
         {
             case OrderKind.Build:
             {
-                var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
+                var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; if (d.Does == Purpose.PowerPole) { PlacePoles(o, d); break; } /* Build 4: poles are the war's power net, not buildings (BattleSim.War.Power.cs) */ var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
                 if (!Room() || !Pay(Side.Humans, price)) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) { PayBack(Side.Humans, price); return; }
                 s.Long = len; s.Why = "Waiting for Engineers"; if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; }
                 else if (line && Dug(d) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers)
@@ -26,6 +26,7 @@ public sealed partial class BattleSim
             }
             case OrderKind.Remove:
             {
+                if (o.Group < 0 && o.What == TakeDownPole) { TakeDownPoleAt(o.X, o.Z); return; } // Build 4: a power pole, by its place
                 if (ours is null || ours == w.Ship || ours.Ruin) return; var d = KindOf(ours); var price = Lined(d) ? LineCost(d, ours.Long) : d.Cost; GunsBack(ours, price); var rest = price with { Howitzer = 0, Mortar = 0 };
                 PayBack(Side.Humans, rest, ours.Built < 1 ? 1 : _d.Builders.TakenDown); if (ours.Tube >= 0) PackUp(ours.Tube); Wreck(ours, quiet: true); break;
             }
@@ -66,14 +67,14 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why) => new(false, why, -1, d.Seconds, pay);
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("First: " + LockOf(d.Needs)); if (!Room()) return No("No more buildings fit");
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("First: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d); if (!Room()) return No("No more buildings fit");
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m"); var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
-        if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), _d.Builders.Steep, out var why2)) return No(why2);
+        if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, o.X, o.Z)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
         foreach (var s in _w.Buildings)
         {
             if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building");
@@ -158,7 +159,7 @@ public sealed partial class BattleSim
         {
             var from = s.Laid; var end = MathF.Min(s.Long, from + 2); var p = a + dir * from; var q = a + dir * end; s.Laid = end;
             _w!.CoverVersion++; // cover: idle squads look again (BattleSim.War.Cover.cs)
-            if (d.Does == Purpose.Trench) { _g.Trench(p.X, p.Y, q.X, q.Y); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
+            if (!Dug(d)) continue; /* pipes and the fence are laid on the ground: nothing dug or heaped */ if (d.Does == Purpose.Trench) { _g.Trench(p.X, p.Y, q.X, q.Y); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
             else { var m = (p + q) / 2; _g.Mound(m.X, m.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, m.X, m.Y, bd.BankHeight, default, bd.BankRadius)); }
         }
     }
