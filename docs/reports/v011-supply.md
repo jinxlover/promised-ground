@@ -65,3 +65,12 @@ Final run: V011CrateTests 8/8, WarSupplyTests, B5SupplyTests 6/6, V011ContractsT
 4. **Two at the gun.** While shells are stacked, a crew man fetches more only if two others stay at the gun.
 5. **The word "Rounds".** The depot and crate panels say "Rounds" (your example). The top strip still says "Ammunition" for the same good.
 6. **A runner whose crate is marked or falls while he carries** loses his load (counted as spent). He doesn't bring it back.
+
+## Review (wave 1 review, 6 Dec 2026)
+Read the whole track diff against the owner's answers 1-7, the follow-up and the brief. Found and fixed (all in `BattleSim.War.Haul.cs`):
+1. **Workers pulled out of the ship for nothing.** One came out every second whenever the free men on the field were all used up exactly, even with every carry taken. Over a long war that could empty the ship of waiting workers. Now one comes out only when a carry found nobody free.
+2. **Gun stack stopped short of the cap.** A crew man went only when a whole load (4) fitted, so with nothing firing the stack stopped at 8 of 10. Now the last trip carries what fits, so it fills to `gunStack`.
+3. **Gun crews left in melee.** The owner's runner rule (none goes while his squad is in melee) covered rifle runners but not the gun crew's shell carrier. It now covers both.
+4. **Promises to a supply depot marked for Deconstruct.** A runner on his way to a marked supply depot kept his trip, and new trips could pick a marked one. Now his trip is given up (promises freed). Neither runners nor gun crews choose a marked store.
+Checked and found right: trucks carry no ammunition, and depots no longer fill each other. A carrier is never taken mid-trip: every place that picks workers checks it. Runners' promises are freed on death, a squad order, a fallen or marked crate, or a fallen supply depot. The depot panel shows only name, health and "Rounds n / most", with no First, Deconstruct or ship lines. The crate panel has Deconstruct. A crate holds all three kinds. Squads, workers, Engineers and the plough put up crates. A crate may stand outside the border (C0). The words are short.
+Re-run once after the fixes: V011CrateTests 8/8 pass.

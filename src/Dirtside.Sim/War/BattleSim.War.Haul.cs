@@ -349,7 +349,7 @@ public sealed partial class BattleSim
     /// <summary>Once a second, one thread: who carries ammunition on foot now, and the lines for the map and the Supply panel.</summary>
     private void PlanCarries()
     {
-        var w = _w!; var h = _haul; var n = w.Buildings.Count; h.AmmoWaits = false; if (w.Ship.Ruin || h.Hands.Length < WorkerSlots) return; FreeHandsNow();
+        var w = _w!; var h = _haul; var n = w.Buildings.Count; h.AmmoWaits = false; if (w.Ship.Ruin || h.Hands.Length < WorkerSlots) return; FreeHandsNow(); var unserved = false; // a carry nobody free could take
         // Works to supply depot: what a works made, where no belt takes it, to the emptiest supply depot (the ship counts as one).
         for (var k = 0; k < n; k++)
         {
@@ -357,7 +357,7 @@ public sealed partial class BattleSim
             while (made > 0)
             {
                 var to = AmmoHome(s, g); if (to is null) break; h.AmmoWaits = true; var many = Math.Min(Math.Min(made, HandOf(g)), MostOf(to, g) - to.Has[(int)g] - to.Coming[(int)g]); if (many <= 0) break;
-                var u = TakeHand(s.X, s.Z); if (u < 0) { ref var l = ref MenLine(s, to); l.Why = Haulage.NoTruck; break; } GiveCarry(u, s, to, g, many); made -= many;
+                var u = TakeHand(s.X, s.Z); if (u < 0) { ref var l = ref MenLine(s, to); l.Why = Haulage.NoTruck; unserved = true; break; } GiveCarry(u, s, to, g, many); made -= many;
             }
         }
         // Rockets to the repair depots (the Sower fills up there), from the nearest supply depot or the ship with rockets to spare.
@@ -368,11 +368,11 @@ public sealed partial class BattleSim
             {
                 Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(x, Good.Rockets) <= 0) continue; var a = Apart(x, r); if (a < bd) { bd = a; from = x; } }
                 if (from is null) break; var many = Math.Min(Math.Min(need, HandOf(Good.Rockets)), Spare(from, Good.Rockets)); if (many <= 0) break; h.AmmoWaits = true;
-                var u = TakeHand(from.X, from.Z); if (u < 0) { ref var l = ref MenLine(from, r); l.Why = Haulage.NoTruck; break; } GiveCarry(u, from, r, Good.Rockets, many); need -= many;
+                var u = TakeHand(from.X, from.Z); if (u < 0) { ref var l = ref MenLine(from, r); l.Why = Haulage.NoTruck; unserved = true; break; } GiveCarry(u, from, r, Good.Rockets, many); need -= many;
             }
         }
         // Nobody free on the field: one comes out of the ship.
-        if (h.AmmoWaits && h.HandsN == 0 && _shipHands > 0 && RaiseHand(Trade.Workers, w.Ship.X - 26, w.Ship.Z - 34)) _shipHands--;
+        if (unserved && _shipHands > 0 /* review: only when a carry went untaken, not whenever the free men ran out exactly */ && RaiseHand(Trade.Workers, w.Ship.X - 26, w.Ship.Z - 34)) _shipHands--;
         PlanRuns();
         // What every walk is doing now.
         for (var u = 0; u < h.Hands.Length; u++) { ref var c = ref h.Hands[u]; if (c.Stage == 0) continue; var a = Store(c.From, c.FromSlot); var b = Store(c.To, c.ToSlot); if (a is null || b is null) continue; ref var l = ref MenLine(a, b); l.Trucks++; if (l.State != LineState.Cut) l.State = LineState.Moving; }
@@ -431,7 +431,7 @@ public sealed partial class BattleSim
         {
             ref var r = ref h.Runs[k]; if (r.Stage == 0) continue; ref var b = ref _b[r.Man]; if (!b.Able) { DropRun(k, true); continue; }
             var gun = k >= Infantry; var from = Store(r.From, r.FromSlot); var to = Store(r.To, r.ToSlot);
-            if (to is null || to.Doomed || r.Stage == 1 && from is null || b.Broken || b.Group != k || (gun ? to.Tube != k - Infantry : _squads[k].Fetcher != r.Man)) DropRun(k, false);
+            if (to is null || to.Doomed || r.Stage == 1 && (from is null || from.Doomed) /* review: the store he goes to marked for Deconstruct frees it too */ || b.Broken || b.Group != k || (gun ? to.Tube != k - Infantry : _squads[k].Fetcher != r.Man)) DropRun(k, false);
         }
     }
 
@@ -493,7 +493,7 @@ public sealed partial class BattleSim
             if (kinds == 0 || share / kinds >= su.CrateLow) continue;
             Structure? from = null; var bd = float.MaxValue; foreach (var s in w.Buildings)
             {
-                if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var any = false; foreach (var g in AmmoGoods) if (Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], s.Has[(int)g] - s.Going[(int)g])) > 0) any = true;
+                if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var any = false; foreach (var g in AmmoGoods) if (Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], s.Has[(int)g] - s.Going[(int)g])) > 0) any = true;
                 if (!any) continue; var d = Apart(s, crate); if (d < bd) { bd = d; from = s; }
             }
             if (from is null) continue; var man = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || b.Load != 0) continue; if (man < 0 || b.Role == Role.Assistant || _b[man].Role == Role.Engineer && b.Role != Role.Engineer) man = i; }
@@ -505,10 +505,10 @@ public sealed partial class BattleSim
         {
             // A gun: one of its crew fetches supply.runnerShells shells from a store within supply.gunStackFrom while the stack has room for them (supply.gunStack).
             if (s.Tube < 0 || s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Gun) continue; var k = Infantry + s.Tube; if ((uint)k >= (uint)h.Runs.Length || h.Runs[k].Stage != 0) continue;
-            var most = MostOf(s, Good.Shells); var room = most - s.Has[(int)Good.Shells] - s.Coming[(int)Good.Shells]; var each = RunnerOf(Good.Shells); if (each <= 0 || room < Math.Min(each, most) || room <= 0) continue;
-            if (Draw(s.X, s.Z, MathF.Max(0, su.GunStackFrom), Good.Shells) is not { } from) continue; var many = Math.Min(Math.Min(each, room), from.Has[(int)Good.Shells] - from.Going[(int)Good.Shells]); if (many <= 0) continue;
+            var most = MostOf(s, Good.Shells); var room = most - s.Has[(int)Good.Shells] - s.Coming[(int)Good.Shells]; var each = RunnerOf(Good.Shells); if (each <= 0 || room <= 0) continue; // review: up to the cap, the last trip carries what fits (with room under one load it stopped at 8 of 10)
+            if (Draw(s.X, s.Z, MathF.Max(0, su.GunStackFrom), Good.Shells) is not { Doomed: false } from) continue; var many = Math.Min(Math.Min(each, room), from.Has[(int)Good.Shells] - from.Going[(int)Good.Shells]); if (many <= 0) continue;
             var q = _squads[k]; var able = 0; var man = -1; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !_b[i].Broken && _b[i].Load == 0) { able++; man = i; }
-            if (man < 0 || able <= 2 && s.Has[(int)Good.Shells] > 0) continue; // two keep the gun firing while there are shells by it
+            if (man < 0 || able <= 2 && s.Has[(int)Good.Shells] > 0 || InMelee(q)) continue; // two keep the gun firing while there are shells by it; none goes while the crew is in melee (the owner's runner rule)
             ref var r = ref h.Runs[k]; r = new Run { Stage = 1, Man = man, From = from.Number, FromSlot = from.Slot, To = s.Number, ToSlot = s.Slot, Shells = many }; from.Going[(int)Good.Shells] += many; s.Coming[(int)Good.Shells] += many;
             r.Way = WayTo(man, from); _task[man].Way = r.Way;
         }
