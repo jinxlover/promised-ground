@@ -42,6 +42,9 @@ public sealed class HeldRig
     public float Muzzle { get; private init; }
     /// <summary>The clips it plays: aim (the hip and the sights), fire, reload, run (sprint), as the kind's acts give them.</summary>
     public CrowdKind.Play Aim, Fire, Reload, Run;
+    /// <summary>The grip in the run clip's first frame: sprinting, his body keeps the aim's turn but is lifted so the run clip's grip comes to the hip spot (else the rifle he carries
+    /// low across him running would hang out of sight): the sprint pose of the arms.</summary>
+    public Vector3 RunGrip { get; private init; }
 
     public bool Ok => Joint >= 0;
 
@@ -51,15 +54,19 @@ public sealed class HeldRig
         var names = kind.Source.Model.Skeleton?.Names ?? []; var joint = Array.IndexOf(names, "Rifle"); if (joint < 0) joint = Array.IndexOf(names, "RightHand");
         if (joint < 0 || !kind.Human) return new HeldRig();
         CrowdKind.Play First(Act a, CrowdKind.Play or) => kind.Acts[(int)a] is { Length: > 0 } p ? p[0] : or;
-        var aim = First(Act.Aim, First(Act.Idle, default)); var frame = (float)kind.Clips[aim.Clip].First;
-        var grip = kind.At(frame, joint, kind.JointAt[joint]);
+        var aim = First(Act.Aim, First(Act.Idle, default)); var run = First(Act.Run, aim); var frame = (float)kind.Clips[aim.Clip].First;
         // The barrel runs along the joint's own Y (the muzzle socket, when there is one, is further along it).
         var bind = kind.Bind[joint]; var along = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, bind)); var muzzleAt = kind.JointAt[joint] + along * 0.66f;
         if (kind.Source.Points.TryGetValue("muzzle", out var m)) muzzleAt = Vector3.Transform(m, bind);
-        var muzzle = kind.At(frame, joint, muzzleAt); var forward = muzzle - grip; var length = forward.Length();
-        if (!(length > 0.05f) || !float.IsFinite(length)) { forward = Vector3.Transform(along, kind.TurnOf(frame, joint)); length = 0.66f; } else forward /= length;
-        var right = Vector3.Cross(forward, Vector3.UnitY); right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : Vector3.UnitZ; var up = Vector3.Cross(right, forward);
-        return new HeldRig { Joint = joint, Frame = frame, Grip = grip, Forward = forward, Up = up, Right = right, Muzzle = length, Aim = aim, Fire = First(Act.Fire, aim), Reload = First(Act.Reload, aim), Run = First(Act.Run, aim) };
+        (Vector3 Grip, Vector3 Forward, Vector3 Up, Vector3 Right, float Length) At(float f)
+        {
+            var grip = kind.At(f, joint, kind.JointAt[joint]); var muzzle = kind.At(f, joint, muzzleAt); var forward = muzzle - grip; var length = forward.Length();
+            if (!(length > 0.05f) || !float.IsFinite(length)) { forward = Vector3.Transform(along, kind.TurnOf(f, joint)); length = 0.66f; } else forward /= length;
+            var right = Vector3.Cross(forward, Vector3.UnitY); right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : Vector3.UnitZ; return (grip, forward, Vector3.Cross(right, forward), right, length);
+        }
+        var a = At(frame); var r = At(kind.Clips[run.Clip].First);
+        return new HeldRig { Joint = joint, Frame = frame, Grip = a.Grip, Forward = a.Forward, Up = a.Up, Right = a.Right, Muzzle = a.Length, Aim = aim, Fire = First(Act.Fire, aim), Reload = First(Act.Reload, aim), Run = run,
+            RunGrip = r.Grip };
     }
 }
 
@@ -184,12 +191,12 @@ public sealed class HeldView : IHeldPass
         var slide = Math.Clamp(hands.Slide, 0, 1); o.Y -= 0.4f * h.SprintDrop * slide;
 
         // The turn: the rig's reference rifle onto the look, then (in the look's own axes: ahead, up, right) the kick up, the lag, the sprint's and the slide's tilt.
-        var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch - 0.25f * sprint; var aside = feel.LagYaw; var roll = (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg;
+        var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch; /* sprinting, the run clip carries the rifle low by itself */ var aside = feel.LagYaw; var roll = (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg;
         var local = Turn(lift, aside, roll);
-        var a = new Matrix4x4(rig.Forward.X, rig.Up.X, rig.Right.X, 0, rig.Forward.Y, rig.Up.Y, rig.Right.Y, 0, rig.Forward.Z, rig.Up.Z, rig.Right.Z, 0, 0, 0, 0, 1); // body -> (ahead, up, right)
         var v = new Matrix4x4(f.X, f.Y, f.Z, 0, up.X, up.Y, up.Z, 0, right.X, right.Y, right.Z, 0, 0, 0, 0, 1); // (ahead, up, right) -> world
-        var r = a * local * v; var turn = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(r));
-        var at = eye + f * o.Z + up * o.Y + right * o.X - Vector3.Transform(rig.Grip, turn);
+        static Matrix4x4 Body(Vector3 fw, Vector3 u, Vector3 r) => new(fw.X, u.X, r.X, 0, fw.Y, u.Y, r.Y, 0, fw.Z, u.Z, r.Z, 0, 0, 0, 0, 1); // body -> (ahead, up, right)
+        var turn = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Body(rig.Forward, rig.Up, rig.Right) * local * v));
+        var at = eye + f * o.Z + up * o.Y + right * o.X - Vector3.Transform(Vector3.Lerp(rig.Grip, rig.RunGrip, sprint), turn);
         frontSight = eye + f * (o.Z + rig.Muzzle) + up * (o.Y - sights.Y * ads) + right * o.X; // on the sights, the front sight is on the eye's line (sights.Y below it is the barrel)
         if (!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.X + turn.Y + turn.Z + turn.W)) return false;
         var pose = new Vector3(now, feel.Mix > 0.002f ? old : 0, feel.Mix > 0.002f ? feel.Mix * feel.Mix * (3 - 2 * feel.Mix) : 0);

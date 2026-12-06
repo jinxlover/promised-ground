@@ -14,11 +14,16 @@ Stills from the eye for the owner (Blender, CPU, a few minutes; ART: never calle
 """
 import copy, json, math, os, struct, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 import export_body as E  # noqa: E402
 
 ARMS = ("rifle", "arm_l", "arm_r")
+# The first-person arms are the forearms, hands and rifle: the upper arms and their shoulder plates would sit in the eye's face (the sprint lifts them into view), so they are cut at the elbow.
+HANDS = ("LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2", "Rifle")
+# Iron sights for the eye (the crowd's rifle has a solid block at the back and a post no taller than it, so down the sights nothing lines up): a taller front post near the muzzle
+# and two ears at the back with a gap between them, plain boxes on the Rifle joint, in its own frame (Y along the barrel, +Z up, X across), metres: (middle, size).
+SIGHTS = [((0, 0.60, 0.072), (0.006, 0.012, 0.074)), ((-0.012, -0.03, 0.094), (0.008, 0.016, 0.03)), ((0.012, -0.03, 0.094), (0.008, 0.016, 0.03))]
 
 
 def args():
@@ -45,7 +50,22 @@ def seam_part(a, b, c):
     return best
 
 
-def cut(kind, models, keep, name):
+def boxes(A, tris, ibm, rifle, pick):
+    """Adds the SIGHTS boxes on the Rifle joint, each corner wearing the paint and texture place of vertex `pick` (dark metal of the gun), flat-shaded."""
+    import numpy as np
+    bind = np.linalg.inv(ibm[rifle]); faces = [((0, 0, -1), (0, 1, 3, 2)), ((0, 0, 1), (4, 6, 7, 5)), ((0, -1, 0), (0, 4, 5, 1)), ((0, 1, 0), (2, 3, 7, 6)), ((-1, 0, 0), (0, 2, 6, 4)), ((1, 0, 0), (1, 5, 7, 3))]
+    for mid, size in SIGHTS:
+        corners = [np.array(mid) + np.array(size) / 2 * np.array([(c & 1) * 2 - 1, (c >> 1 & 1) * 2 - 1, (c >> 2 & 1) * 2 - 1]) for c in range(8)]
+        for normal, quad in faces:
+            base = len(A["POSITION"]); n = bind[:3, :3] @ np.array(normal, float); n /= np.linalg.norm(n)
+            for c in quad:
+                for k in A: A[k].append(copy.copy(A[k][pick]))
+                A["POSITION"][-1] = (bind @ np.append(corners[c], 1))[:3].astype(np.float32); A["NORMAL"][-1] = n.astype(np.float32)
+                A["JOINTS_0"][-1] = np.array([rifle, 0, 0, 0], A["JOINTS_0"][-1].dtype); A["WEIGHTS_0"][-1] = np.array([1, 0, 0, 0], np.float32)
+            tris += [[base, base + 1, base + 2], [base, base + 2, base + 3]]
+
+
+def cut(kind, models, keep, name, sights=False, joints_kept=None):
     """The triangles of <kind>'s best level whose part `keep` says yes to, with every hole the cut made closed by a fan."""
     import numpy as np
     js, binary = E.read_glb(os.path.join(models, kind + ".glb")); body = json.load(open(os.path.join(models, kind + ".body.json")))
@@ -57,6 +77,8 @@ def cut(kind, models, keep, name):
     A = {k: read(js, binary, v) for k, v in at.items()}; idx = read(js, binary, prim["indices"]).reshape(-1, 3).astype(np.int64)
     part = part_of_joint[A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]]
     tri_part = np.array([seam_part(*part[t]) for t in idx]); kept = idx[np.array([keep(part_names[p] if p != 255 else "body") for p in tri_part])]
+    if joints_kept is not None:  # and of those, only triangles with two or more corners on these joints (the cut runs on the far side of them)
+        on = np.isin(A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)], [joints.index(j) for j in joints_kept]); kept = kept[on[kept].sum(1) >= 2]
     # The holes the cut made: edges (by place, as seams split vertices) that two triangles shared before and one shares now.
     key = {}; pos = A["POSITION"]
     for v in range(len(pos)): key.setdefault(tuple(np.round(pos[v], 5)), v)
@@ -86,6 +108,10 @@ def cut(kind, models, keep, name):
         for k in new: new[k].append(copy.copy(A[k][near]))
         new["POSITION"][c] = mid.astype(np.float32); new["NORMAL"][c] = (-n).astype(np.float32)  # the cap faces out of the hole
         for a, b in loop: tris.append([b, a, c])  # the boundary runs a->b in the kept triangle: the cap turns the other way
+    if sights:
+        rifle = joints.index("Rifle"); a = js["accessors"][js["skins"][0]["inverseBindMatrices"]]; _, off, *_ = E._view_span(js, js["skins"][0]["inverseBindMatrices"])
+        ibm = np.frombuffer(binary, "<f4", count=a["count"] * 16, offset=off).reshape(-1, 4, 4).transpose(0, 2, 1); gun = np.where(A["JOINTS_0"][np.arange(len(pos)), np.argmax(A["WEIGHTS_0"], 1)] == rifle)[0]
+        top = gun[np.argmax(pos[gun] @ (ibm[rifle][2, :3]))]; boxes(new, tris, ibm, rifle, top)  # the gun's highest vertex: its dark metal
     out = {k: np.array(v) for k, v in new.items()}; tris = np.array(tris, np.int64)
     used = np.unique(tris); remap = np.full(len(out["POSITION"]), -1, np.int64); remap[used] = np.arange(len(used))  # only the vertices still used
     out = {k: v[used] for k, v in out.items()}; tris = remap[tris].astype(np.uint32)
@@ -122,7 +148,7 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
 
 def build(kinds, models_in, out_dir):
     for kind in kinds:
-        write(models_in, out_dir, kind, ".fp", *cut(kind, models_in, lambda p: p in ARMS, kind + ".fp"))
+        write(models_in, out_dir, kind, ".fp", *cut(kind, models_in, lambda p: p in ARMS, kind + ".fp", sights=True, joints_kept=HANDS))
         write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p != "head", kind + ".legs"))
 
 
@@ -145,14 +171,14 @@ def render(models, out):
     def box(at, size, grey):
         bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.active_object; o.scale = size; o.location = at
         m = bpy.data.materials.new("grey"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (grey, grey, grey, 1); o.data.materials.append(m)
-    box((0, 4.0, .5), (6, .6, 1.0), .32); box((-2.2, 9, 1.2), (.4, .4, 2.4), .4); box((2.5, 14, 1.2), (.4, .4, 2.4), .4)
+    box((0, -4.0, .5), (6, .6, 1.0), .32); box((-2.2, -9, 1.2), (.4, .4, 2.4), .4); box((2.5, -14, 1.2), (.4, .4, 2.4), .4)  # ahead of the eye (game +Z is Blender -Y)
 
     def load(path, tag):
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path, bone_heuristic="TEMPERANCE"); made = [o for o in bpy.data.objects if o not in before]
         rig = next(o for o in made if o.type == "ARMATURE"); meshes = [o for o in made if o.type == "MESH"]; mat = S_review_mat()
         for o in meshes:
             o.data.materials.clear(); o.data.materials.append(mat); o.hide_render = o.name.split(".")[0] != "LOD0"
-        rig.name = tag; return rig
+        rig.name = tag; rig["meshes"] = [o.name for o in meshes if not o.hide_render]; return rig
 
     def S_review_mat():
         import suit_paint
@@ -167,15 +193,25 @@ def render(models, out):
             G[k] = m if p < 0 else G[p] @ m
         return G
     body = json.load(open(os.path.join(models, "soldier_rifle.body.json"))); rifle = names.index("Rifle"); head = names.index("Head")
-    ref = game_pose("soldier_rifle_aim", 0.0); grip = ref[rifle][:3, 3]; muzzle = (ref[rifle] @ np.array(body["muzzle"] + [1.0]))[:3]; fwd_m = (muzzle - grip) / np.linalg.norm(muzzle - grip)
-    right_m = np.cross(fwd_m, [0, 1, 0]); right_m /= np.linalg.norm(right_m); up_m = np.cross(right_m, fwd_m)
+    def rig(clip):
+        ref = game_pose(clip, 0.0); grip = ref[rifle][:3, 3]; muzzle = (ref[rifle] @ np.array(body["muzzle"] + [1.0]))[:3]; fwd_m = (muzzle - grip) / np.linalg.norm(muzzle - grip)
+        right_m = np.cross(fwd_m, [0, 1, 0]); right_m /= np.linalg.norm(right_m); return grip, fwd_m, np.cross(right_m, fwd_m), right_m
+    rigs = {"aim": rig("soldier_rifle_aim"), "run": rig("soldier_rifle_run")}
     arms, legs = load(os.path.join(models, "soldier_rifle.fp.glb"), "arms"), load(os.path.join(models, "soldier_rifle.legs.glb"), "legs")
+    import bmesh
+    hide = {j for p in body["parts"] if p["name"] in ARMS for j in p["joints"]}
+    for o in [bpy.data.objects[n] for n in legs["meshes"]]:  # in first person the game hides his body's arms and rifle (the held view has them)
+        bm = bmesh.new(); bm.from_mesh(o.data); dl = bm.verts.layers.deform.active; groups = {g.index: g.name for g in o.vertex_groups}
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[dl] and groups.get(max(v[dl].items(), key=lambda kv: kv[1])[0]) in hide], context="VERTS"); bm.to_mesh(o.data); bm.free()
 
     def look(yaw, pitch): return np.array([math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)])
     def place_arms(eye, f, ads, clip, frac, drop=0.0):
         """HeldView.Pose without the feel's motion: the reference rifle onto the look, its grip at the hip or the sights."""
         r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); hip, sights = np.array(h["hip"]), np.array(h["sights"]); o = hip + (sights - hip) * ads; o[1] -= drop
+        grip, fwd_m, up_m, right_m = rigs["aim"]; grip = rigs["run"][0] if clip == "run" else grip  # sprinting: the aim's turn, the run clip's grip at the hip spot (HeldView)
         A = np.stack([fwd_m, up_m, right_m]); V = np.stack([f, u, r]); R = A.T @ V  # row vectors: body -> (ahead, up, right) -> world
+        if clip == "run":  # the sprint's tilt and lowered muzzle (held.sprintTilt; HeldView's 0.25 rad)
+            t, l = math.radians(h["sprintTilt"]), 0.0; L = np.array([[math.cos(l), math.sin(l), 0], [-math.sin(l), math.cos(l), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]]); R = A.T @ L @ V
         M = np.eye(4); M[:3, :3] = R.T; M[:3, 3] = eye + f * o[2] + u * o[1] + r * o[0] - R.T @ grip
         S.pose_rig(arms, S.clip_skin_matrices("soldier_rifle_" + clip, frac)); arms.matrix_world = Matrix((BL @ M @ S.GAME_FROM_BL).tolist())
     def place_legs(eye, yaw, clip, frac):
@@ -185,7 +221,7 @@ def render(models, out):
         y = max(min(0.0, want[1] - top[1]), -h["bodyDown"]); T[:3, 3] = [want[0] - top[0], y, want[2] - top[2]]
         S.pose_rig(legs, S.clip_skin_matrices("soldier_rifle_" + clip, frac)); legs.matrix_world = Matrix((BL @ T @ S.GAME_FROM_BL).tolist())
     def shoot(name, eye, f, fov):
-        e = Vector((BL @ np.append(eye, 1))[:3]); d = Vector((BL[:3, :3] @ f)); cam.location = e; cam.rotation_euler = d.to_track_quat("-Z", "Z").to_euler()
+        e = Vector((BL @ np.append(eye, 1))[:3]); d = Vector((BL[:3, :3] @ f)); cam.location = e; cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         cam.data.sensor_fit = "VERTICAL"; cam.data.angle_y = math.radians(fov); cam.data.clip_start = 0.02; cam.data.clip_end = 400; sc.render.filepath = os.path.join(out, name); bpy.ops.render.render(write_still=True); S.log("render", name)
 
     os.makedirs(out, exist_ok=True); eye = np.array([0, st["eye"], 0.0]); level = look(0, -0.03)
@@ -193,7 +229,8 @@ def render(models, out):
     place_arms(eye, level, 1, "aim", 0.0); shoot("fp_2_sights.png", eye, level, h["viewFov"])
     place_arms(eye, level, 0, "reload", 0.4); shoot("fp_3_reload.png", eye, level, h["viewFov"])
     place_arms(eye, level, 0, "run", 0.3, drop=h["sprintDrop"]); place_legs(eye, 0, "run", 0.3); shoot("fp_4_sprint.png", eye, level, h["viewFov"])
-    down = look(0, -1.15); place_arms(eye, down, 0, "aim", 0.0); place_legs(eye, 0, "aim", 0.0); shoot("fp_5_legs_standing.png", eye, down, st["fov"])
+    if "--only-sprint" in sys.argv: sys.stdout.flush(); os._exit(0)
+    down = look(0, -1.3); place_arms(eye, down, 0, "aim", 0.0); place_legs(eye, 0, "aim", 0.0); shoot("fp_5_legs_standing.png", eye, down, st["fov"])
     place_legs(eye, 0, "crouch_walk", 0.3); shoot("fp_6_legs_walking.png", eye, down, st["fov"])
     # And the two models from outside, so their cut edges show: the arms (sleeves closed), the body (collar closed).
     arms.matrix_world = Matrix.Translation((3, 0, 0)); S.pose_rig(arms, S.clip_skin_matrices("soldier_rifle_aim", 0)); legs.matrix_world = Matrix.Translation((4.2, 0, 0)); S.pose_rig(legs, S.clip_skin_matrices("soldier_rifle_aim", 0))
