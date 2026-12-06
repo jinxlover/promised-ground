@@ -8,7 +8,7 @@ Track `track/b4-sounds`, worktree `E:/Dirtside-data/wt/b4-sounds`, cut from buil
   firearm .7z; nothing in them was run): Free Firearm Sound Library (194 MB), Kenney Sci-fi Sounds, Kenney Interface Sounds (both from
   their OpenGameArt pages; kenney.nl's own link refused a script), 80 CC0 creature SFX. Licences checked (Kenney License.txt; the other
   two pages say CC0). **D4 Freesound skipped**: it needs an account only the owner may make.
-- **Real takes, 55 groups, 214 takes** (`tools/audio/make_takes.py`, picked with `tools/audio/scan.py` by length, level, brightness and
+- **Real takes, 57 groups, 221 takes** (`tools/audio/make_takes.py`, picked with `tools/audio/scan.py` by length, level, brightness and
   hit count): rifles from 8 real rifles, the machine gun from real AK bursts pitched down, howitzer / mortar / tank gun / launcher from
   real gunshots pitched far down with a low boom and a rolling tail, blasts layered (crack + body + falling dirt, picked separately),
   bugs from the creature pack pitched down (chitter 12 takes, quiet deaths 7, a mass take, swarm beds that breathe, a link tone, glue,
@@ -57,11 +57,27 @@ Solution builds, no new warnings.
 5. Kill many bugs at once (artillery on a crowd): one wet mass sound, not a pile-up.
 6. Click buttons and give orders, also while paused: a click and a short radio-like answer.
 7. Drive a truck and the Plough near the camera: engines rise with speed. Let men dig a trench: shovels.
-8. Burn something with the flamer: a fire roar for as long as it burns. Fight far away: a low rumble of distant battle.
-9. Listen to the reels in `E:/Dirtside-data/audio/reels` and name any group that sounds wrong; a take is one line to change.
+8. Fire smoke shells, and let the bugs throw gas near you: a muffled pop and hiss for smoke, a low slow hiss for gas.
+9. Burn something with the flamer: a fire roar for as long as it burns. Fight far away: a low rumble of distant battle.
+10. Listen to the reels in `E:/Dirtside-data/audio/reels` and name any group that sounds wrong; a take is one line to change.
 
 ## Questions for the owner
 - Freesound needs a free account only you can make. With it, wind, sirens, trucks and real dirt/bug recordings can replace the
   Kenney-made ones (about 50 files, ~150 MB, CC0 only). Want that?
 - Order answer: read as one short click-and-radio blip per order (at most one per 0.12 s), not a voice. A voice line would be a `[LINE SLOT]`.
 - `assets/audio` grew from 24 MB to 66 MB (loops of 6-20 s). Fine for the friend download?
+
+## Review (wave 2 reviewer, 2026-12-05)
+Read the whole diff. Fixed:
+- **Smoke shells and the bugs' gas were silent** (Smoke and Gas happenings had no hook; the owner asked for every event heard). New groups
+  `smoke_burst` (a real shotgun pop pitched far down and muffled, with a hiss) and `bug_gas` (a low slow hiss over a pitched-down breath),
+  4 and 3 takes, credited; hooked in Hearing. New check `Smoke_shells_and_the_bugs_gas_are_heard`, seen failing once (gas hook removed).
+- **steam_engine's two takes were the same file** (byte for byte): take 1 now uses another thruster recording, a semitone lower.
+  Rerunning make_takes.py changed nothing else (same seed), so every other take is as before.
+- **Hits on bugs our side can't see played the human thud**: the picture leaves unseen bugs out, ours are always in it, so a struck body
+  not found is now taken as a bug.
+- Three mixing numbers moved from code to `hooks` in data/audio.json: `swarmDbMost` 24, `engineIdleDb` -5, `distantFade` 4.
+Checked and fine: no per-tick allocation in the hooks (fixed arrays, LoopSet slots), no old/new switch, no joint file touched, UI voices
+locked with the mixer, kind names match bodies.json and war.json. Sounds and audio checks: 26/26 pass.
+Left as is: the rocket loop follows a straight line at hooks.rocketSpeed until the rocket's blast (the real rocket path comes from the
+blast-rules track); a shell whose whole flight is shorter than shell_flight.before gets no incoming sound.

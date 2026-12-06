@@ -229,7 +229,7 @@ no attribution required, given anyway.
 | boiler_hiss__0.wav | recording, cut and layered | Kenney Sci-fi Sounds: spaceEngineSmall_003.ogg ; Kenney Sci-fi Sounds: thrusterFire_001.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
 | boiler_hiss__1.wav | recording, cut and layered | Kenney Sci-fi Sounds: spaceEngineSmall_003.ogg ; Kenney Sci-fi Sounds: thrusterFire_004.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
 | steam_engine__0.wav | recording, cut and layered | Kenney Sci-fi Sounds: engineCircular_000.ogg ; Kenney Sci-fi Sounds: thrusterFire_003.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
-| steam_engine__1.wav | recording, cut and layered | Kenney Sci-fi Sounds: engineCircular_000.ogg ; Kenney Sci-fi Sounds: thrusterFire_003.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
+| steam_engine__1.wav | recording, cut and layered | Kenney Sci-fi Sounds: engineCircular_000.ogg ; Kenney Sci-fi Sounds: thrusterFire_001.ogg | https://opengameart.org/content/sci-fi-sounds | 563 KB |
 | pump_run__0.wav | recording, cut and layered | Kenney Sci-fi Sounds: engineCircular_002.ogg ; Kenney Sci-fi Sounds: spaceEngineSmall_001.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
 | pump_run__1.wav | recording, cut and layered | Kenney Sci-fi Sounds: engineCircular_002.ogg ; Kenney Sci-fi Sounds: spaceEngineSmall_004.ogg | https://opengameart.org/content/sci-fi-sounds | 562 KB |
 | fire_burn__0.wav | recording, cut and layered | Free Firearm Sound Library: Mosin Nagant/M_21P.wav ; Free Firearm Sound Library: SKS/U_14P.wav ; Free Firearm Sound Library: Tikka/W_29P.wav ; Kenney Sci-fi Sounds: thrusterFire_000.ogg | https://opengameart.org/content/sci-fi-sounds, https://opengameart.org/content/the-free-firearm-sound-library | 562 KB |
@@ -258,6 +258,13 @@ no attribution required, given anyway.
 | ui_done__1.wav | recording, cut and layered | Kenney Interface Sounds: confirmation_002.ogg | https://opengameart.org/content/interface-sounds | 47 KB |
 | ui_done__2.wav | recording, cut and layered | Kenney Interface Sounds: confirmation_003.ogg | https://opengameart.org/content/interface-sounds | 29 KB |
 | ui_done__3.wav | recording, cut and layered | Kenney Interface Sounds: confirmation_004.ogg | https://opengameart.org/content/interface-sounds | 44 KB |
+| smoke_burst__0.wav | recording, cut and layered | Free Firearm Sound Library: Nova/O_21P.wav ; Kenney Sci-fi Sounds: thrusterFire_000.ogg | https://opengameart.org/content/the-free-firearm-sound-library, https://opengameart.org/content/sci-fi-sounds | 127 KB |
+| smoke_burst__1.wav | recording, cut and layered | Free Firearm Sound Library: Mossberg/N_30P.wav ; Kenney Sci-fi Sounds: thrusterFire_001.ogg | https://opengameart.org/content/the-free-firearm-sound-library, https://opengameart.org/content/sci-fi-sounds | 127 KB |
+| smoke_burst__2.wav | recording, cut and layered | Free Firearm Sound Library: Model 12/K_22P.wav ; Kenney Sci-fi Sounds: thrusterFire_002.ogg | https://opengameart.org/content/the-free-firearm-sound-library, https://opengameart.org/content/sci-fi-sounds | 127 KB |
+| smoke_burst__3.wav | recording, cut and layered | Free Firearm Sound Library: Nova/O_21P.wav ; Kenney Sci-fi Sounds: thrusterFire_003.ogg | https://opengameart.org/content/the-free-firearm-sound-library, https://opengameart.org/content/sci-fi-sounds | 120 KB |
+| bug_gas__0.wav | recording, cut and layered | 80 CC0 creature SFX: breath.ogg ; Kenney Sci-fi Sounds: thrusterFire_002.ogg | https://opengameart.org/content/sci-fi-sounds, https://opengameart.org/content/80-cc0-creature-sfx | 469 KB |
+| bug_gas__1.wav | recording, cut and layered | 80 CC0 creature SFX: breath.ogg ; Kenney Sci-fi Sounds: thrusterFire_003.ogg | https://opengameart.org/content/sci-fi-sounds, https://opengameart.org/content/80-cc0-creature-sfx | 432 KB |
+| bug_gas__2.wav | recording, cut and layered | 80 CC0 creature SFX: breath.ogg ; Kenney Sci-fi Sounds: thrusterFire_004.ogg | https://opengameart.org/content/sci-fi-sounds, https://opengameart.org/content/80-cc0-creature-sfx | 428 KB |
 
 ## Sound (task 8a, downloaded 2026-11-30; raw packs kept on E:\Dirtside-data\audio, never in the project)
 Every older file in assets/audio is listed below (the Build 4 section above lists the rest; 349 files, 65.7 MB in all,

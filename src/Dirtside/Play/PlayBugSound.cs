@@ -163,7 +163,7 @@ public sealed class PlayBugSound
             var n = _count[i]; if (n == 0) continue;
             double x = _sumX[i] / n, z = _sumZ[i] / n;
             var db = _k.SwarmDbAtOne + _k.SwarmDbPerDoubling * MathF.Log2(n);
-            _beds.Want(_out, i, _swarm, new Vector3((float)x, sim.Ground(x, z) + 0.5f, (float)z), MathF.Min(db, 24f), 1f, seed: i);
+            _beds.Want(_out, i, _swarm, new Vector3((float)x, sim.Ground(x, z) + 0.5f, (float)z), MathF.Min(db, _k.SwarmDbMost), 1f, seed: i);
         }
         _beds.End(_out);
         _links.Begin();

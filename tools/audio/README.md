@@ -10,7 +10,7 @@
 - `python -P tools/audio/scan.py E:/Dirtside-data/audio [out.tsv]`: lists every raw download with length, channels, peak and RMS
   level, brightness (spectral centroid) and how many separate hits it holds. Agents can't listen; this is how takes are picked.
 - `python -P tools/audio/make_takes.py E:/Dirtside-data/audio <repo>` (Build 4): cuts, pitches, fades and layers the approved
-  CC0 packs (raw_firearms, raw_kenney_scifi, raw_kenney_ui, raw_creatures) into the live game's takes (55 groups), replaces
+  CC0 packs (raw_firearms, raw_kenney_scifi, raw_kenney_ui, raw_creatures) into the live game's takes (57 groups), replaces
   their entries in `bank.json`, writes one audition reel per group to `E:/Dirtside-data/audio/reels` (never played) and
   `made.tsv` (what each take came from, for CREDITS.md). Same input, same files. Run it after `--build-sounds`, which
   rewrites the whole bank.

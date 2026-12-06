@@ -2562,7 +2562,7 @@
   {
     "Group": "steam_engine",
     "File": "steam_engine__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
     "Recorded": true,
     "Loop": true,
     "Seconds": 6.0
@@ -2790,5 +2790,61 @@
     "Recorded": true,
     "Loop": false,
     "Seconds": 0.47
+  },
+  {
+    "Group": "smoke_burst",
+    "File": "smoke_burst__0.wav",
+    "Source": "Free Firearm Sound Library: Nova/O_21P.wav; Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.35
+  },
+  {
+    "Group": "smoke_burst",
+    "File": "smoke_burst__1.wav",
+    "Source": "Free Firearm Sound Library: Mossberg/N_30P.wav; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.35
+  },
+  {
+    "Group": "smoke_burst",
+    "File": "smoke_burst__2.wav",
+    "Source": "Free Firearm Sound Library: Model 12/K_22P.wav; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.35
+  },
+  {
+    "Group": "smoke_burst",
+    "File": "smoke_burst__3.wav",
+    "Source": "Free Firearm Sound Library: Nova/O_21P.wav; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.28
+  },
+  {
+    "Group": "bug_gas",
+    "File": "bug_gas__0.wav",
+    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "bug_gas",
+    "File": "bug_gas__1.wav",
+    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.61
+  },
+  {
+    "Group": "bug_gas",
+    "File": "bug_gas__2.wav",
+    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.57
   }
 ]

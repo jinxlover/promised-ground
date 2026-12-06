@@ -72,7 +72,7 @@
     "massDeathCount": 12
   },
   "hooks": {
-    "_": "How the live game turns what happens into sound (Play/PlaySound.cs): how many of each kind a tick passes on, how far engines, machines, fires, diggers and the bugs' links are heard, the shovel's rhythm (seconds), the swarm bed's level (dB at one bug, dB more per doubling), the rocket's sound speed (m/s), far fighting (metres, and how much fighting is a full bed), the yard's cell (metres, as works.json yards.cell), the least seconds between two order answers.",
+    "_": "How the live game turns what happens into sound (Play/PlaySound.cs): how many of each kind a tick passes on, how far engines, machines, fires, diggers and the bugs' links are heard, the shovel's rhythm (seconds), the swarm bed's level (dB at one bug, dB more per doubling), the rocket's sound speed (m/s), far fighting (metres, and how much fighting is a full bed), the yard's cell (metres, as works.json yards.cell), the least seconds between two order answers, the swarm bed's loudest (dB), an engine's level standing still (dB; flat out is 0), how many seconds far fighting takes to die away.",
     "shots": 9,
     "blasts": 6,
     "hits": 3,
@@ -99,7 +99,10 @@
     "distantFrom": 300,
     "distantFull": 30,
     "yardCell": 1.5,
-    "orderEvery": 0.12
+    "orderEvery": 0.12,
+    "swarmDbMost": 24,
+    "engineIdleDb": -5,
+    "distantFade": 4
   },
   "sounds": {
     "rifle": {
@@ -246,6 +249,26 @@
       "vol": 2.0,
       "max": 2,
       "class": 3
+    },
+    "bug_gas": {
+      "takes": "bug_gas",
+      "cat": "bugs",
+      "db": -16,
+      "ref": 12,
+      "pitch": 1.0,
+      "vol": 2.0,
+      "max": 3,
+      "class": 3
+    },
+    "smoke_burst": {
+      "takes": "smoke_burst",
+      "cat": "explosions",
+      "db": -10,
+      "ref": 12,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 4,
+      "class": 2
     },
     "bug_swarm": {
       "takes": "bug_swarm_bed",

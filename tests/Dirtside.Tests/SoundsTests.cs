@@ -94,6 +94,22 @@ public class SoundsTests
     }
 
     [Fact]
+    public void Smoke_shells_and_the_bugs_gas_are_heard()
+    {
+        var mixer = new Mixer(ClickBank(), []) { Live = true };
+        var ears = new Listener(new Vector3(0, 8, 0), Vector3.UnitX, 0.2f);
+        mixer.Seek(0, ears);
+        var output = new MixerOut(mixer);
+        var hearing = new Hearing(output, ClickBank()) { Ears = ears };
+        var sim = new Swarm(1, 2);
+        sim.H[0] = new Happening(HappeningKind.Smoke, 0, -1, -1, 30, 4, 4, 0.3f, default, 6);
+        sim.H[1] = new Happening(HappeningKind.Gas, 0, -1, -1, 30, -4, 4, 0.1f, default, 3);
+        sim.B[2] = new BodyView { Id = 2, Kind = 3, Side = Side.Humans, X = -3, Z = 2, Health = 1, Within = -1, Act = Act.Idle }; // no shovel this time
+        hearing.Tick(sim, 0);
+        Assert.Equal(2, output.Sent - hearing.Bugs.Chitters); // the one bug may chitter too
+    }
+
+    [Fact]
     public void A_click_is_heard_while_the_battle_is_paused()
     {
         var bank = ClickBank();

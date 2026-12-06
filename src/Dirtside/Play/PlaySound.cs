@@ -55,7 +55,7 @@ public sealed class PlaySound : IDisposable
 /// <summary>
 /// What the ears make of each tick. Every group in data/audio.json "sounds" is hooked here:
 /// <list type="bullet">
-/// <item>Happenings: shots by calibre and weapon (rifle, machine gun, launcher and rocket, mortar, howitzer, glue spray, flame), blasts by size
+/// <item>Happenings: shots by calibre and weapon (rifle, machine gun, launcher and rocket, mortar, howitzer, glue spray, flame), smoke shells and the bugs' gas, blasts by size
 /// (glue splash, fuel burst, a rocket's end), hits and torn parts (ours or theirs), deaths (ours plain; theirs quiet, a mass take for many),
 /// built (ours clank, theirs soil), wrecked, fire (a loop for as long as it burns), horn, alarm, research, unloading and moulting, thrown bodies
 /// landing, the fence's thumps, the ground heaving over a tunnel, tank rounds.</item>
@@ -79,7 +79,7 @@ public sealed class Hearing
     private readonly Cue[] _send;
     private readonly SoundDef _rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar, _blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter,
         _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research,
-        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant;
+        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant, _smoke, _gas;
     private readonly PlayBugSound _bugs;
     private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops;
     private int _seed;
@@ -129,6 +129,7 @@ public sealed class Hearing
         (_builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research, _thump, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("alarm"), S("horn"), S("research"), S("thump"), S("heave"));
         (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"), S("belt"));
         (_furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("pump"), S("ui_click"), S("ui_order"), S("distant_battle"));
+        (_smoke, _gas) = (S("smoke_burst"), S("bug_gas"));
         _bugs = new PlayBugSound(output);
         _engines = new LoopSet(Math.Max(1, _k.Engines), _truck); _machines = new LoopSet(Math.Max(1, _k.Machines), _furnace); _fires = new LoopSet(Math.Max(1, _k.Fires), _fire);
         _far = new LoopSet(1, _distant); _rocketLoops = new LoopSet(_rocketOn.Length, _rocketFlight);
@@ -192,6 +193,8 @@ public sealed class Hearing
                 case HappeningKind.Wrecked: Offer(_misc, sim, tickTime, h, _wrecked); break;
                 case HappeningKind.Fire: AddFire(h, tickTime); break;
                 case HappeningKind.Spray: Offer(_misc, sim, tickTime, h, _glueSplash); break;
+                case HappeningKind.Smoke: Offer(_misc, sim, tickTime, h, _smoke); break; // a smoke shell bursts
+                case HappeningKind.Gas: Offer(_misc, sim, tickTime, h, _gas); break; // the bugs' gas: low and patient
                 case HappeningKind.Unloaded: Offer(_misc, sim, tickTime, h, _builtTheirs, -6); break;
                 case HappeningKind.Moulted: Offer(_misc, sim, tickTime, h, _builtTheirs, -3); break;
                 case HappeningKind.Thrown: Offer(_misc, sim, tickTime, h, _bodyThud, 6 * (Math.Clamp(h.Size, 0, 1) - 1)); break;
@@ -282,8 +285,9 @@ public sealed class Hearing
     /// <summary>One pass over the bodies: the sides asked for, the bugs (swarm, chitter, links), the nearest vehicles and diggers.</summary>
     private void Bodies(ISimView sim, double tickTime)
     {
-        foreach (var s in _hits) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Humans; }
-        foreach (var s in _deaths) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Humans; }
+        foreach (var s in _hits) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Bugs; }
+        foreach (var s in _deaths) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Bugs; }
+        // Bugs: a body not in the list is a bug our side doesn't see (BattleSim.OnlyKnown gives the picture only the bugs we see; ours are always there).
         var ears = Ears; _bugs.Begin(ears, sim.Ground(ears.Position.X, ears.Position.Z), tickTime);
         _engN = _digN = 0; float engMost = _k.EngineWithin, digMost = _k.DigWithin;
         var bodies = sim.Bodies;
@@ -309,7 +313,7 @@ public sealed class Hearing
         {
             ref readonly var b = ref bodies[_engIdx[n]]; var def = _kindEngine[b.Kind]!;
             var speed = Math.Clamp(b.Velocity.Length() / _k.EngineTopSpeed, 0f, 1f);
-            _engines.Want(_out, b.Id, def, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1.2f, (float)b.Z), -5f + 5f * speed, MathF.Pow(2f, def.PitchBySpeed * speed / 12f), seed: b.Id);
+            _engines.Want(_out, b.Id, def, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1.2f, (float)b.Z), _k.EngineIdleDb * (1f - speed), MathF.Pow(2f, def.PitchBySpeed * speed / 12f), seed: b.Id);
         }
         _engines.End(_out);
     }
@@ -452,7 +456,7 @@ public sealed class Hearing
     /// <summary>Fighting heard from far off (beyond hooks.distantFrom metres): a low bed that swells with it and dies away.</summary>
     private void Distant(int farNow)
     {
-        _farHeat = _farHeat * MathF.Exp(-Dt / 4f) + farNow;
+        _farHeat = _farHeat * MathF.Exp(-Dt / _k.DistantFade) + farNow;
         _far.Begin();
         if (_farHeat >= 0.5) _far.Want(_out, 0, _distant, Ears.Position, MathF.Max(-30f, 20f * MathF.Log10((float)Math.Min(1, _farHeat / _k.DistantFull))), 1f, positional: false);
         _far.End(_out);

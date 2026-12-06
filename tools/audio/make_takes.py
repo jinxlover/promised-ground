@@ -709,7 +709,7 @@ def machines():
         return filt(t, "highpass", 1500, 2)
 
     put("boiler_hiss", [hiss(k) for k in (1, 4)], loop=True)
-    put("steam_engine", [engine([("engineCircular_000.ogg", -14, 0), ("thrusterFire_003.ogg", -6, -12)], 0, 2000) for _ in range(2)], loop=True)
+    put("steam_engine", [engine([("engineCircular_000.ogg", -14 + s, 0), ("thrusterFire_00%d.ogg" % k, -6, -12)], 0, 2000) for k, s in ((3, 0), (1, -1))], loop=True)
     put("pump_run", [engine([("spaceEngineSmall_00%d.ogg" % k, -3, 0), ("engineCircular_002.ogg", -9, -10)], 0, 1600) for k in (1, 4)], loop=True)
 
     def fire(i):
@@ -791,6 +791,42 @@ def interface():
     put("ui_done", [fade(raw(UI + "confirmation_00%d.ogg" % i), 0.001, 0.1) for i in range(1, 5)])
 
 
+def clouds():
+    """Smoke shells and the bugs' gas landing (Smoke and Gas happenings): a muffled pop and a hiss; the gas low and patient."""
+    def smoke(i):
+        g = ["nova", "mossberg", "model12", "nova"][i]
+        t = raw(FIRE + GUNS[g][1])
+        k = int(np.argmax(np.abs(t.x) > 0.05 * np.abs(t.x).max()))
+        t.x = t.x[k:k + int(0.6 * R)]
+        pitch(t, -9 - rng.uniform(0, 3))
+        filt(t, "lowpass", 700, 2)
+        decay(t, 0.5)
+        h = raw(SCI + "thrusterFire_00%d.ogg" % (i % 5), rng.uniform(0, 2), 1.6)
+        filt(h, "highpass", 1200, 2)
+        n = len(h.x)
+        h.x *= np.minimum(1, np.arange(n) / (0.08 * R)) * np.exp(-2.5 * np.arange(n) / n)
+        t.mix(h, 0.04, -8)
+        return fade(t, 0.002, 0.4)
+
+    put("smoke_burst", [smoke(i) for i in range(4)])
+
+    def gas(i):
+        h = raw(SCI + "thrusterFire_00%d.ogg" % ((i + 2) % 5))
+        tile(h, 4)
+        trim(h, 3.5)
+        pitch(h, -5 - rng.uniform(0, 2))
+        filt(h, "bandpass", [250, 2200], 2)
+        b = raw(CR + "breath.ogg")
+        pitch(b, -8 - i)
+        filt(b, "lowpass", 1200, 2)
+        h.mix(b, 0.2, -4)
+        n = len(h.x)
+        h.x *= np.minimum(1, np.arange(n) / (0.6 * R))
+        return fade(h, 0.01, 1.5)
+
+    put("bug_gas", [gas(i) for i in range(3)])
+
+
 def main():
     global ROOT, REPO
     ROOT, REPO = sys.argv[1], sys.argv[2]
@@ -800,6 +836,7 @@ def main():
     humans()
     machines()
     interface()
+    clouds()
     write_bank()
     print("%d groups, %d takes" % (len(BANK), sum(len(v) for v in BANK.values())))
 

@@ -45,6 +45,12 @@ public sealed record HookData
     public float DistantFull { get; init; } = 30;
     public float YardCell { get; init; } = 1.5f;
     public float OrderEvery { get; init; } = 0.12f;
+    /// <summary>The swarm bed's loudest (dB over its level), however many bugs.</summary>
+    public float SwarmDbMost { get; init; } = 24;
+    /// <summary>An engine's level standing still (dB); flat out it is 0.</summary>
+    public float EngineIdleDb { get; init; } = -5;
+    /// <summary>Seconds far fighting takes to die away from the distant bed.</summary>
+    public float DistantFade { get; init; } = 4;
 }
 
 /// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
@@ -199,6 +205,7 @@ public sealed class AudioData
                     SwarmCellLeast = H("swarmCellLeast", 25, 1), SwarmCellMost = H("swarmCellMost", 200, 1), SwarmDbPerDoubling = H("swarmDbPerDoubling", 3, 0, 24), SwarmDbAtOne = H("swarmDbAtOne", -9, -80, 24),
                     ChitterQuietAfterDeath = H("chitterQuietAfterDeath", 1.5f), MassWithin = H("massWithin", 20), RocketSpeed = H("rocketSpeed", 150, 1), RocketMostSeconds = H("rocketMostSeconds", 4.5f, 0.1f),
                     DistantFrom = H("distantFrom", 300), DistantFull = H("distantFull", 30, 1), YardCell = H("yardCell", 1.5f, 0.01f), OrderEvery = H("orderEvery", 0.12f),
+                    SwarmDbMost = H("swarmDbMost", 24, -80, 40), EngineIdleDb = H("engineIdleDb", -5, -60, 0), DistantFade = H("distantFade", 4, 0.1f),
                 };
             }
             var data = new AudioData
