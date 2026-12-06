@@ -51,6 +51,20 @@ public sealed class LookWireTests
     }
 
     [Fact]
+    public void Every_spire_loads_under_its_budget()
+    {
+        // The spires live on the art branch until the owner's yes: DIRTSIDE_SPIRES may name a folder holding them (a copy, outside the repo); else the game's own models.
+        var folder = Environment.GetEnvironmentVariable("DIRTSIDE_SPIRES") is { Length: > 0 } f ? f : Path.Combine(Repo(), "assets", "models");
+        if (!GroundDressing.Spires.All(n => File.Exists(Path.Combine(folder, n + ".glb")))) return; // today's dead trees stand: nothing to load
+        foreach (var n in GroundDressing.Spires)
+        {
+            var m = Dirtside.Assets.GlbLoader.Load(Path.Combine(folder, n + ".glb")); Assert.Equal(2, m.Lods.Count);
+            Assert.InRange(m.Lods[0].TriangleCount, 12, 4500); Assert.InRange(m.Lods[1].TriangleCount, 12, 600);
+            Assert.All(m.Materials, x => Assert.Contains(x.Name.Split('.')[0], Dirtside.Render.MeshPass.MaterialLibrary));
+        }
+    }
+
+    [Fact]
     public void No_crack_glows_inside_our_influence_or_near_a_start()
     {
         var land = new Flat(); var g = GroundNumbers.From(BattleData.Load().Look) with { Alive = 0, Districts = 4 }; // all dead ground, so districts are found

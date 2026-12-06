@@ -113,7 +113,7 @@ def packed(name, folder, scale, tint, sat, size, metres):
 def fungus():
     """Build 5: the living fungal mat. Soft rounded caps of many sizes crowding each other, brain-like folds over them, fleshy gaps between; matte."""
     seed = 300; h = 0.08 * spectral(N, seed, 2.2, 3); tone = spectral(N, seed + 1, 2.0, 3); ys, xs = np.mgrid[0:N, 0:N]
-    mat, flesh, cap = lin((110, 104, 112)), lin((124, 100, 96)), lin((172, 168, 176)); al = np.zeros((N, N, 3)); al[:] = flesh * 0.55
+    mat, flesh, cap = lin((160, 152, 162)), lin((170, 140, 134)), lin((215, 210, 220)); al = np.zeros((N, N, 3)); al[:] = flesh * 0.55
     warpx, warpy = spectral(N, seed + 2, 3.4, 6) - 0.5, spectral(N, seed + 3, 3.4, 6) - 0.5
     for k, (count, size) in enumerate(((7000, 0.06), (1800, 0.12), (420, 0.22), (90, 0.36))):
         d1, d2, who = cells(N, count, seed + 10 + k); m = 6 + 12 * k; sx, sy = (xs + warpx * m * 2).astype(int) % N, (ys + warpy * m * 2).astype(int) % N; d1, d2, who = d1[sy, sx], d2[sy, sx], who[sy, sx]
@@ -130,8 +130,8 @@ def fungus():
 if PLANET:
     fungus()
     heap("ashclods", 400, ((70, 67, 66), (92, 88, 87), (128, 124, 122)), (46, 44, 44), 0.085, 0.06, 0.92)
-    heap("tephra", 500, ((150, 146, 140), (178, 174, 168), (112, 108, 104)), (70, 68, 66), 0.075, 0.25, 0.95)
-    packed("ashmud", "brown_mud_03", 0.9, (0.95, 0.93, 0.96), 0.15, N, 2.56)
+    heap("tephra", 500, ((182, 178, 172), (208, 204, 198), (140, 136, 132)), (96, 94, 92), 0.075, 0.25, 0.95)
+    packed("ashmud", "brown_mud_03", 1.35, (0.95, 0.93, 0.96), 0.15, N, 2.56)
     sys.exit(0)
 
 grass()
