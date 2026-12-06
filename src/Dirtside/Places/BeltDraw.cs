@@ -30,6 +30,7 @@ public sealed class BeltDraw : IDisposable
     {
         _war = war; var kinds = war.BuildingKinds; _does = new Purpose[kinds.Count]; _kindHeight = new float[kinds.Count]; _kindDeep = new float[kinds.Count]; _kindWide = new float[kinds.Count]; int belt = -1, arm = -1;
         foreach (var k in kinds) { if ((uint)k.Number >= (uint)_does.Length) continue; _does[k.Number] = k.Does; _kindHeight[k.Number] = k.Height; _kindDeep[k.Number] = k.HalfDeep; _kindWide[k.Number] = k.HalfWide; if (k.Does == Purpose.Belt) belt = k.Number; if (k.Does == Purpose.Arm) arm = k.Number; }
+        _modelled = new bool[kinds.Count]; foreach (var k in kinds) if ((uint)k.Number < (uint)_modelled.Length) _modelled[k.Number] = WarYard.Modelled(k.Name); // Build 5 (buildings-wire W4)
         var sim = c.Sim; if (belt >= 0) _look = new BeltLook((x, z) => sim.Ground(x, z), belt, arm);
         _plates = new BeltPass(c.Gpu, c.Renderer.Lighting); c.Renderer.Opaque.Add(_plates); c.Renderer.Casters.Add(_plates);
         _items = new BoxPass(c.Gpu, c.Renderer.Lighting) { CastsShadows = false }; c.Renderer.Opaque.Add(_items); c.Renderer.Casters.Add(_items);
@@ -76,6 +77,7 @@ public sealed class BeltDraw : IDisposable
         float h = _kindHeight[b.Kind], d = _kindDeep[b.Kind], w = _kindWide[b.Kind], yaw = b.Yaw; var busy = b.Busy > 0.05f;
         if (_used == _spare.Count) _spare.Add(new BoxLot()); var l = _spare[_used++]; l.Boxes.Clear(); l.X = b.X; l.Z = b.Z; l.Y = c.Sim.Ground(b.X, b.Z); l.Radius = MathF.Max(w, d) + 3; l.Height = h + 3; l.Big = 0;
         _lot = l; _yaw = yaw; // At() puts onto this lot (a method, not a local function: no closure made per building)
+        if (_modelled[b.Kind]) { for (var k = -1; k <= 1; k += 2) At(k * 0.32f, 0.02f, d + 1.45f, 0.1f, 0.06f, 0.5f, Bone, 0, -k * MathF.PI / 4); At(0, 0.02f, d + 0.8f, 0.09f, 0.06f, 0.6f, Bone); return; } // Build 5 (buildings-wire W4): its own model shows the drill head, band or crown; the front arrow stays, on the ground before its front
         var top = h + 0.02f; for (var k = -1; k <= 1; k += 2) At(k * 0.32f, top, d * 0.45f, 0.1f, 0.06f, 0.5f, Bone, 0, -k * MathF.PI / 4); At(0, top, d * 0.05f, 0.09f, 0.06f, d * 0.4f, Bone); // the front arrow
         switch (_does[b.Kind])
         {
@@ -85,7 +87,7 @@ public sealed class BeltDraw : IDisposable
         }
     }
 
-    private BoxLot? _lot; private float _yaw;
+    private BoxLot? _lot; private float _yaw; private readonly bool[] _modelled;
     private void At(float x, float y, float z, float hx, float hh, float hz, Vector3 ink, float glow = 0, float turn = 0)
     {
         var l = _lot!; var (s, co) = MathF.SinCos(_yaw); l.Boxes.Add(new Box { At = new Vector4(x * co + z * s, y, -x * s + z * co, _yaw + turn), Half = new Vector4(hx, hh, hz, glow), Colour = new Vector4(ink, glow > 0 ? 0 : 1) }); l.Big = l.Boxes.Count;

@@ -11,7 +11,7 @@ namespace Dirtside.Places;
 /// </summary>
 public sealed class WarYard : ILivePart
 {
-    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
+    private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside, Age; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
     private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
     private PowerDraw? _power; private BeltDraw? _belts; private FenceDraw? _fence; private HoleDraw? _holes;
     private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof; private int _inside;
@@ -32,11 +32,12 @@ public sealed class WarYard : ILivePart
         if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
-            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || !DrawsBoxes(k)) continue; /* bug holes: HoleDraw */ var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || !Boxed(k)) continue; /* bug holes: HoleDraw */ if (Modelled(k.Name) && (p.Health <= 0.001f && p.Built >= 1 || p.Built <= 0)) continue; /* Build 5: a modelled kind's ruin and ghost are PlacesPart's */
+            var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item, age = (int)(p.RuinAge * 40);
             // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
             var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
-            if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;
-            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K) = (p.Id, p.Version, full, busy, good, roof, inside, p, k); _roof = roof; _inside = inside; Build(c.Sim, s.Lot, p, k, full, busy);
+            if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside && s.Age == age) continue;
+            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside || s.Age != age) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K, s.Age) = (p.Id, p.Version, full, busy, good, roof, inside, p, k, age); _roof = roof; _inside = inside; Build(c.Sim, s.Lot, p, k, full, busy);
         }
         _gone.Clear(); foreach (var (id, s) in _sites) if (s.Seen != _round) _gone.Add(id); foreach (var id in _gone) { _pass.Lots.Remove(_sites[id].Lot); _sites.Remove(id); _pass.Changed(); }
     }
@@ -60,8 +61,13 @@ public sealed class WarYard : ILivePart
     }
     private float _yaw;
 
-    /// <summary>Build 5 (item 9, b5-ghosts): whether this kind is drawn as boxes here (lines are drawn by the land and their own parts, bug holes by HoleDraw). The ghosts ask the same.</summary>
-    public static bool DrawsBoxes(in BuildingInfo k) => !k.Does.IsLine() && k.Does != Purpose.BugHole;
+    /// <summary>Build 5 (item 9, b5-ghosts): whether this kind is drawn as boxes here (lines are drawn by the land and their own parts, bug holes by HoleDraw). The ghosts ask the same.
+    /// Build 5 (buildings-wire W4, item 8): not a kind with a model of its own (assets/places/&lt;kind&gt;.place): PlacesPart draws it, its ruin and its ghost.</summary>
+    public static bool DrawsBoxes(in BuildingInfo k) => Boxed(k) && !Modelled(k.Name);
+    private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does != Purpose.BugHole;
+    /// <summary>Build 5 (buildings-wire W4): the kind has its own model file (a names.json stand-in does not count). Asked once a kind; the answer is kept.</summary>
+    public static bool Modelled(string kind) { lock (Own) { if (!Own.TryGetValue(kind, out var m)) Own[kind] = m = PlaceModel.Exists(kind); return m; } }
+    private static readonly Dictionary<string, bool> Own = [];
     /// <summary>A WarYard that only shapes boxes (no pass, no part of a run): the ghosts use it to show exactly what will stand there.</summary>
     public static WarYard Shaper() => new();
     private WarYard() { }
@@ -76,10 +82,11 @@ public sealed class WarYard : ILivePart
         // The floor lies on the middle of its ground; its foot goes down to the lowest corner.
         var (s, co) = MathF.SinCos(p.Yaw); float lo = 1e9f, hi = -1e9f, mid = sim.Ground(p.X, p.Z); for (var i = 0; i < 4; i++) { float x = (i & 1) == 0 ? -w : w, z = i < 2 ? -d : d; var g = sim.Ground(p.X + x * co + z * s, p.Z - x * s + z * co); lo = MathF.Min(lo, g); hi = MathF.Max(hi, g); } lo = MathF.Min(lo, mid); hi = MathF.Max(hi, mid); lot.Y = lo + (hi - lo) * 0.6f;
         _built = p.Built; _hurt = 1 - p.Health; _high = 1e9f; var bugs = p.Side == Side.Bugs; var main = WarLook.Of(k.Name, k.Does, k.Side); var team = bugs ? WarLook.Theirs : WarLook.Ours; var deep = lot.Y - lo + 0.6f; var earth = new Vector3(0.12f, 0.09f, 0.06f); var steel = new Vector3(0.10f, 0.105f, 0.11f); var pale = new Vector3(0.42f, 0.39f, 0.33f);
+        if (Modelled(k.Name)) { Beside(lot, p, k, w, d, h, full); return; } // Build 5 (buildings-wire W4): the model is PlacesPart's; here only what it does not show
         if (p.Health <= 0.001f && p.Built >= 1)
         {
-            // Fallen: broken pieces of its own colour, black with soot, no higher than a man.
-            _hurt = 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, earth * 0.7f); for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), i % 3 == 0 ? steel : main, 0, 1, _d.Range(0, 3)); } lot.Big = 5; return;
+            // Fallen: broken pieces of its own colour, black with soot, no higher than a man. Build 5 (buildings-wire W4): sinking into the ground as the ruin fades (war.json ruins.fade).
+            lot.Y -= p.RuinAge * (0.44f * MathF.Max(h, 3) + 0.5f); _hurt = 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, earth * 0.7f); for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), i % 3 == 0 ? steel : main, 0, 1, _d.Range(0, 3)); } lot.Big = 5; return;
         }
         // Build 5 (item 9, b5-ghosts): ours ordered and not begun stand only as ghosts (GhostPass); while they rise, the ghost shows the rest, so no rails. Theirs keep the rails.
         if (!bugs && _built <= 0) { lot.Big = 0; return; }
@@ -107,6 +114,16 @@ public sealed class WarYard : ILivePart
         // What it holds, piled where one sees it: one pile for every eighth of its room.
         if (full > 0 && p.Holds.Any) { var good = WarLook.Of((Good)p.Holds.Item); var inside = k.Does == Purpose.Depot; for (var i = 0; i < full; i++) Put(inside ? ((i & 3) - 1.5f) * w * 0.42f : w + 1.2f, 0.12f, inside ? (i < 4 ? -0.45f : 0.2f) * d : (i - 3.5f) * MathF.Min(1.7f, d * 0.22f), inside ? w * 0.17f : 0.75f, 0.9f + 0.5f * _d.Unit(), inside ? d * 0.25f : 0.65f, good * _d.Range(0.8f, 1.2f), 0, 1, _d.Range(-0.1f, 0.1f)); }
         if (_hurt > 0.5f) for (var i = 0; i < 4; i++) Put(_d.Range(-1.1f, 1.1f) * w, 0, d * _d.Range(1.05f, 1.2f), _d.Range(0.4f, 1.1f), _d.Range(0.2f, 0.7f), _d.Range(0.3f, 0.8f), main * 0.6f, 0, 1, _d.Range(0, 3));
+    }
+
+    /// <summary>Build 5 (buildings-wire W4): beside a kind's own model, what the model does not show: its goods piled (unless the model stacks them itself), and on a bunker's roof one
+    /// orange pip for each man inside (the roof piece is on from afar). The rails, door, path and boxes are gone: the model and the ghost show them.</summary>
+    private void Beside(BoxLot lot, in PlaceView p, in BuildingInfo k, float w, float d, float h, int full)
+    {
+        lot.Big = 0; if (p.Built < 1 || p.Health <= 0.001f) return;
+        if (full > 0 && p.Holds.Any && !(PlacesPart.Current?.ShowsGoods(k.Name) ?? false)) { var good = WarLook.Of((Good)p.Holds.Item); for (var i = 0; i < full; i++) Put(w + 1.2f, 0.12f, (i - 3.5f) * MathF.Min(1.7f, d * 0.22f), 0.75f, 0.9f + 0.5f * _d.Unit(), 0.65f, good * _d.Range(0.8f, 1.2f), 0, 1, _d.Range(-0.1f, 0.1f)); }
+        if (k.Does == Purpose.Bunker && _roof) for (var i = 0; i < _inside; i++) Put((i % 6 - 2.5f) * 0.75f, PlacesPart.Current?.TopOf(k.Name) ?? h, -d * 0.2f + i / 6 * 0.8f, 0.17f, 0.22f, 0.17f, WarLook.Ours, 0.4f, 0);
+        lot.Big = lot.Boxes.Count;
     }
 
     /// <summary>The whole size of what is being built, in bright rails, and a mark on each corner post for how far it is.</summary>

@@ -43,7 +43,9 @@ public sealed class FenceDraw : IDisposable
         _pass.Lots.Clear(); for (var i = 0; i < _used; i++) _pass.Lots.Add(_spare[i]); _pass.Changed();
     }
 
-    private float _step = 10, _least = 6; // war.json builders.lineStep and stretchLeast: how a line is cut into stretches
+    private float _step = 10, _least = 6;
+    /// <summary>Build 5 (buildings-wire W4, item 8): the post has a model of its own (sonic_fence.place), drawn by PlacesPart once the fence stands; the cap sits on its top.</summary>
+    private readonly bool _postModel = WarYard.Modelled("sonic_fence"); private float _postTop => PlacesPart.Current?.TopOf("sonic_fence") ?? _height; // war.json builders.lineStep and stretchLeast: how a line is cut into stretches
 
     /// <summary>Build 5 (item 6): the stretch of fence line f that x, z lies on is done (its bit in BuildingNow.Dug).</summary>
     private bool Dug(in BuildingNow f, float x, float z)
@@ -63,8 +65,9 @@ public sealed class FenceDraw : IDisposable
     private void PostAt(LiveContext c, in FenceView p, bool standing, bool up)
     {
         var y = c.Sim.Ground(p.X, p.Z); var h = _height; var l = Lot(p.X, p.Z, y, h * 0.6f + 1, h); var turn = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ);
-        Put(l, 0, -0.05f, 0, 0.7f, 0.15f, 0.7f, Plate, turn);
+        if (!_postModel || !standing) Put(l, 0, -0.05f, 0, 0.7f, 0.15f, 0.7f, Plate, turn); // Build 5: the model has its own foot
         if (!standing) { if (up) Put(l, 0, 0, 0, 0.14f, MathF.Max(0.4f, h * 0.35f), 0.14f, Rising, turn); return; }
+        if (_postModel) { if (!p.Broken) Put(l, 0, _postTop, 0, 0.26f, 0.35f, 0.26f, p.Working ? Cap : Dull, turn); return; } // Build 5 (buildings-wire W4): the post is its model (PlacesPart); the cap still says whether it thumps
         if (p.Broken) { Put(l, 0, 0, 0, 0.16f, h * 0.3f, 0.16f, Post, turn); Put(l, 1.2f, 0.05f, h * 0.3f, 0.16f, 0.32f, h * 0.32f, Post, turn + 0.6f); return; } // the top lies beside the stump
         Put(l, 0, 0, 0, 0.16f, h, 0.16f, Post, turn); Put(l, 0, h, 0, 0.26f, 0.35f, 0.26f, p.Working ? Cap : Dull, turn); Put(l, 0, 0.1f, 0, 0.3f, 0.5f, 0.3f, Post * 0.7f, turn); // a heavier foot where it strikes
     }

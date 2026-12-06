@@ -1,5 +1,5 @@
 {
- "about": "Stand-ins: which model is drawn for a kind that has no model of its own yet, and how many metres across (0: as built). A model with the kind's own name wins when this line is deleted. The bugs' chambers are mounds the live run heaps up in the ground until they have models (W3); pipes, fields, trees, streams, trails, cocoons and marks are not drawn.",
+ "about": "Stand-ins: which model is drawn for a kind that has no model of its own yet, and how many metres across (0: as built). A model with the kind's own name (assets/places/<kind>.place) always wins over its line here (Build 5). The bugs' chambers are mounds the live run heaps up in the ground until they have models (W3); pipes, fields, trees, streams, trails, cocoons and marks are not drawn.",
  "stands": {
   "belt": [
    "machine_belt",
@@ -56,10 +56,6 @@
   "evaporator": [
    "machine_tank",
    4.4
-  ],
-  "pump": [
-   "machine_tank",
-   2.8
   ],
   "chest": [
    "store_crates",
@@ -134,10 +130,6 @@
    4.9
   ],
   "assembler": [
-   "machine_works",
-   4.9
-  ],
-  "steam_engine": [
    "machine_works",
    4.9
   ],

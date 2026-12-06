@@ -15,7 +15,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
 
     private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
-    private struct Held { public int Id, Version, Seen; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; }
+    private struct Held { public int Id, Version, Seen, Age; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; }
 
     private static readonly (string Word, Vector3 Colour)[] Looks = [("coal", new(0.20f, 0.20f, 0.23f)), ("copper", new(0.75f, 0.85f, 0.70f)), ("iron", new(0.95f, 0.46f, 0.28f)), ("stone", new(1.6f, 1.55f, 1.45f)), ("slag", new(0.5f, 0.45f, 0.42f)), ("sulph", new(1.9f, 1.6f, 0.5f)), ("salt", new(2.4f, 2.4f, 2.4f)), ("clay", new(1.3f, 0.8f, 0.5f)), ("sand", new(1.9f, 1.6f, 1.2f))];
     private readonly PlacePass _pass; private readonly PlaceSmokePass _smoke; private readonly List<KindDraw> _kinds = []; private readonly Dictionary<string, KindDraw?> _byName = []; private readonly List<KindDraw?> _ofSim = []; private readonly List<string> _missing = []; private readonly List<float> _sizes = []; private readonly Dictionary<string, (string Model, float Across)> _stands = [];
@@ -57,22 +57,49 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     /// <summary>assets/places/names.json: which model stands for a kind that has none of its own, and how many metres across it should be.</summary>
     private (string Model, float Across) Stand(string name) => _stands.GetValueOrDefault(name);
 
+    /// <summary>The model a kind is drawn with. Build 5 (buildings-wire W4): the kind's own file first, so a names.json stand-in line no longer hides a model made for it.</summary>
     private KindDraw? Find(string name)
     {
         if (_byName.TryGetValue(name, out var k)) return k;
         // The rules may call a machine "drill"; its model is "machine_drill".
-        var file = new[] { Stand(name).Model ?? name, name, "machine_" + name, "bastion_" + name, "store_" + name, "trench_" + name }.FirstOrDefault(PlaceModel.Exists);
+        var file = PlaceFiles.Choose(name, Stand(name).Model, PlaceModel.Exists); _fileOf[name] = file;
         if (file is null) { _missing.Add(name); return _byName[name] = null; }
-        if (file != name && _byName.TryGetValue(file, out k)) return _byName[name] = k;
-        var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _byName[name] = _byName[file] = k;
+        return _byName[name] = Load(file);
     }
+    /// <summary>One file's model, loaded once however many kinds use it.</summary>
+    private KindDraw Load(string file)
+    {
+        if (_files.TryGetValue(file, out var k)) return k;
+        var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _files[file] = k;
+    }
+    /// <summary>Build 5 (buildings-wire W4), for WarYard: the kind's own model shows its goods itself (stacks or heaps that fill), so no piles beside it.</summary>
+    public bool ShowsGoods(string kind)
+    {
+        if (_goodsShown.TryGetValue(kind, out var shown)) return shown; // asked each time a site is rebuilt: worked out once a kind (no LINQ per building)
+        return _goodsShown[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
+    }
+    private readonly Dictionary<string, bool> _goodsShown = [];
+    /// <summary>Build 5 (buildings-wire W4), for WarYard: the top of the kind's own roof (its roof piece's, else its model's), or null when it has no model of its own.</summary>
+    public float? TopOf(string kind)
+    {
+        if (_tops.TryGetValue(kind, out var top)) return top;
+        return _tops[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind ? (PlaceModel.Exists(kind + "_roof") ? Load(kind + "_roof").Model!.Max.Y : m.Max.Y) : null;
+    }
+    private readonly Dictionary<string, float?> _tops = [];
+    /// <summary>A kind's own model, or null (no stand-in, nothing written to the missing list): the line pieces (poles, pipe lengths, fence posts).</summary>
+    private KindDraw? Own(string name) => PlaceModel.Exists(name) ? Load(name) : null;
+    private readonly Dictionary<string, string?> _fileOf = []; private readonly Dictionary<string, KindDraw> _files = [];
+    /// <summary>Build 5 (buildings-wire W4), by the rules' kind: its own hand-made ruin (&lt;kind&gt;_ruin.place) and its roof as a piece of its own (the bunker's), or null.</summary>
+    private readonly List<KindDraw?> _ruinOf = [], _roofOf = [];
 
     public void OnTick(LiveContext c)
     {
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
-        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _count = 0; }
-        while (_ofSim.Count < (_test?.Kinds.Length ?? c.Sim.Kinds.Count)) { var i = _ofSim.Count; var kind = _test is { } t ? Find(t.Kinds[i]) : c.Sim.Kinds[i].IsPlace ? Find(c.Sim.Kinds[i].Name) : null; _ofSim.Add(kind); _sizes.Add(_test is null && kind?.Model is { } m && Stand(c.Sim.Kinds[i].Name) is { Across: > 0 } st ? st.Across / MathF.Max(m.Max.X - m.Min.X, m.Max.Z - m.Min.Z) : 1); }
+        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _count = 0; }
+        while (_ofSim.Count < (_test?.Kinds.Length ?? c.Sim.Kinds.Count)) { var i = _ofSim.Count; var kind = _test is { } t ? Find(t.Kinds[i]) : c.Sim.Kinds[i].IsPlace ? Find(c.Sim.Kinds[i].Name) : null; _ofSim.Add(kind); var name = _test is { } t2 ? t2.Kinds[i] : c.Sim.Kinds[i].Name; var file = kind is null ? null : _fileOf.GetValueOrDefault(name);
+            _sizes.Add(_test is null && kind?.Model is { } m && Stand(name) is { Across: > 0 } st && file == st.Model ? st.Across / MathF.Max(m.Max.X - m.Min.X, m.Max.Z - m.Min.Z) : 1); // a stand-in is scaled; a kind's own model is made to size
+            var ruin = kind is null ? null : PlaceFiles.RuinOf(name, file, PlaceModel.Exists); _ruinOf.Add(ruin is null ? null : Load(ruin)); var roof = kind is null ? null : PlaceFiles.RoofOf(name, file, PlaceModel.Exists); _roofOf.Add(roof is null ? null : Load(roof)); }
         if (_view.Length < places.Length) { var n = (int)BitOperations.RoundUpToPowerOf2((uint)places.Length); Array.Resize(ref _view, n); Array.Resize(ref _held, n); }
 
         // Usually the same places in the same order: match by position, and only look them up when that fails.
@@ -92,7 +119,8 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         for (var i = 0; i < _count; i++)
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k is null) continue;
-            if (h.New || h.Version != v.Version) { h.Version = v.Version; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); }
+            var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
+            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; }
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
         }
     }
@@ -103,18 +131,25 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         var opaque = c.Renderer.Opaque; if (opaque[^1] != _smoke) { opaque.Remove(_smoke); opaque.Add(_smoke); }
         foreach (var k in _kinds) k.Count = 0;
         _lights.Clear(); _asks.Clear(); _smoke.Clear(); var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
+        var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom; var roofs = 0;
         for (var i = 0; i < _count; i++)
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
+            if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
+            if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-            Add(k, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) });
+            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) }; Add(k, _kindItem);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
             if (works > 0) foreach (var q in m.Lights) if (q.Always < 0.05f && q.Strength > 1) _lights.Add((World(q.At), q.Strength * busy, q.Radius));
             if (_extrasChanged) Extras(m, v, at);
+            // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
+            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
         }
+        if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
+        if (_war is not null) LinePieces(c);
         foreach (var (k, item) in _extras) Add(k, item);
         if (_extrasChanged) { if (_scaffold is not null) _scaffold.StillChanged = true; if (_rubble is not null) _rubble.StillChanged = true; _extrasChanged = false; }
         foreach (var k in _kinds) { _pass.Set(k.Index, k.Items.AsSpan(0, k.Count), k.StillChanged); k.StillChanged = false; }
@@ -179,6 +214,60 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     }
     private BoxLot Spare() { if (_spareUsed == _spare.Count) _spare.Add(new BoxLot()); return _spare[_spareUsed++]; }
 
+    private PlaceInstance _kindItem; private int _roofs;
+
+    /// <summary>Build 5 (buildings-wire W4, owner answer 7): a fallen building. Its own hand-made ruin (&lt;kind&gt;_ruin.place) crumbling from the top and sinking as it fades over
+    /// war.json ruins.fade; without one, its own model broken by the shader (health 0) over the shared rubble (Extras), sinking. Gone at the end; the rules then free its place.
+    /// No light, no smoke, no goods: a ruin is dead. Not cover and no influence: that is the rules' (BattleSim.War.cs Wreck).</summary>
+    private void Ruin(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v)
+    {
+        var own = v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
+        var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
+        Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
+        if (_extrasChanged) Extras(m, v, new Vector3(at.X, h.Y, at.Z));
+    }
+
+    // ---- Build 5 (buildings-wire W4, item 8): the line pieces that have models of their own: poles (small, medium, big), pipe lengths along a pipe, a post at each fence post.
+    // Worked out each half second of the rules (as PowerDraw and FenceDraw do), into arrays kept from run to run; added to the batch every frame.
+    private readonly List<(KindDraw Kind, PlaceInstance Item)> _pieces = []; private long _piecesAt = -100; private readonly PowerPoleView[] _poles = new PowerPoleView[2000]; private readonly FenceView[] _posts = new FenceView[2048];
+    private readonly Dictionary<int, float> _ageOf = new(256); private KindDraw?[]? _poleOf; private KindDraw? _pipe, _pipeRuin, _post, _postRuin; private float _pipeLength = 1; private int _piecesHash; private readonly List<KindDraw> _wasKinds = new(8);
+
+    private void LinePieces(LiveContext c)
+    {
+        if (_poleOf is null) { _poleOf = [Own("small_pole"), Own("medium_pole"), Own("big_pole")]; _pipe = Own("pipe"); _pipeRuin = Own("pipe_ruin"); _post = Own("sonic_fence"); _postRuin = Own("sonic_fence_ruin"); if (_pipe?.Model is { } pm) _pipeLength = MathF.Max(0.3f, pm.Max.Z - pm.Min.Z); }
+        var tick = c.Sim.Tick; if (tick - _piecesAt >= 10 || tick < _piecesAt)
+        {
+            _piecesAt = tick; var before = _pieces.Count; var was = _piecesHash; _wasKinds.Clear(); foreach (var (k, _) in _pieces) if (!_wasKinds.Contains(k)) _wasKinds.Add(k); _pieces.Clear(); var war = _war!;
+            var n = war.CopyPoles(_poles); for (var i = 0; i < n; i++) { ref var p = ref _poles[i]; if (_poleOf[Math.Min(2, (int)p.Size)] is { } k && p.Built > 0) Piece(c, k, p.X, p.Z, 0, p.Built, 1, 0, p.Number); }
+            _ageOf.Clear(); for (var i = 0; i < _count; i++) if (_view[i].Health <= 0.001f && _view[i].Built >= 1) _ageOf[_view[i].Id] = _view[i].RuinAge; // every ruin still in the picture; a faded one has left it (review: it was drawn again as fresh)
+            var b = war.CopyBuildings(_all);
+            if (_pipe is not null) for (var i = 0; i < b; i++)
+            {
+                ref var x = ref _all[i]; if (x.Long <= 0 || (uint)x.Kind >= (uint)_buildings.Length || _buildings[x.Kind].Does != Purpose.Pipe || x.Side != Side.Humans) continue;
+                if (x.Ruin && !_ageOf.ContainsKey(x.Number)) continue; var look = x.Ruin ? PlaceFiles.Ruin(_ageOf.GetValueOrDefault(x.Number), _pipeRuin is not null, (_pipeRuin ?? _pipe).Model!.Max.Y) : default; if (look.Gone) continue;
+                var dir = new Vector2(MathF.Sin(x.Yaw), MathF.Cos(x.Yaw)); var a = new Vector2(x.X, x.Z) - dir * (x.Long / 2); var pieces = Math.Clamp((int)MathF.Ceiling(x.Long / _pipeLength), 1, 400); var step = x.Long / pieces;
+                for (var q = 0; q < pieces; q++)
+                {
+                    if (!x.Ruin && (q + 0.5f) / pieces > x.Built) continue; var mid = a + dir * (step * (q + 0.5f)); // the part still to be laid: PowerDraw's pale stub and the ghost
+                    if (x.Ruin) Piece(c, _pipeRuin ?? _pipe, mid.X, mid.Y, x.Yaw, 1, look.Health, look.Sink, x.Number * 64 + q); else Piece(c, _pipe, mid.X, mid.Y, x.Yaw, 1, 1, 0, x.Number * 64 + q);
+                }
+            }
+            if (_post is not null) { _standsOf = int.MinValue; var f = war.CopyFence(_posts); for (var i = 0; i < f; i++) { ref var p = ref _posts[i]; if (!FenceStands(p.Building, b)) continue; var yaw = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ); if (p.Broken) Piece(c, _postRuin ?? _post, p.X, p.Z, yaw, 1, _postRuin is null ? 0 : 0.5f, 0, p.Building * 97 + i); else Piece(c, _post, p.X, p.Z, yaw, 1, 1, 0, p.Building * 97 + i, p.Working ? 1 : 0); } }
+            var hash = _pieces.Count; foreach (var (_, it) in _pieces) hash = hash * 31 + (int)(it.Place.X * 8) * 7 + (int)(it.Place.Z * 8) + (int)(it.Place.Y * 16) * 3 + (int)(it.State.X * 32) + (int)(it.State.Y * 64) * 5 + (int)it.State.Z;
+            _piecesHash = hash; if (hash != was || _pieces.Count != before) { foreach (var (k, _) in _pieces) k.StillChanged = true; foreach (var k in _wasKinds) k.StillChanged = true; } // unchanged: the shadows keep what they drew
+        }
+        foreach (var (k, item) in _pieces) Add(k, item with { Place = item.Place - new Vector4((float)c.OriginX, 0, (float)c.OriginZ, 0) });
+    }
+    /// <summary>A fence's posts are models once the whole fence is finished; while it is built FenceDraw shows its stubs post by post.</summary>
+    private bool FenceStands(int number, int n) { if (number == _standsOf) return _fenceUp; _standsOf = number; for (var i = 0; i < n; i++) if (_all[i].Number == number) return _fenceUp = _all[i].Built >= 1 && !_all[i].Ruin; return _fenceUp = false; }
+    private int _standsOf = int.MinValue; private bool _fenceUp; // a fence's posts come together: asked once a fence, not once a post
+    /// <summary>One piece in world metres (the origin is taken off as it is drawn, so a moved origin needs no rebuild).</summary>
+    private void Piece(LiveContext c, KindDraw k, double x, double z, float yaw, float built, float health, float sink, int id, float busy = 0)
+    {
+        var seed = ((uint)id * 2654435761u >> 8) / 16777216f; var y = c.Sim.Ground(x, z) - sink;
+        _pieces.Add((k, new PlaceInstance { Place = new Vector4((float)x, y, (float)z, yaw), State = new Vector4(built, health, busy, 0), Move = new Vector4(0, 0, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(busy, busy, 1, 0) }));
+    }
+
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }
     private void Ask(Vector3 at, float radius, float strength, float seed, float soot, int place) { _asks.Add(new SmokeAsk(at, radius, strength, soot, place)); _smoke.Add(at, radius, strength, seed, soot); }
 
@@ -196,9 +285,11 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             }
             void Pole(Vector3 p, float turn) => _extras.Add((_scaffold!, new PlaceInstance { Place = new Vector4(World(p), yaw + turn), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, (p.X * 0.37f + p.Y * 0.61f) % 1, 0), Tint = Vector4.One, Light = new Vector4(0, 0, 1, 0) }));
         }
-        if (v.Health < 0.4f && v.Built >= 1 && m.Max.Y > 4 && _rubble is not null)
+        var fallen = v.Health <= 0.001f && v.Built >= 1; if (fallen && v.Kind < _ruinOf.Count && _ruinOf[v.Kind] is not null) return; // its own ruin is its rubble
+        if (v.Health < 0.4f && v.Built >= 1 && (m.Max.Y > 4 || fallen) && _rubble?.Model is { } rm)
         {
-            var n = Math.Max(1, (int)((m.Max.X - m.Min.X) / 5f)); for (var i = 0; i < n; i++) { var p = World(new Vector3((i - (n - 1) / 2f) * 4.6f, 0, m.Max.Z * 0.6f)); _extras.Add((_rubble, new PlaceInstance { Place = new Vector4(p, v.Yaw + i * 1.9f + v.Id), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, 0.5f, 0), Tint = new Vector4(0.62f, 0.54f, 0.45f, 0), Light = new Vector4(0, 0, 1, 0) })); }
+            var sink = fallen ? PlaceFiles.Ruin(v.RuinAge, false, rm.Max.Y).Sink : 0; // Build 5 (buildings-wire W4): the shared rubble under a fallen model sinks as the ruin fades
+            var n = Math.Max(1, (int)((m.Max.X - m.Min.X) / 5f)); for (var i = 0; i < n; i++) { var p = World(new Vector3((i - (n - 1) / 2f) * 4.6f, -sink, m.Max.Z * 0.6f)); _extras.Add((_rubble, new PlaceInstance { Place = new Vector4(p, v.Yaw + i * 1.9f + v.Id), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, 0.5f, 0), Tint = new Vector4(0.62f, 0.54f, 0.45f, 0), Light = new Vector4(0, 0, 1, 0) })); }
         }
     }
 
@@ -223,4 +314,30 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     }
 
     public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
+}
+
+/// <summary>Build 5 (buildings-wire W4): which file draws a kind, its ruin and roof, and how a ruin looks as it fades. Plain rules, no graphics card: the checks (PlaceTests) call them.</summary>
+public static class PlaceFiles
+{
+    /// <summary>The file a kind is drawn with: its own (&lt;kind&gt;.place) first, then its names.json stand-in, then the old prefixed names ("drill" is machine_drill). Null: none.</summary>
+    public static string? Choose(string kind, string? stand, Func<string, bool> exists)
+    {
+        if (exists(kind)) return kind; if (stand is not null && exists(stand)) return stand;
+        foreach (var pre in Prefixes) if (exists(pre + kind)) return pre + kind; return null;
+    }
+    private static readonly string[] Prefixes = ["machine_", "bastion_", "store_", "trench_"];
+    /// <summary>The kind's own hand-made ruin, when it is drawn with its own model and &lt;kind&gt;_ruin.place exists. A stand-in's kind has none (its ruin is the shader's).</summary>
+    public static string? RuinOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_ruin") ? kind + "_ruin" : null;
+    /// <summary>A roof made as a piece of its own (bunker_roof.place), lifted off near the camera.</summary>
+    public static string? RoofOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_roof") ? kind + "_roof" : null;
+
+    /// <summary>How a ruin is drawn: the health the shader breaks it to, how far it has sunk into the ground (metres), and whether it is gone.</summary>
+    public readonly record struct RuinLook(float Health, float Sink, bool Gone);
+    /// <param name="age">PlaceView.RuinAge: 0 just fallen .. 1 gone.</param>
+    /// <param name="own">It has its own ruin model: whole when it falls, crumbling from the top as it fades. Otherwise the building's own model, broken (health 0) from the start.</param>
+    /// <param name="height">The drawn model's height: at the end its top is under the ground.</param>
+    public static RuinLook Ruin(float age, bool own, float height)
+    {
+        age = float.IsFinite(age) ? Math.Clamp(age, 0, 1) : 1; return new(own ? 0.5f * (1 - age) : 0, age * (MathF.Max(0, height) + 0.5f), age >= 1);
+    }
 }

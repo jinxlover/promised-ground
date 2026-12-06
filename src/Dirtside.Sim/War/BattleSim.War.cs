@@ -166,7 +166,7 @@ public sealed partial class BattleSim
     /// When all places are taken, the oldest ruin gives its place: first an outline that was given up, then any ruin. Its number is never given again.</summary>
     private Structure? Place(int kind, float x, float z, float yaw, float built)
     {
-        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length) return null; var slot = w.Buildings.Count < WarState.Most ? w.Buildings.Count : OldestRuin(); if (slot < 0) return null; var d = _d.Buildings[kind];
+        var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length) return null; var slot = FadedRuin(); if (slot < 0) slot = w.Buildings.Count < WarState.Most ? w.Buildings.Count : OldestRuin(); if (slot < 0) return null; var d = _d.Buildings[kind]; // Build 5 (buildings-wire W4): a ruin that has faded away gives its place first
         var s = new Structure { Slot = slot, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; if (d.Room > 0) { s.Men = new int[d.Room]; Array.Fill(s.Men, -1); } if (slot == w.Buildings.Count) w.Buildings.Add(s); else w.Buildings[slot] = s;
         if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
     }
@@ -179,6 +179,12 @@ public sealed partial class BattleSim
         var w = _w!; var best = -1; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (!s.Ruin || s == w.Ship || s == w.Hive) continue; if (best < 0) { best = k; continue; } var b = w.Buildings[best]; if ((s.Built < 1) != (b.Built < 1) ? s.Built < 1 : s.Number < b.Number) best = k; } return best;
     }
 
+    /// <summary>Build 5 (buildings-wire W4): the place of a ruin that has faded away (war.json ruins.fade seconds after it fell): it is gone, its place free. Never a headquarters. -1: none.</summary>
+    private int FadedRuin() { var w = _w!; for (var k = 0; k < w.Buildings.Count; k++) if (RuinGone(w.Buildings[k])) return k; return -1; }
+    /// <summary>Build 5 (buildings-wire W4): how far a ruin has faded, 0 just fallen .. 1 gone; 0 for anything standing and for the headquarters, whose ruins stay (the war is over).</summary>
+    private float RuinAge(Structure s) => !s.Ruin || s.RuinAt < 0 || s == _w!.Ship || s == _w.Hive ? 0 : _d.Ruins.Fade <= 0 ? 1 : Math.Clamp((_tick - s.RuinAt) * Dt / _d.Ruins.Fade, 0, 1);
+    private bool RuinGone(Structure s) => s.Ruin && RuinAge(s) >= 1;
+
     private int PatchAt(float x, float z, float reach) { var best = -1; var bd = 1e9f; for (var k = 0; k < _w!.Planet.Patches.Length; k++) { var p = _w.Planet.Patches[k]; var d = Vector2.Distance(new(p.X, p.Z), new(x, z)) - p.Radius; if (p.Left > 0 && d <= reach && d < bd) { bd = d; best = k; } } return best; }
 
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
@@ -190,7 +196,8 @@ public sealed partial class BattleSim
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
-        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet ? _tick : _tick - (int)(MathF.Max(0, _d.Ruins.Fade) * ISimView.TicksPerSecond) - 1; /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (stood && !quiet && d.HalfWide > 0) _field.Land?.Scorch(s.X, s.Z, MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded
         _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 
