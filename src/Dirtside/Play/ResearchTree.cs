@@ -70,7 +70,7 @@ public sealed class ResearchTree
     {
         // the panel is as tall as asked: its rows are reserved by one space, and everything is drawn loose inside it (clipped to it)
         if (!ui.Panel("research tree", "Research  (I closes)", at, size, false)) { ui.EndPanel(); return; }
-        ui.Space(size.Y - UiStyle.TitleBar - 2 * UiStyle.Pad + UiStyle.Gap);
+        ui.Space(size.Y - UiStyle.TitleBar - 2 * UiStyle.Pad + UiStyle.Gap - 1); // a point short, so it never scrolls
         var area = at + new Vector2(0, UiStyle.TitleBar + QueueTall); var areaSize = size - new Vector2(0, UiStyle.TitleBar + QueueTall);
         if (u is not null && u.Over("research tree") && u.Wheel != 0 && Inside(u.Mouse, area, areaSize))
         {
@@ -91,7 +91,7 @@ public sealed class ResearchTree
         for (var t = 0; t < _techs.Length; t++)
         {
             var p = Corner(t); if (p.X > area.X + areaSize.X || p.Y > area.Y + areaSize.Y || p.X + cw < area.X || p.Y + ch < area.Y) continue;
-            var (hover, held, clicked) = u?.Area("card." + _techs[t].Name, p, new Vector2(cw, ch)) ?? default; anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
+            u?.Call("research." + _techs[t].Name); /* the tutorial and the panels script find a card by this name */ var (hover, held, clicked) = u?.Area("card." + _techs[t].Name, p, new Vector2(cw, ch)) ?? default; anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
             DrawCard(ui, u, t, p, cw, ch, hover, head);
         }
         if (u is not null)
