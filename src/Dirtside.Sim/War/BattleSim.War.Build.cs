@@ -54,10 +54,27 @@ public sealed partial class BattleSim
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && (_d.Recipes[o.What].At != KindOf(ours).Name || !Unlocked(_d.Recipes[o.What].Needs))) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
             case OrderKind.Rally: if (ours is not null) Rally(ours, o); break; // the meeting point: the ground, or one of our buildings (Muster)
             case OrderKind.Want: if (ours is not null) ours.Keep = Math.Clamp(o.What, 0, 100) / 100f; break;
-            case OrderKind.Deconstruct: MarkDeconstruct(o.X, o.Z, o.ToX, o.ToZ, o.Dir); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs, place-rules W3)
+            case OrderKind.Deconstruct: DeconstructOrder(o); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs)
             case OrderKind.Repair: RepairOrder(o); break; // Build 5: Engineers repair a vehicle (BattleSim.War.Jobs.cs)
-            case OrderKind.Mend: { if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); break; } // Build 5: assigned (the hammer): the anchor moves there
+            case OrderKind.Mend: MendOrder(o); break; // Build 5: assigned (the hammer, CommandsIntent.cs): the anchor moves there
         }
+    }
+
+    /// <summary>The player's Mend (the hammer, CommandsIntent.cs; a Plough over an outline). Engineers or a Plough: What a building's number, or (-1) the work at X, Z: a building of ours
+    /// there that wants work, else (Engineers) a ghost of a belt or inserter there (a broken one too), else the hurt building nearest. Workers: a trench or bank line still to dig
+    /// there is given to them (as the build bar's "Workers dig it"). Assigned, so no reach: the team's anchor moves there (items 3, 34).</summary>
+    private void MendOrder(in Told o)
+    {
+        if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && Dug(KindOf(l)) && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = "Waiting for workers"; } return; }
+        if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
+        if (s is null && o.What < 0 && q.Trade == Trade.Engineers && GhostCodeAt(o.X, o.Z) is <= -2 and var ghost) { q.Site = ghost; q.SiteAt = -1; q.Hand = 0; SetAnchor(q, o.X, o.Z); return; }
+        if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
+    }
+
+    /// <summary>A building of ours at x, z that wants work (to be built or mended): a building before a line through it. Null: none.</summary>
+    private Structure? WantsAt(float x, float z)
+    {
+        if (!float.IsFinite(x + z)) return null; foreach (var s in _w!.Buildings) if (s.Long <= 0 && Wants(s) && Over(s, x, z)) return s; foreach (var s in _w.Buildings) if (s.Long > 0 && Wants(s) && Over(s, x, z)) return s; return null;
     }
 
     private static float Faces(in Told o) => (o.ToX - o.X) * (o.ToX - o.X) + (o.ToZ - o.Z) * (o.ToZ - o.Z) > 1 ? MathF.Atan2(o.ToX - o.X, o.ToZ - o.Z) : -MathF.PI / 2;
@@ -158,7 +175,7 @@ public sealed partial class BattleSim
             s.Why = gain > 0 ? "" : WhyWaits(s, any); if (gain <= 0) continue;
             s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
-        Teams(); Squadwork(); HandsDig();
+        Teams(); Squadwork(); HandsDig(); HandsUndo(); // Build 5 (item 11): marked belts, inserters and poles (BattleSim.War.Deconstruct.cs)
     }
 
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
@@ -412,6 +429,7 @@ public sealed partial class BattleSim
     private void Laboured(in Fx f)
     {
         var w = _w!; var bd = _d.Builders;
+        if (f.B >= DoomBase) { OddLabour(f.A, f.B, f.P); return; } // Build 5: a worker taking up a marked belt, inserter or pole (BattleSim.War.Deconstruct.cs)
         if (f.B >= WreckBase) { WreckLabour(f.B - WreckBase, f.P); return; } // Build 5: workers clearing a marked wreck (BattleSim.War.Jobs.cs)
         if (f.B >= RepairBase) { MendVehicle(f.B - RepairBase, f.P / 4 * Dt); return; } // Build 5: Engineers repairing a vehicle
         if (f.B <= -2) { GhostLabour(f.B, f.P / ISimView.TicksPerSecond / 4f); return; } // Build 4 yards: a ghost of a belt or arm, by team-seconds

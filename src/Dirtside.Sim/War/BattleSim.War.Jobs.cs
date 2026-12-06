@@ -99,7 +99,7 @@ public sealed partial class BattleSim
     /// <summary>Where a job with a team code is (a vehicle, a wreck), for a man's work at it; false when it is gone or done. Any thread.</summary>
     private bool CodeAt(int code, out float x, out float z)
     {
-        x = z = 0; if (code >= WreckBase) { var w = code - WreckBase; if (_w is not { } war || (uint)w >= (uint)war.Wrecks.Length || !war.Wrecks[w].Used || !war.Wrecks[w].Doomed) return false; x = war.Wrecks[w].X; z = war.Wrecks[w].Z; return true; }
+        x = z = 0; if (code >= DoomBase) return OddAt(code, out x, out z); /* Build 5 (place-rules W3): a marked belt, inserter or pole */ if (code >= WreckBase) { var w = code - WreckBase; if (_w is not { } war || (uint)w >= (uint)war.Wrecks.Length || !war.Wrecks[w].Used || !war.Wrecks[w].Doomed) return false; x = war.Wrecks[w].X; z = war.Wrecks[w].Z; return true; }
         if (!VehicleHurt(code - RepairBase)) return false; var p = VehicleAt(code - RepairBase); x = p.X; z = p.Y; return true;
     }
 
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
         for (var u = 0; u < WorkerSlots; u++)
         {
             var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var mine = _task[i].Duty is Duty.Build or Duty.Go; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
-            if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])); }
+            if (keep && job >= DoomBase) keep = OddAt(job, out _, out _); /* Build 5 (place-rules W3): a marked belt, inserter or pole, one worker each */ else if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])); }
             else if (keep) keep = WreckPlace(-2 - job) >= 0;
             if (!keep) LetGo(u);
         }
