@@ -92,7 +92,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
         _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies); Slide(bodies);
-        foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
+        var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) if ((_demo is null || h.Kind is HappeningKind.Ground) && (war is null || !war.Hides(h))) Happen(h, bodies); // Build 5 (item 14): no blood of what nobody of ours watches
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);

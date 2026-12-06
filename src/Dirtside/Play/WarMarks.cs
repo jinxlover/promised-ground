@@ -11,8 +11,8 @@ namespace Dirtside.Play;
 public sealed class WarMarks : IPlayPart, IMarks
 {
     private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough }
-    private struct Mark { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
-    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
+    private struct Mark { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
+    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1), Red = new(0.95f, 0.06f, 0.03f, 1), Amber = new(0.9f, 0.5f, 0.06f, 1);
     private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
@@ -21,6 +21,32 @@ public sealed class WarMarks : IPlayPart, IMarks
     public int Order => 50;
 
     public WarMarks(PlayContext c) { if (c.War is not null) c.Marks = this; }
+    /// <summary>For the checks: signs with no window.</summary>
+    internal WarMarks() { }
+
+    // ---- Build 5 (item 13): a sign stands on what it stands for, at every zoom and speed. Every frame each squad's sign is worked out from its men as they are drawn (blended between
+    // ticks as the crowd is), a truck's from the truck; a squad riding a truck is one sign, the squad's, on the truck. A sign moving faster than interface.json signs.joinBelow is never joined
+    // with standing ones, and is never pushed aside; a joined sign stands on its member nearest the middle.
+    private float[] _gx = new float[256], _gz = new float[256], _gvx = new float[256], _gvz = new float[256]; private int[] _gn = new int[256]; private readonly int[] _carried = new int[512]; private int _carriedN;
+
+    /// <summary>Where a body is drawn this frame: the rules' place less what it has yet to go before the next tick (as the crowd and the command marks draw it).</summary>
+    internal static Vector2 Drawn(in BodyView b, float blend) => new((float)b.X - b.Velocity.X * (1 - blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - blend) / ISimView.TicksPerSecond);
+
+    /// <summary>Each of our groups: where its men are drawn, on the mean of them, and how fast they go together; and which trucks carry men (their own sign is the riders').</summary>
+    private void Men(PlayContext c)
+    {
+        Array.Clear(_gn); _carriedN = 0; var blend = c.Live.Blend;
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0) continue; if (g >= _gn.Length) Grow(g);
+            var at = Drawn(b, blend); _gx[g] += at.X; _gz[g] += at.Y; _gvx[g] += b.Velocity.X; _gvz[g] += b.Velocity.Y; _gn[g]++;
+            if (b.Carrier >= 0 && b.Lift > 0.5f && _carriedN < _carried.Length && (_carriedN == 0 || _carried[_carriedN - 1] != b.Carrier)) _carried[_carriedN++] = b.Carrier;
+        }
+        for (var g = 0; g < _gn.Length; g++) if (_gn[g] > 0) { _gx[g] /= _gn[g]; _gz[g] /= _gn[g]; _gvx[g] /= _gn[g]; _gvz[g] /= _gn[g]; } else _gx[g] = _gz[g] = _gvx[g] = _gvz[g] = 0;
+    }
+    private void Grow(int g) { var n = Math.Max(g + 1, _gn.Length * 2); Array.Resize(ref _gx, n); Array.Resize(ref _gz, n); Array.Resize(ref _gvx, n); Array.Resize(ref _gvz, n); Array.Resize(ref _gn, n); }
+    private bool Carried(int id) { for (var k = 0; k < _carriedN; k++) if (_carried[k] == id) return true; return false; }
+    private static bool Moves(float vx, float vz) => vx * vx + vz * vz > InterfaceData.Now.Signs.JoinBelow * InterfaceData.Now.Signs.JoinBelow;
 
     /// <summary>0 where one sees the real thing, 1 where only the sign is left.</summary>
     private float Show(Sign s) { var (from, to) = s switch { Sign.Ship or Sign.Hive => (850f, 1150f), Sign.Building or Sign.Base => (780f, 1080f), Sign.Fight => (500f, 900f), Sign.Truck => (420f, 700f), _ => (300f, 480f) }; return Math.Clamp((_width - from) / (to - from), 0, 1); }
@@ -29,38 +55,55 @@ public sealed class WarMarks : IPlayPart, IMarks
     private void Gather(PlayContext c)
     {
         _n = _marksN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
+        Men(c);
         foreach (ref readonly var g in s.Groups)
-            if (g.Side == Side.Humans && g.Able > 0) { var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, _ => Sign.Squad }; Add(new Thing { Sign = kind, Ours = true, Now = true, X = g.X, Z = g.Z, Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 }); }
+            if (g.Side == Side.Humans && g.Able > 0)
+            {
+                var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, _ => Sign.Squad }; var drawn = (uint)g.Number < (uint)_gn.Length && _gn[g.Number] > 0;
+                Add(new Thing { Sign = kind, Ours = true, Now = true, X = drawn ? _gx[g.Number] : g.X, Z = drawn ? _gz[g.Number] : g.Z, Moving = drawn && Moves(_gvx[g.Number], _gvz[g.Number]), Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 });
+            }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
-        if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead) Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = (float)b.X, Z = (float)b.Z, Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default });
+        if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead && !Carried(b.Id)) { var at = Drawn(b, c.Live.Blend); Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = at.X, Z = at.Y, Moving = Moves(b.Velocity.X, b.Velocity.Y), Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default }); } // a truck with men on it: their sign
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
         {
             if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine()) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue;
             Add(new Thing { Sign = k.Does == Purpose.Headquarters ? ours ? Sign.Ship : Sign.Hive : Sign.Building, Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side) });
         }
         foreach (ref readonly var f in s.Fights) if (f.Heat > 8) Add(new Thing { Sign = Sign.Fight, Now = true, X = f.X, Z = f.Z, Group = -1, Building = -1, Many = (int)f.Heat, Share = 1, Text = "" });
-        Join(c);
+        Join(MathF.Pow(1.25f, MathF.Round(MathF.Log(_width) / MathF.Log(1.25f))) / MathF.Max(1, c.Live.Aspect * 900), c.Chosen, c.ChosenBuilding);
     }
     private void Add(in Thing t) { if (_n == _things.Length) { Array.Resize(ref _things, _n * 2); Array.Resize(ref _groups, _n * 2); Array.Resize(ref _next, _n * 2); } _things[_n++] = t; }
 
-    private void Join(PlayContext c)
+    /// <summary>Step: metres a point, in steps of the zoom.</summary>
+    private void Join(float step, IReadOnlyCollection<int> chosen, int chosenBuilding)
     {
-        var step = MathF.Pow(1.25f, MathF.Round(MathF.Log(_width) / MathF.Log(1.25f))) / MathF.Max(1, c.Live.Aspect * 900); // metres a point, in steps
         for (var i = 0; i < _n; i++)
         {
             ref var t = ref _things[i]; if (Show(t.Sign) <= 0) continue; var near = step * (t.Sign switch { Sign.Ship or Sign.Hive => 0, Sign.Fight => 60, Sign.Building => 27, Sign.Truck => 30, _ => 34 }); var best = -1; var least = near * near; var sign = t.Sign == Sign.Engineers && near > 400 || t.Sign == Sign.Guns && near > 900 ? Sign.Squad : t.Sign; if (t.Sign == Sign.Truck && near > 500) continue;
-            if (near > 0) for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (q.Sign != sign && !(q.Sign == Sign.Base && sign == Sign.Building) || q.Ours != t.Ours || q.Now != t.Now) continue; var d = (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z); if (d < least) { least = d; best = m; } }
+            if (near > 0) for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (q.Sign != sign && !(q.Sign == Sign.Base && sign == Sign.Building) || q.Ours != t.Ours || q.Now != t.Now || q.Moving != t.Moving) continue; var d = (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z); if (d < least) { least = d; best = m; } }
             if (best < 0)
             {
-                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Aide = t.Aide, Sign = sign, Ours = t.Ours, Now = t.Now, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
+                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Aide = t.Aide, Sign = sign, Ours = t.Ours, Now = t.Now, Moving = t.Moving, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
             }
             else
             {
                 ref var q = ref _marks[best]; q.X += (t.X - q.X) / (q.Count + 1); q.Z += (t.Z - q.Z) / (q.Count + 1); q.Share = (q.Share * q.Count + t.Share) / (q.Count + 1); q.Count++; q.Many += t.Many; q.Age = MathF.Min(q.Age, t.Age); q.Short |= t.Short; q.Hurt |= t.Hurt; q.Aide |= t.Aide; q.Work |= t.Work; if (q.Sign == Sign.Building) q.Sign = Sign.Base; if (t.Text != q.Text) q.Text = ""; if (q.Colour == default) q.Colour = t.Colour; _next[_last[best]] = i; _next[i] = -1; _last[best] = i;
             }
-            if (t.Group >= 0 && Has(c.Chosen, t.Group)) _marks[best].Chosen = true; if (t.Building >= 0 && t.Building == c.ChosenBuilding) _marks[best].Chosen = true;
+            if (t.Group >= 0 && Has(chosen, t.Group)) _marks[best].Chosen = true; if (t.Building >= 0 && t.Building == chosenBuilding) _marks[best].Chosen = true;
+        }
+        // A joined sign stands on the one of them nearest their middle, never on empty ground between them.
+        for (var m = 0; m < _marksN; m++)
+        {
+            ref var q = ref _marks[m]; if (q.Count < 2) continue; float bx = q.X, bz = q.Z, bd = float.MaxValue; for (var i = q.First; i >= 0; i = _next[i]) { ref var t = ref _things[i]; var d = (t.X - q.X) * (t.X - q.X) + (t.Z - q.Z) * (t.Z - q.Z); if (d < bd) { bd = d; bx = t.X; bz = t.Z; } } q.X = bx; q.Z = bz;
         }
     }
+
+    // For the checks (Build 5, item 13): put things in and join them as a frame does, and read where each sign stands.
+    internal void Put(bool moving, float x, float z, int group, bool truck) => Add(new Thing { Sign = truck ? Sign.Truck : Sign.Squad, Ours = true, Now = true, Moving = moving, X = x, Z = z, Group = group, Building = -1, Many = 1, Share = 1, Text = "" });
+    internal void JoinNow(float width, float step) { _width = width; _marksN = 0; Join(step, Array.Empty<int>(), -1); }
+    internal void Clear() => _n = _marksN = 0;
+    internal int Signs => _marksN;
+    internal Vector2 SignOf(int group) { for (var m = 0; m < _marksN; m++) for (var i = _marks[m].First; i >= 0; i = _next[i]) if (_things[i].Group == group) return new Vector2(_marks[m].X, _marks[m].Z); return new Vector2(float.NaN); }
     private static bool Has(IReadOnlyCollection<int> c, int g) => c is SortedSet<int> s ? s.Contains(g) : c.Contains(g);
 
     public void Update(PlayContext c, PlayInput input) { _mouse = input.OverPanel ? new Vector2(-999) : input.Mouse; }
@@ -99,7 +142,7 @@ public sealed class WarMarks : IPlayPart, IMarks
             ref var a = ref _marks[i]; if (a.Sign == Sign.Fight || a.At.X < -60 || a.At.Y < -60 || a.At.X > _size.X + 60 || a.At.Y > _size.Y + 60) continue; var ha = Half(a); for (var j = i + 1; j < _marksN; j++)
             {
                 ref var b = ref _marks[j]; if (b.Sign == Sign.Fight) continue; var hb = Half(b); var d = b.At - a.At; var over = ha + hb + new Vector2(4, 4) - Vector2.Abs(d); if (over.X <= 0 || over.Y <= 0) continue;
-                bool fa = a.Sign is Sign.Ship or Sign.Hive, fb = b.Sign is Sign.Ship or Sign.Hive; if (fa && fb) continue; var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
+                bool fa = a.Sign is Sign.Ship or Sign.Hive || a.Moving, fb = b.Sign is Sign.Ship or Sign.Hive || b.Moving; if (fa && fb) continue; // Build 5: a moving sign stays on its thing; the others make room var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
             }
         }
     }

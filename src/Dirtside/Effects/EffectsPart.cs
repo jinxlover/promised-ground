@@ -74,10 +74,10 @@ public sealed class EffectsPart : ILivePart, IFrameLights
 
     public void OnTick(LiveContext c)
     {
-        Follow(c); _mapped = false; _thumpsLeft = MostThumps; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120;
+        Follow(c); _mapped = false; _thumpsLeft = MostThumps; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120; var war = c.Sim as IWar;
         for (var n = 0; n < all.Length; n++)
         {
-            ref readonly var h = ref all[n]; var at = c.TickTime + h.At / ISimView.TicksPerSecond;
+            ref readonly var h = ref all[n]; if (war is not null && war.Hides(h)) continue; /* Build 5 (item 14): nothing of a bug nobody of ours watches */ var at = c.TickTime + h.At / ISimView.TicksPerSecond;
             switch (h.Kind)
             {
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
@@ -213,8 +213,28 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Heave(LiveContext c, in Happening h, double at)
     {
         if (c.Sim is IWar war && !war.WatchedAt((float)h.X, (float)h.Z)) return; var r = MathF.Max(0.5f, h.Size); var opening = h.From.Y > 0.5f;
+        if (h.What == ushort.MaxValue) { ClimbsOut(c, h, at); return; } if (h.From.Y == 0 && h.From.X * h.From.X + h.From.Z * h.From.Z > 0.25f) { Travels(c, h, at); return; } // Build 5 (item 36)
         if (opening) { _particles.Blast(c.Place(h.X, h.Z), MathF.Min(1, r / 7), Vector3.UnitY * 0.3f, Earth * _d.Range(0.9f, 1.15f), at, ref _d, true, _ground); _volumes.Smoke(c.Place(h.X, h.Z, 0.5f), r * 2.2f, 12, false, at, -1, ref _d); return; }
         for (var i = 0; i < 6; i++) { var a = _d.Range(0, MathF.Tau); var o = r * MathF.Sqrt(_d.Unit()) * 1.3f; _particles.Small(2, c.Place(h.X + MathF.Sin(a) * o, h.Z + MathF.Cos(a) * o), Vector3.UnitY, 0.8f + 0.25f * r, 1.2f, 0, Earth * _d.Range(0.85f, 1.2f), at + _d.Range(0, 0.9f), ref _d); }
+    }
+
+    /// <summary>Build 5 (item 36): once a second over a tunnel on the move (From: the way it goes, Size: how big the heave is): clods jump off the bulge's front, where the ground breaks,
+    /// over the second it takes to come there, and a low dust drifts behind. Plain earth: it never glows. The bulge itself is HoleDraw's.</summary>
+    private void Travels(LiveContext c, in Happening h, double at)
+    {
+        var r = MathF.Max(1, h.Size); float fx = h.From.X, fz = h.From.Z; var l = MathF.Sqrt(fx * fx + fz * fz); fx /= l; fz /= l;
+        for (var i = 0; i < 9; i++)
+        {
+            var when = _d.Unit(); var ahead = r * (0.1f + 0.35f * when) + _d.Range(-0.3f, 0.3f) * r * 0.3f; var aside = _d.Range(-0.45f, 0.45f) * r; double x = h.X + fx * ahead + fz * aside, z = h.Z + fz * ahead - fx * aside;
+            _particles.Small(2, c.Place(x, z), Vector3.Normalize(new Vector3(_d.Range(-0.3f, 0.3f), 1, _d.Range(-0.3f, 0.3f))), 0.6f + 0.12f * r, 1.1f, 0, Earth * _d.Range(0.8f, 1.2f), at + when, ref _d);
+        }
+        _volumes.Smoke(c.Place(h.X - fx * r * 0.3f, h.Z - fz * r * 0.3f, 0.3f), r * 0.7f, 5, false, at, -1, ref _d);
+    }
+
+    /// <summary>Build 5 (item 36): a bug comes up out of the hole (What = the largest number): a little earth thrown up at the mouth.</summary>
+    private void ClimbsOut(LiveContext c, in Happening h, double at)
+    {
+        var r = MathF.Max(0.4f, h.Size); for (var i = 0; i < 4; i++) { var a = _d.Range(0, MathF.Tau); var o = r * _d.Unit(); _particles.Small(2, c.Place(h.X + MathF.Sin(a) * o, h.Z + MathF.Cos(a) * o), Vector3.Normalize(new Vector3(MathF.Sin(a) * 0.5f, 1, MathF.Cos(a) * 0.5f)), 0.5f + 0.2f * r, 0.8f, 0, Earth * _d.Range(0.85f, 1.2f), at + _d.Range(0, 0.1f), ref _d); }
     }
 
     /// <summary>Build 4 (fence track): thumps drawn in one tick at most (a long fence thumps often), and how fast the ring of a thump runs out over the ground (m/s).</summary>

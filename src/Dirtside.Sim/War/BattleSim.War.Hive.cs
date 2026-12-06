@@ -34,7 +34,7 @@ public sealed partial class BattleSim
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
-        FlushHand();
+        FlushHand(); PourDust();
         if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
         if (w.WokenAt >= 0 && !On(CheatKind.CommandBugs) && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }

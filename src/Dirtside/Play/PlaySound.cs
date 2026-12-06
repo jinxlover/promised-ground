@@ -162,6 +162,8 @@ public sealed class Hearing
         float earsX = Ears.Position.X, earsZ = Ears.Position.Z, farFrom2 = _k.DistantFrom * _k.DistantFrom;
         foreach (ref readonly var h in sim.Happenings)
         {
+            if (atWar && war!.Hides(h)) continue; // Build 5 (item 14, fog): nothing of a bug where nobody of ours watches is heard
+            if (h.Kind == HappeningKind.Heave && h.What == ushort.MaxValue) continue; // Build 5 (item 36): a bug climbing out of a hole; its sound is sound-final's to wire
             switch (h.Kind)
             {
                 case HappeningKind.Shot:

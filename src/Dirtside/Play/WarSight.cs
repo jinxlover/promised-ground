@@ -49,6 +49,7 @@ public sealed class WarSight : IPlayPart
         for (var i = 0; i < _fightsN; i++) if ((_fights[i].Heat *= 0.992f) < 1) _fights[i--] = _fights[--_fightsN]; // half gone in four seconds
         foreach (ref readonly var h in c.Battle.Happenings)
         {
+            if (_war.Hides(h)) continue; // Build 5 (item 14): no fight sign where nobody of ours watches the bugs
             var much = h.Kind switch { HappeningKind.Shot => h.Size < 60 ? 0.2f : 0, HappeningKind.Death => 4, HappeningKind.Hit => 0.3f, HappeningKind.Wrecked => 30, HappeningKind.Blast => 0.5f, _ => 0 }; if (much == 0) continue; float x = (float)h.X, z = (float)h.Z; var best = -1; var least = 220f * 220;
             for (var i = 0; i < _fightsN; i++) { var d = (_fights[i].X - x) * (_fights[i].X - x) + (_fights[i].Z - z) * (_fights[i].Z - z); if (d < least) { least = d; best = i; } }
             if (best < 0) { if (_fightsN == _fights.Length) continue; best = _fightsN++; _fights[best] = new Fight { X = x, Z = z, Since = c.Battle.Tick }; } ref var f = ref _fights[best]; var k = much / (f.Heat + much + 10); f.X += (x - f.X) * k; f.Z += (z - f.Z) * k; f.Heat = MathF.Min(400, f.Heat + much);

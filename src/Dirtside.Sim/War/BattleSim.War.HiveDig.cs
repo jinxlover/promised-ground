@@ -141,6 +141,18 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>Every tick, before the bodies move: for each bug that comes up out of an open hole this tick, earth thrown up at the mouth (a Heave of the largest What: EffectsPart).
+    /// Only where somebody of ours watches the hole.</summary>
+    private void PourDust()
+    {
+        foreach (ref readonly var t in _hive.Tunnels.AsSpan())
+        {
+            if (t.State != TunnelOpen || !_w!.Sight.Watched(t.HoleX, t.HoleZ)) continue; var up = false;
+            foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) { if ((uint)nest >= (uint)_houses.Length) continue; var h = _houses[nest]; for (var i = h.First; i < h.First + h.Count && !up; i++) { ref readonly var b = ref _b[i]; up = b.Gone && b.Under == 1 && b.Act != Act.Dead; } }
+            if (up) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, ushort.MaxValue, t.HoleX, t.HoleZ, 0, default, MathF.Max(0.5f, Td.Hole) * 0.35f));
+        }
+    }
+
     /// <summary>The heaves our side sees now: only over ground somebody of ours watches (the window's "show all": every one). Unwatched, a tunnel is at most a tremor mark.</summary>
     public int CopyHeaves(Span<HeaveView> into) { var n = 0; for (var k = 0; k < _heavesN && n < into.Length; k++) if (_heaveWatched[k] || ShowAll) into[n++] = _heaves[k]; return n; }
 

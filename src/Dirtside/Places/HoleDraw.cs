@@ -10,6 +10,9 @@ namespace Dirtside.Places;
 /// a bug hole is a black mouth in a ring of thrown-up earth lumps, with a ruddy lip on the side the bugs come out (its building, <see cref="Purpose.BugHole"/>; a fallen one is a dark scar);
 /// where our side feels a tunnel being dug (<see cref="IWar.CopyTremors"/>) the ground shows short dark cracks round the mark, as wide as the mark is rough.
 /// The heave before a hole opens is the ground itself rising (the rules raise it), with dust from the effects (Heave happenings).
+/// Build 5 (item 36, fog W2): where our side watches a tunnel on the move (<see cref="IWar.CopyHeaves"/>), a travelling bulge of earth lumps rides over it, rising ahead and settling behind,
+/// rippling, with short cracks at its front, and a faint line of cracks stays behind where it was seen. Look only, plain earth that never glows; drawn every frame, carried on between the
+/// rules' once-a-second places at the speed it was seen to go, so it moves smoothly. Unwatched it is only ever a tremor mark.
 /// Made by <see cref="WarYard"/> in a war and called once a frame from its <see cref="WarYard.Frame"/>. It decides nothing. Nothing is allocated per frame: lots and lists are kept.
 /// </summary>
 public sealed class HoleDraw : IDisposable
@@ -17,18 +20,23 @@ public sealed class HoleDraw : IDisposable
     private readonly IWar _war; private readonly BoxPass _pass; private readonly int _holeKind = -1;
     private readonly List<BoxLot> _spare = []; private int _used; private long _drawnTick = -100; private int _drawnHash = -1;
     private readonly TremorView[] _tremors = new TremorView[64];
+    // Build 5 (item 36): the heaves as last told and the ones before, how fast each was seen to go, when they were told; the crack line left behind (a ring), and the pass drawn anew each frame.
+    private readonly BoxPass _heavePass; private readonly List<BoxLot> _heaveSpare = []; private int _heaveUsed;
+    private readonly HeaveView[] _heaves = new HeaveView[64], _was = new HeaveView[64]; private readonly Vector2[] _goes = new Vector2[64]; private int _heavesN, _wasN; private double _toldAt;
+    private const int Trail = 256; private const float TrailLasts = 90; private readonly Vector4[] _trail = new Vector4[Trail]; private readonly double[] _trailAt = new double[Trail]; private int _trailN, _trailNext;
     private static readonly Vector3 Earth = new(0.13f, 0.095f, 0.065f), Dark = new(0.012f, 0.009f, 0.008f), Lip = new(0.34f, 0.12f, 0.06f), Crack = new(0.03f, 0.022f, 0.016f);
 
     public HoleDraw(LiveContext c, IWar war)
     {
         _war = war; for (var k = 0; k < c.Sim.Kinds.Count; k++) if (c.Sim.Kinds[k].IsPlace && c.Sim.Kinds[k].Name == "bug_hole") { _holeKind = k; break; }
         _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
+        _heavePass = new BoxPass(c.Gpu, c.Renderer.Lighting); _heavePass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_heavePass); // moves every frame: no kept shadows
     }
 
     /// <summary>Once a frame. Built again at most every half second of the rules, and only when something changed.</summary>
     public void Frame(LiveContext c)
     {
-        _pass.SetOrigin(c.OriginX, c.OriginZ); var tick = c.Sim.Tick; if (tick - _drawnTick < 10 && tick >= _drawnTick) return; _drawnTick = tick;
+        Heaves(c); _pass.SetOrigin(c.OriginX, c.OriginZ); var tick = c.Sim.Tick; if (tick - _drawnTick < 10 && tick >= _drawnTick) return; _drawnTick = tick;
         var n = _war.CopyTremors(_tremors); var hash = n; for (var i = 0; i < n; i++) hash = hash * 31 + (int)_tremors[i].X * 7 + (int)_tremors[i].Z;
         foreach (ref readonly var p in c.Sim.Places) if (p.Kind == _holeKind) hash = hash * 31 + p.Id * 13 + (p.Health > 0.001f ? 1 : 0);
         if (hash == _drawnHash) return; _drawnHash = hash; _used = 0;
@@ -62,5 +70,66 @@ public sealed class HoleDraw : IDisposable
         for (var i = 0; i < many; i++) { var a = d.Range(0, MathF.Tau); var r = t.Radius * MathF.Sqrt(d.Unit()); Put(l, MathF.Sin(a) * r, -0.04f, MathF.Cos(a) * r, d.Range(0.6f, 1.6f), 0.08f, 0.07f, Crack, d.Range(0, MathF.PI)); }
     }
 
-    public void Dispose() => _pass.Dispose();
+    // ---- Build 5 (item 36): the moving heave.
+
+    /// <summary>Where a heave told at (x, z), going (vx, vz) m/s, is drawn after so many seconds: carried on at most 1.2 s, so a stopped tunnel is never drawn far past its head.</summary>
+    public static Vector2 Carried(float x, float z, Vector2 goes, double since) => new Vector2(x, z) + goes * (float)Math.Clamp(since, 0, 1.2);
+
+    /// <summary>Every frame: take the rules' heaves when they change (about once a second), carry each on at the speed it went, and build its boxes.</summary>
+    private void Heaves(LiveContext c)
+    {
+        _heavePass.SetOrigin(c.OriginX, c.OriginZ); var now = c.TickTime + c.Blend / ISimView.TicksPerSecond; Span<HeaveView> fresh = stackalloc HeaveView[_heaves.Length]; var n = _war.CopyHeaves(fresh); var changed = n != _heavesN;
+        for (var i = 0; i < n && !changed; i++) changed = fresh[i] != _heaves[i];
+        if (changed)
+        {
+            // Each new heave is matched with the nearest old one within 40 m: their distance over the time between is how fast it goes.
+            Array.Copy(_heaves, _was, _heavesN); _wasN = _heavesN; var dt = Math.Clamp(now - _toldAt, 0.3, 3); _toldAt = now; _heavesN = n;
+            for (var i = 0; i < n; i++)
+            {
+                _heaves[i] = fresh[i]; _goes[i] = default; var best = 40f * 40; for (var k = 0; k < _wasN; k++) { var d = Vector2.DistanceSquared(new(_was[k].X, _was[k].Z), new(fresh[i].X, fresh[i].Z)); if (d < best) { best = d; _goes[i] = new Vector2(fresh[i].X - _was[k].X, fresh[i].Z - _was[k].Z) / (float)dt; } }
+            }
+        }
+        _heaveUsed = 0; var since = now - _toldAt;
+        for (var i = 0; i < _heavesN; i++) { ref readonly var h = ref _heaves[i]; var at = Carried(h.X, h.Z, _goes[i], since); Bulge(c, i, at, h, now); Leave(at, h, now); }
+        CracksLeft(c, now); _heavePass.Lots.Clear(); for (var i = 0; i < _heaveUsed; i++) _heavePass.Lots.Add(_heaveSpare[i]);
+    }
+
+    private BoxLot HeaveLot(double x, double z, float y, float radius)
+    {
+        if (_heaveUsed == _heaveSpare.Count) _heaveSpare.Add(new BoxLot()); var l = _heaveSpare[_heaveUsed++]; l.Boxes.Clear(); l.X = x; l.Z = z; l.Y = y; l.Radius = radius; l.Height = 2; l.Big = 0; return l;
+    }
+
+    /// <summary>The bulge: earth lumps in an oval as long as the heave's size along its way, highest a little ahead of the middle and settling behind, each rising and falling as a ripple runs
+    /// back along it; short dark cracks open at its front. Plain earth colours only.</summary>
+    private void Bulge(LiveContext c, int i, Vector2 at, in HeaveView h, double now)
+    {
+        var size = MathF.Max(1, h.Size); var y = c.Sim.Ground(at.X, at.Y); var l = HeaveLot(at.X, at.Y, y, size * 1.4f); var d = new Dice(0xBEAFUL + (ulong)i * 7919); var (sy, cy) = MathF.SinCos(h.Direction); var t = (float)(now % 1000);
+        for (var k = 0; k < 22; k++)
+        {
+            float u = d.Range(-1, 1), v = d.Range(-1, 1) * MathF.Sqrt(MathF.Max(0, 1 - u * u)); var along = u * size * 0.55f; var aside = v * size * 0.3f; // u: -1 behind .. 1 ahead
+            var shape = MathF.Max(0, u < 0.3f ? 1 - (0.3f - u) / 1.3f * 0.9f : 1 - (u - 0.3f) / 0.7f); var ripple = 0.7f + 0.3f * MathF.Sin(t * 5 - u * 4 + k); var high = size * 0.07f * h.Strength * shape * ripple;
+            if (high < 0.03f) continue; float x = sy * along + cy * aside, z = cy * along - sy * aside; var lump = size * d.Range(0.07f, 0.12f);
+            Put(l, x, c.Sim.Ground(at.X + x, at.Y + z) - y - lump * 0.3f, z, lump, high, lump * 0.8f, Earth * d.Range(0.85f, 1.2f), h.Direction + d.Range(-0.6f, 0.6f));
+        }
+        for (var k = 0; k < 5; k++) { float u = 0.55f + d.Range(0, 0.4f), v = d.Range(-0.7f, 0.7f); float x = sy * u * size * 0.55f + cy * v * size * 0.3f, z = cy * u * size * 0.55f - sy * v * size * 0.3f; Put(l, x, c.Sim.Ground(at.X + x, at.Y + z) - y - 0.03f, z, size * d.Range(0.08f, 0.16f), 0.07f, 0.06f, Crack, h.Direction + d.Range(-1, 1)); }
+    }
+
+    /// <summary>Behind a heave our side watched, a crack line stays on the ground: a point every 2.5 m it went, kept so long (the oldest give way).</summary>
+    private void Leave(Vector2 at, in HeaveView h, double now)
+    {
+        for (var k = 0; k < _trailN; k++) { var j = (_trailNext - 1 - k + Trail * 2) % Trail; if (now - _trailAt[j] > 3) break; if (Vector2.DistanceSquared(new(_trail[j].X, _trail[j].Y), at) < 2.5f * 2.5f) return; } // near one laid lately: not again
+        _trail[_trailNext] = new Vector4(at.X, at.Y, h.Direction, MathF.Max(1, h.Size)); _trailAt[_trailNext] = now; _trailNext = (_trailNext + 1) % Trail; _trailN = Math.Min(Trail, _trailN + 1);
+    }
+
+    /// <summary>The crack line left behind: thin dark cracks along the way it went, thinning out as they age.</summary>
+    private void CracksLeft(LiveContext c, double now)
+    {
+        for (var k = 0; k < _trailN; k++)
+        {
+            var age = (float)(now - _trailAt[k]); if (age > TrailLasts || age < 0) continue; var p = _trail[k]; var y = c.Sim.Ground(p.X, p.Y); var l = HeaveLot(p.X, p.Y, y, p.W); var left = 1 - age / TrailLasts; var d = new Dice((ulong)k * 104729 + 17);
+            for (var j = 0; j < 3; j++) Put(l, d.Range(-0.3f, 0.3f) * p.W, -0.03f, d.Range(-0.3f, 0.3f) * p.W, p.W * d.Range(0.1f, 0.2f) * (0.4f + 0.6f * left), 0.06f, 0.05f, Crack, p.Z + d.Range(-0.5f, 0.5f));
+        }
+    }
+
+    public void Dispose() { _pass.Dispose(); _heavePass.Dispose(); }
 }
