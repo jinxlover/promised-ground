@@ -88,8 +88,8 @@ public sealed partial class Commands
             else
             {
                 if (_kind == PanelKind.Squad) Grid(c, ui, CTrench, _engineerIn ? null : "Nobody of them can dig: a squad's engineer digs it", false);
-                else Grid(c, ui, CBuildIt, _kind is PanelKind.Engineers or PanelKind.Plough or PanelKind.Workers ? c.War is null ? "Only in a war" : null : "They build nothing", false);
-                Grid(c, ui, CBack, noWalk, true); Grid(c, ui, CHoldFire, noWalk, true); Grid(c, ui, CPatrol, noWalk, true);
+                else if (_kind is PanelKind.Engineers or PanelKind.Plough or PanelKind.Workers) Grid(c, ui, CBuildIt, c.War is null ? "Only in a war" : null, false); // guns and vehicles have no Build
+                Grid(c, ui, CBack, noWalk, _kind is PanelKind.Squad or PanelKind.Engineers or PanelKind.Plough or PanelKind.Workers); Grid(c, ui, CHoldFire, noWalk, true); Grid(c, ui, CPatrol, noWalk, true);
                 if (_kind != PanelKind.Vehicle)
                 {
                     Grid(c, ui, CJoin, hands ? noWalk : JoinWhy(), false); Grid(c, ui, CSplit, hands ? noWalk : PartWhy(), true);
