@@ -59,3 +59,13 @@ fx.comp (mote kind, dust colours), Play/WarSight.cs (one line: `Map.Keep(_war)`)
 1. Vent smoke is particles now. Want the full volumetric column there later (it costs a volume slot)?
 2. Volcanic districts: 4 of them, about 650 m across, at least 3 km from both starts. Right size and count?
 3. Spires (spires_r1.png): tall ribbed horns with fins. Is that the look you want, or more bulbous and fleshy?
+
+## Review (adversarial pass, 4d8c787)
+Found by reading; fixed and built; LookWireTests + LookSheetTests run once after (6 passed).
+1. **Bug, visible on build5:** `FxParticles.Small` overwrote every "earth struck" tint with the look's dust, so concrete/stone hits (grey grit) and workers' dig puffs (pale clay) turned dark brown; `Blast` dropped the per-burst colour variation. Fixed at the source: EffectsPart's `Earth` now reads look `dust`; the overrides are gone. Dig clay puffs follow `tephra / stoneChalk` (dug tephra; equal today).
+2. **Missing:** "cracked rock where humans and war go" (AC section 3). Ground burnt through by war now cracks dark (`crackDark`, 0 today), and those cracks never glow. Glow stays districts-only.
+3. **Shader risk:** the crack noise's `fwidth` sat inside a per-pixel branch (undefined derivatives at district edges). Now read in uniform control flow, only when cracks are on.
+4. **Owner budget:** spores and embers could reach 1200; now at most 600 together (the art round's 400 + 200 fits).
+5. **Critic C-AC:** ART.md's first flesh guess was still the near-blood 0.30, 0.16, 0.15; now the art round's duller, browner 0.22, 0.14, 0.13 with the "blood never passes for fungus flesh" rule.
+Checked and sound: glow never inside influence or within startClear (cell margin covers the map's blur; recomputed on InfluenceVersion), the land map's new alpha is read only by the ground (ui.frag uses rgb), no new sim state to save, textures and spires fall back by whole sets, GroundMotes is picked up by LiveRun's reflection.
+Notes: vents keep smoking over a district our influence has reached (only its glow goes dark). `GroundMotes`' wide-view cut-off (600 m) is a code constant.
