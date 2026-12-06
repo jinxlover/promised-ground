@@ -59,7 +59,7 @@ public sealed class PlayContext
     /// <summary>The build bar, or a headquarters' bar, has its letters on the keys: whoever commands troops takes no letters now. The bar sets it, every frame.</summary>
     public bool BarOpen { get; set; }
     /// <summary>Build 4, direct control: how the player drives a body by hand now (T cycles it), and the body's Id (-1: nobody). While it is not None its own keys win
-    /// (W A S D, mouse, Shift, C, Z, R, G, Space, 1-9, middle click, Esc). The direct-control part keeps it.</summary>
+    /// (KeyMap.Direct as the player set them, mouse, middle click, Esc; v0.1.1: no 1-9). The direct-control part keeps it.</summary>
     public DirectView Direct { get; set; }
     public int DirectBody { get; set; } = -1;
     /// <summary>Build 5 (item 4; select W1): whose Build menu the command panel stands for, set by the commands each frame: "engineers", "plough", "workers", "squad" (a rifle squad's

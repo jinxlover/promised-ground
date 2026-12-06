@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// Build 4, item 1: the plain stand-in HUD while driving a body by hand (L-direct-control.md 3.5). Infantry: a crosshair whose gap is the true spread, rounds / magazines, a reload bar,
-/// the stance word, a health bar, the squad's men as numbered boxes (the driven one lit), a one-line key hint, a hit mark and (Build 5) a kill mark with its sound; the crosshair hides
+/// the stance word, a health bar, the squad's men as boxes (the driven one lit; v0.1.1: no numbers, 1-9 no longer switch men), a one-line key hint (v0.1.1: the keys the player set), a hit mark and (Build 5) a kill mark with its sound; the crosshair hides
 /// while aiming down the sights in first person (the rifle's own sights aim: Crowd/HeldView.cs draws the arms and rifle; the old box rifle is gone, Build 5 item 5). Vehicles: speed,
 /// a hull-and-turret arrow, a reload bar, ammunition; the scope is a black frame with a centre mark. Words are made only when a shown number changes.
 /// </summary>
@@ -14,16 +14,29 @@ public sealed class DirectHud
 {
     private static readonly Vector4 Bone = Ui.Bone, Dim = new(0.78f, 0.735f, 0.64f, 0.45f), Back = new(0.05f, 0.05f, 0.05f, 0.55f), Orange = Ui.Glow, Red = new(0.95f, 0.18f, 0.12f, 1),
         Black = new(0, 0, 0, 1), Hit = new(1, 1, 1, 0.95f), Kill = new(0.95f, 0.22f, 0.12f, 1);
-    private const string ManHint = "WASD move  Shift sprint  C crouch (slide while sprinting)  Z prone  R reload  G grenade  Space vault  1-9 men  Middle: squad there  T view  Esc leave";
     /// <summary>Build 5 (fp W1): kills by the driven man's rounds so far; Play/PlaySound.cs sounds the kill mark once for each new one.</summary>
     public static long Kills { get; set; }
-    private const string CarHint = "WASD drive  mouse aims  left fire  right scope  R reload  T view  Esc leave";
-    private const string OxHint = "WASD drive  mouse turns the turret  left fire  right scope  T view  Esc leave";
-    private const string TankHint = "WASD drive  the gun follows the cursor  left fire  right-drag the view  T chase view  Esc leave";
-    private const string SowerAimHint = "Hold left: ripple  Space: legs down / up  WASD drive with the legs up  the rack follows the cursor  right-drag the view  T chase view  Esc leave";
-    private const string SowerChaseHint = "Hold left: ripple at the crosshair  Space: legs  WASD drive with the legs up  mouse looks  T back to command  Esc leave";
+    /// <summary>v0.1.1 (item 10): the key hints, made again only when the player's keys change (<see cref="Keys"/>).</summary>
+    private string _manHint = "", _gunTankHint = "", _oxHint = "", _tankHint = "", _sowerAimHint = "", _sowerChaseHint = "", _driveHint = "";
+    private readonly string?[] _keys = new string?[KeyMap.Direct.Length + 1];
     private static readonly string[] LegWords = ["Legs up", "Legs going down", "Legs down", "Legs coming up"];
-    private static readonly string[] Numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+    /// <summary>v0.1.1 (item 10): the hints name direct control's keys as the player set them (KeyMap.Direct, and the "direct" key). Once a frame; words are made only after a change.</summary>
+    public void Keys(KeyMap map)
+    {
+        var changed = false; for (var k = 0; k < KeyMap.Direct.Length; k++) { var key = map[KeyMap.Direct[k].Deed]; if (!ReferenceEquals(key, _keys[k])) { _keys[k] = key; changed = true; } }
+        var view = map["direct"]; if (!ReferenceEquals(view, _keys[^1])) { _keys[^1] = view; changed = true; } if (!changed) return;
+        string K(string deed) => KeyMap.Shown(map[deed]);
+        var (f, b, l, r) = (K("direct.forward"), K("direct.back"), K("direct.left"), K("direct.right")); var t = KeyMap.Shown(view); var legs = K("direct.vault");
+        var move = f.Length == 1 && b.Length == 1 && l.Length == 1 && r.Length == 1 ? f + l + b + r : $"{f} {l} {b} {r}";
+        _manHint = $"{move} move  {K("direct.sprint")} sprint  {K("direct.crouch")} crouch  {K("direct.prone")} prone  {K("direct.reload")} reload  {K("direct.grenade")} grenade  {legs} vault  {K("direct.tube")} launcher  Middle: squad there  {t} view  Esc leave";
+        _gunTankHint = $"{move} drive  left fire  {t} back to command  Esc leave";
+        _oxHint = $"{move} drive  mouse turns the turret  left fire  right scope  {t} view  Esc leave";
+        _tankHint = $"{move} drive  the gun follows the cursor  left fire  right-drag the view  {t} chase view  Esc leave";
+        _sowerAimHint = $"Hold left: ripple  {legs}: legs down / up  {move} drive with the legs up  the rack follows the cursor  right-drag the view  {t} chase view  Esc leave";
+        _sowerChaseHint = $"Hold left: ripple at the crosshair  {legs}: legs  {move} drive with the legs up  mouse looks  {t} back to command  Esc leave";
+        _driveHint = $"{move} drive  mouse looks  {t} view  Esc leave";
+    }
     private int _r = -1, _m = -1, _speed = -1, _shells = -1, _elevation = int.MinValue; private string _rounds = "", _speedWords = "", _shellWords = "", _elevationWords = "";
 
     /// <summary>Pixels (points) a radian at the middle of the picture, for a lens of this field of view.</summary>
@@ -43,16 +56,16 @@ public sealed class DirectHud
         ui.TextAt(at + new Vector2(12, 8), _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(120, 12), now.Word, Bone, 15);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 42), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 42), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 52), "Reloading", Bone, 13); }
         ui.Box(at + new Vector2(12, 72), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 72), new Vector2(226 * Math.Clamp(health, 0, 1), 8), health < 0.35f ? Red : Bone);
-        // His squad: numbered boxes, 1 to 9, the driven one lit.
+        // His squad: a box each (health), the driven one lit. v0.1.1 (item 10): no numbers.
         var x = 290f; for (var k = 0; k < men.Length && k < 9; k++)
         {
             if (float.IsNaN(men[k])) continue; var box = new Vector2(x + k * 34, size.Y - 62);
-            ui.Box(box, new Vector2(30, 42), k == lit ? Orange with { W = 0.85f } : Back, 3); ui.Box(box + new Vector2(3, 34), new Vector2(24 * Math.Clamp(men[k], 0, 1), 5), men[k] < 0.35f ? Red : Bone); ui.TextAt(box + new Vector2(15, 6), Numbers[k], Bone, 16, middle: true);
+            ui.Box(box, new Vector2(30, 42), k == lit ? Orange with { W = 0.85f } : Back, 3); ui.Box(box + new Vector2(3, 34), new Vector2(24 * Math.Clamp(men[k], 0, 1), 5), men[k] < 0.35f ? Red : Bone);
         }
-        Hint(ui, size, ManHint);
+        Hint(ui, size, _manHint);
     }
 
-    /// <summary>A vehicle driven by hand (the gun truck, the Ox): speed, hull and turret, ammunition, reload; the scope when <paramref name="scope"/>.</summary>
+    /// <summary>A vehicle driven by hand in its chase camera (v0.1.1: the howitzer tank's, <paramref name="tank"/>): speed, hull and turret, ammunition, reload; the scope when <paramref name="scope"/>.</summary>
     public void Vehicle(IUi ui, in SteerNow now, float fovDeg, bool scope, float hit, float cameraYaw, bool tank)
     {
         var size = ui.Size; var mid = size / 2;
@@ -64,7 +77,7 @@ public sealed class DirectHud
         ui.TextAt(at + new Vector2(12, 40), tank ? Shells(now.Shells) : _rounds, now.Rounds == 0 && !tank ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, Bone, 14);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); }
         Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
-        Hint(ui, size, CarHint);
+        Hint(ui, size, _gunTankHint);
     }
 
     /// <summary>The Ox driven by hand: speed, hull and turret, shells, loading, the gun's elevation and the word; the crosshair on the gun's line (<paramref name="gun"/>: radians off the
@@ -80,7 +93,7 @@ public sealed class DirectHud
         ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, now.Word == "Ready" ? Bone : Red, 14);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 86), "Loading", Bone, 13); }
         Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
-        Hint(ui, size, OxHint);
+        Hint(ui, size, _oxHint);
     }
 
     private string Elevation(float pitch)
@@ -93,7 +106,7 @@ public sealed class DirectHud
     {
         var size = ui.Size; var at = new Vector2(24, size.Y - 92); ui.Box(at, new Vector2(250, 72), Back, 4);
         ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), Bone, 16);
-        Hint(ui, size, TankHint);
+        Hint(ui, size, _tankHint);
     }
 
     /// <summary>Build 5 (item 20): the Sower driven by hand. Bottom left: 16 rocket marks (lit while in the rack, dark once gone), the reload bar (filling as rockets come aboard at a
@@ -108,7 +121,17 @@ public sealed class DirectHud
         if (now.Reload > 0 && now.Rockets < most) { ui.Box(at + new Vector2(12, 66), new Vector2(246, 7), Dim); ui.Box(at + new Vector2(12, 66), new Vector2(246 * Math.Clamp(now.Reload, 0, 1), 7), Orange); ui.TextAt(at + new Vector2(12, 75), "Reloading", Bone, 13); }
         ui.TextAt(at + new Vector2(12, 96), LegWords[Math.Min(now.Legs, (byte)3)], now.Legs == 2 ? Bone : Dim with { W = 0.9f }, 15);
         var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); } ui.TextAt(at + new Vector2(170, 96), _speedWords, Dim with { W = 0.9f }, 15);
-        Hint(ui, size, chase ? SowerChaseHint : SowerAimHint);
+        Hint(ui, size, chase ? _sowerChaseHint : _sowerAimHint);
+    }
+
+    /// <summary>v0.1.1 (item 10): a vehicle with nothing to fire, driven by hand (the cargo truck, the Construction Vehicle): speed, the word, the hull (up is where the camera looks).</summary>
+    public void Drive(IUi ui, in SteerNow now, float cameraYaw)
+    {
+        var size = ui.Size; var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
+        ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20); if (now.Word.Length > 0) ui.TextAt(at + new Vector2(12, 44), now.Word, Dim, 13);
+        Arrow(ui, at + new Vector2(205, 46), now.HullYaw - cameraYaw, now.HullYaw - cameraYaw);
+        Hint(ui, size, _driveHint);
     }
 
     /// <summary>A short line in the middle of the screen (why the hand stopped, who was taken), fading.</summary>
