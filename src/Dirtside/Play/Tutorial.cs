@@ -10,8 +10,9 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class Tutorial : IPlayPart
 {
-    /// <summary>One step. Point: a name on the window ("build.mine"), or "land:" and what on the land ("land:squad"), or "" for nothing. Done: asked each frame. Next: it has a button instead.</summary>
-    private sealed record Step(string Id, string Words, string Again, Func<PlayContext, string> Point, Func<PlayContext, bool> Done, bool Next = false);
+    /// <summary>One step. Point: a name on the window ("build.mine"), or "land:" and what on the land ("land:squad"), or "" for nothing. Done: asked each frame. Next: it has a button instead.
+    /// Home: the view glides to the ship when the step begins (v0.1.1, A3 notes 4 and 17). Frame: things on the land the view takes in together when it begins; it then stays put.</summary>
+    private sealed record Step(string Id, string Words, string Again, Func<PlayContext, string> Point, Func<PlayContext, bool> Done, bool Next = false, bool Home = false, string[]? Frame = null);
 
     private static readonly Vector4 Paper = new(0.93f, 0.90f, 0.80f, 1), Ink = new(0.02f, 0.02f, 0.025f, 1), Light = new(1f, 0.55f, 0.05f, 1), Shade = new(0, 0, 0, 0.55f);
     /// <summary>Where it stands: -1 off or ended. Saved with the war.</summary>
@@ -32,54 +33,61 @@ public sealed class Tutorial : IPlayPart
 
     public Tutorial(PlayContext c)
     {
-        _c = c; _steps = Steps(c.Map); if (c.War is not null && c.Setup.Tutorial) { _step = 0; _holding = true; }
+        _c = c; _steps = Steps(c.Map); _move = _steps.FindIndex(x => x.Id == "move"); if (c.War is not null && c.Setup.Tutorial) { _step = 0; _holding = true; }
     }
 
     // ---- What it teaches, in this order (docs/DEMO.md)
 
     private static List<Step> Steps(KeyMap keys)
     {
-        string K(string deed) => keys[deed];
+        string K(string deed) => KeyMap.Shown(keys[deed]);
+        var pan = keys.Wasd ? "W A S D" : "the arrow keys";
         return
         [
-            new("welcome", "Welcome. This is your ship. It is your headquarters. If it falls, you lose. Click Next.", "Click the Next button in this box.", _ => "land:ship", _ => false, Next: true),
-            new("look", "Look around. Move the mouse to the edge of the screen, or press the arrow keys.", "Push the mouse against any edge of the screen. The view slides that way.", _ => "", c => Moved(c) > 25),
-            new("turn", "Turn the view. Hold down the middle mouse button (the wheel) and move the mouse.", "Press the wheel down, keep it down, and move the mouse left or right.", _ => "", c => Turned(c) > 15),
-            new("zoom", "Roll the mouse wheel. One way brings you closer, the other takes you further out.", "Roll the wheel a few clicks, either way.", _ => "", c => Zoomed(c)),
-            new("select", "These are your soldiers. Click their squad's card in the bar at the bottom: the whole squad is selected. A click on one soldier takes only him.", "Click the squad's card in the bar at the bottom, or the sign over the squad.", c => Lit(c, "squads.strip") ? "squads.strip" : "land:squad", c => Has(c, GroupKind.Squad)),
-            new("move", "They are selected. Now click on the ground with the right mouse button. They walk there.", "Use the right button, on the ground, a little away from them.", _ => "", Sent),
-            new("engineers", "These are your Engineers. They build everything. You put down an outline; they walk there and build it. Nothing rises without them. Click them.", "Click one of the Engineers. Their label says Engineers.", _ => "land:engineers", c => Has(c, GroupKind.Engineers)),
-            new("bar", $"The panel at the bottom right gives the orders of whoever is selected. Click Build in it, or press {K("build")}. Their build menu opens above the panel.", "With the Engineers selected, click the button that says Build in the panel at the bottom right.", Open, Bar),
-            new("mine", "Click Mine.", "The build menu is open above the panel. Click the button that says Mine.", c => Bar(c) ? "build.mine" : Open(c), c => Planning(c, "mine") || Stands(c, "mine")),
-            new("place mine", "A mine digs the ore under it. Ore shows as coloured rocks on the ground, each ore its own colour. Click on the lit iron. Green means it can stand there.", "Move the mouse over the lit place. Where the outline is green, click. Red says why not.", c => Planning(c, "mine") ? "land:iron" : Bar(c) ? "build.mine" : Open(c), c => Stands(c, "mine")),
-            new("works", "Now an ammunition works. Press Build, click Ammunition works, and put it on open ground near the ship.", "Build, then Ammunition works, then a click where the outline is green.", c => Put(c, "ammo_works"), c => Stands(c, "ammo_works")),
-            new("coal", "Ammunition is made from iron and coal. You need a mine on coal too. Press Build, click Mine, and click on the lit coal.", "Build, then Mine, then a click on the lit coal, where the outline is green.", c => Planning(c, "mine") ? "land:coal" : Bar(c) ? "build.mine" : Open(c), c => MineOn(c, Good.Coal)),
-            new("farm", "New people cost food. Build a farm: Build, Farm, then a click on open ground near the ship. Workers from the ship work the mines, the farm and the works.", "Build, then Farm, then a click where the outline is green.", c => Put(c, "farm"), c => Stands(c, "farm")),
-            new("influence", "Your base has a border of influence round its buildings. New buildings must stand inside it. Each finished building pushes it out, most of all near its edge. When you point outside it, the edge shows. Trenches, banks, poles, pipes, fences, bunkers and gun pits may go anywhere.", "Click Next when you have read this.", _ => "land:ship", _ => false, Next: true),
-            new("wait", "The Engineers walk there and build, one outline after another. When nothing is left to build, they mend. Make time go faster: click 16x at the top. It slows down by itself when something happens.", "Wait until all four are built. 16x at the top makes it quicker.", _ => "time.16x", c => Finished(c, "ammo_works") && Finished(c, "farm") && MineOn(c, Good.Iron, true) && MineOn(c, Good.Coal, true)),
-            new("recipe", "Click your ammunition works. Then click Rounds. Rounds are ammunition for rifles.", "First click the ammunition works on the ground. Its panel opens. Then click Rounds.", c => Chosen(c, "ammo_works") ? "recipe.rounds" : "land:ammo_works", c => Makes(c, "ammo_works", "Rounds")),
-            new("deconstruct", "To take something down, select the Engineers and click Deconstruct in their panel, then drag a box. Start the drag on a belt and only belts go. Start on open ground and everything of ours in the box goes. Workers take it down. You don't need it now.", "Click Next when you have read this.", c => Has(c, GroupKind.Engineers) ? "order.deconstruct" : "land:engineers", _ => false, Next: true),
-            new("ship", "Now order new people. Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
-            new("squad", "Click Rifle squad. A new squad needs 11 idle workers. Wounded men come back from the hospital.", "In the ship's panel, click the button that says Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? "make.squad" : "land:ship", c => c.Deeds.Times("make squad") > 0 || c.Deeds.Times("press make.squad") > 0),
-            new("hospital", "Badly wounded men need a hospital. Build one behind the line: select the Engineers, then Build, Hospital. Medics carry the badly wounded there, and when they are well they go back to their squad.", "Select the Engineers, click Build, then Hospital, then a click where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital")),
-            // Item 17 (the owner: "pretty novel"): how ammunition reaches the men, in short steps.
-            new("depot", "Squads and guns take ammunition only from a supply depot or a store near them. Build a supply depot close to your soldiers: select the Engineers, then Build, Supply depot, and click near the lit squad.", "Select the Engineers, click Build, then Supply depot, then a click near your soldiers where the outline is green.", c => Planning(c, "depot") ? "land:reach" : Bar(c) ? "build.depot" : Open(c), c => Stands(c, "depot")),
-            new("chain", "This is how ammunition moves. The ammunition works makes it. Trucks carry it to the supply depots. When a squad runs low, it sends a runner to the supply depot. Guns take their shells the same way.", "Click Next when you have read this.", c => Phase(c, 3) switch { 0 => "land:ammo_works", 1 => "land:truck", _ => "land:depot" }, _ => false, Next: true),
+            new("welcome", "Welcome. This is your ship, your headquarters. If it falls, you lose. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
+            // v0.1.1 (A3 note 4): Home brings the view back; the key as the player set it.
+            new("look", $"Look around: move the mouse to the edge of the screen, or press {pan}. Press {K("ship")} to come back to your ship.", "Push the mouse against any edge of the screen.", _ => "", c => Moved(c) > 25),
+            // Note 4: the view glides back to the ship when "look" ends. Note 5: Q and E turn it too.
+            new("turn", "Turn the view: hold the middle mouse button and move the mouse, or press Q and E.", "Hold the wheel down and move the mouse, or press Q.", _ => "", c => Turned(c) > 15, Home: true),
+            new("zoom", "Roll the mouse wheel to zoom in and out.", "Roll the wheel a few clicks, either way.", _ => "", c => Zoomed(c)),
+            // Note 6: the strip of cards is held up while this step points at it.
+            new("select", "These are your soldiers. Click their squad's card at the bottom of the screen to select the whole squad.", "Click the squad's card at the bottom of the screen.", c => Lit(c, "squads.strip") ? "squads.strip" : "land:squad", c => Has(c, GroupKind.Squad)),
+            new("move", "Now right-click on the ground. They walk there.", "Right-click on the ground, a little away from them.", _ => "", Sent),
+            // Item 14: every war starts with the starter kit already built. Show it, then teach the build bar with something it lacks.
+            new("kit", "Your base came with the ship: mines on iron and coal, a hand furnace, a farm, an ammunition works and a supply depot. Click Next.", "Click Next in this box.", c => Phase(c, 6) switch { 0 => "land:iron", 1 => "land:coal", 2 => "land:hand_furnace", 3 => "land:farm", 4 => "land:ammo_works", _ => "land:depot" }, _ => false, Next: true, Frame: ["ship", "iron", "coal", "hand_furnace", "farm", "ammo_works", "depot"]),
+            new("engineers", "These are your Engineers. They build. Click them.", "Click one of the Engineers.", _ => "land:engineers", c => Has(c, GroupKind.Engineers)),
+            new("bar", $"Click Build in their panel at the bottom right, or press {K("build")}.", "With the Engineers selected, click Build in the panel at the bottom right.", Open, Bar),
+            // Note 17: "near the ship" moves the view to the ship first. Note 29: a yellow outline waits for goods.
+            new("hospital", "Build a hospital: click Hospital, then click on open ground near the ship. A yellow outline is waiting for goods.", "Hospital in the build menu, then a click where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital"), Home: true),
+            // Note 21, the owner's words.
+            new("influence", "Your base has a border round its buildings. New buildings must stand inside it. When you attempt to build outside of the build zone, you will be alerted. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
+            new("wait", "The Engineers walk there and build it. Click 16x at the top to make time go faster.", "Wait until the hospital is built. 16x at the top is quicker.", _ => "time.16x", c => Finished(c, "hospital")),
+            new("recipe", "Click your ammunition works, then Rounds.", "Click the ammunition works on the ground, then Rounds in its panel.", c => Chosen(c, "ammo_works") ? "recipe.rounds" : "land:ammo_works", c => Makes(c, "ammo_works", "Rounds")),
+            // Note 23: the name is enough.
+            new("deconstruct", "Deconstruct is in the Engineers' panel. You don't need it now. Click Next.", "Click Next in this box.", c => Has(c, GroupKind.Engineers) ? "order.deconstruct" : "land:engineers", _ => false, Next: true),
+            new("ship", "Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
+            // Note 25: done only when a squad was really ordered; while Rifle squad is grey for want of idle workers, it points at Workers.
+            new("squad", "Click Rifle squad. A squad needs idle workers: while it is grey, click Workers.", "In the ship's panel, click Workers, then Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? WantsWorkers(c) ? "make.worker" : "make.squad" : "land:ship", c => Since(c, "make squad") > 0),
+            // A2 2.7 (v0.1.1, no bearers): the kit's supply depot, a crate near the lit squad, the chain in one step, the depot read.
+            new("depot", "This is your supply depot. It holds goods. Click Next.", "Click Next in this box.", _ => "land:depot", _ => false, Next: true),
+            new("crate", "Build an ammo crate near the lit squad: select the Engineers, click Build, then Ammo crate.", "Engineers, Build, Ammo crate, then a click near the lit squad.", c => Planning(c, "crate") ? "land:squad" : Bar(c) ? "build.crate" : Open(c), c => Stands(c, "crate")),
+            new("chain", "Workers or belts carry ammunition from the works to the supply depot. Runners carry it on to the ammo crates. Click Next.", "Click Next in this box.", c => Phase(c, 3) switch { 0 => "land:ammo_works", 1 => "land:depot", _ => "land:crate" }, _ => false, Next: true, Frame: ["ammo_works", "depot", "crate"]),
             new("read", "Click your supply depot.", "Click the supply depot on the ground.", _ => "land:depot", c => Chosen(c, "depot")),
-            new("strip", "The numbers along the top are all you have in the ship and the supply depots. Ammunition and Shells are what your men and guns fire. Click one to open the Supply panel.", "Click Next when you have read this.", _ => "strip.ammunition", _ => false, Next: true),
-            new("rockets", "Later you can research Rocketry and build the Sower, a rocket truck. The ammunition works makes its rockets. The Sower fills up at a supply depot or at the repair depot, whichever has rockets in store.", "Click Next when you have read this.", _ => "land:ammo_works", _ => false, Next: true),
-            new("box", "When a squad runs out, an empty box shows over it. It means no ammunition reaches them. The Supply panel says why: often a mine, the farm or the works is short of something.", "Click Next when you have read this.", _ => "panel.supply", _ => false, Next: true),
-            new("think", "Your soldiers look after themselves. They take cover, help each other, fetch ammunition and shoot. Where they stop with no cover, they dig in by themselves.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
-            new("green", "Green soldiers shoot early, far and badly. Veterans, and squads with an officer near them, wait until bugs come closer. Then they hit more.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
-            new("attack", $"Now the orders. Attack-move: select a squad, press {KeyMap.Shown(K("attack"))} or Attack move in the panel, then hold the left button down on the ground until the red ring is full. They walk there and fight whatever they meet on the way. Until the war has begun, every attack must be held for a second like this, so that nobody starts it by accident.", $"Click a soldier first. Then {KeyMap.Shown(K("attack"))}, then hold the left button down on the ground for a second.", c => Has(c, GroupKind.Squad) ? "order.attack" : "land:squad", c => Since(c, "order attack") > 0),
-            new("stop", $"Stop: press {KeyMap.Shown(K("stop"))} or the Stop button. They stop where they are and forget the order.", $"With the squad still selected, press {KeyMap.Shown(K("stop"))}.", c => Has(c, GroupKind.Squad) ? "order.stop" : "land:squad", c => Since(c, "order stop") > 0),
-            new("hold", $"Hold: press {K("hold")} or the Hold button. They stay on this spot and fight from it. They will not chase.", $"With the squad selected, press {K("hold")}.", c => Has(c, GroupKind.Squad) ? "order.hold" : "land:squad", c => Since(c, "order hold") > 0),
-            new("back", $"Fall back: press {K("back")} or the Fall back button. They go away from the bugs, into a trench line, behind a bank or to a supply depot. Hold Shift with any order: they do it after what they do now. The Sower takes the same orders.", $"With the squad selected, press {K("back")}.", c => Has(c, GroupKind.Squad) ? "order.back" : "land:squad", c => Since(c, "order back") > 0),
-            new("ghosts", "Select a squad. Hold the right button and drag. Each soldier shows a ghost where he will stand. Let go, and they go there.", "Select soldiers first. Then hold the right button down, move the mouse, and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0),
-            new("formations", $"Formations: {K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the row under the panel at the bottom right, choose how a squad stands: line, loose, column, ring. Pick one now.", $"With a squad selected, press {K("line")} or click Line under the panel.", c => Has(c, GroupKind.Squad) ? "formation.line" : "land:squad", c => Since(c, "formation line") + Since(c, "formation loose") + Since(c, "formation column") + Since(c, "formation ring") > 0),
-            new("men", "You can also take single soldiers. Click one soldier: only he is selected. Ctrl+click takes every man of his job on screen. With men selected, hold Ctrl and press a number: they become a squad of their own on that number. Without it, any order splits them off from their squad.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "group save") > 0),
-            new("hold fire", $"Until now your squads held their fire. The tutorial did that. From now on they shoot at any bug in range. The bugs leave you alone until your side shoots at them. Then the whole Hive comes. {K("holdfire")} turns hold fire on and off: press it twice now, on and off again.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2),
-            new("goal", $"Your goal: find and destroy the Hive. Keep your ship standing. Orbit saw the Hive inside the pulsing red circle on the small map at the bottom left ({K("map")}: the whole map). Send a squad there to find it. Keep collecting resources and building. The tutorial ends here.", "Click Done.", _ => "map.hive", _ => false, Next: true),
+            // Note 33: the step says "Click Next".
+            new("strip", "The numbers along the top are what you have. Click Next.", "Click Next in this box.", _ => "strip.ammunition", _ => false, Next: true),
+            new("box", "A squad low on ammunition says so over its men. Supply shows what is short. Click Next.", "Click Next in this box.", _ => "panel.supply", _ => false, Next: true),
+            // A6 section 5: no hold.
+            new("attack", $"Attack move: select a squad, press {K("attack")}, then click the ground. They fight whatever they meet on the way.", $"Select a squad, press {K("attack")}, then click the ground.", c => Has(c, GroupKind.Squad) ? "order.attack" : "land:squad", c => Since(c, "order attack") > 0),
+            new("stop", $"Stop: press {K("stop")}. They stop where they are.", $"With the squad selected, press {K("stop")}.", c => Has(c, GroupKind.Squad) ? "order.stop" : "land:squad", c => Since(c, "order stop") > 0),
+            new("hold", $"Hold: press {K("hold")}. They stay on this spot and fight from it.", $"With the squad selected, press {K("hold")}.", c => Has(c, GroupKind.Squad) ? "order.hold" : "land:squad", c => Since(c, "order hold") > 0),
+            new("back", $"Fall back: press {K("back")}. They go away from the bugs, to cover. Hold Shift with an order to do it after the one they have.", $"With the squad selected, press {K("back")}.", c => Has(c, GroupKind.Squad) ? "order.back" : "land:squad", c => Since(c, "order back") > 0),
+            new("ghosts", "Hold the right button and drag. Each soldier shows where he will stand. Let go, and they go there.", "Select soldiers first, then hold the right button, move the mouse and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0),
+            new("formations", $"Formations: {K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the row under the panel. Pick one.", $"With a squad selected, press {K("line")}.", c => Has(c, GroupKind.Squad) ? "formation.line" : "land:squad", c => Since(c, "formation line") + Since(c, "formation loose") + Since(c, "formation column") + Since(c, "formation ring") > 0),
+            // A3.1: a click on one man selects him alone, and only he takes the order. Only Ctrl+number makes a new squad.
+            new("men", "Click one soldier: only he is selected, and only he takes your orders. Hold Ctrl and press a number: the men selected become a squad of their own.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "group save") > 0),
+            // A6 section 5: a colony fights when shot; the Hive comes later.
+            new("hold fire", $"Until now your squads held their fire. Now they shoot at bugs in range. A bug colony fights back when shot; the Hive comes later. Press {K("holdfire")} twice: hold fire on, then off.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2),
+            new("goal", $"Your goal: destroy the Hive and keep your ship standing. The Hive is inside the red circle on the small map ({K("map")}: the whole map). The tutorial ends here.", "Click Done.", _ => "map.hive", _ => false, Next: true),
         ];
     }
 
@@ -102,7 +110,7 @@ public sealed class Tutorial : IPlayPart
     private static bool Lit(PlayContext c, string name) => Of(c)?._ui is { } ui && ui.Where(name, out _);
     /// <summary>How often the player has done this since the step began.</summary>
     private static int Since(PlayContext c, string deed) => Of(c) is { } t ? c.Deeds.Times(deed) - t._was.GetValueOrDefault(deed) : 0;
-    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save"];
+    private static readonly string[] Watched = ["make squad", "order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save"];
     private readonly Dictionary<string, int> _was = [];
     /// <summary>One of our mines stands on (finished: and is built on) the nearest found field of this ore to the ship.</summary>
     private static bool MineOn(PlayContext c, Good good, bool finished = false)
@@ -114,6 +122,11 @@ public sealed class Tutorial : IPlayPart
     {
         if (c.Sight is not { } s || Of(c) is not { } t) return false; if (c.Deeds.Times("order move") + c.Deeds.Times("order attack") > 0 && t._entered == t._step && c.Deeds.Last.StartsWith("order", StringComparison.Ordinal)) return true;
         foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && c.Chosen.Contains(g.Number) && t._sentFrom.TryGetValue(g.Number, out var was) && Vector2.Distance(was, new(g.ToX, g.ToZ)) > 12) return true; return false;
+    }
+    /// <summary>v0.1.1 (A3 note 25): Rifle squad is grey for want of idle workers.</summary>
+    private static bool WantsWorkers(PlayContext c)
+    {
+        if (c.War is not { } w) return false; foreach (var m in w.Makes) if (m.Name == "squad" && m.Side == Side.Humans) return m.Why.Contains("idle", StringComparison.OrdinalIgnoreCase); return false;
     }
     private static int KindNumber(PlayContext c, string name) { if (c.Sight is not { } s) return -1; for (var i = 0; i < s.Kinds.Count; i++) if (s.Kinds[i].Name == name) return s.Kinds[i].Number; return -1; }
     private static bool Planning(PlayContext c, string name) => c.Planning >= 0 && c.Planning == KindNumber(c, name);
@@ -130,30 +143,51 @@ public sealed class Tutorial : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _current = this; if (_step < 0 || c.War is null) return; if (_step >= _steps.Count) { _step = -1; return; }
+        _now += input.Dt; _current = this; if (_step < 0 || c.War is null) { Commands.HoldStrip = false; return; } if (_step >= _steps.Count) { _step = -1; Commands.HoldStrip = false; return; }
         if (_entered != _step) Enter(c);
-        var s = _steps[_step]; if (!s.Next && s.Done(c)) { Advance(); return; }
+        var s = _steps[_step]; Commands.HoldStrip = s.Id == "select"; // v0.1.1 (A3 note 6): the cards stay up while the step points at them
+        // v0.1.1 (A3 note 22): a step already done when it began stays on screen a moment, so that it can be read.
+        if (!s.Next && s.Done(c)) { if (!_doneAtStart || _now - _enteredAt >= InterfaceData.Now.Tutorial.LeastSeconds) Advance(); return; }
         // A wrong click does no harm: before the soldiers are told to move, the right button gives no order. Either way the step says again what to do.
         var wrong = input.LeftPressed && !input.OverPanel || input.RightPressed && !input.OverPanel; if (wrong && _now - _enteredAt > 0.4f) { _wrong++; _againAt = _now; }
-        if (_step < 5 && input.RightPressed && !input.OverPanel) input.RightPressed = false;
-        // Something on the land that isn't on the window: the view goes there, once for each thing.
-        var point = s.Point(c); if (point.StartsWith("land:", StringComparison.Ordinal) && point != _wentFor && c.Live is not null && Land(c, point[5..]) is { } m) { _wentFor = point; if (!OnWindow(c, m.At)) c.Go(m.At, Math.Clamp(c.Camera.ViewWidthMetres, 120, 260)); }
+        if (_step < _move && input.RightPressed && !input.OverPanel) input.RightPressed = false;
+        // Something on the land that can't be seen whole (off the window or under a panel): the view goes there, once for each thing. A squad: close enough to see the men (note 30).
+        // A step that takes in several things together has already framed them.
+        var point = s.Point(c);
+        if (s.Frame is null && point.StartsWith("land:", StringComparison.Ordinal) && point != _wentFor && c.Live is not null && Land(c, point[5..]) is { } m)
+        {
+            _wentFor = point; var close = point is "land:squad" or "land:engineers"; var width = InterfaceData.Now.Tutorial.SquadWidth;
+            if (!OnWindow(c, m.At) || close && c.Camera.ViewWidthMetres > width * 2.5f) c.Go(m.At, close ? width : Math.Clamp(c.Camera.ViewWidthMetres, 120, 260));
+        }
     }
-    private string _wentFor = "";
+    private string _wentFor = ""; private bool _doneAtStart; private readonly int _move;
     private Vector2 _size = new(1700, 950);
-    private bool OnWindow(PlayContext c, Vector2 at) => _project is { } p && p(at, 2, out var q) && q.X > 60 && q.Y > 60 && q.X < _size.X - 60 && q.Y < _size.Y - 60;
+    /// <summary>A place on the land is well inside the window and under no panel.</summary>
+    private bool OnWindow(PlayContext c, Vector2 at) => _project is { } p && p(at, 2, out var q) && q.X > 60 && q.Y > 60 && q.X < _size.X - 60 && q.Y < _size.Y - 60 && Clear(new Vector4(q - new Vector2(4), q.X + 4, q.Y + 4), true);
     private Ui.Projection? _project; private Ui? _ui;
+    /// <summary>The panels drawn last frame (Ui.Panels): kept and cleared, not made each frame.</summary>
+    private readonly List<Vector4> _panels = [];
 
     private void Enter(PlayContext c)
     {
         _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear(); _was.Clear(); foreach (var d in Watched) _was[d] = c.Deeds.Times(d);
         if (c.Sight is { } s) foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans) _sentFrom[g.Number] = new Vector2(g.ToX, g.ToZ);
-        c.Deeds.Did("tutorial " + _steps[_step].Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {_steps[_step].Id}");
-        if (_steps[_step].Id == "hold fire" && _holding) { _holding = false; Hold(c, false); }
+        var step = _steps[_step]; c.Deeds.Did("tutorial " + step.Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {step.Id}");
+        if (step.Id == "hold fire" && _holding) { _holding = false; Hold(c, false); }
+        if (c.Live is not null && step.Home && Land(c, "ship") is { } home) c.Go(home.At, Math.Clamp(c.Camera.ViewWidthMetres, 120, 260));
+        if (c.Live is not null && step.Frame is { } frame) Take(c, frame);
+        _doneAtStart = !step.Next && step.Done(c);
     }
-    private void Advance() { _step++; if (_step >= _steps.Count) { _step = -1; _c.Deeds.Did("tutorial done"); } }
+    /// <summary>The view takes in these things on the land together (those that stand), with a little room round them.</summary>
+    private static void Take(PlayContext c, string[] things)
+    {
+        Vector2 lo = new(float.MaxValue), hi = new(float.MinValue); var n = 0; foreach (var t in things) if (Land(c, t) is { } m) { lo = Vector2.Min(lo, m.At - new Vector2(m.Radius)); hi = Vector2.Max(hi, m.At + new Vector2(m.Radius)); n++; }
+        if (n > 0) c.Go((lo + hi) / 2, Math.Clamp(MathF.Max(hi.X - lo.X, hi.Y - lo.Y) * 1.4f, 120, 900));
+    }
+    /// <summary>The next step. v0.1.1 (A3 note 22): whenever a step ends, time goes back to 1x (PlayApp also makes a pause come back to 1x).</summary>
+    private void Advance() { _step++; _c.SlowDown = true; if (_step >= _steps.Count) { _step = -1; Commands.HoldStrip = false; _c.Deeds.Did("tutorial done"); } }
     /// <summary>Skip this step, or all of them.</summary>
-    public void Skip(bool all) { if (all) { _step = -1; if (_holding) { _holding = false; Hold(_c, false); } _c.Deeds.Did("tutorial skipped"); } else Advance(); }
+    public void Skip(bool all) { if (all) { _step = -1; Commands.HoldStrip = false; if (_holding) { _holding = false; Hold(_c, false); } _c.Deeds.Did("tutorial skipped"); } else Advance(); }
     /// <summary>From the beginning, in the war that runs.</summary>
     public void Restart() { _step = 0; _entered = -2; _holding = true; _told.Clear(); }
 
@@ -172,12 +206,17 @@ public sealed class Tutorial : IPlayPart
 
     public void Draw(PlayContext c, IUi paper)
     {
-        if (_step < 0 || _step >= _steps.Count || c.War is null || paper is not Ui ui || c.MapOpen) return; _project = ui.Project; _ui = ui; _size = ui.Size; var s = _steps[_step]; var wide = MathF.Min(460, ui.Size.X * 0.32f); var at = new Vector2(12, 64);
+        if (_step < 0 || _step >= _steps.Count || c.War is null || paper is not Ui ui || c.MapOpen) return; _project = ui.Project; _ui = ui; _size = ui.Size; var s = _steps[_step];
+        _panels.Clear(); ui.Panels(_panels); var point = s.Point(c);
+        // v0.1.1 (A3.4): top middle, just under the resource bar, a little narrower.
+        var look = InterfaceData.Now.Tutorial; var wide = MathF.Min(look.Width, ui.Size.X * 0.4f); var at = new Vector2((ui.Size.X - wide) / 2, MathF.Max(look.Top, UiStyle.TopBar + 2));
         ui.Friendly = true; try
         {
             if (ui.Panel("tutorial", "", at, new Vector2(wide, 0), false))
             {
                 ui.Text($"Step {_step + 1} of {_steps.Count}", Ui.Dim, 14); ui.Text(s.Words, Paper, 19);
+                // Note 32: no arrow to what can't be seen whole: the place is named instead.
+                if (!_pointed && Place(point) is { Length: > 0 } where) ui.Text(where, Light, 16);
                 if (_wrong > 0 && _now - _againAt < 6) ui.Text(s.Again, Light, 17);
                 ui.Space(6); if (s.Next) { ui.Call("tutorial.next"); if (ui.Button(_step == _steps.Count - 1 ? "Done" : "Next", 110)) Advance(); ui.SameLine(); }
                 ui.Call("tutorial.skip"); if (ui.Button("Skip this step", 150)) Skip(false); ui.SameLine(); ui.Call("tutorial.end"); if (ui.Button("End the tutorial", 170)) Skip(true);
@@ -185,27 +224,53 @@ public sealed class Tutorial : IPlayPart
             ui.EndPanel();
         }
         finally { ui.Friendly = false; }
+        if (_step < 0 || _step >= _steps.Count) return;
         _holes.Clear(); if (ui.Where("panel tutorial", out var box)) _holes.Add(new Vector4(box.At, box.At.X + box.Size.X, box.At.Y + box.Size.Y));
-        _pointed = Target(c, ui, s.Point(c), out var hole); if (_pointed) _holes.Add(hole);
+        _pointed = Target(c, ui, point, out var hole); if (_pointed) _holes.Add(hole);
         if (!_pointed) return; var pulse = 0.6f + 0.4f * MathF.Sin(_now * 5);
         ui.Above(() =>
         {
             Dim(ui); var h = _holes[^1]; var lit = Light with { W = pulse };
             ui.Line2(new(h.X, h.Y), new(h.Z, h.Y), lit, 3); ui.Line2(new(h.Z, h.Y), new(h.Z, h.W), lit, 3); ui.Line2(new(h.Z, h.W), new(h.X, h.W), lit, 3); ui.Line2(new(h.X, h.W), new(h.X, h.Y), lit, 3);
-            if (box.Size.X > 0) { var from = new Vector2(box.At.X + box.Size.X, box.At.Y + 30); var to = _pointAt; var d = to - from; var len = d.Length(); if (len > 60) { var u = d / len; to -= u * 14; ui.Line2(from, to, Light, 4); var side = new Vector2(-u.Y, u.X); ui.Line2(to, to - u * 16 + side * 9, Light, 4); ui.Line2(to, to - u * 16 - side * 9, Light, 4); } }
+            if (box.Size.X > 0)
+            {
+                // From the box's bottom edge to what is lit, or from its side when that lies higher up.
+                var to = _pointAt; var b1 = box.At + box.Size; var from = to.Y > b1.Y ? new Vector2(Math.Clamp(to.X, box.At.X + 20, b1.X - 20), b1.Y) : new Vector2(to.X < box.At.X ? box.At.X : b1.X, box.At.Y + MathF.Min(30, box.Size.Y / 2));
+                var d = to - from; var len = d.Length(); if (len > 60) { var u = d / len; to -= u * 14; ui.Line2(from, to, Light, 4); var side = new Vector2(-u.Y, u.X); ui.Line2(to, to - u * 16 + side * 9, Light, 4); ui.Line2(to, to - u * 16 - side * 9, Light, 4); }
+            }
         });
     }
 
-    /// <summary>Where on the window the step points: a named thing, or something on the land.</summary>
+    /// <summary>v0.1.1 (A3 note 32): where a named thing is, in words, for when no arrow can be drawn to it. "" for things on the land (the view goes there).</summary>
+    private static string Place(string point)
+    {
+        bool Is(string family) => point.StartsWith(family, StringComparison.Ordinal); // families with their dot, so that no bare family name reads as a pointer
+        return Is("squads.") ? "At the bottom of the screen." : Is("order.") || Is("formation.") ? "In the panel at the bottom right." : Is("build.") ? "In the build menu." : Is("make.") ? "In the ship's panel."
+            : Is("recipe.") ? "In the works' panel." : Is("time.") || Is("strip.") ? "At the top of the screen." : Is("map.") ? "On the small map, bottom left." : Is("panel.") ? "On the right, above the panel." : "";
+    }
+
+    /// <summary>The rectangle (x0, y0, x1, y1) lies whole on the window and no panel lies over it. A named thing may lie inside its own panel; a thing on the land under no panel at all.</summary>
+    private bool Clear(Vector4 r, bool land)
+    {
+        if (r.X < 0 || r.Y < 0 || r.Z > _size.X || r.W > _size.Y) return false;
+        foreach (var p in _panels)
+        {
+            if (p.X >= r.Z || p.Z <= r.X || p.Y >= r.W || p.W <= r.Y) continue; // apart
+            if (land || !(p.X <= r.X && p.Y <= r.Y && p.Z >= r.Z && p.W >= r.W)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Where on the window the step points: a named thing, or something on the land; false when it can't be seen whole (note 32).</summary>
     private bool Target(PlayContext c, Ui ui, string point, out Vector4 hole)
     {
         hole = default; if (point == "") return false;
-        if (!point.StartsWith("land:", StringComparison.Ordinal)) { if (!ui.Where(point, out var p)) return false; hole = new Vector4(p.At - new Vector2(6), p.At.X + p.Size.X + 6, p.At.Y + p.Size.Y + 6); _pointAt = p.At + p.Size / 2; return true; }
-        if (Land(c, point[5..]) is not { } m || ui.Project is not { } project || !project(m.At, 2, out var q) || q.X < 0 || q.Y < 0 || q.X > ui.Size.X || q.Y > ui.Size.Y) return false;
-        var r = Math.Clamp(m.Radius / MathF.Max(1, c.Camera.ViewWidthMetres) * ui.Size.X, 40, 220); hole = new Vector4(q - new Vector2(r), q.X + r, q.Y + r); _pointAt = q; return true;
+        if (!point.StartsWith("land:", StringComparison.Ordinal)) { if (!ui.Where(point, out var p) || !Clear(new Vector4(p.At, p.At.X + p.Size.X, p.At.Y + p.Size.Y), false)) return false; hole = new Vector4(p.At - new Vector2(6), p.At.X + p.Size.X + 6, p.At.Y + p.Size.Y + 6); _pointAt = p.At + p.Size / 2; return true; }
+        if (Land(c, point[5..]) is not { } m || ui.Project is not { } project || !project(m.At, 2, out var q) || !Clear(new Vector4(q - new Vector2(4), q.X + 4, q.Y + 4), true)) return false;
+        var r = Math.Clamp(m.Radius / MathF.Max(1, c.Camera.ViewWidthMetres) * ui.Size.X, 24, 220); hole = new Vector4(q - new Vector2(r), q.X + r, q.Y + r); _pointAt = q; return true;
     }
 
-    /// <summary>What on the land: our first squad, our Engineers, the ship, a building, the iron or coal nearest the ship.</summary>
+    /// <summary>What on the land: our first squad or Engineers (the ring their size, note 30), the ship, a building, the iron or coal nearest the ship.</summary>
     private static (Vector2 At, float Radius)? Land(PlayContext c, string what)
     {
         if (c.Sight is not { } s || c.War is not { } war) return null; war.Building(war.War.Ours, out var ship); var home = new Vector2(ship.X, ship.Z);
@@ -213,16 +278,17 @@ public sealed class Tutorial : IPlayPart
         {
             case "ship": return (home, 40);
             case "squad" or "engineers":
-                { var kind = what == "squad" ? GroupKind.Squad : GroupKind.Engineers; (Vector2, float)? best = null; var least = float.MaxValue; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), home) is var d && d < least) { least = d; best = (new(g.X, g.Z), 12); } return best; }
+                {
+                    var kind = what == "squad" ? GroupKind.Squad : GroupKind.Engineers; var group = -1; var at = Vector2.Zero; var least = float.MaxValue;
+                    foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), home) is var d && d < least) { least = d; group = g.Number; at = new(g.X, g.Z); }
+                    if (group < 0) return null; var most = 6f; foreach (ref readonly var man in c.Battle.Bodies) if (man.Side == Side.Humans && man.Act != Act.Dead && c.Battle.GroupOf(man.Id) == group) most = MathF.Max(most, Vector2.Distance(new((float)man.X, (float)man.Z), at) + 2);
+                    return (at, MathF.Min(most, 60));
+                }
             case "iron" or "coal":
                 {
                     var good = what == "iron" ? Good.Iron : Good.Coal; Span<PatchNow> p = stackalloc PatchNow[256]; var n = war.CopyPatches(p); (Vector2, float)? best = null; var least = float.MaxValue; for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && p[i].Left > 0 && Vector2.Distance(new(p[i].X, p[i].Z), home) is var d && d < least) { least = d; best = (new(p[i].X, p[i].Z), MathF.Max(15, p[i].Radius)); }
                     return best;
                 }
-            case "reach": // the squad, with about a supply depot's reach round it
-                { if (Land(c, "squad") is not { } q) return null; var reach = 250f; foreach (var k in s.Kinds) if (k.Name == "depot") reach = k.Reach; return (q.At, reach); }
-            case "truck": // one of our hauling trucks on the land (a Sower, Look 1, is not one)
-                { foreach (ref readonly var v in c.Battle.Bodies) if (v.Side == Side.Humans && v.Look == 0 && v.Act != Act.Dead && (uint)v.Kind < (uint)c.Battle.Kinds.Count && c.Battle.Kinds[v.Kind].Name == "truck") return (new Vector2((float)v.X, (float)v.Z), 12); return null; }
             default: return Ours(c, what) is { } b ? (new Vector2(b.X, b.Z), 20) : null;
         }
     }
@@ -239,5 +305,5 @@ public sealed class Tutorial : IPlayPart
         }
     }
 
-    public void Dispose() { if (_current == this) _current = null; }
+    public void Dispose() { if (_current == this) { _current = null; Commands.HoldStrip = false; } }
 }

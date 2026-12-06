@@ -185,7 +185,7 @@ public sealed partial class Commands
     /// <summary>Item 11's check: the place of the first card shown, when the strip is up; null when it is hidden.</summary>
     public Vector2? FirstCard => _shown > 0 && _cells > 0 ? CardPlace(_first, StripY) : null;
     /// <summary>Note 6 (v0.1.1): the tutorial keeps the strip of cards up while a step points at it.</summary>
-    public bool HoldStrip { get; set; }
+    public static bool HoldStrip { get; set; } // static: the tutorial, another part, sets it (v0.1.1 tutorial W3)
 
     /// <summary>One card: the colour of what they do, the number (GT for a gun truck, PL for a Plough), how many stand, "x3" for three squads joined, up to 3 bars of veterancy, C for the commander, and bars of ammunition and nerve.</summary>
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size)
