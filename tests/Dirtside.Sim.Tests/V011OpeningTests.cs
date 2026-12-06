@@ -30,6 +30,22 @@ public class V011OpeningTests
     }
 
     [Fact]
+    public void TheStarterKitStandsOnNobodyAndOnNoGunPit()
+    {
+        var kit = (string[])["farm", "hand_furnace", "depot", "ammo_works", "mine"];
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            using var s = BattleSim.NewWar(seed, Ground with { Squads = 12, Colonies = 0 }); var w = W(s); var bodies = F<Body[]>(s, "_b");
+            foreach (var b in w.Buildings.Where(b => kit.Contains(s.BuildingKinds[b.Kind].Name)))
+            {
+                var d = s.BuildingKinds[b.Kind]; var r = MathF.Max(d.HalfWide, d.HalfDeep);
+                Assert.DoesNotContain(bodies, p => !p.Gone && p.Side == Side.Humans && p.Act != Act.Dead && Vector2.Distance(new(p.X, p.Z), new(b.X, b.Z)) < r + 1);
+                Assert.DoesNotContain(w.Buildings, g => s.BuildingKinds[g.Kind].Name is "howitzer_pit" or "mortar_pit" && Vector2.Distance(new(g.X, g.Z), new(b.X, b.Z)) < r + MathF.Max(s.BuildingKinds[g.Kind].HalfWide, s.BuildingKinds[g.Kind].HalfDeep));
+            }
+        }
+    }
+
+    [Fact]
     public void ColoniesStandWholeAndTheirSizeFollowsTheirField()
     {
         using var s = BattleSim.NewWar(5, Ground); var m = s.HiveMindNow; var w = W(s); Assert.Equal(3, m.Places.Count); Assert.Equal(2, m.ColoniesLanded);

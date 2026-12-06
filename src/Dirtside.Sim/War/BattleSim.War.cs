@@ -222,11 +222,11 @@ public sealed partial class BattleSim
         var w = _w!; w.Sight = new Sight(_g.Half, _houses.Length); w.Sight.See(w.Planet.ShipX, w.Planet.ShipZ, _d.Sight.Landed); var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
         w.Ship = Put("ship", sx, sz); w.Ship.RallyX = sx - 55; void Stock(Structure b, Good g, float n) { b.Has[(int)g] = (int)MathF.Round(n); } var k = MathF.Max(0, w.Setup.Stock);
         Stock(w.Ship, Good.Iron, s.Iron * k); Stock(w.Ship, Good.Copper, s.Copper * k); Stock(w.Ship, Good.Coal, s.Coal * k); Stock(w.Ship, Good.Food, s.Food * k); Stock(w.Ship, Good.Rounds, s.Rounds * k); Stock(w.Ship, Good.Shells, s.Shells * k); Stock(w.Ship, Good.IronOre, _d.Works.StartIronOre * k); /* Build 4: ore beside the ship, so the first hand furnace has something on day one */
-        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below)
         for (var g = 0; g < s.Howitzers + s.Mortars; g++) { var mortar = g >= s.Howitzers; var b = Put(mortar ? "mortar_pit" : "howitzer_pit", sx - (mortar ? 85 : 60), sz + (g - (s.Howitzers + s.Mortars - 1) / 2f) * 14 + 30); if (b.Tube >= 0) { var t = _tubes[b.Tube]; t.Rounds = (mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) / 2; } }
         var squads = Math.Clamp(w.Setup.Squads, 0, SquadSlots - s.Engineers); for (var q = 0; q < squads; q++) RaiseSquad(Trade.Soldiers, _d.Squads.Size, sx - 130 - q / 12 * 14, sz + (q % 12 - (Math.Min(12, squads) - 1) / 2f) * 26); for (var q = 0; q < s.Engineers; q++) RaiseSquad(Trade.Engineers, 4, sx - 45, sz - 20 + q * 14);
         for (var n = 0; n < _d.Steady.Landed && squads > 0; n++) Commission(sx, sz); // hands: officers land with the ship
         for (var n = 0; n < s.Trucks; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); for (var n = 0; n < s.Workers * 4; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
+        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither
         // The Hive: burrows round its foot, nests lying round them, the nearest to us first.
         var hive = w.Hive = Put("hive", p.HiveX, p.HiveZ, MathF.PI / 2); Stock(hive, Good.Iron, hv.Iron); Stock(hive, Good.Copper, hv.Copper); Stock(hive, Good.Coal, hv.Coal); Stock(hive, Good.Food, hv.Food); var dug = new Burrow[Math.Clamp(hv.Burrows, 1, 24)];
         for (var n = 0; n < dug.Length; n++) { var a = (n + 0.5f) * MathF.Tau / dug.Length; float x = p.HiveX + 62 * MathF.Cos(a), z = p.HiveZ + 62 * MathF.Sin(a), yaw = MathF.Atan2(MathF.Cos(a), MathF.Sin(a)); dug[n] = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Put("bug_burrow", x, z, yaw); } _burrows = dug; HeapBurrows();
@@ -256,8 +256,14 @@ public sealed partial class BattleSim
         {
             float x, z; if (field is not null) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(0, MathF.Max(1, field.Radius * 0.7f)); x = field.X + r * MathF.Sin(a); z = field.Z + r * MathF.Cos(a); } else { var a = dice.Range(0, MathF.Tau); var r = dice.Range(35, within); x = sx + r * MathF.Sin(a); z = sz + r * MathF.Cos(a); }
             var l = MathF.Max(1, MathF.Sqrt((sx - x) * (sx - x) + (sz - z) * (sz - z))); var o2 = new Dirtside.Sim.Order(OrderKind.Build, -1, x, z, x + (sx - x) / l * 10, z + (sz - z) / l * 10, What: kind); // its front towards the ship
-            if (!CanBuild(o2).Can) continue; Place(kind, x, z, Faces(o2), 1); return;
+            if (!CanBuild(o2).Can || PeopleUnder(kind, x, z)) continue; Place(kind, x, z, Faces(o2), 1); return;
         }
+    }
+
+    /// <summary>True: somebody who landed stands where a kit building of this kind would (its footprint and 3 m round it). Once, at the landing.</summary>
+    private bool PeopleUnder(int kind, float x, float z)
+    {
+        var d = _d.Buildings[kind]; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3; for (var i = 0; i < FirstBug && i < _b.Length; i++) { ref var b = ref _b[i]; if (b.Gone || b.Side != Side.Humans || b.Act == Act.Dead) continue; if ((b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r) return true; } return false;
     }
 
     /// <summary>v0.1.1 (A6): the Hive saw the ship come down with what it unpacked: it knows those from the landing (the one thing it knows without its bodies seeing it).</summary>

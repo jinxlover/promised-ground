@@ -48,3 +48,10 @@ Nothing in the brief left out. Bug trenches are not in v0.1.1 (the owner). Docs 
 2. **Colony count:** 5 to 9 on the standard planet with the first numbers (rich fields of 180,000 ore, 4 km apart). More or fewer? (F1: "How a war opens", "Colonies".)
 3. **The Hive knows the kit:** it saw the ship come down with the starter kit, so the watchers keep 320 m from the kit too. Fine?
 4. **Builder bug look:** the Basket bug's body in a pale clay shell, labelled "Builder bug". Name slot is yours.
+
+## Review (6 Dec 2026)
+Read the whole track against the brief, A6 and A3 notes 17-19 and item 14. Found and fixed:
+- **The starter kit could stand on the guns and the people.** It was placed before the howitzer and mortar pits, the squads, engineers, trucks and workers, at random spots within 220 m, so a kit building could cover a gun pit or bury men in a solid footprint. Now it is placed after them, and a spot with anybody of ours on it is refused (`PeopleUnder`, `War/BattleSim.War.cs`). New check `TheStarterKitStandsOnNobodyAndOnNoGunPit` (8 seeds; broken once by putting the kit back first: failed; fixed: passes, with the kit-and-iron check).
+- **Note 18 was half done:** the ship's mark had no word beside it on the small map. It now says "Ship" (`WarMap.cs`).
+- **The map's key box was too short** for the new "Heard" line (its last line ran out of the frame): 20 points taller.
+Looked at and fine: the three turn rules, colony waking alone, watchers, builders, listening dots, saves, no per-tick allocation, player text.
