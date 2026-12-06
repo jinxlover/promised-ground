@@ -53,6 +53,17 @@ public class DirectTests
         d.C.Chosen = []; d.Frame(T); Assert.Equal(DirectView.None, d.C.Direct); // nobody in hand: T takes nobody and says why
     }
 
+    /// <summary>Build 5 (gaps; item 5, hit feedback): the bugs his rocket's blast struck count as his hits (so a kill mark comes), a blast of someone else's doesn't, nor men his blast struck.</summary>
+    [Fact]
+    public void HisRocketsBlastHitsCountAsHis()
+    {
+        const int me = 40; var up = Vector3.UnitY; var his = false;
+        Happening Blast(int by) => new(HappeningKind.Blast, 0, by, -1, 3, 0, 0, 0, up, 2); Happening Hit(int body, int other, ushort part) => new(HappeningKind.Hit, 0, body, other, part, 0, 0, 1, up, 0.5f);
+        Assert.True(DirectPart.Struck(Hit(7, me, 3), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(7, 99, 3), me, me, ref his));
+        Assert.False(DirectPart.Struck(Blast(me), me, me, ref his)); Assert.True(DirectPart.Struck(Hit(8, -1, 2), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(9, -1, 255), me, me, ref his));
+        Assert.False(DirectPart.Struck(Blast(77), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(10, -1, 2), me, me, ref his));
+    }
+
     /// <summary>Build 5 (gaps; item 24): with a loose man in hand, T takes him, not the first able man of his squad.</summary>
     [Fact]
     public void TTakesTheLooseManInHand()

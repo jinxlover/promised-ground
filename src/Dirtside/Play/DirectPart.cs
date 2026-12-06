@@ -248,13 +248,22 @@ public sealed class DirectPart : IPlayPart
         DirectHud.Said(ui, _said, _saidFor);
     }
 
+    /// <summary>Build 5 (gaps; item 5, hit feedback): whether happening <paramref name="h"/> is a hit of his (<paramref name="by"/>: who fires, <paramref name="body"/>: the man or vehicle driven).
+    /// A round's hit names him; a blast's hits name nobody (Other -1) but follow the Blast that names its shooter, so the bugs his rocket (or the Sower's) struck count too (<paramref name="his"/>
+    /// carries that along the list). Hits on men (What 255) never count.</summary>
+    public static bool Struck(in Happening h, int by, int body, ref bool his)
+    {
+        if (h.Kind == HappeningKind.Blast) his = h.Body >= 0 && (h.Body == by || h.Body == body);
+        return h.Kind == HappeningKind.Hit && h.Body != by && (h.Other == by && by >= 0 || his && h.Other < 0 && h.What != 255);
+    }
+
     /// <summary>After each step: a hit mark when his rounds struck a bug; his squad's men (every half second).</summary>
     public void OnTick(PlayContext c)
     {
-        if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body; var held = Data(c).Held ?? Held0; _struckN = 0;
+        if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body; var held = Data(c).Held ?? Held0; _struckN = 0; var his = false;
         foreach (ref readonly var h in c.Battle.Happenings)
         {
-            if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) { _hit = MathF.Max(_hit, held.HitMark); if (_struckN < _struck.Length) _struck[_struckN++] = h.Body; }
+            if (Struck(in h, by, _body, ref his)) { _hit = MathF.Max(_hit, held.HitMark); if (_struckN < _struck.Length) _struck[_struckN++] = h.Body; }
             else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1;
             else if (h.Kind == HappeningKind.Shot && h.What == 11 && h.Body == _body) _tremble = MathF.Min(1, _tremble + 0.45f); // Build 5: a rocket left the Sower's rack
             else if (h.Kind == HappeningKind.Shot && h.Body == by && _ride == Ride.Man && h.What != 6)
