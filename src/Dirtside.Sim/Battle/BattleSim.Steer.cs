@@ -254,13 +254,15 @@ public sealed partial class BattleSim
         Rounds(i, ref b, w, 0.5f, fx, b.X, b.Z, y, dir, most, far, hit, false, false); b.Act = Act.Fire; b.ActTime = 0; return true;
     }
 
-    /// <summary>A rocket from the launcher's tube along yaw and pitch (the blast-rules track). The player raises the tube himself: gravity pulls the rocket down as it pulls the AI's
-    /// (RocketPath). The AI's spread (HandSpread), the same back-blast (he can hurt his own men: BattleSim.Rockets.cs), one rocket at a time with launcher.reload between. Never from
+    /// <summary>A rocket from the launcher's tube along yaw and pitch (the blast-rules track). Gravity pulls it down as it pulls the AI's (RocketPath); his sight raises the tube for
+    /// the range of what it looks at. The AI's spread (HandSpread), the same back-blast (he can hurt his own men: BattleSim.Rockets.cs), one rocket at a time with launcher.reload between. Never from
     /// inside a bunker or a truck (he can't be driven there). One thread (StepSteer).</summary>
     private bool RocketAlong(int i, float yaw, float pitch)
     {
         ref var b = ref _b[i]; if (b.Role != Role.Launcher || b.Mounds <= 0 || b.Wait > 0 || b.Within >= 0 || b.Riding || !b.Able) return false; var w = _d.Launcher; var keys = i == _steerI ? _steerHeld : SteerKeys.None;
         var ground = _g.Walk(b.X, b.Z); var eye = b.InTrench ? ground + 0.38f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.3f : (keys & SteerKeys.Crouch) != 0 ? 0.9f : 1.35f);
+        // His sight is a range-finder: the tube is raised for whatever the sight line meets first (the ground, a wall, a body; his reach at most), so the rocket comes down where he looks.
+        var sight = RocketPath.Along(yaw, pitch); var far = _g.Strike(b.X, eye, b.Z, sight, w.Most); var met = far; if (Meets(i, b.X, eye, b.Z, sight, far, ref met, -1) >= 0) far = met; pitch += RocketPath.Raise(Motor, far);
         var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.6f; var dir = RocketPath.Along(yaw, pitch);
         b.Mounds--; b.Wait = _steerReloadOf = w.Reload; b.Act = Act.Fire; b.ActTime = 0; b.Cool = 0.5f; b.AimPitch = pitch; b.Up = b.InTrench;
         ref var f = ref _steerFx.Add(FxKind.Rocket, i, -1); f.X = b.X + dir.X * 0.6f; f.Z = b.Z + dir.Z * 0.6f; f.Y = eye + dir.Y * 0.6f; f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre;
