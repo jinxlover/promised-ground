@@ -20,7 +20,7 @@ public sealed partial class BattleSim
                 case FxKind.Burst: Blast(f.X, f.Z, f.Y, Rocket, f.A, f.B, f.At); break;
                 case FxKind.Spray: Lob(f); break;
                 case FxKind.Flame: Gout(f); break;
-                case FxKind.Pick: { ref var v = ref _b[f.B]; if (v.Carrier < 0 && !v.Gone && _b[f.A].Able && _b[f.A].Carries < 0) { v.Carrier = f.A; _b[f.A].Carries = f.B; v.InTrench = false; } break; }
+                case FxKind.Pick: { ref var v = ref _b[f.B]; if (v.Carrier < 0 && !v.Gone && OnTheGround(v) && _b[f.A].Able && _b[f.A].Carries < 0) { v.Carrier = f.A; _b[f.A].Carries = f.B; v.InTrench = false; } break; }
                 case FxKind.Put: Put(f.A); break;
                 case FxKind.Heal: { ref var v = ref _b[f.B]; if (v.Down && !v.Stable) { v.Stable = true; v.Work = 0; v.Hp = 30; Tally.Bandaged++; Fear(v.Group, v.X, v.Z, -5); } break; }
                 case FxKind.Bank: _g.Mound(f.X, f.Z, f.P, f.Q); _h.Add(new Happening(HappeningKind.Ground, 0.5f, _b[f.A].Id, -1, (ushort)GroundShape.Mound, f.X, f.Z, f.Q, default, f.P)); break;
@@ -32,6 +32,7 @@ public sealed partial class BattleSim
                 case FxKind.Toil: if (_w is not null) Toiled(f); break;
                 case FxKind.Wall: if (_w is not null) HurtWall((int)f.P, f.Q, f.X, f.Z, f.Y, f.A, f.At); break;
                 case FxKind.Die: if (_b[f.A].Act != Act.Dead && !Spared(ref _b[f.A])) { if (_b[f.A].Side == Side.Bugs) Tally.ByRounds++; else Tally.Bled++; Kill(f.A, default, 0, f.At); } break;
+                case FxKind.Rocket: FireRocket(f); break; // Build 4: a rocket leaves the tube (BattleSim.Rockets.cs)
                 case FxKind.Decide: Log(f.P > 0 ? f.A : _b[f.A].Id, f.P > 0, f.P > 0 ? f.Q > 0 ? Side.Bugs : Side.Humans : _b[f.A].Side, (Choice)f.W, (Why)f.V, f.X, f.Z, f.B); break;
             }
         }
@@ -102,7 +103,7 @@ public sealed partial class BattleSim
     private void Kill(int i, Vector3 push, float torn, float at)
     {
         ref var b = ref _b[i]; if (b.Act == Act.Dead) return; b.Act = Act.Dead; b.ActTime = 0; b.Hp = 0; b.VX = b.VZ = 0; b.Up = false; b.Down = false; b.Rushed = false; b.Broken = false; b.LastDeed = _tick; if (b.Carries >= 0) Put(i); b.Load = 0;
-        _h.Add(new Happening(HappeningKind.Death, at, b.Id, -1, 0, b.X, b.Z, 0, push, torn));
+        _h.Add(new Happening(HappeningKind.Death, at, b.Id, -1, 0, b.X, b.Z, 0, push, torn)); Fling(i, push, torn, at); // Build 4: a blast's dead fly (BattleSim.Thrown.cs)
         if (b.Side == Side.Humans) { Tally.MenLost++; Lost("Somebody of ours has died"); if (b.Riding) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } } if (b.Role == Role.Driver) Thrown(i); Fear(b.Group, b.X, b.Z, i == _squads[b.Group].Leader ? _d.People.LeaderDown : _d.People.MateDown); return; }
         Tally.BugsLost++; var h = _houses[b.Group]; if (_w is not null) Fallen(i); if (_w is null) { var cell = HeatAt(b.X, b.Z); h.Heat[cell] = MathF.Min(6, h.Heat[cell] + (b.Kind == Hurrier ? 0.14f : 0.5f)); }
         if (b.Role == Role.Beadle) { h.Shock = _tick + (int)(_d.Bugs.Shock * ISimView.TicksPerSecond); h.Accord *= 0.5f; Log(h.I, true, Side.Bugs, Choice.Hesitate, Why.BeadleDead, b.X, b.Z, b.Id); }
@@ -206,10 +207,10 @@ public sealed partial class BattleSim
     {
         var (kg, damage, pen) = what switch { Howitzer when size > 0 => (size, _d.Howitzer.Damage * MathF.Sqrt(size / MathF.Max(0.1f, _d.Howitzer.Kg)), _d.Howitzer.Pen), Howitzer => (_d.Howitzer.Kg, _d.Howitzer.Damage, _d.Howitzer.Pen), Mortar => (_d.Mortar.Kg, _d.Mortar.Damage, _d.Mortar.Pen), Grenade => (_d.Grenade.Kg, _d.Grenade.Damage, _d.Grenade.Pen), Rocket => (_d.Launcher.Kg, _d.Launcher.Damage, _d.Launcher.Pen), _ => (size, 150 * MathF.Sqrt(size), 2.5f) };
         Tally.Blasts++; if (_w is not null) { Fought(x, z); _w.Squares.Heat(x, z, _tick + 200); } _h.Add(new Happening(HappeningKind.Blast, at, _b[by].Id, struck >= 0 ? _b[struck].Id : -1, (ushort)what, x, z, up, Vector3.UnitY, kg)); var root = MathF.Cbrt(kg); var near = 2.3f * root; var far = 7.2f * root; var ground = _g.Walk(x, z); var node = _g.NodeOn(x, z); var inside = node != Footing.Nowhere && _g.TrenchDistance(x, z, out _) < 0.85f;
-        var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half); var u = new BurstAt(x, z, eye, near, far, damage, pen, root, at, node, by, what, struck, inside);
+        var eye = ground + MathF.Max(0.5f, up); var half = _g.Half; var r = far + 4; int x0 = HashAxis(x - r, half), x1 = HashAxis(x + r, half); var u = new BurstAt(x, z, eye, near, far, damage, pen, root, at, node, by, what, struck, inside); _blasting = true; // only a burst's dead are thrown (BattleSim.Thrown.cs)
         for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) BlastBody(_hashAt[e].I, u); }
-        if (_w is not null) { BlastSleepers(u, r); BlastInside(u, r); }
+        if (_w is not null) { BlastSleepers(u, r); BlastInside(u, r); } _blasting = false; // only a burst's dead are thrown (BattleSim.Thrown.cs)
         // Build 4 contract (critic 3.1): everything that explodes calls Blast and nothing else, and Blast runs these in this order after the damage and kills above.
         CraterAt(x, z, kg, root, inside, at);         // the ground track (Battle/BattleSim.Crater.cs): obeys the floor
         ThrowNear(u, r);                              // the blast-rules track (Battle/BattleSim.Thrown.cs): lying corpses thrown again
