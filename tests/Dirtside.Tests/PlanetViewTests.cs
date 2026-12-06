@@ -59,7 +59,9 @@ public class PlanetViewTests
     {
         var map = new LandMap(Planet, Planet.HalfSize, 8); map.Wait(); Assert.Equal(2, map.Version);
         // Rivers run across the land: every row or every column they cross must have water somewhere near the last one. Follow the one nearest the middle both ways.
-        static bool Blue(uint p) => (int)(p >> 16 & 255) - (int)(p & 255) > 12; const int n = LandMap.Side; var along = 0; for (var line = 0; line < n; line++) { var found = false; for (var i = 0; i < n && !found; i++) found = Blue(map.Pixels[line * n + i]); if (found) along++; } var down = 0; for (var i = 0; i < n; i++) { var found = false; for (var line = 0; line < n && !found; line++) found = Blue(map.Pixels[line * n + i]); if (found) down++; }
+        // Water is found by the look's own map water colour (planet.json "mapWater"), not by being blue: the approved palette's rivers are dark, not blue.
+        var w = Dirtside.Sim.Battle.BattleData.GameLook.MapWater; int wr = (int)(w[0] * 255 + 0.5f), wg = (int)(w[1] * 255 + 0.5f), wb = (int)(w[2] * 255 + 0.5f);
+        bool Blue(uint p) => Math.Abs((int)(p & 255) - wr) <= 2 && Math.Abs((int)(p >> 8 & 255) - wg) <= 2 && Math.Abs((int)(p >> 16 & 255) - wb) <= 2; const int n = LandMap.Side; var along = 0; for (var line = 0; line < n; line++) { var found = false; for (var i = 0; i < n && !found; i++) found = Blue(map.Pixels[line * n + i]); if (found) along++; } var down = 0; for (var i = 0; i < n; i++) { var found = false; for (var line = 0; line < n && !found; line++) found = Blue(map.Pixels[line * n + i]); if (found) down++; }
         Assert.True(Math.Max(along, down) == n, $"a river is seen in {along} rows and {down} columns of {n}"); map.Stop();
     }
 }
