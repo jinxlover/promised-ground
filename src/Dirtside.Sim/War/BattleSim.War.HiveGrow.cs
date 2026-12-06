@@ -50,7 +50,7 @@ public sealed partial class BattleSim
         }
         for (var k = 1; k < m.Places.Count; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; if (p.Nests == 0 && (p.Tower is null || p.Tower.Ruin) && (p.Pit is null || p.Pit.Ruin)) { p.State = HivePlace.Lost; Think("Lost a place: its tower, dig and nests are gone", p.X, p.Z); }
+            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; if (p.Nests == 0 && (p.Tower is null || p.Tower.Ruin) && (p.Pit is null || p.Pit.Ruin)) { p.State = HivePlace.Lost; Think("Lost a place: its tower, dig and nests are gone", p.X, p.Z); ColonyLost(p); /* v0.1.1: every place but the Hive's own is a colony */ }
         }
     }
 
@@ -62,7 +62,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A body of a nest deep asleep that isn't at work: nothing to step, copy or meet. Any thread (reads only).</summary>
-    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry);
+    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build);
 
     private int NearestPlace(float x, float z) { var best = -1; var bd = float.MaxValue; for (var k = 0; k < _hive.Places.Count; k++) { var p = _hive.Places[k]; if (p.State != HivePlace.Standing) continue; var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z); if (d < bd) { bd = d; best = k; } } return best; }
 
@@ -82,7 +82,7 @@ public sealed partial class BattleSim
             if (!Noticed(RaiseClock + k, can)) continue;
             var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = SeamFor(); var got = RaiseNest(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; // an order decided for the dead nest that had this slot is not this one's
-            SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; break;
+            SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true; /* v0.1.1: born at a woken colony */ p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; break;
         }
         Spread(total, size);
     }
@@ -98,7 +98,7 @@ public sealed partial class BattleSim
         var price = PlaceCost(); if (Stored(Side.Bugs, Good.Food) < price.Food + (NestMake()?.Cost.Food ?? 0)) return;
         var field = ChooseField(out var parent); m.LastSpread = _tick; if (field < 0) { Think("Full, but no field it can reach is free", w.Hive.X, w.Hive.Z); return; }
         Household? party = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 20 && m.PlaceOf[h.I] == parent && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && h.Plan != Plan.Attack) { party = h; break; } if (party is null) return;
-        var o = w.Planet.Patches[field]; var place = new HivePlace { Field = field, X = o.X, Z = o.Z, Room = hd.Place, State = HivePlace.Going, Party = party.I, Founded = _tick }; m.Places.Add(place); SetDoing(party.I, HiveMind.Founding); Decide(party, new Told(OrderKind.Move, 0, o.X, o.Z));
+        var o = w.Planet.Patches[field]; var place = new HivePlace { Field = field, X = o.X, Z = o.Z, Room = NestsFor(o.Full) * size /* v0.1.1 (A6.2): its size follows its field */, State = HivePlace.Going, Party = party.I, Founded = _tick }; m.Places.Add(place); SetDoing(party.I, HiveMind.Founding); Decide(party, new Told(OrderKind.Move, 0, o.X, o.Z));
         var from = m.Places[parent]; Think($"Full and food left: a nest walks out to raise a new place on the {NameOf(o.Good).ToLowerInvariant()} field {Vector2.Distance(new(from.X, from.Z), new(o.X, o.Z)) / 1000:F1} km away", o.X, o.Z);
     }
 
@@ -139,7 +139,7 @@ public sealed partial class BattleSim
         var o = w.Planet.Patches[p.Field]; var parent = m.Places[NearestPlace(o.X, o.Z) is >= 0 and var q ? q : 0]; var back = MathF.Atan2(parent.X - o.X, parent.Z - o.Z);
         if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz) && !Spot(burrowKind, h.X, h.Z, back, 10, 80, out bx, out bz)) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
         Pay(Side.Bugs, bc); var yaw = MathF.Atan2(bx - o.X, bz - o.Z); var burrow = DigDen(bx, bz, yaw, out var den); if (burrow < 0) { PayBack(Side.Bugs, bc); return; } m.PaidPlaces++;
-        p.Burrow = burrow; p.Den = den; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; Mend(p, index);
+        p.Burrow = burrow; p.Den = den; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; m.ColoniesMade++; /* v0.1.1: a colony too */ Mend(p, index);
         h.Burrow = burrow; h.HomeX = _burrows[burrow].MouthX; h.HomeZ = _burrows[burrow].MouthZ; m.PlaceOf[h.I] = index; GoHome(h);
         Think($"A new place on the {NameOf(o.Good).ToLowerInvariant()} field: its burrow, dig, psy tower and gardens rising. Nests once the burrow stands", bx, bz);
     }
@@ -266,7 +266,7 @@ public sealed partial class BattleSim
     /// <summary>What a worker of the Hive is asked to do (its household's thinking, any thread). True: it keeps the job the Hive gave it.</summary>
     private bool Employs(Household h, int i, ref Body b, ref Task k)
     {
-        if (_hive.Wild.Length <= h.I || _hive.Wild[h.I] || k.Duty is not (Duty.Fetch or Duty.Carry)) return false;
+        if (_hive.Wild.Length <= h.I || _hive.Wild[h.I]) return false; if (b.Role == Role.Mason && k.Duty == Duty.Build) return Employable(h); /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (k.Duty is not (Duty.Fetch or Duty.Carry)) return false;
         return b.Role == Role.Porter || h.Plan is not (Plan.Attack or Plan.Back) && _hive.Doing[h.I] == HiveMind.Home;
     }
 

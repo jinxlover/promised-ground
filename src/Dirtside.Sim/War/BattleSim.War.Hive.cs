@@ -13,15 +13,17 @@ public sealed partial class BattleSim
     /// <summary>One of ours hurt one of this household. They answer at once, whoever they are. One thread.</summary>
     private void Stung(Household h, int by)
     {
-        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < _hive.Deep.Length) _hive.Deep[h.I] = false; Woken(h.X, h.Z); if ((uint)by >= (uint)_b.Length || _hive.PlaceOf.Length == 0) return;
+        // v0.1.1 (A6): a watcher shot at runs home and wakes nothing; a colony's nest wakes its colony only; the Hive's own (or one no place owns) turns the Hive to war.
+        var m = _hive; var k = (uint)h.I < (uint)m.PlaceOf.Length ? m.PlaceOf[h.I] : -1; if (k >= 0 && m.Doing[h.I] == HiveMind.Watching && _w!.WokenAt < 0) { h.StungAt = _tick; if (!On(CheatKind.CommandBugs)) GoHome(h); return; }
+        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if (k > 0 && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
         // Where that came from: one who hurt it from within hive.hear is found there; from further off it knows only the way it came (a mark hive.hear metres along it), as a player sees an alert.
         ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; }
         var p = HomePlace(h); if (p is not null && (ax - p.X) * (ax - p.X) + (az - p.Z) * (az - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = ax; p.ThreatZ = az; } Spotted(ax, az, 1, false); if (o.Role != Role.Crew) RecordReach(ax, az, d); // how far our firing line reaches from there (Build 4: where its tunnels come up). Not the guns' crews: shells from kilometres back would leave no ground "outside our reach"
         if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) Decide(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay
     }
 
-    /// <summary>The first blood, or the first damage to a building of theirs. From here on it is war for good.</summary>
-    private void Woken(float x, float z) { var w = _w!; if (w.WokenAt >= 0) return; w.WokenAt = _tick; Tell(NewsKind.Alarm, "The Hive is awake", x, z); Think("Hurt here. Waking every nest", x, z); }
+    /// <summary>The Hive turns to war (v0.1.1: by the three rules of the opening, BattleSim.War.HiveOpen.cs). From here on it is war for good.</summary>
+    private void Woken(float x, float z) { var w = _w!; if (w.WokenAt >= 0) return; w.WokenAt = _tick; Tell(NewsKind.Alarm, "The Hive is awake", x, z); Think("Waking every nest", x, z); }
 
     private void StepHive()
     {
@@ -29,12 +31,13 @@ public sealed partial class BattleSim
         var second = _tick % 20;
         if (second == 3) { CountHive(); LinkHive(); }
         else if (second == 9) GrowHive();
-        else if (second == 15) WorkHive();
+        else if (second == 15) { WorkHive(); MasonsHive(); } // v0.1.1: builders (BattleSim.War.HiveOpen.cs)
+        else if (second == 1) Opening(); // v0.1.1: how the war opens (BattleSim.War.HiveOpen.cs)
         else if (second == 17) WildHive();
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
-        FlushHand(); PourDust();
+        FlushHand(); PourDust(); Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
         if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
         if (w.WokenAt >= 0 && !On(CheatKind.CommandBugs) && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
@@ -94,7 +97,7 @@ public sealed partial class BattleSim
     public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !StandsSeen(s) || !s.Known && !ShowAll) continue; /* Build 5 (fog): as last seen */ var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
 
     /// <summary>Which way a waiting household looks: away from its home, the way trouble comes from.</summary>
-    private Vector3 Facing(Household h) { var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }
+    private Vector3 Facing(Household h) { if (WatchFacing(h, out var at)) return at; /* v0.1.1: a watcher looks at us */ var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }
     /// <summary>Where a household goes that is called back: home, to its own spot at its own place.</summary>
     private void RetreatWar(Household h) { var (x, z) = HomeSpot(h); h.GoX = x; h.GoZ = z; NewGoal(h, _g.CellAt(h.GoX, h.GoZ)); }
 }

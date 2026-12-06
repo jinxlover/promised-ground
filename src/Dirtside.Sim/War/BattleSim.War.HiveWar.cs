@@ -70,11 +70,12 @@ public sealed partial class BattleSim
 
     // ---- Defence: our people near a place, or one of its buildings hurt: its nests at home go out; at the Hive, others come to help. Called home when nobody has been there for a minute.
 
-    private void Defend()
+    /// <summary>AwakeOnly (v0.1.1, the opening): before the Hive turns only woken colonies defend, each alone.</summary>
+    private void Defend(bool awakeOnly = false)
     {
         var m = _hive; var hd = _d.Hive; for (var k = 0; k < m.Places.Count; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var men = MenNear(p.X, p.Z, hd.Guard, Fresh, out var tx, out var tz); var felt = _tick - p.ThreatAt < Fresh; if (felt && men == 0) { tx = p.ThreatX; tz = p.ThreatZ; men = 4; }
+            var p = m.Places[k]; if (p.State != HivePlace.Standing || awakeOnly && (k == 0 || p.AwakeAt < 0)) continue; var men = MenNear(p.X, p.Z, hd.Guard, Fresh, out var tx, out var tz); var felt = _tick - p.ThreatAt < Fresh; if (felt && men == 0) { tx = p.ThreatX; tz = p.ThreatZ; men = 4; }
             if (men == 0 && !felt) { if (p.DefendSince >= 0 && _tick - Math.Max(p.ThreatAt, p.DefendSince) > 60 * ISimView.TicksPerSecond) { p.DefendSince = -1; foreach (var h in _houses) if (h.Used > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Defending) GoHome(h); Think("Nobody of theirs near this place any more: the nests go home", p.X, p.Z); } continue; }
             var pd = Pd; var need = (pd.DefendBase + pd.DefendPerMan * men) * pd.DefendMargin; var have = 0; /* hive.json probe.defend* */ foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Defending && m.PlaceOf[h.I] == k) { have += h.Fighters; Send(h, tx, tz); }
             for (var pass = 0; pass < 2 && have < need; pass++) foreach (var h in _houses)
@@ -82,7 +83,7 @@ public sealed partial class BattleSim
                 if (have >= need) break; if (!Free(h) || h.Plan == Plan.Attack) continue; var own = m.PlaceOf[h.I] == k; if (pass == 0 != own) continue; if (!own && (k != 0 || Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)) > 6000)) continue;
                 SetDoing(h.I, HiveMind.Defending); m.PlaceOf[h.I] = k; have += h.Fighters; Send(h, tx, tz);
             }
-            if (p.DefendSince < 0) { p.DefendSince = _tick; Think($"{(k == 0 ? "The Hive" : "A place")} is threatened ({men} of theirs seen): {have} bugs go out to meet them", tx, tz); }
+            if (p.DefendSince < 0) { p.DefendSince = _tick; Think($"{(k == 0 ? "The Hive" : "A colony")} is threatened ({men} of theirs seen): {have} bugs go out to meet them", tx, tz); }
         }
     }
 
