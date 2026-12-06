@@ -1,18 +1,111 @@
 namespace Dirtside.Sim.Battle;
 
 // Build 5 (C0, critic C1; item 24). OWNER: the select track (wave 1).
-// Ctrl+number on loose men: one Detach order a man (Group: his body Id, What: the number), then one with Group -1 to end it. The men split off as a new squad (more than 11: several,
-// joined as a band; riflemen and Engineers apart). CopyMade then lists the new squads; DetachWhy says why men were left out. Until select fills it in, every Detach is refused.
+// Ctrl+number on loose men, and any order given to loose men: one Detach order a man (Group: his body Id, What: the number, 0: none), then one with Group -1 to end it. The men
+// split off as a new squad: copied in order into the places of a free squad slot (his job, kit, rank and ammunition travel on the man), their old places left as nobody.
+// More than a squad's places: several squads, joined as one band. Riflemen and Engineers never share a squad (the trade belongs to the squad): two squads (or bands). CopyMade then
+// lists the new squads as the player sees them (a band by its head); DetachWhy says why men were left out. Only in a war: a plain battle has no free squad slots.
+// Nobody is made and nothing is paid: it only uses squad slots. Small squads are never topped up (item 25): they grow through medics and hospitals, or by joining.
 public sealed partial class BattleSim
 {
     [Save.Made("the answer to the last Detach, read by the hands in the same frame")] private string _detachWhy = "";
+    /// <summary>The men named by the Detach orders of this tick (body Ids), until the order that ends it.</summary>
+    [Save.Made("the men of a Detach being given between two steps; empty once it ends")] private readonly int[] _detachMen = new int[256];
+    [Save.Made("how many men a Detach has been given so far, and on which tick")] private int _detachN, _detachAt = -1;
+    /// <summary>The squads the last Detach made, as the player sees them (a band by its head).</summary>
+    [Save.Made("the answer to the last Detach, read by the hands in the same frame")] private readonly int[] _made = new int[32];
+    [Save.Made("how many squads the last Detach made")] private int _madeN;
+    /// <summary>Scratch while moving men: their places, riflemen first.</summary>
+    [Save.Made("scratch of one Detach, empty between steps")] private readonly int[] _detachTake = new int[256], _detachSort = new int[256];
 
     /// <summary>One Detach order (Battle/BattleSim.Orders.cs passes it here before anything else, in battles and wars alike).</summary>
-    private void DetachOrder(in Dirtside.Sim.Order o) { if (o.Group < 0) _detachWhy = Detach([], o.What); }
-
-    /// <summary>Splits these men (body Ids) off as a new squad under the Ctrl number. Why it was refused, or "" when it was done. Stub: refused.</summary>
-    internal string Detach(ReadOnlySpan<int> men, int number) => "Not built yet";
+    private void DetachOrder(in Dirtside.Sim.Order o)
+    {
+        if (o.Group >= 0) { if (_detachAt != _tick) { _detachN = 0; _detachAt = _tick; } if (_detachN < _detachMen.Length) _detachMen[_detachN++] = o.Group; return; }
+        var n = _detachAt == _tick ? _detachN : 0; _detachN = 0; _detachAt = -1; _detachWhy = Detach(_detachMen.AsSpan(0, n), o.What);
+    }
 
     public string DetachWhy => _detachWhy;
-    public int CopyMade(Span<int> into) => 0;
+    public int CopyMade(Span<int> into) { var n = Math.Min(_madeN, into.Length); _made.AsSpan(0, n).CopyTo(into); return n; }
+
+    /// <summary>Why this man can't be split off now, or null when he can.</summary>
+    private string? CantDetach(int i)
+    {
+        ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers)) return "Only riflemen and Engineers can be split off";
+        if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
+        if (b.Broken) return "He is running: wait until he steadies";
+        if (b.Within >= 0 || b.Riding || b.Where is 3 or 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
+        if (b.Carries >= 0) return "He is carrying a man";
+        if (i == _steerI) return "The man you drive stays with his squad";
+        return null;
+    }
+
+    /// <summary>Splits these men (body Ids) off as new squads. The number is the hands' Ctrl number (0: none); the rules don't keep it. Why men were left out or all was refused,
+    /// or "" when everybody went. Nothing moves when there is no room for every new squad. One thread, between steps.</summary>
+    internal string Detach(ReadOnlySpan<int> men, int number)
+    {
+        _madeN = 0; if (_w is null) return "Squads can be split only in a war"; if (men.Length == 0) return "Nobody to split off";
+        string? why = null; var n = 0; var most = Math.Min(_detachTake.Length, Math.Max(1, _d.Detach.MostMen));
+        foreach (var id in men)
+        {
+            var i = SlotOf(id); if (i < 0) continue; if (CantDetach(i) is { } no) { why ??= no; continue; }
+            var twice = false; for (var k = 0; k < n; k++) twice |= _detachTake[k] == i; if (twice) continue; if (n == most) { why ??= $"{most} men at most at once"; break; } _detachTake[n++] = i;
+        }
+        if (n == 0) return why ?? "Nobody to split off";
+        // A whole squad (every man still standing in it) on its own, in no band: it isn't copied, it simply is the squad.
+        var first = _squads[_b[_detachTake[0]].Group]; var one = true; for (var k = 1; k < n; k++) one &= _b[_detachTake[k]].Group == first.I;
+        if (one && first.Band < 0 && Standing(first) == n) { _made[_madeN++] = first.I; return why ?? ""; }
+        // Riflemen first, then Engineers, each in the order given: one or more squads each.
+        int soldiers = 0, at = 0, size = Math.Max(1, _d.Squads.Size); for (var pass = 0; pass < 2; pass++) for (var k = 0; k < n; k++) if (_squads[_b[_detachTake[k]].Group].Trade == Trade.Soldiers == (pass == 0)) { _detachSort[at++] = _detachTake[k]; if (pass == 0) soldiers++; }
+        var need = (soldiers + size - 1) / size + (n - soldiers + size - 1) / size; if (FreeSquads(need) < need) return "No room for another squad";
+        if (soldiers > 0) Muster(_detachSort.AsSpan(0, soldiers), size); if (n > soldiers) Muster(_detachSort.AsSpan(soldiers, n - soldiers), size);
+        return why ?? "";
+    }
+
+    /// <summary>How many squad slots are free, counting no further than enough.</summary>
+    private int FreeSquads(int enough) { var n = 0; for (var k = 0; k < Infantry && n < enough; k++) { var q = _squads[k]; if (q.Spare && q.Used == 0 || Empty(q.First, q.Count)) n++; } return n; }
+
+    /// <summary>Men of one trade into new squads of at most size, joined as a band when more than one. The new squads go into <see cref="_made"/> (a band once, by its head).</summary>
+    private void Muster(ReadOnlySpan<int> men, int size)
+    {
+        var head = -1; for (var from = 0; from < men.Length;)
+        {
+            var k = FreeSquad(); if (k < 0) return; var q = _squads[k]; var take = men.Slice(from, Math.Min(Math.Min(size, q.Count), men.Length - from)); from += take.Length; NewSquad(q, _squads[_b[take[0]].Group], take);
+            if (head < 0) { head = k; if (_madeN < _made.Length) _made[_madeN++] = k; } else { q.Band = head; _squads[head].Band = head; }
+        }
+    }
+
+    /// <summary>A free squad slot takes these men: what the squad was told to keep (hold fire, Hold, formation) comes from the squad of the first of them; it starts standing (Stop),
+    /// under the player's hand (taken from the AI commander), in no band, with no orders waiting. Each man is copied into the next place and his old place is left as nobody.</summary>
+    private void NewSquad(Squad q, Squad from, ReadOnlySpan<int> men)
+    {
+        LeaveBand(q); q.Trade = from.Trade; q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
+        q.Player = true; q.Aide = 0; q.Band = -1; q.Kills = 0; q.Site = -1; q.SiteAt = -1; q.Way = 0; q.Fetcher = -1; q.Truck = -1; q.Enter = -1; q.Follows = -1; q.Face = float.NaN; q.Patrols = q.Suspended = q.Forced = q.Away = q.Quick = q.Led = false;
+        q.QueueN = 0; Array.Clear(q.QHas); Array.Fill(q.PendAt, -1); q.Hand = q.Trade == Trade.Engineers ? 1 : 0; q.Heaped = 0; q.HeapWork = 0; q.JoinWay = 0; q.Wall = -1; q.Officer = -1; q.OfficerId = 0; q.Lookout = q.Anchor = -1; q.AnchorX = q.AnchorZ = float.NaN;
+        q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo;
+        float x = 0, z = 0; for (var j = 0; j < men.Length; j++)
+        {
+            var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; ref var b = ref _b[dst];
+            b = _b[src]; b.Id = NewId(dst); b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
+            _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
+            q.PostX[j] = b.X; q.PostZ[j] = b.Z; q.PostNode[j] = node == Footing.Nowhere ? -1 : node; q.PostYaw[j] = b.Yaw; x += b.X; z += b.Z;
+            if (old.Officer == src) { q.Officer = dst; q.OfficerId = b.Id; old.Officer = -1; } // the officer goes with his men
+            if (old.Fetcher == src) old.Fetcher = -1; if (old.Lookout == src) old.Lookout = -1; if (old.Anchor == src) old.Anchor = -1;
+            if ((uint)src < (uint)_medicFor.Length && (uint)dst < (uint)_medicFor.Length) { _medicFor[src] = _medicWard[src] = _medicFor[dst] = _medicWard[dst] = -1; }
+            _b[src] = Nobody(_b[src].Id, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
+            if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
+        }
+        q.X = q.GoX = x / men.Length; q.Z = q.GoZ = z / men.Length; q.Leader = q.OldLeader = q.First;
+    }
+
+    /// <summary>One man as his profile card shows him (item 24), by body Id.</summary>
+    public bool CopyMan(int body, out ManInfo man)
+    {
+        man = default; var i = SlotOf(body); if (i < 0) return false; ref var b = ref _b[i]; if (b.Gone || b.Side != Side.Humans) return false;
+        float toNext = 0; var steps = _d.Veterancy.Levels; if (steps is not null && b.Level < steps.Length) { float from = b.Level == 0 ? 0 : steps[b.Level - 1].Xp, to = steps[b.Level].Xp; toNext = to > from ? Math.Clamp((b.Xp - from) / (to - from), 0, 1) : 0; }
+        var w = WeaponOf(b); var ammo = w.Magazine > 0 ? Math.Clamp((b.Mags + b.Rounds / (float)w.Magazine) / (w.Magazines + 1), 0, 1) : 1;
+        var officer = b.Group < Infantry && _squads[b.Group].Officer == i && _squads[b.Group].OfficerId == b.Id;
+        man = new ManInfo((byte)b.Role, (byte)Math.Min(255, b.Slot), b.Level, toNext, b.Full > 0 ? Math.Clamp(b.Hp / b.Full, 0, 1) : 0, b.Rounds, b.Mags, b.Grenades, b.Kit, officer, b.Where, GroupOf(body), b.Heavy, b.Broken && b.Act != Act.Dead, ammo);
+        return true;
+    }
 }

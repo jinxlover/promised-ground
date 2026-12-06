@@ -1,0 +1,205 @@
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+// Build 5, item 4 (the owner's option B) and item 24: the command panel at the bottom right, one panel with one owner (critic C1). A classic grid of 4 x 3 buttons, each with its key
+// in the corner: Move, Attack move, Stop, Hold / Build (or Trench, or the Sower's Fire mission), Fall back, Hold fire, Patrol / Join, Split, Commander, Deconstruct. The header is only
+// the name. No Back button: clicking off the unit closes it. The formations stay as a slim row under the grid. With riflemen or Engineers in hand a small profile card per man
+// stands above the grid (his job, rank, health, ammunition, kit). The Build menu (WarBar.cs) opens above the whole block, its width, growing upward, each builder its own list.
+// Stand-ins only: plain boxes, colours and letters. Numbers: data/interface.json "profile".
+public sealed partial class Commands
+{
+    /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
+    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Vehicle, Guns }
+
+    private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
+    private static readonly (string Name, string Says, Formation? Shape, string Deed)[] Rows = [("auto", "Auto", null, ""), ("line", "Line", Formation.Line, "line"), ("loose", "Loose", Formation.Loose, "loose"), ("column", "Column", Formation.Column, "column"), ("ring", "Ring", Formation.Ring, "ring")];
+    /// <summary>One grid button: its tutorial name, its words, the deed of its key (for the corner), or a fixed key.</summary>
+    private readonly record struct Cell(string Name, string Says, string Key);
+    private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
+        CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
+        CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
+        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct");
+    private const float PanelWide = 4 * 92 + 22, CellWide = 88, CornerRight = 164;
+    private PanelKind _kind; private bool _engineerIn; private float _kindAt = -9; private readonly byte[] _vehicle = new byte[512]; private readonly int[] _rideGroup = new int[256], _rideBody = new int[256];
+
+    /// <summary>What the panel stands for now (for the tests and the build bar).</summary>
+    public PanelKind Panel => _kind;
+
+    /// <summary>The panel's kind from what is in hand: workers, else the first kind found among the groups (Engineers before a Plough before rifles before vehicles before guns).</summary>
+    private PanelKind KindNow(PlayContext c)
+    {
+        if (_workers) return PanelKind.Workers; if (_chosen.Count == 0) return PanelKind.None; var best = PanelKind.None;
+        for (var i = 0; i < _n; i++)
+        {
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) == 1 ? PanelKind.Sower : PanelKind.Vehicle, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, _ => PanelKind.None };
+            if (k != PanelKind.None && (best == PanelKind.None || k < best)) best = k;
+        }
+        return best;
+    }
+
+    /// <summary>What kind of vehicle a vehicle group drives: 1 the Sower (the gun truck's truck), 2 the howitzer tank, 3 the Ox; 0 not known. Found from the body its crew ride, twice a second.</summary>
+    private byte VehicleOf(PlayContext c, int group)
+    {
+        if ((uint)group >= (uint)_vehicle.Length) return 0; if (_now - _kindAt < 0.5f) return _vehicle[group]; _kindAt = _now; Array.Clear(_vehicle); var n = 0;
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (n == _rideGroup.Length || b.Side != Side.Humans || b.Where != 4 || b.Within < 0 || b.Act == Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and < 512 and var g) || Find(g) is not (>= 0 and var i) || _g[i].Kind != GroupKind.Vehicle) continue;
+            _rideGroup[n] = g; _rideBody[n++] = b.Within;
+        }
+        if (n > 0) foreach (ref readonly var v in c.Battle.Bodies) { var k = Array.IndexOf(_rideBody, v.Id, 0, n); if (k >= 0) _vehicle[_rideGroup[k]] = c.Battle.Kinds[v.Kind].Name switch { "truck" => 1, "howitzer_tank" => 2, "battle_tank" => 3, _ => 0 }; }
+        return _vehicle[group];
+    }
+    private string VehicleName(PlayContext c, in GroupInfo g) => VehicleOf(c, g.Number) switch { 1 => $"Sower {g.Number + 1}", 2 => $"Howitzer tank {g.Number + 1}", 3 => $"Ox {g.Number + 1}", _ => NameOf(g) };
+
+    /// <summary>The header: only the name (the owner: no reach, no counts).</summary>
+    private string _header = ""; private int _headerKey = int.MinValue;
+    private string Header(PlayContext c)
+    {
+        var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
+        if (_workers) return _header = "Workers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
+        if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Engineers => $"Engineers #{_g[first].Number + 1}", GroupKind.Vehicle => VehicleName(c, _g[first]), _ => NameOf(_g[first]) };
+        return _header = many > 1 ? $"{name} and {many - 1} more" : name;
+    }
+
+    /// <summary>Every frame: the builder the panel stands for, for the build bar (PlayContext.Builder).</summary>
+    private void Builder(PlayContext c)
+    {
+        _kind = KindNow(c); _engineerIn = false; if (_kind == PanelKind.Squad) foreach (ref readonly var b in c.Battle.Bodies) if (b.Role == RoleEngineer && b.Side == Side.Humans && b.Act != Act.Dead && _chosen.Contains(c.Battle.GroupOf(b.Id)) && (_menN == 0 || ManAt(b.Id) >= 0)) { _engineerIn = true; break; }
+        c.Builder = _kind switch { PanelKind.Engineers => "engineers", PanelKind.Plough => "plough", PanelKind.Workers => "workers", PanelKind.Squad => "squad", _ => "" };
+    }
+    private const int RoleEngineer = 13; // Battle/State.cs Role.Engineer
+
+    private Vector2 _blockAt, _blockSize; private bool _panelShown;
+
+    private void DrawPanel(PlayContext c, IUi ui)
+    {
+        _panelShown = false; if (c.MapOpen || c.Direct != DirectView.None || _kind == PanelKind.None) return; var walkers = HasWalkers();
+        var cards = CardsLayout(c); var tall = ui is Ui u0 && u0.Where("panel orders", out var was) ? was.Size.Y : 190; var at = new Vector2(ui.Size.X - CornerRight - PanelWide, ui.Size.Y - 8 - tall);
+        _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
+        if (cards.Y > 0) DrawCards(c, ui, _blockAt);
+        if (ui.Panel("orders", "", at, new Vector2(PanelWide, 0), false))
+        {
+            ui.Text(Header(c), Ui.Bone, 16);
+            var guns = _kind == PanelKind.Guns; var hands = _kind == PanelKind.Workers; var noWalk = hands ? "Workers go where the work is" : !walkers ? "Guns stay where they are" : null;
+            Grid(c, ui, CMove, noWalk, false); Grid(c, ui, CAttack, noWalk, true); Grid(c, ui, CStop, hands ? noWalk : null, true); Grid(c, ui, CHoldIt, hands ? noWalk : null, true);
+            if (_kind == PanelKind.Sower) { Grid(c, ui, CFire, null, false); }
+            else
+            {
+                if (_kind == PanelKind.Squad) Grid(c, ui, CTrench, _engineerIn ? null : "Nobody of them can dig: a squad's engineer digs it", false);
+                else Grid(c, ui, CBuildIt, _kind is PanelKind.Engineers or PanelKind.Plough or PanelKind.Workers ? c.War is null ? "Only in a war" : null : "They build nothing", false);
+                Grid(c, ui, CBack, noWalk, true); Grid(c, ui, CHoldFire, noWalk, true); Grid(c, ui, CPatrol, noWalk, true);
+                if (_kind != PanelKind.Vehicle)
+                {
+                    Grid(c, ui, CJoin, hands ? noWalk : JoinWhy(), false); Grid(c, ui, CSplit, hands ? noWalk : PartWhy(), true);
+                    Grid(c, ui, CAide, hands ? noWalk : !_atWar ? "Only in a war" : guns ? "Guns stay yours" : null, true);
+                    Grid(c, ui, CUndo, _kind is PanelKind.Engineers or PanelKind.Plough or PanelKind.Workers && c.War is not null ? null : "Only builders take things down", true);
+                }
+            }
+            if (_kind is PanelKind.Squad or PanelKind.Engineers)
+            {
+                ui.Space(2); for (var i = 0; i < Rows.Length; i++)
+                {
+                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; var says = Rows[i].Says; if (ui.Button(lit ? "[" + says + "]" : says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                }
+            }
+        }
+        ui.EndPanel(); if (ui is Ui u) Corners(c, ui, u);
+    }
+
+    /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Four to a row.</summary>
+    private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same)
+    {
+        if (same) ui.SameLine(); ui.Call(cell.Name); if (!ui.Button(cell.Says, CellWide, off)) return;
+        switch (cell.Name)
+        {
+            case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
+            case "order.back": Do(c, "back", false); break; case "order.holdfire": Do(c, "holdfire", false); break; case "order.patrol": Do(c, "patrol", false); break;
+            case "order.join": if (Loose(c)) JoinChosen(c); break; case "order.part": if (Loose(c)) PartChosen(c); break;
+            case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
+            case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
+            case "order.firemission": FireMission(c); break;
+        }
+    }
+
+    /// <summary>Each grid button's key, small in its top right corner.</summary>
+    private void Corners(PlayContext c, IUi ui, Ui u)
+    {
+        var m = c.Map; foreach (var cell in (ReadOnlySpan<Cell>)[CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo])
+        {
+            if (!u.Where(cell.Name, out var p)) continue; var key = cell.Key == "" ? "Ctrl+U" : KeyMap.Shown(m[cell.Key]); ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11);
+        }
+    }
+
+    /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
+    private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; c.Deeds.Did("order firemission"); }
+    private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) != 1) return false; any = true; } return any; }
+    /// <summary>The fire mission given: a spot, or a line the salvo walks along.</summary>
+    private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
+    {
+        for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) Give(c, new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y));
+        _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say("Fire mission: the Sower fires once it stands facing there with its legs down");
+    }
+
+    // ---- The profile cards (item 24): one small box a man, up to profile.most, then "+n".
+
+    private readonly int[] _cardIds = new int[64]; private int _cardN, _cardAll, _cardPer; private Vector2 _cardAt, _cardSize; private int _cardOver = -1;
+    private static readonly string[] Tags = ["RF", "SG", "MD", "MG", "AS", "LN", "CR", "", "", "", "", "", "", "EN", "WK", "DR", "", "FL", "SH", "MK"], Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Worker", "Driver", "", "Flamer", "Short gun", "Marksman"];
+    private static readonly Vector4[] JobInk = [new(0.30f, 0.34f, 0.26f, 1), new(0.42f, 0.36f, 0.20f, 1), new(0.55f, 0.55f, 0.58f, 1), new(0.48f, 0.22f, 0.16f, 1), new(0.40f, 0.26f, 0.20f, 1), new(0.46f, 0.30f, 0.12f, 1), new(0.3f, 0.3f, 0.3f, 1)];
+    private static Vector4 InkOf(byte role) => role < 7 ? JobInk[role] : role == RoleEngineer ? new Vector4(0.22f, 0.32f, 0.42f, 1) : role >= 17 ? new Vector4(0.44f, 0.20f, 0.30f, 1) : JobInk[6];
+    private readonly KitInfo[] _kits = new KitInfo[32]; private int _kitN; private float _kitsAt = -9; private readonly string[] _kitLetters = new string[32];
+
+    /// <summary>Which men get a card now, and the size of the cards' box (0 high: none).</summary>
+    private Vector2 CardsLayout(PlayContext c)
+    {
+        _cardN = _cardAll = 0; var look = Look.Profile; var most = Math.Clamp(look.Most, 1, _cardIds.Length);
+        if (_menN > 0) { for (var k = 0; k < _menN; k++) { if (_cardN < most) _cardIds[_cardN++] = _men[k]; _cardAll++; } }
+        if (_kind is PanelKind.Squad or PanelKind.Engineers && _chosen.Count > _partialN)
+            foreach (ref readonly var b in c.Battle.Bodies)
+            {
+                if (b.Side != Side.Humans || b.Act is Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and var g) || !_chosen.Contains(g) || Partial(g) || !ManKind(g)) continue; if (_cardN < most) _cardIds[_cardN++] = b.Id; _cardAll++;
+            }
+        if (_cardN == 0) return Vector2.Zero; _cardSize = new Vector2(look.Card.Length > 0 ? look.Card[0] : 38, look.Card.Length > 1 ? look.Card[1] : 50); var gap = look.Gap;
+        _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer; return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap);
+    }
+    private Vector2 CardAt(int k) => _cardAt + new Vector2(4 + k % _cardPer * (_cardSize.X + Look.Profile.Gap), 4 + k / _cardPer * (_cardSize.Y + Look.Profile.Gap));
+
+    private void DrawCards(PlayContext c, IUi ui, Vector2 at)
+    {
+        _cardAt = at; var h = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 8 - Look.Profile.Gap; ui.Box(at, new Vector2(PanelWide, h), Dark, 4); ui.Call("profile.cards", at, new Vector2(PanelWide, h));
+        if (c.War is { } w && _now - _kitsAt > 1) { _kitsAt = _now; _kitN = w.CopyKits(_kits); for (var k = 0; k < _kitN; k++) _kitLetters[k] = _kits[k].Shown.Length > 0 ? _kits[k].Shown[..1].ToUpperInvariant() : "?"; }
+        for (var k = 0; k < _cardN; k++)
+        {
+            if (!c.Battle.CopyMan(_cardIds[k], out var man)) continue; var p = CardAt(k); var s = _cardSize; var job = man.Officer ? new Vector4(0.62f, 0.52f, 0.22f, 1) : InkOf(man.Role);
+            if (ManAt(_cardIds[k]) >= 0 || _menN == 0) ui.Box(p - new Vector2(1, 1), s + new Vector2(2, 2), man.Broken ? Grey : White with { W = 0.6f }, 3); ui.Box(p, s, job, 3);
+            var tag = man.Officer ? "OF" : man.Role < Tags.Length ? Tags[man.Role] : ""; ui.TextAt(p + new Vector2(s.X / 2, 3), tag, White, 13, true);
+            for (var r = 0; r < Math.Min((int)man.Level, Math.Max(0, Look.Profile.Bars)); r++) ui.Box(p + new Vector2(3, 20 + r * 4), new Vector2(8, 2.5f), Amber, 0); // rank
+            for (int bit = 0, n = 0; bit < _kitN && n < 3; bit++) if ((man.Kit & 1u << bit) != 0) ui.TextAt(p + new Vector2(s.X - 9 - n++ * 8, 19), _kitLetters[bit], Quiet, 10);
+            Bar(p + new Vector2(3, s.Y - 10), s.X - 6, man.Health, man.Health < 0.35f ? Red : Green); Bar(p + new Vector2(3, s.Y - 5), s.X - 6, man.Ammo, man.Ammo < 0.25f ? Red : White with { W = 0.55f });
+            if (k == _cardOver) ui.Hint(p, s, CardWords(c, man));
+        }
+        if (_cardAll > _cardN) { var p = CardAt(_cardN); ui.TextAt(p + new Vector2(_cardSize.X / 2, _cardSize.Y / 2 - 8), "+" + Num(_cardAll - _cardN), White, 14, true); }
+        void Bar(Vector2 p, float wide, float part, Vector4 ink) { ui.Box(p, new Vector2(wide, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.85f)); ui.Box(p, new Vector2(wide * Math.Clamp(part, 0.02f, 1), 3), ink); }
+    }
+
+    private string _cardWords = ""; private (int Id, int Hp, int Rounds, int Mags, int Level) _cardWordsOf = (-1, 0, 0, 0, 0);
+    /// <summary>The hover words for the card under the mouse: made again only when he changes.</summary>
+    private string CardWords(PlayContext c, in ManInfo m)
+    {
+        var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
+        var kit = ""; for (var bit = 0; bit < _kitN; bit++) if ((m.Kit & 1u << bit) != 0) kit += (kit == "" ? ", kit: " : ", ") + _kits[bit].Shown.ToLowerInvariant();
+        var rank = m.Level switch { 0 => "green", 1 => "seasoned", 2 => "veteran", _ => "hardened" }; var squad = Find(m.Group) is >= 0 and var i ? NameOf(_g[i]) : "no squad";
+        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, rounds {m.Rounds} / {m.Mags} magazines, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+    }
+
+    /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>
+    private bool Cards(PlayContext c, PlayInput input)
+    {
+        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; var m = input.Mouse;
+        if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
+        for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
+        if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); } c.Deeds.Did("select card"); }
+        _at = null; Take(input); return true;
+    }
+}

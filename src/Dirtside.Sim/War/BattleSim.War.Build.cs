@@ -23,6 +23,7 @@ public sealed partial class BattleSim
                 if (!Room() || !Pay(Side.Humans, price)) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : yard == "" ? Place(o.What, at.X, at.Z, at.Yaw, 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) { PayBack(Side.Humans, price); return; }
                 if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; }
+                else if (line && Dug(d) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs)
                 else if (line && Dug(d) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers)
                 break;
             }

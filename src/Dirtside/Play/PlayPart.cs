@@ -60,6 +60,9 @@ public sealed class PlayContext
     /// (W A S D, mouse, Shift, C, Z, R, G, Space, 1-9, middle click, Esc). The direct-control part keeps it.</summary>
     public DirectView Direct { get; set; }
     public int DirectBody { get; set; } = -1;
+    /// <summary>Build 5 (item 4; select W1): whose Build menu the command panel stands for, set by the commands each frame: "engineers", "plough", "workers", "squad" (a rifle squad's
+    /// Trench), or "" (nobody in hand builds). PanelAsks: the panel's Build, Trench or Deconstruct button was pressed ("build", "trench", "deconstruct"); the build bar takes it and clears it.</summary>
+    public string Builder { get; set; } = ""; public string PanelAsks { get; set; } = "";
     /// <summary>Words over things on the land: say them here, never with IUi.Word, and no two ever overlap.</summary>
     public Labels Labels { get; init; } = new();
     /// <summary>What the player has done, by name. Whoever carries out something the player did says so.</summary>
