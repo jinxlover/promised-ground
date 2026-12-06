@@ -129,6 +129,7 @@ public sealed partial class BattleSim
         var q = _squads[_steerGroup]; var next = NextAble(q); if (next < 0 && q.Band >= 0) for (var k = 0; k < Infantry && next < 0; k++) if (k != q.I && _squads[k].Band == q.Band) next = NextAble(_squads[k]);
         if (next < 0) { LetGo(SteerNoneLeft); return; }
         _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
+        if (_w is not null) TakeBack(_steerGroup); // Build 5 (item 30): the hand passed to another squad of the band: that squad is the player's too, never the commander's while driven
     }
     private int NextAble(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (m.Able && !m.Asleep && !m.Riding && m.Within < 0 && m.Role is not (Role.Crew or Role.Hand or Role.Driver)) return i; } return -1; }
 

@@ -153,11 +153,7 @@ public sealed partial class BattleSim
     /// <summary>The AI commander's line that is s (by its number, or one not yet matched lying there) is left: it is never laid again.</summary>
     private void LeaveAideLine(Structure s)
     {
-        var a = _w!.Aide; for (var i = 0; i < a.LineN; i++)
-        {
-            var mine = a.Building[i] == s.Number; if (!mine && a.Building[i] < 0) { float mx = (a.AX[i] + a.BX[i]) / 2 - s.X, mz = (a.AZ[i] + a.BZ[i]) / 2 - s.Z; mine = mx * mx + mz * mz < 25; }
-            if (mine) a.State[i] = (byte)AideLine.Left;
-        }
+        _w!.Aide.Leave(s.Number, s.X, s.Z); // its lines and its base works (b5-commander: AideState.Leave)
     }
 
     /// <summary>A ghost of a belt or inserter is cancelled: its price back in full (a broken one, paid once already, as one that stood; nothing if never paid).</summary>

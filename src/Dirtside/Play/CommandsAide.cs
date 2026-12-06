@@ -36,7 +36,7 @@ public sealed partial class Commands
             if (Find(k) is not (>= 0 and var i) || Guns(_g[i]) || _g[i].Side != Side.Humans) continue; _chase.Remove(k); _lent.Remove(k); _next.RemoveAll(o => o.Group == k); var at = goal ?? Vector2.Zero; c.Battle.Give(new Order(OrderKind.Auto, k, at.X, at.Y, What: mode)); n++;
         }
         if (n == 0) return; c.Deeds.Did(mode == 2 ? "commander advance" : "commander defend");
-        Say(mode == 2 ? "The commander has them: Advance. It digs in, then creeps forward a line at a time. Any order takes a squad back" : "The commander has them: Defend. It holds and strengthens its lines. Any order takes a squad back");
+        Say(mode == 2 ? "The commander has them: Advance. A quarter stay to hold the base line; the rest dig in and creep forward a line at a time. Any order takes a squad back" : "The commander has them: Defend. At the base it digs a base line all round, in depth; elsewhere it holds its lines. Any order takes a squad back");
     }
 
     /// <summary>Advance asks where to: a click on the ground; right click: the default.</summary>
