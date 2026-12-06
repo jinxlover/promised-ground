@@ -1,7 +1,7 @@
 {
   "_": "The factory and power, like Factorio's (Build 4, Q-factory.md 4 and EXEC4.md section 0). Item i on a belt is war goods i. Cells are 1.5 m. kW of power; seconds; prices in iron and copper. First guesses; balance is the owner's. Every number needs a line in settings.json",
   "works": {
-    "handFurnace":     { "cells": 3, "iron": 20, "copper": 0,  "crew": 3, "ore": 5, "coal": 1, "makes": 5, "seconds": 16, "build": 45 },
+    "handFurnace":     { "_": "Smelting only: the furnace itself (size, price, workers, build time) is war.json hand_furnace", "ore": 5, "coal": 1, "makes": 5, "seconds": 16 },
     "electricMine":    { "cells": 3, "iron": 30, "copper": 10, "kw": 90, "perMinute": 40, "build": 60 },
     "electricFurnace": { "cells": 3, "iron": 40, "copper": 15, "kw": 180, "ore": 5, "makes": 5, "seconds": 8, "build": 60 },
     "yardBox":         { "cells": 2, "iron": 4, "holds": 400, "build": 20 },
