@@ -60,7 +60,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A yard is founded there (its grid and works made; the clock and catalog with the first), and the war's buildings standing in its square are taken in. One thread.</summary>
-    private int Found(Vector2 centre)
+    private int FoundYard(Vector2 centre)
     {
         var y = Y; var k = -1; for (var i = 0; i < y.Count; i++) if (!y.Yards[i].Used) { k = i; break; } if (k < 0) { if (y.Count >= YardBook.Most) return -1; k = y.Count++; }
         var cells = YardCells; y.World ??= new World(1, _g.Half); y.Cat ??= Catalog.ForWar(Enum.GetNames<Good>(), _d.Works.Arm.Swing);
@@ -71,17 +71,28 @@ public sealed partial class BattleSim
     /// <summary>Where a building goes in a yard: the yard (-1: founded at Centre), its middle and yaw on the grid, and its cells.</summary>
     private readonly record struct YardSpot(int Yard, float X, float Z, float Yaw, int CX, int CZ, int W, int H, Vector2 Centre);
 
-    /// <summary>A building order on a yard's grid: snapped to the cells and turned N, E, S or W (grid kinds by the order's Dir, others by the nearest quarter of the way they face).
-    /// Null: not in a yard (it goes where it was put). "": on the grid (<paramref name="at"/>). Else why it can't: a grid kind needs a yard, which may be founded here.</summary>
+    /// <summary>A grid kind's order (yard box, electric mine, electric furnace): snapped to the cells of a yard and turned N, E, S or W by the order's Dir. Other buildings keep their free
+    /// place and angle (a trench, a bunker, a mine), and are taken into a yard as they stand (<see cref="TakeIn"/>).
+    /// Null: not a grid kind. "": on the grid (<paramref name="at"/>). Else why it can't: a grid kind needs a yard, which may be founded here.</summary>
     private string? Snap(in Told o, BattleData.BuildingData d, out YardSpot at)
     {
-        at = default; if (_w is null || d.Whose != Side.Humans || Lined(d) || GridOnly(d.Does) || d.HalfWide <= 0) return null; var grid = OnGrid(d.Does); var k = YardAt(o.X, o.Z); Vector2 c; float half;
-        if (k >= 0) { c = new(Y.Yards[k].X, Y.Yards[k].Z); half = Y.Yards[k].Half; } else { if (!grid) return null; if (!CanFound(o.X, o.Z, out c, out var why)) return why; half = YardCells * YardCell / 2; }
-        var od = grid ? o.Dir & 3 : QuarterOf(Faces(o)); float ex = (od & 1) == 0 ? d.HalfWide : d.HalfDeep, ez = (od & 1) == 0 ? d.HalfDeep : d.HalfWide;
+        at = default; if (_w is null || d.Whose != Side.Humans || !OnGrid(d.Does) || GridOnly(d.Does) || d.HalfWide <= 0) return null; var k = YardAt(o.X, o.Z); Vector2 c; float half;
+        if (k >= 0) { c = new(Y.Yards[k].X, Y.Yards[k].Z); half = Y.Yards[k].Half; } else { if (!CanFound(o.X, o.Z, out c, out var why)) return why; half = YardCells * YardCell / 2; }
+        var od = o.Dir & 3; float ex = (od & 1) == 0 ? d.HalfWide : d.HalfDeep, ez = (od & 1) == 0 ? d.HalfDeep : d.HalfWide;
         int w = Math.Max(1, (int)MathF.Round(2 * ex / YardCell)), h = Math.Max(1, (int)MathF.Round(2 * ez / YardCell)); float left = c.X - half, top = c.Y - half;
         int cx = (int)MathF.Round((o.X - left) / YardCell - w / 2f), cz = (int)MathF.Round((o.Z - top) / YardCell - h / 2f); var cells = (int)MathF.Round(2 * half / YardCell);
-        if (cx < 1 || cz < 1 || cx + w >= cells || cz + h >= cells) return grid ? "Too near the edge of the yard" : null;
+        if (cx < 1 || cz < 1 || cx + w >= cells || cz + h >= cells) return "Too near the edge of the yard";
+        if (k >= 0 && Grid(k) is { } g && !g.Map.Clear(cx, cz, w, h)) return "Something of the yard stands there";
         at = new YardSpot(k, left + (cx + w / 2f) * YardCell, top + (cz + h / 2f) * YardCell, od * MathF.PI / 2, cx, cz, w, h, c); return "";
+    }
+
+    /// <summary>A building that keeps its free place, put down in a yard: whether belts, arms or the yard's buildings stand on the cells under it (its box along x and z).</summary>
+    private bool YardBlocked(BattleData.BuildingData d, float x, float z, float yaw)
+    {
+        var k = YardAt(x, z); if (Grid(k) is not { } g || Lined(d) || d.HalfWide <= 0) return false; var (sy, cy) = MathF.SinCos(yaw); float c = MathF.Abs(cy), n = MathF.Abs(sy), ex = d.HalfWide * c + d.HalfDeep * n, ez = d.HalfWide * n + d.HalfDeep * c;
+        var (x0, z0) = Corner(k); int ax = (int)MathF.Round((x - ex - x0) / YardCell), az = (int)MathF.Round((z - ez - z0) / YardCell), bx = (int)MathF.Round((x + ex - x0) / YardCell), bz = (int)MathF.Round((z + ez - z0) / YardCell);
+        for (var j = Math.Max(0, az); j < Math.Min(g.Map.N, Math.Max(bz, az + 1)); j++) for (var i = Math.Max(0, ax); i < Math.Min(g.Map.N, Math.Max(bx, ax + 1)); i++) if (g.Map.Top[g.Map.At(i, j)] != 0) return true;
+        return false;
     }
 
     /// <summary>A building is a store of that yard now.</summary>
@@ -212,7 +223,7 @@ public sealed partial class BattleSim
                     fresh++; continue;
                 }
             }
-            if (_g.OwnerAt(x, z) != 0) return "A building stands there"; fresh++;
+            if (g is null && _g.OwnerAt(x, z) != 0) return "A building stands there"; fresh++; // in a yard its buildings are on its grid already
         }
         return fresh == 0 ? d.Does == Purpose.Belt ? "That belt is there already" : "Something of the yard stands there" : "";
     }
@@ -233,7 +244,7 @@ public sealed partial class BattleSim
     private void PlaceGrid(in Told o, BattleData.BuildingData d)
     {
         Span<int> cx = stackalloc int[PieceMost], cz = stackalloc int[PieceMost]; var n = GridCells(o, d, cx, cz, out var yard, out var centre, out var dir, out _); if (n == 0) return;
-        if (GridFree(o, d, cx, cz, n, yard, centre, dir, out var fresh) != "" || !Pay(Side.Humans, Times(d.Cost, fresh))) return; if (yard < 0) yard = Found(centre); if (Grid(yard) is not { } g) { PayBack(Side.Humans, Times(d.Cost, fresh)); return; }
+        if (GridFree(o, d, cx, cz, n, yard, centre, dir, out var fresh) != "" || !Pay(Side.Humans, Times(d.Cost, fresh))) return; if (yard < 0) yard = FoundYard(centre); if (Grid(yard) is not { } g) { PayBack(Side.Humans, Times(d.Cost, fresh)); return; }
         var y = Y; var b = y.Cat!.Building(d.Does == Purpose.Belt ? Catalog.Belt : Catalog.Arm); var group = y.Orders++;
         for (var i = 0; i < n; i++)
         {

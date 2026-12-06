@@ -12,6 +12,8 @@ namespace Dirtside.Sim.Factory;
 public sealed class World(ulong seed, double halfSize, Func<double, double, float>? ground = null)
 {
     public const int Second = ISimView.TicksPerSecond; public const float Dt = 1f / Second;
+    /// <summary>For loading a saved war's yards: what was saved is filled in after.</summary>
+    private World() : this(0, 0) { }
     [Save.Made("given again by whoever builds the world; a war yard's world has none")] private readonly Func<double, double, float>? _ground = ground; private readonly List<Happening> _happenings = new(256);
     public ulong Seed { get; } = seed;
     public double HalfSize { get; } = halfSize;

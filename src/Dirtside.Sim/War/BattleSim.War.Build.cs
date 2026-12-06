@@ -21,7 +21,7 @@ public sealed partial class BattleSim
                 var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; if (d.Does == Purpose.PowerPole) { PlacePoles(o, d); break; } /* Build 4: poles are the war's power net, not buildings (BattleSim.War.Power.cs) */ if (GridOnly(d.Does)) { PlaceGrid(o, d); break; } /* Build 4: belts and arms live in a yard (BattleSim.War.Yards.cs) */
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost; YardSpot at = default; var yard = line ? null : Snap(o, d, out at); // Build 4: in a yard, on its grid, facing N, E, S or W
                 if (!Room() || !Pay(Side.Humans, price)) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : yard == "" ? Place(o.What, at.X, at.Z, at.Yaw, 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) { PayBack(Side.Humans, price); return; }
-                if (yard == "") { if (at.Yard < 0) Found(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
+                if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; }
                 else if (line && Dug(d) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers)
                 break;
@@ -77,11 +77,11 @@ public sealed partial class BattleSim
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
-        // Build 4 yards: in a yard a building goes on the grid (snapped, facing N, E, S or W) and only its own footprint must be free: the yard's grid keeps things apart, cell to cell.
+        // Build 4 yards: a yard box, electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
         var yard = Snap(o, d, out var at); if (yard is { Length: > 0 }) return No(yard); var grid = yard == ""; float px = grid ? at.X : o.X, pz = grid ? at.Z : o.Z, pyaw = grid ? at.Yaw : Faces(o);
         var box = grid ? new Block(d.Name, px, pz, pyaw, MathF.Max(0.25f, d.HalfWide - 1.5f), MathF.Max(0.25f, d.HalfDeep - 1.5f), d.Height) : Box(d, o.X, o.Z, Faces(o));
         if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
-        if (grid && Grid(at.Yard) is { } yg && !yg.Map.Clear(at.CX, at.CZ, at.W, at.H)) return No("Something of the yard stands there");
+        if (!grid && YardBlocked(d, o.X, o.Z, Faces(o))) return No("Something of the yard stands there"); // a free building in a yard: not on its belts and arms
         foreach (var s in _w.Buildings)
         {
             if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (grid && at.Yard >= 0 && InYard(s, at.Yard)) { if (d.Gap > 0 && s.Kind == o.What && (s.X - px) * (s.X - px) + (s.Z - pz) * (s.Z - pz) < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them"); continue; } if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building"); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building");

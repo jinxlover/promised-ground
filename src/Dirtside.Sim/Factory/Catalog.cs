@@ -27,7 +27,7 @@ public sealed class Catalog
 {
     private readonly Dictionary<string, int> _item = new(), _kind = new(), _recipe = new(); private readonly Dictionary<string, Building> _building = new();
     public List<string> Items { get; } = ["nothing"];
-    public List<KindInfo> Kinds { get; } = [];
+    [Save.Made("a war yard's catalog has none; the colony's reads them from data/")] public List<KindInfo> Kinds { get; } = [];
     public List<Recipe> Recipes { get; } = [];
     public List<Building> Buildings { get; } = [];
     public Dictionary<int, Raw> Raws { get; } = [];
@@ -112,6 +112,9 @@ public sealed class Catalog
     /// a belt (one tile, a plain belt's speed: one tile a second), an arm (one tile, reach one), and a war building's store (its size is the building's own, its arrays the building's).
     /// Prices, build times and power are the war's (data/battle/works.json and war.json), not the catalog's.</summary>
     public static Catalog ForWar(IReadOnlyList<string> goods, int armTicks) => new(goods, armTicks);
+
+    /// <summary>For loading a saved war's yard catalog: what was saved is filled in after.</summary>
+    private Catalog() { Folder = ""; Liquid = []; FuelKj = []; }
 
     private Catalog(IReadOnlyList<string> goods, int armTicks)
     {
