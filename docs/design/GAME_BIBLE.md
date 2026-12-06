@@ -800,6 +800,17 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Waiting ghosts** *(built)* | An ordered building's amber ghost with a flashing "!"; the hover says what goods it waits for | The player must know why a placed building has not started | None: it is information |
 | **The planet: living ground, ash, spires, glowing cracks** (item 32) *(built; palette, spires and ground textures approved 6 December 2026)* | Fungus where the land is wet and low, grey ash and basalt where it is high and dry; tall ribbed organic spires in the woods (broken stumps where burnt); a few remote districts of thin dull-red cracks; spores and embers drifting near the camera | The planet read as an Earth prairie; it must look hostile and alien, and show at a glance who has held each field (ART.md section 0): humans turn the living ground to ash and it stays | Data colours only, no sliders; cracks never near a start or inside influence (they could hide a breach); motes and vents only near the camera, battle effects win |
 
+### 8.15 v0.1.1: register lines, written before anything is drawn (the contracts step, 6 December 2026)
+*Problem, shape, price, as in 8.13. Stand-ins first; the bug building art waits for the owner's yes.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Ammo crate** *(stand-in)* | A small open wooden crate, 1.6 x 1 m, knee high, rounds, shells and rockets stacked in it | Squads at the front run dry far from a depot; a crate puts ammunition beside them without a depot's size or the border | 2 iron and 5 s; it holds little (24 rounds, 40 shells, 12 rockets) and a squad's runner must fill it from a supply depot; it burns like any building |
+| **Advanced furnace** *(stand-in)* | A tall brick furnace 4.5 x 4.5 x 5 m with a power mast, hotter and taller than the electric furnace | Heavy machines need a better metal than iron; steel makes the late game a factory step, not a bigger pile of iron | 360 kW of power, 5 iron and 1 coal for each steel, research Steel after electric smelting |
+| **Builder bug** (Mason, name slot) *(stand-in)* | An existing bug body in its own colour with a label, working at the foot of a growing bug building | Bug buildings should grow because bugs build them, not out of nothing; killing the builders stops the growth | A few come with each nest; a work grows only while they work at it |
+| **Listening Post's red dots** *(stand-in)* | Small red dots on the small map, one for each group of bugs heard, a larger one for a colony | The player should learn where the colonies and the bugs are by building something, not get it free at the landing | Only within a post's hearing (6000 m), refreshed every few seconds; nothing without a post |
+| **Closing a bug hole** *(rules)* | An open hole in the ground that stays open; Engineers fill it with shovels, or a blast caves it in | Bug holes should be a lasting threat the player must deal with, not something that heals by itself | An Engineer team's time (30 s), or explosives |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
