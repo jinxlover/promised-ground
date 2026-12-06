@@ -13,18 +13,20 @@ public sealed partial class BattleSim
     internal void StepRepairDepots()
     {
         var w = _w!; var rd = _d.RepairDepot; var h = _haul; if (h.MendAt.Length != TruckSlots) return;
-        // Trucks: let go those that are whole, whose depot fell, or that were taken for something else; send damaged idle ones.
+        // Trucks: let go those that are whole, whose depot fell, or that were taken for something else; send damaged idle ones. With no iron stored anywhere nobody is sent or kept
+        // waiting (review: trucks waiting for iron would never haul the iron that pays for their mending).
+        var iron = Stored(Side.Humans, Good.Iron) >= 1;
         for (var t = 0; t < TruckSlots; t++)
         {
             var i = FirstTruck + t; ref var b = ref _b[i];
             if (h.MendAt[t] >= 0)
             {
-                var at = Find(h.MendAt[t]); if (at is { Stands: true } && b.Able && b.Hp < b.Full && h.Trucks[t].Stage == 0 && w.Rides[t].Lift == Lift.None) continue;
-                h.MendAt[t] = -1; _task[i] = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; // whole again (or nothing to wait for): free for hauling
+                var at = Find(h.MendAt[t]); if (at is { Stands: true } && iron && b.Able && b.Hp < b.Full && h.Trucks[t].Stage == 0 && w.Rides[t].Lift == Lift.None && !Steered(i)) continue;
+                h.MendAt[t] = -1; if (h.Trucks[t].Stage == 0 && w.Rides[t].Lift == Lift.None && !Steered(i)) _task[i] = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; // (a squad's ride keeps its own task) // whole again (or nothing to wait for): free for hauling
             }
-            if (!Hauler(b) || !b.Able || b.Broken || b.Load != 0 || h.Trucks[t].Stage != 0 || w.Rides[t].Lift != Lift.None || b.Hp >= b.Full * rd.DriveBelow) continue;
+            if (!iron || !Hauler(b) || Steered(i) || !b.Able || b.Broken || b.Load != 0 || h.Trucks[t].Stage != 0 || w.Rides[t].Lift != Lift.None || b.Hp >= b.Full * rd.DriveBelow) continue;
             Structure? best = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.RepairDepot) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } }
-            if (best is null) continue; h.MendAt[t] = best.Number; var k = KindOf(best); var side = t % 2 == 0 ? 1 : -1; float off = k.HalfDeep + 6, across = side * (t / 2 % 3) * 4.5f; // in front of its open bay, side by side
+            if (best is null) continue; h.MendAt[t] = best.Number; var k = KindOf(best); float off = k.HalfDeep + 6, across = (t % 5 - 2) * 4.5f; // in front of its open bay, side by side (five places, so two trucks don't share one)
             float sx = best.X + MathF.Sin(best.Yaw) * off + MathF.Cos(best.Yaw) * across, sz = best.Z + MathF.Cos(best.Yaw) * off - MathF.Sin(best.Yaw) * across; float ax = sx - b.X, az = sz - b.Z;
             _task[i] = new Task { Duty = Duty.Go, X = sx, Z = sz, Node = -1, Other = best.Number, Way = ax * ax + az * az < 80 * 80 ? 0 : 1 + w.Ways.Ask(sx, sz, _tick, b.X, b.Z) };
         }

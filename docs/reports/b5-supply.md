@@ -43,3 +43,10 @@ Branch `track/b5-supply`, worktree `E:/Dirtside-data/wt/b5-supply`, cut from `bu
 2. The repair depot pays its iron from the ship and supply depots, as Engineers do, so trucks bring it only rockets. Should it keep its own iron that trucks must bring?
 3. The Find box sits at the top of the details column, right beside the tree, rather than over the tree itself (a panel laid over the tree would hide behind it after a click). Fine?
 4. Every vehicle parked at the repair depot is mended, but only cargo trucks drive there by themselves. Should the Ox, the howitzer tank and the Sower also go there by themselves when idle and badly hurt?
+
+## Review
+Read the whole diff against build5 for crashes, logic bugs, missing or cut-down items and broken owner rules. All five jobs are there in full (rockets a good behind Rocketry, TakeRockets only at supply and repair depots, the research rows, the repair depot, item 22 Find and fit, item 23 room). Fixed in `BattleSim.War.RepairDepot.cs`:
+- **Trucks could lock the base up waiting for iron.** A damaged idle truck sent to the repair depot waited there until mended, and mending waits for iron. If iron ran out, trucks waiting to be mended stopped hauling, including the iron that would pay for them. Now no truck is sent while no iron is stored, and a waiting truck is let go if the iron runs out. It is sent again once iron is back.
+- **Two trucks shared one parking place.** Truck places 0 and 1 (and 6 and 7, and so on) were sent to the same spot. Now there are five places side by side in front of the bay.
+- A truck the player is driving is never sent or held there. When a squad takes a waiting truck for a ride, the ride's own task is no longer overwritten with "rest".
+- New check `A_damaged_truck_is_not_kept_waiting_when_there_is_no_iron`. It failed once when the iron test was taken out, and passes with the fix. All 6 B5Supply checks pass.

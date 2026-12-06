@@ -76,6 +76,20 @@ public class B5SupplyTests
         Assert.Equal(b[i].Full, b[i].Hp); for (var k = 0; k < 40; k++) s.Step(); Assert.Equal(-1, h.MendAt[t]); // mended: free for hauling again
     }
 
+    /// <summary>Review: with no iron anywhere a damaged idle truck is not kept waiting at the repair depot (it would never haul the iron that pays for it), and is sent once iron is back.</summary>
+    [Fact]
+    public void A_damaged_truck_is_not_kept_waiting_when_there_is_no_iron()
+    {
+        using var s = NewWar(); var w = War(s); var b = Bodies(s); var h = Haul(s); var trucks = Trucks(s); Assert.NotEmpty(trucks);
+        var repair = Place(s, "repair_depot", w.Ship.X - 160, w.Ship.Z + 120); var i = trucks[0]; var t = i - FirstTruck(s);
+        h.Trucks[t] = default; b[i].Load = 0; b[i].Hp = b[i].Full * 0.3f; var kept = new int[w.Buildings.Count];
+        for (var k = 0; k < kept.Length; k++) { kept[k] = w.Buildings[k].Has[(int)Good.Iron]; w.Buildings[k].Has[(int)Good.Iron] = 0; }
+        s.StepRepairDepots(); Assert.Equal(-1, h.MendAt[t]);
+        for (var k = 0; k < kept.Length; k++) w.Buildings[k].Has[(int)Good.Iron] = kept[k]; w.Ship.Has[(int)Good.Iron] += 50;
+        s.StepRepairDepots(); Assert.Equal(repair.Number, h.MendAt[t]);
+        foreach (var st in w.Buildings) st.Has[(int)Good.Iron] = 0; s.StepRepairDepots(); Assert.Equal(-1, h.MendAt[t]); // iron ran out while it waited: let go
+    }
+
     /// <summary>Item 23: a supply depot kept full of ammunition (with rockets) still has its own room for factory goods, so a belt of iron into it doesn't stop.</summary>
     [Fact]
     public void A_supply_depot_full_of_ammunition_still_takes_factory_goods()
