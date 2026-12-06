@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     {
         // Half the squad runs while the other half shoots; then they change over. With nobody near, all go.
         var there = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++; }
-        if (there >= q.Able * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); q.Order = Order.Hold; q.Since = _tick; q.Forced = false; return; } // arrived: a forced order is over
+        if (there >= q.Able * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); HoldWhereFell(q); q.Order = Order.Hold; q.Since = _tick; q.Forced = false; return; } // arrived: a forced order is over
         if (_tick - q.TurnAt > 64) { q.TurnAt = _tick; q.Turn ^= 1; if (q.Crowd > 0) fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); }
     }
 

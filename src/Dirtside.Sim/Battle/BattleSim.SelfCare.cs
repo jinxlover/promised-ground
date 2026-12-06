@@ -29,12 +29,18 @@ public sealed partial class BattleSim
     private float[] _careX = [], _careZ = [], _careUntil = [], _duckUntil = []; private byte[] _careKind = []; private int[] _careFor = [], _careAt = [];
     /// <summary>By squad: the tick it last fell back by itself (rests selfCare.rest seconds after).</summary>
     private int[] _fellAt = [];
+    /// <summary>By squad: it fell back by itself and has not been given another order since; on arrival it holds there as under Hold (the owner: "it holds where it fell back to").</summary>
+    private bool[] _fellBack = [];
+    /// <summary>A new order ends a fall back of its own (called wherever an order is carried out).</summary>
+    private void NotFellBack(Squad q) { if ((uint)q.I < (uint)_fellBack.Length) _fellBack[q.I] = false; }
+    /// <summary>On arrival of a fall back it made by itself: Hold, until the next order (from Bounds).</summary>
+    private void HoldWhereFell(Squad q) { if (q.Order == Order.FallBack && (uint)q.I < (uint)_fellBack.Length && _fellBack[q.I]) { _fellBack[q.I] = false; q.Holds = true; } }
 
     /// <summary>Each tick, one thread (from <see cref="Queues"/>): room made once, the dangers every quarter second, the lanes every half, the hopeless look once a second.</summary>
     private void SelfCareTick()
     {
         var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
-        if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); }
+        if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); } if (_fellBack.Length != Infantry) _fellBack = new bool[Infantry];
         if (_tick % 5 == 0) Dangers(); if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]);
     }
 
@@ -79,6 +85,11 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Target < 0 || b.Role is not (Role.Gunner or Role.Flamer or Role.Marksman) || (uint)b.Target >= (uint)_b.Length) continue; ref var t = ref _b[b.Target]; if (!t.Alive) continue;
             var k = _laneN++; _laneAX[k] = b.X; _laneAZ[k] = b.Z; _laneBX[k] = t.X; _laneBZ[k] = t.Z; _laneBy[k] = i;
+        }
+        if (_w is not null) for (var r = 0; r < _w.Rides.Length && _laneN < _laneAX.Length; r++) // the gun on a gun truck or tank with a target
+        {
+            var v = FirstTruck + r; var aim = _w.Rides[r].Target; if ((uint)v >= (uint)_b.Length || (uint)aim >= (uint)_b.Length || !_b[v].Alive || _b[v].Gone || !_b[aim].Alive) continue;
+            var k = _laneN++; _laneAX[k] = _b[v].X; _laneAZ[k] = _b[v].Z; _laneBX[k] = _b[aim].X; _laneBZ[k] = _b[aim].Z; _laneBy[k] = v;
         }
     }
 
@@ -176,7 +187,7 @@ public sealed partial class BattleSim
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
         var able = BandAble(q); var bugs = CountNear(q.X, q.Z, 25, Side.Bugs); if (bugs == 0) return; var men = 0; if (q.Band < 0) men = Filled(q); else for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) men += Filled(_squads[k]);
         var why = bugs > sc.Overrun * able ? "overrun" : able < sc.Spent * men ? "too few left" : q.Ammo < 0.02f ? "out of rounds" : null; if (why is null) return;
-        _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I); if (q.Band >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) _fellAt[k] = _tick; GiveToBand(q, o); } else GiveSquad(q, o);
+        _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I); if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; } } else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; } // after the order (Obey clears the mark): on arrival they hold there
         Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of rounds" ? Why.Empty : Why.Losses, q.X, q.Z, -1);
         if (_w is not null) Tell(NewsKind.Bad, $"Squad {q.I + 1} fell back: {why}", q.X, q.Z);
     }

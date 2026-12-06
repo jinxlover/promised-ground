@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private bool GiveHands(Squad q, in Told o, float x, float z)
     {
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
-        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; q.Forced = o.Force; return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
+        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; q.Forced = o.Force; NotFellBack(q); return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
         if (!Walks(o.Kind)) return false;
         if (o.Then && Busy(q))
         {
@@ -48,7 +48,7 @@ public sealed partial class BattleSim
     /// <summary>Carries out an order now.</summary>
     private void Obey(Squad q, in Told o, float x, float z)
     {
-        if (o.Kind != OrderKind.Face) { q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
+        if (o.Kind != OrderKind.Face) { NotFellBack(q); q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z, o); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;

@@ -60,7 +60,7 @@ public sealed partial class BattleSim
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
         if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        b.Burst = 0; if (open) KeptPose(ref b, q); else { b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); } // in cover the cover decides b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
+        b.Burst = 0; if (open) KeptPose(ref b, q); else { b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); } /* in cover the cover decides */ b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
     }
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)

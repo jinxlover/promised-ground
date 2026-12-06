@@ -48,3 +48,12 @@ Brief: EXEC5.md "men"; plans AB (+ check5-AB), AE item 2, Z5-critic C2, C8, and 
 1. A man who reaches his spot before the rest of a forced squad also stays up (no ducking) until the whole squad is there. Fine?
 2. Escapes from a landing shell, gas or fire don't wait the 3 s between self-care moves (a man who just moved for cover can still dodge a shell). Fine?
 3. A heavy wound dragged into a bunker by his mates still bleeds out there (medics fetch only from the open). Fine?
+
+## Review (wave 2 review pass)
+Found by reading `git diff build5...HEAD`; fixed here, built (solution: 0 errors), checks run once.
+1. **Fixed: men out of action never turned to their post or a Face order.** In `BattleSim.Men.cs` the turn line (`b.Yaw = Turn(...)`) had ended up inside a `//` comment after the kept-pose change, so a man with nothing to shoot never turned (open or in cover). Put back. New check `An_open_man_turns_to_a_Face_order`.
+2. **Fixed: "a squad that fell back on its own holds where it fell back to" (the owner) was not built.** The squad only reached an ordinary hold: self-care, the idle cover search and the hopeless check (every `selfCare.rest` s) went on moving it, so it could fall back again and again. Now a fall back it made by itself puts it under Hold (H) when it arrives, until the next order (`_fellBack` in `BattleSim.SelfCare.cs`, cleared in `Obey` and on entering a bunker, applied in `Bounds`). Saved. New check `A_squad_that_fell_back_by_itself_holds_there`.
+3. **Fixed: gun trucks and tanks firing made no lane of fire** (the comment said they did). Their gun's line to its target is now a lane men step out of.
+- Both new checks seen failing once with their part broken. B5MenTests (9) and SaveTests pass.
+- **Still open, for the lead (item 27, bunkers):** a formation's men snap to cover beside a bunker's walls but do not go *into* a bunker with room (AB 27: "else a bunker of ours with room within the same reach"). Garrisons are per squad (`Squad.Enter`), and the ghost preview (`CopyPosts`) must not take bunker places, so doing it per man needs a garrison change; not done in this review. Right-click on a bunker's door still puts a squad in.
+- Small, left as is: a heavy wound put out of a fallen hospital starts his bleed-out count from his time in the ward (`b.Work`), so he has a little less time.

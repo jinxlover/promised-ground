@@ -129,6 +129,32 @@ public class B5MenTests
         Assert.Equal(SquadOrder.Hold, q.Order); Assert.False(q.Forced, "arrived and still forced");
     }
 
+    /// <summary>Review: the owner's "a squad that fell back on its own holds where it fell back to": on arrival it is under Hold (H); a fall back the player ordered is not.</summary>
+    [Fact]
+    public void A_squad_that_fell_back_by_itself_holds_there()
+    {
+        using var s = War(1); Steps(s, 40); var q = Rifles(s);
+        foreach (var own in new[] { true, false })
+        {
+            s.Give(new Dirtside.Sim.Order(OrderKind.Back, q.I)); s.Step(); Assert.Equal(SquadOrder.FallBack, q.Order);
+            if (own) ((bool[])Field(s, "_fellBack"))[q.I] = true; // as Hopeless marks it
+            for (var t = 0; t < 20 * 90 && q.Order == SquadOrder.FallBack; t++) s.Step(); Assert.Equal(SquadOrder.Hold, q.Order);
+            Assert.Equal(own, q.Holds);
+        }
+    }
+
+    /// <summary>Review: a man in the open with nothing to shoot still turns the way he is told (Face), his kept pose or not.</summary>
+    [Fact]
+    public void An_open_man_turns_to_a_Face_order()
+    {
+        using var s = War(1); Steps(s, 40); var q = Rifles(s); var b = Bodies(s); var open = Open(s, q, false);
+        foreach (var yaw in new[] { 0f, MathF.PI / 2 })
+        {
+            s.Give(new Dirtside.Sim.Order(OrderKind.Face, q.I, q.X + MathF.Sin(yaw) * 40, q.Z + MathF.Cos(yaw) * 40)); Steps(s, 320); // idle men far from bugs think every 8th tick (BattleSim.War.Quiet.cs)
+            var bad = new List<string>(); foreach (var i in open) { if (!b[i].Able || b[i].Act is not (Act.Idle or Act.Aim)) continue; var off = MathF.Abs(MathF.IEEERemainder(b[i].Yaw - q.Face, MathF.Tau)); if (off >= 0.5f) bad.Add( $"man {i} faces {off:0.00} rad off the order; act {b[i].Act} role {b[i].Role} post {q.PostYaw[b[i].Slot]:0.00} face {q.Face:0.00} arc {q.Arc:0.00} yaw {b[i].Yaw:0.00} seen {q.SeenN} pose {b[i].Pose} where {b[i].Where} order {q.Order} holds {q.Holds}"); } Assert.True(bad.Count == 0, $"{bad.Count} of {open.Length}: " + string.Join(" | ", bad));
+        }
+    }
+
     /// <summary>Item 29: a band of 40-odd men dragged along 80 m stands along all 80 m in one row (Loose too); three squads given one drag share one even line; a dragged ring has the dragged radius.</summary>
     [Fact]
     public void A_big_band_dragged_along_80_m_spreads_over_80_m()
