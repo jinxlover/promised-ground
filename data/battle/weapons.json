@@ -14,7 +14,8 @@
   "smoke":    { "seconds": 60, "thickens": 6, "again": 45, "seeThrough": 6 },
   "commands": { "_": "Squads under the player. trenchNear: told to go this near a trench, they get into it. space: metres between men in the open. cover: how far each looks for a hole. away: further than this from a lookout they use their own eyes. sting: how far bugs run at a squad that came to them and shot them",
                 "trenchNear": 7, "space": 2.6, "cover": 3, "away": 14, "sting": 70,
-                "trenchSpace": 1.6, "trenchShare": 0.6, "highCover": 0.68, "lowCover": 0.35, "idleWait": 6, "idleCoverReach": 25, "idleLook": 20, "idleGain": 0.5, "idleBuildingNear": 15 },
+                "trenchSpace": 1.6, "trenchShare": 0.6, "highCover": 0.68, "lowCover": 0.35, "idleWait": 6, "idleCoverReach": 25, "idleLook": 20, "idleGain": 0.5, "idleBuildingNear": 15,
+                "formSnap": 10, "ringLeast": 4, "ringMost": 150, "forceWindow": 0.35 },
   "spray":    { "_": "The Glue bug's throw (key kept): glue today, the bug grenade (smoke, gas, a blast) once the Hive learns them",
                 "reach": 46, "least": 12, "fly": 1.4, "pause": 5.0, "splash": 2.6, "damage": 24, "press": 0.9, "spread": 2.6, "closeAt": 40, "smokeWide": 14, "smokeSeconds": 40, "gasWide": 9, "gasSeconds": 30, "heKg": 0.4 },
   "bayonet":  { "damage": 46, "pause": 1.1, "reach": 1.1 },
@@ -22,5 +23,8 @@
   "flame":    { "_": "The Flame bug's gout", "reach": 25, "least": 4, "pause": 3, "spread": 1.5, "wide": 2.5, "damage": 45, "press": 0.8, "nerve": 6, "dugIn": 1.2, "burn": 6, "hot": 8 },
   "flamer":   { "calibre": 20,  "damage": 40, "pen": 1.0, "good": 20,  "most": 25,  "spread": 150, "shots": 4.0, "burst": 8, "pause": 1.0, "magazine": 40, "magazines": 1, "reload": 8.0 },
   "shortgun": { "calibre": 18,  "damage": 90, "pen": 2.0, "good": 8,   "most": 12,  "spread": 60,  "shots": 2.0, "burst": 1, "pause": 0.6, "magazine": 3,  "magazines": 8, "reload": 6.0 },
-  "marksman": { "calibre": 7.6, "damage": 45, "pen": 4.0, "good": 180, "most": 250, "spread": 4,   "shots": 0.5, "burst": 1, "pause": 2.5, "magazine": 5,  "magazines": 8, "reload": 3.5 }
+  "marksman": { "calibre": 7.6, "damage": 45, "pen": 4.0, "good": 180, "most": 250, "spread": 4,   "shots": 0.5, "burst": 1, "pause": 2.5, "magazine": 5,  "magazines": 8, "reload": 3.5 },
+  "salvo": { "_": "The Sower's rocket (Build 5, Z5 9): explosive kg, damage, armour it goes through, the fire it leaves (m, s, heat); its motor (m/s2, s) and back-blast (degrees, m, damage, fear)",
+      "kg": 3, "damage": 600, "pen": 4, "fireR": 3, "fireSeconds": 8, "fireHot": 40,
+      "rocket": { "boost": 60, "coast": 2, "sustain": 320, "burn": 1.2, "maxSeconds": 14, "backCone": 50, "backHurt": 12, "backDamage": 60, "backFear": 15 } }
 }

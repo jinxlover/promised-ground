@@ -504,7 +504,7 @@
     "belt": {
       "takes": "belt_run",
       "cat": "ambience",
-      "db": -24,
+      "db": -80,
       "ref": 6,
       "loop": true
     },
@@ -532,7 +532,7 @@
     "pump": {
       "takes": "pump_run",
       "cat": "vehicles",
-      "db": -22,
+      "db": -80,
       "ref": 6,
       "loop": true
     },
@@ -567,6 +567,57 @@
       "max": 5,
       "class": 4,
       "after": 0.7
+    },
+    "sowerRipple": {
+      "takes": "launch_rocket",
+      "cat": "weapons",
+      "db": -80,
+      "ref": 10
+    },
+    "sowerHowl": {
+      "takes": "rocket_burn",
+      "cat": "weapons",
+      "db": -80,
+      "ref": 12,
+      "loop": true
+    },
+    "sowerFar": {
+      "takes": "war_far",
+      "cat": "ambience",
+      "db": -80,
+      "ref": 400
+    },
+    "ploughWork": {
+      "takes": "plough_run",
+      "cat": "vehicles",
+      "db": -80,
+      "ref": 12,
+      "loop": true
+    },
+    "ploughBite": {
+      "takes": "dig",
+      "cat": "footsteps",
+      "db": -80,
+      "ref": 8
+    },
+    "ploughDump": {
+      "takes": "debris_dirt",
+      "cat": "debris",
+      "db": -80,
+      "ref": 8
+    },
+    "heaveRumble": {
+      "takes": "heave",
+      "cat": "bugs",
+      "db": -80,
+      "ref": 30,
+      "loop": true
+    },
+    "bugGrow": {
+      "takes": "soil_pour",
+      "cat": "bugs",
+      "db": -80,
+      "ref": 10
     }
   },
   "scene": {

@@ -17,7 +17,7 @@
       { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240 }
     ],
     "carry": { "markReach": 30, "quietReach": 120, "calm": 20 },
-    "tunnel": { "_": "Tunnels and bug holes (Build 4, R-tunnels-probes.md 4 and 7). Before any hit it keeps out of the longest small-arms reach in weapons.json (the marksman's most)", "most": 24, "speed": 1.5, "food": 30, "outside": 30, "underChance": 0.35, "feel": 40, "openWithin": 8, "warn": 4, "pour": 6, "perTunnel": 2, "crushed": 0.5, "tremor": 80, "tremorBlur": 25, "postHears": 600, "postBlur": 5, "clear": 30, "heard": 1500, "share": 0.34, "hole": 3.5, "lasts": 180 },
+    "tunnel": { "_": "Tunnels and bug holes (Build 4, R-tunnels-probes.md 4 and 7). Before any hit it keeps out of the longest small-arms reach in weapons.json (the marksman's most)", "most": 24, "speed": 1.5, "food": 30, "outside": 30, "underChance": 0.35, "feel": 40, "openWithin": 8, "warn": 4, "pour": 6, "perTunnel": 2, "crushed": 0.5, "tremor": 80, "tremorBlur": 25, "postHears": 600, "postBlur": 5, "clear": 30, "heard": 1500, "share": 0.34, "hole": 3.5, "lasts": 180, "rise": 0.8, "heaveSize": 6 },
     "probe": { "_": "Probes before the offensive (Build 4, R section 6)", "probes": 3, "probeLoss": 0.35, "probeTime": 90, "reactMen": 10, "expectLoss": 6, "rMin": 1.2, "rMax": 3.0, "slowReact": 0.3, "strikeWithin": 180, "sectorJoin": 400, "base": 100, "perMan": 10, "perGun": 120, "perLine": 30,
       "again": 300, "edge": 450, "remember": 600, "sightWorth": 0.1, "sightMost": 0.5, "slowAfter": 30, "menWithin": 400, "gunsWithin": 900, "linesWithin": 400,
       "byTunnel": 0.3, "scaleLeast": 0.3, "scaleMost": 4, "defendBase": 60, "defendPerMan": 12, "defendMargin": 1.5 }

@@ -12,6 +12,9 @@ public sealed class InterfaceData
 {
     public HoverData Hover { get; init; } = new(); public StripData Strip { get; init; } = new(); public GoingData Going { get; init; } = new(); public BareData Bare { get; init; } = new();
     public StyleData Style { get; init; } = new(); public BadgeData Badge { get; init; } = new(); public BunkerLook Bunker { get; init; } = new();
+    // Build 5 (C0): the profile cards (select W1), ghosts and the influence line (ghosts W3), the research search (research-ui), the squad signs (signs).
+    public ProfileData Profile { get; init; } = new(); public GhostLook Ghost { get; init; } = new(); public InfluenceLook Influence { get; init; } = new();
+    public ResearchLook Research { get; init; } = new(); public SignsData Signs { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -65,6 +68,25 @@ public sealed class StyleData
 
 /// <summary>The amber "!" on a building with a problem: offset from its label and size in points, and alphas.</summary>
 public sealed class BadgeData { public float OffsetX { get; init; } = 18; public float OffsetY { get; init; } = 20; public float Size { get; init; } = 16; public float Fill { get; init; } = 0.45f; public float Outline { get; init; } = 0.6f; public float Open { get; init; } = 0.3f; }
+
+/// <summary>Build 5 (AA 4): the men's profile cards when several are picked. Card: width, height (points); Gap between cards; Most cards before a "+n"; Bars: health, kit, rank.</summary>
+public sealed class ProfileData { public float[] Card { get; init; } = [38, 50]; public float Gap { get; init; } = 4; public int Most { get; init; } = 24; public int Bars { get; init; } = 3; }
+
+/// <summary>Build 5 (X 9): ghosts of ordered buildings. Colours linear r, g, b, a: one that may go there, one refused, one waiting for goods; the waiting icon flashes every Flash seconds.</summary>
+public sealed class GhostLook
+{
+    public float[] Good { get; init; } = [0.35f, 0.8f, 0.45f, 0.45f]; public float[] Refused { get; init; } = [0.9f, 0.25f, 0.2f, 0.45f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.45f];
+    public float Flash { get; init; } = 1;
+}
+
+/// <summary>Build 5 (Z5 6): the influence line, shown only while placing outside. Colour linear r, g, b; Alpha; Feather (m); FadeIn and FadeOut (s); Flash: seconds after a refused click.</summary>
+public sealed class InfluenceLook { public float[] Colour { get; init; } = [1f, 0.92f, 0.8f]; public float Alpha { get; init; } = 0.6f; public float Feather { get; init; } = 4; public float FadeIn { get; init; } = 0.25f; public float FadeOut { get; init; } = 1; public float Flash { get; init; } = 2; }
+
+/// <summary>Build 5 (AE 22): the research tree's search bar: its width (points) and the fewest letters before it searches.</summary>
+public sealed class ResearchLook { public float SearchWide { get; init; } = 240; public int SearchFrom { get; init; } = 1; }
+
+/// <summary>Build 5 (AE): squad signs on the map. Moving faster than JoinBelow (m/s) a sign is never joined with others.</summary>
+public sealed class SignsData { public float JoinBelow { get; init; } = 2; }
 
 /// <summary>Camera metres: nearer than RoofFrom a bunker is drawn cut away, further its roof shows.</summary>
 public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }

@@ -18,5 +18,10 @@
     "goods": ["Rounds", "Shells", "Iron", "Copper", "Coal", "Food"]
   },
   "badge": { "_": "The badge by the pointer (cover shield, door, flag): offset from the pointer, size, and alphas: fill, outline, open", "offsetX": 18, "offsetY": 20, "size": 16, "fill": 0.45, "outline": 0.6, "open": 0.3 },
-  "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 }
+  "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 },
+  "profile": { "_": "Build 5: the men's profile cards when several are picked: card width and height, gap, most cards, bars (health, kit, rank)", "card": [38, 50], "gap": 4, "most": 24, "bars": 3 },
+  "ghost": { "_": "Build 5: ghosts of ordered buildings: may go there, refused, waiting for goods (linear rgba); the waiting icon flashes every flash seconds", "good": [0.35, 0.8, 0.45, 0.45], "refused": [0.9, 0.25, 0.2, 0.45], "waiting": [0.95, 0.7, 0.2, 0.45], "flash": 1 },
+  "influence": { "_": "Build 5: the influence line, only while placing outside it: colour (linear rgb), alpha, feather (m), fade in and out (s), seconds it flashes after a refused click", "colour": [1, 0.92, 0.8], "alpha": 0.6, "feather": 4, "fadeIn": 0.25, "fadeOut": 1, "flash": 2 },
+  "research": { "_": "Build 5: the research tree's search bar: width (points), fewest letters before it searches", "searchWide": 240, "searchFrom": 1 },
+  "signs": { "_": "Build 5: squad signs on the map; moving faster than joinBelow m/s a sign never joins others", "joinBelow": 2 }
 }
