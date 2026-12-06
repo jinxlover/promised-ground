@@ -12,7 +12,7 @@ namespace Dirtside.Play;
 /// green where it may go, red with the reason where not, amber where it would wait for goods (it may be put down before it can be paid: it waits, like Factorio's blueprints);
 /// free buildings snap to war.json drawing.grid. v0.1.1 (A3.5, item 12, the owner): no rows of copies; Shift+click places another and keeps it in hand; holding right and dragging turns
 /// the ghost's front towards the drag, a quick right click puts it back; a mine off its ore is red and never ordered (the rules refuse it). Ordered ghosts that wait for goods flash an
-/// icon, and the mouse over an ordered ghost says what it waits for. Pointing outside our influence shows its edge (<see cref="InfluenceLine"/>). Banks and trench lines are drawn (Build 3, item 14): click where they begin, then each click puts a piece down and the
+/// icon; its own label says what it waits for (lines: the hover here). Pointing outside our influence shows its edge (<see cref="InfluenceLine"/>). Banks and trench lines are drawn (Build 3, item 14): click where they begin, then each click puts a piece down and the
 /// next starts from its end. Ends snap onto our lines of the same kind (war.json drawing), Shift turns the piece in steps from the one before, Ctrl snaps nothing;
 /// right click or Esc ends the chain, and again puts the tool away. It only asks the rules and gives orders.
 /// Build 4 power (the power track): a Power tab holds the offshore pump, pipe, boiler, steam engine and the three poles. A pole goes down with a click, or a dragged line of them spaced at
@@ -217,7 +217,7 @@ public sealed class WarBar : IPlayPart
         c.Battle.Give(o with { Group = Diggers(c, k) }); c.Deeds.Did("place " + k.Name); if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
 
-    /// <summary>v0.1.1 (A3 note 29): "Waiting for iron", or "Waiting for iron and copper", for the goods of a price we don't hold enough of now ("" when we do).</summary>
+    /// <summary>v0.1.1 (A3 note 29): "Waiting for iron", or "Waiting for iron and copper", for the goods of a price we don't hold enough of now ("Waiting for goods" when the store counts it as held).</summary>
     private string WaitingFor(Cost cost, int times = 1)
     {
         if (_war!.Tick - _stocksAt >= 10 || _war.Tick < _stocksAt) { _stocksAt = _war.Tick; _stocksN = _war.CopyStocks(Side.Humans, _stocks); }
