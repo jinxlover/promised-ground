@@ -6,15 +6,17 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// Build 4, item 1: the plain stand-in HUD while driving a body by hand (L-direct-control.md 3.5). Infantry: a crosshair whose gap is the true spread, rounds / magazines, a reload bar,
-/// the stance word, a health bar, the squad's men as numbered boxes (the driven one lit), a one-line key hint and a hit mark; in first person a stand-in rifle of two boxes at the lower
-/// right (centred while aiming down the sights). Vehicles: speed, a hull-and-turret arrow, a reload bar, ammunition; the scope is a black frame with a centre mark. Words are made
-/// only when a shown number changes.
+/// the stance word, a health bar, the squad's men as numbered boxes (the driven one lit), a one-line key hint, a hit mark and (Build 5) a kill mark with its sound; the crosshair hides
+/// while aiming down the sights in first person (the rifle's own sights aim: Crowd/HeldView.cs draws the arms and rifle; the old box rifle is gone, Build 5 item 5). Vehicles: speed,
+/// a hull-and-turret arrow, a reload bar, ammunition; the scope is a black frame with a centre mark. Words are made only when a shown number changes.
 /// </summary>
 public sealed class DirectHud
 {
     private static readonly Vector4 Bone = Ui.Bone, Dim = new(0.78f, 0.735f, 0.64f, 0.45f), Back = new(0.05f, 0.05f, 0.05f, 0.55f), Orange = Ui.Glow, Red = new(0.95f, 0.18f, 0.12f, 1),
-        Black = new(0, 0, 0, 1), Gun = new(0.16f, 0.15f, 0.14f, 0.95f), Stock = new(0.34f, 0.25f, 0.18f, 0.95f), Hit = new(1, 1, 1, 0.95f);
-    private const string ManHint = "WASD move  Shift sprint  C crouch  Z prone  R reload  G grenade  Space vault  1-9 men  Middle: squad there  T view  Esc leave";
+        Black = new(0, 0, 0, 1), Hit = new(1, 1, 1, 0.95f), Kill = new(0.95f, 0.22f, 0.12f, 1);
+    private const string ManHint = "WASD move  Shift sprint  C crouch (slide while sprinting)  Z prone  R reload  G grenade  Space vault  1-9 men  Middle: squad there  T view  Esc leave";
+    /// <summary>Build 5 (fp W1): kills by the driven man's rounds so far; Play/PlaySound.cs sounds the kill mark once for each new one.</summary>
+    public static long Kills { get; set; }
     private const string CarHint = "WASD drive  mouse aims  left fire  right scope  R reload  T view  Esc leave";
     private const string OxHint = "WASD drive  mouse turns the turret  left fire  right scope  T view  Esc leave";
     private const string TankHint = "WASD drive  the gun follows the cursor  left fire  right-drag the view  T chase view  Esc leave";
@@ -31,11 +33,10 @@ public sealed class DirectHud
     public static float Gap(float spread, float height, float fovDeg) => Math.Clamp((float.IsFinite(spread) ? spread : 0) * PerRadian(height, fovDeg), 3, height / 3);
 
     /// <summary>A man driven by hand. <paramref name="men"/>: his squad's men in slot order (health 0..1; NaN: none in that box), <paramref name="lit"/> the driven one's box.</summary>
-    public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit)
+    public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit, float kill = 0)
     {
         var size = ui.Size; var mid = size / 2;
-        if (first) Rifle(ui, size, sights);
-        Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit);
+        if (first && sights) Marks(ui, mid, hit, kill); else Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit, kill); // down the sights the rifle's own sights aim
         // Bottom left: rounds / magazines, the reload bar, the stance, health.
         var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
         if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
@@ -117,19 +118,24 @@ public sealed class DirectHud
 
     private static void Hint(IUi ui, Vector2 size, string words) => ui.TextAt(new Vector2(size.X / 2, size.Y - 26), words, Dim, 13, middle: true);
 
-    private static void Cross(IUi ui, Vector2 mid, float gap, float hit)
+    private static void Cross(IUi ui, Vector2 mid, float gap, float hit, float kill = 0)
     {
         const float L = 9; ui.Line2(mid + new Vector2(gap, 0), mid + new Vector2(gap + L, 0), Bone, 2); ui.Line2(mid - new Vector2(gap, 0), mid - new Vector2(gap + L, 0), Bone, 2);
         ui.Line2(mid + new Vector2(0, gap), mid + new Vector2(0, gap + L), Bone, 2); ui.Line2(mid - new Vector2(0, gap), mid - new Vector2(0, gap + L), Bone, 2); ui.Box(mid - Vector2.One, new Vector2(2, 2), Bone);
-        if (hit <= 0) return; var a = Hit with { W = Math.Clamp(hit * 4, 0, 1) }; const float H = 6, F = 13; // a hit: four short strokes on the slant
-        ui.Line2(mid + new Vector2(H, H), mid + new Vector2(F, F), a, 2); ui.Line2(mid + new Vector2(-H, H), mid + new Vector2(-F, F), a, 2); ui.Line2(mid + new Vector2(H, -H), mid + new Vector2(F, -F), a, 2); ui.Line2(mid + new Vector2(-H, -H), mid + new Vector2(-F, -F), a, 2);
+        Marks(ui, mid, hit, kill);
     }
 
-    /// <summary>STAND-IN: the rifle in his hands, two boxes (barrel and stock). Lower right from the hip, in the middle along the sights.</summary>
-    private static void Rifle(IUi ui, Vector2 size, bool sights)
+    /// <summary>A hit: four short white strokes on the slant round the middle. A kill (Build 5): longer, thicker red ones that grow out and fade.</summary>
+    private static void Marks(IUi ui, Vector2 mid, float hit, float kill)
     {
-        var s = size.Y / 1080; if (sights) { var b = new Vector2(size.X / 2 - 14 * s, size.Y - 330 * s); ui.Box(b, new Vector2(28 * s, 330 * s), Gun, 3); ui.Box(b + new Vector2(-26 * s, 210 * s), new Vector2(80 * s, 120 * s), Stock, 6); return; }
-        var at = new Vector2(size.X * 0.66f, size.Y - 250 * s); ui.Box(at, new Vector2(260 * s, 36 * s), Gun, 3); ui.Box(at + new Vector2(150 * s, 26 * s), new Vector2(190 * s, 90 * s), Stock, 8);
+        if (kill > 0)
+        {
+            var k = Math.Clamp(kill * 2, 0, 1); var c = Kill with { W = k }; float h = 7 + (1 - k) * 4, f = h + 11;
+            ui.Line2(mid + new Vector2(h, h), mid + new Vector2(f, f), c, 3); ui.Line2(mid + new Vector2(-h, h), mid + new Vector2(-f, f), c, 3); ui.Line2(mid + new Vector2(h, -h), mid + new Vector2(f, -f), c, 3); ui.Line2(mid + new Vector2(-h, -h), mid + new Vector2(-f, -f), c, 3);
+            return;
+        }
+        if (hit <= 0) return; var a = Hit with { W = Math.Clamp(hit * 6, 0, 1) }; const float H = 6, F = 13; // a hit: four short strokes on the slant
+        ui.Line2(mid + new Vector2(H, H), mid + new Vector2(F, F), a, 2); ui.Line2(mid + new Vector2(-H, H), mid + new Vector2(-F, F), a, 2); ui.Line2(mid + new Vector2(H, -H), mid + new Vector2(F, -F), a, 2); ui.Line2(mid + new Vector2(-H, -H), mid + new Vector2(-F, -F), a, 2);
     }
 
     /// <summary>The scope: black all round a square window, with a centre mark.</summary>

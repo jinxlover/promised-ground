@@ -1,0 +1,112 @@
+# Build 5 (fp W1): the first-person views for the owner (V 5d), in the hidden, muted window. ONE run, by the lead only (the owner's one-off OK); agents never run it.
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/build5-prep/fp-shots --script tools/fp.smoke.txt
+# Pictures land in the folder given (fp_*.png). Words: PlaySmoke.Script.cs and PlaySmoke.Hands.cs. 60 frames are a second.
+wait 30
+click Arrows move the view
+wait 10
+click New war
+wait 90
+mouse 0.3 0.7
+wheel -30
+click Begin
+inwar
+until 90
+state
+# the commander's camera on squad 1, close: men who lost limbs in blasts show no streaks (5a)
+seesquad 1 60
+wait 20
+pic fp_9_commander
+# T into a man of squad 1: first person, hip
+seesquad 1 160
+wait 10
+key T
+wait 60
+mouse 0.5 0.5
+wait 20
+pic fp_1_hip
+# firing from the hip: the frame of a shot, then a burst of five
+lefthold 2
+wait 2
+pic fp_5_shot
+lefthold 2
+wait 6
+lefthold 2
+wait 6
+lefthold 2
+wait 6
+lefthold 2
+wait 6
+lefthold 2
+wait 1
+pic fp_5_burst
+wait 60
+# aiming down the sights
+rightdown
+wait 30
+pic fp_3_sights
+rightup
+wait 20
+# walking, then sprinting, mid-stride
+down W
+wait 40
+pic fp_4_walk
+down Shift
+wait 50
+pic fp_4_sprint
+# the slide: crouch while sprinting
+key C 2
+wait 12
+pic fp_4_slide
+up Shift
+up W
+wait 60
+# looking down at his own legs and body, then straight up
+mouse 0.5 0.95
+wait 10
+mouse 0.5 0.98
+wait 30
+pic fp_2_legs
+down W
+wait 30
+pic fp_2_legs_walk
+up W
+mouse 0.5 0.5
+wait 5
+mouse 0.5 0.02
+wait 5
+mouse 0.5 0.05
+wait 30
+pic fp_2_up
+mouse 0.5 0.5
+wait 5
+mouse 0.5 0.75
+wait 30
+# reloading
+key R 2
+wait 40
+pic fp_6_reload
+wait 120
+# crouched, then prone: hip and sights
+key C 2
+wait 40
+pic fp_7_crouch
+rightdown
+wait 30
+pic fp_7_crouch_sights
+rightup
+key Z 2
+wait 60
+pic fp_7_prone
+rightdown
+wait 30
+pic fp_7_prone_sights
+rightup
+key Z 2
+wait 40
+# over the shoulder (T again)
+key T
+wait 60
+pic fp_8_shoulder
+key T
+wait 30
+state

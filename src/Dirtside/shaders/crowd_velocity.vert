@@ -14,5 +14,7 @@ void main()
     vec3 world = crowdWorld(b, crowdPose(b.pose.xyz));
     nowClip = (crowdFrame.viewProjNoJitter * vec4(world, 1.0)).xyw;
     oldClip = (crowdFrame.prevViewProj * vec4(crowdOldWorld(b), 1.0)).xyw;
+    // Build 5 (fp W1): the held view (material bit 32) moves with the camera: it stays where it is on the screen.
+    if ((int(pc.material.x + 0.5) & 32) != 0) oldClip = nowClip;
     gl_Position = pc.viewProj * vec4(world, 1.0);
 }

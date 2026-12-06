@@ -7,7 +7,7 @@ namespace Dirtside.Play;
 
 // --play-smoke FOLDER --script FILE: a player's hands from a text file, one thing a line, for trying things nobody wrote a check for. 60 frames are a second.
 // Places on the window are shares of it (0.5 0.5 is the middle), places on the land are metres. "crowd" instead of metres is the biggest lot of bugs clear of our own.
-//   wait FRAMES | until SECONDS (of battle) | key NAME [FRAMES] | down NAME | up NAME | type WORDS | mouse X Y | wheel N | left | right | double | lefthold FRAMES | drag X Y X Y
+//   wait FRAMES | until SECONDS (of battle) | key NAME [FRAMES] | down NAME | up NAME | type WORDS | mouse X Y | wheel N | left | right | double | lefthold FRAMES | drag X Y X Y | rightdown | rightup (Build 5: the right button held where the mouse is, for aiming down the sights)
 //   click WORDS | beside X Y WORDS (clicks that far from the words) | pull X Y DX WORDS (drags a handle) | look X Z WIDTH [YAW] | squad N | nearbug N | land X Z | landdrag X Z X Z | salvo HALF
 //   replay [FILE] | size W H | speed S | begin NUMBER BUGS PEOPLE | pic NAME | state | words | say WORDS | dump FILE
 public sealed partial class PlaySmoke
@@ -25,7 +25,7 @@ public sealed partial class PlaySmoke
             {
                 case "wait": Do(N(1), () => { }); break; case "until": Until(60000, () => C.Time >= F(1) || ((BattleSim)C.Battle).End != BattleEnd.None, line); break; case "key": Hold(w[1], w.Length > 2 ? N(2) : 2); break;
                 case "down": Do(2, () => _app.Hands.Key(w[1], true)); break; case "up": Do(2, () => _app.Hands.Key(w[1], false)); break; case "type": Do(2, () => _app.Hands.Type(Rest(1))); break; case "mouse": Mouse(() => Window(1), 3); break; case "wheel": Do(40, () => _app.Hands.Wheel(F(1))); break;
-                case "left": Button(0); break; case "right": Button(1); break; case "double": Button(0, 1); Button(0, 1); break; case "lefthold": Do(N(1), () => _app.Hands.Button(0, true)); Do(3, () => _app.Hands.Button(0, false)); break; case "drag": Drag(() => Window(1), () => Window(3)); break;
+                case "left": Button(0); break; case "right": Button(1); break; case "double": Button(0, 1); Button(0, 1); break; case "lefthold": Do(N(1), () => _app.Hands.Button(0, true)); Do(3, () => _app.Hands.Button(0, false)); break; case "rightdown": Do(2, () => _app.Hands.Button(1, true)); break; case "rightup": Do(3, () => _app.Hands.Button(1, false)); break; case "drag": Drag(() => Window(1), () => Window(3)); break;
                 case "click": Click(Rest(1)); break; case "beside": Mouse(() => Where(Rest(3)) + new Vector2(F(1), F(2)), 3); Button(0); break;
                 case "pull": Mouse(() => Where(Rest(4)) + new Vector2(F(1), F(2)), 3); Do(3, () => _app.Hands.Button(0, true)); Mouse(() => Where(Rest(4)) + new Vector2(F(1) + F(3), F(2)), 5); Do(3, () => _app.Hands.Button(0, false)); break;
                 case "look": Do(2, () => { if (w[1] == "crowd") See(Crowd(40) ?? new Vector2(-150, 0), F(2), w.Length > 3 ? F(3) : 90); else See(new Vector2(F(1), F(2)), F(3), w.Length > 4 ? F(4) : 90); }); break;

@@ -62,7 +62,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     }
 
     /// <summary>The torn-off pieces of a body (<c>&lt;kind&gt;.gore</c>) wear the body's own textures.</summary>
-    private static string BodyName(string name) => name.EndsWith(".gore", StringComparison.Ordinal) ? name[..^5] : name;
+    /// <summary>The body a model's textures belong to: "x.gore", and (Build 5, fp W1) a man's first-person models "x.fp" and "x.legs", wear x's.</summary>
+    private static string BodyName(string name) => name.EndsWith(".gore", StringComparison.Ordinal) ? name[..^5] : Dirtside.Crowd.CrowdKind.ViewOf(name);
 
     /// <summary>
     /// The folder of a model's own texture set: <c>&lt;root&gt;/textures/models/&lt;model&gt;/&lt;set&gt;</c>, where the root
