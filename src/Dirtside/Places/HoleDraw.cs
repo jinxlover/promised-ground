@@ -9,7 +9,7 @@ namespace Dirtside.Places;
 /// Build 4 draw hook (C0 contract), owned by the tunnels track. Bug holes and tremors, as plain stand-ins until there are models:
 /// a bug hole is a black mouth in a ring of thrown-up earth lumps, with a ruddy lip on the side the bugs come out (its building, <see cref="Purpose.BugHole"/>; a fallen one is a dark scar);
 /// where our side feels a tunnel being dug (<see cref="IWar.CopyTremors"/>) the ground shows short dark cracks round the mark, as wide as the mark is rough.
-/// The heave before a hole opens is the ground itself rising (the rules raise it), with dust from the effects (Heave happenings).
+/// The heave before a hole opens is look only (Build 5): the bulge below over the waiting head, with dust from the effects (Heave happenings).
 /// Build 5 (item 36, fog W2): where our side watches a tunnel on the move (<see cref="IWar.CopyHeaves"/>), a travelling bulge of earth lumps rides over it, rising ahead and settling behind,
 /// rippling, with short cracks at its front, and a faint line of cracks stays behind where it was seen. Look only, plain earth that never glows; drawn every frame, carried on between the
 /// rules' once-a-second places at the speed it was seen to go, so it moves smoothly. Unwatched it is only ever a tremor mark.

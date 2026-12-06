@@ -51,3 +51,14 @@ Done. Solution builds with no new warnings. Checks pass, each seen failing once.
 ## Questions for the owner
 1. Build 4's heave right before a hole opens still raises the ground a little at the hole (it was there before; the hole then becomes a crater). Your "heave is look only" rule is applied to the new moving heave. Should that last-seconds rise also become look only?
 2. Blood and stains from fights nobody of ours watched are never drawn, even after we walk there later. Is that right, or should the stains appear once we see the ground?
+
+## Review
+Reviewed by reading `git diff build5...HEAD`. Four real defects, all fixed:
+1. **Signs never made room (item 13).** In `WarMarks.Apart` the new comment ran on over the rest of the line, so the push that moves overlapping signs apart was commented out for every sign. Fixed: the comment is closed; moving signs and the Ship/Hive still stay put, the others make room.
+2. **Squad signs drifted off their men (item 13).** `WarMarks.Men` cleared only the counts each frame, so last frame's mean was added in again (a 10-man squad's sign sat about a tenth further from the map's middle each frame). Fixed: all the sums are cleared. New check `B5SignTests.ASquadSignStaysOnItsMenFrameAfterFrame`; seen failing once with the old clear ("group 0's sign at 163.8, its men at 150.2").
+3. **The heave touched the ground (owner: "the heave is look only").** Build 4's heave before a hole opens still raised the ground (and so the liquid) at the hole. Taken as the owner's words say: no heave touches the ground. The rise is gone; the bulge over the waiting head (already in `CopyHeaves`) shows it, with Build 4's dust. The hole still opens as a crater. Answers the old question 1. New check `B5FogTests.TheHeaveBeforeAHoleNeverRaisesTheGround`; seen failing once with the rise put back ("rose from 10.02 to 10.22").
+4. **Stains of fights we didn't watch never appeared (Z5-critic C3: "drawn as last seen on ground our side has watched").** Blood from a bug that died unwatched was dropped for good. Now no spray or flying gore is made, but the place is kept (512 at most, oldest give way) and a settled stain and pool are laid once our side watches it (`GorePart.Unseen` / `SeenNow`). Answers the old question 2. Renderer only, not saved (stains aren't).
+Checks run after the fixes: B5FogTests (4 passed), B5SignTests (2 passed). Solution builds.
+
+Questions for the owner (from the review)
+- A bug that dies unseen leaves a stain we find later, but it is always the bug colour (the picture can't tell who it was once it's hidden).

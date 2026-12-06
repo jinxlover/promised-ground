@@ -267,12 +267,12 @@ public sealed partial class BattleSim
     /// <summary>Its hole, if it still stands.</summary>
     private Structure? HoleOf(in Tunnel t) => t.Hole < 0 ? null : Find(t.Hole);
 
-    /// <summary>The ground heaves: each second a little higher, with a Heave happening (dust, and the sound track's heave). Then the hole opens, when the hand allows.</summary>
+    /// <summary>The ground heaves (look only, Build 5): each second a Heave happening (dust, and the sound track's heave). Then the hole opens, when the hand allows.</summary>
     private void Heaves(ref Tunnel t)
     {
         if (HoleOf(t) is { Ruin: true }) { FallsIn(ref t); return; } if (!RidesTunnel(t.Nest) && !RidesTunnel(t.Second)) { EndTunnel(ref t, "the nests in the tunnel are gone"); return; }
-        var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond); var rise = r * 0.25f / MathF.Max(1, td.Warn); // the ground rises a quarter of the hole's size over the warning
-        if ((_tick - t.Since) * Dt <= MathF.Max(1, td.Warn)) { _g.Mound(t.HoleX, t.HoleZ, r * 1.4f, rise); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, t.HoleX, t.HoleZ, 0, new System.Numerics.Vector3(0, rise, 0), r * 1.4f)); } // it rises only for tunnel.warn seconds, however long the opening waits
+        var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond);
+        // Build 5 (owner: the heave is look only, it never touches the ground or the liquid): the ground no longer rises here; the bulge over the waiting head is drawn (CopyHeaves).
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, (ushort)left, t.HoleX, t.HoleZ, 0, default, r));
         if (_tick < t.Due || On(CheatKind.CommandBugs) || !SeatLand()) return; OpenHole(ref t);
     }

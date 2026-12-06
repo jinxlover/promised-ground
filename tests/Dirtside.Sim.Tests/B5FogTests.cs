@@ -40,6 +40,16 @@ public class B5FogTests
         Assert.True(watched > 0 && unwatched > 0, $"the head was watched {watched} s and unwatched {unwatched} s: both must happen");
     }
 
+    /// <summary>Review (owner: the heave is look only): while the head waits under the hole the ground there never rises; the bulge is in CopyHeaves instead.</summary>
+    [Fact]
+    public void TheHeaveBeforeAHoleNeverRaisesTheGround()
+    {
+        var (s, _) = Tunnel(); using var _s = s; s.ShowAll = true; for (var i = 0; i < 20 * 400 && First(s).State != 2; i++) s.Step(); Assert.Equal(2, First(s).State);
+        var g = (Footing)Field(s, "_g"); var t = First(s); var was = g.Walk(t.HoleX, t.HoleZ); var into = new HeaveView[32]; var bulged = false;
+        for (var i = 0; i < 20 * 30 && First(s).State == 2; i++) { s.Step(); Assert.True(g.Walk(t.HoleX, t.HoleZ) <= was + 0.01f, $"tick {s.Tick}: the ground at the hole rose from {was:F2} to {g.Walk(t.HoleX, t.HoleZ):F2}"); var n = s.CopyHeaves(into); bulged |= into[..n].Any(h => MathF.Abs(h.X - t.HoleX) < 0.5f && MathF.Abs(h.Z - t.HoleZ) < 0.5f); }
+        Assert.True(bulged, "no heave was listed over the waiting head");
+    }
+
     /// <summary>Item 36: the bugs of a hole come up one after another, never two the same tick, each rising out of the ground (Lift below it, going up) before it walks out; none in a building.</summary>
     [Fact]
     public void BugsPourOutOfAHoleOneByOneRising()

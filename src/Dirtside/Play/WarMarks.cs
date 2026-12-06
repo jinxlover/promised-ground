@@ -33,12 +33,13 @@ public sealed class WarMarks : IPlayPart, IMarks
     internal static Vector2 Drawn(in BodyView b, float blend) => new((float)b.X - b.Velocity.X * (1 - blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - blend) / ISimView.TicksPerSecond);
 
     /// <summary>Each of our groups: where its men are drawn, on the mean of them, and how fast they go together; and which trucks carry men (their own sign is the riders').</summary>
-    private void Men(PlayContext c)
+    private void Men(PlayContext c) => MenOf(c.Battle, c.Live.Blend);
+    internal void MenOf(ICommanded battle, float blend)
     {
-        Array.Clear(_gn); _carriedN = 0; var blend = c.Live.Blend;
-        foreach (ref readonly var b in c.Battle.Bodies)
+        Array.Clear(_gn); Array.Clear(_gx); Array.Clear(_gz); Array.Clear(_gvx); Array.Clear(_gvz); _carriedN = 0; // review: last frame's means must not be summed in again
+        foreach (ref readonly var b in battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0) continue; if (g >= _gn.Length) Grow(g);
+            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = battle.GroupOf(b.Id); if (g < 0) continue; if (g >= _gn.Length) Grow(g);
             var at = Drawn(b, blend); _gx[g] += at.X; _gz[g] += at.Y; _gvx[g] += b.Velocity.X; _gvz[g] += b.Velocity.Y; _gn[g]++;
             if (b.Carrier >= 0 && b.Lift > 0.5f && _carriedN < _carried.Length && (_carriedN == 0 || _carried[_carriedN - 1] != b.Carrier)) _carried[_carriedN++] = b.Carrier;
         }
@@ -103,6 +104,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     internal void JoinNow(float width, float step) { _width = width; _marksN = 0; Join(step, Array.Empty<int>(), -1); }
     internal void Clear() => _n = _marksN = 0;
     internal int Signs => _marksN;
+    internal Vector2 GroupAt(int g) => (uint)g < (uint)_gn.Length && _gn[g] > 0 ? new Vector2(_gx[g], _gz[g]) : new Vector2(float.NaN);
     internal Vector2 SignOf(int group) { for (var m = 0; m < _marksN; m++) for (var i = _marks[m].First; i >= 0; i = _next[i]) if (_things[i].Group == group) return new Vector2(_marks[m].X, _marks[m].Z); return new Vector2(float.NaN); }
     private static bool Has(IReadOnlyCollection<int> c, int g) => c is SortedSet<int> s ? s.Contains(g) : c.Contains(g);
 
@@ -142,7 +144,7 @@ public sealed class WarMarks : IPlayPart, IMarks
             ref var a = ref _marks[i]; if (a.Sign == Sign.Fight || a.At.X < -60 || a.At.Y < -60 || a.At.X > _size.X + 60 || a.At.Y > _size.Y + 60) continue; var ha = Half(a); for (var j = i + 1; j < _marksN; j++)
             {
                 ref var b = ref _marks[j]; if (b.Sign == Sign.Fight) continue; var hb = Half(b); var d = b.At - a.At; var over = ha + hb + new Vector2(4, 4) - Vector2.Abs(d); if (over.X <= 0 || over.Y <= 0) continue;
-                bool fa = a.Sign is Sign.Ship or Sign.Hive || a.Moving, fb = b.Sign is Sign.Ship or Sign.Hive || b.Moving; if (fa && fb) continue; // Build 5: a moving sign stays on its thing; the others make room var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
+                bool fa = a.Sign is Sign.Ship or Sign.Hive || a.Moving, fb = b.Sign is Sign.Ship or Sign.Hive || b.Moving; if (fa && fb) continue; /* Build 5: a moving sign stays on its thing; the others make room */ var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
             }
         }
     }

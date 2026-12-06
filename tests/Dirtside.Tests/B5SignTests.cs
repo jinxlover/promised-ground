@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Reflection;
 using Dirtside.Play;
 using Dirtside.Sim;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Tests;
 
@@ -30,6 +31,20 @@ public class B5SignTests
                 var two = (Vector2)Call(marks, "SignOf", 2)!; var three = (Vector2)Call(marks, "SignOf", 3)!; Assert.Equal(two, three); Assert.True(MathF.Abs(two.X - (sign.X - 25)) < 0.01f || MathF.Abs(two.X - (sign.X - 30)) < 0.01f, "the joined sign stands between its squads");
                 Assert.Equal(2, (int)typeof(WarMarks).GetProperty("Signs", Any)!.GetValue(marks)!);
             }
+        }
+    }
+    /// <summary>Review: a squad's sign is the mean of its men as drawn, frame after frame (it once summed last frame's mean in again and drifted away from its men).</summary>
+    [Fact]
+    public void ASquadSignStaysOnItsMenFrameAfterFrame()
+    {
+        using var war = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 2, Bugs: 0)); war.Step();
+        var marks = (WarMarks)Activator.CreateInstance(typeof(WarMarks), true)!; var sums = new Dictionary<int, (float X, float Z, int N)>();
+        foreach (var b in war.Bodies.ToArray()) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = war.GroupOf(b.Id); if (g < 0) continue; sums.TryGetValue(g, out var s); sums[g] = (s.X + (float)b.X, s.Z + (float)b.Z, s.N + 1); }
+        Assert.NotEmpty(sums);
+        for (var frame = 0; frame < 3; frame++)
+        {
+            Call(marks, "MenOf", war, 1f);
+            foreach (var (g, s) in sums) { var at = (Vector2)Call(marks, "GroupAt", g)!; var mean = new Vector2(s.X / s.N, s.Z / s.N); Assert.True(Vector2.Distance(at, mean) < 0.05f, $"frame {frame}: group {g}'s sign at {at}, its men at {mean}"); }
         }
     }
 }
