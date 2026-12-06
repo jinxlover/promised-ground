@@ -1,5 +1,7 @@
 using Dirtside.Crowd;
+using Dirtside.Play;
 using Dirtside.Sim;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Tests;
 
@@ -16,5 +18,13 @@ public sealed class B5GapsPictureTests
         Assert.True(kind.Source.Extra.TryGetValue("slide", out var clip), $"{name} has no slide clip");
         Assert.False(kind.Clips[clip].Loops); Assert.True(kind.Clips[clip].Frames > 1);
         Assert.Contains("slide", IdleTable.ExtraClips);
+    }
+
+    /// <summary>Item 14 (fog): the save's summary line says only what our side knows: no bug count, and the Hive's health only once it is found.</summary>
+    [Fact]
+    public void The_save_line_tells_nothing_our_side_has_not_seen()
+    {
+        using var s = BattleSim.NewWar(9, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 40, Stock: 4, Works: false), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float>())); s.Step();
+        var line = Saves.Line(s); Assert.False(s.War.HiveFound); Assert.Contains("Hive not found", line); Assert.DoesNotContain("bugs,", line); Assert.DoesNotContain(" bugs.", line);
     }
 }
