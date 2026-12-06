@@ -16,7 +16,8 @@ public sealed partial class BattleSim
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWarBand(o); return; }
         if (o.Group >= bugs) { GiveHouse(_houses[o.Group - bugs], o); return; } if (o.Group >= Infantry) { GiveGuns(_batteries[o.Group - Infantry], o); return; }
-        var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } // a band: every member takes it (BattleSim.Bands.cs)
+        var q = _squads[o.Group]; if (_steerI >= 0 && _steerMode == SteerMode.Man && (o.Group == _steerGroup || q.Band >= 0 && q.Band == _squads[_steerGroup].Band)) _steerStay = true; // the driven man's squad sent away (steer-look): it stops following him
+        if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } // a band: every member takes it (BattleSim.Bands.cs)
         GiveSquad(q, o);
     }
 
