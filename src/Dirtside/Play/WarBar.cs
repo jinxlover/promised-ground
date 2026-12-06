@@ -37,7 +37,7 @@ public sealed class WarBar : IPlayPart
     private static readonly Vector4[] GridInk = [new(0.35f, 0.75f, 0.95f, 1), new(0.95f, 0.80f, 0.25f, 1), new(0.55f, 0.90f, 0.45f, 1), new(0.90f, 0.50f, 0.85f, 1), new(0.95f, 0.55f, 0.35f, 1), new(0.60f, 0.65f, 0.98f, 1)];
     private static readonly Vector4 NoGrid = new(0.55f, 0.53f, 0.48f, 1);
     // Build 4 yards: the belt being dragged (its first cell, which way the L goes first), a clicked belt's way (R), the take-up tool, the yards and their belts and arms as last asked.
-    private (int X, int Z)? _beltA; private Vector2 _beltCorner; private bool? _xFirst; private byte _beltDir = 1; private bool _takeUp; private Vector2? _takeFrom, _takeHere; private readonly (int AX, int AZ, int BX, int BZ, byte Dir)[] _pieces = new (int, int, int, int, byte)[2];
+    private (int X, int Z)? _beltA; private Vector2 _beltCorner; private bool? _xFirst; private byte _beltDir = 1; private bool _takeUp; private readonly DeconstructTool _decon = new(); /* Build 5 (item 11): smart Deconstruct (DeconstructTool.cs) */ private readonly (int AX, int AZ, int BX, int BZ, byte Dir)[] _pieces = new (int, int, int, int, byte)[2];
     private readonly YardView[] _yards = new YardView[16]; private int _yardsN; private readonly LaneStrip[] _lanes = new LaneStrip[16384]; private int _lanesN; private readonly YardThing[] _gridThings = new YardThing[24576]; private int _gridThingsN; private long _yardsAt = -100;
     private readonly BuildGuess[] _pieceGuess = new BuildGuess[2]; private string _beltKey = "";
     /// <summary>The kinds the Works tab holds.</summary>
@@ -55,7 +55,7 @@ public sealed class WarBar : IPlayPart
     public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("B", "the build bar; B or Esc closes it"), ("R T F G H J Z X C V N M", "with the bar open: pick a building up"), ("Left click", "put it down there. Shift: put down more"), ("R, or hold left and drag", "turn it"), ("Right click", "put it back"),
         ("Trench line, bank: clicks", "each click a piece; the next starts at its end. Ends snap onto lines of the same kind"), ("Shift, drawing a line", "straight on, or in steps of 15 degrees from the piece before"), ("Ctrl, drawing a line", "no snapping"), ("Right click or Esc, drawing a line", "end the line; again: put the tool away"),
         ("Pole: click, or hold left and drag", "one pole, or a line of them a wire's reach apart"), ("Alt", "the power view: supply squares and grids"),
-        ("Belt: click, or hold left and drag", "one tile, or an L of belt on the grid; over a belt it turns it"), ("R, a belt or inserter in hand", "turn it a quarter"), ("Deconstruct: drag", "removes the belts and inserters in the square")];
+        ("Belt: click, or hold left and drag", "one tile, or an L of belt on the grid; over a belt it turns it"), ("R, a belt or inserter in hand", "turn it a quarter"), ("Deconstruct: drag, or click", "marks what goes: where the drag starts decides (a belt: only belts; empty ground: everything of ours). Workers take it down")];
     /// <summary>The bar is open.</summary>
     public bool Open => _open;
     /// <summary>What the rules said about the place under the mouse, for the tests.</summary>
@@ -104,13 +104,13 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
-    private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; _takeFrom = null; if (_takeUp) { _open = true; if (_for == "engineers") { _tab = 2; Shown(); } _takeDown = false; Say("Drag over belts and inserters to take them up. Right click ends"); } }
+    private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; if (_for == "engineers") { _tab = 2; Shown(); } _takeDown = false; Say("Deconstruct: drag a square. Where it starts decides what goes; a click marks one thing. Right click ends"); } }
     /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Draw the trench: click where it begins, then each piece. The squad's engineer digs it, his mates beside him"); return; } }
 
     private void Pick(PlayContext c, in BuildingInfo k)
     {
-        if (k.Locked != "") { Say($"Needs research: {k.Locked}"); return; } _takeDown = false; _takeUp = false; _takeFrom = null; c.Planning = k.Number; EndLine(); _press = null; _turning = false; c.Deeds.Did("pick " + k.Name);
+        if (k.Locked != "") { Say($"Needs research: {k.Locked}"); return; } _takeDown = false; _takeUp = false; c.Planning = k.Number; EndLine(); _press = null; _turning = false; c.Deeds.Did("pick " + k.Name);
     }
     private void Drop(PlayContext c) { c.Planning = -1; EndLine(); _press = null; _turning = false; _beltA = null; _xFirst = null; }
     private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; }
@@ -198,7 +198,7 @@ public sealed class WarBar : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
-        if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); Lines(ui);
+        if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui);
         // The button that opens it stays on the window, so that the bar can be found without knowing B.
         var at = new Vector2(ui.Size.X - 156, ui.Size.Y - 128); if (ui.Panel("build button", "", at, new Vector2(148, 0), false)) { ui.Call("build"); if (ui.Button(_open ? "Close (B)" : "Build (B)", 124)) { _open = !_open; if (_open) c.Deeds.Did("open build"); else Drop(c); } } ui.EndPanel();
         if (_open) Bar(c, ui);
@@ -450,20 +450,9 @@ public sealed class WarBar : IPlayPart
         c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, words, ok ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
     }
 
-    /// <summary>The take-up tool: drag a square over belts and arms and let go; they are taken up (their price back as the rules give it). Right click or Esc ends it.</summary>
-    private void TakeUp(PlayContext c, PlayInput input)
-    {
-        if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_takeFrom is not null) _takeFrom = null; else _takeUp = false; return; }
-        var at = input.OverPanel ? null : c.Ground(input.Mouse); _takeHere = at ?? (_takeFrom is not null ? _takeHere : null); if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _takeFrom = a; }
-        if (_takeFrom is { } f && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _takeFrom = null; var to = _takeHere ?? f; c.Battle.Give(new Order(OrderKind.Remove, -1, f.X, f.Y, to.X, to.Y, What: Dirtside.Sim.Battle.BattleSim.TakeUpGrid)); c.Deeds.Did("take up belts"); } // let go over the bar: the square as last seen on the ground
-        if (input.LeftDown) input.LeftDown = false;
-    }
-    private void TakeUpGhost(PlayContext c, IUi ui)
-    {
-        if (_takeHere is not { } here) return; var a = _takeFrom ?? here; var corner = YardCorner(c, a); var (ax, az) = LineDraw.CellOf(a, corner); var (bx, bz) = LineDraw.CellOf(here, corner);
-        var lo = corner + new Vector2(Math.Min(ax, bx), Math.Min(az, bz)) * LineDraw.Cell; var hi = corner + new Vector2(Math.Max(ax, bx) + 1, Math.Max(az, bz) + 1) * LineDraw.Cell; Rect(ui, lo, hi, Cannot, 2.5f);
-        c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, "Deconstruct the belts and inserters in the square", Cannot with { Y = 0.45f, Z = 0.3f }, 15);
-    }
+    /// <summary>Build 5 (item 11): smart Deconstruct (DeconstructTool.cs): drag a square, where it starts decides what goes; a click marks one thing. Right click or Esc ends it.</summary>
+    private void TakeUp(PlayContext c, PlayInput input) { if (!_decon.Update(c, input)) _takeUp = false; }
+    private void TakeUpGhost(PlayContext c, IUi ui) => _decon.Draw(c, ui);
 
     /// <summary>The edges of the yards near the view, faint, so one sees where belts may go.</summary>
     private void YardEdges(PlayContext c, IUi ui)

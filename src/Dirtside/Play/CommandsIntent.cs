@@ -4,12 +4,17 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 // What a right click does where the mouse is, decided once a frame (Z-critic 7: one place decides). The badge by the pointer and RightDown read the same answer, so the badge never lies.
-// Precedence: a bug: attack it; a door that takes them (bunker, truck): go in; our own squad in hand: face (drag); another group of ours: follow it; a building in hand and no squad:
-// its meeting point; a Plough in hand over an unfinished outline: dig it (Mend); the ground: go there, with a faint shield for the cover most of the men would find. Build 3 items 17, 18, 8, 6, 15, 22.
+// Precedence: a bug: attack it; Engineers on a hurt vehicle of ours: repair it (the hammer); a door that takes them (bunker, truck): go in; our own squad in hand: face (drag); another
+// group of ours: follow it; a building in hand and no squad: its meeting point; builders in hand (Engineers, a Plough) over work they can do (an outline, a ghost, a hurt building, a
+// belt or inserter ghost or wreck): build or mend it (the hammer); vehicles in hand over our repair depot: "Repair here" (the wrench); the ground: go there, with a faint shield for the
+// cover most of the men would find. Workers in hand: the hammer on a trench or bank line still to dig, "Clear" on a wreck. Build 3 items 17, 18, 8, 6, 15, 22; Build 5 C5, items 34, 11.
+// A double right-click sends the same order forced (Order.Force).
 // Every number from data/interface.json (InterfaceData). Nothing here makes garbage in a frame: buffers are made once, the selection is read over the groups, not through the SortedSet.
 public sealed partial class Commands
 {
-    private enum Want : byte { None, Attack, Enter, Face, Follow, Rally, Mend, Move, Shells }
+    private enum Want : byte { None, Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, Repair, Wrench, Clear }
+    /// <summary>Build 5 (C5): the vehicle a hammer repairs (its body), where a hammer, wrench or clear points, and the words under the badge.</summary>
+    private int _wantBody = -1, _rBody = -1; private Vector2 _wantAt, _rWantAt; private Want _rWant; private string _wantWords = ""; private readonly WreckView[] _wrecks = new WreckView[256];
     private Want _want; private int _wantBug = -1, _wantUnder = -1, _wantHouse = -1, _rMend = -1, _able, _hoverSel = int.MinValue; private bool _rEnter;
     private EnterGuess _door; private CoverLevel _cover; private Vector2 _hoverAt = new(float.NaN); private float _hoverTime = -9;
     private readonly Order[] _hoverPlan = new Order[16]; private readonly PostGuess[] _hoverGhosts = new PostGuess[512], _going = new PostGuess[512]; private readonly List<int> _parted = new(128);
@@ -18,8 +23,10 @@ public sealed partial class Commands
     /// <summary>Build 5 (C0, critic C5; OWNER: the place-rules track, wave 3): the one cursor that shows what a click does. Hammer: build or repair at a site; Wrench: mend a vehicle at a
     /// repair depot; Enter: get in; Attack: a bug; Clear: a wreck or a ruin. Every tool asks CursorNow; until place-rules fills it in it follows today's badge.</summary>
     public enum IntentCursor : byte { None, Hammer, Wrench, Enter, Attack, Clear }
-    /// <summary>The one cursor for the current answer. Stub: Attack, Enter and Mend (as the hammer) from today's right-click answer; the rest none.</summary>
-    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend => IntentCursor.Hammer, _ => IntentCursor.None };
+    /// <summary>The one cursor for the current answer: the hammer builds or mends (or repairs a vehicle), the wrench sends vehicles to be mended, clear marks a wreck.</summary>
+    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend or Want.Repair => IntentCursor.Hammer, Want.Wrench => IntentCursor.Wrench, Want.Clear => IntentCursor.Clear, _ => IntentCursor.None };
+    /// <summary>For tests: the words under the badge now ("Build this", "Mend this", "Repair this", "Repair here", "Clear this wreck", "Dig this").</summary>
+    public string IntentWords => _wantWords;
 
     /// <summary>For tests and scripts: what a right click here would do now (Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, None).</summary>
     public string IntentNow => _want.ToString();
@@ -36,16 +43,69 @@ public sealed partial class Commands
     /// <summary>What a right click at this place on the window would do now. The door and the shield ask the rules, at most 8 times a second and only when the mouse has moved a metre (force: ask now).</summary>
     public void Hover(PlayContext c, Vector2 mouse, bool force = false)
     {
-        _want = Want.None; _wantBug = _wantHouse = -1; _wantUnder = Under(c, mouse, out _); var at = c.Ground(mouse);
+        _want = Want.None; _wantBug = _wantHouse = _wantBody = -1; _wantUnder = Under(c, mouse, out _); var at = c.Ground(mouse);
+        if (_workers) { if (at is { } h) HandsWant(c, h); return; } // Build 5: workers in hand: dig a line, clear a wreck
         if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = House(c, r); } return; }
         var bug = BugAt(c, mouse); if (bug >= 0) { _want = Want.Attack; _wantBug = bug; return; }
+        if (InHand(GroupKind.Engineers) && HurtVehicle(c, mouse) is >= 0 and var v) { _want = Want.Repair; _wantBody = v; _wantWords = "Repair this"; if (at is { } va) _wantAt = va; return; } // Build 5 (C5): Engineers on a hurt vehicle
         var walkers = Walkers(_hoverPlan.Length); if (walkers == 0) { _door = default; _hoverSel = int.MinValue; } else if (at is { } p) Ask(c, p, force);
         if (walkers > 0 && at is not null && _door.Can) { _want = Want.Enter; return; }
         if (_wantUnder >= 0 && _chosen.Contains(_wantUnder)) { _want = Want.Face; return; }
         if (_wantUnder >= 0 && Find(_wantUnder) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers && _g[i].Side == Side.Humans) { _want = Want.Follow; return; }
         if (at is not { } q) return;
-        if (Ploughs() && House(c, q) is >= 0 and var h && c.War is { } w && w.Building(h, out var b) && b.Built < 1) { _want = Want.Mend; _wantHouse = h; return; }
+        if ((InHand(GroupKind.Engineers) || InHand(GroupKind.Plough)) && BuildWant(c, q)) return; // Build 5 (C5, item 34): the hammer
+        if ((InHand(GroupKind.Vehicle) || InHand(GroupKind.Plough)) && RepairDepotAt(c, q) is >= 0 and var dep) { _want = Want.Wrench; _wantHouse = dep; _wantAt = q; _wantWords = "Repair here"; return; } // the wrench
         _want = walkers > 0 ? Want.Move : Want.Shells;
+    }
+
+    /// <summary>A group of this kind of ours is in hand.</summary>
+    private bool InHand(GroupKind kind) { for (var i = 0; i < _n; i++) if (_g[i].Kind == kind && _g[i].Side == Side.Humans && _chosen.Contains(_g[i].Number)) return true; return false; }
+
+    /// <summary>Builders in hand over work they can do: an outline or ghost of ours (Build this), a hurt building of ours (Mend this), a ghost of a belt or inserter, broken ones too
+    /// (Engineers only). True: the hammer.</summary>
+    private bool BuildWant(PlayContext c, Vector2 q)
+    {
+        if (Job(c, q, false) is { } b)
+        {
+            if (b.Built < 1) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Build this"; return true; }
+            if (b.HealthFull > 0 && b.Health < b.HealthFull * 0.98f) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Mend this"; return true; }
+        }
+        if (InHand(GroupKind.Engineers) && c.War is { } w && w.GhostHere(q.X, q.Y)) { _want = Want.Mend; _wantHouse = -1; _wantAt = q; _wantWords = "Build this"; return true; }
+        return false;
+    }
+
+    /// <summary>Workers in hand: a trench or bank line of ours still to dig (Dig this), or a wreck to clear (Clear this wreck).</summary>
+    private void HandsWant(PlayContext c, Vector2 q)
+    {
+        if (Job(c, q, true) is { Built: < 1 } b) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Dig this"; return; }
+        if (c.War is not { } w) return; var n = w.CopyWrecks(_wrecks); var best = 16f; for (var k = 0; k < n; k++) { var d = Vector2.DistanceSquared(new(_wrecks[k].X, _wrecks[k].Z), q); if (d < best) { best = d; _wantAt = new(_wrecks[k].X, _wrecks[k].Z); _want = Want.Clear; _wantWords = "Clear this wreck"; } }
+    }
+
+    /// <summary>Our building (not a ruin, not marked to go) under this ground point: a building before a line through it. Dug: only trench and bank lines.</summary>
+    private static BuildingNow? Job(PlayContext c, Vector2 at, bool dug)
+    {
+        if (c.Sight is not { } s) return null; BuildingNow? line = null;
+        foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != Side.Humans || b.Ruin || b.Doomed || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (dug && !k.Does.IsDug()) continue; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw);
+            if (b.Long > 0) { var along = dx * sin + dz * cos; var across = MathF.Abs(dx * cos - dz * sin); if (line is null && MathF.Abs(along) <= b.Long / 2 + 1 && across <= MathF.Max(1.5f, k.HalfWide) + 0.5f) line = b; continue; }
+            if (dug) continue; if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b;
+        }
+        return line;
+    }
+
+    /// <summary>A vehicle of ours under the mouse that is hurt (truck, Sower, Plough, tanks): its body, or -1.</summary>
+    private static int HurtVehicle(PlayContext c, Vector2 mouse)
+    {
+        var body = c.Pick(mouse, 16); if (body < 0) return -1; var kinds = c.Battle.Kinds;
+        foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Act != Act.Dead && b.Health > 0 && b.Health < 0.98f && b.Kind < kinds.Count && kinds[b.Kind].Name is "truck" or "plough" or "howitzer_tank" or "battle_tank" ? body : -1;
+        return -1;
+    }
+
+    /// <summary>Our standing repair depot under this ground point, or -1.</summary>
+    private static int RepairDepotAt(PlayContext c, Vector2 at)
+    {
+        var h = House(c, at); if (h < 0 || c.War is not { } w || !w.Building(h, out var b) || b.Built < 1 || b.Kind >= w.BuildingKinds.Count) return -1; return w.BuildingKinds[b.Kind].Does == Purpose.RepairDepot ? h : -1;
     }
 
     /// <summary>The door and the shield for the walkers in hand at this ground point: the rules' own answers (CanEnter, and the very ghosts a click would make).</summary>
@@ -85,11 +145,23 @@ public sealed partial class Commands
         c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit: the rest take cover around it" : "They go in");
     }
 
-    /// <summary>A Plough in hand, an unfinished outline under the mouse: the Ploughs dig it.</summary>
-    private void Mend(PlayContext c, int building)
+    /// <summary>The intent decided when the right button went down (Hover may change while it is held) is carried out when it is let go: the hammer (Mend: build, mend, dig; Repair:
+    /// a vehicle), the wrench (vehicles go beside the repair depot), clear (the wreck is marked: workers clear it). A double right-click sends it forced.</summary>
+    private void Intent(PlayContext c)
     {
-        var n = 0; for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, What: building)); n++; }
-        if (n > 0) { c.Deeds.Did("order mend"); Say("The Plough digs this outline"); }
+        var n = 0; var p = _rWantAt;
+        switch (_rWant)
+        {
+            case Want.Mend when _workers: if (c.War is { WorkersGroup: >= 0 and var hands }) { Give(c, new Order(OrderKind.Mend, hands, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
+            case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
+            case Want.Repair: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Engineers && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Repair, _g[i].Number, p.X, p.Y, What: _rBody, Force: _force)); n++; } break;
+            case Want.Wrench:
+                if (c.War is not { } w || !w.Building(_rMend, out var dep)) break; var k = 0;
+                for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Vehicle or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { var a = k++ * 1.3f; Give(c, new Order(OrderKind.Move, _g[i].Number, dep.X + 14 * MathF.Cos(a), dep.Z + 14 * MathF.Sin(a), Force: _force)); n++; } break;
+            case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
+        }
+        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "They drive to the repair depot to be mended", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -146,11 +218,32 @@ public sealed partial class Commands
         {
             case Want.Enter: Door(ui, at, s, true); if (_door.Fit < _able) { if (_fitN != _door.Fit) { _fitN = _door.Fit; _fitText = $"{_door.Fit} go in"; } Under_(ui, at, s, _fitText, BoneInk); } return;
             case Want.Rally: ui.Box(at - new Vector2(3, 3) * s, new Vector2(16, 22) * s, Backing, 3); ui.Line2(at + new Vector2(2, 0) * s, at + new Vector2(2, 16) * s, BoneInk with { W = 0.9f }, 1.6f * s); ui.Box(at + new Vector2(3, 0) * s, new Vector2(9, 6) * s, Orange, 1); return;
-            case Want.Mend: Under_(ui, at - new Vector2(0, 18) * s, s, "Dig this", Amber); return;
+            case Want.Mend or Want.Repair: Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
+            case Want.Wrench: Wrench(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
+            case Want.Clear: ClearMark(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Move:
                 if (!_door.Can && _door.Why is { Length: > 0 } why) { Door(ui, at, s, false); Under_(ui, at, s, why, Red); return; }
                 Shield(ui, at, s, b); return;
         }
+    }
+
+    /// <summary>STAND-IN hammer (Build 5, C5): a head across the top of a handle.</summary>
+    private static void Hammer(IUi ui, Vector2 at, float s)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * s; var ink = BoneInk with { W = 0.9f }; ui.Box(P(-3, -3), new Vector2(18, 22) * s, Backing, 3);
+        ui.Box(P(0, 0), new Vector2(12, 5) * s, ink, 1); ui.Line2(P(6, 5), P(6, 17), ink, 2.2f * s);
+    }
+    /// <summary>STAND-IN wrench: an open jaw on a handle.</summary>
+    private static void Wrench(IUi ui, Vector2 at, float s)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * s; var ink = BoneInk with { W = 0.9f }; var w = 1.8f * s; ui.Box(P(-3, -3), new Vector2(18, 22) * s, Backing, 3);
+        ui.Line2(P(2, 0), P(2, 5), ink, w); ui.Line2(P(10, 0), P(10, 5), ink, w); ui.Line2(P(2, 5), P(10, 5), ink, w); ui.Line2(P(6, 5), P(6, 17), ink, 2.2f * s);
+    }
+    /// <summary>STAND-IN clear mark: a cross in a box (the wreck goes).</summary>
+    private static void ClearMark(IUi ui, Vector2 at, float s)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * s; var w = 1.8f * s; ui.Box(P(-3, -3), new Vector2(18, 22) * s, Backing, 3); var ink = Low with { W = 0.95f };
+        ui.Line2(P(0, 2), P(12, 14), ink, w); ui.Line2(P(0, 14), P(12, 2), ink, w); ui.Line2(P(0, 0), P(12, 0), BoneInk, w); ui.Line2(P(0, 16), P(12, 16), BoneInk, w);
     }
 
     private static void Under_(IUi ui, Vector2 at, float s, string text, Vector4 ink) { var wide = text.Length * 6.6f + 10; ui.Box(at + new Vector2(-4, 21) * s, new Vector2(wide, 17), Backing, 3); ui.TextAt(at + new Vector2(0, 22) * s, text, ink, 12); }
