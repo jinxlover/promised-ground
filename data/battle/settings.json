@@ -255,7 +255,9 @@
       "snap": { "name": "A line end snaps to another within (m)", "means": "", "range": [0, 50] },
       "snapPixels": { "name": "Or within this many points on screen", "means": "Whichever is more.", "range": [0, 100] },
       "middleSnap": { "name": "A line end snaps onto a line's middle within (m)", "means": "", "range": [0, 30] },
-      "angleStep": { "name": "Straight lines turn in steps of (degrees)", "means": "With Shift held.", "range": [1, 90] } } },
+      "angleStep": { "name": "Straight lines turn in steps of (degrees)", "means": "With Shift held.", "range": [1, 90] },
+      "grid": { "name": "Buildings snap to a grid of (m)", "means": "0: no grid.", "range": [0, 10] },
+      "rowGap": { "name": "Gap between buildings laid in a dragged row (m)", "means": "", "range": [0, 20] } } },
     { "tab": "War", "group": "The AI commander", "at": "war.commander", "numbers": {
       "hqNear": {"name": "Near the ship (m)", "means": "", "range": [50, 3000], "more": true},
       "innerClear": {"name": "Base line outside the influence edge (m)", "means": "", "range": [0, 200]},

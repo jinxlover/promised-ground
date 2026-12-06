@@ -100,7 +100,7 @@ public sealed partial class BattleData
     /// <summary>One level: from Xp on. Nerve: added; Reload, Walk: times; Armour: added front and side.</summary>
     public sealed record LevelData(string Name, string Shown, float Xp, float Nerve, float Reload, float Armour, float Walk);
     /// <summary>Drawing lines (banks, trenches). Snap: an end snaps onto another line's end this near (m), or SnapPixels on screen if more; MiddleSnap: onto a line's middle; AngleStep: degrees of a straight line with Shift.</summary>
-    public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15);
+    public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15, float Grid = 1, float RowGap = 1.5f); // Build 5 (b5-ghosts): Grid: free buildings snap to a world grid of so many metres; RowGap: metres between buildings laid in a dragged row
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
         int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,

@@ -129,7 +129,7 @@
       { "name": "seasoned", "shown": "Seasoned", "xp": 90,  "nerve": 12, "reload": 0.9,  "armour": 0,   "walk": 1 },
       { "name": "veteran",  "shown": "Veteran",  "xp": 200, "nerve": 16, "reload": 0.85, "armour": 0.3, "walk": 0.97 }
     ] },
-  "drawing": { "snap": 6, "snapPixels": 14, "middleSnap": 3, "angleStep": 15 },
+  "drawing": { "snap": 6, "snapPixels": 14, "middleSnap": 3, "angleStep": 15, "grid": 1, "rowGap": 1.5 },
   "commander": { "_": "The AI commander (plan I 4.5). It never makes troops and never spends", "gap": 150, "perSquad": 25, "lineMin": 40, "lineMost": 300, "pause": 90, "alarm": 300, "screenAhead": 60, "screen": 1, "frontShare": 0.6,
     "reserveEvery": 5, "keepLines": 2, "keepPerLine": 1, "reserveBack": 40, "ammoGo": 0.5, "fightGo": 10, "breakShare": 0.34, "retake": 30, "stopShort": 1000, "startReach": 200, "helpReach": 150, "minSquads": 2, "think": 2, "bunkerReach": 40,
     "hqNear": 400, "innerClear": 15, "supportGap": 35, "fieldClear": 60, "sideLong": 60, "sidesLeast": 6, "sidesMost": 16, "gateWide": 6, "supportSides": 3, "reserveLong": 40, "outlinesAhead": 3,
