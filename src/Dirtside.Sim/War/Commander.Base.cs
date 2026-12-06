@@ -20,7 +20,7 @@ internal sealed partial class Commander
 {
     private const int Samples = 32;
     private readonly int[] _baseSq = new int[AideState.Squads], _sowers = new int[AideState.Squads]; private int _bq, _wn;
-    private BuildingNow _ship; private bool _hasShip, _baseMode, _baseAlarm, _atBase; private int _noFit = -1;
+    private BuildingNow _ship; private bool _hasShip, _baseMode, _baseAlarm, _atBase, _hiveKnown; private int _noFit = -1;
     private readonly float[] _sx = new float[Samples], _sz = new float[Samples], _want = new float[AideState.Sides + 1], _threatOf = new float[AideState.Sides];
     private readonly float[] _hx = new float[Samples * 2 + 2], _hz = new float[Samples * 2 + 2]; private int _hn; private readonly int[] _ord = new int[Samples];
     private readonly Vector2[] _roads = new Vector2[2048]; private int _roadN; private readonly WreckView[] _wrecks = new WreckView[256]; private int _wreckN;
@@ -64,7 +64,7 @@ internal sealed partial class Commander
         if (dt > 0) { var f = MathF.Pow(0.5f, dt / MathF.Max(1, _d.ThreatHalfLife)); for (var i = 0; i < AideState.Bins; i++) s.Threat[i] *= f; s.ThreatAt = _tick; }
         var reach = _d.ThreatReach * _d.ThreatReach; var o = Ship;
         for (var k = 0; k < _kn; k++) { ref var b = ref _bugs[k]; if (!b.Now || b.Able <= 0) continue; var v = new Vector2(b.X, b.Z) - o; if (v.LengthSquared() > reach) continue; s.Threat[(int)(BearingOf(v) / MathF.Tau * AideState.Bins) & (AideState.Bins - 1)] += b.Able; }
-        var hive = -1f; if (_war.HiveFound && _eyes.Building(_war.Theirs, out var h) && h.Known) hive = BearingOf(new Vector2(h.X, h.Z) - o); else if (_war.GuessR > 0) hive = BearingOf(new Vector2(_war.GuessX, _war.GuessZ) - o);
+        var hive = -1f; if (_war.HiveFound && _eyes.Building(_war.Theirs, out var h) && h.Known) hive = BearingOf(new Vector2(h.X, h.Z) - o); _hiveKnown = hive >= 0; // the Hive only once Known (check-Y 14; review: orbit's guess no longer counts)
         for (var k = 0; k < s.SideN; k++)
         {
             var b = SideBearing(k); var t = s.Threat[(int)(b / MathF.Tau * AideState.Bins) & (AideState.Bins - 1)] + _d.QuietWeight;
@@ -281,7 +281,7 @@ internal sealed partial class Commander
             {
                 if (s.WPlannedAt[j] < 0) continue; var mid = WMid(j); var len = Vector2.Distance(WA(j), WB(j));
                 for (var b = 0; b < _bn; b++) { ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long <= 0 || x.Kind != _trench && x.Kind != _bank || MathF.Abs(x.Long - len) > 3 || Taken(x.Number)) continue; if (Vector2.DistanceSquared(new(x.X, x.Z), mid) < 25) { s.WBuilding[j] = x.Number; break; } }
-                if (s.WBuilding[j] < 0 && _tick - s.WPlannedAt[j] > (int)((s.Seat.Delay + 20) * ISimView.TicksPerSecond)) Order(j); // the order came to nothing: give it again
+                if (s.WBuilding[j] < 0 && _tick - s.WPlannedAt[j] > (int)((s.Seat.Delay + 20) * ISimView.TicksPerSecond)) { if (Kind(WA(j), WB(j)) < 0) Unfit(j); else Order(j); } // the order came to nothing: give it again (or slide it, if the ground no longer takes it)
                 continue;
             }
             var at = Find(s.WBuilding[j]); if (at < 0 || _bld[at].Ruin) { s.WBuilding[j] = -1; s.WState[j] = (byte)AideLine.Planned; s.WPlannedAt[j] = -1; continue; } // destroyed: laid again in its turn
@@ -298,6 +298,14 @@ internal sealed partial class Commander
         var u = Vector2.Normalize(WB(j) - WA(j)); TryWork(WA(j), WB(j), AideLinePart.Main, k, Out(u), 4, 8, _d.InnerClear); _noFit = Code(WhyBaseFlood, CompassOf(SideBearing(k)));
     }
 
+    /// <summary>Review: the ground no longer takes work j (something was built on it since it was planned): it is left and a slid copy is planned beside it (a wreck or a building
+    /// makes it slide), so it never holds an outline place for ever and the rest of the base line waits.</summary>
+    private void Unfit(int j)
+    {
+        var s = _s; if (s.WPlannedAt[j] >= 0) s.Seat.Forget(KeyBase + j); s.WState[j] = (byte)AideLine.Left; s.WPlannedAt[j] = -1; var d = WB(j) - WA(j); if (d.LengthSquared() < 1) return;
+        _wreckN = _eyes.CopyWrecks(_wrecks); var u = Vector2.Normalize(d); if (TryWork(WA(j), WB(j), (AideLinePart)s.WPart[j], s.WSide[j], Out(u), 9, 10, 0) < 0 && s.WPart[j] == (byte)AideLinePart.Main && s.WSide[j] < s.SideN) _noFit = Code(WhyBaseNoFit, CompassOf(SideBearing(s.WSide[j])));
+    }
+
     /// <summary>The Build for base work j (a trench line, or a bank where a trench won't fit), keyed so it is given only once.</summary>
     private void Order(int j)
     {
@@ -312,7 +320,7 @@ internal sealed partial class Commander
         while (active < Math.Max(1, _d.OutlinesAhead))
         {
             var best = -1; for (var j = 0; j < s.WorkN; j++) if (s.WPlannedAt[j] < 0 && s.WState[j] == (byte)AideLine.Planned && (best < 0 || DigsBefore(j, best))) best = j;
-            if (best < 0) return; Order(best); active++;
+            if (best < 0) return; if (Kind(WA(best), WB(best)) < 0) { Unfit(best); continue; } Order(best); active++;
         }
     }
 
@@ -369,7 +377,7 @@ internal sealed partial class Commander
     }
 
     /// <summary>Nobody at the base: their places there are forgotten (they are given again when they come back).</summary>
-    private void ClearBase() { }
+    private void ClearBase() { Array.Clear(_s.BaseCat); Array.Fill(_s.BaseSide, (byte)AideState.NoSide); }
 
     /// <summary>The squads at the base, placed (Y 2.5): lone squads into bunkers near the base line; then a reserve (1 in reserveEvery, at least 1 from 3 squads), a screen (from 6 squads,
     /// while there is no alarm), keepPerLine on each dug support line (if 5 are left), and the rest on the sides by threat / (1 + squads there), stickily. Thin and one-man squads last;
@@ -559,7 +567,7 @@ internal sealed partial class Commander
         for (var k = 0; k < s.SideN; k++) if (_live[k] && s.SideLost[k] != 0) return Code(WhyBaseBroke, CompassOf(SideBearing(k)));
         if (_baseAlarm) return Code(WhyBaseAttack, c);
         var sides = false; var depth = false; for (var j = 0; j < s.WorkN; j++) { if (s.WState[j] is not ((byte)AideLine.Planned or (byte)AideLine.Digging)) continue; if (s.WPart[j] == (byte)AideLinePart.Main) sides = true; else depth = true; }
-        if (sides) { var first = -1; for (var j = 0; j < s.WorkN; j++) if (s.WPart[j] == (byte)AideLinePart.Main && s.WState[j] is (byte)AideLine.Planned or (byte)AideLine.Digging && s.WSide[j] < s.SideN && (first < 0 || DigsBefore(j, first))) first = j; var f = first >= 0 ? s.WSide[first] : worst; return Code(f >= 0 && SeenThere(f) ? WhyBaseDig : WhyBaseDigHive, f >= 0 ? CompassOf(SideBearing(f)) : c); }
+        if (sides) { var first = -1; for (var j = 0; j < s.WorkN; j++) if (s.WPart[j] == (byte)AideLinePart.Main && s.WState[j] is (byte)AideLine.Planned or (byte)AideLine.Digging && s.WSide[j] < s.SideN && (first < 0 || DigsBefore(j, first))) first = j; var f = first >= 0 ? s.WSide[first] : worst; return Code(f >= 0 && SeenThere(f) ? WhyBaseDig : _hiveKnown ? WhyBaseDigHive : WhyBaseDigFirst, f >= 0 ? CompassOf(SideBearing(f)) : c); }
         if (depth) return Code(WhyBaseDepth, c);
         for (var k = 0; k < s.SideN; k++) if (_live[k] && s.SideMen[k] == 0 && s.SideWho[k] != 0) return Code(WhyBaseMan, c);
         return Code(WhyBaseHold, c);
@@ -584,6 +592,7 @@ internal sealed partial class Commander
             {
                 s.SowerAt[g.Number] = _tick; _hand(KeySower + g.Number, new Told(OrderKind.FireMission, g.Number, tx, tz, tx, tz)); continue;
             }
+            if (g.Doing is not ("Holding" or "Driving" or "Out of rockets: no supply depot or repair depot with rockets near")) continue; // turning to fire, scooting, fetching or loading rockets: never called back to park mid-way (review)
             var told = Sum(AideRole.Park, 251, k, 1, 0); if (!Due(g, told, at)) continue; Tell(g.Number, AideRole.Park, told, new Told(OrderKind.Move, g.Number, at.X, at.Y));
         }
     }

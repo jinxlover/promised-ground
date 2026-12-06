@@ -49,6 +49,14 @@ All run through `python tools/run.py --max 3`; 4 pass in seconds. Each was seen 
 7. Check iron: nothing is spent.
 
 ## Questions for the owner
-1. Before the Hive is found, the threat also uses orbit's guess of where it lies (what our side knows). Is that fair, or only once the Hive is seen?
+1. (Review) The threat now uses the Hive's side only once the Hive is Known, as the brief says; orbit's guess no longer counts. Should the guess count before it is found?
 2. The base line stays within 400 m of the ship (`hqNear`). A base bigger than that is ringed at 400 m. Right?
 3. A garrison squad stays one up to a quarter rounded up (6 squads: 2), so the count doesn't flip when one squad is taken back. OK?
+
+## Review (wave 4 review)
+Read the whole diff against build5. Fixed, built, B5BaseTests run once (4 pass):
+- **The commander's Sowers were called back to park mid-job.** A Sower that drove off to fetch rockets, scooted after a salvo or turned to fire, more than 60 m from its park, was re-told to park (its park order was 45 s old), which ended the fetch or mission; fetching could flip-flop for ever. Now it is parked only while Holding, Driving or out of rockets.
+- **A base work the ground stopped taking stalled the base line.** Planned works are ordered `outlinesAhead` at a time; one the ground no longer takes (built on since it was planned) was re-ordered for ever and kept its slot, so the rest of the base line never got dug. Now it is left and a slid copy planned beside it (or "won't fit" is said).
+- **Hive only once Known** (brief, check-Y 14): the threat no longer uses orbit's guess before the Hive is found. The status line no longer says "the Hive lies that way" when it isn't known ("Base: digging the base line, the ... side first").
+- `ClearBase` was empty while its comment said places are forgotten: it now clears the base places when nobody is at the base in Defend.
+Checked and fine: TakeBack on driving and on the hand passing; alarm from seen bugs only; sticky sides and posts; garrison a quarter, at least one, one squad alone advances (AE says so); Deconstructed works left; spoil banks never adopted; foxholes skip outlines (DigIn.cs); fire missions route through the gate; no "ring" in player words; renderer buffers fit 48 + 64.

@@ -458,7 +458,7 @@ internal sealed partial class Commander
 
     private const int WhyGather = 1, WhyMan = 2, WhyHoldDefend = 3, WhyQuiet = 4, WhyAmmo = 5, WhyDepot = 6, WhyRounds = 7, WhyDig = 8, WhyAttack = 9, WhyFall = 10, WhyStopGoal = 11, WhyStopFew = 12, WhyStopRoom = 13, WhyNoGround = 14;
     /// <summary>Build 5 (item 15): what it says at the base, a side named by the compass (players read "base line", never "ring": the Ring formation keeps that word).</summary>
-    private const int WhyBaseDig = 15, WhyBaseDigHive = 16, WhyBaseDepth = 17, WhyBaseMan = 18, WhyBaseHold = 19, WhyBaseAttack = 20, WhyBaseBroke = 21, WhyBaseCounter = 22, WhyBaseNoFit = 23, WhyBaseFlood = 24, WhyBaseField = 25, WhyBaseFirst = 15;
+    private const int WhyBaseDig = 15, WhyBaseDigHive = 16, WhyBaseDepth = 17, WhyBaseMan = 18, WhyBaseHold = 19, WhyBaseAttack = 20, WhyBaseBroke = 21, WhyBaseCounter = 22, WhyBaseNoFit = 23, WhyBaseFlood = 24, WhyBaseField = 25, WhyBaseDigFirst = 26, WhyBaseFirst = 15;
     private static int Code(int why, int line) => why * 64 + Math.Clamp(line, 0, AideState.Lines - 1);
 
     private static readonly string[] WhyFormats =
@@ -468,7 +468,7 @@ internal sealed partial class Commander
         "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for: ground that takes a line",
         "Base: digging the base line, the {0} side first (bugs seen there)", "Base: digging the base line, the {0} side first (the Hive lies that way)", "Base: digging the base line in depth",
         "Base: manning the base line", "Base: holding the base line", "Base: under attack on the {0} side", "Base: the {0} side broke: holding the support line", "Base: the reserve goes to the {0} side",
-        "Base: the base line won't fit at the {0} side", "Base: the {0} side is flooded: digging a new one a little further out", "Base: one of our buildings stands in the field of fire on the {0} side",
+        "Base: the base line won't fit at the {0} side", "Base: the {0} side is flooded: digging a new one a little further out", "Base: one of our buildings stands in the field of fire on the {0} side", "Base: digging the base line, the {0} side first",
     ];
     /// <summary>The 16 points of the compass, north (+Z) first, turning east (+X).</summary>
     internal static readonly string[] Compass = ["north", "north-north-east", "north-east", "east-north-east", "east", "east-south-east", "south-east", "south-south-east", "south", "south-south-west", "south-west", "west-south-west", "west", "west-north-west", "north-west", "north-north-west"];
