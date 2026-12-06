@@ -240,10 +240,13 @@ public sealed partial class BattleSim
 
     private void SendOut(ref Tunnel t)
     {
-        if (t.Sent) return; foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) { if ((uint)nest >= (uint)_houses.Length || _houses[nest].Able == 0) return; }
-        foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) if ((uint)nest < (uint)_houses.Length) { GiveHouse(_houses[nest], new Told(OrderKind.Attack, 0, t.AimX, t.AimZ)); SetDoing(nest, HiveMind.Attacking); }
+        if (t.Sent) return; foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) if ((uint)nest < (uint)_houses.Length && _houses[nest].Able == 0 && BelowIn(nest) > 0) return; // each nest that rides it has some out
+        foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) if ((uint)nest < (uint)_houses.Length && _houses[nest].Able > 0) { var (x, z) = Quarry(ref t, _houses[nest]); GiveHouse(_houses[nest], new Told(OrderKind.Attack, 0, x, z)); SetDoing(nest, HiveMind.Attacking); }
         t.Sent = true;
     }
+
+    /// <summary>What a nest out of the hole goes for: the nearest of ours it has seen lately within hive.eyes of it, else what the tunnel came for.</summary>
+    private (float, float) Quarry(ref Tunnel t, Household h) => MenNear(h.X, h.Z, _d.Hive.Eyes, Fresh, out var x, out var z) > 0 ? (x, z) : (t.AimX, t.AimZ);
 
     /// <summary>Its bugs killed since the hole opened, while they fight for the aim: what teaches it to come up beneath (lesson "beneath": hive.json breachLost).</summary>
     private void CountBreach(ref Tunnel t)
@@ -254,7 +257,8 @@ public sealed partial class BattleSim
     /// <summary>Out and fighting. After tunnel.lasts seconds, or when they are spent, the raid goes home; the hole stays, the Hive's to use again.</summary>
     private void RaidOn(ref Tunnel t)
     {
-        SendOut(ref t); CountBreach(ref t); var left = AliveIn(t.Nest) + AliveIn(t.Second); if ((_tick - t.Since) * Dt < Td.Lasts && left > t.AtOpen * 0.25f) return;
+        SendOut(ref t); CountBreach(ref t); var left = AliveIn(t.Nest) + AliveIn(t.Second);
+        if ((_tick - t.Since) * Dt < Td.Lasts && left > t.AtOpen * 0.25f) { if ((_tick - t.Since) % 100 < 20 && !On(CheatKind.CommandBugs)) foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) if ((uint)nest < (uint)_houses.Length && _houses[nest].Able > 0 && !Wild(_houses[nest])) { var (x, z) = Quarry(ref t, _houses[nest]); Send(_houses[nest], x, z); } return; } // every five seconds: after what it sees
         foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) if ((uint)nest < (uint)_houses.Length && _hive.Doing[nest] == HiveMind.Attacking && !(_hive.Now?.Nests.Contains(nest) ?? false)) GoHome(_houses[nest]);
         EndTunnel(ref t, $"The tunnel raid is over: {t.Lost} of {t.AtOpen} lost");
     }
