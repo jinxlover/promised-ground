@@ -49,7 +49,7 @@ public sealed partial class BattleSim
     private void SendFar(Structure s)
     {
         var d = KindOf(s); if (d.BuiltBy is { } by && Array.IndexOf(by, "engineers") < 0 || TeamReaches(s)) return; Squad? best = null; var bd = float.MaxValue;
-        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q is not { Trade: Trade.Engineers, Able: > 0, Aide: 0, Hand: 0 } || q.Site >= 0 && q.Site < RepairBase) continue; var e = JobDistance(s, new(q.X, q.Z)); if (e < bd) { bd = e; best = q; } }
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q is not { Trade: Trade.Engineers, Able: > 0, Aide: 0, Hand: 0 } || q.Site != -1 && q.Site < RepairBase) continue; /* busy: a building, a line or a ghost (a vehicle repair gives way) */ var e = JobDistance(s, new(q.X, q.Z)); if (e < bd) { bd = e; best = q; } }
         if (best is null) { s.Why = NoneInReach; return; } best.Site = s.Number; best.SiteAt = s.Slot; SetAnchor(best, s.X, s.Z);
     }
 

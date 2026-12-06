@@ -59,6 +59,14 @@ public class B5BuildersTests
             s.Give(new Order(OrderKind.Build, -1, far.X - 5, far.Y, far.X + 5, far.Y, WarTests.Kind(s, "trench_line"))); var line = War(s).Buildings.Last(x => x.Long > 0); Assert.True(line.Asked);
             Assert.Equal(line.Number, team.Site);
         }
+        using (var s = BattleSim.NewWar(9, Small with { Squads = 0 }, With(("war.start.engineers", 2), ("war.start.workers", 0), ("war.builders.reach", 100))))
+        {
+            // Review: a far outline the player placed that another team has in its reach (here: sent there, still walking) is left to that team; an idle team elsewhere stays put.
+            var far = Open(s, 250); var teams = Squads(s).Where(q => q.Trade == Trade.Engineers && q.Able > 0).ToArray(); var (a, b) = (teams[0], teams[1]); for (var i = 0; i < 40; i++) s.Step();
+            s.Give(new Order(OrderKind.Move, b.I, far.X, far.Y)); s.Step();
+            var line = (Structure)Call(s, "Place", WarTests.Kind(s, "trench_line"), far.X, far.Y, 0f, 0f)!; line.Long = 10; line.Asked = true;
+            for (var i = 0; i < 20 * 5; i++) s.Step(); Assert.NotEqual(line.Number, a.Site);
+        }
     }
 
     /// <summary>Item 33: a squad stopped in the open scrapes foxholes, digs them, and after digIn.joinAfter they are joined by a trench; when it is dug the foxholes go.</summary>
