@@ -57,11 +57,18 @@ internal struct Tunnel
     public bool Under, Felt, Told, Post, Sent, Blocked;
 }
 
-/// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6): what it saw there and when, its probes and what they found.</summary>
+/// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6; War/BattleSim.War.HiveProbe.cs): what it saw there and when, its probes and what they found.
+/// X, Z: where the first thing it knew there stood (what lies within probe.sectorJoin joins it). SeenAt: the newest sighting. Men, Guns, Lines, Posts: what it knows there now (worked out every
+/// two seconds from what it saw, never from where things truly are). Fresh: things seen there lately. Worth: the best thing there (Best its number, HasBest; Wheels: trucks seen).
+/// Probes, Sent, Lost, MenSeen, Killed: probes sent there, bugs in them, bugs they lost, the most of ours they saw, ours they killed. ProbeAt: when the newest came back.
+/// ShellAnswer, MenAnswer: seconds from first contact to the first shell on the newest probe, and to our men there rising by probe.reactMen (-1: no answer). Answer: the quicker of the two,
+/// or the whole probe if none (Answered: known). Reach: the reach it believes we have there. ManScale: what one man of ours is worth there as its probes measured (0: not measured yet).
+/// Recent, RecentAt: its probes' weight for confidence, and when that was last set.</summary>
 internal struct Sector
 {
     public bool Used; public float X, Z; public int SeenAt, Men, Guns, Lines, Posts;
     public int Probes, Sent, Lost, MenSeen, Killed, ProbeAt; public float ShellAnswer, MenAnswer, Reach, ManScale;
+    public int Fresh, Best, RecentAt; public bool HasBest, Wheels, Answered; public float Worth, Answer, Recent;
 }
 
 /// <summary>The Hive's sectors, 32 fixed slots.</summary>

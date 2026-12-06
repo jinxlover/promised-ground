@@ -79,7 +79,11 @@ public sealed partial class BattleData
         float Share = 0.34f, float Hole = 3.5f, float Lasts = 180);
     /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
     /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
-    /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence.</summary>
+    /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence. Build 4 probes track: seconds before a sector is probed again; metres from it a probe waits before it hits;
+    /// seconds a probe still counts for confidence (fully within StrikeWithin); what each fresh sighting adds and the most they add; an answer slower than so many seconds is slow; how far men,
+    /// guns and lines count round an aim; the chance a probe goes by tunnel; the least and most a probe's measure scales the men it saw; and Defend's sum (base, per man, margin).</summary>
     public sealed record ProbeData(int Probes = 3, float ProbeLoss = 0.35f, float ProbeTime = 90, int ReactMen = 10, float ExpectLoss = 6, float RMin = 1.2f, float RMax = 3, float SlowReact = 0.3f,
-        float StrikeWithin = 180, float SectorJoin = 400, float Base = 100, float PerMan = 10, float PerGun = 120, float PerLine = 30);
+        float StrikeWithin = 180, float SectorJoin = 400, float Base = 100, float PerMan = 10, float PerGun = 120, float PerLine = 30,
+        float Again = 300, float Edge = 450, float Remember = 600, float SightWorth = 0.1f, float SightMost = 0.5f, float SlowAfter = 30, float MenWithin = 400, float GunsWithin = 900, float LinesWithin = 400,
+        float ByTunnel = 0.3f, float ScaleLeast = 0.3f, float ScaleMost = 4, float DefendBase = 60, float DefendPerMan = 12, float DefendMargin = 1.5f);
 }
