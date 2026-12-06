@@ -9,15 +9,25 @@ public sealed class KeyMap
     /// <summary>The deed, what it says in the menu, its key in Classic, its key with the WASD camera.</summary>
     public static readonly (string Deed, string Says, string Classic, string Wasd)[] All =
     [
-        ("move", "Move there", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold here", "H", "H"), ("holdfire", "Hold fire, on or off", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
-        ("artillery", "Artillery", "G", "G"), ("build", "Build, or make", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
-        ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next kind in the selection", "Tab", "Tab"), ("map", "The whole map", "L", "L"), ("ship", "Headquarters", "Home", "Home"),
-        ("join", "Join selected squads into one", "J", "J"), ("part", "Split a joined squad", "K", "K"),
+        // v0.1.1 (item 8): plain names. Deed ids unchanged; Home is the Headquarters (A3.2), Backspace is free.
+        ("move", "Move", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold", "H", "H"), ("holdfire", "Hold fire", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
+        ("artillery", "Artillery", "G", "G"), ("build", "Build", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
+        ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next in selection", "Tab", "Tab"), ("map", "Map", "L", "L"), ("ship", "Headquarters", "Home", "Home"),
+        ("join", "Merge squads", "J", "J"), ("part", "Split squad", "K", "K"),
         // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
-        ("direct", "Direct control: first person, again over the shoulder, again back", "T", "T"), ("research", "Research tree", "I", "I"), ("hide", "Hide the interface", "F10", "F10"),
+        ("direct", "Direct control / Commander view", "T", "T"), ("research", "Research", "I", "I"), ("hide", "Hide interface", "F10", "F10"),
         // Build 5 (C0, item 11): the take-up tool is Deconstruct, on its own key. The rest of Build 5's keys are mouse and modifier gestures (CONTROLS.md 1d): Ctrl+number on men, Ctrl+click,
         // double left-click follows, double right-click forces, R / Shift+R turn a ghost, Shift+C while sprinting slides, the Sower's Space and held left.
-        ("deconstruct", "Deconstruct: drag a square", "U", "U"),
+        ("deconstruct", "Deconstruct", "U", "U"),
+    ];
+    /// <summary>v0.1.1 (item 10, C0): direct control's own keys (<see cref="DirectPart.Own"/>), each a deed the player may change, with the same keys as before in both layouts. They act
+    /// only while driving, so they may share a key with a deed of <see cref="All"/>; no two of them share one. Esc always leaves and is no deed; 1-9 no longer switch men. The keys track
+    /// puts them on the Keys page, the direct track reads them (c.Map["direct.forward"]).</summary>
+    public static readonly (string Deed, string Says, string Classic, string Wasd)[] Direct =
+    [
+        ("direct.forward", "Forward", "W", "W"), ("direct.back", "Back", "S", "S"), ("direct.left", "Left", "A", "A"), ("direct.right", "Right", "D", "D"), ("direct.sprint", "Sprint", "Shift", "Shift"),
+        ("direct.crouch", "Crouch", "C", "C"), ("direct.prone", "Lie down", "Z", "Z"), ("direct.reload", "Reload", "R", "R"), ("direct.grenade", "Grenade", "G", "G"), ("direct.vault", "Vault", "Space", "Space"),
+        ("direct.tube", "Launcher", "Q", "Q"),
     ];
     /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.</summary>
     public static IEnumerable<string> Reserved(bool wasd) => wasd
@@ -32,10 +42,17 @@ public sealed class KeyMap
     public Dictionary<string, string> Changed { get; } = [];
     public KeyMap(bool wasd = false, Dictionary<string, string>? changed = null) => Use(wasd, changed);
 
-    public void Use(bool wasd, Dictionary<string, string>? changed = null) { Wasd = wasd; if (changed is not null && !ReferenceEquals(changed, Changed)) { Changed.Clear(); foreach (var (d, k) in changed) Changed[d] = k; } foreach (var a in All) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic; }
+    public void Use(bool wasd, Dictionary<string, string>? changed = null)
+    {
+        Wasd = wasd; if (changed is not null && !ReferenceEquals(changed, Changed)) { Changed.Clear(); foreach (var (d, k) in changed) Changed[d] = k; }
+        foreach (var a in All) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic;
+        foreach (var a in Direct) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic;
+    }
     public string this[string deed] => _now[deed];
     /// <summary>Who has a key already, or null.</summary>
-    public string? TakenBy(string key) { foreach (var (d, k) in _now) if (k == key) return d; return null; }
+    public string? TakenBy(string key) => TakenBy(key, false);
+    /// <summary>The same among direct control's deeds (direct: true) or the commander's (false): the two never get in each other's way.</summary>
+    public string? TakenBy(string key, bool direct) { foreach (var (d, k) in _now) if (k == key && d.StartsWith("direct.", StringComparison.Ordinal) == direct) return d; return null; }
     /// <summary>How a key is written for the player: "." for Period.</summary>
     public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", _ => key };
     /// <summary>The key's name from a typed letter, or null.</summary>
