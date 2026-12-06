@@ -253,9 +253,10 @@ public sealed class WarBar : IPlayPart
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
+        if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
         if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt);
-        if (_open) { _have.Refresh(_war); Bar(c, ui); } // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone
+        if (_open) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
 
@@ -345,7 +346,7 @@ public sealed class WarBar : IPlayPart
         var ink = can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f };
         if (ui is not Ui u) { ui.Word(map, lift, _sayAll, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
         if (u.Project is not { } project || !project(map, lift, out var at) || at.X < -50 || at.Y < -20 || at.X > ui.Size.X + 50 || at.Y > ui.Size.Y + 50) return;
-        Span<LabelLine> lines = [new LabelLine(_say1, ink, 15, _sayCost, _saySeconds), new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14), new LabelLine(_say3, Waits, 14)];
+        Span<LabelLine> lines = [new LabelLine(_say1, ink, 15, _sayCost, _saySeconds, _have.Have), new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14), new LabelLine(_say3, Waits, 14)];
         var n = _say3 != "" ? 3 : _say2 != "" ? 2 : 1; c.Labels.Say("plan", at, Labels.Chosen, lines[..n]);
     }
 

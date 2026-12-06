@@ -4,8 +4,8 @@ using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
-/// <summary>One line of a label. v0.1.1 (cards, A4): Price: a price drawn as icons after the words ([iron] x20 [clock] 20 s), Seconds the time in it (0: none); null: words only.</summary>
-public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14, Cost? Price = null, float Seconds = 0)
+/// <summary>One line of a label. v0.1.1 (cards, A4): Price: a price drawn as icons after the words ([iron] x20 [clock] 20 s), Seconds the time in it (0: none); null: words only. Have: what is in store (a number red while there is less, A4.4); null: not asked.</summary>
+public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14, Cost? Price = null, float Seconds = 0, Func<Good, int>? Have = null)
 {
     /// <summary>The line's width in points: the words, and the price row after them.</summary>
     public float Wide(Func<string, float, float> measure, Func<string, bool>? has)
@@ -16,7 +16,7 @@ public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 1
     public void Draw(IUi ui, Vector2 at, float fade, Func<string, float, float> measure, Func<string, bool>? has)
     {
         var ink = Ink with { W = Ink.W * fade }; if (Text != "") ui.TextAt(at, Text, ink, Size); if (Price is not { } p) return;
-        var x = at.X + (Text == "" ? 0 : measure(Text, Size) + Size * 0.5f); CostCard.Row(ui, new Vector2(x, at.Y), p, Size, null, Seconds, 0, measure, has, ink);
+        var x = at.X + (Text == "" ? 0 : measure(Text, Size) + Size * 0.5f); CostCard.Row(ui, new Vector2(x, at.Y), p, Size, Have, Seconds, 0, measure, has, ink);
     }
 }
 

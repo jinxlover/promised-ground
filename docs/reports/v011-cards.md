@@ -56,3 +56,10 @@ After the code changes, `V011IconTests` and `B5PanelTests` still pass (11 of 11)
 2. Should greyed tiles show a short reason ("Needs 11 idle workers") with the full one on the card, as built?
 3. The formation row's "Auto" got a new icon: three men with a turning arrow round them. Keep it, or redraw it?
 4. Is it fine that the build bar's tiles (four to a row) make the bar taller, so it scrolls on short windows?
+
+## Review (wave 3 review, 6 Dec 2026)
+Read the whole diff against the plan (A4 2.1, 2.2, 3, 4, 5), the critic and the owner's answers A4.2, A4.4, A4.7.
+- **Fixed: the placing label's price had no red numbers** (A4.4: a number red when you have less). The tiles and cards had them; the ground label did not, and the store was only asked while the bar was open. `LabelLine` gained `Have` (`Labels.cs`), the placing label passes the bar's store, and the bar asks the store whenever the bar is open or something is in hand (`WarBar.cs`). Check 2 now also draws a label with an empty store.
+- Checked and fine: every tile picture name is on the sheet (buildings, makes, kits, vehicle recipes, goods); the tutorial's names are unchanged; the card is drawn unclipped on top; the recipe crew matches the rules (only the Sower takes one); `WarBar.Say` needs no price form (it carries no prices since A3); no new strings per frame beyond what the old buttons already made.
+- Left for others: `Tutorial.cs:53,63` "the button that says ..." is the tutorial track's file (it still reads right, the tiles carry the words). The fitting hall's long help line ("A squad takes only so many kits ...") and "Waiting now (click one to take it back ...)" were there before and are not this track's strings; the docs or tutorial pass may shorten them.
+- Check run once after the fix: `V011CardTests` 3 of 3 pass.

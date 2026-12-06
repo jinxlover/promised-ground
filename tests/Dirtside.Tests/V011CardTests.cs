@@ -47,7 +47,7 @@ public class V011CardTests
     public void A_label_with_a_price_never_throws()
     {
         static float Measure(string s, float size) => s.Length * size * 0.5f; var sheet = (Func<string, bool>)(_ => true); var ink = new Vector4(1);
-        LabelLine[] lines = [new("Mine", ink, 15, new Cost(30, 0, 0, 0), 20), new("Mine", ink), new("Bank", ink, 15, new Cost(0, 0, 0, 0), 0), new("", ink, 14, new Cost(1, 2, 3, 4, 5, 6, 7, 8, 9), 600), new("Belt: 5 tiles, each", ink, 0.5f, new Cost(0, 0, 0, 0, Steel: 3))];
+        LabelLine[] lines = [new("Mine", ink, 15, new Cost(30, 0, 0, 0), 20), new("Mine", ink), new("Bank", ink, 15, new Cost(0, 0, 0, 0), 0), new("", ink, 14, new Cost(1, 2, 3, 4, 5, 6, 7, 8, 9), 600), new("Belt: 5 tiles, each", ink, 0.5f, new Cost(0, 0, 0, 0, Steel: 3)), new("Mine", ink, 15, new Cost(30, 5, 0, 0), 20, _ => 0)];
         foreach (var l in lines)
             foreach (var has in new[] { sheet, null, _ => false })
             {
