@@ -82,6 +82,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What == RocketShot: Rocket(c, h, at); break;
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
+                case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
                 case HappeningKind.Shot: Shot(c, h, at, n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Hit && all[n + 1].Body == h.Other, bodies); break;
                 case HappeningKind.Hit when hitsLeft-- > 0: Hit(c, h, at, bodies); break;
                 case HappeningKind.Fire:
