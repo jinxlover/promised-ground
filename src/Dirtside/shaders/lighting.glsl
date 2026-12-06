@@ -23,7 +23,7 @@
 #define PI 3.14159265
 
 // The planet's look colours (planet.json "look", PlanetLook.ColourNames: the names and order must match, tested). LOOK(LOOK_ASH) is the rgb.
-#define LOOK_SLOTS 40
+#define LOOK_SLOTS 48
 #define LOOK_SKY_GLOW 0
 #define LOOK_CLOUDS_SEEN 1
 #define LOOK_HAZE_TINT 2
@@ -59,6 +59,18 @@
 #define LOOK_STONE_DARK 32
 #define LOOK_STONE_LIGHT 33
 #define LOOK_STONE_CHALK 34
+#define LOOK_FUNGUS_MAT 35
+#define LOOK_FUNGUS_FLESH 36
+#define LOOK_FUNGUS_CAP 37
+#define LOOK_SPORES 38
+#define LOOK_SPIRE 39
+#define LOOK_SPIRE_RIB 40
+#define LOOK_BASALT 41
+#define LOOK_GLOW_CRACK 42
+#define LOOK_TRODDEN 43
+#define LOOK_TEPHRA 44
+#define LOOK_WILD_ASH 45
+#define LOOK_ASH_DRIFT 46
 #define LOOK(i) frame.lookColour[i].rgb
 
 layout(set = 0, binding = 0) uniform FrameUniforms

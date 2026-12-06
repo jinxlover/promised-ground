@@ -26,6 +26,8 @@ public sealed partial class BattleData
         [property: JsonRequired] float[] Ash, [property: JsonRequired] float[] Dug, [property: JsonRequired] float[] FarLand, [property: JsonRequired] float[] ShallowWater, [property: JsonRequired] float[] Unseen,
         [property: JsonRequired] float[] BladeDamp, [property: JsonRequired] float[] BladeGreen, [property: JsonRequired] float[] BladeStraw, [property: JsonRequired] float[] BladeBurnt, [property: JsonRequired] float[] BladeFar,
         [property: JsonRequired] float[] ClodDark, [property: JsonRequired] float[] ClodLight, [property: JsonRequired] float[] StoneDark, [property: JsonRequired] float[] StoneLight, [property: JsonRequired] float[] StoneChalk,
+        // ---- Build 5's planet (item 32): read by look-wire W4; on build5 they hold the nearest of today's colours and nothing draws them
+        [property: JsonRequired] float[] FungusMat, [property: JsonRequired] float[] FungusFlesh, [property: JsonRequired] float[] FungusCap, [property: JsonRequired] float[] Spores, [property: JsonRequired] float[] Spire, [property: JsonRequired] float[] SpireRib, [property: JsonRequired] float[] Basalt, [property: JsonRequired] float[] GlowCrack, [property: JsonRequired] float[] Trodden, [property: JsonRequired] float[] Tephra, [property: JsonRequired] float[] WildAsh, [property: JsonRequired] float[] AshDrift,
         // ---- the minimap and far land (Ground/LandMap.cs)
         [property: JsonRequired] float[] MapLow, [property: JsonRequired] float[] MapHigh, [property: JsonRequired] float[] MapStone, [property: JsonRequired] float[] MapWet, [property: JsonRequired] float[] MapBare,
         [property: JsonRequired] float[] MapRoad, [property: JsonRequired] float[] MapWater)
@@ -33,14 +35,14 @@ public sealed partial class BattleData
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
             "farGrassLight", "pressedGrass", "earthTint", "mudTint", "chalkTint", "earthUnderSky", "scorch", "char", "ash", "dug", "farLand", "shallowWater", "unseen", "bladeDamp", "bladeGreen", "bladeStraw",
-            "bladeBurnt", "bladeFar", "clodDark", "clodLight", "stoneDark", "stoneLight", "stoneChalk"];
+            "bladeBurnt", "bladeFar", "clodDark", "clodLight", "stoneDark", "stoneLight", "stoneChalk", "fungusMat", "fungusFlesh", "fungusCap", "spores", "spire", "spireRib", "basalt", "glowCrack", "trodden", "tephra", "wildAsh", "ashDrift"];
         /// <summary>Colour slots in the frame block (FrameLighting.LookColours, LOOK_SLOTS in lighting.glsl).</summary>
-        public const int Slots = 40;
+        public const int Slots = 48;
 
         /// <summary>The colour slots as the frame block takes them, made once.</summary>
         [JsonIgnore] public float[][] Colours { get; } = Checked(SunToward, Sun, Sky, Horizon, Zenith, Bounce, Water, Blood, Juice, [SkyGlow, CloudsSeen, HazeTint, GradeCool, GradeWarm, GradeToe, CloudShade, WallLight, GrassDamp,
             GrassMid, GrassStraw, FarGrassDark, FarGrassLight, PressedGrass, EarthTint, MudTint, ChalkTint, EarthUnderSky, Scorch, Char, Ash, Dug, FarLand, ShallowWater, Unseen, BladeDamp, BladeGreen, BladeStraw,
-            BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
+            BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk, FungusMat, FungusFlesh, FungusCap, Spores, Spire, SpireRib, Basalt, GlowCrack, Trodden, Tephra, WildAsh, AshDrift], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
 
         private static float[][] Checked(float[] toward, float[] sun, float[] sky, float[] horizon, float[] zenith, float[] bounce, float[] water, float[] blood, float[] juice, float[][] slots, float[][] map)
         {
