@@ -56,15 +56,15 @@ public sealed partial class PlaySmoke
         ClickGroup(GroupKind.Engineers); Step("engineers", 300);
         ClickName("order.build"); Step("bar", 120); ClickName("build.mine"); Step("mine", 120); Picture("tutorial_mine.png", 5);
         PutDown(() => Spot("mine", Field(Good.Iron))); Step("place mine", 300);
-        ClickName("build"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
-        ClickName("build"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Coal))); Step("coal", 300);
-        ClickName("build"); ClickName("build.farm"); PutDown(() => { var s = Ship(); return Spot("farm", new Vector2(s.X - 60, s.Z + 50)); }); Step("farm", 300);
+        Press("B"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
+        Press("B"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Coal))); Step("coal", 300);
+        Press("B"); ClickName("build.farm"); PutDown(() => { var s = Ship(); return Spot("farm", new Vector2(s.X - 60, s.Z + 50)); }); Step("farm", 300);
         ClickName("tutorial.next"); Step("influence", 60);
         ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => C.Speed = 1);
         ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300); ClickName("tutorial.next"); Step("deconstruct", 60);
         Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10); ClickName("make.squad"); Step("squad", 300);
-        ClickName("build"); ClickName("build.hospital"); PutDown(() => { var s = Ship(); return Spot("hospital", new Vector2(s.X - 70, s.Z - 50)); }); Step("hospital", 300);
-        ClickName("build"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
+        Press("B"); ClickName("build.hospital"); PutDown(() => { var s = Ship(); return Spot("hospital", new Vector2(s.X - 70, s.Z - 50)); }); Step("hospital", 300);
+        Press("B"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
         foreach (var id in (string[])["chain"]) { ClickName("tutorial.next"); Step(id, 60); }
         Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the supply depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Picture("tutorial_read.png", 5); Step("read", 300); Do(2, () => C.ChosenBuilding = -1);
         foreach (var id in (string[])["strip", "rockets", "box", "think", "green"]) { ClickName("tutorial.next"); Step(id, 60); }
@@ -85,7 +85,7 @@ public sealed partial class PlaySmoke
         ClickName("panel.supply"); Picture("panel_side.png", 10); ClickName("panel.supply"); /* shut again: they would lie over the buildings clicked below */
         ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("depot.first"); _names.Add("recipe.none"); }); PressAll(); Picture("panel_works.png", 10);
         Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the supply depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); PressAll(); Picture("panel_depot.png", 10);
-        Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _names.Add("build." + k.Name); }); ClickName("build"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
+        Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild && k.Locked == "" && k.By("engineers")) _names.Add("build." + k.Name); }); Press("B"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
         Do(5, () => { foreach (var n in (string[])["time.1/4", "time.1/2", "time.1x", "time.2x", "time.4x", "time.16x", "time.1x"]) _names.Add(n); }); PressAll();
         Press("F12"); Click("The Hive thinks"); Picture("dev_thoughts.png", 10); Press("F12");
         Press("L"); Picture("map.png", 20); Press("L");
