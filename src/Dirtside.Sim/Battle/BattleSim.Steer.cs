@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 // It is held state, not an order: nothing of it is written to the recording or saved, and a loaded war starts with nobody driven.
 // What can be driven: a soldier on foot (rifleman, sergeant, gunner, Engineer, medic, launcher, kit), a gun truck (drive the truck, aim the gunner), a howitzer tank (drive the hull,
 // the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its turret and gun follow the look: BattleSim.War.Tank.cs), the Construction
-// Vehicle (its arm stowed) and (v0.1.1, item 10) a cargo truck: it drops its errand while driven and takes work again once let go. Men riding a truck: the truck is driven. Not: workers,
+// Vehicle (its arm stowed) and (v0.1.1, item 10) a cargo truck: an errand it had waits, load aboard, until it is let go; a free one takes no work while driven. Men riding a truck: the truck is driven. Not: workers,
 // gun crews, men inside a bunker, the down and the asleep.
 // Taking a body takes its squad (and its whole band) back from the AI commander (critic 3.13); the commander never gets a driven squad. The others of the squad keep their own
 // minds and follow the driven man: when he is further than steer.squadFollow from their posts, they are posted round him again (an ordinary Move, the band's way for a band).
@@ -84,7 +84,6 @@ public sealed partial class BattleSim
         _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
-        if (mode == SteerMode.Cargo) { var t = at - FirstTruck; if (_haul.Trucks[t].Stage != 0) Drop(t); _task[at] = new Task { Duty = Duty.Rest, X = _b[at].X, Z = _b[at].Z, Node = -1, Other = -1 }; } // v0.1.1 (item 10): its errand is given up; the hands drive it
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
@@ -191,7 +190,7 @@ public sealed partial class BattleSim
         {
             case SteerMode.Truck: SowerHands(i); return; // Build 5: the Sower: aim, legs, held left ripples (BattleSim.War.Armed.cs)
             case SteerMode.Plough: { ref var r = ref _w!.Rides[i - FirstTruck]; r.AimYaw = r.AimPitch = float.NaN; r.ArmPhase = 0; _steerWord = SteerPloughDriven; return; } // Build 5 (C4): no guns; the arm stays stowed while driven
-            case SteerMode.Cargo: { if (_haul.Trucks[i - FirstTruck].Stage != 0) Drop(i - FirstTruck); _steerWord = ""; return; } // v0.1.1 (item 10): no guns; no errand while driven
+            case SteerMode.Cargo: _steerWord = ""; return; // v0.1.1 (item 10): no guns. An errand it had waits (its load stays aboard) and goes on once let go; a free one is given no work while driven (Haul.cs Assign)
             case SteerMode.GunTank:
             {
                 ref var r = ref _w!.Rides[i - FirstTruck]; r.Mission = false; r.AimX = _steer.AimX; r.AimZ = _steer.AimZ; _steerWord = GunTankWhy(i, r.AimX, r.AimZ);
