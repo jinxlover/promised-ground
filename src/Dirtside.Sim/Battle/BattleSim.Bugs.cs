@@ -42,9 +42,27 @@ public sealed partial class BattleSim
     private void ComesOut(ref Body b)
     {
         var h = _houses[b.Group]; if (_w is null && h.Plan == Plan.Leave && !b.Dice.Chance(h.Fetch / 8f)) { b.Under = 200 + b.Dice.Below(100); return; }
-        float x = h.HomeX, z = h.HomeZ, yaw = (uint)h.Burrow < (uint)_burrows.Length ? _burrows[h.Burrow].Yaw : b.Yaw, spread = 1; if (_w is not null && TunnelMouth(h.I, out var hx, out var hz, out var hy)) { x = hx; z = hz; yaw = hy; spread = MathF.Max(1, Td.Hole * 0.7f); }
-        x += b.Dice.Range(-spread, spread); z += b.Dice.Range(-spread, spread); if (_w is not null) (x, z) = FreeSpot(x, z);
-        b.Gone = false; b.X = x; b.Z = z; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = 0.7f; Do(ref b, Act.Emerge);
+        float x = h.HomeX, z = h.HomeZ, yaw = (uint)h.Burrow < (uint)_burrows.Length ? _burrows[h.Burrow].Yaw : b.Yaw, spread = 1; if (_w is not null && TunnelMouth(h.I, out var hx, out var hz, out var hy)) { x = hx; z = hz; yaw = hy; spread = 0; } // Build 5 (item 36): out of the middle of the mouth, one after another
+        if (spread > 0) { x += b.Dice.Range(-spread, spread); z += b.Dice.Range(-spread, spread); } if (_w is not null) (x, z) = FreeSpot(x, z);
+        b.Gone = false; b.X = x; b.Z = z; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = _w is null ? 0.7f : MathF.Max(0, Td.Rise) + WalkOutTime(b); Do(ref b, Act.Emerge);
+    }
+
+    // ---- Build 5 (item 36, fog W2): a bug comes up out of the ground, never into being. In a war Climb counts down tunnel.rise and then the walk out: rising it stands below the mouth
+    // (the picture's Lift is below the ground, BattleSim.Show), then it walks tunnel.walkOut metres the way the mouth faces, over the others, before it does anything else.
+
+    /// <summary>Coming up out of a hole or burrow just now.</summary>
+    private bool Rises(in Body b) => _w is not null && b.Side == Side.Bugs && b.Act == Act.Emerge && b.Climb > 0;
+    /// <summary>Seconds of the walk out of the mouth at its running pace.</summary>
+    private float WalkOutTime(in Body b) { var d = Td.WalkOut; return d <= 0 ? 0 : d / MathF.Max(0.5f, _d.Kinds[b.Kind].Run * b.Pace); }
+    /// <summary>How far below the ground it is now (m, 0 once up).</summary>
+    private float Below(in Body b) { var rise = MathF.Max(0, Td.Rise); if (rise <= 0) return 0; var walk = WalkOutTime(b); return _d.Kinds[b.Kind].Height * 1.1f * Math.Clamp((b.Climb - walk) / rise, 0, 1); }
+
+    /// <summary>One tick of coming up. Any thread: writes only itself.</summary>
+    private void Rising(int i, ref Body b)
+    {
+        b.ActTime += Dt; b.Climb -= Dt; var walk = WalkOutTime(b); if (b.Climb > walk) { b.VX = b.VZ = 0; return; }
+        var v = Td.WalkOut / MathF.Max(walk, Dt); b.Over = MathF.Max(b.Over, Dt * 2); Move(i, ref b, MathF.Sin(b.Yaw) * v, MathF.Cos(b.Yaw) * v, false);
+        if (b.Climb <= 0) { b.Climb = 0; Do(ref b, Act.Run); }
     }
 
     /// <summary>The nearest ground that isn't inside a building, in rings of two metres round the place (it stays put if there is none within 24 m). Reads only.</summary>

@@ -103,7 +103,58 @@ public sealed partial class BattleSim
                 case TunnelFallen: FellIn(ref t); break;
             }
         }
+        MovingHeaves();
     }
+
+    // ---- Build 5 (item 36, fog W2): the ground heaving over a tunnel as it travels. Look only: it never touches the ground or the liquid.
+
+    [Save.Made("worked out again each second from the tunnels")] private readonly HeaveView[] _heaves = new HeaveView[HiveMind.TunnelsMost];
+    [Save.Made("worked out again each second from the tunnels")] private readonly bool[] _heaveWatched = new bool[HiveMind.TunnelsMost];
+    [Save.Made("worked out again each second from the tunnels")] private int _heavesN;
+
+    /// <summary>Once a second: where the ground heaves over each tunnel. The head while it digs (sized by the bugs inside, travelling its way); the head waiting under the hole, churning;
+    /// and after a fall-in, the bugs going back along it towards home. Where somebody of ours watches, a Heave happening (From: the way it goes) carries the dust and the rumble.</summary>
+    private void MovingHeaves()
+    {
+        var m = _hive; var td = Td; _heavesN = 0; var sight = _w!.Sight;
+        for (var k = 0; k < m.Tunnels.Length; k++)
+        {
+            ref var t = ref m.Tunnels[k]; float x, z, way, strength; var at = k * HiveMind.TunnelWays;
+            switch (t.State)
+            {
+                case TunnelDigging:
+                {
+                    x = t.X; z = t.Z; var w = Math.Min(t.Way, Math.Max(0, t.Ways - 1)); float dx = m.TunnelWayX[at + w] - x, dz = m.TunnelWayZ[at + w] - z; if (dx * dx + dz * dz < 0.01f) { dx = t.AimX - x; dz = t.AimZ - z; }
+                    way = MathF.Atan2(dx, dz); strength = 1; break;
+                }
+                case TunnelWaiting: x = t.HoleX; z = t.HoleZ; way = MathF.Atan2(t.AimX - t.HoleX, t.AimZ - t.HoleZ); strength = 0.6f; break;
+                case TunnelFallen:
+                {
+                    var gone = (_tick - t.Since) * Dt / 12.5f; if (gone >= 1 || BelowIn(t.Nest) + BelowIn(t.Second) == 0) continue; // they come out at home within 10 to 15 s (FallsIn)
+                    x = t.HoleX + (t.StartX - t.HoleX) * gone; z = t.HoleZ + (t.StartZ - t.HoleZ) * gone; way = MathF.Atan2(t.StartX - t.HoleX, t.StartZ - t.HoleZ); strength = 0.7f; break;
+                }
+                default: continue;
+            }
+            var below = BelowIn(t.Nest) + BelowIn(t.Second); var size = MathF.Max(0, td.HeaveSize) * Math.Clamp(MathF.Sqrt(below / 30f), 0.6f, 1.8f); if (size <= 0) continue;
+            var watched = sight.Watched(x, z); _heaveWatched[_heavesN] = watched; _heaves[_heavesN++] = new HeaveView(x, z, size, way, strength);
+            if (watched && t.State != TunnelWaiting) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, 0, x, z, 0, new System.Numerics.Vector3(MathF.Sin(way), 0, MathF.Cos(way)), size)); // From level: a heave on the move (EffectsPart; heaveRumble). Waiting, the hole's own heave says it
+        }
+    }
+
+    /// <summary>Every tick, before the bodies move: for each bug that comes up out of an open hole this tick, earth thrown up at the mouth (a Heave of the largest What: EffectsPart).
+    /// Only where somebody of ours watches the hole.</summary>
+    private void PourDust()
+    {
+        foreach (ref readonly var t in _hive.Tunnels.AsSpan())
+        {
+            if (t.State != TunnelOpen || !_w!.Sight.Watched(t.HoleX, t.HoleZ)) continue; var up = false;
+            foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second]) { if ((uint)nest >= (uint)_houses.Length) continue; var h = _houses[nest]; for (var i = h.First; i < h.First + h.Count && !up; i++) { ref readonly var b = ref _b[i]; up = b.Gone && b.Under == 1 && b.Act != Act.Dead; } }
+            if (up) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, ushort.MaxValue, t.HoleX, t.HoleZ, 0, default, MathF.Max(0.5f, Td.Hole) * 0.35f));
+        }
+    }
+
+    /// <summary>The heaves our side sees now: only over ground somebody of ours watches (the window's "show all": every one). Unwatched, a tunnel is at most a tremor mark.</summary>
+    public int CopyHeaves(Span<HeaveView> into) { var n = 0; for (var k = 0; k < _heavesN && n < into.Length; k++) if (_heaveWatched[k] || ShowAll) into[n++] = _heaves[k]; return n; }
 
     /// <summary>A nest that rides this tunnel: alive (some of it, above or below), still the Hive's and not wild.</summary>
     private bool RidesTunnel(int nest) => (uint)nest < (uint)_houses.Length && _houses[nest].Used > 0 && !Wild(_houses[nest]) && _hive.PlaceOf[nest] >= 0 && !Empty(_houses[nest].First, _houses[nest].Count);
@@ -216,12 +267,12 @@ public sealed partial class BattleSim
     /// <summary>Its hole, if it still stands.</summary>
     private Structure? HoleOf(in Tunnel t) => t.Hole < 0 ? null : Find(t.Hole);
 
-    /// <summary>The ground heaves: each second a little higher, with a Heave happening (dust, and the sound track's heave). Then the hole opens, when the hand allows.</summary>
+    /// <summary>The ground heaves (look only, Build 5): each second a Heave happening (dust, and the sound track's heave). Then the hole opens, when the hand allows.</summary>
     private void Heaves(ref Tunnel t)
     {
         if (HoleOf(t) is { Ruin: true }) { FallsIn(ref t); return; } if (!RidesTunnel(t.Nest) && !RidesTunnel(t.Second)) { EndTunnel(ref t, "the nests in the tunnel are gone"); return; }
-        var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond); var rise = r * 0.25f / MathF.Max(1, td.Warn); // the ground rises a quarter of the hole's size over the warning
-        if ((_tick - t.Since) * Dt <= MathF.Max(1, td.Warn)) { _g.Mound(t.HoleX, t.HoleZ, r * 1.4f, rise); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, t.HoleX, t.HoleZ, 0, new System.Numerics.Vector3(0, rise, 0), r * 1.4f)); } // it rises only for tunnel.warn seconds, however long the opening waits
+        var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond);
+        // Build 5 (owner: the heave is look only, it never touches the ground or the liquid): the ground no longer rises here; the bulge over the waiting head is drawn (CopyHeaves).
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, (ushort)left, t.HoleX, t.HoleZ, 0, default, r));
         if (_tick < t.Due || On(CheatKind.CommandBugs) || !SeatLand()) return; OpenHole(ref t);
     }

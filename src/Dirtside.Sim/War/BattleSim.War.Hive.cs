@@ -34,7 +34,7 @@ public sealed partial class BattleSim
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
-        FlushHand();
+        FlushHand(); PourDust();
         if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
         if (w.WokenAt >= 0 && !On(CheatKind.CommandBugs) && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
@@ -91,7 +91,7 @@ public sealed partial class BattleSim
     private void Think(string words, float x, float z) { var m = _hive; m.Thoughts[m.ThoughtN++ % m.Thoughts.Length] = new News(_tick, NewsKind.Told, words, x, z); }
     public int CopyThoughts(Span<News> into) { var m = _hive; var n = Math.Min(Math.Min(m.ThoughtN, m.Thoughts.Length), into.Length); for (var k = 0; k < n; k++) into[k] = m.Thoughts[(m.ThoughtN - 1 - k) % m.Thoughts.Length]; return n; }
 
-    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !s.Stands || !s.Known && !ShowAll) continue; var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
+    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !StandsSeen(s) || !s.Known && !ShowAll) continue; /* Build 5 (fog): as last seen */ var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
 
     /// <summary>Which way a waiting household looks: away from its home, the way trouble comes from.</summary>
     private Vector3 Facing(Household h) { var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }

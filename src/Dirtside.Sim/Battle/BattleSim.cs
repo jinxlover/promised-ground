@@ -90,7 +90,12 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     }
     /// <summary>Feet a tick in a war, at most. One costs some microseconds on the one thread; 5,000 bugs on the march made 155 a tick.</summary>
     private const int MostTread = 24;
-    private bool Treads(Earth e, int i) { ref var b = ref _b[i]; if (b.Gone || b.Riding || b.InTrench || b.VX * b.VX + b.VZ * b.VZ <= 0.1f) return false; e.Trample(b.X, b.Z, Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f), 0.4f); return true; }
+    private bool Treads(Earth e, int i)
+    {
+        ref var b = ref _b[i]; if (b.Gone || b.Riding || b.InTrench || b.VX * b.VX + b.VZ * b.VZ <= 0.1f) return false; var r = Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f);
+        if (_w is not null && b.Side == Side.Bugs && !_w.Sight.Watched(b.X, b.Z)) { Pend(b.X, b.Z, r); return true; } // Build 5 (item 14): their paths show only once we look there
+        e.Trample(b.X, b.Z, r, 0.4f); return true;
+    }
 
     // Measuring only: nothing in the battle reads these.
     private readonly long[] _clock = new long[5]; private void Clock(int k, ref long t) { var now = System.Diagnostics.Stopwatch.GetTimestamp(); _clock[k] += now - t; t = now; }
@@ -103,7 +108,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (Rises(b)) { Rising(i, ref b); continue; } /* Build 5: up out of a hole */ if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -120,15 +125,30 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
         for (var i = 0; i < _b.Length; i++)
         {
-            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
+            if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; var dead = 1;
+            if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < _deadSeen.Length) _deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
+            ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Air > 0) v.Lift += b.Air; // thrown by a blast: its height in the air (BattleSim.Thrown.cs)
+            if (dead == 2) { v.X = _deadX[i]; v.Z = _deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
             if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && Hidden(b)) n--; } else if (b.Down) down++; else men++;
         }
         if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
+    }
+
+    /// <summary>Build 5 (item 14, fog W2): where each dead body was when our side last saw it, and whether it has been seen dead there. Saved: it is what our side remembers.</summary>
+    private float[] _deadX = [], _deadZ = []; private bool[] _deadSeen = [];
+    /// <summary>A dead body in a war: 1 shown where it is (somebody watches it), 2 shown where it was last seen (nobody watches it now; it may have been carried off or eaten), 0 not shown
+    /// (never seen dead, or we looked where it lay and it was gone). The window's "show all" shows every one where it is.</summary>
+    private int DeadView(int i, in Body b)
+    {
+        if (_deadSeen.Length != _b.Length) { _deadX = new float[_b.Length]; _deadZ = new float[_b.Length]; _deadSeen = new bool[_b.Length]; }
+        var s = _w!.Sight; int view; if (!b.Gone && s.Watched(b.X, b.Z)) { _deadSeen[i] = true; _deadX[i] = b.X; _deadZ[i] = b.Z; view = 1; }
+        else if (!_deadSeen[i]) view = 0; else if (s.Watched(_deadX[i], _deadZ[i])) { _deadSeen[i] = false; view = 0; } else view = 2;
+        return ShowAll ? b.Gone ? 0 : 1 : view;
     }
 
     private void Log(int who, bool group, Side side, Choice what, Why why, float x, float z, int other)

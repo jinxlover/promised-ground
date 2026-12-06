@@ -92,7 +92,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
         _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies); Slide(bodies);
-        foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
+        var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
+        if (war is not null && _tick % 10 == 0) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
@@ -114,6 +115,20 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private float Worth(float x, float z)
     {
         var d = Vector2.Distance(new Vector2(x, z), _focus) / (_view * 0.62f); return (d < 1 ? 1f : MathF.Max(0.12f, 1f / (d * d))) * Math.Clamp(110f / _view, 0.5f, 1f) * (Level == 1 ? 0.35f : 1f) * Math.Clamp(2.2f - 2.4f * _fluid.Crowded, 0.15f, 1f);
+    }
+
+    // Build 5 (item 14, Z5-critic C3: stains and gore drawn as last seen on ground our side has watched). A bug that died where nobody of ours watched leaves no spray and no
+    // flying gore, but its stain is there when we next look: the place waits here (bounded, the oldest give way) and the stain is laid, already settled, once it is watched.
+    private const int MostUnseen = 512; private readonly Vector2[] _unseen = new Vector2[MostUnseen]; private int _unseenN, _unseenNext;
+    private void Unseen(in Happening h) { var at = _unseenN < MostUnseen ? _unseenN++ : _unseenNext++ % MostUnseen; _unseen[at] = new Vector2((float)h.X, (float)h.Z); }
+    private void SeenNow(IWar war)
+    {
+        for (var k = 0; k < _unseenN; k++)
+        {
+            var p = _unseen[k]; if (!war.WatchedAt(p.X, p.Y)) continue; var at = new Vector3(p.X, _ground.At(p.X, p.Y), p.Y);
+            Stain(StampKind.Splat, at + Around(0.3f), _roll.Range(0.3f, 0.6f), default, 0.8f, _now, false); Stain(StampKind.Pool, at, _roll.Range(0.5f, 0.8f), default, 0.5f, _now, false);
+            _unseen[k--] = _unseen[--_unseenN];
+        }
     }
 
     private void Happen(in Happening h, ReadOnlySpan<BodyView> bodies)

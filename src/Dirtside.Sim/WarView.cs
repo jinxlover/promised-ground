@@ -297,6 +297,11 @@ public interface IWar : ICommanded
     // ---- Build 5 (C0). Defaults change nothing; the tracks named answer them.
     /// <summary>Item 36 (fog W2): the heaves our side sees now.</summary>
     int CopyHeaves(Span<HeaveView> into) => 0;
+    /// <summary>Item 14 (fog W2): true when our side may not see or hear this happening: made by or to a bug, at a place nobody of ours watches. Effects, gore, sounds and fight signs skip it.</summary>
+    bool Hides(in Happening h) => false;
+    /// <summary>Item 14 (fog W2; liquid-look W3 reads it): the squares of <see cref="WatchedSquare"/> metres watched now (1) or not (0), <see cref="WatchedSide"/> to a row, rows from the lowest z.
+    /// Live liquid flow shows only where watched; stains and pools only where <see cref="Seen"/>. Version: grows each time it is worked out again (twice a second).</summary>
+    ReadOnlySpan<byte> Watched => default; int WatchedSide => 0; float WatchedSquare => 64; int WatchedVersion => 0;
     /// <summary>C11: the wrecks of vehicles (and later belts and inserters) that wait to be cleared (War/BattleSim.War.Wrecks.cs).</summary>
     int CopyWrecks(Span<WreckView> into) => 0;
     /// <summary>Item 19 (place-rules W3): whether a building of ours may stand at x, z by our influence. Until then: everywhere.</summary>
