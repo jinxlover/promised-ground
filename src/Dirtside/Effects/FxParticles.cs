@@ -171,9 +171,8 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     public Vector3 Wind { get; set; }
     /// <summary>Build 5 (item 32, look-wire W4): the live particles of the picture now, for the ground's drifting motes (Ground/GroundMotes.cs).</summary>
     public static FxParticles? Current { get; private set; }
-    /// <summary>Build 5: the earth a burst or a hit throws on open ground (planet.json look "dust"): dust comes from the data, not the code.</summary>
-    public Vector3 Dust { get; set; } = LookDust();
-    private static Vector3 LookDust() { var d = Sim.Battle.BattleData.GameLook.Dust; return new Vector3(d[0], d[1], d[2]); }
+    /// <summary>Build 5: the earth a burst or a hit throws on open ground (planet.json look "dust"). Callers pass it (EffectsPart's earth); grit, clay and chitin keep their own.</summary>
+    public static Vector3 LookDust() { var d = Sim.Battle.BattleData.GameLook.Dust; return new Vector3(d[0], d[1], d[2]); }
     public int LastBlocks => _count;
     public int MostBlocks { get; private set; }
     public int Skipped { get; private set; }
@@ -225,7 +224,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     /// colour is the wall's; in the air (<see cref="InAir"/>) no earth at all, only fire, sparks and smoke.</summary>
     public void Blast(Vector3 at, float k, Vector3 lean, Vector3 earth, double start, ref Sim.Dice d, bool asPuffs, Func<float, float, float> ground, byte surface = OnGround)
     {
-        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface; if (surface == OnGround) earth = Dust; // Build 5: the planet's own dust
+        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface;
         var half = 3f + 13f * k; var g = _ground.AsSpan(i * Patch, Patch);
         for (var n = 0; n < GroundN * GroundN; n++) g[n / 4][n % 4] = ground(at.X + (n % GroundN / (GroundN - 1f) * 2 - 1) * half, at.Z + (n / GroundN / (GroundN - 1f) * 2 - 1) * half);
         g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch));
@@ -235,7 +234,6 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     /// <summary><paramref name="what"/>: 0 shot, 1 shot with a tracer, 2 earth struck, 3 metal struck, 4 shell struck (5 back-blast wedge, 6 motes: <see cref="Motes"/>).</summary>
     public void Small(int what, Vector3 at, Vector3 dir, float size, float life, float far, Vector3 tint, double start, ref Sim.Dice d)
     {
-        if (what == 2) tint = Dust * d.Range(0.9f, 1.2f); // Build 5: earth struck throws the planet's own dust
         var i = MaxBlasts + MaxFires + _nextSmall; _nextSmall = (_nextSmall + 1) % MaxSmall;
         Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(dir, size), More = new Vector4(what, d.Range(1, 900), life, far), Tint = new Vector4(tint, 1) });
     }

@@ -27,7 +27,7 @@ public readonly record struct GroundNumbers(float Alive, float Flesh, float Caps
         return new GroundNumbers(Math.Clamp(N(g.Alive, "alive"), 0, 1), N(g.Flesh, "flesh"), N(g.Caps, "caps"), N(g.Drifts, "drifts"), N(g.BasaltSteep, "basaltSteep"), N(g.AshTufts, "ashTufts"),
             N(g.TuftHeight, "tuftHeight"), N(g.TuftCurl, "tuftCurl"), MathF.Max(0.01f, N(g.CrackWidth, "crackWidth")), MathF.Max(1, N(g.CrackEvery, "crackEvery")), N(g.CrackDark, "crackDark"),
             Math.Clamp(I(g.Districts, "districts"), 0, GlowField.MostDistricts), MathF.Max(50, N(g.DistrictRadius, "districtRadius")), N(g.DistrictFar, "districtFar"), N(g.StartClear, "startClear"),
-            Math.Clamp(I(g.Spores, "spores"), 0, MostMotes), Math.Clamp(I(g.Embers, "embers"), 0, MostMotes), N(g.MoteReach, "moteReach"), Math.Clamp(I(g.Vents, "vents"), 0, 2));
+            Math.Clamp(I(g.Spores, "spores"), 0, MostMotes), Math.Clamp(I(g.Embers, "embers"), 0, MostMotes - Math.Clamp(I(g.Spores, "spores"), 0, MostMotes)), N(g.MoteReach, "moteReach"), Math.Clamp(I(g.Vents, "vents"), 0, 2));
     }
 
     private static InvalidDataException Missing(string key) => new($"planet.json \"look\" \"ground\": the key \"{key}\" is missing or not a number. How the ground varies is read from there only.");

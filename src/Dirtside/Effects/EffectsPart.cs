@@ -28,9 +28,10 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private const int MaxFlashes = 256, FlashLights = 5;
     /// <summary>The wind over the whole field (m/s). W2: from the weather.</summary>
     public static readonly Vector3 Wind = new(1.5f, 0, 0.75f);
-    private static readonly Vector3 Earth = new(0.115f, 0.083f, 0.056f);
-    /// <summary>Freshly dug earth: pale clay (ART.md: "holes, stumps, pale clay").</summary>
-    private static readonly Vector3 Clay = new(0.30f, 0.24f, 0.17f);
+    private static readonly Vector3 Earth = FxParticles.LookDust(); // Build 5 (look-wire): the planet's own dust, planet.json look "dust"
+    /// <summary>Freshly dug earth: pale clay (ART.md: "holes, stumps, pale clay"); Build 5 (look-wire): pale dug tephra, times look tephra over stoneChalk as the ground draws it.</summary>
+    private static readonly Vector3 Clay = new Vector3(0.30f, 0.24f, 0.17f) * Tephra();
+    private static Vector3 Tephra() { var k = Sim.Battle.BattleData.GameLook; return new Vector3(k.Tephra[0], k.Tephra[1], k.Tephra[2]) / Vector3.Max(new Vector3(k.StoneChalk[0], k.StoneChalk[1], k.StoneChalk[2]), new Vector3(1e-4f)); }
 
     private struct Flash { public double At; public Vector3 Place; public float Size, Life; }
     /// <summary>Build 4: a Shot's What when a rocket left the tube (BattleSim.Rockets.cs); the rocket's munition, a Blast's What (BattleSim.Munitions).</summary>

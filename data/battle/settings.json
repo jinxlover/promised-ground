@@ -445,7 +445,7 @@
       "tuftCurl": {"name": "Tufts curl", "means": "0 straight blades, 1 curled fronds. The picture only.", "range": [0, 1], "acts": "new", "more": true},
       "crackWidth": {"name": "Glowing crack width (m)", "means": "The picture only.", "range": [0.02, 1], "acts": "new", "more": true},
       "crackEvery": {"name": "Glowing crack spacing (m)", "means": "The picture only.", "range": [2, 60], "acts": "new", "more": true},
-      "crackDark": {"name": "Crack fissures' darkness", "means": "0 none. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "crackDark": {"name": "Crack fissures' darkness", "means": "How dark the cracks are, in volcanic districts and in ground burnt through by war (those never glow). 0 none. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
       "districts": {"name": "Volcanic districts", "means": "Where cracks glow, far from both starts and never inside your influence. The picture only.", "range": [0, 8], "step": 1, "acts": "new", "more": true},
       "districtRadius": {"name": "Volcanic district size (m)", "means": "The picture only.", "range": [100, 2000], "acts": "new", "more": true},
       "districtFar": {"name": "Volcanic districts this far from a start (m)", "means": "The picture only.", "range": [1500, 10000], "acts": "new", "more": true},

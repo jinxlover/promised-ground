@@ -173,19 +173,19 @@ void main()
     if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
     if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
 
-    // ---- glowing cracks (item 32): thin, sparse, dull deep red lines in the few volcanic districts the land map marks (its alpha; Ground/GlowField.cs), never within
+    // ---- cracks (item 32). Glowing: thin, sparse, dull deep red lines in the few volcanic districts the land map marks (its alpha; Ground/GlowField.cs), never within
     // startClear of a start nor inside our influence (the map leaves those out), never on living ground, dug ground or ground torn by tunnels (only districts glow).
+    // Dark: where humans and war burnt the ground through, it cracks (look "ground" crackDark), and those cracks never glow. Noise read in uniform control flow (fwidth).
     float crack = 0.0;
-    if (frame.lookCracks.w + frame.lookCracks.z > 0.0 && pc.misc.x > 0.0 && footprint < 3.0)
+    if (frame.lookCracks.w + frame.lookCracks.z > 0.0)
     {
-        float district = texture(landMap, onMap).a * (1.0 - alive) * (1.0 - smoothstep(0.2, 0.6, soil.a + soil.r * 0.5));
-        if (district > 0.01)
-        {
-            float every = frame.lookCracks.y, n = textureGrad(NOISE, whole / every, gradX / every, gradY / every).r, n2 = textureGrad(NOISE, whole.yx / (every * 3.7) + 0.31, gradX / (every * 3.7), gradY / (every * 3.7)).g;
-            float px = abs(n - 0.5) / max(fwidth(n), 1e-5), widthPx = frame.lookCracks.x / max(footprint, 1e-4);
-            crack = (1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.0, px)) * smoothstep(0.52, 0.66, n2) * smoothstep(0.0, 0.4, district) * min(1.0, widthPx + 0.25);
-            s.albedo *= 1.0 - frame.lookCracks.z * crack;
-        }
+        float every = frame.lookCracks.y, n = textureGrad(NOISE, whole / every, gradX / every, gradY / every).r, n2 = textureGrad(NOISE, whole.yx / (every * 3.7) + 0.31, gradX / (every * 3.7), gradY / (every * 3.7)).g;
+        float px = abs(n - 0.5) / max(fwidth(n), 1e-5), widthPx = frame.lookCracks.x / max(footprint, 1e-4);
+        float lines = (1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.0, px)) * smoothstep(0.52, 0.66, n2) * min(1.0, widthPx + 0.25) * (1.0 - smoothstep(2.0, 3.0, footprint));
+        float undug = 1.0 - smoothstep(0.2, 0.6, soil.a + soil.r * 0.5);
+        float district = pc.misc.x > 0.0 ? smoothstep(0.0, 0.4, texture(landMap, onMap).a * (1.0 - alive) * undug) : 0.0, scorched = smoothstep(0.55, 0.95, soil.b) * undug;
+        crack = lines * district;
+        s.albedo *= 1.0 - frame.lookCracks.z * lines * max(district, scorched);
     }
 
     Surface lit;
