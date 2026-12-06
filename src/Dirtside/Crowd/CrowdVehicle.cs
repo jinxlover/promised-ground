@@ -40,6 +40,8 @@ public sealed partial class CrowdKind
     public float LegsUp { get; private set; }
     /// <summary>The family's sidecar has variants: a Build 5 vehicle (the truck, the Sower, the Plough).</summary>
     public bool IsVehicle { get; private set; }
+    /// <summary>Build 5 (W 7.8, the gaps track): where its smoke rises, the sidecar's "smoke.at" (this kind's frame): over the engine. NaN: none given (the stand-in's own point is used).</summary>
+    public Vector3 SmokeAt { get; private set; } = new(float.NaN);
 
     /// <summary>Reads the sidecar of a kind drawn from files, if it has one. A broken sidecar leaves the kind without what it lists, said. One thread per kind.</summary>
     private static void Vehicle(CrowdKind kind, KindInfo info, Action<string> say, string assets)
@@ -61,6 +63,10 @@ public sealed partial class CrowdKind
             if (variants.TryGetProperty("wreck"u8, out var wr) && wr.GetString() is { Length: > 0 } wreck)
             {
                 var w = Piece(info, wreck, say, assets, out var why); if (w is null) say($"BROKEN FILE for {wreck}: the {info.Name}'s wreck is drawn as boxes ({why})"); else kind.Wreck = w;
+            }
+            if (r.TryGetProperty("smoke"u8, out var sm) && sm.ValueKind == JsonValueKind.Object && sm.TryGetProperty("at"u8, out var sa) && sa.ValueKind == JsonValueKind.Array && sa.GetArrayLength() >= 3)
+            {
+                var at = V(sa); if (float.IsFinite(at.X + at.Y + at.Z)) kind.SmokeAt = at; else say($"BROKEN FILE for {family}.vehicle.json: its smoke point is not a number; the stand-in's is used");
             }
             // Seats on the benches and the load box: a man's feet go on the bed's floor under his seat.
             var floor = r.TryGetProperty("bed"u8, out var bed) ? V(bed.GetProperty("centre"u8)).Y : float.NaN;

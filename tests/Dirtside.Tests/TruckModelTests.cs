@@ -41,6 +41,18 @@ public sealed class TruckModelTests : IDisposable
         Assert.Same(truck.Wreck, truck.ByHealth(0, true, 0.5f)); Assert.Same(truck.Wreck, truck.ByHealth(1, true, 0.5f));
     }
 
+    /// <summary>Build 5 (W 7.8, the gaps track): the smoke point is read from the sidecar; none given leaves NaN (the stand-in's point is used); a bad one is said, never thrown.</summary>
+    [Fact]
+    public void The_smoke_point_is_read_and_a_bad_one_falls_back()
+    {
+        foreach (var n in new[] { "truck", "truck_damaged", "truck_wreck" }) Model(n); var said = new List<string>();
+        TruckSidecar(", \"smoke\": { \"at\": [2.9, 2.2, 0.4] }"); var truck = CrowdKind.Load(Truck, said.Add, Assets);
+        Assert.DoesNotContain(said, s => s.Contains("BROKEN")); Assert.Equal(new System.Numerics.Vector3(2.9f, 2.2f, 0.4f), truck.SmokeAt);
+        TruckSidecar(); Assert.True(float.IsNaN(CrowdKind.Load(Truck, said.Add, Assets).SmokeAt.X));
+        TruckSidecar(", \"smoke\": { \"at\": [2.9, \"high\", 0.4] }"); said.Clear(); truck = CrowdKind.Load(Truck, said.Add, Assets);
+        Assert.True(float.IsNaN(truck.SmokeAt.X)); Assert.Contains(said, s => s.Contains("BROKEN FILE")); Assert.EndsWith("truck.glb", truck.Source.Model.Path);
+    }
+
     [Fact]
     public void Missing_or_broken_files_fall_back_without_throwing()
     {

@@ -154,5 +154,5 @@
   "detach": { "_": "Ctrl+number on loose men makes a new squad (Build 5, AA 4): the most men at once", "mostMen": 64 },
   "digIn": { "_": "Men dig in where they stop (Build 5, item 33): a foxhole of foxhole m for perFoxhole men, at most most in the war, deep in deepen s, joined into a trench after joinAfter s", "foxhole": 3, "perFoxhole": 2, "most": 300, "deepen": 60, "joinAfter": 180, "after": 8 },
   "deconstruct": { "_": "Smart Deconstruct (Build 5, item 11): seconds of work a thing, and the share of its price that comes back", "perThing": 4, "share": 0.25 },
-  "vehicleLooks": { "_": "Vehicle models by health (Build 5): the damaged model below damagedBelow of full health, the wreck at wreckAt", "damagedBelow": 0.5, "wreckAt": 0 }
+  "vehicleLooks": { "_": "Vehicle models by health (Build 5): the damaged model below damagedBelow of full health, the wreck at wreckAt. Smoke (picture only): thin grey over the engine while damaged, thicker below thickBelow, black over a wreck for its first wreckSmoke seconds; drawn within smokeSeen m of the camera", "damagedBelow": 0.5, "wreckAt": 0, "thickBelow": 0.3, "wreckSmoke": 60, "smokeSeen": 450 }
 }

@@ -552,7 +552,10 @@
     } },
     { "tab": "War", "group": "Vehicles by health", "at": "war.vehicleLooks", "numbers": {
       "damagedBelow": {"name": "Looks damaged below", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true},
-      "wreckAt": {"name": "Becomes a wreck at", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true}
+      "wreckAt": {"name": "Becomes a wreck at", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true},
+      "thickBelow": {"name": "Smokes thickly below", "means": "Share of its health. Above it, a thin grey smoke while it looks damaged.", "range": [0, 1], "unit": "%", "more": true},
+      "wreckSmoke": {"name": "A wreck smokes for (s)", "means": "Black smoke over a new wreck.", "range": [0, 600], "more": true},
+      "smokeSeen": {"name": "Vehicle smoke drawn within (m)", "means": "Of the camera. Picture only.", "range": [50, 3000], "more": true}
     } },
     { "tab": "Soldiers", "group": "Poses", "at": "tactics.poses", "numbers": {
       "calm.stand": {"name": "Calm: share who stand", "means": "Picked at each order, out of cover.", "range": [0, 1], "unit": "%"},

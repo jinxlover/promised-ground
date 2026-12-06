@@ -105,7 +105,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Plough: Plough(c, h, at); break; // Build 5 (item 35): a Plough's scoop bites or dumps
             }
         }
-        Digging(c); Crumbs(c, bodies); Wedge(c, bodies);
+        Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war);
     }
 
     /// <summary>Build 5 (item 35): how near the camera a Plough's earth is thrown (m); further off it would not be seen.</summary>
@@ -150,6 +150,40 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             if (Vector3.DistanceSquared(lip, _c.Camera.Focus) > PloughSeen * PloughSeen) continue;
             _particles.Small(2, lip, -Vector3.UnitY, 0.3f, 0.6f, 0, dust * _d.Range(0.8f, 1.2f), c.TickTime, ref _d);
         }
+    }
+
+    /// <summary>Build 5 (W 7.8): the wrecks of this tick, and each truck, Sower or Plough wreck's number and when it was first seen (two lists, swapped each pass).</summary>
+    private readonly WreckView[] _smokeWrecks = new WreckView[256];
+    private int[] _wreckNum = new int[256], _wreckNumWas = new int[256]; private double[] _wreckSince = new double[256], _wreckSinceWas = new double[256]; private int _wreckSeen = -1;
+
+    /// <summary>Build 5 (W 7.8, the gaps track; picture only): every half second, thin grey smoke rises from the smoke point of a living truck, Sower or Plough that looks damaged
+    /// (below war.json vehicleLooks.damagedBelow), thicker and darker below thickBelow; a new wreck of one smokes black for its first wreckSmoke seconds. Wrecks already there when the
+    /// picture starts (a loaded war) are old: they don't smoke. Only within smokeSeen m of the camera. No allocation.</summary>
+    private void VehicleSmoke(LiveContext c, ReadOnlySpan<BodyView> bodies, IWar? war)
+    {
+        if (c.Sim.Tick % 10 != 0 || Crowd.CrowdPart.Current is not { } crowd || c.Sim is not IChanging { Data.VehicleLooks: { } looks }) return;
+        var seen = looks.SmokeSeen * looks.SmokeSeen; var focus = _c.Camera.Focus; var grey = new Vector3(0.42f, 0.41f, 0.40f);
+        foreach (ref readonly var b in bodies)
+        {
+            if (b.Act == Act.Dead || !(b.Health < looks.DamagedBelow) || !crowd.SmokePoint(b.Kind, out var local)) continue;
+            var off = Vector3.Transform(local, Crowd.CrowdPart.Turned(b.Yaw)); var place = c.Place(b.X + off.X, b.Z + off.Z, b.Lift + off.Y); if (Vector3.DistanceSquared(place, focus) > seen) continue;
+            var thick = b.Health < looks.ThickBelow; var n = thick ? 4 : 2; var tint = thick ? grey * 0.45f : grey;
+            for (var i = 0; i < n; i++) _particles.Small(2, place + new Vector3(_d.Range(-0.2f, 0.2f), 0, _d.Range(-0.2f, 0.2f)), Vector3.Normalize(new Vector3(_d.Range(-0.15f, 0.15f), 1, _d.Range(-0.15f, 0.15f))),
+                (thick ? 1.6f : 0.9f) * _d.Range(0.8f, 1.2f), thick ? 4.5f : 3f, 0, tint * _d.Range(0.85f, 1.15f), c.TickTime + i * 0.12, ref _d);
+        }
+        var count = war is null ? 0 : war.CopyWrecks(_smokeWrecks); var first = _wreckSeen < 0; var now = c.TickTime; var kept = 0;
+        (_wreckNum, _wreckNumWas) = (_wreckNumWas, _wreckNum); (_wreckSince, _wreckSinceWas) = (_wreckSinceWas, _wreckSince); var was = Math.Max(0, _wreckSeen);
+        for (var i = 0; i < count; i++)
+        {
+            ref readonly var w = ref _smokeWrecks[i]; if (!crowd.WreckSmokePoint(w.Kind, out var local) || kept >= _wreckNum.Length) continue;
+            var since = first ? double.NegativeInfinity : now; for (var j = 0; j < was; j++) if (_wreckNumWas[j] == w.Number) { since = _wreckSinceWas[j]; break; }
+            _wreckNum[kept] = w.Number; _wreckSince[kept++] = since; var age = now - since; if (!(age < looks.WreckSmoke)) continue;
+            var off = Vector3.Transform(local, Crowd.CrowdPart.Turned(w.Yaw)); var place = c.Place(w.X + off.X, w.Z + off.Z, MathF.Max(0.5f, off.Y)); if (Vector3.DistanceSquared(place, focus) > seen) continue;
+            if (age == 0) _volumes.Smoke(place, 5, looks.WreckSmoke, true, now, -1, ref _d); // the black column, one slot for its whole minute (it goes on at the same spot)
+            for (var k = 0; k < 3; k++) _particles.Small(2, place + new Vector3(_d.Range(-0.4f, 0.4f), 0, _d.Range(-0.4f, 0.4f)), Vector3.Normalize(new Vector3(_d.Range(-0.2f, 0.2f), 1, _d.Range(-0.2f, 0.2f))),
+                2.0f * _d.Range(0.8f, 1.2f), 5f, 0, new Vector3(0.06f, 0.055f, 0.05f) * _d.Range(0.8f, 1.2f), now + k * 0.15, ref _d);
+        }
+        _wreckSeen = kept;
     }
 
     /// <summary>Build 4 (item 5): a rocket left the tube. Its record goes to the card, which draws the missile, trail, launch smoke and back-blast; the mouth and the back of

@@ -48,11 +48,35 @@ public sealed partial class CrowdPart
             if (kind >= 0) _wreckOf[kind] = _wreckKind[(int)what];
         }
         Wrecks(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Wrecks(WreckKind.Sower, _sower, _sowerOf); Wrecks(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough);
+        // Build 5 (W 7.8, the gaps track): each family's smoke point, from its sidecar or over the front of the stand-in; its wreck smokes from the same point.
+        _smokeOf = new Vector3[kinds.Count]; Array.Fill(_smokeOf, new Vector3(float.NaN));
+        void Smoke(WreckKind what, int kind, int info)
+        {
+            if (kind < 0 || info < 0) return; var at = kinds[kind].SmokeAt; if (!float.IsFinite(at.X + at.Y + at.Z)) at = new Vector3(_infos[info].Radius * 0.75f, _infos[info].Height * 0.85f, 0);
+            _smokeOf[kind] = at; _wreckSmoke[(int)what] = at;
+        }
+        Smoke(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Smoke(WreckKind.Sower, _sower, _sowerOf); Smoke(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough);
         _sowerDamaged = _sower >= 0 ? _damagedOf[_sower] : -1;
         Array.Resize(ref _damagedOf, kinds.Count); Array.Resize(ref _wreckOf, kinds.Count); _isWreck = new bool[kinds.Count]; foreach (var w in _wreckKind) if (w >= 0) _isWreck[w] = true;
         var was = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = was; k < pieceOf.Length; k++) pieceOf[k] = -1; foreach (var (of, at) in damaged) pieceOf[at] = pieceOf[of];
         if (first < kinds.Count) Console.WriteLine($"crowd: {kinds.Count - first} vehicle looks (damaged, wrecks, rockets, legs)");
     }
+
+    /// <summary>Build 5 (W 7.8): by crowd kind, where a truck's, a Sower's or a Plough's smoke rises (its frame); NaN for every other kind. By wreck kind, the same for its wreck.</summary>
+    private Vector3[] _smokeOf = []; private readonly Vector3[] _wreckSmoke = [new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN)];
+
+    /// <summary>Build 5 (W 7.8, for EffectsPart): where the smoke of a living vehicle of sim kind <paramref name="simKind"/> rises, in its own frame (models face +X). False: it is not a
+    /// truck, a Sower or a Plough.</summary>
+    public bool SmokePoint(int simKind, out Vector3 at)
+    {
+        at = default; if ((uint)simKind >= (uint)_kindOf.Length || _kindOf[simKind] < 0 || _kindOf[simKind] >= _smokeOf.Length) return false; at = _smokeOf[_kindOf[simKind]]; return float.IsFinite(at.X);
+    }
+
+    /// <summary>Build 5 (W 7.8): where a wreck of <paramref name="what"/> smokes, in its own frame. False: that wreck never smokes (belts and inserters).</summary>
+    public bool WreckSmokePoint(WreckKind what, out Vector3 at) { at = (uint)what < (uint)_wreckSmoke.Length ? _wreckSmoke[(int)what] : new(float.NaN); return float.IsFinite(at.X); }
+
+    /// <summary>Build 5 (W 7.8): the turn of a vehicle or wreck facing <paramref name="yaw"/> (the rules' yaw), as the crowd draws it, for points in its frame.</summary>
+    public static Quaternion Turned(float yaw) => Facing(yaw);
 
     /// <summary>Which kind a body of crowd kind <paramref name="k"/> shows now: its damaged model when hurt, its wreck when dead (if it has them).</summary>
     private int ByHealth(int k, in BodyView b)
