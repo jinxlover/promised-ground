@@ -13,6 +13,7 @@ public sealed partial class BattleSim
     private void Man(int i, ref Body b, FxList fx)
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
+        if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode != SteerMode.Man) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs)
         if (b.Riding) { if (b.Role == Role.Gunner && q.Trade == Trade.Armed) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; }
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
         if (b.Within >= 0 && b.Where == 3 && q.Enter == b.Within && _w is not null) { Garrisoned(i, ref b, q, fx); return; } // inside a bunker: at his port (BattleSim.War.Garrison.cs)
@@ -121,13 +122,19 @@ public sealed partial class BattleSim
         var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); var yaw = MathF.Atan2(dx, dz) + Bell(ref b.Dice) * spread; var pitch = MathF.Atan2(ty - y, d) + Bell(ref b.Dice) * spread * 0.8f;
         var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, ox, y, oz, dir, most, ref far, -1); if (hit == target && trench) far = d;
         if (hit < 0 && _w is not null) WallHit(i, ox + dir.X * most, oz + dir.Z * most, w.Damage, w.Pen, at, fx); if (hit >= 0 && _s[hit].Side == Side.Humans) { if (b.Dice.Chance(0.998f)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, _s[hit].X, _s[hit].Z, hit); } return false; } }
+        Rounds(i, ref b, w, at, fx, ox, oz, y, dir, most, far, hit, trench, port); return true;
+    }
+
+    /// <summary>The round leaves along dir from X, y, Z and strikes hit (or nothing) at far: the Shot and Round deeds, through a soft body into the next. Shared by the AI's aimed
+    /// shot and the hand's (ShotAlong, BattleSim.Steer.cs).</summary>
+    private void Rounds(int i, ref Body b, BattleData.Weapon w, float at, FxList fx, float ox, float oz, float y, Vector3 dir, float most, float far, int hit, bool trench, bool port)
+    {
         b.Rounds--; ref var f = ref fx.Add(FxKind.Shot, i, hit); if (port) { f.X = ox - dir.X * PortOut; f.Z = oz - dir.Z * PortOut; f.Y = y - _g.Walk(ox, oz); } else { f.X = b.X + dir.X * 0.7f; f.Z = b.Z + dir.Z * 0.7f; f.Y = y - _g.Walk(b.X, b.Z) + (b.InTrench ? _field.TrenchDepth : 0); } f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre; f.W = (ushort)(b.Role == Role.Gunner ? 1 : 0); f.V = (ushort)_squads[b.Group].Lookout; f.At = at;
         for (var k = 0; k < 2 && hit >= 0; k++)
         {
             var pen = w.Pen * (1 - 0.3f * far / w.Most) * (k == 0 ? 1 : 0.6f); ref var r = ref fx.Add(FxKind.Round, i, hit); r.X = ox + dir.X * far; r.Z = oz + dir.Z * far; r.Y = Math.Clamp(y + dir.Y * far - _s[hit].Foot, 0.1f, 6); r.DX = dir.X; r.DY = dir.Y; r.DZ = dir.Z; r.P = pen; r.Q = w.Damage * (k == 0 ? 1 : 0.6f); r.At = at;
             if (k > 0 || trench || _s[hit].Kind is Shoveller or BierKind || pen < 2.6f) break; hit = Meets(i, ox, y, oz, dir, most, ref far, hit);
         }
-        return true;
     }
 
     private void Launcher(int i, ref Body b, Squad q, float eye, FxList fx)

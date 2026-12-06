@@ -73,6 +73,7 @@ public sealed partial class BattleSim
 
     public FireGuess Guess(in Told fire)
     {
+        if (GunTankOf(fire.Group) is >= 0 and var tank) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? GunTankGuess(tank, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // a howitzer tank (BattleSim.War.GunTank.cs)
         if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length) return new FireGuess(false, "Only guns can do that", 0, 0, 0, 0, 0, 0, false, 0, 0); if (!float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0);
         var y = _batteries[fire.Group - Infantry]; var d = KindOf(y); Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); var left = 0; var shells = 0; var salvos = Salvos(fire.What); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; left += t.Rounds; if (Crewed(t, out _) >= 2) shells += Math.Min(salvos, t.Rounds); }
         var seen = p.Guns > 0 && Watched(p.Mid.X, p.Mid.Y); var smoke = fire.Kind == OrderKind.Smoke; var spread = smoke ? d.Settled : seen ? d.First : d.Blind; return new FireGuess(p.Can, p.Why, p.Wait + p.Flight, spread, shells, left, p.Guns == 0 ? 0 : Inside(p, spread * 0.5f, Side.Bugs), smoke || p.Guns == 0 ? 0 : Inside(p, d.Danger + spread, Side.Humans), seen, p.Deep, p.Wide);
@@ -80,7 +81,8 @@ public sealed partial class BattleSim
 
     public int CopyStakes(in Told fire, Span<Vector2> into, out FireNow block)
     {
-        block = default; if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(_batteries[fire.Group - Infantry], fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
+        block = default; if (GunTankOf(fire.Group) is >= 0 && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { var (x, z) = FireSpot(fire); into[0] = new Vector2(x, z); block = new FireNow(true, false, Watched(x, z), x, z, x, z, 0, 0, 1, Salvos(fire.What) == int.MaxValue ? -1 : Salvos(fire.What)); return 1; }
+        if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(_batteries[fire.Group - Infantry], fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
         block = Block(p, fire.Kind == OrderKind.Smoke, Watched(p.Mid.X, p.Mid.Y), p.Wait + p.Flight, p.Wait + p.Flight, Salvos(fire.What)); return n;
     }
 
@@ -88,6 +90,7 @@ public sealed partial class BattleSim
 
     public FireNow Firing(int group)
     {
+        if (GunTankOf(group) is >= 0 and var tank) return GunTankFiring(tank);
         if (group < Infantry || group >= Infantry + _batteries.Length || !_batteries[group - Infantry].Firing) return default; var y = _batteries[group - Infantry]; var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
         return Block(y.Plan, y.Smoke, y.Seen, land - now, land - from, y.Salvos == int.MaxValue ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0));
     }
@@ -95,6 +98,7 @@ public sealed partial class BattleSim
     /// <summary>The player's guns: each fires so that its shell lands with the others. The next salvo is loaded while the last is in the air.</summary>
     private void Batteries()
     {
+        StepSteer(); // Build 4: the player's hands, before anybody moves (BattleSim.Steer.cs)
         var now = _tick * Dt; var f = _d.Fire; var atOnce = On(CheatKind.ArtilleryNow); foreach (var y in _batteries)
         {
             if (!y.Player) continue; var d = KindOf(y); var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; } var waiting = false; var slot = 0; var rounds = 0;

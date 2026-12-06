@@ -809,6 +809,8 @@
       "adsSpread": {"name": "Spread aiming down the sights", "means": "Times the weapon's own.", "range": [0.1, 2]},
       "hipSpread": {"name": "Spread from the hip", "means": "Times the weapon's own.", "range": [0.5, 4]},
       "predictEase": {"name": "How quickly the drawn man catches up with the rules", "means": "Each second.", "range": [1, 40], "more": true},
+      "moveSpread": {"name": "Spread while moving by hand", "means": "Times the spread standing still.", "range": [1, 4]},
+      "squadFollow": {"name": "His squad follows him from (m)", "means": "Further than this from their places, his squad is placed round him again.", "range": [3, 100]},
       "shoulderRight": {"name": "Over the shoulder: right of him (m)", "means": "", "range": [-2, 2]},
       "shoulderBack": {"name": "Over the shoulder: behind him (m)", "means": "", "range": [0.5, 8]},
       "shoulderUp": {"name": "Over the shoulder: above his head (m)", "means": "", "range": [-1, 3]},

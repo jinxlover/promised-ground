@@ -62,6 +62,11 @@ public sealed partial class BattleSim
     private void Mans(int i, ref Body b, Squad q, FxList fx)
     {
         var aim = b.AimYaw; var act = b.Act; var since = b.ActTime; RidesAlong(ref b); if (!b.Riding) return; b.Yaw = b.AimYaw = aim; if (act is Act.Aim or Act.Fire or Act.Reload) { b.Act = act; b.ActTime = since; } if (b.Down) return;
+        if (_steerMode == SteerMode.Truck && b.Carrier == _steerI && _steerI >= 0) // the truck is driven by hand: the gun turns towards where the hands look, at its own rate (steer.truck.traverse); StepSteer fires it
+        {
+            var most = (_d.Steer.Truck?.Traverse ?? 2.5f) * Dt; b.Yaw = b.AimYaw = aim + Math.Clamp(Angle(aim, _steer.Yaw), -most, most); b.AimPitch = _steer.Pitch; b.Target = -1; b.Cool -= Dt;
+            if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; } if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return;
+        }
         b.Cool -= Dt; b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Grenades = 0; Look(i, ref b, q, fx); }
         var w = WeaponOf(b); if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; }
         var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
