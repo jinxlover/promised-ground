@@ -98,7 +98,7 @@
     { "name": "thumpers", "shown": "Research: sonic fence", "at": "ship", "made": "research", "means": "Thump posts on power: bugs can't tunnel under the fence.", "seconds": 240, "iron": 120, "copper": 40, "coal": 0, "food": 0, "needs": ["listening", "steam_power"], "icon": "thumpers" }
   ],
   "supply": { "fetch": 250, "lowDepot": 0.5, "truckCarries": 200, "truckLoading": 0.1, "bombsPerShell": 4, "rocketsPerCrate": 4, "roundsPerCrate": 1800, "cutFor": 120, "least": 25, "digRich": 20000, "digMost": 3, "cratesPerMinute": 1, "scorchEvery": 60, "shipKeeps": 100 },
-  "builders": { "near": 4, "busy": 0.25, "mend": 120, "mendIron": 1, "takenDown": 0.5, "steep": 0.22, "digAfter": 12, "bankSeconds": 9, "bankHeight": 0.9, "bankRadius": 1.5, "refillReach": 150, "deadLie": 240, "smallArms": 0.25, "kit": 0, "squadEngineer": 0.5, "lineStep": 10, "longest": 300, "dugStrike": 0.6, "dugBlast": 0.15, "teamAdds": 0.5, "teamsMost": 4, "underFire": 0.5, "frontBonus": 150, "ploughPenalty": 300, "handDig": 0.5, "handsPerLine": 8,
+  "builders": { "near": 4, "busy": 0.25, "mend": 120, "mendIron": 1, "takenDown": 0.5, "steep": 0.22, "digAfter": 12, "bankSeconds": 9, "bankHeight": 0.9, "bankRadius": 1.5, "deadLie": 240, "smallArms": 0.25, "kit": 0, "squadEngineer": 0.5, "lineStep": 10, "longest": 300, "dugStrike": 0.6, "dugBlast": 0.15, "teamAdds": 0.5, "teamsMost": 4, "underFire": 0.5, "frontBonus": 150, "ploughPenalty": 300, "handDig": 0.5, "handsPerLine": 8,
     "reach": 150, "stretchLeast": 6, "teamsPerStretch": 1, "helpersMost": 2, "handsPerGang": 4, "manGap": 2, "digSide": 1.6 },
   "start": { "iron": 120, "copper": 30, "coal": 60, "food": 160, "rounds": 150, "shells": 120, "engineers": 2, "workers": 5, "trucks": 3, "mortars": 0, "howitzers": 0, "patchNear": 4000, "patchFar": 20000 },
   "steady": { "far": 1.1, "near": 0.6, "aim": 0.35, "officer": 0.5, "officerReach": 40, "landed": 2, "flee": 150, "loose": 7, "tight": 1.5, "wide": 8, "ring": 4, "eye": 2.6 },
@@ -107,7 +107,7 @@
   "bunker": { "_": "Squads inside bunkers. enterEach: seconds a man at the door. blast: share of a blast inside; portBlast within portNear m of his port. swapAfter: seconds before a quiet man moves to a busy side", "enterEach": 0.6, "blast": 0.1, "portBlast": 0.5, "portNear": 1.5, "swapAfter": 2, "runnerWait": 5 },
   "board": { "_": "Squads told into a truck", "each": 0.6, "reach": 8 },
   "rally": { "_": "Made people rallied onto a building stand this far round its walls", "around": 3 },
-  "plough": { "_": "The Plough, the Engineers' digging machine", "most": 4, "crew": 2, "health": 3000, "lineTeams": 4, "buildTeams": 2, "workReach": 6, "keepAway": 80, "calm": 20, "standOff": 5.5, "reachMost": 7.5, "slew": 1.2, "spoil": [2.4, 1.2, 0.45], "scoop": 3, "spoilBank": 0.9 },
+  "plough": { "_": "The Plough, the Engineers' digging machine", "most": 4, "health": 3000, "lineTeams": 4, "buildTeams": 2, "workReach": 6, "keepAway": 80, "calm": 20, "standOff": 5.5, "reachMost": 7.5, "slew": 1.2, "spoil": [2.4, 1.2, 0.45], "scoop": 3, "spoilBank": 0.9 },
   "medics": { "_": "Medics carry gassed sleepers to a hospital when no bugs are near", "reach": 60, "danger": 80, "calm": 10, "carry": 0.6, "wake": 60, "light": 0.4, "heal": 120, "heavyBleed": 600 },
   "kits": [
     { "name": "kit_gun", "shown": "Second machine gun", "means": "One rifleman becomes a machine gunner.", "needs": "second_gun", "seconds": 30, "iron": 20, "copper": 6, "coal": 0, "food": 0, "swap": "Gunner", "many": 1 },

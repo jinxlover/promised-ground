@@ -20,7 +20,7 @@ public sealed partial class BattleSim
     private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough }
 
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "On a truck: get off first",
-        SteerPlough = "Ploughs dig by themselves", SteerPloughDriven = "Arm stowed: it digs only when let go", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
+        SteerPlough = "Ploughs dig by themselves", SteerPloughDriven = "Scoop stowed: it digs only when let go", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
         SteerNoneLeft = "Nobody left to drive", SteerLost = "The vehicle is lost", SteerNoGunner = "Nobody at the gun",
         StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceTube = "Rocket tube", StanceSliding = "Sliding";
 
