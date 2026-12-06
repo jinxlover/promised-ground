@@ -154,7 +154,7 @@ public sealed partial class BattleData
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
         float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
-        OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null); // v0.1.1 (V011Data.cs)
+        OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0);

@@ -250,7 +250,7 @@ public sealed partial class BattleSim
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
             if (q.Site <= -2) { if (GhostAt(q.Site, out var gx, out var gz)) { GoWork(q, GhostWorkAt(new(gx, gz), q)); continue; } q.Site = -1; } // Build 4 yards: a ghost of a belt or inserter
             if (q.Site >= RepairBase) { if (Choose(q) is null && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first
-            var s = Site(q); if (s is not null && !Wants(s)) { _crowd[s.Slot]--; s = null; }
+            var s = Site(q); if (s is not null && !Wants(s) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */
             if (s is { Long: > 0, Built: < 1 }) { if (TeamStretch(q, s, false) < 0) { _crowd[s.Slot]--; s = null; } } // its stretch, or help; a full line: other work
             else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; Tell(NewsKind.Good, TooMany, q.X, q.Z); } // item 12: the last to come is let go
             if (s is null)
@@ -388,7 +388,7 @@ public sealed partial class BattleSim
             if (!SquadWork(KindOf(s))) return false; // he builds nothing else (v0.1.1: and ammo crates)
         }
         else return false;
-        if (!Wants(s)) return false; var at = Spot(s, b.Slot, q); if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false; // still on the way: with his squad
+        if (!Wants(s) && !HoleToFill(s)) return false; var at = Spot(s, b.Slot, q); /* v0.1.1: or a marked bug hole to fill */ if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false; // still on the way: with his squad
         t.Duty = Duty.Build; t.Other = s.Slot; t.X = at.X; t.Z = at.Y; t.Node = -1; t.Way = 0; return true;
     }
 
@@ -405,7 +405,7 @@ public sealed partial class BattleSim
         else if (t.Other <= -2) { if (!GhostAt(t.Other, out lx, out lz)) return false; } // Build 4 yards: a ghost of a belt or arm
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
-        if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true }; Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
+        if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true } || HoleToFill(site); /* v0.1.1: a bug hole is filled with shovels */ Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
         if ((_tick + i) % ISimView.TicksPerSecond == 0)
         {
             // Engineers 1 a man (4 a team); a squad's engineer builders.squadEngineer of a team; a rifleman beside him works.mateShare of that, only while his engineer digs near; a worker builders.handDig of an Engineer.
@@ -467,7 +467,7 @@ public sealed partial class BattleSim
             var q = _squads[_b[f.A].Group]; if (q.Heaped >= bd.Kit) return; q.HeapWork += f.P; if (q.HeapWork < bd.BankSeconds * ISimView.TicksPerSecond) return; q.HeapWork = 0; var p = HeapSpot(q, q.Heaped++);
             _g.Mound(p.X, p.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); w.CoverVersion++; return; // cover: idle squads look again
         }
-        if (f.B >= w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Ruin) return; if (s.Doomed) { UndoLabour(s, f.P); return; } // Build 5: workers taking down what is marked
+        if (f.B >= w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Ruin) return; if (s.Doomed) { if (s.Side == Side.Bugs) FillLabour(s, f.P); else UndoLabour(s, f.P); return; } /* v0.1.1: Engineers filling a bug hole (BattleSim.War.BugRules.cs) */ // Build 5: workers taking down what is marked
         if (s.Built < 1) { s.Hands += f.P; if (s.Long > 0) { Pieces(s); s.Labour![StretchOfMetre(s, Metre(s, f.X, f.Z))] += f.P; } return; } // Build 5: a line's work counts on the stretch where it was done
         MendBy(s, f.P / 4 * Dt);
     }
@@ -585,7 +585,7 @@ public sealed partial class BattleSim
     {
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin) continue; var d = KindOf(s); if (d.Does == Purpose.Fence && s.Long > 0) { BlastPosts(s, x, z, damage, pen, near, by, at); continue; } /* Build 4: a fence is hurt at its posts */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
+            if (s.Ruin) continue; var d = KindOf(s); if (d.Does == Purpose.Fence && s.Long > 0) { BlastPosts(s, x, z, damage, pen, near, by, at); continue; } /* Build 4: a fence is hurt at its posts */ if (d.Does == Purpose.BugHole) { var o = FromHole(s, x, z); if (o < near) HoleBlast(s, damage * (1 - 0.65f * o / near), by, at, x, z); continue; } /* v0.1.1: explosives close a bug hole (BattleSim.War.BugRules.cs) */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
         }
     }
 

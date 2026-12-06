@@ -38,6 +38,8 @@ internal sealed class Structure
     public bool Asked; public int Fox = -1; public float Undo;
     /// <summary>Build 5 (C0; fog W2): a bug building as our side last saw it: when (tick; -1 never), where, how far grown, its health, and whether it was a ruin. Drawn instead of what stands now.</summary>
     public int SeenAt = -1; public float SeenX, SeenZ, SeenBuilt, SeenHp; public bool SeenRuin;
+    /// <summary>v0.1.1 (track bugrules). Burnt: it fell to flame (only a burnt bug work leaves char). Shut: a bug hole Engineers filled (gone; its tunnel, if any, falls in without a crater).</summary>
+    public bool Burnt, Shut;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -168,7 +170,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; if ((uint)kind >= (uint)_d.Buildings.Length) return null; var slot = FadedRuin(); if (slot < 0) slot = w.Buildings.Count < WarState.Most ? w.Buildings.Count : OldestRuin(); if (slot < 0) return null; var d = _d.Buildings[kind]; // Build 5 (buildings-wire W4): a ruin that has faded away gives its place first
         var s = new Structure { Slot = slot, Number = w.NextNumber++, Kind = kind, Side = d.Whose, X = x, Z = z, Yaw = yaw, Built = built, Hp = d.Health, RallyX = x, RallyZ = z, Known = d.Whose == Side.Humans }; if (d.Room > 0) { s.Men = new int[d.Room]; Array.Fill(s.Men, -1); } if (slot == w.Buildings.Count) w.Buildings.Add(s); else w.Buildings[slot] = s;
-        if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
+        if (d.Does == Purpose.Mine) s.Patch = PatchAt(x, z, d.Reach); if (d.Whose == Side.Bugs && d.Does == Purpose.Mine) CutDig(s); /* v0.1.1 (A1.7): a dig is cut into the ground (BattleSim.War.BugRules.cs) */ if (d.Does == Purpose.Works) s.Recipe = Array.FindIndex(_d.Recipes, r => r.At == d.Name); if (built >= 1) Finish(s); return s;
     }
 
     /// <summary>True: one more building fits into this war.</summary>
@@ -190,14 +192,16 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
         if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet ? _tick : _tick - (int)(MathF.Max(0, _d.Ruins.Fade) * ISimView.TicksPerSecond) - 1; /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
-        if (stood && !quiet && d.HalfWide > 0) _field.Land?.Scorch(s.X, s.Z, MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded
+        if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
+        if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) _field.Land?.Scorch(s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
+        if (d.Does == Purpose.BugHole && !quiet) BlownIn(s); // v0.1.1 (A1.10): explosives closed it (BattleSim.War.BugRules.cs)
         _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 

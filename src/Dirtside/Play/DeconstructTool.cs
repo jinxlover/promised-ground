@@ -16,7 +16,7 @@ public sealed class DeconstructTool
     private readonly Vector2[] _at = new Vector2[Most]; private readonly Vector3[] _doomed = new Vector3[4096];
     private Vector2? _from, _here; private DeconstructGuess _guess; private Vector4 _key = new(float.NaN); private float _askedAt = -9, _now;
     private string _words = Hint; private (int N, string What, bool Un) _said = (-1, "", false);
-    private const string Hint = "Deconstruct: drag a square. Where it starts decides what goes";
+    private const string Hint = "Deconstruct"; // v0.1.1 (owner, tutorial note 23): the name is enough
 
     /// <summary>The drag is on now.</summary>
     public bool Dragging => _from is not null;
@@ -45,7 +45,7 @@ public sealed class DeconstructTool
         var key = new Vector4(MathF.Round(a.X * 2), MathF.Round(a.Y * 2), MathF.Round(b.X * 2), MathF.Round(b.Y * 2)); if (key == _key || _now - _askedAt < 0.125f) return; _key = key; _askedAt = _now;
         _guess = war.GuessDeconstruct(a.X, a.Y, b.X, b.Y, _at);
         if (_said.N == _guess.Count && _said.What == _guess.What && _said.Un == _guess.Unmark) return; _said = (_guess.Count, _guess.What ?? "", _guess.Unmark);
-        _words = _guess.Count == 0 ? Hint : _guess.Unmark ? $"Keep {_guess.Count} {_guess.What}: the marks come off" : $"Deconstruct {_guess.Count} {_guess.What}: workers take them down";
+        _words = _guess.Count == 0 ? Hint : _guess.Unmark ? $"Keep {_guess.Count} {_guess.What}" : $"Deconstruct {_guess.Count} {_guess.What}"; // v0.1.1: no explaining (bug holes are filled by Engineers, not taken down by workers)
     }
 
     /// <summary>The square, a red cross on everything it would take, and the words.</summary>

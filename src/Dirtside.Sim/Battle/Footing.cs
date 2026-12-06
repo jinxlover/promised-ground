@@ -165,6 +165,12 @@ internal sealed partial class Footing : Save.ILoaded
     /// <remarks>Build 5: a bank stands in liquid by its height, so a spoil bank dams it.</remarks>
     public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); e.Liquid.Reground(x, z, r * 1.5f + 0.5f); } else Stamp(x, z, r, r, height); }
 
+    /// <summary>v0.1.1 (track bugrules): a bug dig cut into the shared Earth (<see cref="Earth.Spiral"/>). Only in a war's Earth; elsewhere nothing.</summary>
+    public void Spiral(float x, float z, float yaw, float r, float depth, float turns, int steps, float under) { if (_f.Land is not { } e) return; e.Spiral(x, z, yaw, r, depth, turns, steps, under); Resample(x, z, r + 1); Lowered(x, z); e.Liquid.Reground(x, z, r + 1); }
+
+    /// <summary>v0.1.1 (track bugrules): earth put back (<see cref="Earth.Fill"/>): a bug hole filled by Engineers. Only in a war's Earth; elsewhere nothing.</summary>
+    public void Fill(float x, float z, float r) { if (_f.Land is not { } e) return; e.Fill(x, z, r); Resample(x, z, r + 2.5f); e.Liquid.Reground(x, z, r + 2.5f); }
+
     private static float Dig(float d, float s, float r)
     {
         var t = s / r; var bowl = t < 1 ? -0.3f * r * (1 - t * t) * (1 - t * t) : 0; var k = (t - 1.05f) / 0.28f;

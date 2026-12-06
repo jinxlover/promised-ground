@@ -314,7 +314,7 @@ public sealed partial class BattleSim
         var lost = Math.Max(0, t.AtOpen - AliveIn(t.Nest) - AliveIn(t.Second)); if (lost > t.Lost) { _hive.BreachLost += lost - t.Lost; t.Lost = lost; }
     }
 
-    /// <summary>Out and fighting. After tunnel.lasts seconds, or when they are spent, the raid goes home; the hole stays, the Hive's to use again.</summary>
+    /// <summary>Out and fighting. After tunnel.lasts seconds, or when they are spent, the raid goes home; the hole stays, the Hive's to use again, open until explosives or Engineers close it (v0.1.1, BattleSim.War.BugRules.cs).</summary>
     private void RaidOn(ref Tunnel t)
     {
         SendOut(ref t); CountBreach(ref t); var left = AliveIn(t.Nest) + AliveIn(t.Second);
@@ -323,8 +323,9 @@ public sealed partial class BattleSim
         EndTunnel(ref t, $"The tunnel raid is over: {t.Lost} of {t.AtOpen} lost");
     }
 
-    /// <summary>The hole is brought down: the tunnel falls in. tunnel.crushed of those still below die (blasts killed them: the arms race sees it); the rest go back and come out at home.</summary>
-    private void FallsIn(ref Tunnel t)
+    /// <summary>The hole is brought down: the tunnel falls in. tunnel.crushed of those still below die (blasts killed them: the arms race sees it); the rest go back and come out at home.
+    /// Crater false (v0.1.1): Engineers filled it (BattleSim.War.BugRules.cs ShutHole), so no crater is blown and no news is told.</summary>
+    private void FallsIn(ref Tunnel t, bool crater = true)
     {
         var td = Td; var below = BelowIn(t.Nest) + BelowIn(t.Second); var crush = (int)MathF.Round(below * Math.Clamp(td.Crushed, 0, 1)); var crushed = 0;
         foreach (var nest in (ReadOnlySpan<int>)[t.Nest, t.Second])
@@ -336,9 +337,9 @@ public sealed partial class BattleSim
                 b.Under = 200 + b.Dice.Below(100); // back along the tunnel; they come out at home (ComesOut)
             }
         }
-        var r = MathF.Max(0.5f, td.Hole) * 1.6f; _g.Crater(t.HoleX, t.HoleZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.HoleX, t.HoleZ, 0, default, r));
+        var r = MathF.Max(0.5f, td.Hole) * 1.6f; if (crater) { _g.Crater(t.HoleX, t.HoleZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.HoleX, t.HoleZ, 0, default, r)); }
         if (t.State == TunnelOpen) CountBreach(ref t); _hive.BreachLost += crushed; t.State = TunnelFallen; t.Since = _tick;
-        Think($"Its tunnel fell in: {crushed} crushed, {below - crushed} go back home", t.HoleX, t.HoleZ); if (_w!.Sight.Watched(t.HoleX, t.HoleZ)) Tell(NewsKind.Good, "A bug tunnel has fallen in", t.HoleX, t.HoleZ);
+        Think($"Its tunnel fell in: {crushed} crushed, {below - crushed} go back home", t.HoleX, t.HoleZ); if (crater && _w!.Sight.Watched(t.HoleX, t.HoleZ)) Tell(NewsKind.Good, "A bug tunnel has fallen in", t.HoleX, t.HoleZ);
     }
 
     /// <summary>Fallen in: waits until those who went back are out at home, then sends them to their places.</summary>
