@@ -47,11 +47,11 @@ public sealed class WarBar : IPlayPart
     private bool _rowing; private readonly Vector2[] _row = new Vector2[64]; private int _rowN; private readonly BuildGuess[] _rowGuess = new BuildGuess[64]; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
     private readonly BuildingNow[] _mine = new BuildingNow[1300]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
     /// <summary>The kinds the Works tab holds.</summary>
-    public static bool IsWorks(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace;
+    public static bool IsWorks(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace or Purpose.AdvancedFurnace;
     /// <summary>Kinds that stand on a yard's cells, facing one of four ways (the belt is drawn, not put).</summary>
-    public static bool IsGrid(Purpose p) => p is Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace;
+    public static bool IsGrid(Purpose p) => p is Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.AdvancedFurnace;
     /// <summary>Kinds that need power (the power view shows with them).</summary>
-    private static bool IsPowered(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace;
+    private static bool IsPowered(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.AdvancedFurnace;
     /// <summary>The kinds the Power tab holds.</summary>
     public static bool IsPower(Purpose p) => p is Purpose.PowerPole or Purpose.Pipe or Purpose.Pump or Purpose.Boiler or Purpose.SteamEngine;
 
@@ -74,7 +74,7 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The kinds on the tab shown: the Power tab's, or everything else.</summary>
-    private void Shown() { _shown.Clear(); foreach (var k in _kinds) if (_for == "engineers" ? (IsPower(k.Does) ? 1 : IsWorks(k.Does) ? 2 : 0) == _tab && k.By(_for) : k.By(_for)) _shown.Add(k); }
+    private void Shown() { _shown.Clear(); foreach (var k in _kinds) if (_for is "engineers" or "plough" ? (IsPower(k.Does) ? 1 : IsWorks(k.Does) ? 2 : 0) == _tab && k.By(_for) : k.By(_for)) _shown.Add(k); }
     /// <summary>Build 5 (item 4): whose menu it is, from the command panel (PlayContext.Builder): "engineers" (everything, with its tabs; also with nothing in hand), "plough", "workers" or "squad"
     /// (a rifle squad: no menu, its Trench button takes the trench line). Each list is the kinds whose war.json "builtBy" names that builder.</summary>
     private string _for = "engineers"; private float _barH;
@@ -235,7 +235,7 @@ public sealed class WarBar : IPlayPart
         var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall); var half = (wide - 34) / 2;
         if (ui.Panel("build", _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: workers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
-            if (_for == "engineers")
+            if (_for is "engineers" or "plough") // v0.1.1 (A5): the Construction Vehicle has the Engineers' tabs
             {
                 ui.Call("build.buildings"); if (ui.Button(_tab == 0 ? "[Buildings]" : "Buildings", 108)) { _tab = 0; Shown(); _barH = 0; } ui.SameLine(); ui.Call("build.power"); if (ui.Button(_tab == 1 ? "[Power]" : "Power", 108)) { _tab = 1; Shown(); _barH = 0; }
                 ui.SameLine(); ui.Call("build.works"); if (ui.Button(_tab == 2 ? "[Works]" : "Works", 108)) { _tab = 2; Shown(); _barH = 0; }
@@ -243,7 +243,7 @@ public sealed class WarBar : IPlayPart
                 if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
             }
             if (_tab == 2 || _for == "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); }
-            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Construction Vehicle digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. It may go down before you can pay: it waits for the goods." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R and Shift+R turn it. Hold left and drag for a row. Right click puts it back.", Ui.Dim, 14);
+            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a building. The Construction Vehicle builds it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. It may go down before you can pay: it waits for the goods." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R and Shift+R turn it. Hold left and drag for a row. Right click puts it back.", Ui.Dim, 14);
             for (var i = 0; i < _shown.Count; i++)
             {
                 var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 2 != 0) ui.SameLine(); ui.Call("build." + k.Name);

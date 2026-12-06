@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     private YardBook Y => _w!.Yards;
     private int YardCells => Math.Clamp(_d.Works.Yards.Cells, 16, 4096);
     private int YardsMost => Math.Clamp(_d.Works.Yards.Most, 0, YardBook.Most);
-    private static bool OnGrid(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace;
+    private static bool OnGrid(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.AdvancedFurnace;
     /// <summary>Lives only in a yard: belts and arms.</summary>
     private static bool GridOnly(Purpose p) => p is Purpose.Belt or Purpose.Arm;
     /// <summary>The order's direction (0 +Z, 1 +X, 2 -Z, 3 -X) as the factory's (0 east, 1 south, 2 west, 3 north), and back: the same sum both ways.</summary>
