@@ -10,7 +10,7 @@ public sealed class NewWar(PlayApp app)
 {
     private const int Grid = 200; private static readonly Vector4 Ours = new(0.95f, 0.93f, 0.88f, 1), Theirs = new(0.62f, 0.02f, 0.42f, 1), Dark = new(0.004f, 0.004f, 0.004f, 0.9f);
     private readonly record struct Strip(short X, short Y, short W, Vector4 Colour); private sealed record Made(string Key, PlanetMap? Map, Strip[] Land, OreMark[] Ores, string Trouble); private readonly record struct OreMark(Vector2 At, float Size, Vector4 Colour, bool Known);
-    private string _name = app.Settings.Planet; private int _size = app.Settings.War is { } w ? Math.Clamp(Array.FindIndex(Sizes, s => s.Across / 2 == w.Half), 0, Sizes.Length - 1) : 1; private bool _asItComes = app.Settings.War is not { Apart: > 0 }, _all, _works = app.Settings.War?.Works ?? false;
+    private string _name = app.Settings.Planet; private int _size = app.Settings.War is { } w ? Math.Clamp(Array.FindIndex(Sizes, s => s.Across / 2 == w.Half), 0, Sizes.Length - 1) : 1; private bool _asItComes = app.Settings.War is not { Apart: > 0 }, _all;
     private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
     /// <summary>The Hive's quickness (Build 3, item 4): the only difficulty is how long it takes to decide. -1: not read yet. Touched: the player chose one on this page.</summary>
     private int _quick = -1; private bool _quickTouched; private static readonly string[] Quick = ["Recruit", "Easy", "Normal", "Hard", "Expert"]; private static readonly float[] QuickDelay = [10, 5, 2.5f, 0.7f, 0];
@@ -26,7 +26,7 @@ public sealed class NewWar(PlayApp app)
     /// <summary>Words are a planet too: any text is a number.</summary>
     public static ulong NumberOf(string text) { var s = text.Trim(); if (ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var seed)) return seed; seed = 7; foreach (var c in s) seed = unchecked(seed * 31 + c); return seed; }
 
-    private WarSetup Setup() => new(Sizes[_size].Across / 2, _asItComes ? 0 : MathF.Round(_apart * 1000), (int)_squads, (int)_bugs, _stock / 100, _works) { Common = _common / 100, Rich = _rich / 100, Pool = _pool / 100 };
+    private WarSetup Setup() => new(Sizes[_size].Across / 2, _asItComes ? 0 : MathF.Round(_apart * 1000), (int)_squads, (int)_bugs, _stock / 100, Works: true) { /* v0.1.1 (item 14): every war begins with the starter kit */ Common = _common / 100, Rich = _rich / 100, Pool = _pool / 100 };
 
     public void Draw(Ui ui, Vector2 at)
     {
@@ -38,7 +38,7 @@ public sealed class NewWar(PlayApp app)
             ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between us and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
             ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Wild fields of ore, all over the planet."); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "What lies in each wild field. Those far from both headquarters are always richer."); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
-            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Toggle("A small base is unpacked already", ref _works); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
+            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
             ui.Text("Hive's quickness (the difficulty)"); ui.Call("newwar.quickness"); if (ui.Tabs("quick", ref _quick, Quick)) _quickTouched = true;
             ui.Text(FormattableString.Invariant($"It takes {QuickDelay[_quick]:0.#} s to decide each order. It plays by our rules: what it sees, what it pays, at most {Orders(state)} orders in {Per(state)} s. Also under F1."), Ui.Dim, 14); ui.Space();
             Sides(ui, state); ui.Space();
