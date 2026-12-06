@@ -38,7 +38,6 @@ public sealed partial class Commands
     private void Give(PlayContext c, in Order o) { c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; }
 
     /// <summary>Hints by the cursor (the badges): the player's option on the menu's keys page.</summary>
-    private static bool Hints(PlayContext c) => c.Map.Hints;
 
     /// <summary>What a right click at this place on the window would do now. The door and the shield ask the rules, at most 8 times a second and only when the mouse has moved a metre (force: ask now).</summary>
     public void Hover(PlayContext c, Vector2 mouse, bool force = false)
@@ -212,7 +211,7 @@ public sealed partial class Commands
     /// <summary>One small badge beside the pointer: the open door, the shut door and why, the meeting-point flag, "Dig", or the faint cover shield. Hidden over panels, the strip and bugs, while dragging, from far, and with hints off.</summary>
     private void Badge(PlayContext c, IUi ui)
     {
-        if (_hand != Hand.Free || _want is Want.None or Want.Attack or Want.Face or Want.Follow or Want.Shells || _at is null || c.Camera.ViewWidthMetres > 480 || !Hints(c)) return;
+        if (_hand != Hand.Free || _want is Want.None or Want.Attack or Want.Face or Want.Follow or Want.Shells || _at is null || c.Camera.ViewWidthMetres > 480) return;
         var b = Look.Badge; var s = b.Size / 16f; var at = _mouse + new Vector2(b.OffsetX, b.OffsetY);
         switch (_want)
         {

@@ -14,8 +14,6 @@ public sealed partial class Commands : IPlayPart
         Right,
         /// <summary>The left button is down after M, A or P.</summary>
         Armed,
-        /// <summary>Before the war: the button held on the target for one second.</summary>
-        Hold,
         /// <summary>Handing squads to the AI commander in Advance: one click for its goal (CommandsAide.cs).</summary>
         AideGoal }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
@@ -62,7 +60,6 @@ public sealed partial class Commands : IPlayPart
             case Hand.Move: ArmedPress(c, input); break;
             case Hand.Armed: ArmedHeld(c, input); break;
             case Hand.Right: RightHeld(c, input); break;
-            case Hand.Hold: HoldOn(c, input); break;
             case Hand.AideGoal: AideGoal(c, input); break;
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:

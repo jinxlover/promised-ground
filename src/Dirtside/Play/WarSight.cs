@@ -16,7 +16,7 @@ public sealed class WarSight : IPlayPart
 {
     private const int Side = IWar.SeenSide;
     private readonly IWar _war = null!; private readonly PlayContext _c; private readonly KnownBugs[] _bugs = new KnownBugs[512]; private int _bugsN, _version = -1; private readonly Fight[] _fights = new Fight[24]; private int _fightsN; private bool _fresh = true, _freshUi = true;
-    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private int _alarm; private float _alarmAt = -99, _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
+    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private float _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
 
     public string Name => "Finding";
     public int Order => 5;
@@ -33,7 +33,7 @@ public sealed class WarSight : IPlayPart
     public ReadOnlySpan<Fight> Fights => _fights.AsSpan(0, _fightsN);
     public IReadOnlyList<BuildingInfo> Kinds { get; private set; } = []; public IReadOnlyList<RecipeInfo> Recipes { get; private set; } = [];
 
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Home", "the last alarm, again for the one before; without one, the fighting"), ("Backspace", "home to the ship"), ("Ctrl+F5 to F8, then F5 to F8", "remember this view and come back to it")];
+    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Home", "Headquarters"), ("Ctrl+F5 to F8, then F5 to F8", "remember this view and come back to it")];
 
     public WarSight(PlayContext c)
     {
@@ -64,9 +64,6 @@ public sealed class WarSight : IPlayPart
         if (_war is null) return; _now += input.Dt; Copy(); if (c.Battle.Tick % 100 == 0 || Kinds.Count == 0) Look();
         if (input.Take(c.Map["ship"]) && _war.Building(_war.War.Ours, out var ship)) c.Go(new Vector2(ship.X, ship.Z), Math.Clamp(c.Camera.ViewWidthMetres, 150, 400));
         for (var k = 0; k < 4; k++) if (input.Take(Views[k])) { if (input.Ctrl) _views[k] = (c.At, c.Camera.ViewWidthMetres); else if (_views[k] is { } v) c.Go(v.At, v.Width); }
-        if (!input.Pressed.Contains(c.Map["alarm"])) return; if (_now - _alarmAt > 6) _alarm = 0; _alarmAt = _now; var left = _alarm; var wide = Math.Clamp(c.Camera.ViewWidthMetres, 90, 220);
-        foreach (ref readonly var n in News) if (n.Kind is NewsKind.Alarm or NewsKind.Bad && (n.X != 0 || n.Z != 0) && left-- == 0) { _alarm++; input.Take(c.Map["alarm"]); c.Go(new Vector2(n.X, n.Z), wide); return; }
-        _alarm = 0; var hot = -1; for (var i = 0; i < _fightsN; i++) if (hot < 0 || _fights[i].Heat > _fights[hot].Heat) hot = i; input.Take(c.Map["alarm"]); if (hot >= 0) c.Go(new Vector2(_fights[hot].X, _fights[hot].Z), wide); else if (_war.Building(_war.War.Ours, out ship)) c.Go(new Vector2(ship.X, ship.Z), 220);
     }
     private static readonly string[] Views = ["F5", "F6", "F7", "F8"];
 

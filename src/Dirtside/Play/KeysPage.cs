@@ -57,9 +57,7 @@ public static class KeysPage
         var map = app.Context?.Map ?? new KeyMap(app.Settings.Wasd, app.Settings.Keys); if (map.Wasd != app.Settings.Wasd) map.Use(app.Settings.Wasd, app.Settings.Keys);
         ui.Text("Keys", null, 22); ui.Space(4); var layout = app.Settings.Wasd ? 1 : 0; if (ui.Tabs("layout", ref layout, "Arrows move the view (Classic)", "WASD moves the view")) Use(app, layout == 1);
         ui.Space(4); if (ui.Button("Classic again", 150)) Reset(app, false); ui.SameLine(); if (ui.Button("WASD again", 150)) Reset(app, true); ui.Space(6);
-        var changed = Changed(app); var hold = map.HoldToStart; if (ui.Toggle("Before the war: hold one second to start it", ref hold)) { if (hold) changed.Remove("option.hold"); else changed["option.hold"] = "off"; Keep(app, changed); }
-        var points = map.DragPoints; if (ui.Toggle("Drag with one squad: only point the way they look", ref points)) { if (points) changed["option.drag"] = "points"; else changed.Remove("option.drag"); Keep(app, changed); }
-        var hints = map.Hints; if (ui.Toggle("Hints by the cursor (door, cover shield, meeting point)", ref hints)) { if (hints) changed.Remove("option.hints"); else changed["option.hints"] = "off"; Keep(app, changed); } // Build 3, hands-ui
+        var changed = Changed(app);
         ui.Space(6); ui.Text("Click a key, then press the one you want.", Ui.Dim, 14);
         if (_listening is { } deed)
         {
@@ -78,7 +76,7 @@ public static class KeysPage
             ui.Text($"{KeyMap.Shown(key)} is taken by: {Says(other)}.", Ui.Glow, 15); if (ui.Button("Swap them", 120)) { var mine = Wanting; changed[mine] = key; changed[other] = map[mine]; Keep(app, changed); _taken = _wanted = null; } ui.SameLine(); if (ui.Button("Leave it", 120)) _taken = _wanted = null;
         }
         foreach (var (d, says, _, _) in KeyMap.All) { if (ui.Button(KeyMap.Shown(map[d]), 90)) { _listening = d; _taken = null; _why = null; Wanting = d; } ui.SameLine(); ui.Text(says); }
-        ui.Space(); ui.Text("Company of Heroes 2 players: H is hold fire there for some units. Here that is " + KeyMap.Shown(map["holdfire"]) + ".", Ui.Dim, 14); ui.Space();
+        ui.Space();
         foreach (var (name, keys) in app.AllKeys()) { if (name != "") { ui.Space(); ui.Text(name, Ui.Dim, 14); } foreach (var (k, what) in keys) ui.Pair(k, what, 190); }
     }
     private static string Wanting = "";
@@ -87,6 +85,6 @@ public static class KeysPage
     private static Dictionary<string, string> Changed(PlayApp app) => new(app.Settings.Keys ?? []);
     private static void Keep(PlayApp app, Dictionary<string, string> changed) { app.Remember(app.Settings with { Keys = changed }); app.Context?.Map.Use(app.Settings.Wasd, changed); }
     private static void Use(PlayApp app, bool wasd, bool asked = false) { app.Remember(app.Settings with { Wasd = wasd, KeysAsked = app.Settings.KeysAsked || asked }); app.Context?.Map.Use(wasd, app.Settings.Keys ?? []); }
-    /// <summary>A whole layout back: its keys as they come, the two choices kept.</summary>
-    private static void Reset(PlayApp app, bool wasd) { var keep = new Dictionary<string, string>(); foreach (var (k, v) in app.Settings.Keys ?? []) if (k.StartsWith("option.", StringComparison.Ordinal)) keep[k] = v; app.Remember(app.Settings with { Wasd = wasd, Keys = keep }); app.Context?.Map.Use(wasd, keep); }
+    /// <summary>A whole layout back: its keys as they come.</summary>
+    private static void Reset(PlayApp app, bool wasd) { var keep = new Dictionary<string, string>(); app.Remember(app.Settings with { Wasd = wasd, Keys = keep }); app.Context?.Map.Use(wasd, keep); }
 }

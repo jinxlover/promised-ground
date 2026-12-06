@@ -8,8 +8,6 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
 {
     /// <summary>The second key layout (W A S D move the view), and keys the player changed: deed and key (<see cref="KeyMap"/>). Asked: the first question has been answered.</summary>
     public bool Wasd { get; init; } public Dictionary<string, string>? Keys { get; init; } public bool KeysAsked { get; init; }
-    /// <summary>Hints by the cursor (Build 3: the door, the cover shield, the meeting-point flag beside the pointer). Kept with the keys as "option.hints": "off"; the menu's keys page switches it.</summary>
-    [System.Text.Json.Serialization.JsonIgnore] public bool Hints => Keys is null || !Keys.TryGetValue("option.hints", out var v) || v != "off";
     /// <summary>The tutorial has been offered once (on the first start).</summary>
     public bool TutorialAsked { get; init; }
 
@@ -31,10 +29,14 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         try
         {
             var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path)) ?? new();
-            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f };
+            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f };
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
     }
+
+    /// <summary>v0.1.1: the three Keys-page options and the "Last alarm" deed are gone; a key file that still has them loads without them.</summary>
+    public static readonly string[] Gone = ["option.hold", "option.drag", "option.hints", "alarm"];
+    private static Dictionary<string, string>? Dropped(Dictionary<string, string>? keys) { if (keys is null) return null; var kept = new Dictionary<string, string>(keys); foreach (var k in Gone) kept.Remove(k); return kept; }
 
     public void Save(string path)
     {

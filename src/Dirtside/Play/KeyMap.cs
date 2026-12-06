@@ -11,7 +11,7 @@ public sealed class KeyMap
     [
         ("move", "Move there", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold here", "H", "H"), ("holdfire", "Hold fire, on or off", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
         ("artillery", "Artillery", "G", "G"), ("build", "Build, or make", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
-        ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next kind in the selection", "Tab", "Tab"), ("map", "The whole map", "L", "L"), ("alarm", "Last alarm", "Home", "Home"), ("ship", "Headquarters", "Backspace", "Backspace"),
+        ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next kind in the selection", "Tab", "Tab"), ("map", "The whole map", "L", "L"), ("ship", "Headquarters", "Home", "Home"),
         ("join", "Join selected squads into one", "J", "J"), ("part", "Split a joined squad", "K", "K"),
         // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
         ("direct", "Direct control: first person, again over the shoulder, again back", "T", "T"), ("research", "Research tree", "I", "I"), ("hide", "Hide the interface", "F10", "F10"),
@@ -36,12 +36,6 @@ public sealed class KeyMap
     public string this[string deed] => _now[deed];
     /// <summary>Who has a key already, or null.</summary>
     public string? TakenBy(string key) { foreach (var (d, k) in _now) if (k == key) return d; return null; }
-    /// <summary>Before the war has begun, an order that would begin it needs the button held for one second. Kept with the keys ("option.hold": "off").</summary>
-    public bool HoldToStart => !Changed.TryGetValue("option.hold", out var v) || v != "off";
-    /// <summary>A right-drag with one squad always points the way they look (Company of Heroes), never draws a line ("option.drag": "points").</summary>
-    public bool DragPoints => Changed.TryGetValue("option.drag", out var v) && v == "points";
-    /// <summary>Badges by the pointer: the door, the cover shield, the meeting-point flag ("option.hints": "off" hides them). Kept with the keys.</summary>
-    public bool Hints => !Changed.TryGetValue("option.hints", out var v) || v != "off";
     /// <summary>How a key is written for the player: "." for Period.</summary>
     public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", _ => key };
     /// <summary>The key's name from a typed letter, or null.</summary>

@@ -5,20 +5,20 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// The war's panels: the building in hand (the headquarters with its two lines, a works and what it makes, a depot and its supply), and beside them research, supply over the
-/// whole side and the alerts. Everything shown is asked of <see cref="IWar"/>; every button gives an <see cref="Order"/>. What can't be done now is grey and says why, with the count where a limit bites.
+/// whole side. Everything shown is asked of <see cref="IWar"/>; every button gives an <see cref="Order"/>. What can't be done now is grey and says why, with the count where a limit bites.
 /// </summary>
 public sealed class WarPanels : IPlayPart
 {
     private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
-    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
-    private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN, _newsN;
-    private bool _rally, _supply, _alerts = true; private float _now; private long _treeAsked = -1;
+    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
+    private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN;
+    private bool _rally, _supply; private float _now; private long _treeAsked = -1;
     /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
     private readonly ResearchTree _tree = new();
 
     public string Name => "Panels";
     public int Order => 55;
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Click a building", "its panel: what it makes, what it holds, what is wrong"), ("Home", "the last alert"), ("I", "the research tree")];
+    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Click a building", "its panel: what it makes, what it holds, what is wrong"), ("I", "the research tree")];
     /// <summary>The meeting point is being chosen: the next click on the ground sets it.</summary>
     public bool Rallying => _rally;
 
@@ -37,7 +37,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Ask()
     {
-        var w = _war!; _asked = w.Tick; _makes = w.Makes; _recipes = w.Recipes; _kinds = w.BuildingKinds; _linesN = w.CopyLines(_lines); _allN = w.CopyBuildings(_all); _newsN = w.CopyNews(_news); _kitN = w.CopyKits(_kits);
+        var w = _war!; _asked = w.Tick; _makes = w.Makes; _recipes = w.Recipes; _kinds = w.BuildingKinds; _linesN = w.CopyLines(_lines); _allN = w.CopyBuildings(_all); _kitN = w.CopyKits(_kits);
     }
 
     private BuildingInfo? KindOf(in BuildingNow b) => b.Kind >= 0 && b.Kind < _kinds.Count ? _kinds[b.Kind] : null;
@@ -54,20 +54,18 @@ public sealed class WarPanels : IPlayPart
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
         if (_supply) Supply(c, ui, at);
-        if (_alerts) Alerts(c, ui);
     }
 
-    /// <summary>The right-hand panels end above the corner's buttons and the alerts, and scroll (nothing lies over anything else).</summary>
+    /// <summary>The right-hand panels end above the corner's buttons, and scroll (nothing lies over anything else).</summary>
     private static float Tall(IUi ui, Vector2 at) => MathF.Max(160, ui.Size.Y - 290 - at.Y);
 
-    /// <summary>Three buttons that open the side's panels.</summary>
+    /// <summary>The buttons that open the side's panels.</summary>
     private void Corner(PlayContext c, IUi ui)
     {
         if (ui.Panel("war buttons", "", new Vector2(ui.Size.X - 156, ui.Size.Y - 280), new Vector2(148, 0), false))
         {
             ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
-            ui.Call("panel.alerts"); if (ui.Button(_alerts ? "Alerts  (open)" : "Alerts", 124)) _alerts = !_alerts;
         }
         ui.EndPanel();
     }
@@ -233,20 +231,6 @@ public sealed class WarPanels : IPlayPart
             ui.Text(depots == 0 ? "Minutes of fighting at the front: nobody has drawn yet." : $"Minutes of fighting at the front: about {front / depots:0}.", depots > 0 && front / depots < 5 ? Red : Green, 15);
             var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Ready} ready of {s.Most} room ({s.Has} in all)    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Ready < (s.Out - s.In) * 5 ? Amber : Ui.Bone, 14); }
             if (_linesN == 0) ui.Text("No lines yet. Build a supply depot: trucks fill it by themselves.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
-        }
-        ui.EndPanel();
-    }
-
-    /// <summary>The last things worth hearing. A click goes there; Home does the same, one after another.</summary>
-    private void Alerts(PlayContext c, IUi ui)
-    {
-        if (_newsN == 0) return; const float wide = 360; /* it ends above the strip of squads and its line of help, and scrolls */ if (ui.Panel("alerts", "Alerts (Home goes there)", new Vector2(ui.Size.X - wide - 164, MathF.Min(ui.Size.Y - 280, ui is Ui u && u.Where("orders.block", out var block) ? block.At.Y - 116 : float.MaxValue)), new Vector2(wide, 108))) // Build 5: above the command panel (select W1)
-        {
-            for (int i = 0, shown = 0; i < _newsN && shown < 5; i++)
-            {
-                var n = _news[i]; var twice = false; for (var j = 0; j < i; j++) twice |= _news[j].Words == n.Words; if (twice) continue; shown++; /* the same words once: the newest */ var ago = (_war!.Tick - n.Tick) / ISimView.TicksPerSecond; var ink = n.Kind switch { NewsKind.Alarm => Red, NewsKind.Bad => Amber, NewsKind.Good => Green, _ => Ui.Bone };
-                var words = $"{(ago < 60 ? $"{ago} s" : $"{ago / 60} min")}  {n.Words}"; ui.Call("alert." + (shown - 1)); if (n.X != 0 || n.Z != 0) { if (ui.Button(words, wide - 24)) { c.Go(new Vector2(n.X, n.Z), Math.Clamp(c.Camera.ViewWidthMetres, 90, 220)); c.Deeds.Did("alert"); } } else ui.Text(words, ink, 13);
-            }
         }
         ui.EndPanel();
     }

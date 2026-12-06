@@ -15,7 +15,7 @@ public sealed partial class Commands
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : White, 2);
-        DrawOrders(c, ui); Badge(c, ui); Holding(ui); GunPosts(c, ui);
+        DrawOrders(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui);
     }
@@ -31,12 +31,6 @@ public sealed partial class Commands
     }
     private readonly Dictionary<int, (Vector2 At, float Yaw)> _aim = [];
 
-    /// <summary>Before the war: the red ring that fills while the button is held on the target.</summary>
-    private void Holding(IUi ui)
-    {
-        float part; Vector2? at; if (_hand == Hand.Right && _rBug >= 0 && NeedsHold(OrderKind.Attack) && Vector2.Distance(_rPress, _mouse) < DragPixels) { part = _rHeld; at = _rAt; } else if (_hand == Hand.Armed && NeedsHold(_armedKind) && Vector2.Distance(_press, _mouse) < DragPixels) { part = _held; at = _holdAt; } else if (_hand == Hand.Hold) { part = _held; at = _at; } else return;
-        if (at is not { } p) return; ui.Ring(p, 5, Red with { W = 0.25f }, 3); ui.Ring(p, 5, Red, 4, Math.Clamp(part / HoldSeconds, 0, 1));
-    }
 
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
     private static Vector2 Where(PlayContext c, in BodyView b) => new((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond);
@@ -211,8 +205,8 @@ public sealed partial class Commands
             case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => "Click where the rockets fall, or drag a line to walk the salvo along.  Esc: never mind", OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: never mind"; if (_hand == Hand.Right && _rWant != Want.None) return "Let go: they do it.  Left click: never mind";
-        if (_hand == Hand.Right) return _faceMode ? "Drag the way they should look, then let go" : _rBug >= 0 && NeedsHold(OrderKind.Attack) ? "Hold on the bug for one second to attack it: this starts the war. Let go sooner: they only go near" : "Drag: the line they stand on. Let go: they go. Left click: never mind";
-        if (_hand == Hand.Armed) return NeedsHold(_armedKind) ? "Hold the button for one second: this starts the war" : "Drag a line, or let go"; if (_hand == Hand.Hold) return "Hold the left button for one second to send them: this starts the war.  Right click: never mind";
+        if (_hand == Hand.Right) return _faceMode ? "Drag the way they should look, then let go" : "Drag: the line they stand on. Let go: they go. Left click: never mind";
+        if (_hand == Hand.Armed) return "Drag a line, or let go";
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Workers: Build for trench lines and banks they dig, Deconstruct to take things down";
         if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card or sign: the whole squad.  Ctrl+click: every man of his job on screen.  Double click: follow him" : "Click to select them.  Ctrl+click: all of that kind on screen.  Double click: follow") : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Ctrl+1 to 9: he is a squad of his own on that number.  Any order: he splits off from his squad and goes" : $"{_menN} men.  Ctrl+1 to 9: they become a new squad on that number.  Any order: they split off from their squads and go"; } return _menHelp; }

@@ -36,8 +36,8 @@ internal sealed class AideState
     public byte Stage; public int Front = -1, Next = -1, Lost = -1, LineN, StageAt, QuietSince = -1, LostAt, Why, NoGroundAt = -100000;
     /// <summary>Its lines: from A to B, the men facing left of A to B (towards the goal); the building dug there (its Number, -1 while the order waits); an <see cref="AideLine"/>; when the Build was decided.</summary>
     public readonly float[] AX = new float[Lines], AZ = new float[Lines], BX = new float[Lines], BZ = new float[Lines]; public readonly int[] Building = Minus(Lines), PlannedAt = new int[Lines]; public readonly byte[] State = new byte[Lines];
-    /// <summary>By squad (group number): its <see cref="AideRole"/>, what it was told last (a short sum of role, line and place), when, and its fire: 0 untouched, 1 held before the war, 2 let go.</summary>
-    public readonly byte[] Role = new byte[Squads], Fire = new byte[Squads]; public readonly int[] Told = new int[Squads], ToldAt = new int[Squads];
+    /// <summary>By squad (group number): its <see cref="AideRole"/>, what it was told last (a short sum of role, line and place), when.</summary>
+    public readonly byte[] Role = new byte[Squads]; public readonly int[] Told = new int[Squads], ToldAt = new int[Squads];
     /// <summary>Its seat at the table: every order waits the Hive's delay and passes the hand limit, as the Hive's do.</summary>
     public readonly Seat Seat = new();
 
@@ -78,7 +78,7 @@ internal sealed class AideState
     /// <summary>It commands nobody now: everything is forgotten.</summary>
     public void Reset()
     {
-        Mode = 0; GoalSet = false; Stage = 0; Front = Next = Lost = -1; LineN = 0; QuietSince = -1; Why = 0; NoGroundAt = -100000; Array.Fill(Building, -1); Array.Clear(State); Array.Clear(Role); Array.Clear(Fire); Array.Clear(Told); Array.Clear(ToldAt); Seat.Clear();
+        Mode = 0; GoalSet = false; Stage = 0; Front = Next = Lost = -1; LineN = 0; QuietSince = -1; Why = 0; NoGroundAt = -100000; Array.Fill(Building, -1); Array.Clear(State); Array.Clear(Role); Array.Clear(Told); Array.Clear(ToldAt); Seat.Clear();
         WorkN = 0; Array.Fill(WBuilding, -1); Array.Fill(WPlannedAt, -1); Array.Clear(WState); Array.Clear(WPart); Array.Clear(WSide); SideN = 0; RingVersion = -1; RingAt = -100000; Array.Clear(CornerR);
         Array.Clear(SideLost); Array.Clear(SideLostAt); Array.Clear(SideMen); Array.Fill(SideQuiet, -1); Array.Clear(SideWho); Array.Clear(Threat); ThreatAt = -1; Array.Clear(BaseCat); Array.Fill(BaseSide, (byte)NoSide);
         AssignedAt = -100000; CounterSide = -1; CounterAt = 0; Alarm = false; AlarmSeen = BaseAlarmSeen = -100000; Array.Fill(SowerAt, -1); SupportTried = LinkTried = 0; ReserveTried = ReserveLinkTried = false;
@@ -129,11 +129,11 @@ internal sealed partial class Commander
         var atBase = _atBase = _hasShip && _s.Mode == 1 && Vector2.DistanceSquared(_mid, new(_ship.X, _ship.Z)) < _d.HqNear * _d.HqNear; _bq = 0;
         if (atBase) { for (var k = 0; k < _sn; k++) _baseSq[_bq++] = _soldiers[k]; _sn = 0; } else if (_s.Mode == 2) Garrison(); else ClearBase();
         if (_hasShip && (atBase || _bq > 0)) { Ring(); Depth(); DigOrder(); AssignBase(atBase ? AideRole.Ring : AideRole.Garrison); }
-        if (atBase) { BaseWorkers(); Fire(); Sowers(); return; }
-        if (_sn + _en + _pn == 0) { Fire(); Sowers(); return; }
+        if (atBase) { BaseWorkers(); Sowers(); return; }
+        if (_sn + _en + _pn == 0) { Sowers(); return; }
         if (_s.LineN == 0) Start();
-        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); Fire(); Sowers(); return; }
-        Decide(); Assign(); Fire(); Sowers();
+        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); Sowers(); return; }
+        Decide(); Assign(); Sowers();
     }
 
     // ---- What it sees
@@ -442,17 +442,6 @@ internal sealed partial class Commander
         var p = park + new Vector2(j % 4 * 8 - 12, 0); var t = Sum(AideRole.Park, _s.Front, j, 1, 0); if (!Due(g, t, p)) return; Tell(g.Number, AideRole.Park, t, new Told(OrderKind.Move, g.Number, p.X, p.Y));
     }
     private static int s_building(int number) => number << 25;
-
-    /// <summary>Before the war has begun its squads hold fire, so it never starts the war for the player. Once it has, they fire at will again.</summary>
-    private void Fire()
-    {
-        for (var k = 0; k < _sn + _bq + _wn; k++)
-        {
-            ref var g = ref _groups[k < _sn ? _soldiers[k] : k < _sn + _bq ? _baseSq[k - _sn] : _sowers[k - _sn - _bq]]; ref var f = ref _s.Fire[g.Number];
-            if (!_war.Awake && f == 0) { f = 1; if (!g.HoldsFire) _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 1)); }
-            else if (_war.Awake && f == 1) { f = 2; _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 0)); }
-        }
-    }
 
     // ---- What it says: one sentence, made once for every line number, so a look allocates nothing.
 
