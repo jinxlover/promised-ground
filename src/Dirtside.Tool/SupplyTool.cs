@@ -142,7 +142,7 @@ internal static class SupplyTool
     /// <summary>Which types are allocated, from the runtime's own samples (one about every 100 KB).</summary>
     private sealed class Allocations : System.Diagnostics.Tracing.EventListener
     {
-        private readonly Dictionary<string, int> _seen = []; private bool _on;
+        private readonly Dictionary<string, int> _seen = [];
         protected override void OnEventSourceCreated(System.Diagnostics.Tracing.EventSource source) { if (source.Name == "Microsoft-Windows-DotNETRuntime") EnableEvents(source, System.Diagnostics.Tracing.EventLevel.Verbose, (System.Diagnostics.Tracing.EventKeywords)0x1); }
         protected override void OnEventWritten(System.Diagnostics.Tracing.EventWrittenEventArgs e) { if (e.EventName?.StartsWith("GCAllocationTick") != true || e.Payload is null) return; var i = e.PayloadNames!.IndexOf("TypeName"); if (i < 0) return; var t = e.Payload[i]?.ToString() ?? "?"; lock (_seen) _seen[t] = _seen.GetValueOrDefault(t) + 1; }
         public string Say() { lock (_seen) return string.Join(", ", _seen.OrderByDescending(x => x.Value).Take(8).Select(x => $"{x.Key} {x.Value}")); }
