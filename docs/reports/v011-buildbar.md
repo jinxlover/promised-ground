@@ -52,3 +52,17 @@ B5PanelTests broken once: B not opening the menu. Final run: V011BuildBarTests a
 2. One Engineer clicked and given a building: today the hands still split him off as a one-man team first (`Commands.cs`), and the site goes to that team. The select
    track (A3.1) keeps him in his squad; then the site goes to his squad.
 3. "On its ore" is read as the mine's middle inside the field's ring. Say if a mine half over the edge should also be allowed.
+
+## Review (wave 2 review, adversarial read)
+Read the whole diff against the owner's items 19, 12, A3.5, A3 notes 12, 13, 15, 16, 29, added points 12 and 18, A5 2.2. All are in, in full: one list with no tabs, locked kinds hidden,
+unpaid kinds shown, most used first; no Make list; one Build button (B opens the menu); right drag turns the front, quick right click puts back, Shift+click keeps it in hand, no rows;
+our mine refused off its ore in the rules and red in the bar; two short placing lines and no ore label while placing; "Waiting for X" in WarBar; the CV's menu is the same list, titled
+"Build: Construction Vehicle". The starter kit (item 14) puts its mines inside 0.7 of the field's radius, so the stricter mine rule does not stop it. The AI commander places no mines.
+Fixed:
+1. `WarBar.Turn`: a right press just after the mouse left a panel had no spot to hold (`_at` was null from the frame before), so a right drag never turned and, let go, put the
+   building back. It now holds the spot under the mouse.
+2. Stale comments in `WarBar.cs` still spoke of Power and Works tabs and of a dragged row of ghosts.
+Checked once after the fix: V011BuildBarTests, 3 of 3 pass.
+Left as is (design, not a fault): after a right drag the ghost stays turned and follows the mouse again, so the player moves back to the spot to click. Noted for the owner below.
+
+4. After a right drag to turn, the ghost follows the mouse again and a left click places it. Say if you'd rather it be placed where the drag began when you let go of the right button.

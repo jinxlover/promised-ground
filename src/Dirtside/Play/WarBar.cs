@@ -15,13 +15,13 @@ namespace Dirtside.Play;
 /// icon; its own label says what it waits for (lines: the hover here). Pointing outside our influence shows its edge (<see cref="InfluenceLine"/>). Banks and trench lines are drawn (Build 3, item 14): click where they begin, then each click puts a piece down and the
 /// next starts from its end. Ends snap onto our lines of the same kind (war.json drawing), Shift turns the piece in steps from the one before, Ctrl snaps nothing;
 /// right click or Esc ends the chain, and again puts the tool away. It only asks the rules and gives orders.
-/// Build 4 power (the power track): a Power tab holds the offshore pump, pipe, boiler, steam engine and the three poles. A pole goes down with a click, or a dragged line of them spaced at
+/// Build 4 power (the power track; v0.1.1: in the one list, no tabs): the offshore pump, pipe, boiler, steam engine and the three poles. A pole goes down with a click, or a dragged line of them spaced at
 /// its wire reach; pipes are drawn like trench lines. "Take down a pole" removes the pole nearest a click. The power view (each pole's supply square tinted by its grid, the wire reach
 /// round a pole in hand, "Grid: 640 of 900 kW" over steam engines) shows while a power thing is in hand or chosen, and while Alt is held.
-/// Build 4 yards (the yards-look track, item 8, plan Q 3.8): a Works tab holds the belt, arm, yard box, electric mine, electric furnace and hand furnace. Belts go down Factorio's way: click
+/// Build 4 yards (the yards-look track, item 8, plan Q 3.8): the belt, arm, yard box, electric mine, electric furnace and hand furnace. Belts go down Factorio's way: click
 /// for one tile (R turns it), or hold the left button and drag over the grid for an L of belt that follows the mouse (first along the way the mouse first went, then the other way); dragging
 /// over belts that run another way turns them. Arms, yard boxes and electric machines snap to the yard's cells and R turns them a quarter. "Deconstruct" (Build 5: was "Take up belts and arms") removes what lies in a
-/// dragged square. While a works thing is in hand or the Works tab is open the power view shows too, with each stretch of belt green while it runs and red while it stands without power,
+/// dragged square. While a works thing is in hand the power view shows too, with each stretch of belt green while it runs and red while it stands without power,
 /// and each arm a ring of the same; the yards' edges show while a belt or grid building is in hand.
 /// </summary>
 public sealed class WarBar : IPlayPart
@@ -160,7 +160,7 @@ public sealed class WarBar : IPlayPart
     /// (no drag) puts it back, as before. True: the building was put back.</summary>
     private bool Turn(PlayContext c, PlayInput input, bool grid)
     {
-        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; _rightAt = input.Mouse; _aiming = false; _aimAt = _at; }
+        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; _rightAt = input.Mouse; _aiming = false; _aimAt = _at ?? c.Ground(input.Mouse); } // the ghost stays where it was (or under the mouse, just off a panel)
         if (_rightAt is not { } down) return false;
         if (!_aiming && Vector2.Distance(down, input.Mouse) > DragPixels && _aimAt is not null) _aiming = true;
         if (_aiming && _aimAt is { } anchor && !input.OverPanel && c.Ground(input.Mouse) is { } m && Vector2.DistanceSquared(m, anchor) > 0.25f)
@@ -302,7 +302,7 @@ public sealed class WarBar : IPlayPart
     private static Vector4 InkOf(in BuildGuess g) => !g.Can ? Cannot : !g.CanPay ? Waits : Can;
 
     /// <summary>The building in hand: its ghost (the ghost pass draws the building itself; here its footprint on the ground, green, amber or red) and the rules' reason beside it.
-    /// Dragged: a row of them, each its own colour. Lines: the piece being drawn.</summary>
+    /// Lines: the piece being drawn.</summary>
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
         if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here; var grid = IsGrid(k.Does);
