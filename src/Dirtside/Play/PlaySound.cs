@@ -43,8 +43,8 @@ public sealed class PlaySound : IDisposable
     /// <see cref="FoughtLately"/>), <paramref name="menu"/> the main menu (calm songs, quieter), <paramref name="volume"/> the Music slider.</summary>
     public void Music(bool fighting, bool menu, float volume) => _audio.Music(fighting, menu, volume);
 
-    /// <summary>A shot or a blast was heard in the last <paramref name="seconds"/> of battle time.</summary>
-    public bool FoughtLately(double now, double seconds = 5) => now - _foughtAt < seconds;
+    /// <summary>A shot or a blast was heard in the last few seconds of battle time (data/audio.json music.fightingWithin). A clock that went back (a new battle) forgets the old one's fighting.</summary>
+    public bool FoughtLately(double now) { var d = now - _foughtAt; if (d < 0) { _foughtAt = double.NegativeInfinity; return false; } /* a new battle: its clock began again */ return d < AudioData.Current.Music.FightingWithin; }
 
     /// <summary>Right after a tick, with its happenings.</summary>
     public void Tick(LiveContext c)
@@ -63,12 +63,12 @@ public sealed class PlaySound : IDisposable
                 case HappeningKind.Hit: Offer(_hits, c, h, _hit); break;
             }
         var n = 0; foreach (var s in _shots) if (s.Used) _send[n++] = s.Cue; foreach (var s in _hits) if (s.Used) _send[n++] = s.Cue;
-        // Falling dirt after a blast, until the blast's own layers have it (data: blast layers "debris_dirt").
+        // Falling dirt after a blast, until the blast's own layers play it (data: blast layers "debris_dirt"; a blast still on its fallback plays no layers).
         var dirtLayer = _bank.Has("debris_dirt");
         for (var i = 0; i < _blasts.Length; i++)
         {
             var s = _blasts[i]; if (!s.Used) continue; _send[n++] = s.Cue;
-            if (!dirtLayer && (ReferenceEquals(s.Cue.Def, _blast155) || ReferenceEquals(s.Cue.Def, _blast81))) { var dirt = _debris[i].Cue; dirt.CopyFrom(s.Cue); dirt.Def = _debrisAfter; dirt.Time = s.Cue.Time + _debrisAfter.After; dirt.Seed = s.Cue.Seed + 7; dirt.GainDb = ReferenceEquals(s.Cue.Def, _blast155) ? 0 : -7; dirt.Ducks = false; dirt.Label = "earth"; _send[n++] = dirt; }
+            if (!(dirtLayer && !s.Cue.Def.Standing) && (ReferenceEquals(s.Cue.Def, _blast155) || ReferenceEquals(s.Cue.Def, _blast81))) { var dirt = _debris[i].Cue; dirt.CopyFrom(s.Cue); dirt.Def = _debrisAfter; dirt.Time = s.Cue.Time + _debrisAfter.After; dirt.Seed = s.Cue.Seed + 7; dirt.GainDb = ReferenceEquals(s.Cue.Def, _blast155) ? 0 : -7; dirt.Ducks = false; dirt.Label = "earth"; _send[n++] = dirt; }
         }
         if (n > 0) { _audio.Add(_send.AsSpan(0, n)); Heard += n; }
     }

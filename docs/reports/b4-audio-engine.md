@@ -54,3 +54,16 @@ All 5 pass. Solution builds with no new warnings.
 ## Questions for the owner
 - Music level: -14 dB in the game, -18 on the menu, battle song 1 dB lower than the calm ones. Change in data/audio.json "music" if wanted.
 - "Battle begins" read as the war's own "not quiet" (fighting, or the enemy near our people), the same signal that stops fast-forward.
+
+## Review (wave 1, adversarial read)
+Read the whole diff against build4. Found and fixed three real defects; the rest holds (playlist, cross-fades, own-restart,
+streaming, pooled cues/voices, shuffle bag, ducking, sliders, fallbacks, release_needs, no old/new switch).
+- **Battle music stuck on after a new battle.** `PlaySound` lives across battles but the battle clock starts again at 0, so the
+  last battle's "fought at" time sat in the future and the soundtrack thought it was fighting for minutes. Now a clock that went
+  back forgets it. The 5 s window was a number in code: now `music.fightingWithin` in data/audio.json.
+- **Two numbers for the music's level.** `categories.music.db` (-14) did nothing; only `music.musicDb` was used. The category row
+  is gone and is taken from `music.musicDb`, so there is one number to change.
+- **Lost dirt after a blast.** The falling-dirt sound was skipped whenever `debris_dirt` takes existed, even if the blast itself
+  was still on its fallback (which plays no layers). Now it is skipped only when the blast really plays its layers.
+Checks: the audio.json check also asserts the music level and fightingWithin come from data (seen failing once with the
+value changed); the five audio checks pass.

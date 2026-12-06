@@ -46,11 +46,7 @@
       "db": -12,
       "wideZoomDb": 4
     },
-    "music": {
-      "db": -14,
-      "wideZoomDb": 0,
-      "positional": false
-    }
+    "_music": "The music's level is music.musicDb below (one number)."
   },
   "duck": {
     "triggerKg": 1,
@@ -1193,7 +1189,7 @@
     }
   },
   "music": {
-    "_": "The owner's soundtrack. Calm songs play in turn, each cross-fading into the next over 'fade' seconds; the battle song comes in when the war stops being quiet and calm returns after 'calmAfter' seconds of quiet; a battle song that ends mid-fight cross-fades into its own start. Levels in dB: musicDb in the game, menuDb on the main menu, duckDb under big blasts, trimDb per song. silenceBetween: seconds of quiet between calm songs (0: straight cross-fade).",
+    "_": "The owner's soundtrack. Calm songs play in turn, each cross-fading into the next over 'fade' seconds; the battle song comes in when the war stops being quiet and calm returns after 'calmAfter' seconds of quiet; a battle song that ends mid-fight cross-fades into its own start. Levels in dB: musicDb in the game, menuDb on the main menu, duckDb under big blasts, trimDb per song. silenceBetween: seconds of quiet between calm songs (0: straight cross-fade). fightingWithin: outside a war, a shot or blast this many seconds ago still counts as fighting.",
     "calm": [
       {
         "name": "Track 01 Promised Ground",
@@ -1223,6 +1219,7 @@
     "musicDb": -14,
     "menuDb": -18,
     "duckDb": -3,
-    "silenceBetween": 0
+    "silenceBetween": 0,
+    "fightingWithin": 5
   }
 }

@@ -357,6 +357,8 @@ public class AudioTests
         Assert.Equal(3, d.Music.Calm.Length);
         Assert.Equal(-1f, Assert.Single(d.Music.Battle).TrimDb);
         Assert.Equal(-14f, d.Music.MusicDb);
+        Assert.Equal(d.Music.MusicDb, d.Categories[SoundCategory.Music].Db); // one number for the music's level
+        Assert.Equal(5f, d.Music.FightingWithin);
         // Every fallback a live sound names is in the shipped bank (today's sound plays until real takes come).
         var bank = SoundBank.Load();
         foreach (var s in d.Sounds.Values)

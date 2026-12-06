@@ -17,7 +17,11 @@ public sealed record SwarmData(int Grid, float ChitterPerSecond, float ChitterWi
 public sealed record Song(string Name, string File, float TrimDb);
 
 /// <summary>The soundtrack's playlist and levels (data/audio.json "music").</summary>
-public sealed record MusicData(Song[] Calm, Song[] Battle, float Fade, float CalmAfter, float MusicDb, float MenuDb, float DuckDb, float SilenceBetween);
+public sealed record MusicData(Song[] Calm, Song[] Battle, float Fade, float CalmAfter, float MusicDb, float MenuDb, float DuckDb, float SilenceBetween)
+{
+    /// <summary>Outside a war: a shot or a blast this many seconds ago still counts as fighting.</summary>
+    public float FightingWithin { get; init; } = 5;
+}
 
 /// <summary>The film viewer's sounds (data/audio.json "scene"), as <see cref="SoundTable"/> hands them out.</summary>
 public sealed record SceneSounds(
@@ -99,9 +103,13 @@ public sealed class AudioData
             var root = p.Object(doc.RootElement, "the file");
             var cats = new Dictionary<SoundCategory, CategoryLevel>();
             var catsJson = p.Child(root, "categories", "the file");
+            var music = p.Child(root, "music", "the file");
+            var musicDb = p.Number(music, "musicDb", "music", -14, -80, 12);
             foreach (var c in Enum.GetValues<SoundCategory>())
             {
                 var name = c.ToString().ToLowerInvariant();
+                // The music's level is one number, music.musicDb (a "music" row here would be a second one that does nothing).
+                if (c == SoundCategory.Music && !catsJson.TryGetProperty(name, out _)) { cats[c] = new CategoryLevel(musicDb, 0, false); continue; }
                 var row = p.Child(catsJson, name, "categories");
                 cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true));
             }
@@ -130,7 +138,6 @@ public sealed class AudioData
                     vehicles[row.Name] = new VehicleSound(p.Def(p.Child(row.Value, "engine", where), where + " engine", row.Name + " engine"),
                         p.Def(p.Child(row.Value, "gear", where), where + " gear", row.Name + " gear"), p.Number(row.Value, "topSpeed", where));
                 }
-            var music = p.Child(root, "music", "the file");
             Song[] Songs(string list)
             {
                 if (!music.TryGetProperty(list, out var a) || a.ValueKind != JsonValueKind.Array) throw p.Wrong($"music {list}", "is missing or is not a list of songs");
@@ -162,8 +169,8 @@ public sealed class AudioData
                     One("debrisEarth"), One("debrisMetal"), One("strike"), One("clipPing"), One("rocketFlight"), One("fire"), One("cookoffPop"), One("cookoffCrackle"),
                     One("cookoffSecondary"), One("smokeHiss"), One("wind"), One("step"), One("crawl")),
                 Music = new MusicData(Songs("calm"), Songs("battle"), p.Number(music, "fade", "music", 6, 0, 60), p.Number(music, "calmAfter", "music", 30, 0),
-                    p.Number(music, "musicDb", "music", -14, -80, 12), p.Number(music, "menuDb", "music", -18, -80, 12), p.Number(music, "duckDb", "music", -3, -40, 0),
-                    p.Number(music, "silenceBetween", "music", 0, 0, 600)),
+                    musicDb, p.Number(music, "menuDb", "music", -18, -80, 12), p.Number(music, "duckDb", "music", -3, -40, 0),
+                    p.Number(music, "silenceBetween", "music", 0, 0, 600)) { FightingWithin = p.Number(music, "fightingWithin", "music", 5, 0, 600) },
             };
             return data;
         }
