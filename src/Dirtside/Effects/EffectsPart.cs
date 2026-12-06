@@ -2,6 +2,7 @@ using System.Numerics;
 using Dirtside.Live;
 using Dirtside.Render;
 using Dirtside.Sim;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Effects;
 
@@ -16,6 +17,10 @@ namespace Dirtside.Effects;
 /// black with a Lift below 0 (its height is then -Lift). Told again with the same Body, or at the same spot, it goes on.</item>
 /// </list>
 /// Heave (Build 4): dust jumping off ground that heaves over a tunnel; From up: the bug hole breaks open. Spray, PartOff and Death are the gore's; Ground is the ground's.
+/// Build 4 (item 5, the rocket look): a Shot with What = 2 is a rocket leaving the tube (To the mouth, From its raised way): it flies on the card (<see cref="FxRockets"/>) with
+/// its trail, launch smoke and back-blast until its Blast (What = the rocket, Body = the shooter) ends it. Every blast, the rocket's, the howitzer's, the howitzer tank's
+/// and the Ox's alike, looks at what it struck (<see cref="Judge"/>: the body in Other, a building standing there, or the air) and throws earth, a wall's grit and chips,
+/// shell splinters or metal sparks, with a flash of light. Cannon: a tank round leaving the gun (muzzle flash and the dust it lifts).
 /// </summary>
 public sealed class EffectsPart : ILivePart, IFrameLights
 {
@@ -26,7 +31,13 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// <summary>Freshly dug earth: pale clay (ART.md: "holes, stumps, pale clay").</summary>
     private static readonly Vector3 Clay = new(0.30f, 0.24f, 0.17f);
 
-    private struct Flash { public double At; public Vector3 Place; public float Size; }
+    private struct Flash { public double At; public Vector3 Place; public float Size, Life; }
+    /// <summary>Build 4: a Shot's What when a rocket left the tube (BattleSim.Rockets.cs); the rocket's munition, a Blast's What (BattleSim.Munitions).</summary>
+    private const ushort RocketShot = 2, RocketBurst = 3;
+    /// <summary>Build 4: the grey of a wall's or building's grit; a bug's shell; the red of the back-blast wedge.</summary>
+    private static readonly Vector3 Grit = new(0.30f, 0.29f, 0.27f), Chitin = new(0.25f, 0.21f, 0.16f), Iron = new(0.2f, 0.19f, 0.18f);
+    /// <summary>Build 4: what a burst struck, as the picture shows it.</summary>
+    public enum Struck : byte { Ground, Hard, Air, Shell, Metal, Man }
 
     private readonly VolumePass _pass;
     private readonly LiveVolumes _volumes;
@@ -34,7 +45,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private readonly Flash[] _flashes = new Flash[MaxFlashes];
     private readonly Func<float, float, float> _ground;
     private readonly LiveContext _c;
-    private int _nextFlash, _blasts, _shots, _hits;
+    private int _nextFlash, _blasts, _shots, _hits, _rockets;
     private int[] _where = new int[16384];
     private bool _mapped;
     private double _originX, _originZ;
@@ -68,7 +79,9 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             ref readonly var h = ref all[n]; var at = c.TickTime + h.At / ISimView.TicksPerSecond;
             switch (h.Kind)
             {
-                case HappeningKind.Blast: Blast(c, h, at); break;
+                case HappeningKind.Blast: Blast(c, h, at, bodies); break;
+                case HappeningKind.Shot when h.What == RocketShot: Rocket(c, h, at); break;
+                case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot: Shot(c, h, at, n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Hit && all[n + 1].Body == h.Other, bodies); break;
                 case HappeningKind.Hit when hitsLeft-- > 0: Hit(c, h, at, bodies); break;
                 case HappeningKind.Fire:
@@ -85,7 +98,70 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
             }
         }
-        Digging(c);
+        Digging(c); Wedge(c, bodies);
+    }
+
+    /// <summary>Build 4 (item 5): a rocket left the tube. Its record goes to the card, which draws the missile, trail, launch smoke and back-blast; the mouth and the back of
+    /// the tube flash. The motor is the rules' own numbers (weapons.json launcher.rocket), so the drawn missile flies as the rules' does.</summary>
+    private void Rocket(LiveContext c, in Happening h, double at)
+    {
+        _shots++; _rockets++; if (h.From.LengthSquared() < 1e-4f) return; var way = Vector3.Normalize(h.From); var from = c.Place(h.X, h.Z, h.Lift);
+        var motor = c.Sim is IChanging { Data.Launcher.Rocket: { } r } ? RocketMotor.Of(r) : RocketMotor.Pg7;
+        _particles.Rocket(from, way, motor, h.Body, c.TickTime, ref _d); // the rules fly it from the start of the tick it was fired in
+        AddFlash(from + way * 0.4f, 3f, 0.07f, at); AddFlash(from - way * 1.8f, 2.5f, 0.1f, at);
+    }
+
+    /// <summary>Build 4: a tank round left the gun (the Ox's or the howitzer tank's Cannon happening): a big muzzle flash, its smoke, the dust the blast lifts under the
+    /// muzzle, a flash of light.</summary>
+    private void Cannon(LiveContext c, in Happening h, double at)
+    {
+        _shots++; if (h.From.LengthSquared() < 1e-4f) return; var way = Vector3.Normalize(h.From); var size = Math.Clamp(h.Size / 20f, 2f, 6f); var muzzle = c.Place(h.X, h.Z, h.Lift);
+        _particles.Small(0, muzzle, way, size, 1.1f + 0.35f * size, 0, Vector3.One, at, ref _d);
+        for (var i = 0; i < 4; i++) _particles.Small(2, c.Place(h.X + way.X * (1 + i), h.Z + way.Z * (1 + i), 0.05f), Vector3.Normalize(new Vector3(_d.Range(-1, 1), 0.6f, _d.Range(-1, 1))), 1.2f + 0.2f * size, 1.6f, 0, Earth * _d.Range(0.9f, 1.2f), at + i * 0.01, ref _d);
+        AddFlash(muzzle + way * 0.6f, size, 0.08f, at);
+    }
+
+    /// <summary>Build 4 (item 5, N 4.1): while the player drives a launcher with his tube up and one of ours stands in the cone behind it (launcher.rocket backHurt, backCone),
+    /// red strokes mark the cone on the ground (as wide as backCone: it rides in the small event's far), renewed each tick. The rules hurt that man if he fires (BattleSim.Rockets.cs BackBlast).</summary>
+    private void Wedge(LiveContext c, ReadOnlySpan<BodyView> bodies)
+    {
+        if (c.Sim is not ICommanded cmd) return; var now = cmd.Steering(); if (now.Body < 0 || now.Word != TubeWord) return;
+        var i = Find(now.Body, bodies); if (i < 0) return; ref readonly var me = ref bodies[i];
+        var r = c.Sim is IChanging { Data.Launcher.Rocket: { } rd } ? rd : null; var reach = r?.BackHurt ?? 3; var coneDeg = r?.BackCone ?? 60; var cone = MathF.Cos(coneDeg * 0.5f * MathF.PI / 180); if (reach <= 0) return;
+        float bx = -MathF.Sin(me.AimYaw), bz = -MathF.Cos(me.AimYaw); var near = false;
+        for (var n = 0; n < bodies.Length && !near; n++)
+        {
+            ref readonly var b = ref bodies[n]; if (n == i || b.Side != Side.Humans || b.Act == Act.Dead || b.Within >= 0 || b.Carrier >= 0) continue;
+            float dx = (float)(b.X - me.X), dz = (float)(b.Z - me.Z), d = MathF.Sqrt(dx * dx + dz * dz); near = d <= reach && d > 0.05f && (dx * bx + dz * bz) / d >= cone;
+        }
+        if (near) _particles.Small(5, c.Place(me.X, me.Z, 0.15f), new Vector3(bx, 0, bz), reach, 0.1f, coneDeg, new Vector3(1, 0.1f, 0.05f), c.TickTime, ref _d);
+    }
+    /// <summary>The stance word the rules give a driven launcher with his tube up (BattleSim.Steer.cs StanceTube).</summary>
+    private const string TubeWord = "Rocket tube";
+
+    private void AddFlash(Vector3 place, float size, float life, double at) { _flashes[_nextFlash] = new Flash { At = at, Place = place, Size = size, Life = life }; _nextFlash = (_nextFlash + 1) % MaxFlashes; }
+
+    /// <summary>Build 4 (item 5): what a burst struck, from the body in the Blast's Other (its side, size and look), a building standing at the point (ours or the bugs'), or
+    /// the height it burst at. Public for the checks.</summary>
+    public static Struck Judge(bool body, Side side, float radius, string look, int building, float lift)
+    {
+        if (body) return side == Side.Bugs ? look is "iron" or "copper" or "heavy" ? Struck.Metal : Struck.Shell : radius >= 1 ? Struck.Metal : Struck.Man;
+        if (building == 1) return Struck.Hard; if (building == 2) return Struck.Shell;
+        return lift > 1.5f ? Struck.Air : Struck.Ground;
+    }
+
+    /// <summary>A finished building of some height whose box (grown by 0.75 m) holds the point: 1 ours, 2 the bugs', 0 none.</summary>
+    private static int BuildingAt(LiveContext c, double x, double z)
+    {
+        var kinds = c.Sim.Kinds;
+        foreach (ref readonly var p in c.Sim.Places)
+        {
+            if (p.Built < 0.5f || p.Kind >= kinds.Count) continue; var k = kinds[p.Kind]; if (k.Height < 1) continue; float dx = (float)(x - p.X), dz = (float)(z - p.Z);
+            if (MathF.Abs(dx) > k.Radius + 12 || MathF.Abs(dz) > k.Radius + 12) continue;
+            var hw = k.HalfWide > 0 ? k.HalfWide : k.Radius; var hd = k.HalfDeep > 0 ? k.HalfDeep : k.Radius; float s = MathF.Sin(p.Yaw), co = MathF.Cos(p.Yaw);
+            if (MathF.Abs(dx * co - dz * s) <= hw + 0.75f && MathF.Abs(dx * s + dz * co) <= hd + 0.75f) return p.Side == Side.Bugs ? 2 : 1;
+        }
+        return 0;
     }
 
     /// <summary>Build 4 (workers-dig, item 12): earth flies off a shovel. The crowd tells each stroke whose clip passed the throw or the drive this tick (CrowdPart.Strokes, near the camera
@@ -101,11 +177,32 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         }
     }
 
-    private void Blast(LiveContext c, in Happening h, double at)
+    private void Blast(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
     {
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
-        var puffs = !_volumes.Blast(place, h.Size, h.From, h.Lift, at, ref _d, Earth); var lean = new Vector3(way.X, 0, way.Z) * 0.8f + new Vector3(_d.Range(-0.25f, 0.25f), 0, _d.Range(-0.25f, 0.25f));
-        _particles.Blast(place, k * 1.12f, lean, Earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground);
+        if (h.What == RocketBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
+        // Build 4 (item 5): what it struck says what it throws.
+        var hit = h.Other >= 0 ? Find(h.Other, bodies) : -1; var struck = Struck.Ground;
+        if (hit >= 0) { ref readonly var b = ref bodies[hit]; var info = c.Sim.Kinds[b.Kind]; struck = Judge(true, b.Side, info.Radius, b.Look < info.Looks.Count ? info.Looks[b.Look] : "", 0, h.Lift); }
+        else struck = Judge(false, Side.Nobody, 0, "", BuildingAt(c, h.X, h.Z), h.Lift);
+        var surface = struck switch { Struck.Hard => FxParticles.OnHard, Struck.Air => FxParticles.InAir, _ => FxParticles.OnGround }; var earth = struck == Struck.Hard ? Grit : Earth;
+        var puffs = !_volumes.Blast(place, h.Size, h.From, h.Lift, at, ref _d, earth); var lean = new Vector3(way.X, 0, way.Z) * 0.8f + new Vector3(_d.Range(-0.25f, 0.25f), 0, _d.Range(-0.25f, 0.25f));
+        _particles.Blast(place, k * 1.12f, lean, earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground, surface);
+        Splinters(struck, place, k, at);
+        AddFlash(place + new Vector3(0, 0.6f + k, 0), 2.5f + 4f * k, 0.08f, at);
+    }
+
+    /// <summary>Build 4 (item 5): what flies off what was struck, beside the blast's own fire and earth: shell splinters off a bug (or a bug building), sparks off iron
+    /// (an armoured bug, a truck, a tank), a wall's sparks and grit. A man struck: the gore part shows it.</summary>
+    private void Splinters(Struck struck, Vector3 place, float k, double at)
+    {
+        var (kind, n, tint) = struck switch { Struck.Shell => (4, 6, Chitin), Struck.Metal => (3, 6, Iron), Struck.Hard => (3, 4, Grit), _ => (0, 0, default(Vector3)) };
+        for (var i = 0; i < n; i++)
+        {
+            var dir = Vector3.Normalize(new Vector3(_d.Range(-1, 1), _d.Range(-1, 0.2f), _d.Range(-1, 1)) + new Vector3(0, -0.2f, 0));
+            _particles.Small(kind, place + new Vector3(_d.Range(-0.3f, 0.3f), _d.Range(0, 0.6f), _d.Range(-0.3f, 0.3f)), dir, (0.9f + 0.6f * _d.Unit()) * MathF.Max(1, k * 2), 0.9f, 0, tint, at + _d.Range(0, 0.03f), ref _d);
+        }
+        if (struck == Struck.Hard) for (var i = 0; i < 3; i++) _particles.Small(2, place + new Vector3(_d.Range(-0.5f, 0.5f), _d.Range(0, 0.8f), _d.Range(-0.5f, 0.5f)), Vector3.Normalize(new Vector3(_d.Range(-1, 1), -0.6f, _d.Range(-1, 1))), 1.4f * MathF.Max(1, k * 2), 1.6f, 0, Grit, at, ref _d);
     }
 
     /// <summary>Build 4 (tunnels track): once a second while the ground heaves over a bug hole, dust and clods jump from the rising ground (Size = the hole's radius); when it
@@ -135,7 +232,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             far = gone;
         }
         _particles.Small(tracer ? 1 : 0, muzzle, way, size, 1.1f + 0.35f * size, far, Vector3.One, at, ref _d);
-        _flashes[_nextFlash] = new Flash { At = at, Place = muzzle + way * 0.4f, Size = size }; _nextFlash = (_nextFlash + 1) % MaxFlashes;
+        AddFlash(muzzle + way * 0.4f, size, 0.07f, at);
     }
 
     private void Hit(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
@@ -168,25 +265,38 @@ public sealed class EffectsPart : ILivePart, IFrameLights
 
     public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; }
 
-    /// <summary>Muzzle light for the few best-seen guns; explosions and fires come after and take the rest.</summary>
+    /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
+    /// fires come after and take the rest.</summary>
     public void AddLights(float time, ref FrameConstants constants)
     {
         var now = _c.Time; Span<int> best = stackalloc int[FlashLights]; Span<float> worth = stackalloc float[FlashLights]; worth.Clear();
-        for (var i = 0; i < MaxFlashes; i++)
+        // Build 4 (item 5): the sustainer's flame lights what it passes.
+        var lit = 0; var rockets = _particles.Rockets; Span<int> flare = stackalloc int[2]; Span<float> flareWorth = stackalloc float[2]; flareWorth.Clear(); Span<Vector3> flareAt = stackalloc Vector3[2];
+        for (var r = 0; r < FxRockets.Max; r++)
         {
-            ref var f = ref _flashes[i]; var t = now - f.At; if (f.Size <= 0 || t < 0 || t > 0.07) continue;
-            var w = f.Size * (float)(1 - t / 0.07) / MathF.Max(Vector3.DistanceSquared(f.Place, _c.Camera.Focus), 25f);
-            for (var s = 0; s < FlashLights; s++) if (w > worth[s]) { for (var m = FlashLights - 1; m > s; m--) (worth[m], best[m]) = (worth[m - 1], best[m - 1]); (worth[s], best[s]) = (w, i); break; }
+            if (!rockets.Burning(r, now, out var p)) continue; var w = 1 / MathF.Max(Vector3.DistanceSquared(p, _c.Camera.Focus), 25f);
+            for (var s = 0; s < 2; s++) if (w > flareWorth[s]) { if (s == 0) { flareWorth[1] = flareWorth[0]; flare[1] = flare[0]; flareAt[1] = flareAt[0]; } (flareWorth[s], flare[s], flareAt[s]) = (w, r, p); break; }
         }
-        for (var s = 0; s < FlashLights && worth[s] > 0; s++)
+        for (var s = 0; s < 2 && flareWorth[s] > 0; s++)
         {
             var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights) return;
-            ref var f = ref _flashes[best[s]]; var power = 30f * f.Size * (float)(1 - (now - f.At) / 0.07);
+            constants.PointLights[slot * 2] = new Vector4(flareAt[s], 9f); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.66f, 0.36f) * 90f, 0); constants.Jitter.W = slot + 1; lit++;
+        }
+        for (var i = 0; i < MaxFlashes; i++)
+        {
+            ref var f = ref _flashes[i]; var t = now - f.At; if (f.Size <= 0 || t < 0 || t > f.Life) continue;
+            var w = f.Size * (float)(1 - t / f.Life) / MathF.Max(Vector3.DistanceSquared(f.Place, _c.Camera.Focus), 25f);
+            for (var s = 0; s < FlashLights; s++) if (w > worth[s]) { for (var m = FlashLights - 1; m > s; m--) (worth[m], best[m]) = (worth[m - 1], best[m - 1]); (worth[s], best[s]) = (w, i); break; }
+        }
+        for (var s = 0; s < FlashLights - lit && worth[s] > 0; s++)
+        {
+            var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights) return;
+            ref var f = ref _flashes[best[s]]; var power = 30f * f.Size * (float)(1 - (now - f.At) / f.Life);
             constants.PointLights[slot * 2] = new Vector4(f.Place, 5f + 3.5f * f.Size); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.62f, 0.32f) * power, 0); constants.Jitter.W = slot + 1;
         }
     }
 
-    public string? Summary => $"{_blasts} blasts, {_shots} shots, {_hits} hits; {_volumes.Used} volumes now, {_volumes.Most} at most, {_volumes.Dropped} gave way; {_particles.LastBlocks * 64} particles now, {_particles.MostBlocks * 64} at most"
+    public string? Summary => $"{_blasts} blasts, {_shots} shots ({_rockets} rockets, {_particles.MostRocketBlocks} rocket blocks at most{(_particles.Rockets.Lost > 0 ? $", {_particles.Rockets.Lost} gave way" : "")}), {_hits} hits; {_volumes.Used} volumes now, {_volumes.Most} at most, {_volumes.Dropped} gave way; {_particles.LastBlocks * 64} particles now, {_particles.MostBlocks * 64} at most"
         + $"{(_particles.Skipped > 0 ? $" ({_particles.Skipped} frames full)" : "")}; march 1/{_pass.Divisor}; {_pass.Bytes >> 20} MB of volumes";
 
     public void Dispose() { _particles.Dispose(); _pass.Dispose(); }

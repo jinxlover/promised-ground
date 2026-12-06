@@ -37,6 +37,8 @@ public sealed unsafe class CrowdPart : ILivePart
         public float Drift; public bool Scout, Glasses; public byte Level, Role;
         /// <summary>Build 4: one of a team of Engineers (who carry the bundle of long handles), not a squad's own engineer.</summary>
         public bool Team;
+        /// <summary>Build 4 (item 5): when his last rocket left the tube (the Shot with What 2), and whether the tube is on his shoulder now (rifle stowed) or slung on his back.</summary>
+        public double RocketAt; public bool TubeUp;
     }
 
     /// <summary>Build 4 (item 12): a stroke of a shovel this tick, for the dirt puffs (EffectsPart): where the blade is (world metres, height over the ground), which way the earth flies,
@@ -61,9 +63,13 @@ public sealed unsafe class CrowdPart : ILivePart
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
     // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, kit stand-ins ----
     /// <summary>Roles as numbered in Battle/State.cs: who keeps his own clips (gun crews, workers, drivers), and the kit soldiers.</summary>
-    private const byte RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
+    private const byte RoleLauncher = 5, RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
     /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
     private const float PropsNear = 70;
+    /// <summary>Build 4 (item 5, STAND-IN tube): seconds the tube stays on his shoulder after a rocket (the rules show its reload for launcher.rocket.reloadShown, 3 s, plus his
+    /// fumbling); how long the kick back lasts; the tube's length, how far it sits back from the rifle's place and above it; how far off a shouldered tube is still drawn.</summary>
+    private const float TubeHold = 4.5f, Kick = 0.15f, TubeLong = 1.1f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
+    private readonly int _tube, _warhead, _band; private double _tickTime; private int _tubeId = -1;
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
     /// <summary>The prop kinds: binoculars, rank bar, flamer's bottle, marksman's sleeve, short gun.</summary>
     private readonly int _glasses, _bar, _bottle, _sleeve, _stub;
@@ -93,6 +99,11 @@ public sealed unsafe class CrowdPart : ILivePart
             ("prop_blade", new(w.BladeWide / 2, w.BladeLong / 2, w.BladeThick / 2), iron), ("prop_handle", new(0.015f, w.HandleLong / 2, 0.015f), wood)];
         first = kinds.Count; foreach (var (name, half, look) in tools) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_shaft, _grip, _blade, _handle) = (first, first + 1, first + 2, first + 3);
+        // Build 4 (item 5): the launcher's tube, STAND-IN boxes: a dark tube, a fatter warhead at the front, an orange band at the back so front and back read.
+        (string Name, Vector3 Half, CrowdLook Look)[] tube = [("prop_tube", new(0.045f, TubeLong / 2, 0.045f), Paint(new(0.07f, 0.075f, 0.065f), 0.6f, 0.3f)), ("prop_warhead", new(0.065f, 0.11f, 0.065f), Paint(new(0.11f, 0.12f, 0.09f), 0.6f, 0.2f)),
+            ("prop_band", new(0.05f, 0.04f, 0.05f), Paint(new(0.8f, 0.3f, 0.04f), 0.5f, 0.1f))];
+        first = kinds.Count; foreach (var (name, half, look) in tube) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
+        (_tube, _warhead, _band) = (first, first + 1, first + 2);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length];
@@ -143,8 +154,10 @@ public sealed unsafe class CrowdPart : ILivePart
             _slots[s].Seen = c.Sim.Tick;
         }
         for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
+        _tickTime = c.TickTime; _tubeId = c.Sim is ICommanded steered && steered.Steering() is { Body: >= 0, Word: "Rocket tube" } held ? held.Body : -1; // the driven launcher raised his tube (BattleSim.Steer.cs StanceTube)
         foreach (ref readonly var h in c.Sim.Happenings)
         {
+            if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
         }
@@ -281,7 +294,10 @@ public sealed unsafe class CrowdPart : ILivePart
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
         s.Lost = (ushort)(b.PartsLost | (s.Torn && dead && !human ? Shreds(b.Id, kind.PartNames.Length) : dead && !human ? Shed(b.Id, info) : 0)); // the men's torn pieces are the gore part's
-        s.Stowed = StowedFor(kind, b.Act); // the rocket-look track adds the rifle (kind.RifleBit) while he carries a tube
+        s.Stowed = StowedFor(kind, b.Act);
+        // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
+        s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
+        if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
@@ -289,7 +305,8 @@ public sealed unsafe class CrowdPart : ILivePart
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
-        var act = b.Act; if (human && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
+        var act = b.Act; if (s.TubeUp && act == Act.Fire) act = Act.Aim; // fired from the shoulder: he holds the aim, no rifle's kick
+        if (human && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
         else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
@@ -443,7 +460,7 @@ public sealed unsafe class CrowdPart : ILivePart
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
             var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
-            if (s.Act == Act.Dig && far < _work.ShovelFar * _work.ShovelFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun)) Props(in s, in body, near);
+            if (s.Act == Act.Dig && far < _work.ShovelFar * _work.ShovelFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun or RoleLauncher)) Props(in s, in body, near);
         }
         s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
@@ -539,6 +556,22 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         // The Engineers' bundle of long handles, upright behind the shoulders; one is out while he digs. Never a badge, never on show in his hands.
         if (s.Team && near && _jBack[k] >= 0) for (var h = 0; h < _work.Handles - (s.Act == Act.Dig ? 1 : 0); h++) Prop(_handle, kind, _jBack[k], new Vector3(-0.21f, 1.30f + 0.04f * h, (h - (_work.Handles - 1) / 2f) * 0.05f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, (h - 1) * 0.08f), in on, s);
+        // Build 4 (item 5): the launcher's tube. Fired from the shoulder: along the aim where the rifle was, lifted onto the shoulder and set back so its end is behind him
+        // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
+        if (s.Role == RoleLauncher && s.Act != Act.Dig)
+        {
+            if (s.TubeUp && _jGun[k] >= 0)
+            {
+                var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
+                Vector3 On(float y) => Vector3.Transform(new Vector3(0, y - TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0);
+                Prop(_tube, kind, j, On(0), along, in on, s); Prop(_warhead, kind, j, On(TubeLong / 2 + 0.1f), along, in on, s); Prop(_band, kind, j, On(-TubeLong / 2 + 0.05f), along, in on, s);
+            }
+            else if (near && _jBack[k] >= 0)
+            {
+                var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f); Vector3 Slung(float y) => new Vector3(-0.2f, 1.2f, 0) + Vector3.Transform(new Vector3(0, y, 0), tilt);
+                Prop(_tube, kind, _jBack[k], Slung(0), tilt, in on, s); Prop(_warhead, kind, _jBack[k], Slung(TubeLong / 2 + 0.1f), tilt, in on, s); Prop(_band, kind, _jBack[k], Slung(-TubeLong / 2 + 0.05f), tilt, in on, s);
+            }
+        }
         if (!near) return;
         if (s.Glasses && _jHead[k] >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
         if (_jArm[k] >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
@@ -610,7 +643,7 @@ public sealed unsafe class CrowdPart : ILivePart
                 Array.Resize(ref _slots, _slots.Length * 2); Array.Resize(ref _free, _slots.Length); _table = new int[_slots.Length * 4]; _tableMask = _table.Length - 1; Array.Fill(_table, -1); for (var i = 0; i < s; i++) if (_slots[i].Seen != 0) Enter(i);
             }
         }
-        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY }; Enter(s); return s;
+        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY, RocketAt = double.NegativeInfinity }; Enter(s); return s;
     }
 
     private void Remove(int slot)
