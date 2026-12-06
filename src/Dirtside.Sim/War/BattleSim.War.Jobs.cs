@@ -199,7 +199,7 @@ public sealed partial class BattleSim
     /// <summary>One of ours is taken down: its price comes back (a share, or all of it if it never stood), a gun whole to the nearest store, its crew packs up; a ruin stays, quietly.</summary>
     private void TakeDown(Structure s, float share)
     {
-        var d = KindOf(s); var price = Lined(d) ? LineCost(d, s.Long) : d.Cost; GunsBack(s, price); var rest = price with { Howitzer = 0, Mortar = 0 };
-        PayBack(Side.Humans, rest, s.Built < 1 ? 1 : share); if (s.Tube >= 0) PackUp(s.Tube); Wreck(s, quiet: true); _w!.CoverVersion++;
+        var d = KindOf(s); var price = Lined(d) ? LineCost(d, s.Long) : d.Cost; if (!s.Waiting) { GunsBack(s, price); PayBack(Side.Humans, price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share); } /* Build 5 (item 9): a ghost never paid gives nothing back */
+        if (s.Tube >= 0) PackUp(s.Tube); Wreck(s, quiet: true); _w!.CoverVersion++;
     }
 }

@@ -18,9 +18,10 @@ public sealed partial class BattleSim
         {
             case OrderKind.Build:
             {
-                var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; if (d.Does == Purpose.PowerPole) { PlacePoles(o, d); break; } /* Build 4: poles are the war's power net, not buildings (BattleSim.War.Power.cs) */ if (GridOnly(d.Does)) { PlaceGrid(o, d); break; } /* Build 4: belts and arms live in a yard (BattleSim.War.Yards.cs) */
+                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What]; if (d.Does == Purpose.PowerPole) { PlacePoles(o, d); break; } /* Build 4: poles are the war's power net, not buildings (BattleSim.War.Power.cs) */ if (GridOnly(d.Does)) { PlaceGrid(o, d); break; } /* Build 4: belts and arms live in a yard (BattleSim.War.Yards.cs) */
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost; YardSpot at = default; var yard = line ? null : Snap(o, d, out at); // Build 4: in a yard, on its grid, facing N, E, S or W
-                if (!Room() || !Pay(Side.Humans, price)) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : yard == "" ? Place(o.What, at.X, at.Z, at.Yaw, 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) { PayBack(Side.Humans, price); return; }
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : yard == "" ? Place(o.What, at.X, at.Z, at.Yaw, 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return;
+                s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
                 if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } // assigned: the team's anchor moves there (items 3, 34)
@@ -143,7 +144,7 @@ public sealed partial class BattleSim
     {
         StepFence(); // Build 4: the sonic fence's posts thump (BattleSim.War.Fence.cs)
         var w = _w!; var bd = _d.Builders; foreach (var s in w.Buildings) if (s.Built < 1 && !s.Ruin && s.Side == Side.Bugs) { s.Built = MathF.Min(1, s.Built + Dt / MathF.Max(0.1f, KindOf(s).Seconds)); if (s.Built >= 1) Finish(s); } // the Hive's own still grow by themselves
-        if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft();
+        if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft(); PayWaiting(); // Build 5 (item 9): ghosts that builders started on are paid now, in the order placed
         foreach (var s in w.Buildings)
         {
             if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue;
@@ -163,7 +164,7 @@ public sealed partial class BattleSim
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
-    private string WhyWaits(Structure s, bool any) => !any && !PloughsLeft() ? "No Engineers left: the ship makes more" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None && (uint)s.Short < (uint)WaitingFor.Length ? WaitingFor[(int)s.Short] /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left: the ship makes more" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
 
     internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 
@@ -261,7 +262,7 @@ public sealed partial class BattleSim
         var here = new Vector2(q.X, q.Z);
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s)) continue; var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
+            if (!Wants(s) || s.Waiting && s.Short != Good.None && !s.First) continue; /* Build 5 (item 9): a ghost short of goods is not gone to (one put first is) */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
             if (!InReach(q, s)) { if (s.Asked && s.Built < 1 && _crowd![s.Slot] == 0 && (!line || HasFreeStretch(s)) && d < fdist && !TeamReaches(s)) { fdist = d; far = s; } continue; } // far: only the player's own, only one team, and only when no team has it in reach (that one takes it when free)
             if (s.Built >= 1) d += 1e5f; if (s.First) d -= 1e6f;
             if (bd.FrontBonus > 0 && NearFront(at, bd.FrontBonus)) d -= bd.FrontBonus; if (_ploughed![s.Slot]) d += bd.PloughPenalty;
@@ -432,6 +433,44 @@ public sealed partial class BattleSim
         s.Mended -= team; s.Hp = MathF.Min(d.Health, s.Hp + bd.Mend * team);
     }
     private const string MendWaits = "Mending waits for iron";
+
+    // ---- Build 5 (item 9, the owner): waiting ghosts. An order is placed before it can be paid, as Factorio's blueprints: nothing is paid when it is put down, so a cancelled one
+    // gives nothing back. When builders start on it (their work lands on it), it is paid, in the order placed: an older ghost short of a good holds that good back from newer ones.
+    // While a ghost is short, Short says what of (the flashing icon, ghosts W3) and Why says it in words (the hover); teams don't go to it by themselves.
+
+    [Save.Made("scratch, filled before each use")] private int[]? _waiting; [Save.Made("scratch, filled before each use")] private readonly int[] _stock = new int[WarState.Goods];
+
+    /// <summary>A price of nothing at all (trench and bank lines): such an order is never waiting.</summary>
+    private static bool Free(in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0) return false; return true; }
+    /// <summary>What an ordered building costs: its row's price, a line by its length.</summary>
+    private Cost PriceOf(Structure s) { var d = KindOf(s); return Lined(d) ? LineCost(d, s.Long) : d.Cost; }
+    /// <summary>Builders' work landed on it since the last count (men, a Plough, on any stretch).</summary>
+    private static bool Worked(Structure s)
+    {
+        if (s.Hands > 0 || s.Machine > 0) return true; if (s.Labour is { } l) foreach (var v in l) if (v > 0) return true; if (s.Mach is { } m) foreach (var v in m) if (v > 0) return true; return false;
+    }
+    /// <summary>Work on an unpaid ghost counts for nothing.</summary>
+    private static void Unwork(Structure s) { s.Hands = 0; s.Machine = 0; if (s.Labour is { } l) Array.Clear(l); if (s.Mach is { } m) Array.Clear(m); }
+
+    /// <summary>Once a second, before the building grows: every waiting ghost says what it is short of; those builders started on are paid, oldest first. One thread, nothing made.</summary>
+    private void PayWaiting()
+    {
+        var w = _w!; _waiting ??= new int[WarState.Most]; var n = 0;
+        foreach (var s in w.Buildings) if (s.Waiting && !s.Ruin && s.Side == Side.Humans && s.Built < 1 && n < _waiting.Length) _waiting[n++] = s.Slot;
+        if (n == 0) return;
+        for (var i = 1; i < n; i++) { var v = _waiting[i]; var key = w.Buildings[v].Number; var j = i - 1; while (j >= 0 && w.Buildings[_waiting[j]].Number > key) { _waiting[j + 1] = _waiting[j]; j--; } _waiting[j + 1] = v; } // in the order placed
+        for (var g = 1; g < WarState.Goods; g++) _stock[g] = Stored(Side.Humans, (Good)g);
+        var held = 0; // goods an older ghost that builders started on is short of: newer ones wait behind it for those
+        for (var i = 0; i < n; i++)
+        {
+            var s = w.Buildings[_waiting[i]]; var price = PriceOf(s); s.Short = Good.None;
+            for (var g = 1; g < WarState.Goods && s.Short == Good.None; g++) if (price[(Good)g] > _stock[g]) s.Short = (Good)g;
+            for (var g = 1; g < WarState.Goods && s.Short == Good.None; g++) if (price[(Good)g] > 0 && (held & 1 << g) != 0) s.Short = (Good)g;
+            if (!Worked(s)) continue;
+            if (s.Short == Good.None && Pay(Side.Humans, price)) { s.Waiting = false; s.Version++; for (var g = 1; g < WarState.Goods; g++) _stock[g] -= price[(Good)g]; continue; }
+            Unwork(s); for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > _stock[g]) held |= 1 << g;
+        }
+    }
 
     // ---- People, trucks, research: two lines at the ship
 
