@@ -35,3 +35,10 @@ Branch `track/b5-tutorial`, cut from `build5` at 73144f8 (wave 4 joined).
 - The hospital's own description in `data/battle/war.json` still says "Medics bring gassed men here to sleep it off. A stand-in." (not my file; for the lead).
 - The hospital step asks the player to build one (lit like the others). Say if you'd rather it only be read.
 - `[LINE SLOT]`: no jokes or slogans were added.
+
+## Review
+Read against AE 16-17, AB 10/Z5 section 2 and the owner's item 17. All asked-for steps are there in full; words match the owner's ("11 idle workers", hospital, no Fill a squad, no "no other way"). Fixed:
+- `chain` step: "land:truck" could light a Sower (it is a truck body too). Now only a hauling truck (BodyView.Look 0).
+- `rockets` step pointed at nothing; item 17 asks every step to be lit and pointed at. It now lights the ammunition works, which makes the rockets.
+- `read` step only finished on a click released over the slider track; a drag that ends past the end of the track (dragging to 100%) left the player stuck. The slider now also says "depot want" when it changes the value (`WarPanels.cs`), and the step counts either.
+- Build clean; B5TutorialTests passes (run once after the fixes).

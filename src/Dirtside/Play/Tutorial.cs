@@ -66,9 +66,9 @@ public sealed class Tutorial : IPlayPart
             new("depot", "Squads and guns take ammunition only from a supply depot or a store near them. Build a supply depot close to your soldiers: select the Engineers, then Build, Supply depot, and click near the lit squad.", "Select the Engineers, click Build, then Supply depot, then a click near your soldiers where the outline is green.", c => Planning(c, "depot") ? "land:reach" : Bar(c) ? "build.depot" : Open(c), c => Stands(c, "depot")),
             new("chain", "This is how ammunition moves. The ammunition works makes it. Trucks carry it to the supply depots. When a squad runs low, it sends a runner to the supply depot. Guns take their shells the same way.", "Click Next when you have read this.", c => Phase(c, 3) switch { 0 => "land:ammo_works", 1 => "land:truck", _ => "land:depot" }, _ => false, Next: true),
             new("guns", "Soldiers keep their own guns. Guns are never carried as supplies: only ammunition moves.", "Click Next when you have read this.", _ => "land:squad", _ => false, Next: true),
-            new("read", "Click your supply depot. \"Minutes of fighting left\" says how long it lasts as they shoot now. \"Keep it filled\" says how full the trucks keep it. Move that slider once.", "Click the supply depot on the ground. In its panel, drag the Keep it filled slider.", c => !Chosen(c, "depot") ? "land:depot" : Phase(c, 2) == 0 && Lit(c, "depot.minutes") ? "depot.minutes" : "depot.want", c => Since(c, "press depot.want") > 0),
+            new("read", "Click your supply depot. \"Minutes of fighting left\" says how long it lasts as they shoot now. \"Keep it filled\" says how full the trucks keep it. Move that slider once.", "Click the supply depot on the ground. In its panel, drag the Keep it filled slider.", c => !Chosen(c, "depot") ? "land:depot" : Phase(c, 2) == 0 && Lit(c, "depot.minutes") ? "depot.minutes" : "depot.want", c => Since(c, "press depot.want") + Since(c, "depot want") > 0),
             new("strip", "The numbers along the top are all you have in the ship and the supply depots. Ammunition and Shells are what your men and guns fire. Click one to open the Supply panel.", "Click Next when you have read this.", _ => "strip.ammunition", _ => false, Next: true),
-            new("rockets", "Later you can research Rocketry and build the Sower, a rocket truck. The ammunition works makes its rockets. The Sower fills up at a supply depot or at the repair depot, whichever has rockets in store.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
+            new("rockets", "Later you can research Rocketry and build the Sower, a rocket truck. The ammunition works makes its rockets. The Sower fills up at a supply depot or at the repair depot, whichever has rockets in store.", "Click Next when you have read this.", _ => "land:ammo_works", _ => false, Next: true),
             new("box", "When a squad runs out, an empty box shows over it. It means no ammunition reaches them. The Supply panel says why: often a mine, the farm or the works is short of something.", "Click Next when you have read this.", _ => "panel.supply", _ => false, Next: true),
             new("think", "Your soldiers look after themselves. They take cover, help each other, fetch ammunition and shoot. Where they stop with no cover, they dig in by themselves.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
             new("green", "Green soldiers shoot early, far and badly. Veterans, and squads with an officer near them, wait until bugs come closer. Then they hit more.", "Click Next when you have read this.", _ => "", _ => false, Next: true),
@@ -103,7 +103,7 @@ public sealed class Tutorial : IPlayPart
     private static bool Lit(PlayContext c, string name) => Of(c)?._ui is { } ui && ui.Where(name, out _);
     /// <summary>How often the player has done this since the step began.</summary>
     private static int Since(PlayContext c, string deed) => Of(c) is { } t ? c.Deeds.Times(deed) - t._was.GetValueOrDefault(deed) : 0;
-    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save", "press depot.want"];
+    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save", "press depot.want", "depot want"];
     private readonly Dictionary<string, int> _was = [];
     /// <summary>One of our mines stands on (finished: and is built on) the nearest found field of this ore to the ship.</summary>
     private static bool MineOn(PlayContext c, Good good, bool finished = false)
@@ -222,8 +222,8 @@ public sealed class Tutorial : IPlayPart
                 }
             case "reach": // the squad, with about a supply depot's reach round it
                 { if (Land(c, "squad") is not { } q) return null; var reach = 250f; foreach (var k in s.Kinds) if (k.Name == "depot") reach = k.Reach; return (q.At, reach); }
-            case "truck": // one of our trucks on the land
-                { foreach (ref readonly var v in c.Battle.Bodies) if (v.Side == Side.Humans && v.Act != Act.Dead && (uint)v.Kind < (uint)c.Battle.Kinds.Count && c.Battle.Kinds[v.Kind].Name == "truck") return (new Vector2((float)v.X, (float)v.Z), 12); return null; }
+            case "truck": // one of our hauling trucks on the land (a Sower, Look 1, is not one)
+                { foreach (ref readonly var v in c.Battle.Bodies) if (v.Side == Side.Humans && v.Look == 0 && v.Act != Act.Dead && (uint)v.Kind < (uint)c.Battle.Kinds.Count && c.Battle.Kinds[v.Kind].Name == "truck") return (new Vector2((float)v.X, (float)v.Z), 12); return null; }
             default: return Ours(c, what) is { } b ? (new Vector2(b.X, b.Z), 20) : null;
         }
     }
