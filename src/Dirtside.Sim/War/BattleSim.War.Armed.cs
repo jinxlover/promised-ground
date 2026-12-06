@@ -14,7 +14,7 @@ namespace Dirtside.Sim.Battle;
 // (SalvoRocket) and leaves a fire that burns bugs and our men alike (BattleSim.Fires.cs). The back-blast goes out behind the truck. Mid-ripple a new aim point is followed at the rack's
 // rates, so a salvo can be walked along a line. Left alone and holding it fires at the biggest crowd somebody reported within reach with none of ours near the oval, then scoots and goes
 // to reload. A fire mission (G, or the panel's Fire mission: a spot or a line) gives it one salvo; Cease ends it. Hold: it doesn't scoot or drive off to reload; Hold fire: it doesn't fire.
-// Ride fields as the Sower uses them (all saved): Armed (it is a Sower); Legs 0 up, 1 going down, 2 down, 3 going up, since CrateAt (a tick); StillSince (the tick since the hull
+// Ride fields as the Sower uses them (all saved): Armed (it is a Sower); Legs 0 up, 1 going down, 2 down, 3 going up, since CrateAt (a tick), TurnTo the hull's bearing while they are down; StillSince (the tick since the hull
 // stood still); RocketsLeft; Rippling (rockets are leaving or about to: men keep out of the back-blast, BattleSim.SelfCare.cs); AimYaw (the rack off the hull, rad) and AimPitch (its
 // elevation, rad); Mission with Left rockets still to fire and Ranged fired, from LastX, LastZ walking to AimX, AimZ (the same point for a spot; driven by hand AimX, AimZ is the
 // cursor); Cool (seconds until the next rocket may leave, or the next rocket is loaded); Shells 1 while it scoots to LastX, LastZ after a salvo, 2 while it drives to reload.
@@ -141,6 +141,7 @@ public sealed partial class BattleSim
         {
             ref var r = ref w.Rides[t]; if (!r.Armed || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
             if (!float.IsFinite(r.AimYaw)) r.AimYaw = 0; if (!float.IsFinite(r.AimPitch)) r.AimPitch = a.FireLeast;
+            if (r.Legs != 0 && float.IsFinite(r.TurnTo)) { b.Yaw = r.TurnTo; b.VX = b.VZ = 0; } // its legs are on the ground: nothing shoves or turns it
             var moving = b.VX * b.VX + b.VZ * b.VZ > 0.04f; if (moving) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
             var since = (_tick - r.CrateAt) * Dt; if (r.Legs == 1 && since >= a.Settle) r.Legs = 2; else if (r.Legs == 3 && since >= a.Unsettle) r.Legs = 0;
             var steered = Steered(i); var trigger = steered ? (_steerHeld & SteerKeys.Fire) != 0 : r.Mission;
@@ -151,7 +152,7 @@ public sealed partial class BattleSim
             else if (r.Legs != 0) { wantYaw = r.AimYaw; wantPitch = r.AimPitch; }
             r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -a.Traverse * Dt, a.Traverse * Dt); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
             // Left alone with a mission, stopped and facing it: the legs go down.
-            if (!steered && r.Mission && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; }
+            if (!steered && r.Mission && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; r.TurnTo = b.Yaw; }
             r.Rippling = trigger && r.Legs is 1 or 2 && r.RocketsLeft > 0 && (steered || !_squads[r.Squad].HoldFire); // about to fire or firing: our men keep out from behind it (BattleSim.SelfCare.cs)
             if (trigger && float.IsFinite(x + z))
             {
@@ -161,7 +162,7 @@ public sealed partial class BattleSim
                 continue;
             }
             // Loading: stopped beside a supply depot or the repair depot that has rockets, one at a time (rocketTruck.reload for a full load).
-            if (r.RocketsLeft < a.Rockets && !moving && r.Cool <= 0 && TakeRockets(b.X, b.Z, 1) == 1) { r.RocketsLeft++; r.Cool = a.Reload / MathF.Max(1, a.Rockets); }
+            if (r.RocketsLeft < a.Rockets && !moving && r.Cool <= 0.001f && TakeRockets(b.X, b.Z, 1) == 1) { r.RocketsLeft++; r.Cool = a.Reload / MathF.Max(1, a.Rockets); }
         }
     }
 
@@ -187,9 +188,9 @@ public sealed partial class BattleSim
         if (r.Ranged == 0) // the first rocket waits for the rack to be laid; later ones walk with it
         {
             var rack = RackAt(b); float rx = x - rack.X, rz = z - rack.Z; var want = RocketPath.Elevation(SalvoMotor, MathF.Sqrt(rx * rx + rz * rz), _g.Walk(x, z) - rack.Y, a.FireLeast, 1.2f);
-            var yaw = Math.Clamp(Angle(b.Yaw, MathF.Atan2(rx, rz)), -a.TraverseMost, a.TraverseMost); if (MathF.Abs(yaw - r.AimYaw) > 0.02f || MathF.Abs(want - r.AimPitch) > 0.015f) return SowerLaying;
+            var yaw = Math.Clamp(Angle(b.Yaw, MathF.Atan2(rx, rz)), -a.TraverseMost, a.TraverseMost); if (MathF.Abs(yaw - r.AimYaw) > 0.004f || MathF.Abs(want - r.AimPitch) > 0.002f) return SowerLaying;
         }
-        if (r.Cool > 0) return SowerLoading; return "";
+        if (r.Cool > 0.001f) return SowerLoading; return ""; // (a little slack: a quarter second is five ticks, not six)
     }
 
     /// <summary>Where the rack lays its rockets now: along the rack's bearing, as far as its elevation carries them (to the ground at the aim point's height). Also the flight's seconds.</summary>
@@ -240,7 +241,7 @@ public sealed partial class BattleSim
         if ((_steerPressed & SteerKeys.Legs) != 0)
         {
             if (r.Legs is 0 && b.VX * b.VX + b.VZ * b.VZ > 0.04f) { _steerWord = SowerStopFirst; return; }
-            r.Legs = r.Legs is 0 or 3 ? (byte)1 : (byte)3; r.CrateAt = _tick;
+            if (r.Legs == 0) r.TurnTo = b.Yaw; r.Legs = r.Legs is 0 or 3 ? (byte)1 : (byte)3; r.CrateAt = _tick;
         }
         if ((_steerHeld & SteerKeys.Fire) == 0) { _steerWord = SowerWhy(i, r.AimX, r.AimZ); if (ReferenceEquals(_steerWord, SowerLoading)) _steerWord = ""; r.Ranged = 0; } // let go: the next press lays the rack again first
     }

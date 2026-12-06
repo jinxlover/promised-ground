@@ -75,7 +75,9 @@ public static class RocketPath
     public static float Elevation(in RocketMotor m, float metres, float rise, float least, float most)
     {
         if (metres <= 0.5f) return least; static bool Over(in RocketMotor m, float p, float metres, float rise) { var h = HeightAt(m, p, metres); return float.IsFinite(h) && h >= rise; }
-        if (Over(m, least, metres, rise)) return least; if (!Over(m, most, metres, rise)) return most; float a = least, b = most;
+        if (Over(m, least, metres, rise)) return least; float a = least, b = float.NaN; const int Steps = 24; // up from least: the first elevation that carries it there is just past the low arc
+        for (var k = 1; k <= Steps && float.IsNaN(b); k++) { var p = least + (most - least) * k / Steps; if (Over(m, p, metres, rise)) b = p; else a = p; }
+        if (float.IsNaN(b)) return most;
         for (var k = 0; k < 18; k++) { var mid = (a + b) / 2; if (Over(m, mid, metres, rise)) b = mid; else a = mid; }
         return (a + b) / 2;
     }
