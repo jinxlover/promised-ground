@@ -386,11 +386,11 @@ def hive_parts(k, fallen=False):
         else: run.append(p)
     # four gates, one to each side: a low round throat set in resin, a stone plug beside it; the guards at it are bugs, not plates
     for i in range(4):
-        a = i * math.pi / 2 + .78; ca, sa = math.cos(a), math.sin(a); gx, gz = ca * R * .9, sa * R * .9
-        tube(k, (gx - ca * 3, -1.2, gz - sa * 3), (gx + ca * .6, .9, gz + sa * .6), 1.7, 1.55, "paste", seed=100 + i, courses=3, n=12, g0=.1, g1=.25, lip=False, inner=0)
-        blob(k, (gx + ca * .35, .85, gz + sa * .35), .18, 1.35, 1.45, "blackglass", g=.2, n=10, seed=105 + i, yaw=-a)   # the dark throat
-        sweep(k, [(gx + ca * .7 + math.cos(b) * (-sa) * 1.75, .9 + math.sin(b) * 1.75 * .9, gz + sa * .7 + math.cos(b) * ca * 1.75) for b in [j * math.pi / 8 for j in range(9)]], .3, .3, "resin", n=6, g0=.5, g1=.55)
-        px, pz = gx + ca * 1.6 - sa * 2.6, gz + sa * 1.6 + ca * 2.6; blob(k, (px, .7, pz), 1.0, .85, .55, "earth", g=.3, n=10, seed=110 + i, yaw=a)
+        a = i * math.pi / 2 + .78; ca, sa = math.cos(a), math.sin(a); gx, gz = ca * R * 1.0, sa * R * 1.0   # at the mound's foot, standing out of it
+        tube(k, (gx - ca * 4, .3, gz - sa * 4), (gx + ca * .8, 1.0, gz + sa * .8), 1.9, 1.75, "paste", seed=100 + i, courses=3, n=12, g0=.1, g1=.25, lip=False, inner=0)
+        blob(k, (gx + ca * .55, 1.0, gz + sa * .55), .18, 1.5, 1.55, "blackglass", g=.2, n=10, seed=105 + i, yaw=-a)   # the dark throat
+        sweep(k, [(gx + ca * .9 + math.cos(b) * (-sa) * 1.95, 1.0 + math.sin(b) * 1.95 * .9, gz + sa * .9 + math.cos(b) * ca * 1.95) for b in [j * math.pi / 8 for j in range(9)]], .3, .3, "resin", n=6, g0=.5, g1=.55)
+        px, pz = gx + ca * 1.4 - sa * 2.9, gz + sa * 1.4 + ca * 2.9; blob(k, (px, .7, pz), 1.0, .85, .55, "earth", g=.3, n=10, seed=110 + i, yaw=a)
     # earth chimneys on the shoulder: mist by day, a faint breathing glow at night
     for i in range(6):
         a = i * 1.047 + .4; rr = R * .62; y = Hm * (1 - (.62) ** 2) ** .5; x, z = math.cos(a) * rr, math.sin(a) * rr
