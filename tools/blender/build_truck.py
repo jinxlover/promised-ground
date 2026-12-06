@@ -765,7 +765,7 @@ def place_sower(at, yaw=0.0, pitch=RACK_REST, legs_down=False, loaded=16, hull="
     le.rotation_euler = (0, 0 if legs_down else -math.radians(LEGS_UP), 0)
     proto = vk.import_model("sower_rocket")
     proto.hide_render = True
-    for k, s in enumerate(rocket_slots()[:loaded]):
+    for s in rocket_slots()[16 - loaded:]:      # fired in slot order: the last `loaded` slots still hold rockets
         r = proto.copy()
         bpy.context.scene.collection.objects.link(r)
         r.hide_render = False
