@@ -10,8 +10,30 @@ Branch `track/b4-ox-r2`, worktree `E:/Dirtside-data/wt/b4-ox-r2`, cut from `buil
 - **Chips and dust** through the existing masks: chip order (arm alpha) is lowest low on the tank and on thin edge faces, so paint goes there first; painted grey is lighter low down and iron and rubber go dusty (Diffuse). Vertex dirt and edge wear as before.
 - **The pale line on cut plate edges** (VEHICLES.md section 2): every black plate's edge faces (deck and nose strips, roof slates, hatches, skirts) map across a strip that is dark with a pale line through its middle.
 - **Neck test fixed** as the review asked: the Ox on a plateau whose edge drops 2.5 m just past its muzzle, the bug 11 m out at the bottom.
-- Renders: see below.
 
 ## Files outside my list (smallest change)
 - `tools/blender/check_assets.py`: one line, a mesh node named `belt` is allowed under ox_hull's LOD0.
 - `tests/Dirtside.Tests/OxModelTests.cs`: length ranges follow the move (hull 7.9-8.3 m with the rail gun out back, turret 3.8-4.2 m without it); one new case: the hull loads with a `belt` node that has a mesh.
+
+## Fixed along the way (found in my own renders)
+- **Edge wear faded whole plates.** `common.edge_wear` writes wear per vertex, and our plates share corners with their bevels, so every plate took its corners' wear. Round 1's assets had this too (its renders didn't show the vertex colours). Now the colours sit on face corners and only the thin edge faces keep the wear.
+- **Small painted parts would always show bare metal.** Swatch parts (rails, bolts) had chip order 0.12, under Registry Issue's usual wear (about 0.3), so in the game they'd show bare steel. They now hold their paint (0.65).
+- Renders use the exported .glb files and their maps, coloured the way crowd.frag reads the masks, so chips and wear show. `-- neck` renders only the two neck pictures.
+
+## Renders (`E:/Dirtside-data/build4-prep/tank-renders/`, round 1 untouched)
+ox_r2_front34, ox_r2_rear34, ox_r2_side, ox_r2_top, ox_r2_rtscam (115 m across, 46 degrees down, 18 degree lens: PlayApp/PlayCamera/OrbitCamera), ox_r2_rtscam_zoom (the tank's pixels from rtscam, blown up 5x), ox_r2_mg, ox_r2_neck_level, ox_r2_neck_dipped. Note appended to OWNER_LOOP.md as "Round 2 (done)". Not approved: waiting for the owner.
+
+## Checks (crash checks only; the game was never run)
+- `OxModelTests`: 5 cases pass (one run at the end). The new belt case was seen failing once on purpose (looked for a node that isn't there), then restored.
+- `tools/blender/check_assets.py`: the three Ox pieces pass (hull 29,184 / 8,708, turret 4,780 / 1,588, gun 1,092 / 584). The 8 other failures are the same ones that were there before.
+- The exported belt's UVs checked in the .glb: v 0.068 (box) to 0.98 (gun), u 0.866 to 0.894.
+
+## For b4-ox (wave 3)
+- Everything in the round 1 report's "For b4-ox" still stands (machine paint zones, pinned sizes, Carrier).
+- `rear_gun` moved from the turret's frame to the hull's (`"piece": "Hull"`), with a `pivot` and `gunner_seat`.
+- Animate the belt from `ox.vehicle.json` `"belt"` (see Done). The belt's triangles are both in LOD0's merged mesh and in the `belt` node; scrolling every vertex whose UV is inside `uv_rect` needs no separate draw.
+- `size.rail_gun_out`: the rail gun's muzzle is 0.78 m past the hull's back.
+
+## Questions for the owner
+- Is the rail gun where you meant (middle of the back rail, looking back), and does the box and belt read?
+- Round 1's turret sweeps its back corners over the front row of riders when it turns (corner radius 2.55 m from the ring). Unchanged here; say if the deck or the turret should give way.
