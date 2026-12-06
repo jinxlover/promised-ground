@@ -44,28 +44,49 @@ public sealed partial class CrowdKind
 
     private static CrowdKind PloughFromFiles(KindInfo info, Action<string> say, string hullGlb, string spec)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(spec)); var r = doc.RootElement; var chain = r.GetProperty("chain"u8);
-        static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
-        var n = chain.GetArrayLength(); if (n is < 4 or > CrowdPart.MostPieces) throw new FormatException($"the chain has {n} pieces, 4 to {CrowdPart.MostPieces} are drawn");
-        var links = new Link[n]; var pieces = new CrowdKind[n]; var assets = AssetFolder.Find();
+        using var doc = JsonDocument.Parse(File.ReadAllText(spec)); var (links, names, look) = ReadPlough(doc.RootElement); var assets = AssetFolder.Find(); var pieces = new CrowdKind[names.Length];
+        for (var k = 0; k < names.Length; k++)
+        {
+            var glb = Path.Combine(assets, "models", names[k] + ".glb"); if (!File.Exists(glb)) throw new FileNotFoundException($"{names[k]}.glb is missing");
+            pieces[k] = Bake(info with { Name = names[k] }, FromFiles(info with { Name = names[k] }, assets, glb), say);
+        }
+        var kind = Bake(info, FromFiles(info with { Name = "plough_hull" }, assets, hullGlb), say); kind.Pieces = pieces; kind.Chain = links; kind.Arm = look; return kind;
+    }
+
+    /// <summary>Where each named key of the sidecar's dig cycle falls in a scoop (the rules' phases: reach to 0.30, bite 0.30-0.45, lift to 0.60, slew to 0.75, dump to 0.85, back).</summary>
+    private static float PhaseOf(string name) => name switch { "reach" => 0.20f, "bite" => 0.30f, "scoop" => 0.45f, "lift" => 0.60f, "swing" => 0.675f, "dump" => 0.80f, "back" => 0.90f, _ => throw new FormatException($"a dig cycle key called '{name}'") };
+
+    /// <summary>The Plough's sidecar (assets/models/plough.vehicle.json, from tools/blender/build_plough.py): "pieces" (Hull, Turret the deck, Gun the boom, Stick, Bucket, Blade),
+    /// "chain" (each piece on its parent at "at", turning about "axis"), "tip" (the teeth in the scoop's frame), "stowed" (degrees), "depth" (the trench, 1.7 m if left out) and
+    /// "dig_cycle" "keys" (by name, the teeth's reach and height in the deck's frame, the scoop's curl from the stick in degrees). The keys are kept relative to the bite's reach,
+    /// so the arm works over the cut wherever the rules put it; the bite and the scoop are kept relative to the trench floor. Public for the checks.</summary>
+    public static (Link[] Links, string[] Pieces, ArmLook Arm) ReadPlough(JsonElement r)
+    {
+        static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e.GetArrayLength() > 2 ? e[2].GetSingle() : 0);
+        static float Deg(JsonElement e, string key, float or = 0) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() * MathF.PI / 180 : or;
+        var named = r.GetProperty("pieces"u8); string Piece(string role) => named.GetProperty(role).GetString()!; var hull = Piece("Hull");
+        var chain = r.GetProperty("chain"u8); var n = chain.GetArrayLength(); if (n is < 4 or > CrowdPart.MostPieces) throw new FormatException($"the chain has {n} pieces; 4 to {CrowdPart.MostPieces} are drawn");
+        var links = new Link[n]; var names = new string[n];
         for (var k = 0; k < n; k++)
         {
-            var e = chain[k]; var name = e.GetProperty("piece"u8).GetString()!; var parent = e.GetProperty("parent"u8).GetInt32(); if (parent >= k || parent < -1) throw new FormatException($"{name}: its parent must come before it");
-            links[k] = new Link(parent, V(e.GetProperty("at"u8)), e.GetProperty("axis"u8).GetString() == "yaw");
-            var glb = Path.Combine(assets, "models", name + ".glb"); if (!File.Exists(glb)) throw new FileNotFoundException($"{name}.glb is missing");
-            pieces[k] = Bake(info with { Name = name }, FromFiles(info with { Name = name }, assets, glb), say);
+            var e = chain[k]; names[k] = e.GetProperty("piece"u8).GetString()!; var parentName = e.GetProperty("parent"u8).GetString()!; var parent = parentName == hull ? -1 : Array.IndexOf(names, parentName, 0, k);
+            if (parent < 0 && parentName != hull) throw new FormatException($"{names[k]}: its parent {parentName} must come before it"); var axis = V(e.GetProperty("axis"u8));
+            if (MathF.Abs(axis.Y) < 0.9f && MathF.Abs(axis.Z) < 0.9f) throw new FormatException($"{names[k]} turns about {axis}: only up (a slew) or Z (a pitch) are drawn");
+            links[k] = new Link(parent, V(e.GetProperty("at"u8)), MathF.Abs(axis.Y) >= 0.9f);
         }
-        var arm = r.GetProperty("arm"u8); var keys = r.GetProperty("dig_cycle"u8); var list = new ArmKey[keys.GetArrayLength()];
-        for (var k = 0; k < list.Length; k++)
+        int Of(string role) { var i = Array.IndexOf(names, Piece(role)); return i >= 0 ? i : throw new FormatException($"the chain has no {role}"); }
+        var blade = named.TryGetProperty("Blade"u8, out var bl) ? Array.IndexOf(names, bl.GetString()) : -1; var tip = r.GetProperty("tip"u8); var stowed = r.GetProperty("stowed"u8);
+        var depth = r.TryGetProperty("depth"u8, out var dp) ? dp.GetSingle() : 1.7f; var keys = r.GetProperty("dig_cycle"u8).GetProperty("keys"u8); var bite = float.NaN;
+        foreach (var e in keys.EnumerateArray()) if (e.GetProperty("phase"u8).GetString() == "bite") bite = e.GetProperty("reach"u8).GetSingle(); if (!float.IsFinite(bite)) throw new FormatException("the dig cycle has no bite");
+        var list = new List<ArmKey>();
+        foreach (var e in keys.EnumerateArray())
         {
-            var e = keys[k]; list[k] = new ArmKey(e.GetProperty("phase"u8).GetSingle(), e.GetProperty("reach"u8).GetSingle(), e.GetProperty("height"u8).GetSingle(), e.GetProperty("curl"u8).GetSingle(),
-                e.TryGetProperty("rel"u8, out var rel) && rel.GetBoolean(), e.TryGetProperty("floor"u8, out var fl) && fl.GetBoolean());
+            var name = e.GetProperty("phase"u8).GetString()!; var low = name is "bite" or "scoop"; var height = e.GetProperty("height"u8).GetSingle();
+            list.Add(new ArmKey(PhaseOf(name), e.GetProperty("reach"u8).GetSingle() - bite, low ? height + depth : height, e.GetProperty("curl"u8).GetSingle(), true, low));
         }
-        var tip = r.GetProperty("tip"u8); var stowed = r.GetProperty("stowed"u8); var blade = r.TryGetProperty("blade"u8, out var bl) ? (bl[0].GetSingle(), bl[1].GetSingle()) : (0f, 0f);
-        var look = ArmLook.Make(links, arm.GetProperty("slew"u8).GetInt32(), arm.GetProperty("boom"u8).GetInt32(), arm.GetProperty("stick"u8).GetInt32(), arm.GetProperty("bucket"u8).GetInt32(),
-            arm.TryGetProperty("blade"u8, out var bi) ? bi.GetInt32() : -1, new Vector2(tip[0].GetSingle(), tip[1].GetSingle()), r.TryGetProperty("depth"u8, out var dp) ? dp.GetSingle() : 1.7f,
-            [stowed[0].GetSingle(), stowed[1].GetSingle(), stowed[2].GetSingle()], blade.Item1, blade.Item2, list);
-        var kind = Bake(info, FromFiles(info with { Name = "plough_hull" }, assets, hullGlb), say); kind.Pieces = pieces; kind.Chain = links; kind.Arm = look; return kind;
+        var look = ArmLook.Make(links, Of("Turret"), Of("Gun"), Of("Stick"), Of("Bucket"), blade, new Vector2(tip[0].GetSingle(), tip[1].GetSingle()), depth,
+            [Deg(stowed, "boom"), Deg(stowed, "stick"), Deg(stowed, "bucket")], 0, Deg(stowed, "blade"), [.. list]);
+        return (links, names, look);
     }
 
     /// <summary>STAND-IN for the Plough (AD section 3 and 10.6; metres, +X the front, +Z right; origin on the ground under the middle). The hull: two tracks, the under-frame, the slew
@@ -100,18 +121,20 @@ public sealed partial class CrowdKind
     /// <summary>The stand-in's chain: deck on the ring, boom on the deck right of the cab, stick at the boom's tip, scoop at the stick's end, blade at the hull's back.</summary>
     public static readonly Link[] StandInChain = [new(-1, new(0, 1.13f, 0), true), new(0, new(0.9f, 0.95f, 0.55f), false), new(1, new(5.8f, 0, 0), false), new(2, new(3.0f, 0, 0), false), new(-1, new(-2.35f, 0.55f, 0), false)];
 
-    /// <summary>The stand-in's arm (the model's sidecar gives its own): the scoop's teeth 1.05 m out and 0.8 m down from its pin; a 1.7 m trench (Earth's depth). The cycle as the rules
-    /// run it: out over the cut, the bite (teeth down, then curled shut), the lift, the slew to the spoil side, the dump (opened), back. Reach keys marked rel are added to the reach the
-    /// rules give (to the cut's end); heights marked floor are from the trench floor, the rest from the ground. Stowed: boom a little up, stick tucked under, scoop ahead of the tracks.</summary>
+    /// <summary>The stand-in's arm (the model's sidecar gives its own, read by <see cref="ReadPlough"/>; these are its keys): the scoop's teeth 1.05 m out and 0.8 m down from its pin;
+    /// a 1.7 m trench (Earth's depth). The cycle as the rules run it: out over the cut, the bite (teeth down), the scoop curled shut, the lift, the slew to the spoil side, the dump
+    /// (opened), back. Every key's reach is from the cut's end the rules give; the bite's and the scoop's heights are from the trench floor, the rest from the ground; the curl is the
+    /// scoop's from the stick (degrees). Stowed: boom a little up, stick tucked under, scoop ahead of the tracks.</summary>
     public static readonly ArmLook StandInArm = ArmLook.Make(StandInChain, 0, 1, 2, 3, 4, new Vector2(1.05f, -0.8f), 1.7f, [0.22f, -1.97f, 2.35f], 0.14f, -0.2f,
     [
-        new(0.00f, 1.6f, 1.2f, -20, true, false), new(0.30f, 0.9f, 0.25f, -60, true, true), new(0.45f, -0.7f, 0.45f, 45, true, true), new(0.60f, -0.6f, 2.6f, 45, true, false),
-        new(0.75f, -0.4f, 2.5f, 45, true, false), new(0.82f, -0.4f, 2.3f, -110, true, false), new(0.88f, 0f, 2.0f, -80, true, false),
+        new(0.20f, 1.8f, 0.6f, -70, true, false), new(0.30f, 0f, 0.15f, -15, true, true), new(0.45f, -1.1f, 0.45f, 50, true, true), new(0.60f, -0.8f, 2.0f, 70, true, false),
+        new(0.675f, -1.0f, 2.4f, 70, true, false), new(0.80f, -1.2f, 2.2f, -95, true, false), new(0.90f, 0.4f, 1.4f, -80, true, false),
     ]);
 }
 
 /// <summary>A key of the scoop's cycle: at <paramref name="Phase"/> (0..1) the teeth stand <paramref name="Reach"/> m out from the slew ring (plus the rules' reach to the cut when
-/// <paramref name="Rel"/>) and <paramref name="Height"/> m up (from the trench floor when <paramref name="Floor"/>, else the ground), the scoop turned <paramref name="Curl"/> degrees.</summary>
+/// <paramref name="Rel"/>) and <paramref name="Height"/> m up (from the trench floor when <paramref name="Floor"/>, else the ground), the scoop turned <paramref name="Curl"/> degrees
+/// from the stick (+ curls it shut, as the chain's pitch).</summary>
 public readonly record struct ArmKey(float Phase, float Reach, float Height, float Curl, bool Rel, bool Floor);
 
 /// <summary>How a digger's arm moves (Build 5, the Plough). The chain's links by job (Slew, Boom, Stick, Bucket, Blade or -1), the boom's foot (its pin, m out from the slew ring
@@ -128,8 +151,8 @@ public sealed record ArmLook(int Slew, int Boom, int Stick, int Bucket, int Blad
         return new ArmLook(slew, boom, stick, bucket, blade, foot, MathF.Max(0.1f, new Vector2(a.X, a.Y).Length()), MathF.Max(0.1f, new Vector2(b.X, b.Y).Length()), tip, depth, stowed, bladeDown, bladeUp, [.. keys.OrderBy(k => k.Phase)]);
     }
 
-    /// <summary>Where the teeth go at <paramref name="phase"/>, in the arm's plane (m out from the slew ring, m up from the ground), and the scoop's turn (radians), for a cut
-    /// <paramref name="reach"/> m away; <paramref name="surface"/>: no trench (a building, a bank line).</summary>
+    /// <summary>Where the teeth go at <paramref name="phase"/>, in the arm's plane (m out from the slew ring, m up from the ground), and the scoop's turn from the stick (radians), for a
+    /// cut <paramref name="reach"/> m away; <paramref name="surface"/>: no trench (a building, a bank line).</summary>
     public (Vector2 Tip, float Curl) At(float phase, float reach, bool surface)
     {
         var n = Keys.Length; phase -= MathF.Floor(phase); var j = n - 1; for (var k = 0; k < n; k++) if (Keys[k].Phase <= phase) j = k; var k0 = Keys[j]; var k1 = Keys[(j + 1) % n];
@@ -139,14 +162,17 @@ public sealed record ArmLook(int Slew, int Boom, int Stick, int Bucket, int Blad
     }
 
     /// <summary>The angles of boom, stick, scoop and blade (into <paramref name="ang"/> at their links; the slew is the caller's) at that point of the cycle, eased to stowed by
-    /// <paramref name="stow"/> (0 at work .. 1 stowed). Boom and stick are solved as two links with the elbow up, so the teeth land where the key puts them. Allocates nothing.</summary>
+    /// <paramref name="stow"/> (0 at work .. 1 stowed). With the scoop's curl from the stick given, the stick and scoop are one rigid piece from the boom's tip to the teeth, so boom
+    /// and that piece are solved as two links with the elbow up, and the teeth land where the key puts them. Allocates nothing.</summary>
     public void Angles(float phase, float reach, bool surface, float stow, Span<float> ang)
     {
-        var (tip, curl) = At(phase, reach, surface); float c = MathF.Cos(curl), s = MathF.Sin(curl); var wrist = tip - new Vector2(Tip.X * c - Tip.Y * s, Tip.X * s + Tip.Y * c);
-        float l1 = BoomLong, l2 = StickLong; var d = wrist - Foot; var len = Math.Clamp(d.Length(), MathF.Abs(l1 - l2) + 0.01f, l1 + l2 - 0.01f);
+        var (tip, curl) = At(phase, reach, surface); float c = MathF.Cos(curl), s = MathF.Sin(curl);
+        var v = new Vector2(StickLong + Tip.X * c - Tip.Y * s, Tip.X * s + Tip.Y * c); float l1 = BoomLong, l2 = v.Length(), off = MathF.Atan2(v.Y, v.X); // the boom's tip to the teeth, in the stick's frame
+        var d = tip - Foot; var len = Math.Clamp(d.Length(), MathF.Abs(l1 - l2) + 0.01f, l1 + l2 - 0.01f);
         var boom = MathF.Atan2(d.Y, d.X) + MathF.Acos(Math.Clamp((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), -1, 1));
-        var stick = -(MathF.PI - MathF.Acos(Math.Clamp((l1 * l1 + l2 * l2 - len * len) / (2 * l1 * l2), -1, 1))); var bucket = curl - boom - stick;
-        stow = Math.Clamp(stow, 0, 1); ang[Boom] = boom + (Stowed[0] - boom) * stow; ang[Stick] = stick + (Stowed[1] - stick) * stow; ang[Bucket] = bucket + (Stowed[2] - bucket) * stow;
+        var elbow = Foot + l1 * new Vector2(MathF.Cos(boom), MathF.Sin(boom)); var to = tip - elbow; var stick = MathF.Atan2(to.Y, to.X) - off - boom;
+        stick = MathF.IEEERemainder(stick, MathF.Tau); if (!float.IsFinite(boom + stick)) { boom = Stowed[0]; stick = Stowed[1]; }
+        stow = Math.Clamp(stow, 0, 1); ang[Boom] = boom + (Stowed[0] - boom) * stow; ang[Stick] = stick + (Stowed[1] - stick) * stow; ang[Bucket] = curl + (Stowed[2] - curl) * stow;
         if (Blade >= 0) ang[Blade] = BladeDown + (BladeUp - BladeDown) * stow;
     }
 }
