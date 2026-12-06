@@ -22,7 +22,7 @@ public sealed partial class Commands
     /// <summary>Advance (2) or Defend (1) chosen for the squads in hand.</summary>
     private void AideChoose(PlayContext c, int mode)
     {
-        _aideLast = mode; _aideOpen = false; if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return; } if (!HasWalkers()) { Say("Guns stay yours: the commander takes squads, Engineers and gun trucks"); return; }
+        _aideLast = mode; _aideOpen = false; if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return; } if (!HasWalkers()) { Say("Guns stay yours: the commander takes squads, Engineers and Sowers"); return; }
         if (mode == 1) AideGive(c, 1, null); else { _hand = Hand.AideGoal; _saidUntil = 0; }
     }
 

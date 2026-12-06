@@ -92,7 +92,7 @@ public class RocketTruckTests
         using var s = War(("war.start.iron", 4000)); var t0 = Raise(s, 1)[0]; var w = Field(s, "_w"); var rides = (BattleSim.Ride[])Field(w, "Rides"); var i = FirstTruck(s) + t0; var b = (Body[])Field(s, "_b");
         void Salvo() { var aim = Ahead(s, t0, 400); s.Give(new Order(OrderKind.FireMission, rides[t0].Squad, aim.X, aim.Y, aim.X, aim.Y)); for (var t = 0; t < 900 && (rides[t0].Mission || rides[t0].Left > 0); t++) s.Step(); Assert.False(rides[t0].Mission, "the salvo never ended"); }
         s.Give(new Order(OrderKind.Hold, rides[t0].Squad, b[i].X, b[i].Z)); for (var t = 0; t < 20; t++) s.Step(); rides[t0].RocketsLeft = 8; Salvo(); var at = new Vector2(b[i].X, b[i].Z);
-        for (var t = 0; t < 300; t++) s.Step(); Assert.Equal(0, rides[t0].Shells); Assert.True(Vector2.Distance(at, new Vector2(b[i].X, b[i].Z)) < 1, "under Hold it drove off after firing");
+        for (var t = 0; t < 300; t++) s.Step(); Assert.Equal(0, rides[t0].Shells); Assert.True(rides[t0].Legs == 2, $"under Hold its legs came up ({rides[t0].Legs})"); Assert.True(Vector2.Distance(at, new Vector2(b[i].X, b[i].Z)) < 1, "under Hold it drove off after firing");
         s.Give(new Order(OrderKind.Stop, rides[t0].Squad)); for (var t = 0; t < 20; t++) s.Step(); rides[t0].RocketsLeft = 16; rides[t0].Legs = 2; Salvo(); // not held: it scoots
         Assert.Equal(1, rides[t0].Shells); at = new Vector2(b[i].X, b[i].Z); for (var t = 0; t < 600; t++) s.Step(); Assert.True(Vector2.Distance(at, new Vector2(b[i].X, b[i].Z)) > 20, "left alone it didn't move off after firing");
     }
@@ -105,7 +105,7 @@ public class RocketTruckTests
         foreach (var t in got) { var i = first + t; float x = b[first + got[0]].X + 20 * n++, z = b[first + got[0]].Z; b[i].X = x; b[i].Z = z; b[i].VX = b[i].VZ = 0; s.Give(new Order(OrderKind.Hold, rides[t].Squad, x, z)); }
         for (var t = 0; t < 40; t++) s.Step();
         foreach (var t in got) { var aim = Ahead(s, t, 450); s.Give(new Order(OrderKind.FireMission, rides[t].Squad, aim.X, aim.Y, aim.X, aim.Y)); }
-        for (var t = 0; t < 1400 && got.Any(k => rides[k].RocketsLeft > 0 || rides[k].Mission); t++) { s.Step(); most = Math.Max(most, s.RocketsFlying); fires = Math.Max(fires, s.FiresBurning); }
-        Assert.All(got, k => Assert.True(rides[k].RocketsLeft == 0, $"Sower {k} kept {rides[k].RocketsLeft} rockets: {Doing(s, rides[k].Squad)}, legs {rides[k].Legs}")); Assert.Equal(0, s.RocketsLost); Assert.Equal(0, s.FiresLost); Assert.True(most >= 48, $"at most {most} rockets were up at once"); Assert.True(fires <= 256);
+        for (var t = 0; t < 1600 && (got.Any(k => rides[k].RocketsLeft > 0 || rides[k].Mission) || s.RocketsFlying > 0); t++) { s.Step(); most = Math.Max(most, s.RocketsFlying); fires = Math.Max(fires, s.FiresBurning); }
+        Assert.All(got, k => Assert.True(rides[k].RocketsLeft == 0, $"Sower {k} kept {rides[k].RocketsLeft} rockets: {Doing(s, rides[k].Squad)}, legs {rides[k].Legs}")); Assert.Equal(0, s.RocketsLost); Assert.Equal(0, s.FiresLost); Assert.True(most >= 48, $"at most {most} rockets were up at once"); Assert.True(fires >= 48, $"at most {fires} fires burnt at once"); Assert.True(fires <= 256);
     }
 }
