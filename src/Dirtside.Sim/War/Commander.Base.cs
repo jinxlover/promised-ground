@@ -37,7 +37,8 @@ internal sealed partial class Commander
     private float SideBearing(int k) => MathF.Tau * (k + 0.5f) / Math.Max(1, _s.SideN);
     private static int CompassOf(float b) => (int)MathF.Round(b / MathF.Tau * 16) & 15;
     private static Vector2 Out(Vector2 along) => new(-along.Y, along.X); // left of A to B: outward on the base line
-    private float ShipHalf() { var k = _eyes.BuildingKinds; return (uint)_ship.Kind < (uint)k.Count ? MathF.Max(k[_ship.Kind].HalfWide, k[_ship.Kind].HalfDeep) : 24; }
+    private readonly float[] _size; private readonly Purpose[] _does;
+    private float ShipHalf() => (uint)_ship.Kind < (uint)_size.Length ? _size[_ship.Kind] : 24;
 
     /// <summary>The base line's distance from the ship along a bearing (where the ray from the ship meets it); 0 with no base line.</summary>
     private float RingRadius(float bearing)
@@ -138,14 +139,13 @@ internal sealed partial class Commander
     /// can't be cleared is named once in what it says. Lines, bunkers, gun pits, the fence, poles and pipes are fighting works, not base. Ruins are ignored.</summary>
     private void Fields(int n, Vector2 o, float most)
     {
-        var kinds = _eyes.BuildingKinds;
         for (var pass = 0; pass < 3; pass++)
         {
             var moved = false;
             for (var b = 0; b < _bn; b++)
             {
-                ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long > 0 || (uint)x.Kind >= (uint)kinds.Count) continue; var kd = kinds[x.Kind];
-                if (kd.Does is Purpose.Bunker or Purpose.Gun or Purpose.Fence or Purpose.PowerPole or Purpose.Pipe or Purpose.Trench or Purpose.Bank) continue; var size = MathF.Max(kd.HalfWide, kd.HalfDeep); var p = new Vector2(x.X, x.Z) - o;
+                ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long > 0 || (uint)x.Kind >= (uint)_size.Length) continue;
+                if (_does[x.Kind] is Purpose.Bunker or Purpose.Gun or Purpose.Fence or Purpose.PowerPole or Purpose.Pipe or Purpose.Trench or Purpose.Bank) continue; var size = _size[x.Kind]; var p = new Vector2(x.X, x.Z) - o;
                 for (var k = 0; k < n; k++)
                 {
                     var a = Bear(MathF.Tau * k / n) * _want[k]; var c = Bear(MathF.Tau * ((k + 1) % n) / n) * _want[(k + 1) % n]; var ab = c - a; var len = ab.Length(); if (len < 1) continue; var u = ab / len;
@@ -355,8 +355,9 @@ internal sealed partial class Commander
     private void Garrison()
     {
         var s = _s; if (!_hasShip || _sn < 2) return; var want = Math.Min(_sn - 1, Math.Max(_d.GarrisonMin, (int)MathF.Round(_sn * _d.GarrisonShare))); if (want <= 0) return;
+        var keep = Math.Min(_sn - 1, Math.Max(want, (int)MathF.Ceiling(_sn * _d.GarrisonShare - 0.001f))); // hysteresis (item 30): squads already the garrison stay it up to the quarter rounded up
         Array.Clear(_picked, 0, _sn); var got = 0; var o = Ship; var near = _d.HqNear * _d.HqNear;
-        for (var k = 0; k < _sn && got < want; k++) if (s.Role[_groups[_soldiers[k]].Number] == (byte)AideRole.Garrison) { _picked[k] = true; got++; }
+        for (var k = 0; k < _sn && got < keep; k++) if (s.Role[_groups[_soldiers[k]].Number] == (byte)AideRole.Garrison) { _picked[k] = true; got++; }
         for (var k = 0; k < _sn && got < want; k++) { ref var g = ref _groups[_soldiers[k]]; if (!_picked[k] && g.Doing == "In the bunker" && Vector2.DistanceSquared(new(g.X, g.Z), o) < near) { _picked[k] = true; got++; } }
         while (got < want)
         {
@@ -510,7 +511,7 @@ internal sealed partial class Commander
         {
             if (!IsSide(w, side)) continue; var len = Vector2.Distance(WA(w), WB(w)); if (mid > at + len && at + len < total - 0.01f) { at += len; continue; }
             float t0 = Math.Clamp((s0 - at) / MathF.Max(1, len), 0, 1), t1 = Math.Clamp((s1 - at) / MathF.Max(1, len), 0, 1); if (t1 - t0 < 0.05f) { t0 = MathF.Max(0, t1 - 0.2f); t1 = MathF.Min(1, t0 + 0.2f); }
-            Vector2 p0 = Vector2.Lerp(WA(w), WB(w), t0), p1 = Vector2.Lerp(WA(w), WB(w), t1); var told = Sum(role, 100 + side, j, many, dug); ref var g = ref _groups[gi]; if (!Due(g, told, (p0 + p1) / 2)) return;
+            Vector2 p0 = Vector2.Lerp(WA(w), WB(w), t0), p1 = Vector2.Lerp(WA(w), WB(w), t1); ref var g = ref _groups[gi]; var told = Sticky(g.Number, Sum(role, 100 + side, j, many, dug)); if (!Due(g, told, (p0 + p1) / 2)) return;
             Tell(g.Number, role, told, new Told(OrderKind.Move, g.Number, p0.X, p0.Y, p1.X, p1.Y, What: 1)); return;
         }
     }
@@ -520,7 +521,7 @@ internal sealed partial class Commander
     private void OnWork(int gi, AideRole role, int w, int j, int many)
     {
         ref var g = ref _groups[gi]; var a = WA(w); var ab = WB(w) - a; Vector2 p0 = a + ab * (j / (float)many), p1 = a + ab * ((j + 1) / (float)many);
-        var told = Sum(role, 128 + w, j, many, _s.WState[w] >= (byte)AideLine.Dug ? 1 : 0); if (!Due(g, told, (p0 + p1) / 2)) return; Tell(g.Number, role, told, new Told(OrderKind.Move, g.Number, p0.X, p0.Y, p1.X, p1.Y, What: 1));
+        var told = Sticky(g.Number, Sum(role, 128 + w, j, many, _s.WState[w] >= (byte)AideLine.Dug ? 1 : 0)); if (!Due(g, told, (p0 + p1) / 2)) return; Tell(g.Number, role, told, new Told(OrderKind.Move, g.Number, p0.X, p0.Y, p1.X, p1.Y, What: 1));
     }
 
     /// <summary>A broken side's squads: to the support line behind it if dug, else the reserve trench, else beside the ship.</summary>

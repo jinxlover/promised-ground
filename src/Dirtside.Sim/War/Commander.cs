@@ -110,6 +110,8 @@ internal sealed partial class Commander
         var kinds = eyes.BuildingKinds; for (var i = 0; i < kinds.Count; i++) { var k = kinds[i]; if (k.Side != Side.Humans || !k.CanBuild || !Free(k.Cost)) continue; if (k.Does == Purpose.Trench && _trench < 0) _trench = k.Number; else if (k.Does == Purpose.Bank && _bank < 0) _bank = k.Number; }
         // The bunkers the player built: it may put its squads in them (it never builds one).
         var most = 0; for (var i = 0; i < kinds.Count; i++) most = Math.Max(most, kinds[i].Number + 1); _isBunker = new bool[most]; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Does == Purpose.Bunker && kinds[i].Number >= 0) _isBunker[kinds[i].Number] = true;
+        // Build 5: each kind's size and purpose, found once (asking for the kinds makes a new list)
+        _size = new float[most]; _does = new Purpose[most]; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Number >= 0) { _size[kinds[i].Number] = MathF.Max(kinds[i].HalfWide, kinds[i].HalfDeep); _does[kinds[i].Number] = kinds[i].Does; }
     }
 
     /// <summary>Nothing to pay at all.</summary>
@@ -398,7 +400,7 @@ internal sealed partial class Commander
     private void Line(int gi, AideRole role, int i, int j, int many)
     {
         ref var g = ref _groups[gi]; var a = A(i); var ab = B(i) - a; Vector2 p0 = a + ab * (j / (float)many), p1 = a + ab * ((j + 1) / (float)many);
-        var told = Sum(role, i, j, many, Dug(i) ? 1 : 0); var mid = (p0 + p1) / 2; if (!Due(g, told, mid)) return;
+        var told = Sticky(g.Number, Sum(role, i, j, many, Dug(i) ? 1 : 0)); var mid = (p0 + p1) / 2; if (!Due(g, told, mid)) return;
         Tell(g.Number, role, told, new Told(OrderKind.Move, g.Number, p0.X, p0.Y, p1.X, p1.Y, What: 1));
     }
 
@@ -408,6 +410,14 @@ internal sealed partial class Commander
     }
 
     private static int Sum(AideRole role, int i, int j, int many, int dug) => (int)role | (i & 255) << 4 | (j & 63) << 12 | (many & 63) << 18 | dug << 24;
+
+    /// <summary>Item 30, sticky posts: a squad keeps what it was told while its role, line and dug mark are the same and the squads on that line changed by one or less (one taken back,
+    /// one fallen): it isn't moved along the line for that. It is told again only if it strayed (<see cref="Due"/>).</summary>
+    private int Sticky(int group, int told)
+    {
+        var was = _s.Told[group]; if (was == 0 || (was & 0xFFF) != (told & 0xFFF) || (was >> 24 & 1) != (told >> 24 & 1)) return told;
+        var dm = Math.Abs((was >> 18 & 63) - (told >> 18 & 63)); return dm <= 1 ? was : told;
+    }
 
     /// <summary>A new plan for this squad, or it has stood 60 m and more from its place for 45 s.</summary>
     private bool Due(in GroupInfo g, int told, Vector2 at) => _s.Told[g.Number] != told || _tick - _s.ToldAt[g.Number] > 45 * ISimView.TicksPerSecond && Vector2.DistanceSquared(new(g.X, g.Z), at) > 60 * 60;
