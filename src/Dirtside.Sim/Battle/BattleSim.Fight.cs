@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         if (b.Hp > 0) { if (fresh) b.Xp += _d.Veterancy.Wound; return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at); return; }
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at); return; }
         if (b.Downs >= 2 || !b.Dice.Chance(downShare) || damage > b.Full * 2.2f) { Kill(i, push, torn, at); return; }
-        if (fresh) b.Xp += _d.Veterancy.Wound; b.Down = true; b.Downs++; Tally.WentDown++; b.Stable = false; b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
+        if (fresh) b.Xp += _d.Veterancy.Wound; b.Down = true; b.Heavy = !b.Dice.Chance(_d.Medics.Light); /* Build 5 (C0, C2): the wound roll, light or heavy; the men track builds what follows */ b.Downs++; Tally.WentDown++; b.Stable = false; b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
     }
 
     private void Fear(int squad, float x, float z, float much)

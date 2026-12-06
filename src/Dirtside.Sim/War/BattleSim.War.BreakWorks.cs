@@ -66,7 +66,7 @@ public sealed partial class BattleSim
         var y = Y; if (y.WreckCount == 0) return false; for (var w = 0; w < YardBook.Wrecks; w++) if (y.WreckUsed[w] && y.WreckYard[w] == yard && y.WreckThing[w] == thing) return true; return false;
     }
 
-    private void ClearWreck(int w) { var y = Y; if (!y.WreckUsed[w]) return; y.WreckUsed[w] = false; y.WreckBy[w] = -1; y.WreckThing[w] = -1; y.WreckCount = Math.Max(0, y.WreckCount - 1); }
+    private void ClearBeltWreck(int w) { var y = Y; if (!y.WreckUsed[w]) return; y.WreckUsed[w] = false; y.WreckBy[w] = -1; y.WreckThing[w] = -1; y.WreckCount = Math.Max(0, y.WreckCount - 1); }
 
     /// <summary>Once a second: wrecks that Engineers mended (or the player took up) are gone, and what fell there is picked up and goes back to the ship; a bug that was sent for a wreck
     /// and does something else now lets it go.</summary>
@@ -76,9 +76,9 @@ public sealed partial class BattleSim
         for (var w = 0; w < YardBook.Wrecks; w++)
         {
             if (!y.WreckUsed[w]) continue; var by = y.WreckBy[w]; if (by >= 0 && (!_b[by].Able || _task[by].Duty != Duty.Fetch || _task[by].Other != WreckJob(w))) y.WreckBy[w] = -1;
-            var g = Grid(y.WreckYard[w]); var id = y.WreckThing[w]; if (g is null || (uint)id >= (uint)g.Works.Count) { ClearWreck(w); continue; }
+            var g = Grid(y.WreckYard[w]); var id = y.WreckThing[w]; if (g is null || (uint)id >= (uint)g.Works.Count) { ClearBeltWreck(w); continue; }
             ref var t = ref g.Works.Things[id]; if (!t.Live && !t.Gone) continue;
-            for (var q = 1; q < WarState.Goods; q++) ship.Has[q] += y.WreckFell[w * WarState.Goods + q]; ClearWreck(w);
+            for (var q = 1; q < WarState.Goods; q++) ship.Has[q] += y.WreckFell[w * WarState.Goods + q]; ClearBeltWreck(w);
         }
     }
 
@@ -176,7 +176,7 @@ public sealed partial class BattleSim
             if (!th.Gone) TakeUp(wg, y.WreckThing[w]); // nothing left to mend
         }
         var all = y.WreckIron[w]; for (var q = 1; q < WarState.Goods; q++) all += y.WreckFell[w * WarState.Goods + q];
-        b.Load = (byte)Good.Iron; b.Many = (ushort)Math.Clamp(all, 1, ushort.MaxValue); b.Wait = 0; Do(ref b, Act.Carry); ClearWreck(w);
+        b.Load = (byte)Good.Iron; b.Many = (ushort)Math.Clamp(all, 1, ushort.MaxValue); b.Wait = 0; Do(ref b, Act.Carry); ClearBeltWreck(w);
     }
 }
 

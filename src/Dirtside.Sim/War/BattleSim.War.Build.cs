@@ -446,7 +446,7 @@ public sealed partial class BattleSim
 
     // ---- People, trucks, research: two lines at the ship
 
-    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore"];
+    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore", "Not enough rockets"];
     private static readonly string MostWorkers = $"Most workers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 

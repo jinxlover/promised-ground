@@ -79,8 +79,10 @@ public sealed partial class BattleData
     /// <summary>The Plough, the Engineers' digging machine. Most: at once. Crew: people on it. LineTeams, BuildTeams: it works as so many teams of Engineers on trench lines and on the rest.
     /// WorkReach: metres from its work. KeepAway: it backs off from bugs this near; Calm: seconds without them before it goes back.</summary>
     public sealed record PloughData(int Most = 4, int Crew = 2, float Health = 3000, float LineTeams = 4, float BuildTeams = 2, float WorkReach = 6, float KeepAway = 80, float Calm = 20);
-    /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.</summary>
-    public sealed record MedicsData(float Reach = 60, float Danger = 80, float Calm = 10, float Carry = 0.6f, float Wake = 60);
+    /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.
+    /// Build 5 (C2; the men track): Light: the share of men going down whose wound is light (bandaged, up in the field); the rest are heavy (carried to the hospital). Heal: seconds a heavy wound
+    /// needs in the hospital. HeavyBleed: seconds a bandaged heavy wound lies before he bleeds out if nobody carries him.</summary>
+    public sealed record MedicsData(float Reach = 60, float Danger = 80, float Calm = 10, float Carry = 0.6f, float Wake = 60, float Light = 0.4f, float Heal = 120, float HeavyBleed = 600);
     /// <summary>One kind of squad kit, fitted at a fitting hall. Needs: its research. Swap: the job (Battle/State.cs Role) that Many riflemen take; Grenades: each man then carries; Reach: added to their throw;
     /// Armour: added front and side; Walk: times their speed; Treat: medics treat this share faster; Charges: the engineer carries; Smoke: grenades that become smoke tins.</summary>
     public sealed record KitData(string Name, string Shown, string Means, string? Needs, float Seconds, int Iron, int Copper, int Coal, int Food, string? Swap = null, int Many = 0, int Grenades = 0, float Reach = 0,

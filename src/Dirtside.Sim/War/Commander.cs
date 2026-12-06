@@ -17,7 +17,9 @@ internal enum AideLine : byte { Planned, Digging, Dug, Manned, Left }
 /// <summary>What a squad under the commander was told last: where it stands in the plan.</summary>
 internal enum AideRole : byte { None, Front, Keep, Reserve, Dig, Screen, Work, Park,
     /// <summary>Build 4: a lone squad sent into a bunker (commander.bunkerReach).</summary>
-    Bunker }
+    Bunker,
+    /// <summary>Build 5 (C0; commander W4): left at the base on Advance, a quarter of its squads (commander.garrisonShare, at least garrisonMin), in bunkers first, on the threatened side.</summary>
+    Garrison }
 
 /// <summary>The commander's whole state, plain numbers in fixed arrays, so it is saved with the war (WarState.Aide).</summary>
 internal sealed class AideState

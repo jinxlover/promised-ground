@@ -55,6 +55,9 @@ internal struct Body
     // Within: the building he is inside (its Number), or when Where is 4 the truck's body index; -1 none. Port: his place in that building (a slit, a nest, a bed), -1. By: the building kind he idles at, -1.
     // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building (as BodyView.Where). Kit: a bit for each kit kind he carries (bit k: KitInfo.Number k; kit-vet, BattleSim.War.Kit.cs).
     public float Gassed, Xp; public bool Asleep, Marked; [Starts(-1)] public int Within; [Starts(-1)] public int Port; [Starts(-1)] public int By; public byte Where, Level; public ushort Kit;
+    // ---- Build 5 (C0). Heavy: when he went down, the wound roll made it heavy (war.json medics.light is the share of light ones): he needs a medic to carry him to the hospital and
+    // bleeds out over medics.heavyBleed if nobody comes (men W2 builds the consequences). Pose: the pose he keeps out of cover; PoseAt: the tick of the order it was picked for (men W2).
+    public bool Heavy; public BodyPose Pose; public int PoseAt;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -115,6 +118,10 @@ internal sealed class Squad
     public int Band = -1, Enter = -1, CoverSeen, IdleSince; public byte Aide;
     /// <summary>Told Hold (H) by the player: they stay where they are and never go looking for cover by themselves (the cover track, BattleSim.War.Cover.cs).</summary>
     public bool Holds;
+    /// <summary>Build 5 (C0). Forced: the order they carry out was a double right-click (<see cref="Dirtside.Sim.Order.Force"/>): no seeking cover, no breaking off, no going to ground until
+    /// they arrive (men W2). AnchorX, AnchorZ: a builder team's last Move or Hold spot, round which it takes its own jobs within war.json builders.reach (builders W2); NaN: none yet.
+    /// (Squad.Anchor, an older field, is the man the squad's posts hang on; this is not that.)</summary>
+    public bool Forced; public float AnchorX = float.NaN, AnchorZ = float.NaN;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
