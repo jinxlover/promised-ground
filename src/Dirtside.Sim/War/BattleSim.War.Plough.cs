@@ -190,7 +190,9 @@ public sealed partial class BattleSim
                 if (was < PloughDumpAt && now >= PloughDumpAt) PloughDump(i, ref r, scoop);
                 if (now >= 1) { if (work) { now -= 1; r.Shells = 0; _h.Add(new Happening(HappeningKind.Plough, 0, b.Id, -1, 0, b.X, b.Z, 0, default, 0)); } else { now = 0; r.AimPitch = float.NaN; } }
                 r.ArmPhase = now; if (float.IsFinite(r.AimPitch)) { r.AimPitch = PloughArm(now, r.TurnTo, r.Ranged != 0); r.AimYaw = PloughSlew(now, r.AimX, r.AimZ); }
+                r.AimYaw = MathF.IEEERemainder(r.AimYaw, MathF.Tau);
             }
+            if (work && s!.Long > 0) b.Yaw = MathF.IEEERemainder(b.Yaw + Math.Clamp(Angle(b.Yaw, r.AimX + MathF.PI), -_d.Kinds[b.Kind].Turn * Dt, _d.Kinds[b.Kind].Turn * Dt), MathF.Tau); // at a line the hull turns to face on along it, away from the cut; the deck looks back over it
             b.AimYaw = r.AimYaw; b.AimPitch = r.AimPitch; // the picture: the deck's bearing; the arm (NaN stowed)
         }
     }
