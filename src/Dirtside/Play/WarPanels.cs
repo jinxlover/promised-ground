@@ -199,7 +199,7 @@ public sealed class WarPanels : IPlayPart
     {
         var n = _war!.CopyStore(b.Number, _store); var want = -1f; ui.Space(4);
         for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Most <= 0 && g.Has == 0) continue; ui.Text($"{_war.NameOf(g.Good)}: {g.Has} of {g.Most}{(g.Coming > 0 ? $", {g.Coming} coming" : "")}{(g.Want > 0 ? $", kept at {g.Want}" : "")}", g.Has == 0 && g.Want > 0 ? Amber : Ui.Bone, 14); if (g.Good == Good.Rounds && g.Most > 0) want = MathF.Round(g.Want * 100f / g.Most); } // Most: the room for this one kind
-        var minutes = Minutes(b.Number); ui.Text(minutes < 0 ? "Nobody has drawn from it yet." : $"About {minutes:0} minutes of fighting left here, as they shoot now.", minutes is >= 0 and < 5 ? Red : Green, 14);
+        var minutes = Minutes(b.Number); ui.Call("depot.minutes"); ui.Text(minutes < 0 ? "Minutes of fighting left: nobody has drawn from it yet." : $"Minutes of fighting left: about {minutes:0}, as they shoot now.", minutes is >= 0 and < 5 ? Red : Green, 14);
         if (want >= 0) { var v = want; ui.Call("depot.want"); if (ui.Slider("depot.want.slider", "Keep it filled to (%)", ref v, 0, 100, "0")) c.Battle.Give(new Order(OrderKind.Want, b.Number, What: (int)MathF.Round(v))); }
         for (var i = 0; i < _linesN; i++) if (_lines[i].To == b.Number) Line(ui, _lines[i]);
     }

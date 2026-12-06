@@ -132,7 +132,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>Who is told that something named was pressed.</summary>
     public Deeds? Deeds { get; set; }
     private string _call = ""; private readonly Dictionary<string, (UiPlace Where, int Frame)> _called = [];
-    /// <summary>The next button, toggle, row of tabs or slider is called this ("build.mine"). Pressing it is the deed "press build.mine".</summary>
+    /// <summary>The next button, toggle, row of tabs, slider or line of words is called this ("build.mine"). Pressing it is the deed "press build.mine".</summary>
     public void Call(string name) => _call = name;
     /// <summary>Something that isn't a button is called this: a strip, a piece of the window.</summary>
     public void Call(string name, Vector2 at, Vector2 size) => _called[name] = (new UiPlace(at, size), _frame);
@@ -148,7 +148,8 @@ public sealed class Ui(UiPass pass) : IUi
 
     public void Text(string text, Vector4? colour = null, float size = 15)
     {
-        size *= Ink / 15; var line = size * 1.35f; var room = Rest; var same = _same; foreach (var l in same ? [text] : Wrap(text, room, size)) { var at = Place(same ? Measure(l, size) : room, same ? Row : line); Letters(at + new Vector2(0, same ? (Row - size * 1.2f) / 2 : 0), l, colour ?? Bone, size); if (!same) _next -= Gap; } if (!same) _next += Gap;
+        size *= Ink / 15; var line = size * 1.35f; var room = Rest; var same = _same; var first = new Vector2(float.NaN); var lines = 0; foreach (var l in same ? [text] : Wrap(text, room, size)) { var at = Place(same ? Measure(l, size) : room, same ? Row : line); if (lines++ == 0) first = at; Letters(at + new Vector2(0, same ? (Row - size * 1.2f) / 2 : 0), l, colour ?? Bone, size); if (!same) _next -= Gap; } if (!same) _next += Gap;
+        if (_call != "" && lines > 0) { _called[_call] = (new UiPlace(first, new Vector2(same ? Measure(text, size) : room, same ? Row : lines * line)), _frame); _call = ""; } // Build 5: words can be named too, so the tutorial can point at a line ("depot.minutes")
         if (!same && text.Length < 60) _right = _left + Measure(text, size);
     }
 
