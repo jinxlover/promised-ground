@@ -9,7 +9,7 @@ using Dirtside.Gore;
 
 namespace Dirtside.Play;
 
-/// <summary>One box, letter or thick line, a piece of the land's map, or the picture, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line, 3 map (Uv: which part of it, 0..1; y how dark the unseen is), 4 the picture (the logo); y corner radius or half width.</summary>
+/// <summary>One box, letter or thick line, a piece of the land's map, or the picture, in window pixels (shaders/ui.vert). Kind: x 0 box, 1 letter, 2 line, 3 map (Uv: which part of it, 0..1; y how dark the unseen is), 4 the picture (the logo), 5 a research icon (Uv: its place in the icons' sheet; y how grey); y corner radius or half width.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct UiPiece { public Vector4 At, Uv, Colour, Clip, Kind; }
 
@@ -27,6 +27,9 @@ public sealed unsafe class UiPass : IDisposable
     public Texture? Logo { get; }
     /// <summary>The logo's own colours are dark: it wants a light ground.</summary>
     public bool DarkLogo { get; }
+    /// <summary>The research tree's icons in one sheet (assets/ui/tech/atlas.png, made by tools/icons/make_tech_icons.py), and where each lies in it. Null: not there; the cards show their names only.</summary>
+    public Texture? Icons { get; }
+    public IReadOnlyDictionary<string, Vector4> IconPlaces { get; } = new Dictionary<string, Vector4>();
 
     public readonly record struct Letter(int U, int V, int W, int H, int X, int Y, float Wide);
 
@@ -34,7 +37,7 @@ public sealed unsafe class UiPass : IDisposable
     {
         _gpu = gpu; Font = Font.Find(); Friendly = Font.FindFriendly(); _pieces = new LiveBuffer<UiPiece>(gpu, Most); _staging = new LiveBuffer<byte>(gpu, Sheet * Sheet, VkBufferUsageFlags.TransferSrcBit);
         _sheet = new GpuImage(gpu, Sheet, Sheet, VkFormat.R8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest); Map = new Ground.LandMapGpu(gpu); _smooth = Sync.CreateSampler(gpu, VkFilter.Linear);
-        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
+        const VkShaderStageFlags stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit; _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, stages)]);
         _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _pieces.Buffer, _pieces.Bytes); _sets.WriteSampled(0, 1, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
         _sets.WriteSampled(0, 2, Map.Land.View, _smooth, VkImageLayout.ShaderReadOnlyOptimal); _sets.WriteSampled(0, 3, Map.Seen.View, _smooth, VkImageLayout.ShaderReadOnlyOptimal);
         try
@@ -48,9 +51,26 @@ public sealed unsafe class UiPass : IDisposable
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Console.Error.WriteLine($"The logo could not be read: {e.Message}"); }
         if (Logo is { } l) _sets.WriteSampled(0, 4, l.View, l.Sampler, VkImageLayout.ShaderReadOnlyOptimal); else _sets.WriteSampled(0, 4, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
+        try { (Icons, IconPlaces) = LoadIcons(gpu); } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException) { Console.Error.WriteLine($"The research icons could not be read: {e.Message}"); }
+        if (Icons is { } ic) _sets.WriteSampled(0, 5, ic.View, ic.Sampler, VkImageLayout.ShaderReadOnlyOptimal); else _sets.WriteSampled(0, 5, _sheet.View, _sampler, VkImageLayout.ShaderReadOnlyOptimal);
         _layout = gpu.Device.CreatePipelineLayout([_sets.Layout], [new VkPushConstantRange { StageFlags = stages, Offset = ByteSize.Zero, Size = ByteSize.Of<Vector4>() }], null);
         _pipeline = Pipelines.CreateGraphics(gpu, _layout, "ui.vert", "ui.frag", null, window, VkFormat.Undefined, VkCullModeFlags.None, GraphicsOptions.Particles);
         gpu.SubmitAndWait(c => _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit));
+    }
+
+    /// <summary>The research icons' sheet and its places (u0, v0, u1, v1 by icon name), or nothing when the files aren't there.</summary>
+    private static (Texture?, IReadOnlyDictionary<string, Vector4>) LoadIcons(GpuContext gpu)
+    {
+        var folder = Path.Combine(AssetFolder.Find(), "ui", "tech"); string png = Path.Combine(folder, "atlas.png"), json = Path.Combine(folder, "atlas.json"); if (!File.Exists(png) || !File.Exists(json)) return (null, new Dictionary<string, Vector4>());
+        var places = ReadIconPlaces(File.ReadAllText(json)); return (TextureLoad.Upload(gpu, TextureLoad.Decode(png), srgb: false), places);
+    }
+
+    /// <summary>atlas.json's "icons": name to [u0, v0, u1, v1]. Anything else in it is skipped.</summary>
+    public static Dictionary<string, Vector4> ReadIconPlaces(string json)
+    {
+        var places = new Dictionary<string, Vector4>(); using var doc = System.Text.Json.JsonDocument.Parse(json); if (!doc.RootElement.TryGetProperty("icons"u8, out var icons)) return places;
+        foreach (var p in icons.EnumerateObject()) if (p.Value.ValueKind == System.Text.Json.JsonValueKind.Array && p.Value.GetArrayLength() == 4) { var v = p.Value; places[p.Name] = new Vector4(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle(), v[3].GetSingle()); }
+        return places;
     }
 
     /// <summary>A letter at this many pixels, from the sheet or made now.</summary>
@@ -88,6 +108,6 @@ public sealed unsafe class UiPass : IDisposable
 
     public void Dispose()
     {
-        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); Logo?.Dispose(); d.DestroySampler(_sampler, null); d.DestroySampler(_smooth, null); Map.Dispose(); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
+        var d = _gpu.Device; d.DestroyPipeline(_pipeline, null); d.DestroyPipelineLayout(_layout, null); _sets.Dispose(); Logo?.Dispose(); Icons?.Dispose(); d.DestroySampler(_sampler, null); d.DestroySampler(_smooth, null); Map.Dispose(); _sheet.Dispose(); _staging.Dispose(); _pieces.Dispose();
     }
 }

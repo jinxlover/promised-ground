@@ -256,6 +256,8 @@ public interface IWar : ICommanded
     int CopyFence(Span<FenceView> into) => 0;
     /// <summary>The research queue: make numbers (<see cref="MakeInfo.Number"/>) in order, the first being researched.</summary>
     int CopyResearch(Span<int> into) => 0;
+    /// <summary>What knowing this research (a make number) opens, in words ("": nothing named). For the research tree's card; asked by the panel, not each tick.</summary>
+    string Unlocks(int make) => "";
 }
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>

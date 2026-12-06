@@ -278,6 +278,22 @@ public sealed class Ui(UiPass pass) : IUi
     public void Logo(Vector2 at, Vector2 size) => Into.Add(new UiPiece { At = new Vector4(at * Scale, (at.X + size.X) * Scale, (at.Y + size.Y) * Scale), Uv = new Vector4(0, 0, 1, 1), Colour = Vector4.One, Clip = NoClip, Kind = new Vector4(4, 0, 0, 0) });
     public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) => Stroke(a, b, colour, width);
 
+    // ---- Build 4, the research tree (Play/ResearchTree.cs): pictures from the icons' sheet, and its own mouse inside a panel
+    /// <summary>A research icon from assets/ui/tech (its name as in war.json's "icon"), clipped like everything else in the panel. grey 0..1 takes its colour away, fade its alpha. False: no such icon (draw something else).</summary>
+    public bool Icon(Vector2 at, Vector2 size, string name, float grey = 0, float fade = 1)
+    {
+        if (!pass.IconPlaces.TryGetValue(name, out var uv) || pass.Icons is null) return false;
+        Into.Add(new UiPiece { At = new Vector4(at * Scale, (at.X + size.X) * Scale, (at.Y + size.Y) * Scale), Uv = uv, Colour = new Vector4(1, 1, 1, fade), Clip = _clip, Kind = new Vector4(5, grey, 0, 0) }); return true;
+    }
+    /// <summary>A box in the open panel that answers the mouse like a button does (hover, held, clicked), without drawing anything. Later boxes under an earlier held one don't take the press.</summary>
+    public (bool Hover, bool Held, bool Clicked) Area(string id, Vector2 at, Vector2 size) => Touch(_pid + "/" + id, at, size);
+    /// <summary>The mouse this frame, in points; how far it moved; the wheel's turn if it was over a panel (0 otherwise).</summary>
+    public Vector2 Mouse => _mouse;
+    public Vector2 Moved => _moved;
+    public float Wheel => _wheel;
+    /// <summary>The panel under the mouse is this one (by id).</summary>
+    public bool Over(string id) => _hot is not null && _panes.TryGetValue(id, out var p) && ReferenceEquals(p, _hot);
+
     // ---- On the ground
 
     public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2)
