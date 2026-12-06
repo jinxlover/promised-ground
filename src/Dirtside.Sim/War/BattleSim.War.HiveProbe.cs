@@ -81,10 +81,11 @@ public sealed partial class BattleSim
         if (s.Recent <= 0) return 0; var pd = Pd; var age = (_tick - s.RecentAt) * Dt; return age <= pd.StrikeWithin ? s.Recent : s.Recent * MathF.Exp(-(age - pd.StrikeWithin) / MathF.Max(1, pd.Remember));
     }
 
-    /// <summary>How sure it is of what it believes there, 0..1: 1 - e^-(its probes' weight + what fresh sightings add, at most probe.sightMost).</summary>
+    /// <summary>How sure it is of what it believes there, 0..1: 1 - e^-(its probes' weight + what fresh sightings add, at most probe.sightMost). Sightings only sharpen what its probes began:
+    /// a place it never probed is 0% sure, so it wants probe.rMax times what it believes (the owner: "unprobed they want three times").</summary>
     private float Confidence(int sector)
     {
-        if (sector < 0) return 0; var pd = Pd; ref readonly var s = ref _hive.Sectors.Sectors[sector]; return 1 - MathF.Exp(-(ProbeWeight(s) + MathF.Min(pd.SightMost, pd.SightWorth * s.Fresh)));
+        if (sector < 0) return 0; var pd = Pd; ref readonly var s = ref _hive.Sectors.Sectors[sector]; var w = ProbeWeight(s); if (w <= 0) return 0; return 1 - MathF.Exp(-(w + MathF.Min(pd.SightMost, pd.SightWorth * s.Fresh)));
     }
 
     /// <summary>Times what it believes it needs that it wants before it attacks: probe.rMax knowing nothing, probe.rMin when sure.</summary>

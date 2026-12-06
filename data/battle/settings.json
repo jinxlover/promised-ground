@@ -931,7 +931,7 @@
       "probe.again": {"name": "A place is probed again after (s)", "means": "", "range": [10, 3600]},
       "probe.edge": {"name": "A probe waits so far off before it hits (m)", "means": "", "range": [0, 2000]},
       "probe.remember": {"name": "A probe counts towards its confidence for (s)", "means": "Fully for the strike-within seconds, then less and less.", "range": [30, 7200]},
-      "probe.sightWorth": {"name": "Confidence from each fresh sighting", "means": "", "range": [0, 2]},
+      "probe.sightWorth": {"name": "Confidence from each fresh sighting", "means": "Only where its probes have been lately: a place never probed stays 0% sure.", "range": [0, 2]},
       "probe.sightMost": {"name": "Most confidence from sightings alone", "means": "", "range": [0, 5]},
       "probe.slowAfter": {"name": "An answer slower than (s) is slow", "means": "Guns firing or men coming, after a probe first meets them.", "range": [1, 600]},
       "probe.menWithin": {"name": "Men it saw count within (m) of an aim", "means": "", "range": [50, 3000], "more": true},

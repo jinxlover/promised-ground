@@ -44,3 +44,10 @@ again 300, edge 450, remember 600, sightWorth 0.1, sightMost 0.5, slowAfter 30, 
 - [x] Sectors, probes, confidence gate, weak spot, need sums in data, F12 thoughts
 - [x] Checks, each seen failing once
 - [x] Report
+
+## Review (wave 2 review, 5 December 2026)
+- **Fixed, serious:** Defend's moved need sum had swallowed the next statement into a `//` comment, so nests already defending were never counted or sent on. Each think it pulled more free nests out until most of the Hive was "defending" any threat. Now a `/* */` comment. New check `DefendersAlreadyOutAreCounted` (seen failing with the bug back: 1 nest became 4).
+- **Fixed, owner's words:** fresh sightings alone made an unprobed place up to 39% sure, so it wanted 2.3 times, not the owner's "three times". Sightings now only sharpen a place its probes have been to lately; never probed is 0% sure (rMax). The `probe.sightWorth` settings line says so.
+- Checked and fine: no per-tick allocation (strings only when it speaks), every probe, aim and call-back goes through `Decide` (the Seat), fair reads only (its known buildings, seen squares, stings and shells on its own nests), new state saved (plain fields), all numbers in hive.json with settings lines, no old/new switch.
+- Left as is (noted): probes take the smallest free nest without honouring `hive.keep` (at most `probe.probes` 3 small nests); a sector forgotten when nothing is known there loses what its probes measured.
+- Run once: the three B4ProbeTests pass. The game was not run.
