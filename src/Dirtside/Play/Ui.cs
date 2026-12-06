@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
@@ -281,12 +282,57 @@ public sealed class Ui(UiPass pass) : IUi
     public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) => Stroke(a, b, colour, width);
 
     // ---- Build 4, the research tree (Play/ResearchTree.cs): pictures from the icons' sheet, and its own mouse inside a panel
-    /// <summary>A research icon from assets/ui/tech (its name as in war.json's "icon"), clipped like everything else in the panel. grey 0..1 takes its colour away, fade its alpha. False: no such icon (draw something else).</summary>
+    /// <summary>A research icon from assets/ui/icons (its name as in war.json's "icon"; v0.1.1: any name on the sheet), clipped like everything else in the panel. grey 0..1 takes its colour away, fade its alpha. False: no such icon (draw something else).</summary>
     public bool Icon(Vector2 at, Vector2 size, string name, float grey = 0, float fade = 1)
     {
         if (!pass.IconPlaces.TryGetValue(name, out var uv) || pass.Icons is null) return false;
         Into.Add(new UiPiece { At = new Vector4(at * Scale, (at.X + size.X) * Scale, (at.Y + size.Y) * Scale), Uv = uv, Colour = new Vector4(1, 1, 1, fade), Clip = _clip, Kind = new Vector4(5, grey, 0, 0) }); return true;
     }
+    // ---- v0.1.1 (A4): icons, prices, tiles and cost cards from the one icon sheet (assets/ui/icons). Play/CostCard.cs lays them out; words stand in where the sheet or a name is missing.
+
+    /// <summary>The sheet is there and holds this name.</summary>
+    public bool HasIcon(string name) => pass.Icons is not null && pass.IconPlaces.ContainsKey(name);
+    private Func<string, float, float>? _measureFn; private Func<string, bool>? _hasFn; private readonly Dictionary<string, string> _iconWords = [];
+    private Func<string, float, float> MeasureFn => _measureFn ??= Measure; private Func<string, bool> HasFn => _hasFn ??= HasIcon;
+    /// <summary>The last tile drawn is under the mouse (for its card), and where it stood.</summary>
+    public bool LastHover { get; private set; }
+    public UiPlace LastTile { get; private set; }
+
+    public bool Icon(string name, Vector2 at, float size, Vector4? tint = null)
+    {
+        if (HasIcon(name)) { Into.Add(new UiPiece { At = new Vector4(at * Scale, (at.X + size) * Scale, (at.Y + size) * Scale), Uv = pass.IconPlaces[name], Colour = tint ?? Vector4.One, Clip = _clip, Kind = new Vector4(5, 0, 0, 0) }); return true; }
+        if (!_iconWords.TryGetValue(name, out var word)) { if (_iconWords.Count > 500) _iconWords.Clear(); _iconWords[name] = word = Fallback.Word(name); }
+        var s = MathF.Max(9, size * 0.6f); TextAt(at + new Vector2(0, (size - s * 1.2f) / 2), word, tint ?? Bone, s); return false;
+    }
+
+    public void Price(Cost cost, float size = 14, Func<Good, int>? have = null) => Price(cost, size, have, 0, 0);
+    /// <summary>A price row in the open panel, with the time it takes and the workers it takes (0: left out).</summary>
+    public void Price(Cost cost, float size, Func<Good, int>? have, float seconds, int crew)
+    {
+        var w = CostCard.RowWide(cost, size, seconds, crew, MeasureFn, HasFn); var at = Place(MathF.Max(w, 1), size + 4); CostCard.Row(this, at + new Vector2(0, 2), cost, size, have, seconds, crew, MeasureFn, HasFn);
+    }
+
+    public bool Tile(string picture, string label, float width, string? off = null) => Tile(picture, label, width, off, null, null);
+    /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason in red on the tile and under the mouse). True when clicked and it can be had.</summary>
+    public bool Tile(string picture, string label, float width, string? off, Cost? cost, Func<Good, int>? have)
+    {
+        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, !string.IsNullOrEmpty(off)); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
+        if (hover && !string.IsNullOrEmpty(off)) _tip = off; LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
+        CostCard.TileFace(this, at, width, picture, label, off, hover, held, cost, have, MeasureFn, HasFn); return clicked && off is null;
+    }
+
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have = null) => Card(picture, title, means, cost, seconds, have, 0, null);
+    /// <summary>A cost card, over everything and never clipped: beside the open panel at the last thing in it (a tile), or by the mouse outside a panel (what is in hand while placing).
+    /// crew: workers it takes from the idle ones (0: none). reason: why it can't be had now, in red (null or "": nothing).</summary>
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason)
+    {
+        var size = CostCard.CardSize(picture, title, means, cost, seconds, crew, reason, MeasureFn, HasFn); Vector2 at;
+        if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, _rowTop); }
+        else at = _mouse + new Vector2(22, 22);
+        at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
+        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
+    }
+
     /// <summary>A box in the open panel that answers the mouse like a button does (hover, held, clicked), without drawing anything. Later boxes under an earlier held one don't take the press.</summary>
     public (bool Hover, bool Held, bool Clicked) Area(string id, Vector2 at, Vector2 size) => Touch(_pid + "/" + id, at, size);
     /// <summary>The mouse this frame, in points; how far it moved; the wheel's turn if it was over a panel (0 otherwise).</summary>

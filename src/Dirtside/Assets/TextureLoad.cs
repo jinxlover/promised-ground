@@ -131,7 +131,9 @@ public static unsafe class TextureLoad
         }
     }
 
-    public static Texture Upload(GpuContext gpu, DecodedImage decoded, bool srgb)
+    /// <param name="clamp">v0.1.1 (the icon sheet): the sampler clamps to the edge instead of repeating, so pictures on a sheet's edge don't wrap to the far side.</param>
+    /// <param name="mostLevels">v0.1.1: at most this many mip levels (the icon sheet: 4, so its 16 px gaps are still 2 px at the smallest); 0 or less: the full chain.</param>
+    public static Texture Upload(GpuContext gpu, DecodedImage decoded, bool srgb, bool clamp = false, int mostLevels = 0)
     {
         var format = srgb ? VkFormat.R8G8B8A8SRGB : VkFormat.R8G8B8A8UNorm;
         const VkFormatFeatureFlags needed = VkFormatFeatureFlags.BlitSrcBit | VkFormatFeatureFlags.BlitDstBit
@@ -142,7 +144,7 @@ public static unsafe class TextureLoad
 
         var width = decoded.Width;
         var height = decoded.Height;
-        var levels = MipLevelCount(width, height);
+        var levels = MipLevelCount(width, height); if (mostLevels > 0) levels = Math.Min(levels, mostLevels);
         var size = ByteSize.Of<byte>() * decoded.Rgba.Length;
 
         Check(gpu.Allocator.CreateImage(
@@ -200,9 +202,9 @@ public static unsafe class TextureLoad
                     MagFilter = VkFilter.Linear,
                     MinFilter = VkFilter.Linear,
                     MipmapMode = VkSamplerMipmapMode.Linear,
-                    AddressModeU = VkSamplerAddressMode.Repeat,
-                    AddressModeV = VkSamplerAddressMode.Repeat,
-                    AddressModeW = VkSamplerAddressMode.Repeat,
+                    AddressModeU = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
+                    AddressModeV = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
+                    AddressModeW = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
                     AnisotropyEnable = true,
                     MaxAnisotropy = MathF.Min(MaxAnisotropy, limit),
                     MinLod = 0f,

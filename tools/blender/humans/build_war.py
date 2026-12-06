@@ -3,12 +3,15 @@
     blender -b --factory-startup --python tools/blender/humans/build_war.py -- build [kind ...] [--out DIR]
     blender -b --factory-startup --python tools/blender/humans/build_war.py -- render [kind ...] --pics DIR [--round N]
     blender -b --factory-startup --python tools/blender/humans/build_war.py -- kitshot|anchor|base --pics DIR [--round N]
+    blender -b --factory-startup --python tools/blender/humans/build_war.py -- card [kind ...] [--pics DIR]
 
 build   writes <kind>.place and <kind>_ruin.place (three levels each) into DIR (default: this repo's assets/places).
 render  shape renders on grey ground: <kind>_r<N>_front34.png and <kind>_r<N>_stages.png (being built at 1/4, 1/2 and 3/4 with its scaffold, built, damaged, ruin).
 kitshot the existing bastion hall and chimney from the game camera (round 1, first picture).
 anchor  the style anchor, the ammunition works: game camera, front three-quarter, dusk, and beside the box it replaces.
 base    every building laid out together, seen from the game camera.
+card    v0.1.1 (A4): each building's card picture, building.<kind>.png (768 px) into DIR (default this repo's assets/ui/cards): front34 on a
+        clear background in plain even light, no man beside it. tools/icons/make_icons.py puts them on the icon sheet as card.building.<kind>.
 
 One function per war.json kind, named exactly as the kind, so PlacesPart finds <kind>.place with no lookup. Sizes come from
 data/battle/war.json (halfWide, halfDeep, height); the walls stay inside the footprint, only thin parts (chimneys, masts, horns,
@@ -1270,9 +1273,22 @@ def shoot(cam, path, target, az, el, width, res):
     cam.data.sensor_fit = "AUTO"; bb.shoot(cam, path, target, az, el, width, res); print("render:", path, flush=True)
 
 
-def front34(cam, mats, name, path):
-    k = whole(name); lo, hi = bounds(k); o = to_mesh(k, name, mats); m = man(hi.x + .8, hi.z - .3)
-    w = max(hi.x - lo.x + 3, (hi.z - lo.z) * .9, (hi.y - lo.y) * 1.5, 4.0) * 1.12; shoot(cam, path, ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 * .8, (lo.z + hi.z) / 2), 32, 24, w, (1200, 860)); bpy.data.objects.remove(o); bpy.data.objects.remove(m)
+def front34(cam, mats, name, path, card=False):
+    """Front three-quarter, a little from above. card (v0.1.1): square, the whole building in the frame, no man beside it (card_stage gives the clear background)."""
+    k = whole(name); lo, hi = bounds(k); o = to_mesh(k, name, mats); m = None if card else man(hi.x + .8, hi.z - .3)
+    if card: w = max(math.hypot(hi.x - lo.x, hi.z - lo.z), (hi.y - lo.y) * 1.3, 3.0) * 1.08; shoot(cam, path, ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), 32, 24, w, (768, 768))
+    else: w = max(hi.x - lo.x + 3, (hi.z - lo.z) * .9, (hi.y - lo.y) * 1.5, 4.0) * 1.12; shoot(cam, path, ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 * .8, (lo.z + hi.z) / 2), 32, 24, w, (1200, 860))
+    bpy.data.objects.remove(o)
+    if m: bpy.data.objects.remove(m)
+
+
+def card_stage():
+    """v0.1.1 (A4): the cards' stage. No ground, a see-through background and plain even light, so the shape reads (the owner, 6 Dec 2026)."""
+    sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 16; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.render.film_transparent = True
+    sc.render.threads_mode = "FIXED"; sc.render.threads = 8; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
+    w = bpy.data.worlds.new("even"); w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.8, .8, .8, 1); bg.inputs[1].default_value = 1.1; sc.world = w
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 2.6; sun.data.color = (1, .98, .95); sun.data.angle = math.radians(2); sun.rotation_euler = (math.radians(40), 0, math.radians(30)); sc.collection.objects.link(sun)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; return cam
 
 
 def to_mesh(k, name, mats, at_=(0, 0, 0)):
@@ -1302,6 +1318,7 @@ def main():
     opt = lambda key, d=None: argv[argv.index(key) + 1] if key in argv else d
     if opt("--out"): kit.PLACES = os.path.abspath(opt("--out"))
     pics = opt("--pics"); rnd = opt("--round", "1"); what = argv[0] if argv else "build"; names = [a for a in argv if a in KINDS] or [n for n in ORDER if n in KINDS]
+    if what == "card" and not pics: pics = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "assets", "ui", "cards")
     if what == "build":
         for n in names:
             f, fr = KINDS[n]; kit.write(n, f)
@@ -1329,6 +1346,10 @@ def main():
             if n in EXTRA: continue
             front34(cam, mats, n, os.path.join(pics, f"{n}_r{rnd}_front34.png")); stages(cam, mats, n, os.path.join(pics, f"{n}_r{rnd}_stages.png"))
             if n == "ship": o = to_mesh(kit_of(KINDS[n][0]), n, mats); rts(cam, (0, 4, 0)); snap(os.path.join(pics, f"{n}_r{rnd}_rtscam.png")); bpy.data.objects.remove(o)
+    elif what == "card":
+        cam = card_stage(); mats = bb.materials()
+        for n in names:
+            if n not in EXTRA: front34(cam, mats, n, os.path.join(pics, f"building.{n}.png"), card=True)
     elif what == "base":
         cam = stage(); mats = bb.materials(); x = z = 0.0; row = 0.0; at_ = {}
         for n in [m for m in ORDER if m != "ship" and m in KINDS]:
