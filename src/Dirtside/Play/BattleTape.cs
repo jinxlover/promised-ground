@@ -39,7 +39,8 @@ public sealed class BattleTape : IDoor
         if (_file is not null) GameLog.Beside(_file, _head.ToString()); sim.Door = this;
     }
 
-    public static string GameVersion { get; } = (System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false) is [System.Reflection.AssemblyInformationalVersionAttribute v, ..] ? v.InformationalVersion : "?") + " " + File.GetLastWriteTime(typeof(BattleSim).Assembly.Location is { Length: > 0 } l ? l : Environment.ProcessPath ?? "").ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    /// <summary>Build 5: the full version, "0.1.0+commit date" (<see cref="Dirtside.GameVersion.Full"/>; Directory.Build.props).</summary>
+    public static string GameVersion => Dirtside.GameVersion.Full;
 
     private static string N(float v) => v.ToString("R", CultureInfo.InvariantCulture);
     private void Note(long tick, string what, string rest) { var e = new Event(tick, what, rest); _events.Add(e); if (_file is not null) GameLog.Beside(_file, e.ToString()); }

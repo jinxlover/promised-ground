@@ -109,7 +109,7 @@ public sealed partial class PlayApp
     private static string Machine(string[] args)
     {
         var chip = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"); try { if (OperatingSystem.IsWindows()) chip = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", chip) as string ?? chip; } catch (Exception e) when (e is IOException or System.Security.SecurityException) { }
-        return string.Create(CultureInfo.InvariantCulture, $"{Homes.Name} {BattleTape.GameVersion}\n{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{RuntimeInformation.OSDescription}, {chip?.Trim()}, {Environment.ProcessorCount} threads, {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20} MB memory, {RuntimeInformation.FrameworkDescription}\nStarted with: {string.Join(' ', args)}");
+        return string.Create(CultureInfo.InvariantCulture, $"{Homes.Name} {Dirtside.GameVersion.Shown} ({BattleTape.GameVersion})\n{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{RuntimeInformation.OSDescription}, {chip?.Trim()}, {Environment.ProcessorCount} threads, {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20} MB memory, {RuntimeInformation.FrameworkDescription}\nStarted with: {string.Join(' ', args)}");
     }
 
     private static void Trouble(Exception? e, bool smoke)

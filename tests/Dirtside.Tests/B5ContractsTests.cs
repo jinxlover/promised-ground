@@ -62,6 +62,15 @@ public class B5ContractsTests
         else if (e.ValueKind == JsonValueKind.Array) { var i = 0; foreach (var x in e.EnumerateArray()) foreach (var t in Strings(x, $"{path}[{i++}]")) yield return t; }
     }
 
+    /// <summary>The version (critic C14): the assembly says 0.1.0 from Directory.Build.props, a player reads "v0.1", and a fix 0.1.1 would read "v0.1.1".</summary>
+    [Fact]
+    public void The_version_is_0_1_0_shown_v0_1()
+    {
+        Assert.StartsWith("0.1.0", GameVersion.Number); Assert.StartsWith("0.1.0", GameVersion.Full); Assert.Equal("v0.1", GameVersion.Shown);
+        Assert.Equal("v0.1.1", GameVersion.ShownOf("0.1.1")); Assert.Equal("v0.1", GameVersion.ShownOf("0.1.0+abc123")); Assert.Equal("v0.2", GameVersion.ShownOf("0.2.0"));
+        Assert.Contains("<Version>0.1.0</Version>", File.ReadAllText(Path.Combine(Repo(), "Directory.Build.props")));
+    }
+
     [Fact]
     public void Players_read_inserter_and_supply_depot()
     {

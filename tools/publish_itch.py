@@ -1,12 +1,13 @@
 """Make the public download: a zip that a stranger unpacks anywhere and double-clicks.
 
-    python tools/publish_itch.py          E:/Dirtside-data/itch/promised-ground-windows/ and promised-ground-windows-<date>.zip beside it
+    python tools/publish_itch.py          E:/Dirtside-data/itch/promised-ground-windows/ and promised-ground-windows-<v0.1>-<date>.zip beside it (Build 5: the version from Directory.Build.props)
     python tools/publish_itch.py --all    a folder with every asset in it, no zip: to see with tools/trace_files.py what a battle opens
 
 Nothing is uploaded. The owner's own build (E:/Dirtside-data/play) is never touched. No downloads: .NET's runtime pack must be on this PC already.
 Without the official BRUTAL logo and NOTICE.txt in assets/brand the zip is marked NOT FOR RELEASE (BRUTAL License 2.2 and 2.3).
 """
 import fnmatch, json, os, re, shutil, subprocess, sys, time, zipfile
+from game_version import NUMBER, SHOWN  # Build 5: Directory.Build.props
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GAME = os.path.join(HERE, "src", "Dirtside"); OUT = r"E:\Dirtside-data\itch"; NUGET = os.path.join(os.path.expanduser("~"), ".nuget", "packages")
 NAME = re.search(r'const string Name = "([^"]+)"', open(os.path.join(GAME, "Homes.cs"), encoding="utf-8").read())[1]; SHORT = NAME.lower().replace(" ", "-") + "-windows"
 # What the game never opens (traced on the 4 December download). Everything else in assets ships, so a new model isn't forgotten.
@@ -64,13 +65,13 @@ def main():
         for f in fs:
             if f.endswith((".pdb", ".xml")) or f == "createdump.exe": os.remove(os.path.join(r, f))
     made = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h"], capture_output=True, text=True, check=True).stdout.strip(); changed = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "-uno"], capture_output=True, text=True, check=True).stdout.strip()
-    day = time.strftime("%Y-%m-%d"); text(os.path.join(game, "version.txt"), f"{NAME}, {time.strftime('%Y-%m-%d %H:%M')}, {made}{' with changes' if changed else ''}{mark}\n"); licences(os.path.join(game, "LICENSES"))
+    day = time.strftime("%Y-%m-%d"); text(os.path.join(game, "version.txt"), f"{NAME} {SHOWN} ({NUMBER})\n{time.strftime('%Y-%m-%d %H:%M')}, {made}{' with changes' if changed else ''}{mark}\n"); licences(os.path.join(game, "LICENSES"))
     text(os.path.join(game, "README.txt"), open(os.path.join(HERE, "tools", "itch_readme.txt"), encoding="utf-8").read().replace("{NAME}", NAME).replace("{DAY}", day)); fit and copy(os.path.join(brand, "NOTICE.txt"), os.path.join(game, "NOTICE.txt"))
     visual_c(game); needs(game); check(game); now = os.path.join(OUT, SHORT + ("-all" if whole else "") + mark); shutil.rmtree(now, ignore_errors=True)
     if os.path.exists(now): sys.exit(f"{now} is in use, so the new one waits in {new}")
     os.rename(new, now); game = os.path.join(now, NAME); n = sum(len(f) for _, _, f in os.walk(game)); print(f"{now}: {n} files, {size(game) / 1e6:.0f} MB")
     if whole: return
-    z = os.path.join(OUT, f"{SHORT}-{day}{mark}.zip"); part = z + ".part"
+    z = os.path.join(OUT, f"{SHORT}-{SHOWN}-{day}{mark}.zip"); part = z + ".part"
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as f:
         for r, _, fs in os.walk(game):
             for x in sorted(fs): p = os.path.join(r, x); f.write(p, os.path.relpath(p, now))

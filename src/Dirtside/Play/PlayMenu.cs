@@ -30,7 +30,7 @@ public sealed class PlayMenu(PlayApp app)
     public void Draw(Ui ui)
     {
         ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, Front ? 0.50f : 0.62f)); var left = MathF.Max(24, ui.Size.X * 0.045f); var top = MathF.Max(16, ui.Size.Y * 0.07f);
-        ui.TextAt(new Vector2(left, top), Homes.Name.ToUpperInvariant(), Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); top += 112;
+        ui.TextAt(new Vector2(left, top), Homes.Name.ToUpperInvariant(), Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); ui.TextAt(new Vector2(left + 3, top + 92), Dirtside.GameVersion.Shown, Ui.Dim, 14); top += 112; // Build 5: "v0.1" small under the orange bar
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); ui.Call("menu.tutorial"); if (ui.Button("Tutorial", w)) Learn(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
