@@ -200,6 +200,7 @@ public sealed partial class BattleSim
             {
                 if (!b.Alive || b.Gone) { men[k] = -1; continue; } // he died there: his place is free, he lies where he fell
                 if (q is null || q.Enter != s.Number) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); men[k] = -1; continue; }
+                if (v == q.Fetcher && b.Load == 0 && !CanFetch(q)) q.Fetcher = -1; // no store with rounds in reach any more: no runner (picked again when there is one)
                 if (v == q.Fetcher && b.Load == 0 && b.Able && !b.Broken && _tick >= _doorNext[s.Slot] && !Besieged(s)) { RunnerOut(ref b, s); _doorNext[s.Slot] = _tick + each; continue; } // the runner goes for a crate; his place stays his
                 held++; continue;
             }
@@ -207,6 +208,7 @@ public sealed partial class BattleSim
             if (b.Riding || (b.X - dx) * (b.X - dx) + (b.Z - dz) * (b.Z - dz) > AtDoor * AtDoor || _tick < _doorNext[s.Slot]) continue;
             if (v == q.Fetcher && b.Load == 0 && CanFetch(q)) continue; // the runner, just out: not back in without his crate
             GoIn(ref b, s, d, k); held++; _doorNext[s.Slot] = _tick + each; DealOut(v); // back with a crate: it goes round inside (nothing if he carries none)
+            if (v == q.Fetcher && b.Load == 0) q.Fetcher = -1; // back empty-handed (the store ran dry while he was out): he is no longer the runner, so he doesn't go in and out for ever
         }
         s.Held = held; if (!second || held == 0) return;
         if (PortsGassed(s)) { GasOut(s); return; }

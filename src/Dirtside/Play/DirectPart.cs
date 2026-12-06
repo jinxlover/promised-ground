@@ -22,7 +22,7 @@ public sealed class DirectPart : IPlayPart
 {
     private enum Ride : byte { Man, Truck, GunTank, Tank }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
-    public static readonly string[] Through = ["P", "Pause", "F10", "F11", "F12", "F9"];
+    public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
     /// <summary>What each key does while driving (CONTROLS.md, direct control). No key does two things; T (or the player's own "direct" key) cycles, Esc leaves.</summary>
     public static readonly (string Key, string What)[] Own =
     [

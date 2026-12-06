@@ -25,5 +25,6 @@ public class B4GapsUiTests
         foreach (var k in (string[])["Escape", "Space", "F9", "F11", "F12"]) { Assert.NotNull(KeysPage.Refused("hide", k, false)); Assert.NotNull(KeysPage.Refused("attack", k, false)); }
         Assert.NotNull(KeysPage.Refused("attack", "W", true)); Assert.Null(KeysPage.Refused("attack", "W", false));
         Assert.NotNull(KeysPage.Refused("hide", "N", false)); Assert.Null(KeysPage.Refused("hide", "F8", false)); Assert.Null(KeysPage.Refused("hide", "F10", true));
+        var map = new KeyMap(false); Assert.NotNull(KeysPage.SwapRefused(map, "attack", "F10")); Assert.Null(KeysPage.SwapRefused(map, "attack", "F8")); Assert.Null(KeysPage.SwapRefused(map, "hide", "F8")); // a swap never hands hiding a letter
     }
 }

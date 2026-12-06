@@ -26,6 +26,13 @@ public static class KeysPage
         return null;
     }
 
+    /// <summary>Why a swap can't be offered, or null: the key belongs to another deed, which would get this deed's key in return, and that deed refuses it (hiding takes only a function key).</summary>
+    public static string? SwapRefused(KeyMap map, string deed, string key)
+    {
+        var by = map.TakenBy(key); if (by is null || by == deed) return null;
+        return Refused(by, map[deed], map.Wasd) is null ? null : $"{KeyMap.Shown(key)} hides the interface, and hiding would get {KeyMap.Shown(map[deed])} in a swap. Give hiding another function key first.";
+    }
+
     /// <summary>The first start asks, with two big buttons. True while it is asked.</summary>
     public static bool Ask(Ui ui, PlayApp app, Vector2 at)
     {
@@ -60,6 +67,7 @@ public static class KeysPage
             if (typed is not null)
             {
                 if (Refused(deed, typed, map.Wasd) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening
+                else if (SwapRefused(map, deed, typed) is { } no) _why = no; // a swap would hand hiding a key it can't take
                 else { _why = null; var by = map.TakenBy(typed); if (by is not null && by != deed) { _taken = by; _wanted = typed; } else { changed[deed] = typed; Keep(app, changed); } _listening = null; }
             }
             if (_why is not null) ui.Text(_why, Ui.Dim, 14);

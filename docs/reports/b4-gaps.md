@@ -45,3 +45,10 @@ KeyMapTests, F10HidesAndItsHandPressesNothing, ThinkingAllocatesNothing.
 - "Bugs attacking the bunker" read as: struck in the last 5 s, a bug whose attack point is the bunker or its door, or a bug at the door. Say if bugs merely close should count.
 - The commander never puts a band into a bunker (it would split it), and fills only bunkers within 40 m of a line it holds. An idle band never goes into a bunker by itself.
 - Hiding takes only function keys (F3-F8, F10); Esc always brings the interface back.
+
+## Review (wave 4, read-through)
+Read the whole diff against the owner's words (runner waits only while the bunker itself is attacked; bands find cover when idle; commander fills bunkers with lone squads within 40 m; hide key rebindable, function keys only). No switches, numbers in data, nothing new saved, no per-tick allocation found. Three defects fixed:
+1. **Runner in and out for ever.** If the store ran dry while the runner was out, he came back empty, stayed the runner, and the door let him out again every few ticks (nobody else could be picked either). Now: back empty-handed, or no store in reach while inside, he stops being the runner. Check `ARunnerBackEmptyStaysIn` (seen failing with the fix taken out: "went out again after 5 ticks").
+2. **A swap could give hiding a letter.** Binding another deed to F10 offered "Swap them", which handed hiding that deed's letter (e.g. A), against the function-keys-only rule. The swap is now refused with a reason (`KeysPage.SwapRefused`); added to `TheGamesOwnKeysAreRefused` (seen failing once).
+3. **F10 still let through in direct control after hiding moved.** Direct control passed F10 to the game whatever the hide key was, so a deed rebound to F10 would fire while driving. F10 removed from `DirectPart.Through`; the hide key passes as set.
+Checks run once at the end: B4GapsTests (5) and B4GapsUiTests (2) pass, F10HidesAndItsHandPressesNothing passes.
