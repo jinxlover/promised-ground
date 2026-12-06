@@ -16,7 +16,8 @@ namespace Dirtside.Effects;
 /// <item>Fire: Size = metres across (0 = 2.6), What = seconds it lasts (0 = 25). Smoke: the same (0 = 6 m, 20 s), white;
 /// black with a Lift below 0 (its height is then -Lift). Told again with the same Body, or at the same spot, it goes on.</item>
 /// </list>
-/// Heave (Build 4): dust jumping off ground that heaves over a tunnel; From up: the bug hole breaks open. Spray, PartOff and Death are the gore's; Ground is the ground's.
+/// Heave (Build 4): dust jumping off ground that heaves over a tunnel; From up: the bug hole breaks open. Thump (Build 4): a thump post of the sonic fence struck the ground:
+/// a puff of dust at its foot and a ring of kicked-up dust running out to the ring's reach (Size). Spray, PartOff and Death are the gore's; Ground is the ground's.
 /// Build 4 (item 5, the rocket look): a Shot with What = 2 is a rocket leaving the tube (To the mouth, From its raised way): it flies on the card (<see cref="FxRockets"/>) with
 /// its trail, launch smoke and back-blast until its Blast (What = the rocket, Body = the shooter) ends it. Every blast, the rocket's, the howitzer's, the howitzer tank's
 /// and the Ox's alike, looks at what it struck (<see cref="Judge"/>: the body in Other, a building standing there, or the air) and throws earth, a wall's grit and chips,
@@ -73,7 +74,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
 
     public void OnTick(LiveContext c)
     {
-        Follow(c); _mapped = false; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120;
+        Follow(c); _mapped = false; _thumpsLeft = MostThumps; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120;
         for (var n = 0; n < all.Length; n++)
         {
             ref readonly var h = ref all[n]; var at = c.TickTime + h.At / ISimView.TicksPerSecond;
@@ -97,6 +98,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Gas: // Size = radius: a low pale haze, no neon (DOCTRINE 3d)
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
+                case HappeningKind.Thump: Thump(c, h, at); break; // Build 4 (fence): a thump post of the sonic fence struck the ground
             }
         }
         Digging(c); Wedge(c, bodies);
@@ -213,6 +215,22 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         if (c.Sim is IWar war && !war.WatchedAt((float)h.X, (float)h.Z)) return; var r = MathF.Max(0.5f, h.Size); var opening = h.From.Y > 0.5f;
         if (opening) { _particles.Blast(c.Place(h.X, h.Z), MathF.Min(1, r / 7), Vector3.UnitY * 0.3f, Earth * _d.Range(0.9f, 1.15f), at, ref _d, true, _ground); _volumes.Smoke(c.Place(h.X, h.Z, 0.5f), r * 2.2f, 12, false, at, -1, ref _d); return; }
         for (var i = 0; i < 6; i++) { var a = _d.Range(0, MathF.Tau); var o = r * MathF.Sqrt(_d.Unit()) * 1.3f; _particles.Small(2, c.Place(h.X + MathF.Sin(a) * o, h.Z + MathF.Cos(a) * o), Vector3.UnitY, 0.8f + 0.25f * r, 1.2f, 0, Earth * _d.Range(0.85f, 1.2f), at + _d.Range(0, 0.9f), ref _d); }
+    }
+
+    /// <summary>Build 4 (fence track): thumps drawn in one tick at most (a long fence thumps often), and how fast the ring of a thump runs out over the ground (m/s).</summary>
+    private const int MostThumps = 6; private const float ThumpRun = 40; private int _thumpsLeft;
+
+    /// <summary>Build 4 (fence track): a thump post struck the ground (Size = its ring's reach). A puff of pale dust at its foot, and a ring of dust kicked off the ground that runs out
+    /// from it to the reach in three steps: the shockwave. Only where somebody of ours watches.</summary>
+    private void Thump(LiveContext c, in Happening h, double at)
+    {
+        if (_thumpsLeft <= 0 || c.Sim is IWar war && !war.WatchedAt((float)h.X, (float)h.Z)) return; _thumpsLeft--; var reach = MathF.Max(2, h.Size);
+        for (var i = 0; i < 5; i++) { var a = _d.Range(0, MathF.Tau); _particles.Small(2, c.Place(h.X + MathF.Sin(a) * 0.6f, h.Z + MathF.Cos(a) * 0.6f), Vector3.Normalize(new Vector3(MathF.Sin(a), 1.2f, MathF.Cos(a))), 1.6f, 1.8f, 0, Clay * _d.Range(0.9f, 1.15f), at + _d.Range(0, 0.05f), ref _d); }
+        for (var ring = 1; ring <= 3; ring++)
+        {
+            var r = reach * ring / 3; var n = 8 + ring * 4; var when = at + r / ThumpRun; var turn = _d.Range(0, MathF.Tau);
+            for (var k = 0; k < n; k++) { var a = turn + k * MathF.Tau / n; float s = MathF.Sin(a), co = MathF.Cos(a); _particles.Small(2, c.Place(h.X + s * r, h.Z + co * r), Vector3.Normalize(new Vector3(s, 0.7f, co)), 1.1f, 1.1f, 0, Earth * _d.Range(1.0f, 1.3f), when + _d.Range(0, 0.04f), ref _d); }
+        }
     }
 
     private void Shot(LiveContext c, in Happening h, double at, bool struck, ReadOnlySpan<BodyView> bodies)
