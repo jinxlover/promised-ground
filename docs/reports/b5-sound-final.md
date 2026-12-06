@@ -54,3 +54,13 @@ Branch `track/b5-sound-final` (worktree E:/Dirtside-data/wt/b5-sound-final), cut
 1. Until you approve the new takes, the Sower makes no launch sound (the brief says silent, not stand-ins). Before this, build5 played the
    old rocket launch for it. Should it borrow that sound while it waits?
 2. The far Sower sound starts at 300 m (`sowerFarFrom`). Is that the right distance?
+
+## Review (wave 5 review pass)
+Read the whole diff against build5 and the sim code that makes each happening. No defects found, nothing changed, no checks run.
+- Sower: Shot What 11 / Blast What 10 match `BattleSim.Rockets.cs` (SalvoShot, SalvoRocket); far over near by distance; one far take a ripple per Sower; howls end on their own kind's burst only.
+- Plough: What 0/1/2 and Other match `BattleSim.War.Plough.cs` (bite Other 1 = on the surface, dump Other 1 = no earth); the work loop follows the Plough's body. AD section 7's bucket knock is layered into the `plough_dump` takes on art/b5-sound (Freesound 171246), so no hook is missing.
+- Heave: only the level-From heave (`HiveDig.cs:140`, emitted only where watched) rumbles; gated again every tick by `WatchedAt` (which honours show-all). Hole heaves keep Build 4's sound; clods silent.
+- Bug growth: bug buildings with Built < 1 grow in `BattleSim.War.Build.cs:173`; the swell is gated by fog, known, not a ghost, distance.
+- Pump and belt: no sound path left (`MachineSound` returns null; no pump/belt sounds in audio.json).
+- Silent until the yes: all 8 new sounds and built_theirs are on `waiting`; `art/b5-sound` empties that list and merges into this branch with no conflicts (`git merge-tree` clean); its CREDITS.md lists every Freesound CC0 source its takes use.
+- v0.1 stays held until the owner approves the new takes on the board.
