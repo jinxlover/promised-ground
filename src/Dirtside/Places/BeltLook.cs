@@ -74,7 +74,7 @@ public sealed class BeltLook
         var yards = _yards.AsSpan(); var n = war.CopyYards(yards); var total = 0; Span<int> from = stackalloc int[MostYards + 1];
         for (var i = 0; i < n; i++) { from[i] = total; total += war.CopyYardThings(yards[i].Number, things[total..]); } from[n] = total;
         TakeThings(yards[..n], things[..total], from);
-        if (lanes)
+        if (lanes || ShapeChanged)
         {
             BeginStrips(); for (var i = 0; i < n; i++) { var s = war.CopyLanes(yards[i].Number, strips); var r = s > 0 ? war.CopyRiders(yards[i].Number, riders) : 0; TakeStrips(yards[i].Number, strips[..s], riders[..r]); } EndStrips();
         }
@@ -106,22 +106,29 @@ public sealed class BeltLook
     /// <summary>Where every tile and arm is, the ground under it, and which tiles turn a corner (Factorio's rule: nothing feeds it from behind and exactly one side does).</summary>
     private void Shape(ReadOnlySpan<YardThing> things)
     {
-        for (var k = 0; k < _tilesN; k++) if (_yard[_tYard[k]] is { } old && (uint)(_tCz[k] * old.N + _tCx[k]) < (uint)old.TileAt.Length) old.TileAt[_tCz[k] * old.N + _tCx[k]] = 0;
+        // What stood before: a tile still on its cell running the same way keeps its ground and how far its surface had moved (no new ground asked, no jump).
+        var was = _tilesN; Array.Copy(_tY, _pY, was); Array.Copy(_tDir, _pDir, was); Array.Copy(_tPhase, _pPhase, was); Array.Copy(_tYard, _pYard, was); Array.Copy(_tCx, _pCx, was); Array.Copy(_tCz, _pCz, was);
         _tilesN = 0; _armsN = 0;
         for (var i = 0; i < things.Length; i++)
         {
             ref readonly var t = ref things[i]; _thingSlot[i] = 0; if ((uint)t.Yard >= MostYards || _yard[t.Yard] is not { } y) continue;
             if (t.Kind == _armKind) { if (_armsN == MostArms) continue; var a = _armsN++; _thingSlot[i] = -a - 1; _aX[a] = t.X; _aZ[a] = t.Z; _aY[a] = _ground(t.X, t.Z); _aDir[a] = (byte)(t.Dir & 3); _aPhase[a] = 0; continue; }
             if (t.Kind != _beltKind || _tilesN == MostThings || (uint)t.CellX >= (uint)y.N || (uint)t.CellZ >= (uint)y.N) continue;
-            var k = _tilesN++; _thingSlot[i] = k + 1; _tYard[k] = (byte)t.Yard; _tCx[k] = t.CellX; _tCz[k] = t.CellZ; _tDir[k] = (byte)(t.Dir & 3); _tX[k] = y.X0 + (t.CellX + 0.5f) * Cell; _tZ[k] = y.Z0 + (t.CellZ + 0.5f) * Cell;
-            _tStrip[k] = -1; _tPhase[k] = _clock; y.TileAt[t.CellZ * y.N + t.CellX] = k + 1;
+            var k = _tilesN++; _thingSlot[i] = k + 1; _tYard[k] = (byte)t.Yard; _tCx[k] = t.CellX; _tCz[k] = t.CellZ; _tDir[k] = (byte)(t.Dir & 3); _tX[k] = y.X0 + (t.CellX + 0.5f) * Cell; _tZ[k] = y.Z0 + (t.CellZ + 0.5f) * Cell; _tStrip[k] = -1;
+            var old = y.TileAt[t.CellZ * y.N + t.CellX] - 1; _reuse[k] = old >= 0 && old < was && _pYard[old] == t.Yard && _pDir[old] == _tDir[k] ? old : -1; _tPhase[k] = _reuse[k] >= 0 ? _pPhase[old] : _clock;
         }
+        for (var k = 0; k < was; k++) if (_yard[_pYard[k]] is { } y && (uint)(_pCz[k] * y.N + _pCx[k]) < (uint)y.TileAt.Length) y.TileAt[_pCz[k] * y.N + _pCx[k]] = 0;
+        for (var k = 0; k < _tilesN; k++) _yard[_tYard[k]]!.TileAt[_tCz[k] * _yard[_tYard[k]]!.N + _tCx[k]] = k + 1;
         for (var k = 0; k < _tilesN; k++)
         {
-            var y = _yard[_tYard[k]]!; _tShape[k] = Bend(y, _tCx[k], _tCz[k], _tDir[k]); var (ax, az) = Ahead(_tDir[k]); var (rx, rz) = Right(_tDir[k]);
+            var y = _yard[_tYard[k]]!; _tShape[k] = Bend(y, _tCx[k], _tCz[k], _tDir[k]); if (_reuse[k] >= 0) { _tY[k] = _pY[_reuse[k]]; continue; } var (ax, az) = Ahead(_tDir[k]); var (rx, rz) = Right(_tDir[k]);
             float bx = _tX[k] - ax * Cell / 2, bz = _tZ[k] - az * Cell / 2; _tY[k] = Corners(bx, bz, ax, az, rx, rz, Cell);
         }
+        ShapeChanged = true;
     }
+    private readonly Vector4[] _pY = new Vector4[MostThings]; private readonly byte[] _pDir = new byte[MostThings], _pYard = new byte[MostThings]; private readonly float[] _pPhase = new float[MostThings]; private readonly int[] _pCx = new int[MostThings], _pCz = new int[MostThings], _reuse = new int[MostThings];
+    /// <summary>What stands in the yards changed since the stretches were last given: they are wanted again now.</summary>
+    public bool ShapeChanged { get; private set; }
 
     /// <summary>0 straight; 1 a corner fed from the -u side; 2 from the +u side.</summary>
     private byte Bend(Yard y, int cx, int cz, int dir)
@@ -151,7 +158,7 @@ public sealed class BeltLook
 
     private long _stripRun;
     /// <summary>Before the yards' strips are given anew.</summary>
-    public void BeginStrips() { _stripsN = 0; _stripRun = 0; for (var k = 0; k < _tilesN; k++) _tStrip[k] = -1; }
+    public void BeginStrips() { ShapeChanged = false; _stripsN = 0; _stripRun = 0; for (var k = 0; k < _tilesN; k++) _tStrip[k] = -1; }
 
     /// <summary>A yard's stretches of belt and every rider of them (as <see cref="LaneStrip.First"/> and Count index them): each lane's colour and how full it is; which tiles belong to it.</summary>
     public void TakeStrips(int yard, ReadOnlySpan<LaneStrip> strips, ReadOnlySpan<Rider> riders)
