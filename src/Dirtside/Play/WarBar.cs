@@ -50,7 +50,9 @@ public sealed class WarBar : IPlayPart
     // v0.1.1 (A3.5, the owner): no rows of copies. Holding right and dragging aims the front (_rightAt: where right went down on the window; _aimAt: where the ghost stays while it turns).
     private Vector2? _rightAt, _aimAt; private bool _aiming; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
     // v0.1.1 (A3 notes 15 and 29): the ghost's words, at most three short lines (name and price; the ore under a mine; what it would wait for). The goods held, as last asked.
-    private string _say1 = "", _say2 = "", _say3 = ""; private readonly StockNow[] _stocks = new StockNow[32]; private int _stocksN; private long _stocksAt = -100;
+    private string _say1 = "", _say2 = "", _say3 = "", _sayAll = ""; private Cost? _sayCost; private float _saySeconds; // v0.1.1 (cards, A4): the first line's price drawn as icons; _sayAll: the same in words, for a window with no icons
+    private readonly StockNow[] _stocks = new StockNow[32]; private int _stocksN; private long _stocksAt = -100;
+    private readonly CostCard.Stock _have = new(); // v0.1.1 (cards): what is in store, for the red numbers on the tiles and the card
     private readonly BuildingNow[] _mine = new BuildingNow[1300]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
     /// <summary>Kinds that stand on a yard's cells, facing one of four ways (the belt is drawn, not put). v0.1.1 (A5): the advanced furnace too.</summary>
     public static bool IsGrid(Purpose p) => p is Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.AdvancedFurnace;
@@ -240,15 +242,18 @@ public sealed class WarBar : IPlayPart
         if (c.Chosen.Count == 0) return -1; var n = _war!.CopyGroups(_teams); for (var i = 0; i < n; i++) if (_teams[i].Kind is GroupKind.Engineers or GroupKind.Plough && _teams[i].Side == Side.Humans && c.Chosen.Contains(_teams[i].Number)) return _teams[i].Number; return -1;
     }
 
-    private string Price(Cost cost, string head = "")
+    /// <summary>v0.1.1 (cards, A4): the ghost's first line: its words, and its price drawn as icons after them (null: words only). The words-only copy is made here, when the line changes.</summary>
+    private void Say1(string words, Cost? price = null, float seconds = 0)
     {
-        var s = head; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar, Good.Steel]) if (cost[g] > 0) s += $"{(s == head ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == head ? head + "nothing" : s;
+        if (words == _say1 && price == _sayCost && seconds == _saySeconds) return; _say1 = words; _sayCost = price; _saySeconds = seconds;
+        _sayAll = price is not { } p ? words : $"{words} {Fallback.Price(p)}{(seconds > 0 ? $", {seconds:0} s" : "")}";
     }
 
     public void Draw(PlayContext c, IUi ui)
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
+        if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
         if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt);
         if (_open) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone
@@ -260,18 +265,25 @@ public sealed class WarBar : IPlayPart
     {
         if (_for == "squad") return; var wide = 4 * 92f + 22; var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
         if (ui is Ui u) { if (u.Where("orders.block", out var block)) { wide = block.Size.X; bottom = block.At - new Vector2(0, 6); } if (_barH <= 0 && u.Where("panel build", out var was)) _barH = was.Size.Y; }
-        var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall); var half = (wide - 34) / 2;
+        var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall);
         if (ui.Panel("build", _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: workers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
             // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown, no Make list (units are made at the ship, recipes at each works).
             if (_for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything
             ui.Text(Help(c), Ui.Dim, 14);
+            // v0.1.1 (cards, A4 note 26, the owner): picture tiles, each with its name and price in icons (red where short) and its letter in the corner; resting the mouse on one shows its card
+            // beside the bar, and the card of what is in hand stays there while placing.
+            var inner = ui is Ui r ? r.Room : wide - 20; var across = Math.Max(1, (int)((inner + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (inner - (across - 1) * 7) / across); float? inHand = null; var hovered = false;
             for (var i = 0; i < _shown.Count; i++)
             {
-                var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 2 != 0) ui.SameLine(); ui.Call("build." + k.Name);
-                if (ui.Button($"{key}{k.Shown}", half)) Pick(c, k);
+                var k = _shown[i]; if (i % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
+                if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
+                if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
+                var spot = t.LastTile; if (i < Letters.Length) ui.TextAt(spot.At + new Vector2(5, 3), Letters[i], Ui.Glow, 12); if (k.Number == c.Planning) inHand = spot.At.Y;
+                if (t.LastHover) { hovered = true; t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null); }
             }
-            ui.Space(2); if (c.Planning >= 0 && Planned(c) is { } p) ui.Text($"{p.Shown}: {p.Means}", Ui.Bone, 14);
+            if (!hovered && inHand is { } top && ui is Ui u2 && Planned(c) is { } p) u2.Card(CostCard.BuildingPicture(p.Name), p.Shown, p.Means, p.Cost, p.Seconds, _have.Have, 0, null, top);
+            ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: workers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Workers dig it" : "Engineers dig it"); } }
         }
         ui.EndPanel();
@@ -332,9 +344,9 @@ public sealed class WarBar : IPlayPart
     private void SayPlan(PlayContext c, IUi ui, Vector2 map, float lift, bool can)
     {
         var ink = can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f };
-        if (ui is not Ui u) { ui.Word(map, lift, _say1, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
+        if (ui is not Ui u) { ui.Word(map, lift, _sayAll, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
         if (u.Project is not { } project || !project(map, lift, out var at) || at.X < -50 || at.Y < -20 || at.X > ui.Size.X + 50 || at.Y > ui.Size.Y + 50) return;
-        Span<LabelLine> lines = [new LabelLine(_say1, ink, 15), new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14), new LabelLine(_say3, Waits, 14)];
+        Span<LabelLine> lines = [new LabelLine(_say1, ink, 15, _sayCost, _saySeconds, _have.Have), new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14), new LabelLine(_say3, Waits, 14)];
         var n = _say3 != "" ? 3 : _say2 != "" ? 2 : 1; c.Labels.Say("plan", at, Labels.Chosen, lines[..n]);
     }
 
@@ -423,8 +435,9 @@ public sealed class WarBar : IPlayPart
     /// "On iron ore: 91,941 left", and "Waiting for iron" when it would wait for goods.</summary>
     private void Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
-        _say2 = _say3 = ""; if (!_guess.Can) { _say1 = _guess.Why; return; } var price = Price(k.Cost);
-        _say1 = !line ? $"{k.Shown}: {price}, {_guess.Seconds:0} s" : _from is null ? k.Shown : $"{k.Shown}: {Vector2.Distance(a, here):0} m{(price == "nothing" ? "" : $", {price} each {_step:0} m")}{(_byHands && k.Does.IsDug() ? "" : $", {_guess.Seconds:0} s")}";
+        _say2 = _say3 = ""; if (!_guess.Can) { Say1(_guess.Why); return; } var free = CostCard.Free(k.Cost); var seconds = _byHands && k.Does.IsDug() ? 0 : _guess.Seconds; // v0.1.1 (cards): the price as icons after the words
+        if (!line) Say1(k.Shown, k.Cost, _guess.Seconds); else if (_from is null) Say1(k.Shown);
+        else Say1($"{k.Shown}: {Vector2.Distance(a, here):0} m{(free ? "" : $", each {_step:0} m")}", free && seconds <= 0 ? null : k.Cost, seconds);
         if (k.Does is Purpose.Mine or Purpose.ElectricMine && _guess.Patch >= 0)
         {
             if (_war!.Tick - _patchesAt >= 20 || _war.Tick < _patchesAt) { _patchesAt = _war.Tick; _patchesN = _war.CopyPatches(_patches); }
@@ -520,7 +533,7 @@ public sealed class WarBar : IPlayPart
         var ink = InkOf(_guess); Span<Vector2> at = stackalloc Vector2[64]; var n = LineDraw.Poles(a, here, Spacing(c, k), at); var h = SupplyHalf(c, SizeOf(k));
         for (var i = 0; i < n; i++) { Places.GhostHand.Add(k.Number, at[i].X, at[i].Y, at[i].X, at[i].Y, 0, LookOf(_guess)); ui.Ring(at[i], 0.8f, ink, 3); Square(ui, at[i], h, ink with { W = 0.5f }, 1.5f); if (i > 0) ui.Line(at[i - 1], at[i], ink with { W = 0.7f }, 1.5f); }
         ui.Ring(here, WireOf(c, k), Ui.Bone with { W = 0.35f }, 1.5f); // how far its wires reach
-        _say2 = _say3 = ""; _say1 = !_guess.Can ? _guess.Why : n > 1 ? $"{n} {k.Shown.ToLowerInvariant()}s: {Price(k.Cost)} each, {k.Seconds:0} s" : $"{k.Shown}: {Price(k.Cost)}, {k.Seconds:0} s"; if (_guess.Can && !_guess.CanPay) _say2 = WaitingFor(k.Cost, n); // v0.1.1 (A3 note 29)
+        _say2 = _say3 = ""; if (!_guess.Can) Say1(_guess.Why); else if (n > 1) Say1($"{n} {k.Shown.ToLowerInvariant()}s, each", k.Cost, k.Seconds); else Say1(k.Shown, k.Cost, k.Seconds); if (_guess.Can && !_guess.CanPay) _say2 = WaitingFor(k.Cost, n); // v0.1.1 (A3 note 29)
         SayPlan(c, ui, here, MathF.Max(2, k.Height) + 1);
     }
 
@@ -572,7 +585,7 @@ public sealed class WarBar : IPlayPart
             var g = _pieceGuess[i]; var good = g.Can; pay &= g.CanPay; if (!good && ok) { ok = false; why = g.Why; } seconds += g.Seconds; var ink = InkOf(g); var f = Ahead(_pieces[i].Dir * MathF.PI / 2);
             var m = LineDraw.PieceCells(_pieces[i], cells); tiles += m; for (var j = 0; j < m; j++) { var mid = LineDraw.CellMid(cells[j].X, cells[j].Z, corner); var h = LineDraw.Cell / 2 - 0.08f; Places.GhostHand.Add(k.Number, mid.X, mid.Y, mid.X, mid.Y, _pieces[i].Dir * MathF.PI / 2, LookOf(g)); Rect(ui, mid - new Vector2(h), mid + new Vector2(h), ink, 2); Arrow(ui, mid - f * 0.45f, f, 0.9f, ink); }
         }
-        _say2 = _say3 = ""; _say1 = !ok ? why : $"{k.Shown}: {tiles} {(tiles == 1 ? "tile" : "tiles")}, {Price(k.Cost)} each, {seconds:0} s"; if (ok && !pay) _say2 = WaitingFor(k.Cost, tiles); // v0.1.1 (A3 note 29)
+        _say2 = _say3 = ""; if (!ok) Say1(why); else Say1(tiles == 1 ? k.Shown : $"{k.Shown}: {tiles} tiles, each", k.Cost, seconds); if (ok && !pay) _say2 = WaitingFor(k.Cost, tiles); // v0.1.1 (A3 note 29)
         SayPlan(c, ui, here, 1.5f, ok);
     }
 

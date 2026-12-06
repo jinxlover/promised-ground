@@ -294,6 +294,10 @@ public sealed class Ui(UiPass pass) : IUi
     public bool HasIcon(string name) => pass.Icons is not null && pass.IconPlaces.ContainsKey(name);
     private Func<string, float, float>? _measureFn; private Func<string, bool>? _hasFn; private readonly Dictionary<string, string> _iconWords = [];
     private Func<string, float, float> MeasureFn => _measureFn ??= Measure; private Func<string, bool> HasFn => _hasFn ??= HasIcon;
+    /// <summary>v0.1.1 (cards): how wide words are, and whether the sheet holds a name, made once (for labels and price rows drawn outside a panel).</summary>
+    public Func<string, float, float> Measurer => MeasureFn; public Func<string, bool> Holds => HasFn;
+    /// <summary>v0.1.1 (cards): the room left on this line of the open panel, in points (the whole width on a new line).</summary>
+    public float Room => _p is null ? 0 : Rest;
     /// <summary>The last tile drawn is under the mouse (for its card), and where it stood.</summary>
     public bool LastHover { get; private set; }
     public UiPlace LastTile { get; private set; }
@@ -313,24 +317,45 @@ public sealed class Ui(UiPass pass) : IUi
     }
 
     public bool Tile(string picture, string label, float width, string? off = null) => Tile(picture, label, width, off, null, null);
-    /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason in red on the tile and under the mouse). True when clicked and it can be had.</summary>
+    /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason short and red on the tile; the card says it whole). True when clicked and it can be had.</summary>
     public bool Tile(string picture, string label, float width, string? off, Cost? cost, Func<Good, int>? have)
     {
-        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, !string.IsNullOrEmpty(off)); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
-        if (hover && !string.IsNullOrEmpty(off)) _tip = off; LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
+        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
+        LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
         CostCard.TileFace(this, at, width, picture, label, off, hover, held, cost, have, MeasureFn, HasFn); return clicked && off is null;
     }
 
     public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have = null) => Card(picture, title, means, cost, seconds, have, 0, null);
     /// <summary>A cost card, over everything and never clipped: beside the open panel at the last thing in it (a tile), or by the mouse outside a panel (what is in hand while placing).
     /// crew: workers it takes from the idle ones (0: none). reason: why it can't be had now, in red (null or "": nothing).</summary>
-    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason)
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason) => Card(picture, title, means, cost, seconds, have, crew, reason, null);
+    /// <summary>v0.1.1 (cards): the same beside the open panel at this height (a tile drawn earlier: what is in hand while placing). null: the last line's.</summary>
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top)
     {
         var size = CostCard.CardSize(picture, title, means, cost, seconds, crew, reason, MeasureFn, HasFn); Vector2 at;
-        if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, _rowTop); }
+        if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, top ?? _rowTop); }
         else at = _mouse + new Vector2(22, 22);
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
+    }
+
+    /// <summary>v0.1.1 (cards, A4.2, the owner: "icon beside the word; the word stays"): a button with its icon from the sheet left of its words. off: why it can't be pressed now
+    /// (grey, the reason under the mouse; null: it can); lit: chosen now. No icon on the sheet: the words alone, as <see cref="Button(string, float, bool)"/>.</summary>
+    public bool IconButton(string icon, string text, float width, string? off = null, bool lit = false)
+    {
+        var id = Name(text); var w = width > 0 ? width : Measure(text, Ink) + 24 + Row; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); if (off is not null) { held = false; clicked = false; if (hover && off != "") _tip = off; }
+        Rect(at, new Vector2(w, Row), off is not null ? Faint(0.04f) : held && hover ? Orange : Faint(hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); if (lit) Rect(at + new Vector2(0, Row - UiStyle.Underline), new Vector2(w, UiStyle.Underline), Orange, 0);
+        var pic = MathF.Round(Row * 0.72f); var left = 4f; if (HasIcon(icon)) { Into.Add(new UiPiece { At = new Vector4(new Vector2(at.X + 4, at.Y + (Row - pic) / 2) * Scale, (at.X + 4 + pic) * Scale, (at.Y + (Row + pic) / 2) * Scale), Uv = pass.IconPlaces[icon], Colour = off is not null ? new Vector4(0.55f, 0.55f, 0.55f, 0.6f) : Vector4.One, Clip = _clip, Kind = new Vector4(5, off is not null ? 1 : 0, 0, 0) }); left = pic + 7; }
+        var room = w - left - 3; var size = Ink; var full = Measure(text, Ink); if (full > room) size = MathF.Max(11, Ink * room / MathF.Max(1, full)); var words = CostCard.Fit(text, room, size, MeasureFn); // a long word shrinks a little, then is cut
+        Letters(at + new Vector2(left + MathF.Max(0, (w - left - 3 - Measure(words, size)) / 2), (Row - size * 1.2f) / 2), words, off is not null ? Dim : held && hover ? Black with { W = 1 } : Bone, size); return clicked;
+    }
+
+    /// <summary>v0.1.1 (cards, A2 and A4: the depot and crate panels): a good held as [icon] 120 / 200 on a line of the open panel. No icon: the good's word stands in. Nothing new is made each frame.</summary>
+    public void Holding(Good good, int has, int most, Vector4 ink, float size = 14)
+    {
+        size *= Ink / 15; var icon = CostCard.IconOf(good); var at = Place(_wide, Row); var x = at.X; var y = at.Y + (Row - size * 1.2f) / 2; var pic = MathF.Round(Row * 0.8f);
+        if (HasIcon(icon)) { Icon(icon, new Vector2(x, at.Y + (Row - pic) / 2), pic); x += pic + 6; } else { var word = Fallback.GoodWord(good); Letters(new Vector2(x, y), word, Dim, size); x += Measure(word, size) + 6; }
+        var a = CostCard.Num(has); Letters(new Vector2(x, y), a, ink, size); x += Measure(a, size); Letters(new Vector2(x, y), " / ", Dim, size); x += Measure(" / ", size); Letters(new Vector2(x, y), CostCard.Num(most), ink, size);
     }
 
     /// <summary>v0.1.1 (keys W1): a picture of keys that is a button (<see cref="IUi.Keycaps"/>): two rows of caps, the bottom row full, the top row over its middle.</summary>

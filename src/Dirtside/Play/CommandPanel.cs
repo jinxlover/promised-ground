@@ -15,7 +15,9 @@ public sealed partial class Commands
     public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
-    private static readonly (string Name, string Says, Formation? Shape, string Deed)[] Rows = [("auto", "Auto", null, ""), ("line", "Line", Formation.Line, "line"), ("loose", "Loose", Formation.Loose, "loose"), ("column", "Column", Formation.Column, "column"), ("ring", "Ring", Formation.Ring, "ring")];
+    private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
+    /// <summary>For the tests: the formation row's icons on the sheet (v0.1.1, cards: an icon beside each word).</summary>
+    public static string[] FormationIcons => Rows.Select(r => r.Icon).ToArray();
     private static readonly string[] Lit = Rows.Select(r => "[" + r.Says + "]").ToArray();
     /// <summary>One grid button: its tutorial name, its words, the deed of its key (for the corner), or a fixed key.</summary>
     private readonly record struct Cell(string Name, string Says, string Key);
@@ -107,7 +109,7 @@ public sealed partial class Commands
             {
                 ui.Space(2); for (var i = 0; i < Rows.Length; i++)
                 {
-                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? Lit[i] : Rows[i].Says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, 66, null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
                 }
             }
         }
@@ -127,7 +129,7 @@ public sealed partial class Commands
     /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Four to a row.</summary>
     private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same)
     {
-        if (same) ui.SameLine(); ui.Call(cell.Name); if (!ui.Button(cell.Says, CellWide, off)) return;
+        if (same) ui.SameLine(); ui.Call(cell.Name); if (!(ui is Ui u ? u.IconButton(cell.Name, cell.Says, CellWide, off) : ui.Button(cell.Says, CellWide, off))) return; // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
         switch (cell.Name)
         {
             case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
