@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// <summary>An order from outside takes the squad it is for back from the commander, with its whole band. Its orders still waiting are forgotten.</summary>
     private void TakeBack(in Told o)
     {
-        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part or OrderKind.FireMission or OrderKind.Repair)) return; // Build 5: a Sower's fire mission or a repair order is the player's too TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
+        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part or OrderKind.FireMission or OrderKind.Repair)) return; /* Build 5: a Sower's fire mission or a repair order is the player's too */ TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
     }
 
     private void TakeBack(int group)

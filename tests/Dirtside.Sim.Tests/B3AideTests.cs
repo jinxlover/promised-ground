@@ -6,8 +6,8 @@ namespace Dirtside.Sim.Tests;
 /// <summary>Build 3, track aide (item 21): the AI troop commander. Code checks only: it takes and gives back, never spends, digs and mans a line, allocates nothing. Nothing here is about balance.</summary>
 public class B3AideTests
 {
-    private static BattleSim War(int squads, int engineers) => BattleSim.NewWar(11, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 120, Works: false),
-        BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = engineers, ["war.start.mortars"] = 0, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0, ["war.builders.kit"] = 0 }));
+    private static BattleSim War(int squads, int engineers, float hqNear = 400) => BattleSim.NewWar(11, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 120, Works: false),
+        BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = engineers, ["war.start.mortars"] = 0, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0, ["war.builders.kit"] = 0, ["war.commander.hqNear"] = hqNear }));
     private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[512]; var n = s.CopyGroups(g); return g[..n].Where(v => v.Side == Side.Humans && v.Able > 0 && v.Kind is GroupKind.Squad or GroupKind.Engineers).ToArray(); }
     private static void Steps(BattleSim s, int n) { for (var i = 0; i < n; i++) s.Step(); }
     private static void Hand(BattleSim s, int mode) { foreach (var g in Groups(s)) s.Give(new Order(OrderKind.Auto, g.Number, What: mode)); }
@@ -33,11 +33,12 @@ public class B3AideTests
         for (var i = 0; i < n; i++) if (!had.Contains(all[i].Number)) Assert.True(Commander.Free(kinds[all[i].Kind].Cost), $"it placed a {kinds[all[i].Kind].Name}, which has a price");
     }
 
-    /// <summary>Defend with no line near: a free trench is planned where they stand, dug, and at least half its men end on its floor.</summary>
+    /// <summary>Defend with no line near: a free trench is planned where they stand, dug, and at least half its men end on its floor. Build 5: away from the HQ (hqNear 0 here: at
+    /// the HQ it digs the base line instead, B5BaseTests).</summary>
     [Fact]
     public void DefendDigsAndMansALine()
     {
-        using var s = War(2, 2); Steps(s, 20); Hand(s, 1); var a = s.AideNow!; var on = false;
+        using var s = War(2, 2, hqNear: 0); Steps(s, 20); Hand(s, 1); var a = s.AideNow!; var on = false;
         for (var t = 0; t < 8 * 60 && !on; t++) { Steps(s, ISimView.TicksPerSecond); on = a.LineN > 0 && a.State[0] >= (byte)AideLine.Dug && s.AideMenOnLine(0) * 2 >= s.AideMen(); }
         Assert.True(a.LineN > 0, "no line planned"); var all = new BuildingNow[2048]; var n = s.CopyBuildings(all); var line = all[..n].Single(b => b.Number == a.Building[0]);
         Assert.Equal(Purpose.Trench, s.BuildingKinds[line.Kind].Does); Assert.True(on, $"line state {a.State[0]}, built {line.Built:0.00}, {s.AideMenOnLine(0)} of {s.AideMen()} men on its floor");
