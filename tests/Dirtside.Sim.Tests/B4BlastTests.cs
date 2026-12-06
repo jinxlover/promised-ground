@@ -75,6 +75,9 @@ public class B4BlastTests : IDisposable
         Assert.Equal(s.BodiesAloft, l.BodiesAloft); Assert.Equal((b[j0].X, b[j0].Z, b[j0].Air, b[j0].VY), (lb[j0].X, lb[j0].Z, lb[j0].Air, lb[j0].VY));
         for (var t = 0; t < 300 && l.BodiesAloft > 0; t++) l.Step();
         Assert.Equal(0, l.BodiesAloft); Assert.Equal(0f, lb[j0].Air); Assert.Equal((0f, 0f, 0f), (lb[j0].VX, lb[j0].VY, lb[j0].VZ));
+        // Review: a thrown bug that has landed is back on the Hive's list of the dead, so its carriers can still take it home.
+        var dead = (List<int>)Field(Field(l, "_hive"), "Dead"); var bugs = up.Where(j => lb[j].Side == Side.Bugs && !lb[j].Gone && lb[j].Carrier < 0 && lb[j].Kind != BattleSim.BierKind).ToArray();
+        Assert.True(bugs.Length > 0, "no thrown bug to look at"); foreach (var j in bugs) Assert.Contains(j, dead);
     }
 
     [Fact]

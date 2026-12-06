@@ -70,9 +70,18 @@ public sealed partial class BattleSim
         var keep = 0; for (var k = 0; k < _aloftN; k++)
         {
             var i = _aloft[k]; ref var b = ref _b[i]; if (b.Gone || b.Act != Act.Dead || b.Carrier >= 0) { b.VX = b.VZ = b.VY = 0; b.Air = 0; continue; }
-            if (Flight(ref b)) _aloft[keep++] = i;
+            if (Flight(ref b)) _aloft[keep++] = i; else Landed(i);
         }
         _aloftN = keep;
+    }
+
+    /// <summary>A bug's corpse that has come to rest goes back on the Hive's list of the dead. Fallen put it there when it died, but Prune drops a body that is still flying
+    /// (Fetchable waits for landing) and FindDead looks only for ours, so without this a thrown bug would never be carried home. One thread.</summary>
+    private void Landed(int i)
+    {
+        if (_w is null) return; ref var b = ref _b[i]; var m = _hive;
+        if (b.Side != Side.Bugs || b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Kind == BierKind || m.Dead.Count >= 500 || m.PlaceOf.Length == 0 || m.Dead.Contains(i)) return;
+        m.Dead.Add(i); m.DeadBy.Add(-1);
     }
 
     /// <summary>One tick of a thrown body. True: it still moves.</summary>

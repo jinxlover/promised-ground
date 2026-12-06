@@ -64,3 +64,12 @@ Plans: N-rockets steps 1-3, O-gore steps 1-4, critic 2.3, 2.4, 3.1. The game was
 - Your launcher's sight raises the tube for the range by itself (like a range-finding sight), so it lands where you look. Real tubes need the gunner to hold high; say if
   you want that instead.
 - A body killed in a trench by a shell is thrown out of it like anyone else. Say if trenches should hold their dead.
+
+## Review (wave 2 reviewer)
+Read the whole diff against the owner's list (items 5, 6), plans N 1-3, O 1-4, critic 2.3, 2.4, 3.1. Rockets fly on the shared maths, back-blast, AI wait or side-step, friend struck,
+trench yes / bunker no, crate 4, seenFor dropped, throw in Kill, ThrowNear, limbs only from heavy blasts, wounded not thrown, no switch, landings read the ground after craters,
+carriers wait for landing, save and fast-forward hold: all there. No per-tick allocation found; every new number is in data/ with a settings line.
+- **Fixed: thrown bugs were never carried home in a war.** Fallen puts a dead bug on the Hive's list, but Prune drops any body still flying (Fetchable waits for landing) and
+  FindDead only looks for ours, so a bug thrown by a blast fell off the list for good. Now a bug corpse that comes to rest goes back on the list (`Landed`, BattleSim.Thrown.cs).
+  Check added to the mid-air save test; seen failing once with the fix taken out.
+- Left as it is: the drawing half of the invisible carry is gore-look's (wave 4), as noted above.
