@@ -251,7 +251,8 @@
   "down": 0.0,
   "up": 50.0,
   "rest": 6.0,
-  "_": "Degrees, + raises the rack's mouth. rest: travelling (the rockets clear the cab roof and its shield at every pitch from 0)."
+  "fire_least": 8.0,
+  "_": "Degrees, + raises the rack's mouth. down..up: the rack's travel; rest: travelling. fire_least: the lowest pitch a salvo may leave at, so the lower deck's rockets fly clear of the plate behind the cab and the shield over it (worked out from the model, with a degree to spare); below it they would pass through the cab."
  },
  "traverse": "the rules' data (rocketTruck); the model turns freely",
  "muzzle": [
