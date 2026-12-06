@@ -9,10 +9,10 @@ Every colour is read from a planet.json "look" block (the art branch's palette b
 The land comes from `Dirtside.Tool heights` (the game's own heights, ground kinds, water, wet, bare, woods and trees for a seed).
 
 Run it with plain Python from the repo (it builds the land, then runs Blender once per render on the CPU, then lays out the sheet):
-    python tools/run.py --max 20 -- python tools/blender/build_looksheet.py [--samples 24] [--width 1280] [--shots ABCDI] [--look PLANET.json]
+    python tools/run.py --max 20 -- python tools/blender/build_looksheet.py [--samples 24] [--width 1280] [--shots ABCDI] [--look PLANET.json] [--round N]
 Blender part (called by the above):  blender -b --factory-startup --python tools/blender/build_looksheet.py -- --shot B ...
 Outputs in E:/Dirtside-data/build5-prep/look-renders: A_wild.png, B_front.png, C_base.png, D_close.png, inset_ash.png, inset_fungus.png,
-look_sheet_r1.png (the four with insets beside 60_approved_wide.jpg and ring_open.webp). Not approved: only the owner approves.
+look_sheet_rN.png (round N, the next free number: never overwrites an earlier round; the four with insets beside 60_approved_wide.jpg and ring_open.webp). Not approved: only the owner approves.
 """
 import json
 import math
@@ -45,6 +45,9 @@ def drive(argv):
     samples = args_after(argv, "--samples", "24")
     width = args_after(argv, "--width", "1280")
     os.makedirs(os.path.join(OUT, "land"), exist_ok=True)
+    round_ = int(args_after(argv, "--round") or next_round())
+    if os.path.exists(os.path.join(OUT, f"look_sheet_r{round_}.png")):
+        sys.exit(f"look_sheet_r{round_}.png is an earlier round: never overwritten (pick another --round)")
     tool = None
     for root, _, files in os.walk(os.path.join(REPO, "src", "Dirtside.Tool", "bin")):
         if "Dirtside.Tool.dll" in files:
@@ -58,10 +61,20 @@ def drive(argv):
         cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.abspath(__file__), "--", "--shot", s, "--land", land, "--look", look, "--samples", samples, "--width", width]
         print("render", s, flush=True)
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL if "--quiet" in argv else None)
-    sheet(look)
+    sheet(look, round_)
 
 
-def sheet(look):
+def next_round():
+    """The first round number whose sheet is not there yet: a new round never overwrites an earlier one (OWNER_LOOP.md)."""
+    r = 1
+    while os.path.exists(os.path.join(OUT, f"look_sheet_r{r}.png")):
+        r += 1
+    return r
+
+
+def sheet(look, round_=None):
+    r = int(round_) if round_ else next_round()
+    path = os.path.join(OUT, f"look_sheet_r{r}.png")
     from PIL import Image, ImageDraw, ImageFont
     def font(size):
         for f in ("C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"):
@@ -100,14 +113,13 @@ def sheet(look):
     cell_h = max(t[0].height for t in tiles) + head
     out = Image.new("RGB", (cols * W + (cols + 1) * pad, 110 + rows * (cell_h + pad)), (24, 22, 22))
     d = ImageDraw.Draw(out)
-    d.text((pad, 22), "Dirtside planet look sheet, round 1 (item 32). Made in Blender from the game's own land; colours from planet.json look. NOT APPROVED.", fill=(235, 230, 225), font=font(26))
+    d.text((pad, 22), f"Dirtside planet look sheet, round {r} (item 32). Made in Blender from the game's own land; colours from planet.json look. NOT APPROVED.", fill=(235, 230, 225), font=font(26))
     d.text((pad, 62), "Insets (bottom right of each render): a soldier and a bug at about 60 pixels, on ash and on fungus.", fill=(190, 185, 180), font=font(20))
     for k, (im, label) in enumerate(tiles):
         x = pad + (k % cols) * (W + pad)
         y = 110 + (k // cols) * (cell_h + pad)
         d.text((x, y + 6), label, fill=(235, 230, 225), font=font(22))
         out.paste(im, (x, y + head))
-    path = os.path.join(OUT, "look_sheet_r1.png")
     out.save(path)
     print("sheet", path)
 

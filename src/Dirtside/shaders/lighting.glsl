@@ -71,6 +71,7 @@
 #define LOOK_TEPHRA 44
 #define LOOK_WILD_ASH 45
 #define LOOK_ASH_DRIFT 46
+#define LOOK_SKY_SMOKE 47
 #define LOOK(i) frame.lookColour[i].rgb
 
 layout(set = 0, binding = 0) uniform FrameUniforms
