@@ -390,11 +390,24 @@ def fs_source(r, how):
 
 
 def names_in_use(repo, text):
-    """Every quoted name in data/audio.json, the game's code and its tests: a group named nowhere is not used."""
-    names = set(re.findall(r'"([A-Za-z0-9_]+)"', text))
+    """Every bank group something plays: the string values of data/audio.json (takes, far, layers, fallbacks, the scene) and the
+    groups the code asks the bank for by name (_bank.Has("..."), Get, Variants). Sound names are not group names: a voted row's
+    old group (bug_death, dig ...) shares its sound's name, so only values count, or the rejected takes would stay in the bank."""
+    names = set()
+
+    def walk(o):
+        if isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+        elif isinstance(o, str):
+            names.add(o)
+    walk(json.loads(text))
     for folder in ("src", "tests"):
         for p in glob.glob(os.path.join(repo, folder, "**", "*.cs"), recursive=True):
-            names |= set(re.findall(r'"([A-Za-z0-9_]+)"', open(p, encoding="utf-8", errors="replace").read()))
+            names |= set(re.findall(r'\b(?:Has|Get|Variants)\("([A-Za-z0-9_]+)"', open(p, encoding="utf-8", errors="replace").read()))
     return names
 
 

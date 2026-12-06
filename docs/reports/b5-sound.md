@@ -67,3 +67,19 @@ bank.json, data/audio.json (waiting emptied), CREDITS.md (new-takes table).
 1. Open the listening board (the lead republishes it) and judge the 8 new rows at the top; at least one "Keep" per row you like.
 2. In a game: fire, blasts, bug deaths, digging, the alarm, trucks and the Ox: each should be one of the sounds you kept.
 3. Build a pump, an electric mine and a belt: they make no sound.
+
+## Review (adversarial pass)
+Read the whole diff (track and art), the votes, the board, apply_votes.py, make_new_takes.py, make_board.py and the C# changes.
+- **Fixed: rejected takes still shipped.** apply_votes.py kept any old group whose name was quoted anywhere in the code, and every
+  voted row's old group has its sound's name (`S("bug_death")`), so 12 old groups (55 wavs: bug_chitter, bug_death, bug_death_mass,
+  bug_gas, glue_spray, glue_splash, smoke_burst, body_thud, horn, tank_engine, steam_engine, dig) stayed in the bank and were loaded
+  into memory, though nothing played them. Now only group names that audio.json uses as values, or that code asks the bank for
+  (`_bank.Has("...")`), count. Re-run: every pick wav identical (same hashes), audio.json unchanged, the 55 files and their CREDITS
+  rows gone. New check `Old_groups_of_voted_rows_are_gone_from_the_bank` (seen failing on the old bank).
+- Fixed: a non-text entry in audio.json `waiting` threw a bare .NET error; it now gives the file's own "waiting" message.
+- Checked, fine: every voted row maps to the right cards (far cards by file name); pump, belt and their hooks are gone; new rows wait
+  and are silent on build5; the art branch's 25 takes exist, are mono 48 kHz, loops are steady, nothing is silent; the board's new
+  cards are `new_N` = `<group>__N.wav`, as apply_votes.py expects, and make_board.py run twice gives the same rows.
+- Checks: B5SoundTests + SoundsTests + AudioTests, 30 passed (once, at the end).
+- Question for the owner (added): the "bugs growing" takes use 315931 (viscous fall), as your note asked, though on the board you
+  turned it down for both glue rows. If you'd rather it not be in there, say so on the board.
