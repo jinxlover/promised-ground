@@ -32,6 +32,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public Vector3 Sag0, Sag1;
         /// <summary>Build 4 (the Ox, CrowdPieces.cs): its turret off the hull and its gun's pitch (radians) at the tick's two ends, and as last drawn.</summary>
         public float Rel0, Rel1, Pitch0, Pitch1, WasRel, WasPitch;
+        /// <summary>Build 4 (the Ox's rail gun belt, CrowdPieces.cs): rounds fed so far (counted as its gunner fires), and at the tick's two ends.</summary>
+        public float Feed, Feed0, Feed1;
         // As last drawn, for the velocity target.
         public Vector3 WasAt, WasPose; public Quaternion WasTurn;
         /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
@@ -150,6 +152,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
+            else if (h.Kind == HappeningKind.Shot) Fed(h.Body); // Build 4: a round from a rider of an Ox feeds its belt (CrowdPieces.cs)
         }
         Seat(bodies);
         Crush(bodies);
@@ -442,7 +445,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
-        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (_pieceOf[s.Kind] >= 0) Pieces(ref s, in body); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
+        if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
+        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).

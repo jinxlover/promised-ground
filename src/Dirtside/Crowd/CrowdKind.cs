@@ -84,6 +84,9 @@ public sealed class CrowdKind
     /// <summary>Where the turret's pivot sits in this kind's frame, and the gun's trunnion in the turret's (m; +X forward, +Y up, +Z right).</summary>
     public Vector3 TurretAt { get; private set; }
     public Vector3 GunAt { get; private set; }
+    /// <summary>The rail gun's ammunition belt (the vehicle sidecar's "belt"): its strip of the texture across (u from X to Y) and how far one round is along it (W, in v); W 0: no belt.
+    /// crowd.vert slides the belt's texture by W times the share of a round fed, so the rounds move from the box into the gun as the gunner fires (CrowdPieces.cs counts them).</summary>
+    public Vector4 Belt { get; private set; }
 
     public static CrowdKind Load(KindInfo info, Action<string> say)
     {
@@ -106,6 +109,8 @@ public sealed class CrowdKind
                 made[k] = piece;
             }
             hull.TurretAt = V(r.GetProperty("turret_at"u8)); hull.GunAt = V(r.GetProperty("gun_at"u8)); hull.Pieces = made;
+            if (r.TryGetProperty("belt"u8, out var belt) && belt.GetProperty("uv_rect"u8) is var rect && hull.Source.Coat is not null)
+                hull.Belt = new Vector4(rect[0].GetSingle(), rect[2].GetSingle(), 0, Math.Clamp(belt.GetProperty("period_v"u8).GetSingle(), 0, 0.5f));
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException or AssetException)
         {
