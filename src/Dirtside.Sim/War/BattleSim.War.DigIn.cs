@@ -87,6 +87,7 @@ public sealed partial class BattleSim
     {
         if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Order != Order.Hold || q.Forced || q.Near > 0 || q.Truck >= 0 || q.Enter >= 0 || (_tick - q.Since) * Dt < _d.DigIn.After) return false;
         if (q.Trade == Trade.Engineers && (q.Site != -1 || q.Hand == 1)) return false; // Engineers at work, or on their way, build that instead
+        if (q.Trade == Trade.Soldiers && OutlineNear(q.X, q.Z, 40)) return false; // a line to dig near: its engineer and riflemen dig that (Squadwork)
         int able = 0, there = 0, covered = 0;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
@@ -96,6 +97,9 @@ public sealed partial class BattleSim
         if (able == 0 || there * 5 < able * 4 || covered * 2 >= able) return false;
         return TrenchNear(q.X, q.Z, MathF.Max(1, _d.SelfCare.Reach), default, out _, out _) < 0; // a trench this near: self-care steps into it instead
     }
+
+    /// <summary>One of our dug outlines (not a foxhole) still to dig lies within r of x, z.</summary>
+    private bool OutlineNear(float x, float z, float r) { var p = new Vector2(x, z); foreach (var s in _w!.Buildings) if (s.Long > 0 && s.Built < 1 && !s.Ruin && s.Fox < 0 && s.Side == Side.Humans && Dug(KindOf(s)) && !s.Doomed && JobDistance(s, p) < r) return true; return false; }
 
     /// <summary>Foxholes of ours in the war now (not the trenches that join them).</summary>
     private int CountFox() { var n = 0; var len = _d.DigIn.Foxhole + 0.01f; foreach (var s in _w!.Buildings) if (s.Fox >= 0 && !s.Ruin && s.Long <= len) n++; return n; }

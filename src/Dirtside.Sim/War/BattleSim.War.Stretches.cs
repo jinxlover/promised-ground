@@ -161,11 +161,11 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The stretch k of team q's men: where the man with index i (of count) works, metres from the line's start. They stand builders.manGap apart from the dig front onwards;
-    /// near the stretch's far end the whole group steps back, so they never bunch. Helper: a second team on the stretch stands half a gap further on. Any thread.</summary>
+    /// near the stretch's far end the whole group steps back, so they never bunch. Helper: a second team on the stretch stands half a gap further on, on the other sides. Any thread.</summary>
     private float ManMetre(Structure s, int k, int i, int count, bool helper)
     {
         var (a, b) = StretchSpan(s, k); var gap = MathF.Max(0.5f, _d.Builders.ManGap); var front = StretchFront(s, k, out var way); var far = way > 0 ? b : a;
-        var first = front + way * (0.5f + (helper ? gap * 0.5f : 0)); var last = first + way * (count - 1) * gap; var over = (last - far) * way + 0.3f; if (over > 0) first -= way * over;
+        var first = front + way * gap * (helper ? 1 : 0.5f); var last = first + way * (count - 1) * gap; var over = (last - far) * way + gap * 0.5f; if (over > 0) first -= way * over; // half a gap from each end: the next stretch's men stay a gap away
         return Math.Clamp(first + way * i * gap, a + 0.2f, MathF.Max(a + 0.2f, b - 0.2f));
     }
 
@@ -176,8 +176,9 @@ public sealed partial class BattleSim
     private Vector2 LineSpot(Structure s, Squad q, int slot)
     {
         var g = q.I; var k = (uint)g < (uint)_stretchOf.Length && _stretchSite[g] == s.Number ? _stretchOf[g] : -1; var side = MathF.Max(0.5f, _d.Builders.DigSide);
-        if (k < 0) k = StretchOfMetre(s, s.Long / 2); var pairs = q.Trade == Trade.Soldiers; var i = pairs ? slot >> 1 : slot; var count = pairs ? (q.Count + 1) / 2 : q.Count;
-        var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, (slot & 1) == 0 ? side : -side);
+        if (k < 0) k = StretchOfMetre(s, s.Long / 2); var rank = 0; var able = 0; for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able) continue; if (m < slot) rank++; able++; } // his place among the men standing
+        var pairs = q.Trade == Trade.Soldiers; var i = pairs ? rank >> 1 : rank; var count = pairs ? (able + 1) / 2 : able;
+        var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, ((rank & 1) == 0) != helper ? side : -side);
     }
 
     /// <summary>Where a team gathers at line s for its stretch: beside its dig front. Any thread.</summary>

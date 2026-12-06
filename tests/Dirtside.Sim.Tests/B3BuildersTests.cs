@@ -59,7 +59,7 @@ public class B3BuildersTests
     [Fact]
     public void RallyOnABunkerThenItIsGone()
     {
-        using var s = War(0, ("war.makes.squad.seconds", 1)); s.Building(s.War.Ours, out var ship); var bunker = Place(s, "bunker", ship.X - 90, ship.Z + 70, 1);
+        using var s = War(0, ("war.makes.squad.seconds", 1), ("war.start.workers", 6)); s.Building(s.War.Ours, out var ship); var bunker = Place(s, "bunker", ship.X - 90, ship.Z + 70, 1);
         s.Give(new Order(OrderKind.Rally, ship.Number, bunker.X + 3, bunker.Z, What: bunker.Number + 1)); s.Building(ship.Number, out var now); Assert.Equal(bunker.Number, now.RallyOn);
         var squads = Field<Squad[]>(s, "_squads"); var seen = new HashSet<int>(); Squad? New() => squads.FirstOrDefault(q => q.Trade == Trade.Soldiers && q.Able > 0 && q.Used > 0 && !seen.Contains(q.I));
         Squad? Wait() { s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, "squad"))); Squad? q = null; for (var i = 0; i < 600 && q is null; i++) { s.Step(); q = New(); } if (q is not null) seen.Add(q.I); return q; }
