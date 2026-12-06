@@ -9,6 +9,7 @@
     "arm":             { "_": "Power and the steps of a swing (out and back; 20 a second). Price and build time are war.json arm", "kw": 4, "swing": 24 },
     "yards": { "_": "Cells across (1.5 m each, as the factory's tiles): 512 is 768 m", "cells": 512, "most": 8 },
     "limits": { "beltTiles": 20000, "arms": 2000 },
+    "bugs": { "_": "What bugs and blasts do to the factory: how far from its burrow a bug goes for a belt or a wreck (m), seconds to lift from a belt, seconds to pull a wreck apart, and how far a blast breaks belts and arms (a share of the radius where it tears things apart), and most Porters at one loaded belt", "reach": 1500, "lift": 0.5, "pull": 6, "break": 1, "porters": 2 },
     "coalKj": 4000, "farLod": 150, "idleLeave": 180, "startIronOre": 40, "mateShare": 0.25
   },
   "power": {

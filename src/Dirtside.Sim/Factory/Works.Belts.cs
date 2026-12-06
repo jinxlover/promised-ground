@@ -380,4 +380,48 @@ public sealed partial class Works
         }
         return n;
     }
+
+    // ---- What bugs and blasts do to belts (Build 4, the belt-bugs track: "we burn, they recycle")
+
+    /// <summary>The tile of a run, counted from its upstream end (for bugs looking for a loaded belt).</summary>
+    public int RunTile(int r, int i) => _tiles[_runTile[r * MostTiles + Math.Clamp(i, 0, _runs[r].Tiles - 1)]].Tile;
+
+    /// <summary>Takes one item whose middle is on a belt tile (its slot), from either lane: <paramref name="item"/> only, or any if 0. Returns it, 0 if none. Booked as lost to the factory.</summary>
+    private int TakeOnTile(int slot, int item)
+    {
+        var t = _tiles[slot]; if (t.Run < 0) return 0; int lo = t.EndAt, hi = t.EndAt + t.Long;
+        for (var lane = 0; lane < 2; lane++)
+        {
+            var l = t.Run * 2 + lane; ref var s = ref _lanes[l]; var b = l * Lane + s.Head; var pos = 0;
+            for (var i = 0; i < s.Count; i++)
+            {
+                pos += _gap[b + i]; var mid = pos + ItemLong / 2; if (mid >= hi) break; var what = _item[b + i];
+                if (mid >= lo && (item <= 0 || what == item))
+                {
+                    var freed = _gap[b + i] + ItemLong; for (var k = i; k < s.Count - 1; k++) { _gap[b + k] = _gap[b + k + 1]; _item[b + k] = _item[b + k + 1]; }
+                    s.Count--; if (i < s.Count) _gap[b + i] += (ushort)freed; else s.Tail += freed; s.Open = Math.Min(s.Open, i); if (s.Count == 0) { s.Head = 0; s.Tail = _runs[t.Run].Long; }
+                    Ledger.Lost[what]++; return what;
+                }
+                pos += ItemLong;
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>A Porter lifts what rides on a belt tile into its load: up to <paramref name="most"/> items of one kind (the first it finds). Returns the kind (0: nothing there) and how many.</summary>
+    public (int Item, int Many) LiftFrom(int slot, int most)
+    {
+        if ((uint)slot >= (uint)_tiles.Count || most <= 0) return (0, 0); var first = TakeOnTile(slot, 0); if (first == 0) return (0, 0); var n = 1;
+        while (n < most && TakeOnTile(slot, first) != 0) n++; return (first, n);
+    }
+
+    /// <summary>A blast: everything riding a belt tile falls off it, counted by kind into <paramref name="fell"/> (kinds beyond it are only lost). How many fell.</summary>
+    public int Spill(int slot, Span<int> fell)
+    {
+        if ((uint)slot >= (uint)_tiles.Count) return 0; var n = 0;
+        for (var guard = 0; guard < 4 * MostTiles; guard++) { var item = TakeOnTile(slot, 0); if (item == 0) break; if (item < fell.Length) fell[item]++; n++; }
+        // A tile next to one broken a moment before has no run until the next step: what rode on it waits among the loose items.
+        for (var i = _looseItems.Count - 1; i >= 0; i--) { if (_looseItems[i].Key >> 1 != slot) continue; var item = _looseItems[i].Item; if (item < fell.Length) fell[item]++; Ledger.Lost[item]++; _looseItems.RemoveAt(i); n++; }
+        return n;
+    }
 }
