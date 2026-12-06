@@ -11,8 +11,8 @@ namespace Dirtside.Crowd;
 /// boom, stick, scoop and blade ride it as a chain of pieces (<see cref="Chain"/>), drawn by CrowdPieces.cs like the Ox's turret and gun, one drawing path for both.
 /// The rules decide only the deck's bearing (BodyView.AimYaw) and where the scoop is in its cycle and how far it reaches (BodyView.AimPitch, BattleSim.PloughArm; NaN: stowed); the
 /// arm's angles come from the cycle's keys (<see cref="ArmLook"/>) and a two-link solve (boom and stick), so the scoop really goes into the cut's end wherever the hull stopped.
-/// Files: assets/models/plough_hull.glb and one .glb per piece, and plough.vehicle.json as tools/blender/build_plough.py writes it (<see cref="ReadPlough"/>). Until the owner approves the
-/// art those files are not there and the Plough is the STAND-IN below: the same chain of boxes, so it digs and reads the same. A broken file: the whole Plough is boxes, said once.
+/// Files: assets/models/plough_hull.glb and one .glb per piece, and plough.vehicle.json as tools/blender/build_plough.py writes it (<see cref="ReadPlough"/>). The art is approved and in
+/// (6 Dec 2026); without those files the Plough is the STAND-IN below: the same chain of boxes, so it digs and reads the same. A broken file: the whole Plough is boxes, said once.
 /// </summary>
 public sealed partial class CrowdKind
 {

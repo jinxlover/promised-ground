@@ -203,8 +203,8 @@ public sealed partial class CrowdKind
         (new Vector3(-r * 0.55f, h * 0.45f, r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 0.55f, h * 0.45f, -r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 1.65f, h * 0.45f, 0), new Vector3(0.05f, h * 0.12f, r * 0.66f)),
         .. new[] { 1.1f, -0.7f, -1.3f }.SelectMany(x => new[] { -1, 1 }.Select(s => (new Vector3(x * r, h * 0.17f, s * r * 0.60f), new Vector3(r * 0.24f, h * 0.17f, r * 0.12f))))]));
 
-    /// <summary>Build 5 (item 20, the sower track): the Sower, drawn for a truck body the rules mark as one (BodyView.Look 1). STAND-IN until the model art is approved (vehicles-wire W4
-    /// wires it): the truck's boxes with a slatted blast plate behind the cab, a turntable post on the bed and, riding it as the Ox's turret and gun ride its hull (CrowdPieces.cs), a box
+    /// <summary>Build 5 (item 20, the sower track): the Sower, drawn for a truck body the rules mark as one (BodyView.Look 1). The model art is approved and in (6 Dec 2026; vehicles-wire W4
+    /// wires it); this STAND-IN is drawn only when its files are missing or broken: the truck's boxes with a slatted blast plate behind the cab, a turntable post on the bed and, riding it as the Ox's turret and gun ride its hull (CrowdPieces.cs), a box
     /// rack of 4 x 4 open rails that faces forward over the cab and tilts with the rack's elevation. Its 16 rods (one a rocket) and its two legs are drawn by the crowd (CrowdPart.cs).
     /// Readable: cab in front, rack up or down, how many rockets are left, legs down or up. Each colour is its own tinted material; the band at the rack's mouth is orange here (the
     /// model's band wears the scheme's band zone, CrowdPaint.SowerBand).</summary>

@@ -24,7 +24,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
 
     public static readonly string[] Materials = ["grass", "clods", "chalk", "mud", "planks"];
     /// <summary>Build 5 (item 32): the new planet's textures for the same five slots (fungus mat, ash clods, pumice and tephra, wet black ash mud, planks), made by
-    /// tools/textures/build_ground.py. While a pair is missing (until the owner approves the new look) the slot keeps today's texture.</summary>
+    /// tools/textures/build_ground.py. Approved and in (6 Dec 2026); a slot whose pair is missing keeps the old texture.</summary>
     public static readonly string[] Planet = ["fungus", "ashclods", "tephra", "ashmud", "planks"];
 
     /// <summary>Colour-and-height and normal files for each slot, in slot order: the new planet's pair where both exist, today's otherwise.</summary>

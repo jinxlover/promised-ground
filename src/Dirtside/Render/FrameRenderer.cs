@@ -172,7 +172,7 @@ public sealed class FrameRenderer : IDisposable
     public IHeldPass? Held { get; set; }
     /// <summary>Recorded after TAA and the grade, into <see cref="Output"/>, before the window's own drawing (the UI): ghosts, the influence edge (place-rules W3).</summary>
     public List<Action<CommandBuffer, FrameInfo>> Overlay { get; } = [];
-    /// <summary>The planet's look (planet.json "look"); its defaults are today's values, so nothing changes on screen until the owner approves a new look.</summary>
+    /// <summary>The planet's look (planet.json "look"); planet.json holds the approved look (6 Dec 2026); the defaults are the old look's values.</summary>
     public Dirtside.Sim.Battle.BattleData.PlanetLook Look { get; set; } = Dirtside.Sim.Battle.BattleData.GameLook;
     public FrameLighting Lighting => _frame;
     public CascadeSet? LastCascades { get; private set; }

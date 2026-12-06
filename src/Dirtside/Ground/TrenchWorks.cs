@@ -168,7 +168,7 @@ public sealed class GroundDressing
     }
 
     /// <summary>Build 5 (item 32): what stands in the land's woods. The bugs' tall organic spires and broken spire stumps (tools/blender/build_spires.py) where all of
-    /// them are there; until then (the owner approves the new look) today's dead trees. Only files that exist.</summary>
+    /// them are there (approved and in, 6 Dec 2026); else the old dead trees. Only files that exist.</summary>
     public static readonly string[] Spires = ["spire_a", "spire_b", "spire_c", "spire_stump"], DeadTrees = ["dead_tree_a", "dead_tree_b", "dead_tree_c", "dead_tree_d"];
     public static string[] TreeNames(string folder)
     {
