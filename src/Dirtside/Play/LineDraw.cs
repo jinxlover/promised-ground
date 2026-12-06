@@ -116,7 +116,7 @@ public static class LineDraw
     }
 
     /// <summary>The numbers a line's ghost needs: the spoil heap (war.json plough.spoil: across, out from the lip, high) and the fence's post spacing (fence.poleEvery).</summary>
-    public readonly record struct LineLook(float SpoilAcross = 2.4f, float SpoilOut = 1.2f, float SpoilHigh = 0.45f, float FenceEvery = 40);
+    public readonly record struct LineLook(float SpoilAcross = 2.4f, float SpoilOut = 1.2f, float SpoilHigh = 0.45f, float FenceEvery = 40) { public LineLook() : this(2.4f, 1.2f, 0.45f, 40) { } }
 
     /// <summary>
     /// The ghost of a line from a to b (map metres) as boxes into the lot (the lot stands at a): a trench as its open cut with the spoil heaped at the BACK, the side toward
