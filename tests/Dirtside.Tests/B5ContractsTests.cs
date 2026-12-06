@@ -95,7 +95,7 @@ public class B5ContractsTests
     {
         var map = new Dirtside.Play.KeyMap(wasd); var u = map["deconstruct"]; Assert.Equal("deconstruct", map.TakenBy(u));
         Assert.DoesNotContain(u, Dirtside.Play.KeyMap.Reserved(wasd)); Assert.DoesNotContain(u, Dirtside.Play.KeyMap.DirectKeys);
-        var controls = File.ReadAllText(Path.Combine(Repo(), "docs", "CONTROLS.md")); foreach (var row in new[] { "## 1d. Build 5", "**Ctrl+number**", "**Double right-click**", "**R / Shift+R**", "**U** (Deconstruct)", "A slide.", "ripple" }) Assert.Contains(row, controls);
+        var controls = File.ReadAllText(Path.Combine(Repo(), "docs", "CONTROLS.md")); foreach (var row in new[] { "## 1d. Build 5", "**Ctrl+number**", "**Double right-click**", "**R / Shift+R**", "**U** (Deconstruct)", "**C while sprinting** slides", "ripple" }) Assert.Contains(row, controls);
     }
 
     [Fact]
