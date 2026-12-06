@@ -36,7 +36,7 @@ public sealed partial class BattleSim
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
         if (b.Port >= 0 && b.Within < 0 && q.Enter >= 0 && _w is not null) { if (i == q.Fetcher && b.Load == 0 && CanFetch(q)) FetchWar(i, ref b, q, fx); else Approach(i, ref b, b.Load != 0); return; } // told into a bunker: to its door; its runner out for a crate first, his place kept (BattleSim.War.Garrison.cs)
         if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
-        if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
+        if (b.Role == Role.Crew) { Served(i, ref b, q, fx); return; }
         if (think) Look(i, ref b, q, fx);
         if (_aside[i] != 0) { StepAside(i, ref b); return; } // a launcher clearing his back-blast (BattleSim.Rockets.cs)
         var cared = CareSpot(i, ref b, q, t, think, out var tx, out var tz, out var duck); var tn = cared ? -1 : t.Node; // Build 5 self-care (BattleSim.SelfCare.cs): his own spot for now, never the squad's order
@@ -214,5 +214,9 @@ public sealed partial class BattleSim
         if (GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], q.PostNode[b.Slot], run * 0.75f, 1.6f)) { fx.Add(FxKind.Deal, i); fx.Decide(i, false, Choice.HandOut, Why.LowAmmunition, b.X, b.Z); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Carry);
     }
 
-    private void Served(int i, ref Body b, Squad q) { var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); }
+    private void Served(int i, ref Body b, Squad q, FxList fx)
+    {
+        if (_w is not null && (uint)q.I < (uint)_haul.Runs.Length && _haul.Runs[q.I] is { Stage: not 0 } run && run.Man == i) { RunWalk(i, ref b, run, _d.Kinds[b.Kind].Run * b.Pace, fx); return; } // v0.1.1 (A2): shells for the stack by the gun
+        var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt);
+    }
 }

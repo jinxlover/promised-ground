@@ -25,8 +25,8 @@ public sealed partial class BattleSim
                 if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
                 if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } // assigned: the team's anchor moves there (items 3, 34)
-                else if (line && Dug(d) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs)
-                else if (line && Dug(d) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers)
+                else if ((line && Dug(d) || SquadBuilds(d)) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
+                else if ((line && Dug(d) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
                 else if (s.Asked) SendFar(s); // Build 5 (items 3, 34): placed beyond every team's reach, the nearest idle team walks there (BattleSim.War.Jobs.cs)
                 break;
             }
@@ -82,6 +82,10 @@ public sealed partial class BattleSim
     /// <summary>Drawn along a line: banks and trench lines. A squad's own engineer may build these.</summary>
     /// <summary>Built along a drawn line, priced by its length (<see cref="Purposes.IsLine"/>).</summary>
     private static bool Lined(BattleData.BuildingData d) => d.Does.IsLine();
+    /// <summary>v0.1.1 (A2.4, the owner): not dug, but put up by any squad that logically could, as trenches are: an ammo crate (a rifle squad through its own engineer, workers, Engineers).</summary>
+    private static bool SquadBuilds(BattleData.BuildingData d) => d.Does == Purpose.Crate;
+    /// <summary>A squad's engineer works at it: dug lines, and what squads put up (<see cref="SquadBuilds"/>).</summary>
+    private static bool SquadWork(BattleData.BuildingData d) => Dug(d) || SquadBuilds(d);
     /// <summary>Dug into the ground, labour only: what squads and Ploughs dig and the AI commander may lay (<see cref="Purposes.IsDug"/>).</summary>
     private static bool Dug(BattleData.BuildingData d) => d.Does.IsDug();
     private float LineLength(in Told o) => Math.Clamp(Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ)), 2, MathF.Max(2, _d.Builders.Longest));
@@ -339,7 +343,7 @@ public sealed partial class BattleSim
                 if ((q.X - q.HeapX) * (q.X - q.HeapX) + (q.Z - q.HeapZ) * (q.Z - q.HeapZ) > 30 * 30) { q.Heaped = 0; q.HeapWork = 0; q.HeapX = q.X; q.HeapZ = q.Z; }
                 q.Site = -1; if (q.Order == Order.Hold && q.Near == 0 && (_tick - q.Since) * Dt >= bd.DigAfter)
                 {
-                    var bdist = 40f * 40f; foreach (var s in w.Buildings) { if (s.Ruin || s.Built >= 1 || s.Side != Side.Humans || !Dug(KindOf(s)) || s.Fox >= 0 || s.Doomed) continue; var p = WorkAt(s, q.X, q.Z); var d = (p.X - q.X) * (p.X - q.X) + (p.Y - q.Z) * (p.Y - q.Z); if (d < bdist) { bdist = d; q.Site = s.Number; q.SiteAt = s.Slot; } }
+                    var bdist = 40f * 40f; foreach (var s in w.Buildings) { if (s.Ruin || s.Built >= 1 || s.Side != Side.Humans || !SquadWork(KindOf(s)) || s.Fox >= 0 || s.Doomed) continue; var p = WorkAt(s, q.X, q.Z); var d = (p.X - q.X) * (p.X - q.X) + (p.Y - q.Z) * (p.Y - q.Z); if (d < bdist) { bdist = d; q.Site = s.Number; q.SiteAt = s.Slot; } }
                     if (Site(q) is { Long: > 0 } ls) TeamStretch(q, ls, true); // Build 5: riflemen dig their engineer's stretch (a free one, else they help)
                 }
             }
@@ -381,7 +385,7 @@ public sealed partial class BattleSim
         {
             if (q.Order != Order.Hold || (_tick - q.Since) * Dt < bd.DigAfter) return false; s = Site(q);
             if (s is null) { if (q.Heaped >= bd.Kit) return false; var h = HeapSpot(q, q.Heaped); t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true; }
-            if (!Dug(KindOf(s))) return false; // he builds nothing else
+            if (!SquadWork(KindOf(s))) return false; // he builds nothing else (v0.1.1: and ammo crates)
         }
         else return false;
         if (!Wants(s)) return false; var at = Spot(s, b.Slot, q); if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false; // still on the way: with his squad
@@ -605,10 +609,11 @@ public sealed partial class BattleSim
     /// <summary>A war ends when a headquarters falls, and by nothing else.</summary>
     private BattleEnd EndOfWar => _w!.Hive.Ruin ? BattleEnd.Won : _w.Ship.Ruin ? BattleEnd.Lost : BattleEnd.None;
 
-    /// <summary>Why a gun has no shells, in plain words: no store in its reach, or none with shells in it.</summary>
-    private string NoShells(float x, float z) => DepotFor(x, z) < 0 ? _noDepot ??= $"No shells: no supply depot within {_d.Supply.Fetch:0} m" : "No shells: the supply depot has none";
-    [Save.Made("words made from a number")] private string? _noDepot;
+    /// <summary>Why a gun has no shells, in a few words (v0.1.1, A2): none in a store its crew walks to (supply.gunStackFrom), or the crew is fetching them.</summary>
+    private string NoShells(float x, float z) => Draw(x, z, MathF.Max(0, _d.Supply.GunStackFrom), Good.Shells) is null ? NoShellsNear : WaitingShells;
+    private string NoShells(Structure gun) => gun.Coming[(int)Good.Shells] > 0 ? WaitingShells : NoShells(gun.X, gun.Z);
+    private const string NoShellsNear = "No shells near", WaitingShells = "Waiting for shells";
 
     /// <summary>Numbers changed while the war goes on: buildings keep their share of health. Goods in stores stay as they are.</summary>
-    private void ChangeWar(BattleData was, BattleData to) { _noDepot = null; foreach (var s in _w!.Buildings) { float a = was.Buildings[s.Kind].Health, b = to.Buildings[s.Kind].Health; if (a != b) s.Hp *= b / MathF.Max(1, a); } }
+    private void ChangeWar(BattleData was, BattleData to) { foreach (var s in _w!.Buildings) { float a = was.Buildings[s.Kind].Health, b = to.Buildings[s.Kind].Health; if (a != b) s.Hp *= b / MathF.Max(1, a); } }
 }
