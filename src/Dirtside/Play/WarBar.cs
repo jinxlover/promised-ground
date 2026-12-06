@@ -141,13 +141,13 @@ public sealed class WarBar : IPlayPart
 
     /// <summary>The numbers for drawing lines: as the battle goes by them now (settings), else war.json's.</summary>
     private static BattleDrawing Drawing(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Drawing : DefaultDrawing;
-    private float _step = 10; // metres a line's price is for (war.json builders.lineStep)
+    private float _step = 10, _least = 6; // metres a line's price is for (war.json builders.lineStep); Build 5: a shorter leftover joins the stretch before (builders.stretchLeast)
     private static readonly BattleDrawing DefaultDrawing = new();
 
     /// <summary>Where the piece being drawn ends: Shift turns it in steps from the piece before (or the screen's up), then, unless Ctrl, the end snaps onto our lines of the same kind.</summary>
     private void Aim(PlayContext c, in BuildingInfo k, PlayInput input)
     {
-        _endSnap = SnapTo.None; if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } data }) _step = MathF.Max(1, data.Builders.LineStep); if (_at is not { } raw) return; var d = Drawing(c);
+        _endSnap = SnapTo.None; if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _step = MathF.Max(1, data.Builders.LineStep); _least = data.Builders.StretchLeast; } if (_at is not { } raw) return; var d = Drawing(c);
         if (_war!.Tick != _endsAt || _endsKind != k.Number) { _endsAt = _war.Tick; _endsKind = k.Number; var n = _war.CopyBuildings(_all); _endsN = LineDraw.Ends(_all.AsSpan(0, n), k.Number, _ends); }
         var end = raw; if (_from is { } f && input.Shift) end = LineDraw.Straight(f, raw, _before ?? Up(c, input.Mouse), d.AngleStep);
         if (!input.Ctrl)
@@ -263,7 +263,8 @@ public sealed class WarBar : IPlayPart
         var n = _war!.CopyBuildings(_all); for (var i = 0; i < n; i++)
         {
             ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
-            ui.Line(a, e, Can with { W = 0.45f }, 2); ui.Line(a, a + dir * (b.Long * b.Built), Can, 4);
+            ui.Line(a, e, Can with { W = 0.45f }, 2); var n2 = Dirtside.Sim.Battle.LineStretches.Count(b.Long, _step, _least); // Build 5 (item 6): each finished stretch solid (any order: BuildingNow.Dug)
+            for (var k = 0; k < n2; k++) { if ((b.Dug >> k & 1) == 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, _step, _least, k); ui.Line(a + dir * s0, a + dir * s1, Can, 4); }
         }
     }
 
