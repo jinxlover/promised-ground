@@ -74,12 +74,25 @@ public class V011SelectTests
         d.Click(d.Man(d.Rifles.Number).Id); ClickCard(d, d.Rifles.Number); d.Frame(); Assert.NotEmpty(d.Paper.Words); foreach (var w in d.Paper.Words) Assert.DoesNotContain("ammunition", w);
     }
 
+    /// <summary>The command panel table of docs/CONTRACTS.md (v0.1.1), as the rules really take it (docs/reports/v011-select.md): the buttons of each kind, in order.</summary>
+    private static readonly Dictionary<Commands.PanelKind, string[]> Table = new()
+    {
+        [Commands.PanelKind.Squad] = ["order.move", "order.attack", "order.stop", "order.hold", "order.holdfire", "order.patrol", "order.back", "order.trench", "order.build", "order.join", "order.part", "order.commander"],
+        [Commands.PanelKind.Engineers] = ["order.move", "order.attack", "order.stop", "order.hold", "order.build", "order.deconstruct"],
+        [Commands.PanelKind.Plough] = ["order.move", "order.stop", "order.hold", "order.build", "order.deconstruct"],
+        [Commands.PanelKind.Workers] = ["order.build", "order.deconstruct"],
+        [Commands.PanelKind.Sower] = ["order.move", "order.stop", "order.hold", "order.firemission", "order.holdfire"],
+        [Commands.PanelKind.Tank] = ["order.move", "order.attack", "order.stop", "order.hold", "order.holdfire"],
+        [Commands.PanelKind.GunTank] = ["order.move", "order.stop", "order.hold", "order.fire", "order.holdfire"],
+        [Commands.PanelKind.Guns] = ["order.fire", "order.stop", "order.holdfire"],
+    };
+
     /// <summary>Each kind in hand shows its own panel: the buttons of its row in the table (docs/CONTRACTS.md), no other order buttons.</summary>
     [Fact]
     public void Each_panel_kind_shows_its_table_row()
     {
         using var d = new Desk(); var p = d.Paper;
-        void Is(Commands.PanelKind kind) { Assert.Equal(kind, d.Hands.Panel); var shown = p.Called.Where(n => n.StartsWith("order.", StringComparison.Ordinal)).ToHashSet(); Assert.Equal(Commands.ButtonsOf(kind).Order(), shown.Order()); }
+        void Is(Commands.PanelKind kind) { Assert.Equal(kind, d.Hands.Panel); var shown = p.Called.Where(n => n.StartsWith("order.", StringComparison.Ordinal)).ToHashSet(); Assert.Equal(Table[kind].Order(), shown.Order()); Assert.Equal(Table[kind], Commands.ButtonsOf(kind)); }
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); Is(Commands.PanelKind.Squad); Assert.Contains("formation.line", p.Called);
         d.Click(d.Man(d.Engineers.Number).Id); Is(Commands.PanelKind.Engineers); Assert.DoesNotContain("formation.line", p.Called);
         d.Click(d.Man(d.Plough.Number).Id); Is(Commands.PanelKind.Plough);
