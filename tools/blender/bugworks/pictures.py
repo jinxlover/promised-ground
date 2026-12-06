@@ -111,7 +111,8 @@ def glow(place, at=(0, 0, 0), yaw=0.0, strength=1.0):
         l = bpy.data.objects.new("vent", bpy.data.lights.new("vent", "POINT")); l.data.energy = 14 * strength * max(.4, r * 2); l.data.color = (1.0, .74, .46); l.data.shadow_soft_size = r; l.location = (x, y, z + .3); bpy.context.scene.collection.objects.link(l)
 
 
-FIGURES = {"soldier_rifle": (.24, .21, .17), "bug_biter": (.16, .11, .08), "bug_porter": (.2, .15, .1)}   # a plain coat for scale (its own team colours are the game's)
+FIGURES = {"soldier_rifle": (.24, .21, .17), "bug_biter": (.16, .11, .08), "bug_porter": (.2, .15, .1),
+           "spire_a": tuple(LOOK["spire"]), "spire_stump": tuple(LOOK["spire"])}   # the woods in the look's spire colour (the game tints them)   # a plain coat for scale (its own team colours are the game's)
 
 
 def glb(name, at=(0, 0, 0), yaw=0.0, colour=None):
@@ -270,7 +271,7 @@ def snap(path):
     finish_land(); bpy.context.scene.render.filepath = path; bpy.ops.render.render(write_still=True); print("render:", path, flush=True)
 
 
-def label(text, x, z, size=1.0, y=.05):
+def label(text, x, z, size=1.0, y=.6):
     cu = bpy.data.curves.new("t", "FONT"); cu.body = text; cu.size = size; cu.align_x = "CENTER"; o = bpy.data.objects.new("t:" + text, cu); o.location = (x, -z, y)
     cu.materials.append(flat("lab", (.95, .95, .92), emit=.8)); bpy.context.scene.collection.objects.link(o); return o
 
