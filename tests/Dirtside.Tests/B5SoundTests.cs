@@ -38,6 +38,16 @@ public class B5SoundTests
     }
 
     [Fact]
+    public void Old_groups_of_voted_rows_are_gone_from_the_bank()
+    {
+        // Rows where the owner dropped takes now play <row>_pick (the kept ones re-cut); their old groups, rejected takes
+        // included, must not stay in the bank.
+        var bank = SoundBank.Load();
+        foreach (var g in new[] { "bug_chitter", "bug_death", "bug_death_mass", "bug_gas", "glue_spray", "glue_splash", "smoke_burst", "body_thud", "horn", "tank_engine", "steam_engine", "dig" })
+            Assert.False(bank.Has(g), $"the bank still has the old group {g}");
+    }
+
+    [Fact]
     public void Sounds_waiting_for_the_owners_yes_are_silent()
     {
         var data = AudioData.Current;

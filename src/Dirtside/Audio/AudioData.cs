@@ -169,7 +169,7 @@ public sealed class AudioData
             {
                 if (wl.ValueKind != JsonValueKind.Array) throw p.Wrong("waiting", "should be a list of sound names");
                 foreach (var w in wl.EnumerateArray())
-                    if (w.GetString() is not { } name || !sounds.ContainsKey(name)) throw p.Wrong("waiting", $"\"{w}\" is not a sound in \"sounds\"");
+                    if (w.ValueKind != JsonValueKind.String || w.GetString() is not { } name || !sounds.ContainsKey(name)) throw p.Wrong("waiting", $"\"{w}\" is not a sound in \"sounds\"");
                     else waiting.Add(name);
             }
             var scene = p.Child(root, "scene", "the file");
