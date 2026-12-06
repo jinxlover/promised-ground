@@ -68,7 +68,7 @@
 ## 3. The roster
 | Vehicle | Job in one line | Crew | Tonnes | Long, wide, high (m) | Road / ground (m/s) | Stage |
 |---|---|---|---|---|---|---|
-| **Mule** ✔ | Brings everything | 2 | 5, loaded 6.8 | 6.5, 2.4, 2.6 | 8.3 / 4.2 | 2 |
+| **Mule** ✔ | Brings everything | 2 | 5, loaded 6.8 | 7.2, 2.5, 3.05 over the tarp (Build 5) | 8.3 / 4.2 | 2 |
 | **Hound** ✔ | Looks, bites, leaves | 2 to 4 | 2 | 4.0, 2.2, 1.9 | 13 / 8 | 2 |
 | **Rail truck** | One heavy gun where nothing else goes | 4 | 4.5 | 3.2, 1.8, 2.3 | pushed, 1.2 | 2 |
 | **Badger** ✔ | Takes a squad in, and stays near | 3, and a squad | 22 | 6.6, 3.2, 2.9 | 8 / 5.5 | 3 |
@@ -81,6 +81,22 @@
 | **Ox** ✔ | Kills big bodies, carries the attack | 4 | 46 | 7.2, 3.6, 2.7 | 5 / 3.8 | 5 |
 | **Span** ✔ | Lays a bridge | 2 | 44 | 9.5, 3.6, 3.3 | 5 / 3.5 | 5 |
 | **Bull** ✔ | Breaks what nothing else breaks | 6 | 78 | 8.8, 4.2 (3.6 bare), 3.4 | 2.8 / 2 | 5 |
+
+*Build 5, the truck as built:* the player's cargo truck is the Mule. 7.2 m long, 2.5 m wide, 3.05 m over its canvas tarp (the old 6.5 m couldn't seat a squad). The tarp takes the scheme's coat colour; the back flap is open and the sides stay down. Two benches seat 11 facing each other (5 right, 6 left, the sergeant last by the tailgate); men climb in only over the tailgate. Below half health it shows its damaged model; destroyed, it leaves a wreck that stays until workers clear it (some iron back) and frees its place at once. Trucks don't mend themselves: Engineers repair them when no build job waits, and the repair depot mends any vehicle parked within 25 m (two at a time, for iron). A hurt idle truck drives there by itself. The model waits on the owner's yes.
+
+### The Sower: the rocket truck (Build 5)
+**A truck with a rack of 16 tubes over the cab.** It replaces Build 4's gun truck and the towed 24-rocket Sower of ARTILLERY.md (that rake is not built). Researched after Artillery as Rocketry, made at the gun works, crewed by 3 idle workers. Model: `E:/Dirtside-data/build5-prep/truck-renders`, waiting on the owner.
+
+| | |
+|---|---|
+| **Fires** | Only over the cab: the rack turns a little either way, past that the truck turns to face. Only stopped, legs down (3 s down, 2 s up) |
+| **Ripple** | 16 rockets, one every 0.25 s, 150 to 900 m, each landing loose in a long oval round the aim. A drag walks the salvo along a line |
+| **After** | Each burst leaves a fire for 8 s that burns bugs and our own men alike and ashes the bug dead. The back-blast hurts anyone behind |
+| **Reload** | Only stopped beside a supply depot or repair depot holding rockets, 30 s a load. Never from the ship |
+| **Left alone** | Fires a full salvo at the biggest crowd it knows of (25 or more) with none of ours near, drives off 80 m, reloads when under half. Hold keeps it put; Hold fire keeps it quiet |
+| **By hand (T)** | Its aim view, Space for the legs, hold left to ripple; then the chase camera |
+
+The numbers are in `data/battle/war.json` "rocketTruck" and the settings page.
 
 *Mule speeds are PLANET.md's. A Hurrier (Blade bug) runs 6 m/s and a soldier 4.6, so **only the Hound outruns a swarm across country.** When, roughly: Mule and Rail truck about day 15 to 20, Hound day 20, Badger, Litter and Pannier from day 30 (they need rubber), the Ox in year three. A day is 40 minutes of play, so that is about 10, 13, 20 and more than 26 hours.*
 ### The Ox: the battle tank
