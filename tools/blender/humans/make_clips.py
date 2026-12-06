@@ -5,8 +5,8 @@
 Every kind gets its own files assets/anim/<kind>_<clip>.wlanim. Travelling clips are put in place (root forward motion taken
 out, speed printed). New here, built from the library's poses: stand_aim (standing legs of idle_ready under the aiming upper body
 of kneel_aim), stand_fire and burst (recoil on top of it), reload, flinch, die_back and die_side (keyed falls, kept on the ground).
-Build 4 (items 11, 12): dig (a long shovel, 1.6 s: set, drive, lever, throw to his left; the Rifle joint carries the shovel prop), and the worker's own clips: arms that
-hang and swing free, nothing in his hands but the shovel when he digs. Then writes assets/models/<kind>.body.json and worker.body.json.
+Build 4 (items 11, 12): the worker's own clips: arms that hang and swing free, nothing in his hands but the tool when he digs. Build 5 (item 12): dig is a stroke of the short
+folding entrenching tool everybody digs with (1.6 s, on bent knees: set, chop and drive, lever, flick the earth to his left; the Rifle joint carries the tool prop). Then writes assets/models/<kind>.body.json and worker.body.json.
 """
 import json, math, os, struct
 import numpy as np
@@ -163,17 +163,25 @@ def curve(keys, u):
     return list(keys[-1][1:])
 
 
-# Build 4: one stroke of a long shovel, 1.6 s (S-workers-digging.md 4): blade set in front, drive and push, lever and lift, a twist of the chest to throw the earth to his
-# left at 0.95 s (assets/anim/work.json "throw"), recover. Keys: (share of the stroke, arms down from the aim in degrees, lean forward, twist to his left).
-DIG = [(0, 40, 12, 0), (.19, 74, 30, 0), (.28, 80, 33, 0), (.44, 55, 20, 0), (.59, 26, 8, 40), (.81, 36, 11, 10), (1, 40, 12, 0)]
+# Build 5 (item 12, the owner: everybody digs with the folding entrenching tool from the pack): one stroke of a short tool, 1.6 s. He is down on bent knees, bent well over: the
+# blade is set close before his feet, chopped in and pushed (the drive at 0.30 s, assets/anim/work.json "drive"), levered up, and a short twist of the chest flicks the earth to his
+# left at 0.95 s ("throw"), then back. Keys: (share of the stroke, arms down from the aim in degrees, lean forward, twist to his left, knees bent).
+# (Build 4's long trench shovel stroke was [(0, 40, 12, 0), (.19, 74, 30, 0), (.28, 80, 33, 0), (.44, 55, 20, 0), (.59, 26, 8, 40), (.81, 36, 11, 10), (1, 40, 12, 0)]; the long shovel is gone.)
+DIG = [(0, 25, 28, 0, 30), (.17, 40, 46, 0, 38), (.28, 44, 50, 0, 40), (.42, 25, 40, 6, 36), (.58, 0, 26, 38, 30), (.80, 12, 30, 12, 30), (1, 25, 28, 0, 30)]
+# Checked: the blade is in the ground 0.45-0.55 m before his feet at the drive, and up at his left (1.06, 0.68, -0.46 m) at the throw.
 WORK = [(0, 40, 12, 0), (.25, 66, 26, 0), (.5, 48, 18, 0), (.75, 62, 24, 0), (1, 40, 12, 0)]  # the worker's work at a building: the stroke without the throw
 
 
 def stroke(aim, off, keys, seconds=1.6):
-    """Both hands keep their grip on the long handle (the aim's hold on the rifle) while the arms turn about the shoulders, the back bends and the chest twists."""
+    """Both hands keep their grip on the handle (the aim's hold on the rifle) while the arms turn about the shoulders, the back bends and the chest twists. Keys with a fifth
+    value bend the knees that much too (Build 5, the short folding tool), and his feet are kept on the ground."""
     n = int(round(seconds * aim["fps"])) + 1; c = dict(aim); c["q"] = np.repeat(aim["q"][:1], n, 0).copy(); c["root"] = np.repeat(aim["root"][:1], n, 0).copy(); c["loops"] = 1
+    feet = {"LeftFoot": .067, "RightFoot": .067, "LeftToeBase": .035, "RightToeBase": .035}; _, P0 = world(c, 0, off); floor = min(P0[j][1] - r for j, r in feet.items())
     for t in range(n):
-        down, lean, twist = curve(keys, t / (n - 1))
+        down, lean, twist, *knee = curve(keys, t / (n - 1))
+        if knee:
+            for side in ("Left", "Right"): local_turn(c, t, side + "UpLeg", turn([0, 0, 1], knee[0]), off); local_turn(c, t, side + "Leg", turn([0, 0, 1], -2 * knee[0]), off)
+            _, P = world(c, t, off); c["root"][t, 1] -= min(P[j][1] - r for j, r in feet.items()) - floor
         for j, share in (("Spine", .45), ("Spine1", .55)): local_turn(c, t, j, turn([0, 0, 1], -lean * share), off)
         local_turn(c, t, "Spine2", turn([0, 1, 0], twist), off); local_turn(c, t, "Head", turn([0, 0, 1], -down * .18 + lean * .4), off)
         _, P = world(c, t, off); axis = P["RightArm"] - P["LeftArm"]

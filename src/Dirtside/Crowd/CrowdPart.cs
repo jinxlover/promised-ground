@@ -401,7 +401,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             if (!Passed(s.T0, s.T1, (throwing == 1 ? _work.Throw : _work.Drive) / loop * length, length)) continue;
             // In his own frame (+X ahead, -Z his left): the blade comes up ahead and to his left and the earth flies on that way; at the drive it is in the ground before his feet.
-            var blade = Vector3.Transform((throwing == 1 ? new Vector3(1.15f, 0.6f, -0.6f) : new Vector3(0.35f, 0, -0.15f)) * s.Size, turn); var way = Vector3.Normalize(Vector3.Transform(throwing == 1 ? new Vector3(0.35f, 0.75f, -0.75f) : new Vector3(0.2f, 1, 0), turn));
+            var blade = Vector3.Transform((throwing == 1 ? new Vector3(1.05f, 0.65f, -0.45f) : new Vector3(0.45f, 0, 0.1f)) * s.Size, turn); // the folding tool's blade (make_clips.py DIG) var way = Vector3.Normalize(Vector3.Transform(throwing == 1 ? new Vector3(0.35f, 0.75f, -0.75f) : new Vector3(0.2f, 1, 0), turn));
             var n = Interlocked.Increment(ref _strokeCount) - 1; if (n < _strokes.Length) _strokes[n] = new DigStroke(s.X1 + blade.X, s.Z1 + blade.Z, blade.Y, way, throwing == 1);
         }
     }
