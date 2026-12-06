@@ -135,6 +135,7 @@ public sealed partial class BattleSim
     /// <summary>Outlines rise by the work done on them in the last second, and Engineers and squads choose their work.</summary>
     private void StepBuilding()
     {
+        StepFence(); // Build 4: the sonic fence's posts thump (BattleSim.War.Fence.cs)
         var w = _w!; var bd = _d.Builders; foreach (var s in w.Buildings) if (s.Built < 1 && !s.Ruin && s.Side == Side.Bugs) { s.Built = MathF.Min(1, s.Built + Dt / MathF.Max(0.1f, KindOf(s).Seconds)); if (s.Built >= 1) Finish(s); } // the Hive's own still grow by themselves
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft();
         foreach (var s in w.Buildings)
@@ -511,7 +512,7 @@ public sealed partial class BattleSim
     /// <summary>A building loses health. Pen against its armour decides how much of the damage counts. From: the body that did it, or -1. One thread.</summary>
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
-        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; s.Hp -= damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1);
+        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt; if (d.Does == Purpose.Fence) HurtPost(s, x, z, hurt); // Build 4: the post nearest the blow takes it
         if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Tell(s == w.Ship ? NewsKind.Alarm : NewsKind.Bad, s == w.Ship ? "The ship is under attack" : d.Shown + " is under attack", s.X, s.Z); s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) Woken(s.X, s.Z); if (s.Hp <= 0) Wreck(s);
     }
 
@@ -526,7 +527,7 @@ public sealed partial class BattleSim
     {
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin) continue; var d = KindOf(s); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
+            if (s.Ruin) continue; var d = KindOf(s); if (d.Does == Purpose.Fence && s.Long > 0) { BlastPosts(s, x, z, damage, pen, near, by, at); continue; } /* Build 4: a fence is hurt at its posts */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
         }
     }
 

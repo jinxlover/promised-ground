@@ -179,8 +179,8 @@ public readonly record struct SteamPiece(int Building, Purpose Does, float Busy)
 /// <summary>Where the ground trembles over a tunnel the bugs dig, as far as our side can feel it. Strength 0..1.</summary>
 public readonly record struct TremorView(float X, float Z, float Radius, float Strength);
 
-/// <summary>A post of the sonic fence: where, whether it thumps now (it has power), and the band it holds (FromX, FromZ to ToX, ToZ, BandHalf metres either side).</summary>
-public readonly record struct FenceView(int Building, float X, float Z, bool Working, float FromX, float FromZ, float ToX, float ToZ, float BandHalf);
+/// <summary>A post of the sonic fence: where, whether it thumps now (it has power), and the band it holds (FromX, FromZ to ToX, ToZ, BandHalf metres either side). Broken: by enemy blasts (fence track).</summary>
+public readonly record struct FenceView(int Building, float X, float Z, bool Working, float FromX, float FromZ, float ToX, float ToZ, float BandHalf, bool Broken = false);
 
 /// <summary>One kind of squad kit, made at a fitting hall. Number: what <see cref="OrderKind.Make"/> calls it there, and its bit in <see cref="GroupInfo.Kits"/>. Locked: "" or what must be researched first.</summary>
 public readonly record struct KitInfo(int Number, string Name, string Shown, string Means, Cost Cost, float Seconds, string Locked);
