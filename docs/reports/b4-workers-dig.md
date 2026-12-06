@@ -42,3 +42,9 @@ Branch `track/b4-workers-dig`, worktree `E:/Dirtside-data/wt/b4-workers-dig`, cu
 - Workers dig only lines you give them ("Dug by: workers"), never by themselves, and a mine or farm needing people takes them first. Say if digging should come first.
 - In the old colony mode, colonists now look like workers but their building jobs still play the plain work motion (no shovel).
 - The dig motion is keyed by hand (no motion capture); if it looks stiff, the Kimodo route in plan S can redo it.
+
+## Review (wave 2 review, 5 December 2026)
+Read the whole diff against build4 (sim, picture, data, settings, bible, clips, tests).
+- **Fixed:** the build bar reached into `BattleSim` directly for the workers' group (the picture must meet the rules only through the joints). `IWar` now has `WorkersGroup` (default -1, `src/Dirtside.Sim/WarView.cs`, a joint: one added line), and `WarBar` asks `_war` for it. Builds clean; `B4DigTests` pass (3 of 3).
+- Checked and fine: new state (`_handLines`, `_handDigs`) is saved by the save walker; `handDig`, `handsPerLine` in war.json with settings lines; `mateShare` already in works.json with a settings line; no allocation per tick (lists sized once, strokes in a fixed array); the stowed rifle is kept apart from `Lost`; dirt-puff keys in work.json match the clip's drive (0.30 s) and throw (0.95 s); bunkers never go to workers (only dug lines); the "Dug by" button is a per-order choice, not an old/new switch; PLAN.md section 1 and the bible carry the shovel exception.
+- Left as is (noted): a kind with no Dig clip falls back to Work while the shovel prop shows; only the old colony mode's colonists, which play plain work.

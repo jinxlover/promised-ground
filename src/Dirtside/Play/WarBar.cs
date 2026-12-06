@@ -133,7 +133,7 @@ public sealed class WarBar : IPlayPart
     }
     /// <summary>Build 4 (the owner: workers dig too): a bank or trench line goes to the workers when "Workers dig it" is chosen, else to the chosen Engineers or whoever is free.</summary>
     private bool _byHands;
-    private int Diggers(PlayContext c, in BuildingInfo k) => _byHands && k.Does.IsDug() && c.Battle is Dirtside.Sim.Battle.BattleSim { WorkersGroup: >= 0 and var hands } ? hands : Team(c);
+    private int Diggers(PlayContext c, in BuildingInfo k) => _byHands && k.Does.IsDug() && _war is { WorkersGroup: >= 0 and var hands } ? hands : Team(c);
 
     /// <summary>The first chosen group of Engineers or Ploughs, or -1.</summary>
     private int Team(PlayContext c)

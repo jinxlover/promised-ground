@@ -186,6 +186,8 @@ public interface IWar : ICommanded
     /// <summary>False: a plain battle. Then everything here is empty.</summary>
     bool AtWar { get; }
     WarNow War { get; }
+    /// <summary>Build 4 (workers-dig): the group a Build order of a bank or trench line goes to so free workers dig it (the build bar's "Dug by: workers"); -1: none.</summary>
+    int WorkersGroup => -1;
 
     // What there is in this game. Changes only when something is researched or a number is changed: ask now and then, not each frame.
     IReadOnlyList<BuildingInfo> BuildingKinds { get; }
