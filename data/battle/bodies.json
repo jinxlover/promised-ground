@@ -9,7 +9,7 @@
     { "name": "bug_beadle",    "side": "bugs", "radius": 0.9, "height": 2.6, "mass": 3,  "health": 190,  "front": 2.2, "bySide": 1.8, "rear": 1.2, "top": 1.6, "walk": 1.8, "run": 4.4, "accel": 5, "turn": 4, "strike": 40, "pause": 1.3, "reach": 0.9, "sight": 150, "litres": 36, "juice": "bug" },
     { "name": "bug_censer",    "side": "bugs", "radius": 1.0, "height": 1.7, "mass": 4,  "health": 240,  "front": 2.0, "bySide": 1.5, "rear": 0.8, "top": 1.5, "walk": 1.5, "run": 3.3, "accel": 4, "turn": 3, "strike": 25, "pause": 1.4, "reach": 0.6, "sight": 120, "litres": 48, "juice": "bug" },
     { "name": "bug_porter",    "side": "bugs", "radius": 0.8, "height": 1.5, "mass": 2,  "health": 70,   "front": 0.6, "bySide": 0.6, "rear": 0.6, "top": 0.8, "walk": 1.7, "run": 4.0, "accel": 5, "turn": 4, "strike": 8, "pause": 1.4, "reach": 0.5, "sight": 60, "litres": 24, "juice": "bug" },
-    { "name": "truck",  "side": "humans", "radius": 1.7, "height": 2.6, "mass": 60, "health": 900, "front": 2.5, "bySide": 2, "rear": 2, "top": 2, "walk": 5, "run": 9, "accel": 2.5, "turn": 1.6, "sight": 60 },
+    { "name": "truck",  "side": "humans", "radius": 2.0, "height": 3.05, "mass": 60, "health": 900, "front": 2.5, "bySide": 2, "rear": 2, "top": 2, "walk": 5, "run": 9, "accel": 2.5, "turn": 1.6, "sight": 60 },
     { "name": "worker", "side": "humans", "radius": 0.4, "height": 1.8, "mass": 1, "health": 100, "front": 1, "bySide": 1, "rear": 1, "top": 1, "walk": 1.7, "run": 4.2, "accel": 8, "turn": 7, "sight": 60, "litres": 5, "juice": "blood" },
     { "name": "bug_taper",     "side": "bugs", "radius": 1.0, "height": 1.6, "mass": 4,  "health": 260,  "front": 1.6, "bySide": 1.2, "rear": 0.8, "top": 1.2, "walk": 1.6, "run": 3.4, "accel": 4, "turn": 3, "strike": 20, "pause": 1.4, "reach": 0.6, "sight": 110, "litres": 48, "juice": "bug" },
     { "name": "plough", "side": "humans", "radius": 2.4, "height": 3.4, "mass": 260, "health": 3000, "front": 4, "bySide": 2, "rear": 3, "top": 3, "walk": 3, "run": 4, "accel": 1.0, "turn": 0.8, "sight": 60 },
@@ -18,6 +18,7 @@
   ],
   "bugParts": [ "leg_l1", "leg_r1", "leg_l2", "leg_r2", "arm_l", "arm_r", "plate_1", "plate_2", "plate_3", "plate_4", "plate_5", "head" ],
   "looks": { "soldier": [ "standard" ] },
+  "benches": { "_": "Truck benches (Build 5, item 7): seats for a squad, right bench first (seat 0, the sergeant, last on the right by the tailgate), then the left; metres from the truck's middle, forward and to each side; men climb in over the tailgate, door metres behind the middle", "seats": 11, "right": 5, "front": -0.05, "pitch": 0.6, "side": 0.95, "door": 3.9 },
   "thrown": { "_": "Bodies thrown by blasts (Build 4, O-gore.md 4): m/s for each unit of push, at most mostMan / mostBug, at elevationLeast..Most degrees; heavier than heaviest m stay put; again: share for a lying corpse; limbs come off inside tearNear of near, from tearKg", "least": 6, "perStrength": 0.25, "mostMan": 9, "mostBug": 11, "elevationLeast": 20, "elevationMost": 65, "heaviest": 2, "bounce": 0.25, "slide": 0.6, "aloft": 512, "again": 0.6, "tearNear": 0.5, "tearKg": 1 },
   "shells": [
     { "name": "plain",  "armour": 1.0,  "health": 1.0,  "speed": 1.0, "flame": 0.7 },

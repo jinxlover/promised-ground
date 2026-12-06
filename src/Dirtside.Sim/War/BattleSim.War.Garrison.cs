@@ -41,7 +41,7 @@ public sealed partial class BattleSim
         {
             var t = truck - FirstTruck; ref readonly var r = ref _w.Rides[t]; if (r.Plough) return new(false, 0, "Ploughs have no seats", true); if (r.Armed || !Hauler(_b[truck])) return new(false, 0, r.Armed ? "Sowers have no seats" : "It has no seats", true);
             if (r.Lift != Lift.None && !(r.Holds >= 0 && (r.Holds == q.I || q.Band >= 0 && _squads[r.Holds].Band == q.Band))) return new(false, 0, "The truck is busy", true);
-            return new(true, Math.Min(able, q.Count), "", true);
+            return new(true, Math.Min(Math.Min(able, q.Count), Math.Max(1, _d.Benches.Seats)), "", true); // Build 5: as many as the benches seat
         }
         if (s!.Side != Side.Humans) return new(false, 0, "Not ours"); if (s.Ruin) return new(false, 0, "In ruins"); if (s.Built < 1) return new(false, 0, "Being built");
         var d = KindOf(s); var places = s.Men is null ? 0 : PlacesIn(d, s.Men.Length); if (places == 0) return new(false, 0, "No room inside"); if (PortsGassed(s)) return new(false, 0, "Gas at its ports");
@@ -181,9 +181,10 @@ public sealed partial class BattleSim
         for (var t = 0; t < TruckSlots; t++)
         {
             ref var r = ref w.Rides[t]; if (r.Holds < 0 || r.Lift != Lift.Boarding || (uint)r.Holds >= (uint)Infantry || _tick < _doorNext[WarState.Most + t]) continue; var q = _squads[r.Holds]; var truck = FirstTruck + t; ref readonly var c = ref _b[truck]; if (!c.Able) continue;
+            var door = Tailgate(c); var aboard = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) aboard++; if (aboard >= Math.Max(1, _d.Benches.Seats)) continue; // Build 5: one a seat on the benches (bodies.json benches)
             for (var i = q.First; i < q.First + q.Count; i++)
             {
-                ref var b = ref _b[i]; if (!b.Able || b.Riding || b.Broken || b.Asleep || (b.X - c.X) * (b.X - c.X) + (b.Z - c.Z) * (b.Z - c.Z) > reach) continue;
+                ref var b = ref _b[i]; if (!b.Able || b.Riding || b.Broken || b.Asleep || (b.X - door.X) * (b.X - door.X) + (b.Z - door.Y) * (b.Z - door.Y) > reach) continue; // in over the tailgate
                 b.Riding = true; b.Carrier = truck; b.Act = Act.Ride; b.ActTime = 0; b.Where = 4; b.Within = truck; _doorNext[WarState.Most + t] = _tick + each; break;
             }
         }
@@ -396,7 +397,7 @@ public sealed partial class BattleSim
         if (q.Able == 0 || told && q.Order == Order.Hold) { Out(t); return; }
         if (r.Lift == Lift.Boarding)
         {
-            int aboard = 0, fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (!b.Able || b.Broken || b.Asleep) continue; fit++; if (b.Riding && b.Carrier == truck) aboard++; }
+            int aboard = 0, fit = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (!b.Able || b.Broken || b.Asleep) continue; fit++; if (b.Riding && b.Carrier == truck) aboard++; } fit = Math.Min(fit, Math.Max(1, _d.Benches.Seats)); // Build 5: no more than the benches seat
             if (aboard < fit && _tick - r.Since < (m.Boarding + 60) * ISimView.TicksPerSecond) return; if (aboard == 0) { Out(t); return; } r.Lift = Lift.Driving; r.Since = _tick;
         }
         if (!told) { _task[truck] = new Task { Duty = Duty.Go, X = c.X, Z = c.Z, Node = -1, Other = -1 }; return; } // aboard, waiting to be told where

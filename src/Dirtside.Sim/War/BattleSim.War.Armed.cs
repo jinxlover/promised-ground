@@ -34,8 +34,9 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _armedWhy = ""; [Save.Made("words made from numbers when asked")] private int _armedWhyOf = -1;
 
     private int ArmedCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Armed && r.Lift != Lift.None) n++; return n; }
-    /// <summary>The truck place that <see cref="RaiseHand"/> fills next (dead and cleared away), or -1.</summary>
-    private int FreeTruck() { var first = FirstTruck; for (var t = 0; t < TruckSlots; t++) if (_b[first + t].Act == Act.Dead && _b[first + t].Gone) return t; return -1; }
+    /// <summary>The truck place that <see cref="RaiseHand"/> fills next (nobody alive in it, as <see cref="NextTruck"/>), or -1. Build 5 (C11, vehicles-wire): a destroyed truck leaves a wreck
+    /// object, not its body, so a wreck never keeps a place; an Ox or howitzer tank lying dead gives its place up too (RaiseHand takes the body away).</summary>
+    private int FreeTruck() => NextTruck();
 
     /// <summary>"" or why the gun works can't begin another Sower: the limit (rocketTruck.most), the squads, the trucks. One thread.</summary>
     private string ArmedWhyNot()

@@ -50,6 +50,7 @@ public sealed partial class BattleSim
         var w = _w!; var p = _d.Plough; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
         if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, PloughLost, lx, lz); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
+        if (Steered(truck)) { Stand(truck, ref b); return; } // Build 5 (C4, vehicles-wire review): driven by hand with its arm stowed, it digs nothing until let go (the hands move it, not the task)
 
         // The rear only: bugs near, it drives away from the nearest, keepAway beyond it (leaning towards the ship), and waits for quiet. Engineers on the same work keep at it.
         if (BugsWithin(b.X, b.Z, p.KeepAway, out var bug))

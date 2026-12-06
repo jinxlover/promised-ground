@@ -6,7 +6,7 @@ Every kind gets its own files assets/anim/<kind>_<clip>.wlanim. Travelling clips
 out, speed printed). New here, built from the library's poses: stand_aim (standing legs of idle_ready under the aiming upper body
 of kneel_aim), stand_fire and burst (recoil on top of it), reload, flinch, die_back and die_side (keyed falls, kept on the ground).
 Build 4 (items 11, 12): dig (a long shovel, 1.6 s: set, drive, lever, throw to his left; the Rifle joint carries the shovel prop), and the worker's own clips: arms that
-hang and swing free, nothing in his hands but the shovel when he digs. Then writes assets/models/<kind>.body.json and worker.body.json.
+hang and swing free, nothing in his hands but the shovel when he digs. Build 5 (item 7): ride, seated on a truck's bench (every soldier and the worker). Then writes assets/models/<kind>.body.json and worker.body.json.
 """
 import json, math, os, struct
 import numpy as np
@@ -198,6 +198,23 @@ def step_phase(run, off):
     d = np.array([world(run, t, off)[1]["LeftFoot"][0] - world(run, t, off)[1]["RightFoot"][0] for t in range(len(run["q"]))]); return d / max(1e-6, np.abs(d).max())
 
 
+def ride(base, off, lap=-26, seconds=3.0):
+    """Build 5 (item 7): seated on a truck's bench, riding. Thighs level and a little apart, shins down, feet flat on the bed's floor (the clip's floor: the hips end 0.57 m over it,
+    on a bench 0.45 m high); the back a little bent; the rifle held upright between the knees, muzzle to the floor, both hands on it (`lap`: the arms of the lowered idle brought down
+    about the shoulders, degrees). A slow sway with the truck, `seconds` a loop. The picture puts his feet on the bed's floor under his seat (truck.vehicle.json seats, bed)."""
+    n = int(round(seconds * base["fps"])) + 1; c = dict(base); c["q"] = np.repeat(base["q"][:1], n, 0).copy(); c["root"] = np.repeat(base["root"][:1], n, 0).copy(); c["loops"] = 1
+    feet = {"LeftFoot": .067, "RightFoot": .067, "LeftToeBase": .035, "RightToeBase": .035}
+    for t in range(n):
+        for side, z in (("Left", -1), ("Right", 1)):
+            aim_bone(c, t, side + "UpLeg", side + "Leg", (1, -0.04, 0.10 * z), off); aim_bone(c, t, side + "Leg", side + "Foot", (0.10, -1, 0.02 * z), off); aim_bone(c, t, side + "Foot", side + "ToeBase", (1, -0.25, 0.05 * z), off)
+        u = t / (n - 1) * 2 * math.pi; local_turn(c, t, "Spine", turn([0, 0, 1], -6 - 1.5 * math.sin(u)), off); local_turn(c, t, "Spine1", turn([1, 0, 0], 2.2 * math.sin(u + .6)), off); local_turn(c, t, "Head", turn([1, 0, 0], -1.5 * math.sin(u + .9)), off)
+        if lap is not None:
+            _, P = world(c, t, off); axis = P["RightArm"] - P["LeftArm"]
+            for j in ("LeftArm", "RightArm"): local_turn(c, t, j, turn(axis, lap), off)
+        _, P = world(c, t, off); c["root"][t, 1] -= min(P[j][1] - r for j, r in feet.items())
+    c["q"][-1], c["root"][-1] = c["q"][0], c["root"][0]; return c
+
+
 def main():
     lib = {n: read(n) for n in ("idle_ready", "kneel_aim", "kneel_fire", "run", "crouch_walk", "prone_crawl", "prone_aim", "throw_grenade", "to_prone", "from_prone")}
     off = rest_offsets(lib["run"]["names"], lib["run"]["parents"]); made, speed = {}, {}
@@ -226,24 +243,26 @@ def main():
              {"name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
              {"name": "head", "joints": ["Head"]}]
     made["dig"] = stroke(aim, off, DIG)
+    made["ride"] = ride(made["idle"], off)  # Build 5 (item 7): seated on the truck's bench
     for kind in KINDS:
         names = [n for n in made if not (n == "burst" and kind == "soldier_rifle") and not (n == "fire" and kind == "soldier_gunner")]
         for n in names: write(os.path.join(ANIM, f"{kind}_{n}.wlanim"), made[n])
         acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "crouch_walk", "speed": round(speed["crouch_walk"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
                 "TakeCover": {"clip": "cover"}, "Aim": {"clip": "aim"}, "Fire": {"clip": "burst" if kind == "soldier_gunner" else "fire"}, "Reload": {"clip": "reload"}, "Throw": {"clip": "throw"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"},
-                "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Dig": {"clip": "dig"}}
+                "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Dig": {"clip": "dig"}, "Ride": {"clip": "ride"}}
         json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
                    "looks": {"standard": {}}, "glow": [0, 0, 0],
                    "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
     # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the long shovel only while he digs.
     widle = free_arms(made["idle"], off); w = {"idle": widle, "run": free_arms(made["run"], off, swing=-step_phase(made["run"], off)), "cover": free_arms(made["cover"], off, hold=(.55, -1, .8, -.7)),
          "prone": made["prone"], "prone_crawl": made["prone_crawl"], "emerge": made["emerge"], "dig": made["dig"], "work": stroke(aim, off, WORK, 1.4)}
+    w["ride"] = free_arms(ride(widle, off, lap=None), off, hold=(.35, -1, 1, -.25))  # Build 5: seated on a bench, hands on his knees
     w["flinch"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16), (Y, 10)], "Head": [(Z, -10)], "LeftUpLeg": [(Z, 10)], "RightUpLeg": [(Z, 12)], "LeftLeg": [(Z, -18)], "RightLeg": [(Z, -20)]}, (-.03, -.06, 0)), (15, {}, (0, 0, 0))], 16)
     w["die"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, 14)], "Head": [(Z, 14)]}, (-.05, 0, 0)), (12, give, (-.16, -.34, 0)), (25, back, (-.55, -.7, 0), rest), (31, flat, (-.6, -.72, 0), rest)], 36, ground=True)
     w["die_face"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16)], "Head": [(Z, -20)]}, (0, -.03, 0)), (15, {**give, "Spine1": [(Z, -34)], "Head": [(Z, -26)]}, (.06, -.42, .03)), (26, {**face, "Hips": [(Y, -24), (Z, -76)]}, (.5, -.7, .05), rest), (32, face, (.54, -.74, .05), rest)], 38, ground=True)
     for n, c in w.items(): write(os.path.join(ANIM, f"worker_{n}.wlanim"), c)
     acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "run", "speed": round(speed["run"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
-            "TakeCover": {"clip": "cover"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"}, "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Work": {"clip": "work"}, "Dig": {"clip": "dig"}}
+            "TakeCover": {"clip": "cover"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"}, "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Work": {"clip": "work"}, "Dig": {"clip": "dig"}, "Ride": {"clip": "ride"}}
     json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",
                "stowed": ["rifle"], "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, 0.66, 0.018], "looks": {"standard": {}}, "glow": [0, 0, 0],
                "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "own": [0.62, 0.60, 0.55]}}, open(os.path.join(MODELS, "worker.body.json"), "w"), indent=1)

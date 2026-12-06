@@ -41,6 +41,9 @@
   },
   "Dig": {
    "clip": "dig"
+  },
+  "Ride": {
+   "clip": "ride"
   }
  },
  "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",

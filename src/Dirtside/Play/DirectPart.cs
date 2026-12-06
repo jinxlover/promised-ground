@@ -21,7 +21,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class DirectPart : IPlayPart
 {
-    private enum Ride : byte { Man, Truck, GunTank, Tank }
+    private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
     public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
     /// <summary>What each key does while driving (CONTROLS.md, direct control). No key does two things; T (or the player's own "direct" key) cycles, Esc leaves.</summary>
@@ -279,7 +279,7 @@ public sealed class DirectPart : IPlayPart
         if (movedOn && _body >= 0 && Find(c, _body, out var old) && (_flung > 0 || old.Lift > 0.3f)) { _thrown = _body; _thrownFor = Thrown; } _flung = 0;
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
-        _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
+        _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
         if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
         _crouch = _prone = false; _eye = Drawn(b, 1); _group = c.Battle.GroupOf(id);
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
