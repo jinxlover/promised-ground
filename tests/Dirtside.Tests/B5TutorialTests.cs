@@ -73,7 +73,7 @@ public class B5TutorialTests
         foreach (Match m in Regex.Matches(text, $"\"((?:{family})(?:\\.[a-z0-9_]+)+)\"")) pointed.Add(m.Groups[1].Value);
         foreach (Match m in Regex.Matches(text, "Put\\(c, \"([a-z_]+)\"\\)")) pointed.Add("build." + m.Groups[1].Value);
         foreach (Match m in Regex.Matches(text, "\"land:([a-z_ ]+)\"")) land.Add(m.Groups[1].Value);
-        Assert.Contains("build.depot", pointed); Assert.Contains("land:depot".Split(':')[1], land);
+        Assert.Contains("build.crate", pointed); Assert.Contains("make.worker", pointed); Assert.Contains("land:depot".Split(':')[1], land); // v0.1.1: the crate step, note 25's Workers
 
         // Walk the steps: each pointer and test is asked, as each frame asks them, and what each pointer gives is kept.
         var steps = (System.Collections.IList)typeof(Tutorial).GetField("_steps", Any)!.GetValue(tut)!; var at = typeof(Tutorial).GetField("_step", Any)!; var input = new PlayInput { Dt = 0.05f };
@@ -87,7 +87,7 @@ public class B5TutorialTests
         tut.Skip(true); Assert.False(tut.On);
 
         foreach (var n in pointed) Assert.True(window.Contains(n), $"the tutorial points at \"{n}\", which nothing on the window is called");
-        var known = new HashSet<string> { "ship", "squad", "engineers", "iron", "coal", "reach", "truck" }; foreach (var k in war.BuildingKinds) if (k.Side == Side.Humans) known.Add(k.Name);
+        var known = new HashSet<string> { "ship", "squad", "engineers", "iron", "coal" }; foreach (var k in war.BuildingKinds) if (k.Side == Side.Humans) known.Add(k.Name);
         foreach (var l in land) Assert.True(known.Contains(l), $"the tutorial points at \"land:{l}\", which it can't find on the land");
     }
 }

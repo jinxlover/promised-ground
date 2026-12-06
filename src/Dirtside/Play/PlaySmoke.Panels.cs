@@ -53,23 +53,25 @@ public sealed partial class PlaySmoke
         // A wrong click first: harmless, and the step says it again.
         Mouse(() => new Vector2(_app.Ui.Size.X * 0.5f, 30)); Button(0); Do(10, () => Check(Tut.Now == "move", "a wrong click changed the step"));
         ClickGroup(GroupKind.Squad); Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 25, g.Z + 10)) : new Vector2(5), 4); Button(1); Step("move", 300);
+        ClickName("tutorial.next"); Step("kit", 60); // v0.1.1 (item 14): the starter kit stands; it is shown, then the build bar is taught with a hospital
         ClickGroup(GroupKind.Engineers); Step("engineers", 300);
-        ClickName("order.build"); Step("bar", 120); ClickName("build.mine"); Step("mine", 120); Picture("tutorial_mine.png", 5);
-        PutDown(() => Spot("mine", Field(Good.Iron))); Step("place mine", 300);
-        Press("B"); ClickName("build.ammo_works"); PutDown(() => { var s = Ship(); return Spot("ammo_works", new Vector2(s.X + 70, s.Z + 40)); }); Step("works", 300);
-        Press("B"); ClickName("build.mine"); PutDown(() => Spot("mine", Field(Good.Coal))); Step("coal", 300);
-        Press("B"); ClickName("build.farm"); PutDown(() => { var s = Ship(); return Spot("farm", new Vector2(s.X - 60, s.Z + 50)); }); Step("farm", 300);
+        ClickName("order.build"); Step("bar", 120); ClickName("build.hospital"); Picture("tutorial_hospital.png", 5); PutDown(() => { var s = Ship(); return Spot("hospital", new Vector2(s.X - 70, s.Z - 50)); }); Step("hospital", 300);
         ClickName("tutorial.next"); Step("influence", 60);
-        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => C.Speed = 1);
+        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => Check(C.Speed <= 1, $"time stayed at {C.Speed}x when the step ended"));
         ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300); ClickName("tutorial.next"); Step("deconstruct", 60);
-        Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10); ClickName("make.squad"); Step("squad", 300);
-        Press("B"); ClickName("build.hospital"); PutDown(() => { var s = Ship(); return Spot("hospital", new Vector2(s.X - 70, s.Z - 50)); }); Step("hospital", 300);
-        Press("B"); ClickName("build.depot"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("depot", new Vector2(g.X + 15, g.Z)) : Vector2.Zero); Step("depot", 300);
-        foreach (var id in (string[])["chain"]) { ClickName("tutorial.next"); Step(id, 60); }
-        Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the supply depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Picture("tutorial_read.png", 5); Step("read", 300); Do(2, () => C.ChosenBuilding = -1);
-        foreach (var id in (string[])["strip", "rockets", "box", "think", "green"]) { ClickName("tutorial.next"); Step(id, 60); }
+        Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10);
+        // Note 25: while Rifle squad is grey for want of idle workers, the step points at Workers.
+        Do(2, () => Check(W.Makes.First(m => m.Name == "squad").Why == "" || _app.Ui.Where("make.worker", out _), "Rifle squad is grey and Workers isn't on the window"));
+        for (var k = 0; k < 3; k++) ClickName("make.worker"); Do(2, () => C.Speed = 16); Until(6000, () => W.Makes.First(m => m.Name == "squad").Why == "", "Rifle squad stayed grey"); Do(2, () => C.Speed = 1);
+        ClickName("make.squad"); Step("squad", 300);
+        // A2 2.7 (v0.1.1): the kit's supply depot, an ammo crate near the lit squad, the chain, the depot read.
+        ClickName("tutorial.next"); Step("depot", 60);
+        ClickGroup(GroupKind.Engineers); Press("B"); ClickName("build.crate"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("crate", new Vector2(g.X + 8, g.Z)) : Vector2.Zero); Step("crate", 300);
+        ClickName("tutorial.next"); Step("chain", 60);
+        ClickBuilding(() => Mine("depot")); Picture("tutorial_read.png", 5); Step("read", 300); Do(2, () => C.ChosenBuilding = -1);
+        foreach (var id in (string[])["strip", "box"]) { ClickName("tutorial.next"); Step(id, 60); }
         // The orders are practised: each step waits for its key or button; Next is not offered.
-        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); var aim = Vector2.Zero; Do(2, () => { if (Nearest(GroupKind.Squad) is { } a) { aim = new(a.X + 30, a.Z - 30); See(aim, 160); } }); Do(20, () => { }); Mouse(() => Seen(aim), 4); Do(2, () => _app.Hands.Button(0, true)); Do(90, () => { }); Do(3, () => _app.Hands.Button(0, false)); Step("attack", 120); /* held a second: the war hasn't begun */
+        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); var aim = Vector2.Zero; Do(2, () => { if (Nearest(GroupKind.Squad) is { } a) { aim = new(a.X + 30, a.Z - 30); See(aim, 160); } }); Do(20, () => { }); Mouse(() => Seen(aim), 4); Button(0); Step("attack", 120); /* v0.1.1: no hold */
         ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60); Do(400, () => { }); /* they fall back; a player waits until they stand before he picks them again */
         Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
         Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);

@@ -294,7 +294,7 @@ public sealed partial class PlayApp : IKeysHost
         _watch.Lap("window"); if (!_menu.Open) { _direct?.Steer(c, input); _watch.Lap("Direct control"); } _hands.Want(_direct is { WantsCursor: true } && !_menu.Open);
         var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { if (ReferenceEquals(p, _direct)) continue; p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
-        if (c.SlowDown) { c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; } // v0.1.1 (A3 note 22): the tutorial asked for 1x
+        SlowDown(c); // v0.1.1 (A3 note 22): the tutorial asked for 1x
         _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
@@ -365,6 +365,8 @@ public sealed partial class PlayApp : IKeysHost
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
         if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (input.Take("Home")) GoHome();
     }
+    /// <summary>v0.1.1 (A3 note 22): the tutorial asked for 1x: above 1x the speed, and the speed a pause comes back to, become 1x.</summary>
+    private void SlowDown(PlayContext c) { if (!c.SlowDown) return; c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; }
     private void Pause(PlayContext c) { if (c.Speed > 0) { _was = c.Speed; c.Speed = 0; } else c.Speed = _was; }
     private void Faster(PlayContext c, int by) { var s = c.Speed > 0 ? c.Speed : _was; var k = 0; for (var i = 0; i < Speeds.Length; i++) if (MathF.Abs(Speeds[i] - s) < MathF.Abs(Speeds[k] - s)) k = i; c.Speed = Speeds[Math.Clamp(k + by, 0, Speeds.Length - 1)]; }
     /// <summary>The line, or where most has happened in the last seconds.</summary>
