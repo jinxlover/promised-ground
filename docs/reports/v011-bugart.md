@@ -97,3 +97,4 @@ Item 1 (bug building art), A1 owner answers 1-11, A6.7 builder bugs in the growt
 ## Status
 - Done: layers, scripts, all `.place` files, checks, docs (GAME_BIBLE 8.15 rows, Comb 30 copper and 500 m in 8.11 and BUG_INDUSTRY 4).
 - Rounds: see `OWNER_LOOP.md` in the renders folder.
+- **Round 1 rendered** (`round-1/`, 12 pictures, all present, listed in `OWNER_LOOP.md`): the burrow and the psy tower together.
