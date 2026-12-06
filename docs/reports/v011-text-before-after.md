@@ -307,6 +307,7 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | "Click to select them.  Ctrl+click: all of that kind on screen.  Double click: follow" | "Click: select.  Ctrl+click: all of that kind.  Double click: follow" |
 | $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground" | $"Click or drag a box to select.  {KeyMap.Shown(_map["artillery"])}: artillery" |
 | "These guns wait for you.  Draw where the shells fall, or right click for a short one" | "Guns ready.  Draw where the shells fall, or right click for a short one" |
+| ", hold fire (off while attacking)" | ", hold fire paused" |
 
 ## src/Dirtside/Play/CommandsOrders.cs
 
