@@ -51,3 +51,9 @@ None. `PlayPart.cs` (IUi) was not changed: the extras are public on `Ui`, reache
 1. The formation buttons (Line, Loose, Column, Ring) got icons too, as buttons of the same panel. Keep them?
 2. The howitzer tank's picture is the plain boxes the game draws today, because it has no model yet. Is that fine until it gets one?
 3. The top bar's tip now says "Iron: 120 / 200", how much more is held at mines and works, and what comes in and goes out a minute. Is that the minimum you want?
+
+## Review (wave 1 review, 6 Dec 2026)
+Read the whole track against A4 sections 1, 2.1, 2.3-2.8, 4, 5, the critic and the owner's answers A4.1-A4.7. Everything asked for is there in full: icons-only top bar at 17 points with the name in the tip, an icon for every command panel button, one rifleman for the Rifle squad, plain light on a clear background, the review page, tiles using the card picture, the sheet with its 16 px gap and 4 levels, the rule in the tool and in the checks. Two real defects, both fixed:
+1. **Every price would have been red.** `CostCard.Stock.Refresh` began with `_at = long.MinValue`, and `war.Tick - long.MinValue` wraps to a large negative number, so "fewer than 10 ticks since" was always true and the stores were never read: `Have` gave 0 for every good. It now reads the war the first time. New check `V011IconTests.TheStockAsksTheWarTheFirstTime` (put the old line back: it failed; fixed: it passes).
+2. **Research prices ran off their cards.** On the tree a research costs up to three goods plus the clock; at 13 points that row is wider than the 128-point card and ran into the next one. The row now shrinks to fit its card.
+Checks after the fixes: `V011IconTests` and `B4ResearchTreeTests`, 9 of 9 pass (`tools/run.py --max 3`).

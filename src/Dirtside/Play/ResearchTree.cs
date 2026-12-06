@@ -196,7 +196,9 @@ public sealed class ResearchTree
         var names = _names[t]; var y = ip.Y + icon + 4 * z; foreach (var line in names) { ui.TextAt(new Vector2(p.X + cw / 2, y + 8 * z), line, known ? Ui.Bone : ready ? Ui.Bone : Ui.Bone with { W = 0.6f }, 13 * z, middle: true); y += 15 * z; }
         if (z < 0.7f || known) return;
         // the price on the card (v0.1.1, A4): an icon and a number for every good in it, then the time; red where the stores hold less
-        var cy = p.Y + ch - 17 * z; CostCard.Row(ui, new Vector2(p.X + 8 * z, cy), _techs[t].Cost, 13 * z, _stock.Have, _techs[t].Seconds, 0, _measure, _has);
+        var cy = p.Y + ch - 17 * z; var rs = 13 * z; var room = cw - 16 * z; var rw = CostCard.RowWide(_techs[t].Cost, rs, _techs[t].Seconds, 0, _measure, _has);
+        if (rw > room && rw > 0) { rs *= room / rw; cy += (13 * z - rs) / 2; } // three goods and the clock: smaller, so the row stays on its card
+        CostCard.Row(ui, new Vector2(p.X + 8 * z, cy), _techs[t].Cost, rs, _stock.Have, _techs[t].Seconds, 0, _measure, _has);
     }
 
     // ---- The chosen card's details and the queue's buttons

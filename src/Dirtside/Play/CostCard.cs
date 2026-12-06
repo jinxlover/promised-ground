@@ -162,7 +162,7 @@ public static class CostCard
         /// <summary>Asks the war again if 10 ticks have gone by. No war: everything is 0.</summary>
         public void Refresh(IWar? war, Side side = Side.Humans)
         {
-            if (war is null) { Array.Clear(_ready); _at = long.MinValue; return; } if (war.Tick - _at < 10 && war.Tick >= _at) return; _at = war.Tick; Array.Clear(_ready);
+            if (war is null) { Array.Clear(_ready); _at = long.MinValue; return; } if (_at != long.MinValue && war.Tick >= _at && war.Tick - _at < 10) return; // never asked yet: ask now (Tick - MinValue wraps below 10) _at = war.Tick; Array.Clear(_ready);
             var n = war.CopyStocks(side, _s); for (var i = 0; i < n; i++) if ((int)_s[i].Good < _ready.Length) _ready[(int)_s[i].Good] = Math.Max(0, _s[i].Ready);
         }
     }

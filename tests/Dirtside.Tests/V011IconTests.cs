@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dirtside.Play;
 using Dirtside.Sim;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Tests;
 
@@ -105,6 +106,16 @@ public class V011IconTests
         var free = new Paper(); CostCard.Row(free, Vector2.Zero, default, 16); Assert.Contains(CostCard.FreeWord, free.Words);
         var all = new Paper(); CostCard.Row(all, Vector2.Zero, new Cost(1, 1, 1, 1, 1, 1, 1, 1, 1), 16, null, 0, 0, null, _ => true);
         foreach (var g in CostCard.Goods) if (new Cost(1, 1, 1, 1, 1, 1, 1, 1, 1)[g] > 0) Assert.Contains(CostCard.IconOf(g), all.Pictures);
+    }
+
+    /// <summary>Review fix: the stores are asked of the war the first time (Tick - long.MinValue wrapped, so they never were, and every price was red).</summary>
+    [Fact]
+    public void TheStockAsksTheWarTheFirstTime()
+    {
+        using var war = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 2, Bugs: 0)); var rows = new StockNow[32]; var n = war.CopyStocks(Side.Humans, rows);
+        var stock = new CostCard.Stock(); stock.Refresh(war); var any = false;
+        for (var i = 0; i < n; i++) { Assert.Equal(Math.Max(0, rows[i].Ready), stock.Have(rows[i].Good)); any |= rows[i].Ready > 0; }
+        Assert.True(any, "the war starts with nothing in store");
     }
 
     /// <summary>Check 7: no sheet, no crash. A folder without the sheet, or with its json broken, gives nothing (words are shown), never an exception.</summary>
