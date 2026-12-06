@@ -72,6 +72,34 @@
   {
    "name": "earth",
    "tile": 2.0
+  },
+  {
+   "name": "turf",
+   "tile": 2.0
+  },
+  {
+   "name": "paste",
+   "tile": 2.0
+  },
+  {
+   "name": "shell",
+   "tile": 1.0
+  },
+  {
+   "name": "copperrib",
+   "tile": 1.0
+  },
+  {
+   "name": "resin",
+   "tile": 1.0
+  },
+  {
+   "name": "sap",
+   "tile": 1.0
+  },
+  {
+   "name": "blackglass",
+   "tile": 2.0
   }
  ]
 }
