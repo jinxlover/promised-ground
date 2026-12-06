@@ -564,10 +564,15 @@ def check_variants(folder=None):
         except Exception as e:
             out.append((f, f"unreadable: {e}"))
             continue
+        if not isinstance(data, dict) or not data.get("variants"):
+            continue   # older sidecars (the Build 4 truck's "pieces" is a list of debris parts) have no variants: not checked here
+        chain = data.get("chain") or []
+        if not all(isinstance(data.get(k) or {}, dict) for k in ("variants", "pieces", "bands")) \
+                or not isinstance(chain, list) or not all(isinstance(c, dict) for c in chain):
+            out.append((f, "variants, pieces and bands must be objects and chain a list of objects"))
+            continue
         variants = {k: v for k, v in (data.get("variants") or {}).items() if not k.startswith("_")}
         pieces = {k: v for k, v in (data.get("pieces") or {}).items() if not k.startswith("_")}
-        if not variants:
-            continue
         if "repaired" not in variants or "wreck" not in variants:
             out.append((f, f"variants need at least repaired and wreck, got {sorted(variants)}"))
         for state, model in variants.items():
@@ -580,7 +585,7 @@ def check_variants(folder=None):
             if not os.path.exists(os.path.join(folder, model + ".glb")):
                 out.append((f, f"piece {key}: {model}.glb is missing"))
         names = set(pieces.values()) | set(variants.values())
-        for link in data.get("chain", []):
+        for link in chain:
             for k in ("piece", "parent"):
                 if link.get(k) not in names:
                     out.append((f, f"chain {k} {link.get(k)!r} is not one of its pieces"))
@@ -1023,6 +1028,9 @@ def selftest_variants():
         del spec["bands"]["wreck"]
         json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
         case("a wreck without its health band", "bands.wreck")
+        spec["variants"] = ["van", "van_wreck"]
+        json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
+        case("variants written as a list (no crash)", "must be objects")
     return out
 
 
