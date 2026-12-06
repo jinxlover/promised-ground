@@ -194,7 +194,7 @@ public sealed partial class BattleSim
         }
         if (t.Way < t.Ways) return;
         if (t.Under && Footsteps(t.X, t.Z, td.Feel, out var ux, out var uz) && (ux - t.X) * (ux - t.X) + (uz - t.Z) * (uz - t.Z) > td.OpenWithin * td.OpenWithin) { var w = Math.Clamp(t.Ways - 1, 0, HiveMind.TunnelWays - 1); m.TunnelWayX[at + w] = ux; m.TunnelWayZ[at + w] = uz; t.Way = w; t.Ways = w + 1; return; } // they moved: follow
-        Arrives(ref t, t.Under ? "Its tunnel is beneath their men: the ground heaves" : "Its tunnel is out of their reach: the ground heaves");
+        Arrives(ref t, t.Under ? Footsteps(t.X, t.Z, td.Feel, out _, out _) ? "Underground it feels their footsteps overhead: the ground heaves beneath their men" : "Its tunnel is where their men were, but it feels no footsteps: the ground heaves" : "Its tunnel is out of their reach: the ground heaves");
     }
 
     /// <summary>The head stops here: the bug hole stands at once (it can be shot and shelled while the ground heaves), and the opening waits hive.delay and tunnel.warn.</summary>

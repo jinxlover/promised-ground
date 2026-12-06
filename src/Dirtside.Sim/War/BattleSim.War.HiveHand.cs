@@ -5,6 +5,7 @@ namespace Dirtside.Sim.Battle;
 // The Hive plays fair (Build 3, item 4; docs B-ai-fair.md). It sits in a Seat: every order it decides waits hive.delay seconds (Recruit 10, Easy 5, Normal 2.5, Hard 0.7, Expert 0)
 // and passes the hand limit (hive.orders in any hive.ordersPer seconds, the same at every level). Decisions that give no order (raise a nest, mend, found) wait the same delay
 // through the seat's clocks. Reflexes (a bug striking what is beside it, wild nests) never wait. It sees what its bodies see, within hive.eyes. One thread.
+// Build 4 adds two senses (BattleSim.War.HiveDig.cs): a tunnel's head feels footsteps within tunnel.feel (40 m), and a working thump post is heard within tunnel.heard (1500 m).
 public sealed partial class BattleSim
 {
     /// <summary>The seat's clocks: raising a nest at place k, mending place k, founding place k.</summary>
