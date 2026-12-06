@@ -58,6 +58,16 @@ public class B4PowerTests : IDisposable
         Assert.False(g.Can, "an offshore pump was allowed on dry ground"); Assert.Contains("water's edge", g.Why);
     }
 
+    /// <summary>Review: a boiler may be put down beside a standing steam engine (the player's order, not placed by hand) and the two then join by touching.</summary>
+    [Fact]
+    public void ABoilerBesideAnEngineCanBePutDownAndJoins()
+    {
+        using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 200)); var w = War(s); w.Known.Add("steam_power"); float x = w.Ship.X - 150, z = w.Ship.Z + 150;
+        var engine = Place(s, "steam_engine", x, z); var at = x + 2.25f + 1.5f + 2.5f; var g = s.CanBuild(new Order(OrderKind.Build, -1, at, z, at, z + 10, What: Kind(s, "boiler")));
+        Assert.True(g.Can, $"a boiler 2.5 m beside an engine was refused: {g.Why}"); var boiler = Place(s, "boiler", at, z);
+        Assert.True((bool)Call(s, "Touch", engine, boiler)!, "a boiler put down beside an engine does not join it");
+    }
+
     /// <summary>Once the net has settled, its half-second step allocates nothing.</summary>
     [Fact]
     public void ThePowerStepAllocatesNothingOnceSettled()

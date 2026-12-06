@@ -1011,7 +1011,8 @@
       "boiler.kw": {"name": "Boiler: heat (kW)", "means": "Coal it burns at full steam: this over the energy in a piece of coal.", "range": [1, 20000]},
       "boiler.steam": {"name": "Boiler: steam a second", "means": "", "range": [1, 2000]},
       "steamEngine.kw": {"name": "Steam engine: power (kW)", "means": "", "range": [1, 20000]},
-      "steamEngine.steam": {"name": "Steam engine: steam a second", "means": "", "range": [1, 2000]} } }
+      "steamEngine.steam": {"name": "Steam engine: steam a second", "means": "", "range": [1, 2000]},
+      "joins": {"name": "Steam pieces join within (m)", "means": "A pump, boiler or engine joins another, or a pipe, that comes this near its footprint.", "range": [0, 10], "more": true} } }
   ],
   "internal": [
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",

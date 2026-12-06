@@ -74,10 +74,10 @@ public sealed partial class BattleSim
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
-        if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, o.X, o.Z)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
+        if (!_g.Fits(Box(d, o.X, o.Z, Faces(o)), d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, o.X, o.Z)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
         foreach (var s in _w.Buildings)
         {
-            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building");
+            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building"); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building");
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them");
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }

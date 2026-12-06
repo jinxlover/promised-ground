@@ -43,3 +43,10 @@ Also run: `SaveTests.EverythingIsSavedOrMarked`, `EveryNumberIsDescribed...`, `F
 1. Poles **rise by themselves** in their build time once paid (no Engineers walk to each one). Taken because poles reach the front and Factorio places them at once. Want Engineers to build them instead?
 2. Electric machines draw their full kW whenever they stand (not less when idle). Fine as a first version?
 3. Bugs don't attack poles yet; blasts will break them once the belt-bugs track calls `CutPolesNear`. Should bugs go for poles too?
+
+## Review (wave 3 reviewer)
+Found by reading; fixed and built; only the power checks (and the two settings/save checks) run once.
+1. **The offshore pump could almost never be put down.** Placing refuses any water within 1.5 m of a footprint ("In the water"), while the shore test wants water within 3 m: only a thin strip passed. Now `Footing.Fits` takes `wet: true` for the pump (water under it allowed and left out of the level; outside my list, smallest change), and the shore test asks that the ring round it is partly water **and** partly dry land (not out in the lake).
+2. **Steam pieces could never join by touching, and pipes barely reached them.** "Too near to another building" (a circle of both sizes + 1.5 m) and the clear ground kept round standing buildings held a boiler 7.5 m from an engine, but they joined only within 1 m. The checks placed them by hand, so this never showed. Now steam pieces may stand side by side (only overlap is refused), and they join when footprints, or a pipe, come within `power.joins` m (works.json, 3; in settings). New check: a boiler put down by order beside a standing engine is allowed and joins it (seen failing once with joins 0).
+3. The power view asked `BuildingKinds` (a new list) every frame; it uses the list it already holds.
+Checked and fine: brownout share, grids formed only on change, no allocation per step, save of the net, pole line spacing, Power tab, take-down order, research rows, coal by truck, no old/new switches.

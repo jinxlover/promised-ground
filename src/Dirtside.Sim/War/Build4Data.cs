@@ -63,9 +63,9 @@ public sealed partial class BattleData
     public sealed record WorksLimits(int BeltTiles = 20000, int Arms = 2000);
 
     /// <summary>Power like Factorio's (works.json "power"; EXEC4.md section 0). Poles: wire reach and supply square (whole side, m); most poles; most wires drawn from a pole.
-    /// Offshore pump: water a second; boiler: kW of heat, water to steam a second (coal by its energy, works.coalKj); steam engine: kW and steam a second.
+    /// Offshore pump: water a second; boiler: kW of heat, water to steam a second (coal by its energy, works.coalKj); steam engine: kW and steam a second. Joins: how near (m) steam pieces' footprints, or a pipe, must come to be one steam net.
     /// Prices and build seconds are the war.json rows (small_pole, medium_pole, big_pole, offshore_pump, pipe, boiler, steam_engine). Machines' kW are in their own rows.</summary>
-    public sealed record PowerData(PoleData SmallPole, PoleData MediumPole, PoleData BigPole, int Poles = 2000, int WiresAPole = 5, PumpData? OffshorePump = null, BoilerData? Boiler = null, EngineData? SteamEngine = null);
+    public sealed record PowerData(PoleData SmallPole, PoleData MediumPole, PoleData BigPole, int Poles = 2000, int WiresAPole = 5, PumpData? OffshorePump = null, BoilerData? Boiler = null, EngineData? SteamEngine = null, float Joins = 3);
     public sealed record PoleData(float Wire = 11.25f, float Supply = 7.5f);
     public sealed record PumpData(float Water = 1200);
     public sealed record BoilerData(float Kw = 1800, float Steam = 60);

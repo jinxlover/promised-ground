@@ -303,7 +303,7 @@ public sealed class WarBar : IPlayPart
             ref var p = ref _poles[i]; if (MathF.Abs(p.X - mid.X) > near || MathF.Abs(p.Z - mid.Y) > near) continue; var ink = p.Grid >= 0 && p.Built >= 1 ? GridInk[p.Grid % GridInk.Length] : NoGrid; var h = SupplyHalf(c, p.Size);
             Square(ui, new Vector2(p.X, p.Z), h, ink with { W = 0.55f }, 1.5f); ui.Ring(new Vector2(p.X, p.Z), 0.6f, ink, 2);
         }
-        var n = _war!.CopyBuildings(_all); var kinds = _war.BuildingKinds;
+        var n = _war!.CopyBuildings(_all); var kinds = _every; // as last asked: BuildingKinds makes a new list each call
         for (var i = 0; i < n; i++)
         {
             ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Kind >= kinds.Count || kinds[b.Kind].Does != Purpose.SteamEngine) continue; var g = _war.GridOf(b.Number);

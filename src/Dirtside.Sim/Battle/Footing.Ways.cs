@@ -86,13 +86,13 @@ internal sealed partial class Footing
         }
     }
 
-    /// <summary>Whether a block would stand on free, fairly level ground. Why: what is wrong, in plain words.</summary>
-    public bool Fits(in Block b, float steep, out string why)
+    /// <summary>Whether a block would stand on free, fairly level ground. Why: what is wrong, in plain words. Wet: water under it is allowed and left out of the level (Build 4: the offshore pump stands over the shore).</summary>
+    public bool Fits(in Block b, float steep, out string why, bool wet = false)
     {
         why = ""; var r = Round(b); if (MathF.Abs(b.X) + r > Half - 6 || MathF.Abs(b.Z) + r > Half - 6) { why = "Too near the edge of the map"; return false; }
         float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw), lo = 1e9f, hi = -1e9f; for (var z = (int)(b.Z - r + Half); z <= b.Z + r + Half; z++) for (var x = (int)(b.X - r + Half); x <= b.X + r + Half; x++)
         {
-            float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > b.HalfWide + 1.5f || MathF.Abs(v) > b.HalfThick + 1.5f) continue; if (WaterAt(x, z) > 0) { why = "In the water"; return false; } if (SolidAt(x, z)) { why = "Something stands there"; return false; } var h = WalkAt(x, z); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h);
+            float dx = x - Half - b.X, dz = z - Half - b.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > b.HalfWide + 1.5f || MathF.Abs(v) > b.HalfThick + 1.5f) continue; var water = WaterAt(x, z) > 0; if (water && !wet) { why = "In the water"; return false; } if (SolidAt(x, z)) { why = "Something stands there"; return false; } if (water) continue; var h = WalkAt(x, z); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h);
         }
         if (hi - lo > steep * 2 * MathF.Max(b.HalfWide, b.HalfThick) + 0.6f) { why = "Too steep"; return false; } return true;
     }

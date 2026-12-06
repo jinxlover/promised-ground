@@ -19,6 +19,7 @@
     "poles": 2000, "wiresAPole": 5,
     "offshorePump": { "water": 1200 },
     "boiler": { "kw": 1800, "steam": 60 },
-    "steamEngine": { "kw": 900, "steam": 30 }
+    "steamEngine": { "kw": 900, "steam": 30 },
+    "joins": 3
   }
 }

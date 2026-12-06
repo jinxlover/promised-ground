@@ -229,10 +229,18 @@ public sealed partial class BattleSim
     /// <summary>The ground there is a lake or a river.</summary>
     private bool Wet(float x, float z) { if (_field.Land is not { } e) return false; e.Land.Sample(x, z, out var k); return k.Water > 0.5f; }
 
-    /// <summary>An offshore pump must touch water: its middle, or some of the ring just round its footprint, is a lake or a river.</summary>
+    /// <summary>An offshore pump stands on the shore: the ring just round its footprint is partly a lake or a river and partly dry land (not out in the water, not inland).</summary>
     private bool Shore(BattleData.BuildingData d, float x, float z)
     {
-        var r = MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; if (Wet(x, z)) return true; for (var k = 0; k < 16; k++) { var (s, c) = MathF.SinCos(k * MathF.Tau / 16); if (Wet(x + s * r, z + c * r)) return true; } return false;
+        var r = MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; bool wet = false, dry = !Wet(x, z);
+        for (var k = 0; k < 16; k++) { var (s, c) = MathF.SinCos(k * MathF.Tau / 16); if (Wet(x + s * r, z + c * r)) wet = true; else dry = true; } return wet && dry;
+    }
+
+    /// <summary>Two steam pieces would overlap (the new one at x, z turned yaw, and one there already): they may stand side by side, so that they join by touching.</summary>
+    private bool SteamOverlaps(BattleData.BuildingData d, float x, float z, float yaw, Structure s)
+    {
+        var (sy, cy) = MathF.SinCos(yaw); float c = MathF.Abs(cy), n = MathF.Abs(sy), ax = d.HalfWide * c + d.HalfDeep * n, az = d.HalfWide * n + d.HalfDeep * c; var (bx, bz) = Extent(s);
+        return MathF.Abs(x - s.X) < ax + bx + 0.25f && MathF.Abs(z - s.Z) < az + bz + 0.25f;
     }
 
     // ---- The steam chain
@@ -249,14 +257,22 @@ public sealed partial class BattleSim
         p.SteamNets = 0; for (var k = 0; k < n; k++) { var r = PowerGrid.Root(p.Up, k); if (p.Named[r] < 0) p.Named[r] = p.SteamNets++; p.SteamNet[k] = p.Named[r]; }
     }
 
-    /// <summary>Two pieces of the steam chain are joined: their footprints touch (within a metre), or a pipe passes within a metre of the other's footprint, or two pipes meet.</summary>
+    /// <summary>Two pieces of the steam chain are joined: their footprints lie within power.joins metres of each other (building keeps a little ground clear round what stands,
+    /// so side by side is a gap of a metre or two), or a pipe comes that near the other's footprint, or two pipes meet.</summary>
     private bool Touch(Structure a, Structure b)
     {
-        var pa = KindOf(a).Does == Purpose.Pipe; var pb = KindOf(b).Does == Purpose.Pipe;
+        var pa = KindOf(a).Does == Purpose.Pipe; var pb = KindOf(b).Does == Purpose.Pipe; var j = MathF.Max(0, _d.Power.Joins);
         if (pa && pb) { Vector2 a0 = LineStart(a), a1 = a0 + Along(a) * a.Long, b0 = LineStart(b), b1 = b0 + Along(b) * b.Long; return MathF.Min(MathF.Min(Off(a0, b0, b1), Off(a1, b0, b1)), MathF.Min(Off(b0, a0, a1), Off(b1, a0, a1))) <= 1.5f; }
-        if (pa || pb) { var pipe = pa ? a : b; var box = pa ? b : a; var (ex, ez) = Extent(box); var p0 = LineStart(pipe); return Off(new(box.X, box.Z), p0, p0 + Along(pipe) * pipe.Long) <= MathF.Max(ex, ez) + 1; }
-        var (ax, az) = Extent(a); var (bx, bz) = Extent(b); return MathF.Abs(a.X - b.X) <= ax + bx + 1 && MathF.Abs(a.Z - b.Z) <= az + bz + 1;
+        if (pa || pb)
+        {
+            var pipe = pa ? a : b; var box = pa ? b : a; var (ex, ez) = Extent(box); var p0 = LineStart(pipe); var p1 = p0 + Along(pipe) * pipe.Long; var mid = new Vector2(box.X, box.Z);
+            var ab = p1 - p0; var l2 = ab.LengthSquared(); var q = l2 < 1e-6f ? p0 : p0 + ab * Math.Clamp(Vector2.Dot(mid - p0, ab) / l2, 0, 1);
+            return MathF.Min(ToBox(q, mid, ex, ez), MathF.Min(ToBox(p0, mid, ex, ez), ToBox(p1, mid, ex, ez))) <= j;
+        }
+        var (ax, az) = Extent(a); var (bx, bz) = Extent(b); return MathF.Abs(a.X - b.X) <= ax + bx + j && MathF.Abs(a.Z - b.Z) <= az + bz + j;
     }
+    /// <summary>How far a point is from a footprint (its middle and half extents along x and z); 0 inside.</summary>
+    private static float ToBox(Vector2 p, Vector2 mid, float ex, float ez) { float dx = MathF.Max(0, MathF.Abs(p.X - mid.X) - ex), dz = MathF.Max(0, MathF.Abs(p.Y - mid.Y) - ez); return MathF.Sqrt(dx * dx + dz * dz); }
     /// <summary>How far a point is from a stretch.</summary>
     private static float Off(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; var l2 = ab.LengthSquared(); var t = l2 < 1e-6f ? 0 : Math.Clamp(Vector2.Dot(p - a, ab) / l2, 0, 1); return Vector2.Distance(p, a + ab * t); }
 
