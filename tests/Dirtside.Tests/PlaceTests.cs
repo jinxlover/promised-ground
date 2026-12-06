@@ -101,8 +101,7 @@ public class PlaceTests
     }
 
     /// <summary>Plan X 8.7: every human war.json building but the lines drawn on the ground (bank, trench, belt, inserter) has its own model and its own ruin, both loadable, and the
-    /// model is the file chosen for it. Until art/b5-buildings is merged the files are not in this folder: set DIRTSIDE_PLACES to a folder holding them (read from that branch) to check
-    /// them first; once merged it checks this folder. Before that, with no variable, it only checks that no stray half of the set has landed.</summary>
+    /// model is the file chosen for it. The art (art/b5-buildings) is approved and merged (6 Dec 2026), so this folder must hold them; DIRTSIDE_PLACES may name another folder.</summary>
     [Fact]
     public void EveryWarBuildingHasItsOwnModelAndRuin()
     {
@@ -110,7 +109,7 @@ public class PlaceTests
         using var war = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(AssetFolder.Find())!, "data", "battle", "war.json")));
         var kinds = war.RootElement.GetProperty("buildings"u8).EnumerateArray().Where(b => b.GetProperty("side"u8).GetString() == "humans" && b.GetProperty("does"u8).GetString() is not ("bank" or "trench" or "belt" or "arm")).Select(b => b.GetProperty("name"u8).GetString()!).ToArray();
         Assert.True(kinds.Length >= 20); var have = kinds.Count(k => exists(k));
-        if (have == 0 && dir == Folder) return; // the art is not merged yet (art/b5-buildings waits for the owner's yes)
+        Assert.True(have > 0, "no war building has its own model: the approved art (merged 6 Dec 2026) is not in");
         foreach (var k in kinds)
         {
             var file = PlaceFiles.Choose(k, null, exists); Assert.Equal(k, file); var ruin = PlaceFiles.RuinOf(k, file, exists); Assert.Equal(k + "_ruin", ruin);

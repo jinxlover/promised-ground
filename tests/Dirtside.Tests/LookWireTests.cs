@@ -53,9 +53,9 @@ public sealed class LookWireTests
     [Fact]
     public void Every_spire_loads_under_its_budget()
     {
-        // The spires live on the art branch until the owner's yes: DIRTSIDE_SPIRES may name a folder holding them (a copy, outside the repo); else the game's own models.
+        // The spires are approved and merged (6 Dec 2026): all four must be there. DIRTSIDE_SPIRES may name another folder holding them; else the game's own models.
         var folder = Environment.GetEnvironmentVariable("DIRTSIDE_SPIRES") is { Length: > 0 } f ? f : Path.Combine(Repo(), "assets", "models");
-        if (!GroundDressing.Spires.All(n => File.Exists(Path.Combine(folder, n + ".glb")))) return; // today's dead trees stand: nothing to load
+        Assert.All(GroundDressing.Spires, n => Assert.True(File.Exists(Path.Combine(folder, n + ".glb")), $"{n}.glb is missing: the dead trees would stand in for the spires"));
         foreach (var n in GroundDressing.Spires)
         {
             var m = Dirtside.Assets.GlbLoader.Load(Path.Combine(folder, n + ".glb")); Assert.Equal(2, m.Lods.Count);

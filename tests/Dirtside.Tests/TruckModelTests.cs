@@ -86,11 +86,11 @@ public sealed class TruckModelTests : IDisposable
         Assert.Equal("generated:plough", CrowdKind.Load(plough, said.Add, Assets).Source.Model.Path); Assert.Contains(said, s => s.Contains("BROKEN FILE for the Plough") && s.Contains("plough_stick"));
     }
 
-    /// <summary>The art branch's own files, when a folder of them is named (DIRTSIDE_ART_ASSETS): the truck, the Sower and the Plough load whole.</summary>
+    /// <summary>The approved art's own files (merged 6 Dec 2026; DIRTSIDE_ART_ASSETS may name another folder): the truck, the Sower and the Plough load whole, none falling back to boxes.</summary>
     [Fact]
     public void The_art_files_load_whole_when_given()
     {
-        if (Environment.GetEnvironmentVariable("DIRTSIDE_ART_ASSETS") is not { Length: > 0 } art) return; var said = new List<string>();
+        var art = Environment.GetEnvironmentVariable("DIRTSIDE_ART_ASSETS") is { Length: > 0 } given ? given : AssetFolder.Find(); var said = new List<string>();
         var truck = CrowdKind.Load(Truck, said.Add, art); Assert.NotNull(truck.Damaged); Assert.NotNull(truck.Wreck); Assert.Equal(11, truck.Seats.Length); Assert.True(truck.HasBed);
         var sower = CrowdKind.Sower(Truck, said.Add, art); Assert.EndsWith("sower_hull.glb", sower.Source.Model.Path); Assert.Equal(2, sower.Pieces.Length); Assert.Equal(16, sower.RocketSlots.Length); Assert.NotNull(sower.Rocket); Assert.NotNull(sower.Legs); Assert.NotNull(sower.Damaged); Assert.NotNull(sower.Wreck);
         var plough = CrowdKind.Load(new KindInfo("plough", Side.Humans, false, 2.4f, 3.4f, [], []), said.Add, art); Assert.Equal(5, plough.Chain.Length); Assert.NotNull(plough.Wreck); Assert.Null(plough.Damaged); Assert.True(plough.Arm!.Keys.Length >= 5);
