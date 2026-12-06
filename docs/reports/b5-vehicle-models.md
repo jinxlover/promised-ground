@@ -46,3 +46,17 @@ The lead shows the renders; the art branch waits for the owner's yes.
 3. **"Sides stay down"** (truck): read as the tarp's sides hanging down and tied, closed; only the back flap open.
 4. **The Sower's legs** fold forward under the bed; its blast shield is fixed over the cab (always up, no moving part). Say if you want the shield to rise before firing.
 5. Branch note for the lead: the brief's setup line named the script branch `art/b5-vehicle-models`; I followed the main brief (`track/b5-vehicle-models` for scripts, `art/b5-vehicles` for art).
+
+## Review (5 Dec 2026, adversarial pass)
+Read against the owner's notes, W, Z5 item 20, AD and their checks; looked at the round 1 renders. The owner's asks are all there in full
+(truck to scale with 11 seats, back flap open, sides down, no cut-away, coat-coloured tarp, three states, no gun truck; the Sower's 16
+rockets over the cab with shield, legs, band colour and both rack poses; the Plough's arm, scoop, pivots, back blade, spoil toward base, wreck).
+Fixed:
+1. **check_assets.py crashed** (AttributeError) on any sidecar whose `pieces` is a list, which the Build 4 truck's is: on the scripts branch
+   (joined before the art) the whole check died. Sidecars without `variants` are now skipped; malformed ones are reported, not crashed on
+   (new selftest case). Shown: the old function crashes on `track/b5-vehicle-models`'s assets; the new one passes; selftest passes.
+2. **The Sower's sidecar said the rockets clear the cab "at every pitch from 0"; they don't.** Worked out from the model, the lower deck
+   hits the plate behind the cab below about 6.7 degrees (the travel rest is 6). `build_truck.py` now computes `gun_pitch.fire_least`
+   (8 degrees, one to spare) and the art sidecar carries it. vehicles-wire / sower: never let a salvo leave below it.
+Checks after the fix: `check_assets.py --only truck,sower,plough` on the art branch 17 assets, 0 failing; `--selftest` passed.
+Left as they were (choices already asked above): stick on plates (black), spoil behind the trench toward base, fixed shield.
