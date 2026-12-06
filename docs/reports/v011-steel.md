@@ -39,3 +39,9 @@ Each passes after the break was taken back. No new build warnings.
 ## Questions for the owner
 1. The ship normally keeps 100 of each good back from works (`supply.shipKeeps`). I let steel go to a gun works without that reserve, so tanks don't need 120+ steel at the ship first. Keep it that way?
 2. A new outline says "Waiting for Engineers" even when a Construction Vehicle will build it. Change it to "Waiting for builders"?
+
+## Review (6 Dec 2026)
+Read the whole diff against v011, the plan (A5 1-2.5, 2.8, checks 1-7), the critic, EXEC011 0/1/7 and the owner's A5.1-A5.4. Found and fixed:
+- `src/Dirtside.Sim/Battle/BattleSim.Steer.cs:23` (one line outside this track, named here): taking direct control of a Construction Vehicle said "Construction Vehicles dig by themselves"; it builds everything now, so "Construction Vehicles build by themselves", and "Scoop stowed: it works only when let go". No check reads these words. Sim builds clean.
+Checked and fine: steel made only on power (5 iron + 1 coal), "gives only what it made", steel in Bulk/Maker/MadeBy/Source/MostOf, arms feed and empty the furnace (Shelves), Ox 20 / howitzer tank 25 / CV 30 steel paid, every per-good table sized by `WarState.Goods` (WreckFell, catalog from `Enum.GetNames<Good>()`), no per-tick allocation added, stand-in body drawn by WarYard's default box (no model), icons `good.steel`, `small.good.steel`, `card.building.advanced_furnace` on the sheet, the top strip has room for steel (10 cells).
+Question for the owner (added): 3. "Research: battle tank" and "Research: howitzer tank" don't need "Research: steel", but both tanks cost steel, so a gun works can sit at "Waiting for steel" until steel is researched. Make the tank research need steel too?
