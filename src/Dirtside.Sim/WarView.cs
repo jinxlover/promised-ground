@@ -150,8 +150,8 @@ public readonly record struct LinkNow(int Building, float X, float Z, float Reac
 
 public enum LineState : byte { Quiet, Moving, Waiting, Cut }
 
-/// <summary>The line of supply to a depot or a works. X, Z: where it was cut.</summary>
-public readonly record struct LineNow(int From, int To, LineState State, int Trucks, float X, float Z, string Why);
+/// <summary>The line of supply to a depot or a works. X, Z: where it was cut. Men (v0.1.1, A2): men carry it on foot; Trucks then counts the men on it.</summary>
+public readonly record struct LineNow(int From, int To, LineState State, int Trucks, float X, float Z, string Why, bool Men = false);
 
 /// <summary>Ore in the ground. Found: the player may know of it.</summary>
 public readonly record struct PatchNow(int Number, Good Good, float X, float Z, float Radius, int Left, int Full, bool Found);

@@ -22,7 +22,7 @@ public sealed partial class BattleSim
     private bool IdleWorker(int u)
     {
         if (_w is null || (uint)u >= WorkerSlots || _haul.WorksAt.Length <= u) return false; var i = FirstWorker + u; ref var b = ref _b[i];
-        return b.Able && b.Role == Role.Hand && b.Load == 0 && _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave;
+        return b.Able && b.Role == Role.Hand && b.Load == 0 && _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && !HandCarries(u) && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave; // v0.1.1 (A2): never a man carrying ammunition
     }
 
     /// <summary>How many workers could be taken for a crew now: those waiting in the ship and the idle ones on the field.</summary>

@@ -86,6 +86,7 @@ public sealed class WarPanels : IPlayPart
     private void Building(PlayContext c, IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
+        if (k.Does is Purpose.Depot or Purpose.Crate) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         ui.Text(k.Means, Ui.Dim, 14);
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
@@ -96,17 +97,16 @@ public sealed class WarPanels : IPlayPart
             {
                 case Purpose.Headquarters: Headquarters(c, ui, b); break;
                 case Purpose.Works: Works(c, ui, b, k); break;
-                case Purpose.Depot: Depot(c, ui, b); break;
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
             }
-        if (k.Does != Purpose.Headquarters && k.Does != Purpose.Depot) Store(ui, b);
+        if (k.Does != Purpose.Headquarters) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
-            if (k.Does is not (Purpose.Depot or Purpose.Crate)) { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
+            { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
             if (b.Doomed) ui.Text("Marked to take down: workers come for it. Keep it takes the mark off.", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Deconstruct: not built yet, so it is given up at once and its price comes back.", Ui.Dim, 13);
-            if (k.Does is not (Purpose.Depot or Purpose.Crate)) ui.Text("First: Engineers and trucks see to it before all others.", Ui.Dim, 13);
+            ui.Text("First: Engineers and trucks see to it before all others.", Ui.Dim, 13);
             if (k.Does == Purpose.Gun) ui.Text("To move this gun: build a new pit where you want it, then Deconstruct this one. The gun goes to the nearest store, and trucks bring it to the new pit.", Ui.Dim, 13);
         }
         ui.EndPanel();
@@ -192,20 +192,30 @@ public sealed class WarPanels : IPlayPart
         ui.Text(s == "" ? "Holds nothing." : "Holds: " + s, Ui.Bone, 14);
     }
 
-    /// <summary>A depot: what lies in it and the most it holds, and the line that brings it. v0.1.1 (A2): no slider, no minutes of fighting.</summary>
-    private void Depot(PlayContext c, IUi ui, in BuildingNow b)
+    /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Rounds 120 / 200"), nothing else.
+    /// An ammo crate also has Deconstruct. Ammunition it has none of is red.</summary>
+    private void Holder(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
-        var n = _war!.CopyStore(b.Number, _store); ui.Space(4);
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Most <= 0 && g.Has == 0) continue; ui.Text($"{_war.NameOf(g.Good)}: {g.Has} / {g.Most}{(g.Coming > 0 ? $", {g.Coming} coming" : "")}", Ui.Bone, 14); } // Most: the room for this one kind
-        for (var i = 0; i < _linesN; i++) if (_lines[i].To == b.Number) Line(ui, _lines[i]);
+        if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%", Amber, 14);
+        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
+        if (!b.Ruin && b.Built >= 1)
+        {
+            var n = _war!.CopyStore(b.Number, _store);
+            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Rounds or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; ui.Text($"{Word(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ammo && g.Has == 0 ? Red : Ui.Bone, 14); }
+        }
+        if (k.Does != Purpose.Crate) return; ui.Space(4); ui.Call("building.remove");
+        if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
     }
+    /// <summary>A good's word in the panels: "Rounds" for the boxes of rounds.</summary>
+    private string Word(Good g) => g == Good.Rounds ? "Rounds" : _war!.NameOf(g);
 
     private void Line(IUi ui, in LineNow l)
     {
         var ship = _war!.Building(l.From, out var f) && KindOf(f) is { Does: Purpose.Headquarters }; var from = KindOf(f) is { } k && l.From == f.Number ? k.Shown : "a store"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "a store";
         var empty = l.State == LineState.Quiet || l.Why == "Nothing there to bring"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting when !empty => "waits", LineState.Cut => "CUT", _ => "nothing to bring" };
-        var why = empty ? ship ? " (the ship keeps back what building needs: F1, The ship keeps for building)" : "" : l.Why != "" ? ". " + l.Why : "";
-        ui.Text($"{from} to {to.ToLowerInvariant()}: {state}, {l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}{why}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting && !empty ? Amber : Ui.Bone, 14);
+        var why = empty ? ship && !l.Men ? " (the ship keeps back what building needs: F1, The ship keeps for building)" : "" : l.Why != "" ? ". " + l.Why : "";
+        var who = l.Men ? $"{l.Trucks} carrying" : $"{l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}"; // v0.1.1 (A2): ammunition goes on foot
+        ui.Text($"{from} to {to.ToLowerInvariant()}: {state}, {who}{why}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting && !empty ? Amber : Ui.Bone, 14);
     }
 
     // ---- The side's panels
@@ -220,7 +230,7 @@ public sealed class WarPanels : IPlayPart
             var first = ""; for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin) continue; if (b.First && KindOf(b) is { } k) first = k.Shown; }
             ui.Text(first == "" ? "Nothing is First. Choose a building and press First." : $"First: {first}.", Ui.Bone, 14);
             var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Ready} ready of {s.Most} room ({s.Has} in all)    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Ready < (s.Out - s.In) * 5 ? Amber : Ui.Bone, 14); }
-            if (_linesN == 0) ui.Text("No lines yet. Build a supply depot: trucks fill it by themselves.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
+            if (_linesN == 0) ui.Text("No lines yet.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
         }
         ui.EndPanel();
     }

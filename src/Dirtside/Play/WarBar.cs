@@ -348,7 +348,7 @@ public sealed class WarBar : IPlayPart
             var p = _row[i]; var g = _rowGuess[i]; var ink = InkOf(g); Places.GhostHand.Add(k.Number, p.X, p.Y, p.X, p.Y, _yaw, LookOf(g));
             q[0] = p - r * w - fw * d; q[1] = p + r * w - fw * d; q[2] = p + r * w + fw * d; q[3] = p - r * w + fw * d; for (var j = 0; j < 4; j++) ui.Line(q[j], q[(j + 1) & 3], ink, 3);
             for (var j = 0; j < 4; j++) { var b0 = q[j] + Vector2.Normalize(q[j] - p) * 2.1f; var b1 = q[(j + 1) & 3] + Vector2.Normalize(q[(j + 1) & 3] - p) * 2.1f; for (var t = 0f; t < 0.99f; t += 0.2f) ui.Line(Vector2.Lerp(b0, b1, t), Vector2.Lerp(b0, b1, t + 0.1f), ink with { W = 0.4f }, 1.5f); } // the 1.5 m kept clear, dashed
-            Arrow(ui, p + fw * d, fw, 3, ink); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters or Purpose.RepairDepot) ui.Ring(p, k.Reach, ink with { W = 0.5f }, 1.5f);
+            Arrow(ui, p + fw * d, fw, 3, ink); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters or Purpose.RepairDepot or Purpose.Crate) ui.Ring(p, k.Reach, ink with { W = 0.5f }, 1.5f);
         }
         Reach(c, ui); Blocker(ui, _guess); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
     }

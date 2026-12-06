@@ -108,7 +108,7 @@ public sealed partial class BattleSim
     /// <summary>A worker place u is free for work: alive, no works of his own, no line or job, carrying nothing, resting, holding or on his way home.</summary>
     private bool FreeHand(int u)
     {
-        var i = FirstWorker + u; ref var b = ref _b[i]; return _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && b.Able && b.Role == Role.Hand && b.Load == 0 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave;
+        var i = FirstWorker + u; ref var b = ref _b[i]; return _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && !HandCarries(u) && b.Able && b.Role == Role.Hand && b.Load == 0 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave; // v0.1.1 (A2): never a man carrying ammunition
     }
 
     /// <summary>The free worker nearest p, or -1.</summary>
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
         for (var u = 0; u < WorkerSlots; u++)
         {
             var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var mine = _task[i].Duty is Duty.Build or Duty.Go; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
-            if (keep && job >= DoomBase) keep = OddAt(job, out _, out _); /* Build 5 (place-rules W3): a marked belt, inserter or pole, one worker each */ else if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])); }
+            if (keep && job >= DoomBase) keep = OddAt(job, out _, out _); /* Build 5 (place-rules W3): a marked belt, inserter or pole, one worker each */ else if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u]) || s.Built < 1 && s.Long <= 0 && _handLines.Contains(s.Number)); } // v0.1.1 (A2): an ammo crate given to workers
             else if (keep) keep = WreckPlace(-2 - job) >= 0;
             if (!keep) LetGo(u);
         }
@@ -141,7 +141,13 @@ public sealed partial class BattleSim
         var most = Math.Max(1, _d.Builders.HandsPerLine);
         for (var l = _handLines.Count - 1; l >= 0; l--)
         {
-            var s = Find(_handLines[l]); if (s is null || s.Ruin || s.Built >= 1 || s.Side != Side.Humans || s.Doomed) { _handLines.RemoveAt(l); continue; } Pieces(s);
+            var s = Find(_handLines[l]); if (s is null || s.Ruin || s.Built >= 1 || s.Side != Side.Humans || s.Doomed) { _handLines.RemoveAt(l); continue; }
+            if (s.Long <= 0) // v0.1.1 (A2): an ammo crate given to workers: a gang round it
+            {
+                var near = HandsOn(s.Number); while (near < gang) { var u = NearestHand(new(s.X, s.Z)); if (u < 0) break; _handDigs[u] = s.Number; _handStretch[u] = -1; near++; }
+                var m = 0; for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number) HandTo(u, Spot(s, m++ + u, null), s.Slot); continue;
+            }
+            Pieces(s);
             var on = HandsOn(s.Number);
             while (on < most)
             {
