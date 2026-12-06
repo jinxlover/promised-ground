@@ -33,7 +33,7 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 - **Soldiers** in every other picture are out of date: round helmets and shoulders, brown coats. The sealed soldiers with a chimney (`70`, `71`) are out ✔.
 - **Coffin walls and upright coffins** are in 42, 52 and 60. They are out ✔. Think them away.
 - **Spades** on gates, gables and towers: out. Plain until the new emblem is chosen.
-- **60:** the grass is as green beside our fortress as on their side. Ours should be trodden, grey and fenced (section 0).
+- **60:** the ground is as alive beside our fortress as on their side (it shows green grass; this planet has fungus, not grass). Ours should be trodden, grey ash and fenced (section 0).
 - **42 and 52:** light should be cleaner. Stained glass becomes plain amber horn. In 42 and 40 the bugs are the old design.
 - **41:** iron arches, rivets, chains, pipes, barrels and candles are *ours,* not theirs. Bug works are grown, packed and resin-set, with no metal parts but what is in a body.
 - **51:** the Crucible and all others: six small eyes, no more. **50:** the Bier's pipes breathe pale mist. They don't smoke.
@@ -48,16 +48,25 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 | **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet) |
 | **Line** | Straight. Cut across the land: fence, rail, ditch, belt, road | Curved. Follows slope and water: terraces, trails, channels |
 | **Edge** | Hard. A fence, and then nothing | Soft. You can't say where it starts |
-| **Trees** | Stumps in rows | Left, tended, or planted |
-| **Water** | Brown, in a pipe or a ditch | Clear, in steps |
+| **Trees** | Broken spire stumps | Tall organic spires in groves, left, tended, or planted |
+| **Water** | Black glass in a pipe or a ditch | Black glass in steps, mirroring the ember sky |
 | **Holes** | Stay holes | Become pools, pits, gardens, doors |
 | **Leftovers** | Heaps: slag, brass, crates, burned shell | None. A wreck is half taken apart and has a trail to it |
 | **The dead** | White posts in rows on grey earth. Theirs in a black patch | A planted spiral. Ours beside theirs |
-| **Small life** | None | Birds, flies in the light, moving grass |
+| **Small life** | Embers over what burnt | Pale spores drifting, flies in the light, moving fungus |
 
 **On the day we land all of it is theirs or wild,** and the only bare ground is the ring the ship burned.
 **How it changes.** It is slow, and it is in the ground, **never in a colour filter over a region.** First the feet, then the tracks, then the fungus. Under fire living ground turns to grey ash in a minute and stays. About half the planet is alive when we land: fungus in valleys, wet ground and woods; ash and basalt on high, dry ground. Nothing grows back in Build 5: the planet starts alive and humans kill it.
-**First colour guesses** (linear; they live in `data/battle/planet.json` "look", never in shaders): fungal mat 0.16, 0.11, 0.15 · fleshy undersides 0.30, 0.16, 0.15 · young caps 0.32, 0.28, 0.34 · wild ash 0.085, 0.080, 0.078 (charcoal, not black: our soldiers are black) · basalt 0.05, 0.048, 0.05 · dead ash-grey 0.17, 0.165, 0.16 · dug tephra 0.30, 0.29, 0.27.
+**How the game draws it (Build 5, look-wire).** Every colour lives in `data/battle/planet.json` "look", never in shaders; the amounts in its "ground" block.
+- Living or dead comes from the land only (wet, low, near water: alive), the same sum for the near ground, the far map, the motes and the volcanic districts. It gives nothing away about the Hive.
+- Living ground is the grass slots over a fungal mat texture, with fleshy patches and pale caps; dead ground is that times ash over fungus, with pale drifts; bare dead rock on steep or high ground is basalt. Trodden ground goes grey paste, then dead ash-grey. Dug ground, foxholes and spoil banks are pale tephra. Burnt ground is char, and where war burnt it through it cracks (dark cracks only, never glowing).
+- **Char stays** under lasting fires, under a cleared wreck and under a faded ruin. Nothing grows back.
+- **Glowing cracks:** thin, sparse lines of dull deep red, only in a few remote volcanic districts on dead ground, **never within 1.5 km of a start and never inside our influence** (the district map is worked out again whenever the influence changes). **Tunnel cracks and heaves never glow:** a breach must never be mistaken for scenery. Never orange (orange is our shoulder and the interface), never neon.
+- Tufts are short, fat, curled fungal fronds; on ash only a few. Field stones on dead ground are basalt, pale lumps pumice. Spires (and broken spire stumps) stand in the woods where dead trees stood.
+- Near the camera only: pale spores over living ground, dull red embers over burnt ground and cracks, and a smoke column over the nearest vents. None in the wide view; battle effects always win.
+- Until the owner approves the new look, the data holds today's colours (each new colour equal to the one it is measured against), so the game looks as before; the new textures and spires wait on the art branch.
+
+**First colour guesses** (linear; they live in `data/battle/planet.json` "look", never in shaders): fungal mat 0.16, 0.11, 0.15 · fleshy undersides 0.22, 0.14, 0.13 (duller and browner than blood: human blood never passes for fungus flesh) · young caps 0.32, 0.28, 0.34 · wild ash 0.085, 0.080, 0.078 (charcoal, not black: our soldiers are black) · basalt 0.05, 0.048, 0.05 · dead ash-grey 0.17, 0.165, 0.16 · dug tephra 0.30, 0.29, 0.27.
 
 **Human works.** Tall, upright, symmetrical, repeated. Iron, black tar, poured grey, one orange panel. You can always see the join. Fire shows through narrow amber windows. They stand **on** the land, on a flat pad, with a bare ring round them. **They must be beautiful.** The viewer should want to live in there.
 **Bug works.** Low, round, ribbed, each one different. Turf, packed earth, resin, shell, copper-green ribs. You can't find the join. They are **in** the land, and roots go up the walls. **They must be alive:** breathing, dripping, crowded, warm. Frightening from outside, busy and calm within.
@@ -123,7 +132,7 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 |---|---|---|
 | **The gun** | A machine with small replaceable people round it. Hoops to count, earth boxes, a hood like an eave, one orange plate, **a fan of dead black ground in front** | Somebody. The weapon *is* the waist, the snout, the back or the belly. Muscle swells between plates, stops dead for one second, then lets go |
 | **The hit** | The whole first salvo inside a third of a second. A shape you drew stands up out of the ground | All skins together, one slap, a wave along the trench. Glitter that turns into a hedge. Pale rings that pour over the edge |
-| **What stays** | Holes, stumps, pale clay. **A brown block in a green field** | Thorns, an amber floor, a pond. **The grass is still green** |
+| **What stays** | Holes, stumps, pale tephra. **A grey block of ash in a living field** | Thorns, an amber floor, a pond. **The fungus is still alive** |
 
 - **Outlines at 60 pixels.** Ours: the dish and pipe (Pestle), the fat drum (Drum), the wide rake (Sower), the sunk bell (Stamp). Theirs: the rake (Paling), bowl and paddle (Stoup), the staircase of lids (Vigil), the quill (Engraver), the smoking oven (Crucible).
 - Sunlight goes through what bugs throw. Nothing they throw glows by itself except hot slag.

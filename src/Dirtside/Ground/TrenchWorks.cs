@@ -163,8 +163,17 @@ public sealed class GroundDressing
     public GroundDressing(MeshPass meshes, GroundPass ground)
     {
         _meshes = meshes; _ground = ground; var folder = Path.Combine(AssetFolder.Find(), "models"); Model Load(string n) => GlbLoader.Load(Path.Combine(folder, n + ".glb"));
-        _walls = [Load("revet_a"), Load("revet_b"), Load("revet_c")]; _board = Load("duckboard"); _trees = new[] { "dead_tree_a", "dead_tree_b", "dead_tree_c", "dead_tree_d" }.Where(n => File.Exists(Path.Combine(folder, n + ".glb"))).Select(Load).ToArray();
+        _walls = [Load("revet_a"), Load("revet_b"), Load("revet_c")]; _board = Load("duckboard"); _trees = TreeNames(folder).Select(Load).ToArray();
         _wallAt = _walls.Select(_ => new List<Matrix4x4>()).ToArray();
+    }
+
+    /// <summary>Build 5 (item 32): what stands in the land's woods. The bugs' tall organic spires and broken spire stumps (tools/blender/build_spires.py) where all of
+    /// them are there; until then (the owner approves the new look) today's dead trees. Only files that exist.</summary>
+    public static readonly string[] Spires = ["spire_a", "spire_b", "spire_c", "spire_stump"], DeadTrees = ["dead_tree_a", "dead_tree_b", "dead_tree_c", "dead_tree_d"];
+    public static string[] TreeNames(string folder)
+    {
+        bool There(string n) => File.Exists(Path.Combine(folder, n + ".glb"));
+        return Spires.All(There) ? Spires : DeadTrees.Where(There).ToArray();
     }
 
     /// <summary>Longest time a frame spent laying timber and trees since the count was reset.</summary>

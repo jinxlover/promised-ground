@@ -1,6 +1,9 @@
 #version 450
 
 // Ash-olive grass, umber earth where it was broken, chalk where it was dug deep, soot where it burnt, standing water in the hollows.
+// Build 5 (item 32, look-wire W4): the planet alive with fungus where it is left alone (wet valleys, banks), ash and basalt on high dry ground, dull deep-red cracks
+// in a few remote volcanic districts; humans tread it to grey, dig it to pale tephra and burn it to char. Every colour from planet.json "look": a new colour equal to the
+// one it replaces (as on build5 until the owner's yes) changes nothing.
 #include "ground_surface.glsl"
 #define LIQUID_SET 2
 #include "liquid_look.glsl"
@@ -58,6 +61,13 @@ void main()
 
     Stuff s; float leaf = 1.0;
     vec3 tone = grassTone(whole, wrapped, wet, footprint);
+    // ---- alive or dead (item 32): fungus with fleshy patches and pale caps where the planet lives, ash with pale drifts where it is dead; trodden ground is grey paste.
+    float alive = living(whole, worldPosition.y, kind.b, kind.g);
+    float drift = smoothstep(0.5, 0.75, patches_ * 0.7 + mid.r * 0.3 + (frame.lookGround.w - 0.5) * 0.6);
+    vec3 deadTint = mix(lookRatio(LOOK(LOOK_WILD_ASH), LOOK(LOOK_FUNGUS_MAT)), lookRatio(LOOK(LOOK_ASH_DRIFT), LOOK(LOOK_FUNGUS_MAT)), drift);
+    float flesh = smoothstep(0.5, 0.72, mid.r * 0.6 + patches_ * 0.4 + (frame.lookGround.y - 0.5) * 0.8), cap = smoothstep(0.62, 0.8, fine.r * 0.7 + mid.g * 0.3 + (frame.lookGround.z - 0.5) * 0.8);
+    vec3 lifeTint = mix(mix(vec3(1.0), lookRatio(LOOK(LOOK_FUNGUS_FLESH), LOOK(LOOK_FUNGUS_MAT)), flesh), lookRatio(LOOK(LOOK_FUNGUS_CAP), LOOK(LOOK_FUNGUS_MAT)), cap * (1.0 - flesh));
+    vec3 groundTint = mix(mix(deadTint, lifeTint, alive), lookRatio(LOOK(LOOK_TRODDEN), LOOK(LOOK_FUNGUS_MAT)), clamp(soil.g * 0.85, 0.0, 1.0));
     if (bare < 0.97)
     {
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
@@ -66,7 +76,7 @@ void main()
         vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
         s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;
         s.albedo *= 0.62 + 0.72 * lump;
-        s.albedo = mix(s.albedo, s.albedo * vec3(1.15, 1.03, 0.86), soil.g * 0.6); // pressed grass shows its pale stems
+        s.albedo = mix(s.albedo, s.albedo * LOOK(LOOK_PRESSED_GRASS), soil.g * 0.6); // pressed grass shows its pale stems
         s.height = s.height * 0.8 + 0.2 * mid.b;
         // From further off the small pattern would look woven: it gives way to lumps of every size that never repeat.
         float off = smoothstep(0.014, 0.05, footprint);
@@ -74,8 +84,9 @@ void main()
         {
             float a = texture(NOISE, whole / 5.3).g, b = texture(NOISE, whole.yx / 11.9 + 0.4).b, c = texture(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0).r;
             float stay = 1.0 - smoothstep(0.06, 0.22, footprint); float still = 1.0 - smoothstep(0.45, 1.3, footprint); a = mix(0.5, a, stay); b = mix(0.5, b, (0.25 + 0.75 * stay) * still); c = mix(0.5, c, (0.35 + 0.65 * stay) * still);
-            vec3 flat_ = mix(vec3(0.128, 0.130, 0.080), vec3(0.205, 0.180, 0.118), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * mix(0.72, 1.0, smoothstep(0.12, 0.45, footprint))); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
+            vec3 flat_ = mix(LOOK(LOOK_FAR_GRASS_DARK), LOOK(LOOK_FAR_GRASS_LIGHT), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * mix(0.72, 1.0, smoothstep(0.12, 0.45, footprint))); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
         }
+        s.albedo *= groundTint;
     }
     // ---- old fields: every few hundred steps another one, ploughed another way, the furrows overgrown and broken; only a hint left on some.
     if (road > 4.0 && footprint < 0.55)
@@ -104,10 +115,13 @@ void main()
             gradX = facesX ? dfdx.zy : dfdx.xy; gradY = facesX ? dfdy.zy : dfdy.xy; Stuff w = fetch(CLODS, side + (facesX ? pc.origin.yx : pc.origin.xy) * vec2(1.0, 0.0), STRAIGHT, TILE);
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
-        e.albedo = mix(vec3(dot(e.albedo, vec3(0.3, 0.6, 0.1))), e.albedo, 0.62) * vec3(1.24, 1.24, 1.22); e.bend *= 0.5; m.albedo *= vec3(1.14, 1.15, 1.12); m.bend *= 0.8;
+        e.albedo = mix(vec3(dot(e.albedo, vec3(0.3, 0.6, 0.1))), e.albedo, 0.62) * LOOK(LOOK_EARTH_TINT); e.bend *= 0.5; m.albedo *= LOOK(LOOK_MUD_TINT); m.bend *= 0.8;
+        // Bare dead ground on steep and high faces is basalt (item 32).
+        float basalt = (1.0 - alive) * max(smoothstep(frame.lookTufts.x, frame.lookTufts.x + 0.3, steep + ragged * 0.2), smoothstep(0.55, 0.85, clamp((worldPosition.y + 20.0) / 190.0, 0.0, 1.0) + (mid.g - 0.5) * 0.3));
+        e.albedo *= mix(vec3(1.0), lookRatio(LOOK(LOOK_BASALT), LOOK(LOOK_CLOD_DARK)), basalt);
         e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
         float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
-        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= vec3(0.86, 0.83, 0.76); c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
+        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= LOOK(LOOK_CHALK_TINT) * lookRatio(LOOK(LOOK_TEPHRA), LOOK(LOOK_STONE_CHALK)); /* dug tephra: foxholes, spoil, deep digging */ c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
         e.albedo *= 0.82 + 0.36 * wide.b * mid.g * 2.0;
         e.albedo *= 1.0 - 0.28 * track; wetten(e, damp * 0.9);
 
@@ -120,17 +134,17 @@ void main()
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
     }
-    if (bare > 0.02) s.albedo *= mix(vec3(1.0), vec3(1.03, 0.95, 0.84), 1.0 - leaf); // earth stays umber under the blue of the sky
+    if (bare > 0.02) s.albedo *= mix(vec3(1.0), LOOK(LOOK_EARTH_UNDER_SKY), 1.0 - leaf); // earth stays umber under the blue of the sky
     // ---- soot
     if (soil.b > 0.01)
     {
         float b = clamp(soil.b + (ragged * 0.9 + (mid.g - 0.5) * 0.6) * smoothstep(0.0, 0.25, soil.b), 0.0, 1.0), char_ = smoothstep(0.15, 0.9, b);
-        s.albedo = mix(s.albedo, s.albedo * vec3(0.66, 0.55, 0.45), smoothstep(0.02, 0.2, b));
-        vec3 ash = mix(vec3(0.022, 0.020, 0.018), vec3(0.16, 0.155, 0.15), smoothstep(0.66, 0.9, fine.b) * 0.35);
+        s.albedo = mix(s.albedo, s.albedo * LOOK(LOOK_SCORCH), smoothstep(0.02, 0.2, b));
+        vec3 ash = mix(LOOK(LOOK_CHAR), LOOK(LOOK_ASH), smoothstep(0.66, 0.9, fine.b) * 0.35);
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
     }
 
-    if (sunk < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, sunk)); // dug earth is umber, not rust
+    if (sunk < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * LOOK(LOOK_DUG) * lookRatio(LOOK(LOOK_TEPHRA), LOOK(LOOK_STONE_CHALK)), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, sunk)); // dug earth is umber, not rust (Build 5: pale tephra)
 
     // ---- blood and bug juice (Build 5, liquid-look W3), as our side last saw them: soil they soaked into is darker, a little glossy and faintly tinted (red-brown, or violet
     // where juice soaked in); what dried leaves a stain: a matte brown-black crust for blood, a graphite-violet crust with metal flecks for juice. Glossy and dark, so it reads
@@ -157,7 +171,22 @@ void main()
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
     if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
-    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * vec3(0.50, 0.50, 0.58), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+
+    // ---- cracks (item 32). Glowing: thin, sparse, dull deep red lines in the few volcanic districts the land map marks (its alpha; Ground/GlowField.cs), never within
+    // startClear of a start nor inside our influence (the map leaves those out), never on living ground, dug ground or ground torn by tunnels (only districts glow).
+    // Dark: where humans and war burnt the ground through, it cracks (look "ground" crackDark), and those cracks never glow. Noise read in uniform control flow (fwidth).
+    float crack = 0.0;
+    if (frame.lookCracks.w + frame.lookCracks.z > 0.0)
+    {
+        float every = frame.lookCracks.y, n = textureGrad(NOISE, whole / every, gradX / every, gradY / every).r, n2 = textureGrad(NOISE, whole.yx / (every * 3.7) + 0.31, gradX / (every * 3.7), gradY / (every * 3.7)).g;
+        float px = abs(n - 0.5) / max(fwidth(n), 1e-5), widthPx = frame.lookCracks.x / max(footprint, 1e-4);
+        float lines = (1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.0, px)) * smoothstep(0.52, 0.66, n2) * min(1.0, widthPx + 0.25) * (1.0 - smoothstep(2.0, 3.0, footprint));
+        float undug = 1.0 - smoothstep(0.2, 0.6, soil.a + soil.r * 0.5);
+        float district = pc.misc.x > 0.0 ? smoothstep(0.0, 0.4, texture(landMap, onMap).a * (1.0 - alive) * undug) : 0.0, scorched = smoothstep(0.55, 0.95, soil.b) * undug;
+        crack = lines * district;
+        s.albedo *= 1.0 - frame.lookCracks.z * lines * max(district, scorched);
+    }
 
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
@@ -176,7 +205,7 @@ void main()
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
-        lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? 0.08 : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, mix(lit.albedo * LOOK(LOOK_SHALLOW_WATER), frame.lookWater.rgb, smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * frame.lookWater.w; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? 0.08 : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
         // Where blood or juice ran into a river or lake: a short coloured plume at the inflow, leaning out from the bank, drawn in streaks downstream and fading (liquid-look W3).
         int plumes = int(lp.plumes.x); float plumeK = 0.0, plumeJuice = 0.0;
         for (int k = 0; k < plumes && k < 64; k++)
@@ -200,8 +229,9 @@ void main()
         lit.occlusion *= 1.0 - 0.72 * rim * puddle;
     }
     vec3 colour = shade(lit, worldPosition);
+    if (crack > 0.0) colour += hazed(LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle), worldPosition) - hazed(vec3(0.0), worldPosition); // the glow, through the haze
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
-    float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
-    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.25, 0.27, 0.31) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));
+    float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * LOOK(LOOK_WALL_LIGHT) * 0.085 * down;
+    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * LOOK(LOOK_UNSEEN) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));
     outColour = vec4(colour, 1.0);
 }

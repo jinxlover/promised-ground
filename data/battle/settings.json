@@ -434,6 +434,27 @@
       "soakTint": {"name": "How much soaked soil takes the colour", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
       "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
     } },
+    { "tab": "Planet", "group": "How the ground varies", "at": "planet.look.ground", "numbers": {
+      "alive": {"name": "Living ground at landing", "means": "Share of the land alive with fungus; the rest is ash and basalt. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "flesh": {"name": "Fleshy patches", "means": "On living ground. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "caps": {"name": "Pale caps", "means": "On living ground. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "drifts": {"name": "Pale ash drifts", "means": "On dead ground. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "basaltSteep": {"name": "Bare rock from this slope", "means": "Rise a metre from which bare dead ground is basalt. The picture only.", "range": [0, 2], "acts": "new", "more": true},
+      "ashTufts": {"name": "Tufts left on ash", "means": "Share of tufts on dead ground. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "tuftHeight": {"name": "Tuft height", "means": "1 as made. The picture only.", "range": [0.2, 2], "acts": "new", "more": true},
+      "tuftCurl": {"name": "Tufts curl", "means": "0 straight blades, 1 curled fronds. The picture only.", "range": [0, 1], "acts": "new", "more": true},
+      "crackWidth": {"name": "Glowing crack width (m)", "means": "The picture only.", "range": [0.02, 1], "acts": "new", "more": true},
+      "crackEvery": {"name": "Glowing crack spacing (m)", "means": "The picture only.", "range": [2, 60], "acts": "new", "more": true},
+      "crackDark": {"name": "Crack fissures' darkness", "means": "How dark the cracks are, in volcanic districts and in ground burnt through by war (those never glow). 0 none. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "districts": {"name": "Volcanic districts", "means": "Where cracks glow, far from both starts and never inside your influence. The picture only.", "range": [0, 8], "step": 1, "acts": "new", "more": true},
+      "districtRadius": {"name": "Volcanic district size (m)", "means": "The picture only.", "range": [100, 2000], "acts": "new", "more": true},
+      "districtFar": {"name": "Volcanic districts this far from a start (m)", "means": "The picture only.", "range": [1500, 10000], "acts": "new", "more": true},
+      "startClear": {"name": "No glowing crack this near a start (m)", "means": "The picture only.", "range": [0, 5000], "acts": "new", "more": true},
+      "spores": {"name": "Drifting spores", "means": "Motes over living ground near the camera. The picture only.", "range": [0, 600], "step": 1, "acts": "new", "more": true},
+      "embers": {"name": "Drifting embers", "means": "Motes over burnt ground and cracks near the camera. The picture only.", "range": [0, 600], "step": 1, "acts": "new", "more": true},
+      "moteReach": {"name": "Motes within (m)", "means": "Of the camera. The picture only.", "range": [20, 300], "acts": "new", "more": true},
+      "vents": {"name": "Smoking vents", "means": "Smoke columns over volcanic vents near the camera. The picture only.", "range": [0, 2], "step": 1, "acts": "new", "more": true}
+    } },
     { "tab": "War", "group": "Blood and bug juice", "at": "war.liquid", "numbers": {
       "pour": {"name": "How much bodies bleed", "means": "Times the litres in each body.", "range": [0, 10]},
       "dry": {"name": "How fast blood dries (mm an hour)", "means": "", "range": [0, 500]},

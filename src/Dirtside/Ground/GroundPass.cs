@@ -23,6 +23,21 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private struct Push { public Matrix4x4 ViewProj; public Vector4 Origin, Misc; }
 
     public static readonly string[] Materials = ["grass", "clods", "chalk", "mud", "planks"];
+    /// <summary>Build 5 (item 32): the new planet's textures for the same five slots (fungus mat, ash clods, pumice and tephra, wet black ash mud, planks), made by
+    /// tools/textures/build_ground.py. While a pair is missing (until the owner approves the new look) the slot keeps today's texture.</summary>
+    public static readonly string[] Planet = ["fungus", "ashclods", "tephra", "ashmud", "planks"];
+
+    /// <summary>Colour-and-height and normal files for each slot, in slot order: the new planet's pair where both exist, today's otherwise.</summary>
+    public static (string Colour, string Normal)[] TextureFiles(string folder)
+    {
+        var files = new (string, string)[Materials.Length];
+        for (var i = 0; i < Materials.Length; i++)
+        {
+            string a = Path.Combine(folder, Planet[i] + "_a.png"), n = Path.Combine(folder, Planet[i] + "_n.png");
+            files[i] = File.Exists(a) && File.Exists(n) ? (a, n) : (Path.Combine(folder, Materials[i] + "_a.png"), Path.Combine(folder, Materials[i] + "_n.png"));
+        }
+        return files;
+    }
     private const int MaxPatches = 1 << 16, Row = GroundTiles.Quads + 1, GrassVertices = 35, StoneMost = 900;
     private const float Cell = 8f;
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
@@ -61,7 +76,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         {
             Map = new LandMapGpu(gpu); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth); Liquid = new Dirtside.Liquid.LiquidGpu(gpu, frame, earth);
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
-            foreach (var m in Materials) { _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_a.png"), srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_n.png"), srgb: false)); }
+            foreach (var (a, n) in TextureFiles(folder)) { _textures.Add(TextureLoad.FromFile(gpu, a, srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, n, srgb: false)); }
             _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest); _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
             // Ten look-ups a pixel under a low camera: sixteen times anisotropic would cost more than the rest of the ground together.

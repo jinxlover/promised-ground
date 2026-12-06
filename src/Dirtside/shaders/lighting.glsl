@@ -22,6 +22,60 @@
 #define SUN_TILE 7.0
 #define PI 3.14159265
 
+// The planet's look colours (planet.json "look", PlanetLook.ColourNames: the names and order must match, tested). LOOK(LOOK_ASH) is the rgb.
+#define LOOK_SLOTS 50
+#define LOOK_SKY_GLOW 0
+#define LOOK_CLOUDS_SEEN 1
+#define LOOK_HAZE_TINT 2
+#define LOOK_GRADE_COOL 3
+#define LOOK_GRADE_WARM 4
+#define LOOK_GRADE_TOE 5
+#define LOOK_CLOUD_SHADE 6
+#define LOOK_WALL_LIGHT 7
+#define LOOK_GRASS_DAMP 8
+#define LOOK_GRASS_MID 9
+#define LOOK_GRASS_STRAW 10
+#define LOOK_FAR_GRASS_DARK 11
+#define LOOK_FAR_GRASS_LIGHT 12
+#define LOOK_PRESSED_GRASS 13
+#define LOOK_EARTH_TINT 14
+#define LOOK_MUD_TINT 15
+#define LOOK_CHALK_TINT 16
+#define LOOK_EARTH_UNDER_SKY 17
+#define LOOK_SCORCH 18
+#define LOOK_CHAR 19
+#define LOOK_ASH 20
+#define LOOK_DUG 21
+#define LOOK_FAR_LAND 22
+#define LOOK_SHALLOW_WATER 23
+#define LOOK_UNSEEN 24
+#define LOOK_BLADE_DAMP 25
+#define LOOK_BLADE_GREEN 26
+#define LOOK_BLADE_STRAW 27
+#define LOOK_BLADE_BURNT 28
+#define LOOK_BLADE_FAR 29
+#define LOOK_CLOD_DARK 30
+#define LOOK_CLOD_LIGHT 31
+#define LOOK_STONE_DARK 32
+#define LOOK_STONE_LIGHT 33
+#define LOOK_STONE_CHALK 34
+#define LOOK_FUNGUS_MAT 35
+#define LOOK_FUNGUS_FLESH 36
+#define LOOK_FUNGUS_CAP 37
+#define LOOK_SPORES 38
+#define LOOK_SPIRE 39
+#define LOOK_SPIRE_RIB 40
+#define LOOK_BASALT 41
+#define LOOK_GLOW_CRACK 42
+#define LOOK_TRODDEN 43
+#define LOOK_TEPHRA 44
+#define LOOK_WILD_ASH 45
+#define LOOK_ASH_DRIFT 46
+#define LOOK_SKY_SMOKE 47
+#define LOOK_DUST 48
+#define LOOK_DUST_PALE 49
+#define LOOK(i) frame.lookColour[i].rgb
+
 layout(set = 0, binding = 0) uniform FrameUniforms
 {
     mat4 viewProj;            // jittered
@@ -67,6 +121,11 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookSoakBlood;       // rgb soil soaked with blood, w how much soil takes the colour
     vec4 lookSoakJuice;       // rgb soil soaked with juice, w plume strength
     vec4 lookFilm;            // x shimmer, y shimmer left once set, z bands
+    vec4 lookColour[LOOK_SLOTS]; // the look's colours, slot by slot (LOOK_* below), rgb
+    // How the ground varies over the planet (look-wire W4, planet.json "look" "ground"; Ground/GroundNumbers.cs fills them).
+    vec4 lookGround;          // x share alive, y fleshy patches, z pale caps, w pale ash drifts
+    vec4 lookTufts;           // x basalt from this steepness, y tufts left on ash, z tuft height, w tuft curl
+    vec4 lookCracks;          // x crack width (m), y crack spacing (m), z fissure darkness, w 1 when cracks glow at all
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
@@ -175,7 +234,8 @@ vec3 skyRadiance(vec3 d)
     float up = max(d.y, 0.0), toSun = max(dot(d, frame.sunDirection.xyz), 0.0);
     vec3 c = mix(frame.horizon.rgb, frame.zenith.rgb, 1.0 - exp(-up * 3.4));
     float glow = toSun * toSun; glow *= glow;
-    return c + frame.sunColour.rgb * (0.035 * glow + 0.10 * pow(toSun, 48.0)) * (1.0 - 0.6 * up);
+    vec3 g = LOOK(LOOK_SKY_GLOW); // glow round the sun, halo, halo sharpness
+    return c + frame.sunColour.rgb * (g.x * glow + g.y * pow(toSun, g.z)) * (1.0 - 0.6 * up);
 }
 
 // What the air between the camera and p does to a colour: far things fade towards the sky behind them, blue first.
@@ -186,7 +246,7 @@ vec3 hazed(vec3 colour, vec3 p)
     vec3 to = p - frame.camera.xyz;
     float far = length(to), h = frame.zenith.w, a = max(frame.camera.y, -50.0) / h, b = max(p.y, -50.0) / h;
     float mean = abs(a - b) > 0.01 ? (exp(-b) - exp(-a)) / (a - b) : exp(-a);
-    vec3 clear = exp(-frame.horizon.w * far * mean * vec3(0.82, 1.0, 1.30));
+    vec3 clear = exp(-frame.horizon.w * far * mean * LOOK(LOOK_HAZE_TINT));
     vec3 d = to / max(far, 1e-3);
     return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear);
 }

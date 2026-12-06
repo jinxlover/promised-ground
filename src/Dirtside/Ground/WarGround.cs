@@ -18,6 +18,7 @@ public sealed class WarGround : ILivePart
     private sealed class Trod { public readonly float[] Much = new float[N * N]; public readonly byte[] Stage = new byte[N * N]; }
     private readonly struct Thing(int model, double x, double z, Matrix4x4 turn, float size) { public readonly int Model = model; public readonly double X = x, Z = z; public readonly Matrix4x4 Turn = turn; public readonly float Size = size; }
 
+    private readonly WreckView[] _wrecks = new WreckView[256]; private int _burntWreck = -1, _lastBurnt = -1;
     private readonly LiveContext _c; private readonly Earth? _earth; private readonly Model[] _models = []; private readonly List<Thing> _things = []; private readonly List<Matrix4x4>[] _at = [];
     private readonly Dictionary<(int, int), Trod> _trod = []; private Trod? _near; private (int, int) _nearAt = (int.MinValue, 0); private readonly Queue<(double X, double Z, float R, float Amount)> _wear = new(); private bool _moved = true; private int _since = 1000, _first = -1; private double _ox, _oz; private Dice _d;
     private static readonly string[] Names = ["dead_tree_a", "dead_tree_b", "dead_tree_d", "dead_tree_c", "debris_log", "debris_planks", "debris_crate", "debris_scrap", "sandbag_a", "sandbag_b", "wire_coil", "tank_trap", "debris_clods", "duckboard"];
@@ -30,7 +31,8 @@ public sealed class WarGround : ILivePart
     public WarGround(LiveContext c)
     {
         _c = c; _d = new Dice(c.Sim.Seed ^ 0x6A0D); _earth = (c.Sim as IEarthed)?.Earth; if (_earth is null || c.Sim is not Sim.Battle.BattleSim) { _earth = null; return; }
-        var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); _models = [.. Names.Select(n => GlbLoader.Load(System.IO.Path.Combine(folder, n + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())]; if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before
+        var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); var spires = GroundDressing.TreeNames(folder) == GroundDressing.Spires; /* Build 5 (item 32): broken spire stumps for the dead trees once the spires are there */
+        _models = [.. Names.Select((n, i) => GlbLoader.Load(System.IO.Path.Combine(folder, (spires && i <= Stump ? "spire_stump" : n) + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())]; if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before
     }
 
     private float Bell() => _d.Unit() + _d.Unit() + _d.Unit() - 1.5f;
@@ -105,6 +107,9 @@ public sealed class WarGround : ILivePart
         {
             if (h.Kind == HappeningKind.Ground && (GroundShape)h.What == GroundShape.Crater) Fan(h.X, h.Z, h.Size, c.Sim.Tick <= 1);
             else if (h.Kind == HappeningKind.Death) Tread(h.X, h.Z, 1.5f);
+            // Build 5 (item 32): char stays under a lasting fire, and under what fell (a building's ruin fades, a wreck is cleared, the burnt ground stays). Nothing grows back.
+            else if (h.Kind == HappeningKind.Fire) _earth.Scorch(h.X, h.Z, (h.Size > 0 ? h.Size : 2.6f) * 0.6f);
+            else if (h.Kind == HappeningKind.Wrecked) _earth.Scorch(h.X, h.Z, MathF.Max(1.5f, h.Size) * 0.8f);
         }
         // Feet: every body leaves a little wherever it goes; where many go the grass gives way in stages.
         var b = c.Sim.Bodies;
@@ -113,6 +118,8 @@ public sealed class WarGround : ILivePart
             if (b[i].Lift > 0.2f || b[i].Carrier >= 0 || b[i].Act == Act.Dead || b[i].Velocity.LengthSquared() < 0.2f) continue; var r = c.Sim.Kinds[b[i].Kind].Radius; Tread(b[i].X, b[i].Z, 0.30f * (0.4f + r * r * 1.3f));
         }
         for (var n = 0; n < 10 && _wear.TryDequeue(out var w); n++) _earth.Wear(w.X, w.Z, w.R, w.Amount);
+        // Build 5 (item 32): a vehicle's wreck burns the ground under it once; clearing it later leaves the char.
+        if (c.Sim.Tick % 20 == 0 && c.Sim is IWar { AtWar: true } war) { var n = war.CopyWrecks(_wrecks); for (var i = 0; i < n; i++) if (_wrecks[i].Number > _burntWreck) { _earth.Scorch(_wrecks[i].X, _wrecks[i].Z, 3.2f); _lastBurnt = Math.Max(_lastBurnt, _wrecks[i].Number); } _burntWreck = _lastBurnt; }
     }
 
     private void Tread(double x, double z, float much)

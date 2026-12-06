@@ -173,7 +173,7 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Recorded after TAA and the grade, into <see cref="Output"/>, before the window's own drawing (the UI): ghosts, the influence edge (place-rules W3).</summary>
     public List<Action<CommandBuffer, FrameInfo>> Overlay { get; } = [];
     /// <summary>The planet's look (planet.json "look"); its defaults are today's values, so nothing changes on screen until the owner approves a new look.</summary>
-    public Dirtside.Sim.Battle.BattleData.PlanetLook Look { get; set; } = new();
+    public Dirtside.Sim.Battle.BattleData.PlanetLook Look { get; set; } = Dirtside.Sim.Battle.BattleData.GameLook;
     public FrameLighting Lighting => _frame;
     public CascadeSet? LastCascades { get; private set; }
     /// <summary>The last frame's velocity target (SceneTargets.Velocity index) and its jittered and unjittered
@@ -302,7 +302,7 @@ public sealed class FrameRenderer : IDisposable
             SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.012f),
             SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
             SkyColour = new Vector4(Sun.SkyColour, camera.Near),
-            GroundColour = new Vector4(Ground is null ? GroundBounce(Sun) : (Sun.Colour * MathF.Max(Sun.Direction.Y, 0f) + Sun.SkyColour) * new Vector3(0.17f, 0.145f, 0.095f), Ground is null ? 1f : 0.85f),
+            GroundColour = new Vector4(Ground is null ? GroundBounce(Sun) : (Sun.Colour * MathF.Max(Sun.Direction.Y, 0f) + Sun.SkyColour) * new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]), Ground is null ? 1f : Look.BounceAo),
             Horizon = Air is { } air ? new Vector4(air.Horizon, air.Haze) : default,
             Zenith = Air is { } a ? new Vector4(a.Zenith, a.HazeHeight) : new Vector4(0f, 0f, 0f, 1f),
             World = Ground is { } g ? new Vector4((float)g.Tiles.OriginX, (float)g.Tiles.OriginZ, Air?.Clouds ?? 0f, 0f) : new Vector4(0f, 0f, 0f, 1f),
@@ -406,10 +406,12 @@ public sealed class FrameRenderer : IDisposable
     private static void LookConstants(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook k)
     {
         static Vector3 V(float[] a) => new(a[0], a[1], a[2]);
-        c.LookSun = new Vector4(V(k.SunOr), k.SunElevation); c.LookSky = new Vector4(V(k.SkyOr), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, k.Exposure, 0f);
-        c.LookAmbient = new Vector4(V(k.BounceOr), k.BounceAo); c.LookWater = new Vector4(V(k.WaterOr), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
-        c.LookBlood = new Vector4(V(k.BloodOr), 0f); c.LookJuice = new Vector4(V(k.JuiceOr), k.JuiceMetal);
+        c.LookSun = new Vector4(V(k.Sun), k.SunElevation); c.LookSky = new Vector4(V(k.Sky), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, k.Exposure, 0f);
+        c.LookAmbient = new Vector4(V(k.Bounce), k.BounceAo); c.LookWater = new Vector4(V(k.Water), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
+        c.LookBlood = new Vector4(V(k.Blood), 0f); c.LookJuice = new Vector4(V(k.Juice), k.JuiceMetal);
+        var colours = k.Colours; for (var i = 0; i < colours.Length; i++) c.LookColours[i] = new Vector4(V(colours[i]), 0f);
         Dirtside.Liquid.LiquidColours.Fill(ref c, k); // liquid-look W3: blood and bug juice from planet.json "look" "liquid"
+        Dirtside.Ground.GroundNumbers.Fill(ref c, k); // look-wire W4: how the ground varies, from planet.json "look" "ground"
     }
 
     /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>

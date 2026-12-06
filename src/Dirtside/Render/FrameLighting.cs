@@ -21,6 +21,9 @@ public struct PointLightArray { private Vector4 _e; }
 [InlineArray(FrameLighting.MaxVolumes)]
 public struct VolumeMatrixArray { private Matrix4x4 _e; }
 
+[InlineArray(Dirtside.Sim.Battle.BattleData.PlanetLook.Slots)]
+public struct LookColourArray { private Vector4 _e; }
+
 [InlineArray(FrameLighting.SunTiles * FrameLighting.SunTiles)]
 public struct SunTileArray { private uint _e; }
 
@@ -107,6 +110,15 @@ public struct FrameConstants
     public Vector4 LookSoakJuice;
     /// <summary>x shimmer, y share of it left once set, z shimmer bands, w unused.</summary>
     public Vector4 LookFilm;
+    /// <summary>The look's colours, slot by slot (PlanetLook.ColourNames; LOOK_* in lighting.glsl): rgb, w 0. The shaders' colours live in planet.json, not in code.</summary>
+    public LookColourArray LookColours;
+    // ---- How the ground varies (look-wire W4; planet.json "look" "ground", filled by Ground/GroundNumbers.cs).
+    /// <summary>x share alive at landing, y fleshy patches, z pale caps, w pale ash drifts.</summary>
+    public Vector4 LookGround;
+    /// <summary>x basalt from this steepness, y tufts left on ash, z tuft height, w tuft curl.</summary>
+    public Vector4 LookTufts;
+    /// <summary>x crack width (m), y spacing (m), z fissure darkness, w 1 when the cracks glow at all.</summary>
+    public Vector4 LookCracks;
 }
 
 /// <summary>
