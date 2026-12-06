@@ -134,7 +134,7 @@ public sealed partial class BattleSim
         {
             var blur = post ? td.PostBlur : td.TremorBlur; float a = _dice.Range(0, MathF.Tau), r = blur * MathF.Sqrt(_dice.Unit()); t.MarkX = t.X + r * MathF.Sin(a); t.MarkZ = t.Z + r * MathF.Cos(a); t.MarkR = MathF.Max(2, blur); t.MarkAt = _tick;
         }
-        t.Felt = true; t.Post = post; if (!t.Told) { t.Told = true; Tell(NewsKind.Alarm, post ? "A listening post hears digging under the ground here" : "The ground is shaking here", t.MarkX, t.MarkZ); }
+        t.Felt = true; t.Post = post; if (!t.Told) { t.Told = true; Tell(NewsKind.Alarm, post ? "Digging heard underground" : "The ground is shaking here", t.MarkX, t.MarkZ); }
     }
 
     /// <summary>The tremor marks our side feels now (the developer panel's "show all" also shows every head where it truly is).</summary>

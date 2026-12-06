@@ -77,7 +77,7 @@ public sealed partial class BattleSim
                 continue;
             }
             if (!MayDigIn(q)) continue;
-            if (count < 0) count = CountFox(); if (count >= di.Most) { if (!_foxFull) { _foxFull = true; Tell(NewsKind.Told, $"No more foxholes: the most there may be is {di.Most}", q.X, q.Z); } continue; }
+            if (count < 0) count = CountFox(); if (count >= di.Most) { if (!_foxFull) { _foxFull = true; Tell(NewsKind.Told, $"Most foxholes: {di.Most}", q.X, q.Z); } continue; }
             _foxFull = false; count += LayHoles(q, g, di.Most - count);
         }
     }

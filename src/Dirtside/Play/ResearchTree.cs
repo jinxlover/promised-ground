@@ -163,7 +163,7 @@ public sealed class ResearchTree
 
         // the queue along the top, over the tree
         var qa = at + new Vector2(0, UiStyle.TitleBar); ui.Box(qa, new Vector2(size.X, QueueTall), UiStyle.Glass with { W = 0.97f });
-        ui.TextAt(qa + new Vector2(12, 8), _queueN == 0 ? "Nothing is being researched. Click a card, then Research." : "Queue", _queueN == 0 ? Ui.Dim : Ui.Bone, 14);
+        ui.TextAt(qa + new Vector2(12, 8), _queueN == 0 ? "Nothing being researched" : "Queue", _queueN == 0 ? Ui.Dim : Ui.Bone, 14);
         for (var i = 0; i < _queueN; i++)
         {
             if (!_byMake.TryGetValue(_queue[i], out var t)) continue; var box = qa + new Vector2(70 + i * 56, 8); if (box.X + 48 > qa.X + size.X) break;
@@ -214,40 +214,40 @@ public sealed class ResearchTree
         var findTall = UiStyle.Row + UiStyle.Gap;
         if (_chosen < 0 || _chosen >= _techs.Length)
         {
-            ui.Text("Click a card to see what it costs, what it needs and what it opens.", Ui.Dim, 14);
-            ui.Text("Green: known. Amber: can be researched now. Red: something must be known first; researching it puts that first in the queue.", Ui.Dim, 13);
-            ui.Text("Drag to move the tree; the wheel zooms.", Ui.Dim, 13);
-            ui.Text("Find: type a name or what you want (\"inserter\", \"rockets\"); matching cards stay lit. Enter: the next one. Esc clears it.", Ui.Dim, 13);
+            ui.Text("Click a card for details", Ui.Dim, 14);
+            ui.Text("Green: known. Amber: ready. Red: needs research first.", Ui.Dim, 13);
+            ui.Text("Drag: move. Wheel: zoom.", Ui.Dim, 13);
+            ui.Text("Find: type a name. Enter: next. Esc: clear.", Ui.Dim, 13);
         }
         else
         {
             var t = _chosen; var m = _techs[t]; var top = at + new Vector2(UiStyle.Pad, UiStyle.TitleBar + UiStyle.Pad + findTall);
             ui.Box(top, new Vector2(104, 104), IsKnown(t) ? KnownFill : Ready(t) ? CanFill : LockedFill, 6); if (u is null || !u.Icon(top + Vector2.One * 4, new Vector2(96, 96), m.Icon)) ui.TextAt(top + new Vector2(52, 52), Initials(m.Shown), Ui.Bone, 30, middle: true);
             ui.Space(112); ui.Text(Plain(m.Shown), Ui.Bone, 18);
-            var queued = Place(t); var state = IsKnown(t) ? "Known." : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". Waiting: " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Can be researched now." : "Needs research first.";
+            var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs research first";
             ui.Text(state, IsKnown(t) ? Known : Ready(t) || queued >= 0 ? Can : Locked, 14);
             ui.Text(m.Means, Ui.Bone, 14);
             if (!IsKnown(t)) { if (u is not null) u.Price(m.Cost, 16, _stock.Have, m.Seconds, 0); else ui.Price(m.Cost, 16, _stock.Have); }
-            var needs = ""; foreach (var p in _needs[t]) needs += (needs == "" ? "" : ", ") + Plain(_techs[p].Shown) + (IsKnown(p) ? " (known)" : ""); ui.Text(needs == "" ? "Needs nothing first." : "Needs: " + needs, needs == "" || Ready(t) ? Ui.Dim : Locked, 13);
+            var needs = ""; foreach (var p in _needs[t]) needs += (needs == "" ? "" : ", ") + Plain(_techs[p].Shown) + (IsKnown(p) ? " (known)" : ""); ui.Text(needs == "" ? "Needs nothing" : "Needs: " + needs, needs == "" || Ready(t) ? Ui.Dim : Locked, 13);
             if (!_unlocks.TryGetValue(m.Number, out var opens)) _unlocks[m.Number] = opens = c.War?.Unlocks(m.Number) ?? ""; if (opens != "") ui.Text("Opens: " + opens, Ui.Bone, 13);
             var leads = ""; for (var k = 0; k < _techs.Length; k++) if (Array.IndexOf(_needs[k], t) >= 0) leads += (leads == "" ? "" : ", ") + Plain(_techs[k].Shown); if (leads != "") ui.Text("Leads to: " + leads, Ui.Dim, 13);
             ui.Space(6);
             if (!IsKnown(t))
             {
-                ui.Call("research.add"); if (ui.Button(queued >= 0 ? "In the queue" : Ready(t) ? "Research" : "Research (and what it needs)", 300, queued >= 0 ? "Already waiting" : null)) Give(c, m.Number, 0, "research " + m.Name);
-                ui.Call("research.first"); if (ui.Button("Research this first", 300, queued == 0 ? "It is first already" : null)) Give(c, m.Number, 1, "research first " + m.Name);
-                if (queued >= 0) { ui.Call("research.remove"); if (ui.Button("Take it out of the queue", 300)) Give(c, m.Number, -1, "research remove"); }
-                if (queued > 0 && head.Part > 0) ui.Text("Putting it first stops what is being researched now; its price is paid back, and it starts again later.", Ui.Dim, 12);
+                ui.Call("research.add"); if (ui.Button(queued >= 0 ? "In the queue" : Ready(t) ? "Research" : "Research (and what it needs)", 300, queued >= 0 ? "Queued" : null)) Give(c, m.Number, 0, "research " + m.Name);
+                ui.Call("research.first"); if (ui.Button("Research this first", 300, queued == 0 ? "First already" : null)) Give(c, m.Number, 1, "research first " + m.Name);
+                if (queued >= 0) { ui.Call("research.remove"); if (ui.Button("Remove from queue", 300)) Give(c, m.Number, -1, "research remove"); }
+                if (queued > 0 && head.Part > 0) ui.Text("Stops the current research; its price comes back", Ui.Dim, 12);
             }
         }
-        ui.Space(10); ui.Text("Queue (the first is researched):", Ui.Bone, 14);
+        ui.Space(10); ui.Text("Queue:", Ui.Bone, 14);
         for (var i = 0; i < _queueN; i++)
         {
             if (!_byMake.TryGetValue(_queue[i], out var t)) continue; var m = _techs[t]; ui.Call($"queue.research.{i}");
             var label = $"{i + 1}. {Plain(m.Shown)}{(i == 0 ? $"  {head.Part * 100:0}%" : "")}"; if (u is not null ? u.Button(label, 248, t == _chosen) : ui.Button(label, 248)) _chosen = t;
             ui.SameLine(); ui.Call($"queue.research.{i}.x"); if (ui.Button("x", 34)) Give(c, m.Number, -1, "research remove");
         }
-        if (_queueN == 0) ui.Text("Nothing waits.", Ui.Dim, 13);
+        if (_queueN == 0) ui.Text("Nothing queued", Ui.Dim, 13);
         ui.EndPanel();
     }
 

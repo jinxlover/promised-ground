@@ -16,7 +16,7 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding, scoop stowed";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding";
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }
@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     private string PloughWhyNot()
     {
         var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Construction Vehicles: {n} of {most}"; } return _ploughWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
 

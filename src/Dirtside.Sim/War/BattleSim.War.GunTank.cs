@@ -15,9 +15,9 @@ namespace Dirtside.Sim.Battle;
 // Every tick (StepGunTanks, from StepRides, one thread): stillness, turret, loading, firing. Twice a second (GunTank, from StepRides): boarding, driving, shells, choosing a target.
 public sealed partial class BattleSim
 {
-    private const string TankReady = "Ready", TankSettling = "Settling", TankTurning = "Turning", TankLoading = "Loading", TankNoShells = "No shells", TankTooNear = "Too near: inside its least range",
-        TankTooFar = "Too far: beyond its reach", TankMoving = "Moving: it fires only when stopped", TankNoCrew = "Nobody left to fire it",
-        TankFiring = "Firing", TankNoSmoke = "It carries no smoke shells", TankDriving = "Driving", TankHolding = "Holding", TankFetching = "Fetching shells";
+    private const string TankReady = "Ready", TankSettling = "Settling", TankTurning = "Turning", TankLoading = "Loading", TankNoShells = "No shells", TankTooNear = "Too near",
+        TankTooFar = "Too far", TankMoving = "Stop to fire", TankNoCrew = "Nobody left to fire it",
+        TankFiring = "Firing", TankNoSmoke = "No smoke shells", TankDriving = "Driving", TankHolding = "Holding", TankFetching = "Fetching shells";
     [Save.Made("words made from numbers when asked")] private string _gunTankWhy = ""; [Save.Made("words made from numbers when asked")] private int _gunTankWhyOf = -1;
 
     private int GunTankCount() { var n = 0; foreach (var r in _w!.Rides) if (r.GunTank && r.Lift != Lift.None) n++; return n; }
@@ -26,7 +26,7 @@ public sealed partial class BattleSim
     private string GunTankWhyNot()
     {
         var n = GunTankCount(); var most = _d.GunTank.Most; if (n >= most) { if (_gunTankWhyOf != n * 1000 + most || _gunTankWhy.Length == 0) { _gunTankWhyOf = n * 1000 + most; _gunTankWhy = $"Most howitzer tanks: {n} of {most}"; } return _gunTankWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
 

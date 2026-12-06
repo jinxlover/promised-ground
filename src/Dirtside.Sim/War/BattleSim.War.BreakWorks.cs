@@ -42,7 +42,7 @@ public sealed partial class BattleSim
                 if (group < 0) group = y.Orders++; Wreck(k, g, id, group); broke++;
             }
         }
-        if (broke > 0 && _tick - y.BrokeNewsAt > 30 * ISimView.TicksPerSecond) { y.BrokeNewsAt = _tick; Tell(NewsKind.Bad, "A blast broke belts in a yard: Engineers will mend them", x, z); }
+        if (broke > 0 && _tick - y.BrokeNewsAt > 30 * ISimView.TicksPerSecond) { y.BrokeNewsAt = _tick; Tell(NewsKind.Bad, "Belts broken by a blast", x, z); }
     }
 
     /// <summary>A belt or arm that stood is broken: what rode on it falls and lies with the wreck, and a ghost of it waits where it stood for Engineers to mend (already paid for).</summary>
@@ -166,7 +166,7 @@ public sealed partial class BattleSim
             if (!BeltAt(t.X, t.Z, out var g, out var slot)) { b.Wait = 3; return; }
             var (item, n) = g.Works.LiftFrom(slot, Math.Max(1, _d.Hive.Basket)); if (item == 0) { b.Wait = MathF.Max(0.05f, BeltBugs.Lift); return; }
             b.Load = (byte)item; b.Many = (ushort)n; b.Wait = 0; Do(ref b, Act.Carry);
-            if (_tick - y.RaidNewsAt > 60 * ISimView.TicksPerSecond) { y.RaidNewsAt = _tick; Tell(NewsKind.Bad, "Bugs are carrying goods off our belts", t.X, t.Z); }
+            if (_tick - y.RaidNewsAt > 60 * ISimView.TicksPerSecond) { y.RaidNewsAt = _tick; Tell(NewsKind.Bad, "Bugs raiding our belts", t.X, t.Z); }
             return;
         }
         var w = -2 - job; if ((uint)w >= YardBook.Wrecks || !y.WreckUsed[w] || y.WreckBy[w] != i) { b.Wait = 3; return; }

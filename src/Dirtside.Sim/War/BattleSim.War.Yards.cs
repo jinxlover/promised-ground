@@ -65,7 +65,7 @@ public sealed partial class BattleSim
         var y = Y; var k = -1; for (var i = 0; i < y.Count; i++) if (!y.Yards[i].Used) { k = i; break; } if (k < 0) { if (y.Count >= YardBook.Most) return -1; k = y.Count++; }
         var cells = YardCells; y.World ??= new World(1, _g.Half); y.Cat ??= Catalog.ForWar(Enum.GetNames<Good>(), _d.Works.Arm.Swing);
         y.Yards[k] = new Yard { Number = k + 1, X = centre.X, Z = centre.Y, Half = cells * YardCell / 2, Side = Side.Humans, Used = true }; y.Grids[k] = new YardGrid(y.World, y.Cat, cells);
-        foreach (var s in _w!.Buildings) TakeIn(s); Tell(NewsKind.Good, "A yard is marked out: belts and inserters go on its grid", centre.X, centre.Y); return k;
+        foreach (var s in _w!.Buildings) TakeIn(s); Tell(NewsKind.Good, "Yard marked out", centre.X, centre.Y); return k;
     }
 
     /// <summary>Where a building goes in a yard: the yard (-1: founded at Centre), its middle and yaw on the grid, and its cells.</summary>
@@ -82,7 +82,7 @@ public sealed partial class BattleSim
         int w = Math.Max(1, (int)MathF.Round(2 * ex / YardCell)), h = Math.Max(1, (int)MathF.Round(2 * ez / YardCell)); float left = c.X - half, top = c.Y - half;
         int cx = (int)MathF.Round((o.X - left) / YardCell - w / 2f), cz = (int)MathF.Round((o.Z - top) / YardCell - h / 2f); var cells = (int)MathF.Round(2 * half / YardCell);
         if (cx < 1 || cz < 1 || cx + w >= cells || cz + h >= cells) return "Too near the edge of the yard";
-        if (k >= 0 && Grid(k) is { } g && !g.Map.Clear(cx, cz, w, h)) return "Something of the yard stands there";
+        if (k >= 0 && Grid(k) is { } g && !g.Map.Clear(cx, cz, w, h)) return "Something is in the way";
         at = new YardSpot(k, left + (cx + w / 2f) * YardCell, top + (cz + h / 2f) * YardCell, od * MathF.PI / 2, cx, cz, w, h, c); return "";
     }
 
@@ -218,7 +218,7 @@ public sealed partial class BattleSim
                 if (id >= 0)
                 {
                     ref var t = ref g.Works.Things[id]; var on = g.Works.Of(id);
-                    if (d.Does != Purpose.Belt || on.Name != Catalog.Belt) return on.Name == Catalog.WarStore ? "A building stands there" : "Something of the yard stands there";
+                    if (d.Does != Purpose.Belt || on.Name != Catalog.Belt) return on.Name == Catalog.WarStore ? "A building stands there" : "Something is in the way";
                     if (t.Dir == dir) continue; // the same belt, the same way: kept
                     fresh++; continue;
                 }
@@ -227,7 +227,7 @@ public sealed partial class BattleSim
             // anything else stands in the way, also inside a yard: trench and bank lines, the Hive's buildings.
             var own = _g.OwnerAt(x, z) - 1; if (own >= 0 && !(g is not null && (uint)own < (uint)_w!.Buildings.Count && InYard(_w.Buildings[own], yard))) return "A building stands there"; fresh++;
         }
-        return fresh == 0 ? d.Does == Purpose.Belt ? "That belt is there already" : "Something of the yard stands there" : "";
+        return fresh == 0 ? d.Does == Purpose.Belt ? "That belt is there already" : "Something is in the way" : "";
     }
 
     private (int Belts, int Arms) GridLimits => (Math.Max(0, _d.Works.Limits.BeltTiles), Math.Max(0, _d.Works.Limits.Arms));

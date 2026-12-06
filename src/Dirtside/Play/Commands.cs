@@ -31,7 +31,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody selected"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
@@ -61,7 +61,7 @@ public sealed partial class Commands : IPlayPart
             case Hand.AideGoal: AideGoal(c, input); break;
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
-                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "This building sends nobody out: only the ship and the gun works have a meeting point" : "Nobody is selected. Click a soldier or drag a box first"); } break;
+                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
         Selected(c); c.ChosenMan = ChosenMan(); // after this frame's choosing
     }
@@ -74,17 +74,17 @@ public sealed partial class Commands : IPlayPart
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
             input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) FireMission(c); /* Build 5: the Sower's fire mission */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
-            else if (!AnyGuns()) Say("There are no guns left to fire"); else { _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
+            else if (!AnyGuns()) Say("No guns left"); else { _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
         }
         if (_hand == Hand.AideGoal && input.Pressed.Contains("Escape")) { input.Take("Escape"); AideAdvance(c, null); return; } // Esc: towards the default goal
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
-        if (Following && input.Take("Escape")) { StopFollow(); Say("Not following any more"); } // item 31: Esc ends following
+        if (Following && input.Take("Escape")) { StopFollow(); Say("Stopped following"); } // item 31: Esc ends following
         for (var k = 1; k <= 9; k++)
         {
             var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name);
             if (input.Ctrl) { if (_menN > 0) { MakeSquad(c, k); continue; } _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); if (_chosen.Count == 0) Say($"Number {k} is empty now"); continue; } // Build 5: on loose men, a new squad (item 24)
             if (input.Shift) { _saved[k] = [.. (_saved[k] ?? []).Union(_chosen)]; c.Deeds.Did("group add"); Say($"Added to {k}"); continue; } // Shift+number: the selection is added to the group (CONTROLS.md)
-            if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } ClearAll(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
+            if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing on {k}. Ctrl+{k} sets it"); continue; } ClearAll(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
         }
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
         if (input.Ctrl && input.Take("U") && Loose(c)) AideKey(c); // in a war: the AI commander's strip (CommandsAide.cs); in a battle: back to the computer
@@ -286,7 +286,7 @@ public sealed partial class Commands : IPlayPart
     {
         foreach (var o in _fires)
         {
-            var later = Later(c, o); if (later) _next.Add(o); else { _next.RemoveAll(w => w.Group == o.Group); Give(c, o); } var mine = _chosen.Contains(o.Group) || Find(o.Group) is >= 0 and var i && _g[i].Player && !_lent.Contains(o.Group); if (!mine && !_lent.Contains(o.Group)) _lent.Add(o.Group); if (later) Say("These guns do this next, after what is on its way"); else if (!mine && _size != FireSize.UntilTold) Say("On its way. After this the computer commands these guns again");
+            var later = Later(c, o); if (later) _next.Add(o); else { _next.RemoveAll(w => w.Group == o.Group); Give(c, o); } var mine = _chosen.Contains(o.Group) || Find(o.Group) is >= 0 and var i && _g[i].Player && !_lent.Contains(o.Group); if (!mine && !_lent.Contains(o.Group)) _lent.Add(o.Group); if (later) Say("Queued"); else if (!mine && _size != FireSize.UntilTold) Say("On its way");
         }
         _hand = Hand.Free; _held = 0; _from = null; _fires.Clear();
     }
@@ -338,12 +338,12 @@ public sealed partial class Commands : IPlayPart
     private void ClickBody(PlayContext c, int body, int group, PlayInput input)
     {
         var broken = false; byte role = 0; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) { broken = b.Broken; role = b.Role; break; }
-        if (broken) { Say("He is running: wait until he steadies"); return; } // broken men can't be selected (the owner, item 31 answers)
+        if (broken) { Say("He is running"); return; } // broken men can't be selected (the owner, item 31 answers)
         if (input.Ctrl) { SameJob(c, role, input.Shift); _clickedMan = -1; return; }
         var twice = body == _clickedMan && _now - _lastClick < DoubleClick; _clickedMan = body; _clicked = -1; _lastClick = _now;
         if (twice) { ClearAll(); AddMan(body, group); FollowBody(c, body); return; }
         if (!input.Shift) { ClearAll(); AddMan(body, group); return; }
-        var k = ManAt(body); if (k >= 0) { RemoveManAt(k); return; } ToMen(c); if (!AddMan(body, group)) Say($"{_men.Length} men at most: take whole squads by their cards");
+        var k = ManAt(body); if (k >= 0) { RemoveManAt(k); return; } ToMen(c); if (!AddMan(body, group)) Say($"{_men.Length} men at most");
     }
 
     /// <summary>Men are added while whole riflemen or Engineers squads are in hand: those squads turn into their men.</summary>
@@ -365,7 +365,7 @@ public sealed partial class Commands : IPlayPart
         var men = false; for (var k = 0; k < gn; k++) if (inside[k] < all[k]) men = true; if (men) ToMen(c); var full = false;
         for (var k = 0; k < gn; k++) if (inside[k] >= all[k] && !Partial(groups[k])) Whole(groups[k]);
         foreach (var id in ids) { var g = c.Battle.GroupOf(id); var at = groups[..gn].IndexOf(g); if (at < 0 || inside[at] >= all[at] && !Partial(g)) continue; if (!AddMan(id, g)) { full = true; break; } }
-        if (full) Say($"{_men.Length} men at most: take whole squads by their cards");
+        if (full) Say($"{_men.Length} men at most");
     }
 
     /// <summary>Ctrl+click: every man of this job on screen (Shift: added).</summary>
@@ -377,7 +377,7 @@ public sealed partial class Commands : IPlayPart
             if (b.Side != Side.Humans || b.Role != role || b.Act is Act.Dead or Act.Wounded || b.Broken || !Seen(c, (float)b.X, (float)b.Z, b.Lift + 0.9f)) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0 || !ManKind(g)) continue;
             if (!AddMan(b.Id, g)) { full = true; break; }
         }
-        if (full) Say($"{_men.Length} men at most: take whole squads by their cards"); c.Deeds.Did("select job");
+        if (full) Say($"{_men.Length} men at most"); c.Deeds.Did("select job");
     }
 
     /// <summary>Ctrl+click on a gun, crew, truck or Plough: every group of that kind on screen (Shift: added).</summary>

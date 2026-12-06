@@ -153,12 +153,12 @@ public sealed class WarLabels : IPlayPart
             else if (belt)
             {
                 var goods = Goods(war, yard, t.X, t.Z, LineDraw.Cell / 2, out var riders); _yardLines.Add(new LabelLine(goods == "" ? "Empty" : "Carries " + goods, Dim, 13));
-                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over its belt", Amber, 13) : riders > 0 && t.Busy <= 0 ? new LabelLine("Stuck: the belt ahead is full or stopped", Amber, 13) : new LabelLine(t.Power < 0.99f ? $"Moving, at {t.Power * 100:0}% (too little power)" : "Moving", Green, 13));
+                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: no pole near", Amber, 13) : riders > 0 && t.Busy <= 0 ? new LabelLine("Stuck: belt ahead full", Amber, 13) : new LabelLine(t.Power < 0.99f ? $"Moving, at {t.Power * 100:0}% (too little power)" : "Moving", Green, 13));
             }
             else
             {
                 var (sx, sz) = LineDraw.Step(t.Dir); _yardLines.Add(new LabelLine($"From {What(war, s, yard, cx - sx, cz - sz)} to {What(war, s, yard, cx + sx, cz + sz)}", Dim, 13));
-                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over it", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for goods", Dim, 13));
+                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: no pole near", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for goods", Dim, 13));
             }
         }
         if (_yardLines.Count == 0 || !project(_yardSpot, 1.5f, out var at)) return; c.Labels.Say(_yardKey, at, Labels.Plain, CollectionsMarshal.AsSpan(_yardLines), new Vector4(WarLook.Ours, 1), -1, fade);

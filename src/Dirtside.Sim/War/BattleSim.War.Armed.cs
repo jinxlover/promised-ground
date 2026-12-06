@@ -25,10 +25,10 @@ public sealed partial class BattleSim
     /// <summary>Where the rack's pivot stands on the truck: metres up from the ground and behind the truck's middle (the stand-in's; the model's sidecar gives the same).</summary>
     internal const float RackUp = 2.9f, RackBack = 0.8f;
     private const string SowerReady = "Ready", SowerSettling = "Settling", SowerLegsUp = "Legs up: Space sets them down", SowerRaising = "Raising the legs", SowerTurn = "Turn the truck",
-        SowerLaying = "Laying the rack", SowerLoading = "Loading", SowerEmpty = "Out of rockets", SowerTooNear = "Too near: inside its least range", SowerTooFar = "Too far: beyond its reach",
-        SowerMoving = "Moving: it fires only when stopped", SowerNoCrew = "Nobody left to fire it", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "It carries no smoke rockets",
+        SowerLaying = "Laying the rack", SowerLoading = "Loading", SowerEmpty = "Out of rockets", SowerTooNear = "Too near", SowerTooFar = "Too far",
+        SowerMoving = "Stop to fire", SowerNoCrew = "Nobody left to fire it", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "No smoke rockets",
         SowerFiringWord = "Firing", SowerReloading = "Reloading", SowerDriving = "Driving", SowerHolding = "Holding", SowerFetching = "Fetching rockets", SowerScooting = "Moving off after firing",
-        SowerNoStore = "Out of rockets: no supply depot or repair depot with rockets near", SowerStopFirst = "Stop first, then set the legs down";
+        SowerNoStore = "Out of rockets, none near", SowerStopFirst = "Stop first";
     private static readonly string NoTruckFits = $"Most trucks: {TruckSlots} of {TruckSlots}";
     /// <summary>The last "most Sowers" sentence and the two numbers it was made from, so the works says it without making a new one each time.</summary>
     [Save.Made("words made from numbers when asked")] private string _armedWhy = ""; [Save.Made("words made from numbers when asked")] private int _armedWhyOf = -1;
@@ -42,7 +42,7 @@ public sealed partial class BattleSim
     private string ArmedWhyNot()
     {
         var n = ArmedCount(); var most = _d.RocketTruck.Most; if (n >= most) { if (_armedWhyOf != n * 1000 + most || _armedWhy.Length == 0) { _armedWhyOf = n * 1000 + most; _armedWhy = $"Most Sowers: {n} of {most}"; } return _armedWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return FreeTruck() < 0 ? NoTruckFits : "";
     }
 

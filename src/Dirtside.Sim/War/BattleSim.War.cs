@@ -208,7 +208,7 @@ public sealed partial class BattleSim
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>
     private void SetGun(Structure s)
     {
-        var mortar = KindOf(s).Mortar > 0; var k = Array.FindIndex(_tubes, t => t.Mortar == mortar && t.Missing && Empty(t.First, t.Count)); if (k < 0) { s.Why = "No more guns fit into this war"; return; } var t = _tubes[k]; t.Missing = false; t.X = s.X; t.Z = s.Z; t.Yaw = s.Yaw; t.Rounds = t.Left = t.Ranged = 0; t.Busy = false; t.Error = -1; s.Tube = k; var q = _squads[Infantry + k]; q.Used = q.Count; q.X = s.X; q.Z = s.Z;
+        var mortar = KindOf(s).Mortar > 0; var k = Array.FindIndex(_tubes, t => t.Mortar == mortar && t.Missing && Empty(t.First, t.Count)); if (k < 0) { s.Why = "No room for more guns"; return; } var t = _tubes[k]; t.Missing = false; t.X = s.X; t.Z = s.Z; t.Yaw = s.Yaw; t.Rounds = t.Left = t.Ranged = 0; t.Busy = false; t.Error = -1; s.Tube = k; var q = _squads[Infantry + k]; q.Used = q.Count; q.X = s.X; q.Z = s.Z;
         for (var m = 0; m < q.Count; m++) { var a = m * 1.7f; q.PostX[m] = s.X + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); q.PostZ[m] = s.Z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); q.PostNode[m] = -1; _b[q.First + m] = Person(NewId(q.First + m), q.I, m, Role.Crew, 1); Stand(ref _b[q.First + m], q.PostX[m], q.PostZ[m], -1); SetPost(q.First + m); }
         if (k < _places.Length) { ref var p = ref _places[k]; p.X = t.X; p.Z = t.Z; p.Yaw = t.Yaw; p.Full = 0; p.Version++; }
     }
@@ -237,7 +237,7 @@ public sealed partial class BattleSim
         var pits = 0; foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(p.HiveX, p.HiveZ)) < 220 && pits++ < hv.Pits) Put("hive_pit", o.X, o.Z, MathF.PI / 2); for (var n = 0; n < hv.Gardens; n++) { var a = MathF.PI * 0.6f + n * 0.5f; Put("hive_garden", p.HiveX + 105 * MathF.Cos(a), p.HiveZ + 105 * MathF.Sin(a), 0); }
         var left = w.Setup.Bugs; var size = _d.Household.Size; for (int n = 0, ring = 0, at = 0; left > 0; n++) { var r = 110 + ring * 44; var fit = (int)(MathF.Tau * r / 62); var a = (at + 0.5f * (ring & 1)) * MathF.Tau / fit; var part = Math.Min(left, size); if (part < 20 && n > 0 || RaiseHouse(part, SeamOf(_dice.Below(64)), p.HiveX + r * MathF.Cos(a), p.HiveZ + r * MathF.Sin(a)) < 0) break; left -= part; if (++at >= fit) { at = 0; ring++; } }
         BeginHive(); SettleColonies(); KnowLanding(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs)
-        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm(); Tell(NewsKind.Told, "We have landed. Build, make ammunition, and destroy the Hive.", sx, sz);
+        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm(); Tell(NewsKind.Told, "Landed. Destroy the Hive.", sx, sz);
     }
 
     /// <summary>v0.1.1 (item 14): the starter kit (war.json starterKit), built and finished within starterKit.within metres of the ship, each where a player's own building of that kind

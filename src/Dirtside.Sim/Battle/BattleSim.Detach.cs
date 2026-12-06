@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers)) return "Only riflemen and Engineers can be split off";
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
-        if (b.Broken) return "He is running: wait until he steadies";
+        if (b.Broken) return "He is running";
         if (b.Within >= 0 || b.Riding || b.Where is 3 or 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
         if (b.Carries >= 0) return "He is carrying a man";
         if (i == _steerI) return "The man you drive stays with his squad";
@@ -44,7 +44,7 @@ public sealed partial class BattleSim
     /// or "" when everybody went. Nothing moves when there is no room for every new squad. One thread, between steps.</summary>
     internal string Detach(ReadOnlySpan<int> men, int number)
     {
-        _madeN = 0; if (_w is null) return "Squads can be split only in a war"; if (men.Length == 0) return "Nobody to split off";
+        _madeN = 0; if (_w is null) return "Only in a war"; if (men.Length == 0) return "Nobody to split off";
         string? why = null; var n = 0; var most = Math.Min(_detachTake.Length, Math.Max(1, _d.Detach.MostMen));
         foreach (var id in men)
         {

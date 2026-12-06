@@ -72,7 +72,7 @@ public sealed partial class BattleSim
         var w = _w!; var h = _haul; for (var t = 0; t < TruckSlots; t++)
         {
             ref var u = ref h.Trucks[t]; if (u.Stage == 0) continue; var i = FirstTruck + t; ref var b = ref _b[i];
-            if (!b.Able) { Cut(u.From, u.To, b.X, b.Z); Drop(t); Tell(NewsKind.Bad, "A truck was lost. Its road is shut for a while.", b.X, b.Z); continue; }
+            if (!b.Able) { Cut(u.From, u.To, b.X, b.Z); Drop(t); Tell(NewsKind.Bad, "A truck was lost", b.X, b.Z); continue; }
             if (w.Rides[t].Lift != Lift.None) { Drop(t); continue; } // taken for a squad
             var from = Store(u.From, u.FromSlot); var to = Store(u.To, u.ToSlot); if (to is null || u.Stage == 1 && from is null) { Drop(t); continue; }
             if (u.Stage is 2 or 4) { if (_tick < u.Until) continue; if (u.Stage == 4) { u.Stage = 0; _task[i] = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } u.Stage = 3; Head(t, to); continue; }
