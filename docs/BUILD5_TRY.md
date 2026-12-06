@@ -2,9 +2,9 @@
 
 One short line per thing to try, by the number of your Build 5 list. **Start a new war: Build 4 saves won't open.** The game says **v0.1** in the main menu. Keys: `docs/CONTROLS.md` 1d. No agent has played this build: every line is something only the real game can show.
 
-**Waiting on your yes:** only the new sounds (the Sower, the Plough, the moving heave, bugs growing a building); until then those play nothing. The art you approved on 6 December is in the game: the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, and the rifleman's first-person arms and legs. The first-person code, the Engineers' back kit in plain boxes, the short folding shovel and your kept sounds are in too.
+**All approved (6 December):** your picks of the new sounds (the Sower, the Plough, the moving heave, bugs growing a building) and the art: the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, and the rifleman's first-person arms and legs. The first-person code, the Engineers' back kit in plain boxes, the short folding shovel and your kept sounds are in too.
 
-**Not in yet (still owed):** men in a formation stop beside a bunker but don't go in by themselves (right-click its door still puts a squad in); first-person arms and legs exist for the rifleman only, and the launcher's tube isn't in your hands; the far volcano smoke isn't a standing column; the Sower fires silently until its new sounds get your yes.
+**Not in yet (still owed):** men in a formation stop beside a bunker but don't go in by themselves (right-click its door still puts a squad in); first-person arms and legs exist for the rifleman only, and the launcher's tube isn't in your hands; the far volcano smoke isn't a standing column. The bug buildings keep their old look until v0.1.1.
 
 ## 1. Blood and bug juice
 1. A big fight on open ground: red and purple pools form, run downhill, stop, and leave a dark soaked patch and a stain that dries over the next minutes.
@@ -88,7 +88,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 ## 18. Sounds *(your kept takes now; the new sounds after the listening board)*
 48. Fire, blasts, bug deaths, digging, the alarm, trucks and the Ox: each is one of the takes you kept.
 49. A pump, an electric mine and a belt make no sound.
-50. On the listening board: the new Sower, Plough, tunnel heave and bug-building sounds. Until you say yes they are silent in the game.
+50. The new sounds you kept: a Sower ripple near and far, a Plough at work, a tunnel heaving, a bug building growing.
 
 ## 19. Influence
 51. Sweep a supply depot away from the ship: past about 200 m it turns red with "This area is outside your influence, build more buildings nearby to expand influence", and the edge line shows. A trench, bunker or pole there is allowed.
