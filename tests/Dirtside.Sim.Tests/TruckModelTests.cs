@@ -37,6 +37,23 @@ public class TruckModelTests
         Assert.True((int)Call(s, "ClearWreck", views[0].Number)! >= 0); Assert.Equal(79, (int)Field(w, "WreckCount")); Assert.Equal(-1, (int)Call(s, "ClearWreck", views[0].Number)!);
     }
 
+    /// <summary>C4: a Plough taken with T drives on its tracks with its arm stowed and digs nothing, even standing on a line to dig.</summary>
+    [Fact]
+    public void A_driven_Plough_moves_and_digs_nothing()
+    {
+        using var s = War(); for (var t = 0; t < 20; t++) s.Step(); var w = Field(s, "_w"); var b = Bodies(s); var first = (int)Call(s, "get_FirstTruck")!;
+        Call(s, "RaisePlough", (Structure)w.GetType().GetField("Ship")!.GetValue(w)!); for (var t = 0; t < 30; t++) s.Step();
+        var rides = (BattleSim.Ride[])Field(w, "Rides"); var t0 = Array.FindIndex(rides, r => r.Plough && r.Lift != BattleSim.Lift.None); Assert.True(t0 >= 0, "no Plough was raised");
+        var hull = first + t0; var id = b[hull].Id; var yaw = b[hull].Yaw;
+        var place = typeof(BattleSim).GetMethod("Place", Any, [typeof(int), typeof(float), typeof(float), typeof(float), typeof(float)])!;
+        var line = (Structure)place.Invoke(s, [s.Data.Buildings.ToList().FindIndex(k => k.Name == "trench_line"), b[hull].X, b[hull].Z, yaw, 0f])!; line.Long = 40;
+        for (var t = 0; t < 20 * 20; t++) { s.Steer(new Steer(id, Vector2.Zero, yaw, 0, SteerKeys.None, 0, 0, 1)); s.Step(); }
+        Assert.Equal(id, s.Steering().Body);
+        Assert.True(line.Built <= 0 && line.Machine <= 0 && (line.Mach is null || line.Mach.All(m => m <= 0)), $"it dug while driven: {line.Built:P0}, machine {line.Machine}");
+        float x0 = b[hull].X, z0 = b[hull].Z; for (var t = 0; t < 80; t++) { s.Steer(new Steer(id, new Vector2(0, 1), yaw, 0, SteerKeys.None, 0, 0, 1)); s.Step(); }
+        Assert.True(Vector2.Distance(new(x0, z0), new(b[hull].X, b[hull].Z)) > 3, "W didn't move it");
+    }
+
     [Fact]
     public void Eleven_men_board_over_the_tailgate_and_get_eleven_bench_seats()
     {
