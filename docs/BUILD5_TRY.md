@@ -2,7 +2,7 @@
 
 One short line per thing to try, by the number of your Build 5 list. **Start a new war: Build 4 saves won't open.** The game says **v0.1** in the main menu. Keys: `docs/CONTROLS.md` 1d. No agent has played this build: every line is something only the real game can show.
 
-**Waiting on your yes (art):** the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, the first-person arms and legs, and the new sounds. Until the lead merges each one after your yes, the game shows stand-ins: in first person, the man's own body stands in for the new arms and legs. Lines marked *(after the art)* need that. The first-person code (no streaks, no grey boxes, sights, recoil, slide, legs), the Engineers' new back kit in plain boxes, the short folding shovel and your kept sounds are in the game now.
+**Waiting on your yes:** only the new sounds (the Sower, the Plough, the moving heave, bugs growing a building); until then those play nothing. The art you approved on 6 December is in the game: the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, and the rifleman's first-person arms and legs. The first-person code, the Engineers' back kit in plain boxes, the short folding shovel and your kept sounds are in too.
 
 **Not in yet (still owed):** men in a formation stop beside a bunker but don't go in by themselves (right-click its door still puts a squad in); first-person arms and legs exist for the rifleman only, and the launcher's tube isn't in your hands; the far volcano smoke isn't a standing column; the Sower fires silently until its new sounds get your yes.
 
@@ -30,7 +30,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 15. Press Build: the menu opens **above** the panel. A Plough: only trench line and earth bank. A worker: trench line, bank and Deconstruct.
 16. A rifle squad: Trench (or B) puts a trench line in hand; their engineer digs it with his mates.
 
-## 5. First person *(works now with his own body standing in; the new arms and legs after the art)*
+## 5. First person *(the rifleman has his new arms and legs; other soldiers use their own body)*
 17. Blow up a squad with bugs near, then look at the bodies from first person and from above: no long dark streaks.
 18. T into a man: no grey boxes; the side panels, map and build bar are gone. T back to commanding brings them back.
 19. Hip fire; hold right to aim down the sights; walk, sprint (Shift), slide (C while sprinting), reload (R). Tight? Does the aim climb and come back? Too much bob?
@@ -41,12 +41,12 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 22. Draw a 40-60 m trench near three or four Engineer teams: each takes its own 10 m stretch, men about 2 m apart, and the trench ends up whole about 4 times as fast.
 23. Give a long trench to the workers: two gangs of four on two stretches.
 
-## 7. The truck *(the model after the art)*
+## 7. The truck
 24. Order a squad into a truck: they walk round to the back, climb in one by one and sit on the benches facing each other.
-25. Hurt a truck below half: the damaged model (the stand-in only darkens). Let it die: a burnt wreck stays, the riders are thrown out, and a new truck can be made at once.
+25. Hurt a truck below half: the damaged model. Let it die: a burnt wreck stays, the riders are thrown out, and a new truck can be made at once.
 26. The tarp takes your colour scheme's coat colour (dark grey in the standard scheme).
 
-## 8. Gothic buildings and ruins *(after the art)*
+## 8. Gothic buildings and ruins
 27. Build one of each: each rises inside its scaffold. Zoom from highest to closest: no bad popping.
 28. Shell one to a ruin: its own ruin crumbles and sinks over about two minutes, and the ground stays burnt. Deconstruct one: it goes with no ruin.
 29. Zoom in on a bunker: the roof lifts off and the men show; from afar orange pips.
@@ -135,7 +135,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 ## 30. No jitter in direct control
 77. Hand squads to the commander, then drive a man with T and fire a lot: the other squads stay put.
 
-## 32. The planet *(after the look art)*
+## 32. The planet
 78. From the highest camera: fungus in the valleys, ash on high ground, an ember-red sky, black-glass water. Can you tell soldier and bug apart on both?
 79. Shell a fungal field: char and ash that stays. Fly to a far volcanic district: thin dull-red cracks, never near a start.
 80. Spores and embers near the camera; spires in the woods. Frame rate in the wide view against Build 4.
@@ -143,7 +143,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 ## 33. Digging in on arrival
 81. Move a rifle squad to open ground and wait: after a few seconds the men scrape foxholes in pairs. Leave them three minutes: a trench joins them.
 
-## 35. The Plough *(the model after the art)*
+## 35. The Plough
 82. Make a Plough (2 idle workers) and draw a trench behind the base: the arm reaches, the scoop bites and a piece of trench appears; it swings and dumps, and a heap rises on the base side. Every few scoops it moves on.
 83. A scoop about every 3 s: too frantic or fine? (Settings, Ploughs, "Seconds a scoop").
 84. Put a squad by the finished trench on the base side: it takes the spoil bank as cover.
