@@ -19,3 +19,10 @@
   window), for captures and loudness checks. Nothing is played aloud.
 
 Sources, licences and every shipped file: `assets\CREDITS.md`. Every sound number (levels, takes, the hooks): `data\audio.json`.
+- `python -P tools/audio/apply_votes.py [<repo>] [--votes F] [--board F]` (Build 5): applies the owner's listening-board votes
+  (E:/Dirtside-data/build5-prep/soundboard/votes.json): kept game takes plus kept Freesound CC0 cuts become `<row>_pick` groups,
+  "no" takes go, pump and belt sounds are removed, rows with nothing kept wait (data/audio.json "waiting", silent), new takes
+  ("new_N") the owner rejects are deleted. Reads the takes he heard from git (build5 3edc932): run it twice, same files.
+- `python -P tools/audio/make_new_takes.py [<repo>]` (Build 5, art/b5-sound only until the owner's yes): the new takes for
+  bugs growing a building, the Sower, the Plough and the tunnel heave, layered from the CC0 recordings he kept.
+- The board itself: `E:/Dirtside-data/build5-prep/soundboard/make_board.py` (round 2: the new takes on top, voted rows carried over).
