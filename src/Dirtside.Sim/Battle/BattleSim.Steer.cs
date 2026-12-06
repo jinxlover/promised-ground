@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // The player drives one body by hand: ICommanded.Steer each frame (between steps, one thread; the last one before a step wins), ICommanded.Steering for the sight and the panel.
 // It is held state, not an order: nothing of it is written to the recording or saved, and a loaded war starts with nobody driven.
 // What can be driven: a soldier on foot (rifleman, sergeant, gunner, Engineer, medic, launcher, kit), a gun truck (drive the truck, aim the gunner), a howitzer tank (drive the hull,
-// the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its gun is the ox track's). Not: workers, cargo trucks, Ploughs, gun crews,
+// the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its turret and gun follow the look: BattleSim.War.Tank.cs). Not: workers, cargo trucks, Ploughs, gun crews,
 // men inside a bunker or on a truck (they leave first), the down and the asleep.
 // Taking a body takes its squad (and its whole band) back from the AI commander (critic 3.13); the commander never gets a driven squad. The others of the squad keep their own
 // minds and follow the driven man: when he is further than steer.squadFollow from their posts, they are posted round him again (an ordinary Move, the band's way for a band).
@@ -68,6 +68,7 @@ public sealed partial class BattleSim
                 return new SteerNow(b.Id, true, "", m.Rounds, m.Mags, m.Reload > 0 ? Math.Clamp(1 - m.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(g, w), b.Yaw, m.AimYaw, _steer.Pitch, speed);
             }
             case SteerMode.GunTank: return GunTankNow(_steerI, _steerWord);
+            case SteerMode.Tank: return OxNow(_steerI);
             default: return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch, Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Word: _steerWord);
         }
     }
@@ -184,7 +185,7 @@ public sealed partial class BattleSim
                 if (fire && _steerWord.Length == 0) CannonAlong(i, b.AimYaw, b.AimPitch);
                 return;
             }
-            default: { b.AimPitch = _steer.Pitch; if (fire && (pressed & SteerKeys.Fire) != 0) CannonAlong(i, b.AimYaw, b.AimPitch); return; } // the Ox: its gun is the ox track's (CannonAlong)
+            default: { _steerWord = OxWhy(i); if (fire && (pressed & SteerKeys.Fire) != 0) CannonAlong(i, b.AimYaw, b.AimPitch); return; } // the Ox: the turret and the gun follow the look at their rates (StepOxen); one round a pull
         }
     }
 
@@ -290,11 +291,13 @@ public sealed partial class BattleSim
         b.Grenades--; b.Grenade = 1.2f; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; ref var f = ref _steerFx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 0.5f + after; f.W = Grenade; return true;
     }
 
-    /// <summary>A tank round: the howitzer tank (its shell at the aim point, when <see cref="GunTankWhy"/> allows), or the battle tank (the ox track).</summary>
+    /// <summary>A tank round: the howitzer tank (its shell at the aim point, when <see cref="GunTankWhy"/> allows), or the battle tank, the Ox: a flat round along yaw and pitch from its
+    /// muzzle that bursts (Blast) where it meets a body or the ground, and is heard (Cannon). The hands aim, so it fires even with one of ours in the way (BattleSim.War.Tank.cs).</summary>
     private bool CannonAlong(int i, float yaw, float pitch)
     {
         if (_w is null || i < FirstTruck || i >= FirstTruck + TruckSlots) return false; ref var r = ref _w.Rides[i - FirstTruck];
         if (r.GunTank) return GunTankWhy(i, r.AimX, r.AimZ).Length == 0 && FireGunTank(i, ref r, r.AimX, r.AimZ);
-        return false; // the Ox: the ox track
+        if (r.BattleTank) return OxWhy(i).Length == 0 && FireOx(i, ref r, yaw, pitch, false);
+        return false;
     }
 }

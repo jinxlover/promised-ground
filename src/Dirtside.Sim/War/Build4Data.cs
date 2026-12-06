@@ -24,9 +24,12 @@ public sealed partial class BattleData
         float Reload = 12, float Least = 120, float Reach = 700, float CrateEvery = 10);
 
     /// <summary>The battle tank, the Ox (war.json "battleTank"): most at once, health, armour (0..10), speeds (m/s), hull turn and turret traverse (rad/s), crew, reach (m), seconds to reload,
-    /// rounds aboard, kg of explosive in a round, the gunner's scope (degrees).</summary>
+    /// rounds aboard, kg of explosive in a round, the gunner's scope (degrees). The ox track (wave 3): Least, nearest it can hit (m); PitchDown, PitchUp, how far the gun dips and rises
+    /// (degrees); Elevate, how fast it does (rad/s); MuzzleUp, MuzzleOut, the muzzle above the ground and ahead of the turret ring (m); Speed, the round's speed (m/s); Calibre (mm);
+    /// CrateEvery, seconds between shells taken at a store.</summary>
     public sealed record BattleTankData(int Most = 8, float Health = 4000, float Armour = 6, float Road = 9, float Ground = 5, float Turn = 0.6f, float Traverse = 0.6f, int Crew = 4, float Reach = 600,
-        float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12);
+        float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12, float Least = 6, float PitchDown = 22, float PitchUp = 12, float Elevate = 0.5f, float MuzzleUp = 2.15f,
+        float MuzzleOut = 4.7f, float Speed = 900, float Calibre = 110, float CrateEvery = 10);
 
     /// <summary>The ground under shelling (war.json "ground"; P-terrain.md 6). MaxDepth: deepest a hole goes below the floor's ground (m). LowReach: how far the floor looks for low ground.
     /// Talus, SlumpRounds, SlumpPerTick: how holes slump. PeakLoss, Levelling: how shelling wears high ground down (Levelling 1: today's rate). CraterFrom: kg from which a blast digs;
