@@ -40,7 +40,7 @@ public sealed partial class Commands
             case "back": if (!HasWalkers()) { Say("Guns stay where they are"); return; } All(c, OrderKind.Back, then); break;
             case "holdfire":
             {
-                var all = true; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i]) && !_g[i].HoldsFire) all = false; // some hold and some don't: on for all. Only a second press turns it off
+                var all = true; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { if (!Partial(k)) { if (!_g[i].HoldsFire) all = false; continue; } for (var m = 0; m < _menN; m++) if (_menGroup[m] == k && !c.Battle.ManHoldsFire(_men[m])) all = false; } // some hold and some don't: on for all. Only a second press turns it off. Single men: their own (v0.1.1)
                 foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off. They shoot at any bug in range" : $"Hold fire: on. They shoot only when attacked. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
             }
         }
@@ -167,14 +167,27 @@ public sealed partial class Commands
     }
 
     /// <summary>The rules' answer for the plan: where each man will stand.</summary>
-    private void Ghosts(PlayContext c) { _ghostN = _planN == 0 ? 0 : c.Battle.CopyPosts(_plan.AsSpan(0, _planN), _ghosts); if (_points) for (var i = 0; i < _ghostN; i++) _ghosts[i] = _ghosts[i] with { Yaw = _pointYaw }; }
+    private void Ghosts(PlayContext c)
+    {
+        _ghostN = _planN == 0 ? 0 : c.Battle.CopyPosts(_plan.AsSpan(0, _planN), _ghosts);
+        if (_partialN > 0 && _planN > 0) // v0.1.1 (A3.1): single men in hand go alone, side by side where the order sends them (the spots GiveMen gives), not to their squad's places
+        {
+            var n = 0; for (var i = 0; i < _ghostN; i++) if (!Partial(c.Battle.GroupOf(_ghosts[i].Body))) _ghosts[n++] = _ghosts[i]; _ghostN = n;
+            for (var p = 0; p < _planN; p++)
+            {
+                var o = _plan[p]; if (!Partial(o.Group)) continue; var all = MenOf(o.Group); var k = 0;
+                for (var m = 0; m < _menN && _ghostN < _ghosts.Length; m++) if (_menGroup[m] == o.Group) { var (at, yaw) = ManSpot(o, k++, all); _ghosts[_ghostN++] = new PostGuess(_men[m], at.X, at.Y, yaw, 0, Act.Idle, false); }
+            }
+        }
+        if (_points) for (var i = 0; i < _ghostN; i++) _ghosts[i] = _ghosts[i] with { Yaw = _pointYaw };
+    }
 
     /// <summary>The places the player saw, man by man, then each squad's order. A pointing drag also turns them once there.</summary>
     private void SendPlan(PlayContext c, bool quiet = false)
     {
         var at = 0; for (var p = 0; p < _planN; p++)
         {
-            var o = _plan[p]; var men = 0; while (at < _ghostN && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
+            var o = _plan[p]; var men = 0; while (at < _ghostN && !Partial(o.Group) && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
             Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
         if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go regardless of danger"); quiet = true; } // the first forced order: once

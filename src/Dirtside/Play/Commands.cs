@@ -31,7 +31,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = _menN > 0 ? _men[0] : -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
@@ -45,7 +45,7 @@ public sealed partial class Commands : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); c.ChosenMan = _menN > 0 ? _men[0] : -1; /* Build 5 (gaps; item 24): the loose man T takes, kept up to date each frame (it was set once, when nobody was in hand) */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); Teams(); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
@@ -63,7 +63,7 @@ public sealed partial class Commands : IPlayPart
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "This building sends nobody out: only the ship and the gun works have a meeting point" : "Nobody is selected. Click a soldier or drag a box first"); } break;
         }
-        Selected(c); c.ChosenMan = _menN > 0 ? _men[0] : -1; // after this frame's choosing
+        Selected(c); c.ChosenMan = ChosenMan(); // after this frame's choosing
     }
 
     private static void Take(PlayInput i) => i.LeftPressed = i.LeftReleased = i.RightPressed = i.RightReleased = false;
@@ -186,7 +186,7 @@ public sealed partial class Commands : IPlayPart
     }
     private static bool Within(ReadOnlySpan<Vector2> q, Vector2 p) { var inside = false; for (int i = 0, j = 3; i < 4; j = i++) if (q[i].Y > p.Y != q[j].Y > p.Y && p.X < (q[j].X - q[i].X) * (p.Y - q[i].Y) / (q[j].Y - q[i].Y) + q[i].X) inside = !inside; return inside; }
 
-    private void GoSee(PlayContext c, int group = -1) { StopFollow(); float x = 0, z = 0; var n = 0; foreach (var k in _chosen) if ((group < 0 || k == group) && Find(k) is >= 0 and var i) { x += _g[i].X; z += _g[i].Z; n++; } if (n == 0 && group >= 0) { x = _g[Find(group)].X; z = _g[Find(group)].Z; n = 1; } if (n > 0) c.Camera.Focus = c.Live.Place(x / n, z / n); }
+    private void GoSee(PlayContext c, int group = -1) { StopFollow(); float x = 0, z = 0; var n = 0; foreach (var k in _chosen) if ((group < 0 || k == group) && Find(k) is >= 0 and var i) { x += _g[i].X; z += _g[i].Z; n++; } if (n == 0 && group >= 0) { x = _g[Find(group)].X; z = _g[Find(group)].Z; n = 1; } if (n > 0) { c.Camera.Focus = c.Live.Place(x / n, z / n); c.Jump(new Vector2(x / n, z / n), c.Camera.ViewWidthMetres); } } // item 4: a double tap of a number
 
     // ---- sending ----
 
@@ -213,7 +213,7 @@ public sealed partial class Commands : IPlayPart
         var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);
         // Item 29: side by side by their real widths (as the rules lay each: men x the formation's spacing, a ring's span) plus a 6 m gap, not every 20 m, so big groups never overlap.
-        Span<float> col = stackalloc float[Math.Min(wide, 256)]; for (var n = 0; n < many; n++) { var k = Math.Min(n / rows, col.Length - 1); col[k] = MathF.Max(col[k], Width(_g[_walkers[n]].Able)); }
+        Span<float> col = stackalloc float[Math.Min(wide, 256)]; for (var n = 0; n < many; n++) { var k = Math.Min(n / rows, col.Length - 1); col[k] = MathF.Max(col[k], Width(Partial(_g[_walkers[n]].Number) ? MenOf(_g[_walkers[n]].Number) : _g[_walkers[n]].Able)); }
         var total = 0f; for (var k = 0; k < col.Length; k++) total += col[k] + (k > 0 ? 6 : 0);
         var made = 0; var start = -total / 2; var cx = start; var lastCol = -1;
         for (var n = 0; n < many && made < into.Length; n++)
@@ -291,9 +291,10 @@ public sealed partial class Commands : IPlayPart
         _hand = Hand.Free; _held = 0; _from = null; _fires.Clear();
     }
 
-    // ---- Item 24: single men (Call to Arms). The hand holds whole groups (_chosen) or loose men (_men, body Ids, sorted, at most 64; no garbage). A group with men in hand is
-    // "partial": it stands in _chosen too, so that every order and panel sees who is meant, but before any order its men are split off as a new squad (Loose). Squad icons
-    // (cards and map signs) always take the whole squad or band. Only riflemen and Engineers are taken as men; guns, crews, trucks, workers, Ploughs and tanks stay whole.
+    // ---- Single men (item 24; v0.1.1 A3.1, the owner). The hand holds whole groups (_chosen) or single men (_men, body Ids, sorted, at most 64; no garbage). A group with men in
+    // hand is "partial": it stands in _chosen too, so that every panel sees who is meant. An order to it goes to those men alone (Order.Man, CommandsIntent.cs Give): they stay in their
+    // squad. Only Ctrl+number splits men off as a new squad (Loose with a number). Squad icons (cards and map signs) always take the whole squad or band. Only riflemen and Engineers
+    // are taken as men; guns, crews, trucks, workers, Construction Vehicles and tanks stay whole.
 
     private readonly int[] _men = new int[64], _menGroup = new int[64], _partial = new int[64], _partialNew = new int[64], _convert = new int[64], _made = new int[32]; private readonly bool[] _menSeen = new bool[64];
     private int _menN, _partialN, _clickedMan = -1; private float _splitAt = -9;
@@ -304,6 +305,10 @@ public sealed partial class Commands : IPlayPart
     public bool Workers => _workers;
     private const int RoleHand = 14; // Battle/State.cs Role.Hand: a worker
 
+    /// <summary>The man T takes: the one clicked last if he is in hand, else the first single man in hand; -1: none.</summary>
+    private int ChosenMan() => _menN == 0 ? -1 : _clickedMan >= 0 && ManAt(_clickedMan) >= 0 ? _clickedMan : _men[0];
+    /// <summary>How many single men of this group are in hand.</summary>
+    private int MenOf(int g) { var n = 0; for (var k = 0; k < _menN; k++) if (_menGroup[k] == g) n++; return n; }
     private bool Partial(int g) { for (var k = 0; k < _partialN; k++) if (_partial[k] == g) return true; return false; }
     private int ManAt(int id) => Array.BinarySearch(_men, 0, _menN, id);
     /// <summary>Riflemen and Engineers are taken man by man, in a war (a plain battle has no free squad slots to split them into).</summary>
@@ -405,11 +410,11 @@ public sealed partial class Commands : IPlayPart
         _partialNew.AsSpan(0, pn).CopyTo(_partial); _partialN = pn;
     }
 
-    /// <summary>Before any order: loose men split off as new squads (Detach), which are then the hand, whole. Groups whose every man is in hand are simply taken whole.
-    /// Number: the Ctrl number (0: none). False: nobody could be split off, and the order must not be given (it would go to their whole old squad).</summary>
+    /// <summary>Ctrl+number on single men: they split off as new squads (Detach), which are then the hand, whole. Groups whose every man is in hand are simply taken whole.
+    /// Without a number (any other order) nobody splits off: the men take orders alone and stay in their squads (v0.1.1, A3.1). False: nobody could be split off.</summary>
     private bool Loose(PlayContext c, int number = 0)
     {
-        if (_menN == 0) return true; Span<int> all = stackalloc int[64]; Span<int> picked = stackalloc int[64]; all[.._partialN].Clear(); picked[.._partialN].Clear();
+        if (_menN == 0 || number == 0) return true; Span<int> all = stackalloc int[64]; Span<int> picked = stackalloc int[64]; all[.._partialN].Clear(); picked[.._partialN].Clear();
         foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Broken) continue; var at = _partial.AsSpan(0, _partialN).IndexOf(c.Battle.GroupOf(b.Id)); if (at >= 0) all[at]++; }
         for (var k = 0; k < _menN; k++) { var at = _partial.AsSpan(0, _partialN).IndexOf(_menGroup[k]); if (at >= 0) picked[at]++; }
         var sent = 0; for (var k = 0; k < _menN; k++) { var at = _partial.AsSpan(0, _partialN).IndexOf(_menGroup[k]); if (at < 0 || picked[at] >= all[at]) continue; c.Battle.Give(new Order(OrderKind.Detach, _men[k], What: number)); sent++; }
@@ -418,7 +423,7 @@ public sealed partial class Commands : IPlayPart
         if (made == 0) { Say(why == "" ? "Nobody could be split off" : why); return false; }
         for (var k = 0; k < _partialN; k++) if (picked[k] < all[k]) _chosen.Remove(_partial[k]); _menN = _partialN = 0; _workers = false;
         for (var k = 0; k < made; k++) _chosen.Add(_made[k]); _n = c.Battle.CopyGroups(_g); _splitAt = _now; _seek = true; _lastSplit = sent;
-        Say(why != "" ? why : number == 0 ? $"{sent} {(sent == 1 ? "man" : "men")} split off as {Names(made)}" : $"{Names(made)} made: {sent} {(sent == 1 ? "man" : "men")}"); return true;
+        Say(why != "" ? why : $"{Names(made)} made: {sent} {(sent == 1 ? "man" : "men")}"); return true;
     }
     private int _lastSplit;
     private string Names(int made) { var s = ""; for (var k = 0; k < made; k++) if (Find(_made[k]) is >= 0 and var i) s += (s == "" ? "" : k == made - 1 ? " and " : ", ") + NameOf(_g[i]); return s == "" ? "a new squad" : s; }
