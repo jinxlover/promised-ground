@@ -61,7 +61,7 @@ def load(model, at=(0, 0, 0), parent=None, yaw=0.0, pitch=0.0):
             for i, m in enumerate(o.data.materials):
                 if not m: continue
                 if m.name.startswith("own."): o.data.materials[i] = own(model, m.name.split(".")[1])
-                elif m.use_nodes and (b := m.node_tree.nodes.get("Principled BSDF")) and m.name.split(".")[0] in WORN: b.inputs["Base Color"].default_value = (*WORN[m.name.split(".")[0]], 1)
+                else: o.data.materials[i] = paint("worn:" + m.name, WORN.get(m.name.split(".")[0], (0.3, 0.3, 0.28)), 0.85)   # library materials: their textures aren't loaded here, so a plain colour
     return h
 
 
@@ -207,7 +207,7 @@ def building_trench_line():
     for z in (-1.55, 1.55): box((0, 0.35, z), (2.6, 0.35, 0.9), earth)
     box((0, -0.05, 0), (2.6, 0.05, 0.7), paint("floor", (0.16, 0.11, 0.07), 0.95))
     for x in (-1.5, 0.0, 1.5):
-        load("revet_a", (x, 0, -0.66)); load("revet_a", (x, 0, 0.66), yaw=180); load("duckboard", (x, 0.0, 0))
+        load("revet_a", (x, 0, -0.66), yaw=90); load("revet_a", (x, 0, 0.66), yaw=-90); load("duckboard", (x, 0.0, 0), yaw=90)
     for x in (-2.1, -1.4, -0.7, 0.0, 0.7, 1.4, 2.1): load("sandbag_a", (x, 0.7, -0.95), yaw=5 * x); load("sandbag_a", (x + 0.35, 0.7, 0.95), yaw=-5 * x)
 
 
@@ -216,6 +216,7 @@ def building_bank():
     bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.scale = (3.0, 0.9, 0.6); o.location = game(0, 0.6, 0)
     for v in o.data.vertices:
         if v.co.z > 0: v.co.y *= 0.45   # narrow at the top
+    o.data.update()
     o.data.materials.append(paint("earth", EARTH, 0.95))
 
 
@@ -258,7 +259,7 @@ def main():
     samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 16
     names = [a for a in argv if a in PICTURES] or list(PICTURES); os.makedirs(out, exist_ok=True)
     for n in names:
-        bpy.ops.wm.read_factory_settings(use_empty=True); PICTURES[n]()
+        bpy.ops.wm.read_factory_settings(use_empty=True); PICTURES[n](); bpy.context.view_layer.update()   # so every matrix is right before the picture is framed
         objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
         preview.render(objs, os.path.join(out, n + ".png"), size=SIZE, samples=samples, pitch=PITCH, yaw=YAW, lens=50, setup=False, clear=True)
     sys.stdout.flush(); os._exit(0)
