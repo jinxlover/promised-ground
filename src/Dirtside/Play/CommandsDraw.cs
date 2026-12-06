@@ -182,7 +182,7 @@ public sealed partial class Commands
     /// <summary>One card: the colour of what they do, the number (GT for a gun truck, PL for a Plough), how many stand, "x3" for three squads joined, up to 3 bars of veterancy, C for the commander, and bars of ammunition and nerve.</summary>
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size)
     {
-        var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); // men of it in hand: a faint frame ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
+        var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
         ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : Num(g.Number + 1);
         ui.TextAt(at + new Vector2(4, 5), name, g.Player ? Orange : White, 13); if (!Guns(g) || size.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 25 : 17), 5), Num(g.Able), White, 13);
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 6, 14 - k * 4), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought

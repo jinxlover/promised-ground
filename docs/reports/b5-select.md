@@ -56,3 +56,10 @@ Items 24, 4, 31 (no Fill a squad text anywhere: none added). Plans: AA 3-6 + che
 2. Guns and tanks show no Build button at all (rather than a grey one). Fine?
 3. A worker clicked selects "the workers" as one (their panel: Build, Deconstruct); they take no Move orders. Fine?
 4. Riflemen riding a truck can be clicked, but an order to them is refused ("Get them out first"). Should a click on a riding man take his whole squad instead?
+
+## Review (wave 1 review pass)
+Read the whole diff against AA 3-6, check5-AA, AE items 4 and 31, Z5-critic C1 and the owner's item 24 answers. Two defects found and fixed; the rest holds.
+- **Fixed: the squad cards lost their background.** In `CommandsDraw.cs` `Card`, a `//` comment added mid-line hid the card's own `ui.Box`, so every card in the strip was drawn with no box behind it. Now a `/* */` comment.
+- **Fixed: a refused split was asked again every frame.** With loose men in hand and a building picked up (B, then a piece), `Commands.Update` called `Loose` each frame; if the men were refused (in a bunker, say) a Detach went to the rules and the refusal was said every frame. Now the refused men leave the hand once.
+- Checked and right: Detach (refusals incl. ward/bed and broken, officer moves, Holds copied, Stop, Aide 0, band past a squad's places, riflemen and Engineers apart, no top-up, no allocation per tick, new state marked); single men vs whole icons (GroupOf gives the band head, so a box over one squad of a band takes men, not the band); 0.35 s forced double right-click on the new squad; panel grid, header, Sower, workers, formations row, first person; Build menu above the panel with each builder's list; follow and its stops; Ctrl+click. No "Fill a squad" text.
+- Built clean (0 errors); `B5PanelTests` 4/4 pass after the fixes.
