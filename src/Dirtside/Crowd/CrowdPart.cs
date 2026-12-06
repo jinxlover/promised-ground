@@ -48,7 +48,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// tumbled (radians, at the tick's two ends) about SpinAxis (world), at SpinRate; on the ground it eases back to a whole turn, so it lies in its death pose.
         /// Moved: seconds it flew or slid (the sinking and the roll of the dead start when it stops). ThrownClip: the baked fall it plays (255 none).
         /// Extra: limbs it lost when it landed (the picture's, like Shed). LastLift: Lift a tick ago. Landings: how many hard landings so far.</summary>
-        public bool Aloft, Thrown; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
+        public bool Aloft, Thrown; public float TornBy; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
     }
 
     /// <summary>Build 4 (item 12): a stroke of a shovel this tick, for the dirt puffs (EffectsPart): where the blade is (world metres, height over the ground), which way the earth flies,
@@ -187,7 +187,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
-            else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true; // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
+            else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true;
+            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) _slots[d].TornBy = h.Size; // how torn: how many limbs a dead bug sheds // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
             else if (h.Kind == HappeningKind.Thrown && Find(h.Body) is >= 0 and var t) Landed(ref _slots[t], h);
             else if (h.Kind == HappeningKind.Shot) Fed(h.Body); // Build 4: a round from a rider of an Ox feeds its belt (CrowdPieces.cs)
         }
@@ -290,9 +291,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>Degrees a second a body may wheel: the larger, the slower; when far off its heading, somewhat faster.</summary>
     private static float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
 
-    /// <summary>Whether part <paramref name="part"/> of this body comes off when it falls dead: nearly a third of the legs do. The gore throws the same ones.</summary>
-    public static bool Sheds(int id, int part, KindInfo info) => info.Side == Side.Bugs && info.Parts[part].StartsWith("leg", StringComparison.Ordinal) && Hash(id, 40 + part) < 0.3f; // Build 4 (item 6, "more dismemberment"): a third, was a fifth
-    private static int Shed(int id, KindInfo info) { var lost = 0; for (var p = 0; p < info.Parts.Count; p++) if (Sheds(id, p, info)) lost |= 1 << p; return lost; }
+    /// <summary>Whether part <paramref name="part"/> of this body comes off when it falls dead: nearly a third of the legs do, and the more it was torn
+    /// (<paramref name="torn"/>, the Death happening's Size) the more legs and arms, up to two thirds of them. The gore throws the same ones.
+    /// Build 4 (item 6, "more dismemberment"): was a fifth of the legs whatever tore it.</summary>
+    public static bool Sheds(int id, int part, KindInfo info, float torn) => info.Side == Side.Bugs && (uint)part < (uint)info.Parts.Count && (info.Parts[part].StartsWith("leg", StringComparison.Ordinal) && Hash(id, 40 + part) < 0.3f + (torn >= 0.35f ? 0.4f * MathF.Min(torn, 1) : 0)
+        || info.Parts[part].StartsWith("arm", StringComparison.Ordinal) && torn >= 0.35f && Hash(id, 40 + part) < 0.5f * MathF.Min(torn, 1));
+    private static int Shed(int id, KindInfo info, float torn) { var lost = 0; for (var p = 0; p < info.Parts.Count; p++) if (Sheds(id, p, info, torn)) lost |= 1 << p; return lost; }
 
     private void Update(int chunk)
     {
@@ -326,9 +330,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
-        if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; }
+        if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
         s.LastLift = b.Lift;
-        s.Lost = (ushort)(b.PartsLost | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info), s.Extra) : 0)); // the men's torn pieces are the gore part's
+        s.Lost = (ushort)(b.PartsLost | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra) : 0)); // the men's torn pieces are the gore part's
         s.Stowed = StowedFor(kind, b.Act);
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
@@ -444,7 +448,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     }
 
     /// <summary>A body torn to pieces keeps its trunk and a limb or two; the gore part throws the rest about.</summary>
-    private static int Shreds(int id, int parts) { var lost = 0; for (var p = 0; p < parts; p++) if (Hash(id, 20 + p) < 0.75f) lost |= 1 << p; return lost; }
+    public static int Shreds(int id, int parts) { var lost = 0; for (var p = 0; p < parts; p++) if (Hash(id, 20 + p) < 0.75f) lost |= 1 << p; return lost; }
 
     private static float Hash(int id, int what) => (Dice.Mix((ulong)(uint)id * 64 + (uint)what) >> 40) * (1f / 16777216f);
 
@@ -468,7 +472,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 var speed = b.Velocity.Length(); var h = speed > 1e-3f ? b.Velocity / speed : new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var way = new Vector3(h.X, 0, h.Y);
                 var axis = Vector3.Cross(Vector3.UnitY, way); if (Hash(b.Id, 30 + s.Landings) < 0.3f) axis = -axis; s.SpinAxis = Vector3.Normalize(axis + way * (Hash(b.Id, 31) - 0.5f) * 0.6f);
                 var r = Hash(b.Id, 32 + s.Landings); var hard = Math.Clamp(speed / 6f, 0.35f, 1f);
-                s.SpinRate = hard * (human ? SpinManLeast + (SpinManMost - SpinManLeast) * r : Math.Clamp((SpinBugLeast + (SpinBugMost - SpinBugLeast) * r) * MathF.Sqrt(0.5f / MathF.Max(0.15f, info.Radius)), SpinBugLeast, SpinBugMost));
+                s.SpinRate = hard * (human && info.Radius < 1 ? SpinManLeast + (SpinManMost - SpinManLeast) * r : Math.Clamp((SpinBugLeast + (SpinBugMost - SpinBugLeast) * r) * MathF.Sqrt(0.5f / MathF.Max(0.15f, info.Radius)), SpinBugLeast, SpinBugMost));
                 if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(b.Id, 33)); if (clip >= 0) s.ThrownClip = (byte)clip; }
             }
             s.Aloft = true; s.Moved += Dt; s.Spin1 += s.SpinRate * Dt; if (s.Spin1 > MathF.Tau) { s.Spin0 -= MathF.Tau; s.Spin1 -= MathF.Tau; }
