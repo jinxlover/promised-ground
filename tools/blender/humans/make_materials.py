@@ -193,6 +193,71 @@ def fire(s):
 def earth(s): return photo("brown_mud_03", 2.0, 2.0, (.95, .90, .84))
 
 
+# ------------------------------------------------------------------------------------------------ v0.1.1: the bug works' layers (track bugart, plan A1 2.0)
+# Grown, packed and resin-set: nothing square, nothing riveted, no iron. Copper only as it is in a body; its green only in the seams.
+
+def swirl(seed, rings, warp=.06):
+    """Thin laid courses of paste: wavy bands with a slight warp, 0..1 across each course, and the course id."""
+    w = (noise(seed, 2.4, 2, 24) - .5) * warp; v = (Y + w + .5 * (noise(seed + 1, 2.6, 1, 6) - .5) * warp) * rings; return v - np.floor(v), np.floor(v)
+
+
+@layer("turf", 2.0)
+def turf(s):
+    """Living fungus mat grown over a work: mauve-grey felt, fine fibres, a few pale cap buttons, darker where it is thick."""
+    n1, n2, n3 = noise(141, 2.0, 2), noise(142, 1.2, 30), noise(143, 1.6, 8, sx=.4); r = np.random.default_rng(144); caps = stamp(r.random((260, 2)), .006, dome); fib = noise(145, 1.0, 60, sy=4.0)
+    base = mix(rgb(86, 76, 92), rgb(118, 108, 122), step(n1, .3, .72)); base = base * (.86 + .22 * fib[..., None]); base = mix(base, rgb(58, 46, 66), step(n3, .55, .8) * .55); base = mix(base, rgb(150, 136, 158), caps * .8)
+    return base, .92 - .05 * caps, n1 * 0, n2 * .004 + n1 * .006 + caps * .006 + fib * .0015
+
+
+@layer("paste", 2.0)
+def paste(s):
+    """Packed paste laid by Masons in thin swirling courses; dry: pale and matt, the grooves between courses darker. The game wets new growth."""
+    f, ids = swirl(151, 22); n1, n2 = noise(152, 2.1, 2), noise(153, 1.3, 24); groove = step(np.minimum(f, 1 - f), .09, .02); r = np.random.default_rng(155); pits = stamp(r.random((300, 2)), .0025, lambda d: 1 - d * d); course = (np.sin(ids * 12.9898) * 43758.5453) % 1
+    base = mix(rgb(160, 154, 140), rgb(196, 190, 174), step(n1 * .7 + course * .3, .3, .7)); base = base * (.94 + .1 * n2[..., None]); base = mix(base, rgb(98, 90, 80), groove * .6 + pits * .4)
+    return base, .88 + .06 * groove, n1 * 0, np.sin(f * np.pi) * .006 - groove * .004 + n2 * .0012 - pits * .002
+
+
+@layer("shell", 1.0)
+def shell(s):
+    """Shed and grown shell set like overlapping scales: round plates, horn brown, pale worn rims, a faint sheen. Nothing square."""
+    u, v = X * 6 + (noise(163, 2.6, 1, 6) - .5) * .5, Y * 7 + (noise(164, 2.6, 1, 6) - .5) * .5; dA = np.hypot(u - np.floor(u) - .5, v - np.round(v)); dB = np.hypot(u - np.round(u), v - np.floor(v) - .5)
+    d = np.minimum(dA, dB); edge = np.abs(dA - dB); ids = np.where(dA < dB, np.sin(np.floor(u) * 12.99 + np.round(v) * 78.23), np.sin(np.round(u) * 39.34 + np.floor(v) * 11.13)) * 43758.5 % 1
+    n1, n2 = noise(161, 2.0, 3), noise(162, 1.4, 20); rim = step(edge, .10, .02); joint = step(edge, .025, .0)
+    base = mix(rgb(96, 68, 44), rgb(132, 96, 62), step(ids * .6 + n1 * .4, .25, .75)); base = mix(base, rgb(196, 176, 142), rim * .7); base = mix(base, rgb(56, 40, 28), joint * .8)
+    return base, .38 + .2 * n2 - .1 * rim, n1 * 0, (.5 - d) * .02 + n2 * .0012 - joint * .004
+
+
+@layer("copperrib", 1.0)
+def copperrib(s):
+    """Copper grown into a rib: dark brown, fine ribs along it, and green only down in the seams between them."""
+    t = (X * 18 + (noise(171, 2.6, 1, 8) - .5) * .4) % 1; seam = step(np.minimum(t, 1 - t), .12, .03); n1, n2 = noise(172, 2.0, 2), noise(173, 1.3, 30)
+    base = mix(rgb(70, 46, 30), rgb(104, 70, 44), step(n1, .3, .7)); base = mix(base, rgb(132, 92, 58), step(n2, .7, .8) * .4); base = mix(base, rgb(58, 132, 98), seam * .85)
+    return base, .42 + .3 * seam, .75 - .5 * seam, np.sin(t * np.pi) * .004 - seam * .003 + n2 * .0006
+
+
+@layer("resin", 1.0)
+def resin(s):
+    """Set resin: dark amber, glossy, with drawn streaks and caught bubbles. Light goes through its thin edges."""
+    n1, n2, st = noise(181, 2.2, 2), noise(182, 1.4, 16), noise(183, 1.6, 4, sy=6.0); r = np.random.default_rng(184); bub = stamp(r.random((160, 2)), .004, lambda d: 1 - d)
+    base = mix(rgb(96, 52, 16), rgb(150, 92, 30), step(n1 * .6 + st * .4, .3, .75)); base = mix(base, rgb(196, 140, 66), bub * .6)
+    return base, .10 + .08 * n2, n1 * 0, st * .0016 + n2 * .0006 + bub * .0008
+
+
+@layer("sap", 1.0)
+def sap(s):
+    """Amber sap in its pods: paler and warmer than resin, honey veins, wet."""
+    n1, n2 = noise(191, 2.0, 2), noise(192, 1.2, 12); vein = step(np.abs(noise(193, 2.4, 2, 20) - .5), .03, .0)
+    base = mix(rgb(176, 132, 56), rgb(214, 172, 92), step(n1, .3, .7)); base = mix(base, rgb(128, 86, 34), vein * .6)
+    return base, .08 + .06 * n2, n1 * 0, n2 * .0012 - vein * .0012
+
+
+@layer("blackglass", 2.0)
+def blackglass(s):
+    """Black-glass water: still, near black, a mirror with faint rings where it moves."""
+    n1, n2 = noise(201, 2.0, 2), noise(202, 2.6, 4, 40); base = mix(rgb(10, 10, 13), rgb(22, 20, 26), n1)
+    return base, .04 + .04 * n1, n1 * 0, n2 * .002
+
+
 def main():
     args = sys.argv[1:]; sheet_path = args[args.index("--sheet") + 1] if "--sheet" in args else None; only = [a for a in args if not a.startswith("--") and a != sheet_path]
     for i, (name, tile, f) in enumerate(LAYERS):
