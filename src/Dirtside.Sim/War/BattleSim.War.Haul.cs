@@ -21,15 +21,17 @@ internal sealed class Haulage : ILoaded
     public float[] Idle = []; public int WentHome; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN; public readonly LineCut[] Cuts = new LineCut[MostCuts];
     /// <summary>By building place: seconds of work since its ground was last burnt, and how often it was.</summary>
     public readonly float[] Burnt = new float[WarState.Most]; public readonly int[] Scorched = new int[WarState.Most];
-    /// <summary>By building place, as last planned: ammunition wanted by the depots that are filled from it (rounds, shells).</summary>
-    public readonly int[] Extra = new int[WarState.Most * 2];
+    /// <summary>By building place, as last planned: ammunition wanted by the depots that are filled from it (rounds, shells, rockets: Build 5).</summary>
+    public readonly int[] Extra = new int[WarState.Most * 3];
+    /// <summary>Build 5 (the repair depot), by truck: the number of the repair depot a damaged cargo truck drives to or waits at to be mended (it carries nothing meanwhile); -1 none.</summary>
+    public int[] MendAt = [];
     public struct Job { public int From, To, Need; public Good Good; public byte First; }
     [Made("scratch of one planning")] public float[] Key = [], Home = []; [Made("scratch of one planning")] public int[] Order = [], Need = [], Crew = [], Free = []; [Made("scratch of one planning")] public Job[] Jobs = []; [Made("scratch")] public int JobsN, FreeN;
 
     public Haulage() { }
     public Haulage(int trucks, int workers) { Trucks = new Haul[trucks]; WorksAt = new int[workers]; WorksSlot = new int[workers]; Idle = new float[workers]; Array.Fill(WorksAt, -1); ((ILoaded)this).Loaded(); }
-    void ILoaded.Loaded() { if (Idle.Length != WorksAt.Length) Idle = new float[WorksAt.Length]; /* a save from before Build 4 */ Key = new float[WarState.Most]; Home = new float[WarState.Most]; Order = new int[WarState.Most]; Need = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; Free = new int[Trucks.Length]; Jobs = new Job[MostJobs]; }
-    public int ExtraOf(int slot) => (uint)slot < WarState.Most ? Extra[slot * 2] + Extra[slot * 2 + 1] : 0;
+    void ILoaded.Loaded() { if (Idle.Length != WorksAt.Length) Idle = new float[WorksAt.Length]; /* a save from before Build 4 */ if (MendAt.Length != Trucks.Length) { MendAt = new int[Trucks.Length]; Array.Fill(MendAt, -1); } Key = new float[WarState.Most]; Home = new float[WarState.Most]; Order = new int[WarState.Most]; Need = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; Free = new int[Trucks.Length]; Jobs = new Job[MostJobs]; }
+    public int ExtraOf(int slot) => (uint)slot < WarState.Most ? Extra[slot * 3] + Extra[slot * 3 + 1] + Extra[slot * 3 + 2] : 0;
 }
 
 // Trucks and workers with nobody's orders. AMMUNITION goes outward: every depot is filled from the nearest store that lies nearer to the ship, and asks for what the depots behind it want too,
@@ -120,6 +122,7 @@ public sealed partial class BattleSim
                 var slot = u.Stage == 1 ? u.FromSlot : u.ToSlot; var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } var s = w.Buildings[slot]; var d = KindOf(s);
                 if (!GoTo(i, ref b, s.X, s.Z, -1, Wheels(b), MathF.Max(d.HalfWide, d.HalfDeep) + 5)) { Do(ref b, Act.Run); return; } Do(ref b, Act.Work); ref var f = ref fx.Add(FxKind.Goods, i, slot); f.W = (ushort)u.Good; f.P = u.Stage == 1 ? -u.Many : u.Many; return;
             }
+            if (u.Stage == 0 && _haul.MendAt[i - FirstTruck] >= 0) { if (GoTo(i, ref b, t.X, t.Z, -1, Wheels(b), 3)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return; } // Build 5: to the repair depot, and parked there (StepRepairDepots)
             Move(i, ref b, 0, 0, false); Do(ref b, u.Stage is 2 or 4 ? Act.Work : Act.Idle); return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return; // Build 4 (workers-dig): a worker on a trench or bank line digs it (BattleSim.War.Build.cs)
@@ -201,7 +204,7 @@ public sealed partial class BattleSim
     private void PlanHauls()
     {
         var w = _w!; var h = _haul; var su = _d.Supply; var n = w.Buildings.Count; var ship = w.Ship; h.JobsN = 0; h.LinesN = 0; if (ship.Ruin) return;
-        for (var k = 0; k < n; k++) { h.Home[k] = Apart(w.Buildings[k], ship); h.Extra[k * 2] = h.Extra[k * 2 + 1] = 0; }
+        for (var k = 0; k < n; k++) { h.Home[k] = Apart(w.Buildings[k], ship); h.Extra[k * 3] = h.Extra[k * 3 + 1] = h.Extra[k * 3 + 2] = 0; }
         Array.Clear(h.Need, 0, n * WarState.Goods);
 
         // Ammunition, outward: depots from the farthest in, each from the nearest store nearer to the ship, asking also for what the depots behind it want.
@@ -209,10 +212,18 @@ public sealed partial class BattleSim
         for (var j = 0; j < m; j++)
         {
             var d = w.Buildings[h.Order[j]]; Structure up = ship; var bd = Apart(d, ship); for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (s == d || !Ours(s, Purpose.Depot) || h.Home[k] >= h.Home[d.Slot]) continue; var a = Apart(s, d); if (a < bd) { bd = a; up = s; } }
-            for (var gi = 0; gi < 2; gi++) // rounds and shells have half of the depot each
+            for (var gi = 0; gi < AmmoGoods.Length; gi++) // rounds and shells have half of the depot each; after Rocketry, a third each with rockets (Build 5)
             {
-                var g = gi == 0 ? Good.Rounds : Good.Shells; var need = Math.Min(KindOf(d).Holds / 2 - d.Has[(int)g] - d.Coming[(int)g], WantOf(d, g) + h.Extra[d.Slot * 2 + gi] - (d.Has[(int)g] - d.Going[(int)g]) - d.Coming[(int)g]); Line(up, d); if (need <= 0) continue; if (up != ship) h.Extra[up.Slot * 2 + gi] += need; if (need < su.Least && d.Has[(int)g] > 0) continue; Job(up, d, g, need, d.First);
+                var g = AmmoGoods[gi]; var need = Math.Min(MostOf(d, g) - d.Has[(int)g] - d.Coming[(int)g], WantOf(d, g) + h.Extra[d.Slot * 3 + gi] - (d.Has[(int)g] - d.Going[(int)g]) - d.Coming[(int)g]); Line(up, d); if (need <= 0) continue; if (up != ship) h.Extra[up.Slot * 3 + gi] += need; if (need < su.Least && d.Has[(int)g] > 0) continue; Job(up, d, g, need, d.First);
             }
+        }
+
+        // Build 5: rockets for the repair depots (the Sower rearms there or at a supply depot), from the nearest supply depot or the ship that has some to spare.
+        for (var k = 0; k < n; k++)
+        {
+            var r = w.Buildings[k]; if (!Ours(r, Purpose.RepairDepot)) continue; var need = WantOf(r, Good.Rockets) - (r.Has[(int)Good.Rockets] - r.Going[(int)Good.Rockets]) - r.Coming[(int)Good.Rockets]; if (need <= 0 || need < Math.Min(su.Least, WantOf(r, Good.Rockets)) && r.Has[(int)Good.Rockets] > 0) continue;
+            Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(x, Good.Rockets) <= 0 || CutUntil(x.Number, r.Number) > 0) continue; var a = Apart(x, r); if (a < bd) { bd = a; from = x; } }
+            if (from is null) { ref var l = ref Line(ship, r); l.Why = Haulage.Empty; continue; } Line(from, r); Job(from, r, Good.Rockets, need, r.First);
         }
 
         // Works: their inputs from the nearest store that has them, in any direction; what they made, to the ship.
@@ -268,12 +279,13 @@ public sealed partial class BattleSim
     /// <summary>Free trucks go to the jobs: the building put first, then ammunition, then the rest; the nearest truck to where it loads.</summary>
     private void Assign()
     {
-        var w = _w!; var h = _haul; var su = _d.Supply; h.FreeN = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (h.Trucks[t].Stage == 0 && b.Able && Hauler(b) && b.Load == 0 && !b.Broken && w.Rides[t].Lift == Lift.None) h.Free[h.FreeN++] = t; }
+        var w = _w!; var h = _haul; var su = _d.Supply; h.FreeN = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (h.Trucks[t].Stage == 0 && h.MendAt[t] < 0 /* Build 5: going to be mended */ && b.Able && Hauler(b) && b.Load == 0 && !b.Broken && w.Rides[t].Lift == Lift.None) h.Free[h.FreeN++] = t; }
         var carries = Math.Max(1, (int)(su.TruckCarries * Raised("supply.truckCarries"))); // build: research "bigger trucks"
         for (var first = 0; first < 3; first++) for (var j = 0; j < h.JobsN; j++)
         {
             ref var job = ref h.Jobs[j]; if (job.First != first) continue; var from = w.Buildings[job.From]; var to = w.Buildings[job.To]; var g = (int)job.Good; ref var line = ref Line(from, to); if (line.State == LineState.Cut) continue;
-            var left = Math.Min(job.Need, Spare(from, job.Good) - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? Math.Max(0, WantOf(from, job.Good) - h.Extra[from.Slot * 2 + (job.Good == Good.Rounds ? 0 : 1)]) : 0)); // a depot passes on what those behind it ask for, so a long chain carries at every stretch at once (loop-whole: it carried 100 at a time down the whole chain) if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; }
+            var left = Math.Min(job.Need, Spare(from, job.Good) - (KindOf(from).Does == Purpose.Depot && Ammo(job.Good) ? Math.Max(0, WantOf(from, job.Good) - h.Extra[from.Slot * 3 + AmmoIx(job.Good)]) : 0)); // a depot passes on what those behind it ask for, so a long chain carries at every stretch at once (loop-whole: it carried 100 at a time down the whole chain)
+            if (left <= 0) { if (line.Why == 0) line.Why = Haulage.Empty; continue; } // Build 5: this was inside the comment above
             while (left > 0 && (left >= Math.Min(su.Least, job.Need) || from.Has[g] >= KindOf(from).Holds))
             {
                 var best = -1; var bd = float.MaxValue; for (var k = 0; k < h.FreeN; k++) { ref var b = ref _b[FirstTruck + h.Free[k]]; float dx = b.X - from.X, dz = b.Z - from.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } }
