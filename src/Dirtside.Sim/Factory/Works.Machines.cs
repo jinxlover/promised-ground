@@ -15,7 +15,14 @@ public sealed class Store(int thing, int only, int cap, int items)
     /// <summary>How much the steward wants carried here by hand.</summary>
     public readonly int[] Want = new int[items];
     public int Total, Limit = cap;
-    public bool Wants(int item) => (Only <= 0 || Only == item) && Total < Limit;
+    /// <summary>A war building's store in a yard (Build 4): its arrays are the building's own (Has, and Going as Promised, and Coming), so trucks and arms read and change one number.
+    /// What it takes and gives is <see cref="Room"/> and <see cref="Gives"/>, which the war sets each second.</summary>
+    public Store(int thing, int[] has, int[] going, int[] coming) : this(thing, -1, 1, has.Length) { Has = has; Promised = going; Coming = coming; Room = new int[has.Length]; Gives = new bool[has.Length]; }
+    /// <summary>A war building's store: how many of each item it has room for in all (0: it takes none), and which it gives out. Null: a plain store (Total against Limit; gives anything).</summary>
+    public readonly int[]? Room; public readonly bool[]? Gives;
+    public bool Wants(int item) => Room is { } r ? Has[item] + Coming[item] < r[item] : (Only <= 0 || Only == item) && Total < Limit;
+    /// <summary>Whether an arm may take this item out.</summary>
+    public bool Out(int item) => Gives is not { } g || g[item];
     public int Spare(int item) => Has[item] - Promised[item];
     public void Put(int item, int n) { Has[item] += n; Total += n; }
     public int Take(int item, int n) { n = Math.Min(n, Has[item]); Has[item] -= n; Total -= n; return n; }
@@ -32,7 +39,8 @@ public struct Machine
 }
 public struct Extractor { public int Thing, Item, Buffer, Cursor, Out, Grid, Net; public float Progress, Speed, Skill; public long MindedUntil, Worked, Blocked, Dark; public Doing State; public bool Spent; }
 public struct Engine { public int Thing, Fuel, FuelItem, FuelKj, Water, Grid, N0, N1; public float Load; }
-public struct Arm { public int Thing, Filter, Holding, Next; public Spot From, To; public byte Lane, Misses; public bool Idle, Back; public int Grid; }
+/// <summary>Power: in a war yard, the share of its power the war's net gives it (set every half second). Gone: taken away; it sleeps for good.</summary>
+public struct Arm { public int Thing, Filter, Holding, Next; public Spot From, To; public byte Lane, Misses; public bool Idle, Back; public int Grid; public float Power; public bool Gone; }
 
 public sealed partial class Works
 {
@@ -51,14 +59,14 @@ public sealed partial class Works
     private void LinkArm(int i)
     {
         ref var a = ref Arms[i]; var t = _things[a.Thing]; var reach = Of(a.Thing).Reach; int here = Map.At(t.X, t.Z), to = here, from = here; for (var k = 0; k < reach; k++) { to = Ahead(to, t.Dir); from = Ahead(from, (t.Dir + 2) & 3); }
-        a.From = SpotAt(from); a.To = SpotAt(to); if (a.To.Kind == Holder.Belt) a.Lane = (byte)FarLane(a.To.Slot, t.Dir); a.Grid = GridAt(t);
+        a.From = SpotAt(from); a.To = SpotAt(to); if (a.To.Kind == Holder.Belt) a.Lane = (byte)FarLane(a.To.Slot, t.Dir); a.Grid = Yard ? -1 : GridAt(t);
     }
     private void StepArms()
     {
         var b = (int)(World.Tick % Wheel); var i = _wheel[b]; _wheel[b] = -1; var arms = Arms;
         while (i >= 0)
         {
-            ref var a = ref arms[i]; var next = a.Next; var power = Power(a.Grid, Of(a.Thing).Kw * 0.5f); var half = power < 0.05f ? 0 : (int)(_armTicks / 2 / power);
+            ref var a = ref arms[i]; var next = a.Next; if (a.Gone) { i = next; continue; } var power = Yard ? a.Power : Power(a.Grid, Of(a.Thing).Kw * 0.5f); var half = power < 0.05f ? 0 : (int)(_armTicks / 2 / power);
             if (half == 0 || a.From.Kind == Holder.None || a.To.Kind == Holder.None) { a.Idle = true; Wake(i, 40); }
             else if (a.Holding == 0)
             {
@@ -111,7 +119,7 @@ public sealed partial class Works
                 for (var k = 0; k < r.Length; k++) if (m.Out[k] > 0 && !Cat.Liquid[r[k].Item] && (filter <= 0 || filter == r[k].Item) && Wants(to, r[k].Item)) { m.Out[k]--; return r[k].Item; }
                 return 0;
             }
-            case Holder.Store: { var s = _stores[from.Slot]; if (filter > 0) return s.Spare(filter) > 0 && Wants(to, filter) ? s.Take(filter, 1) * filter : 0; for (var i = 1; i < s.Has.Length; i++) if (s.Spare(i) > 0 && Wants(to, i)) return s.Take(i, 1) * i; return 0; }
+            case Holder.Store: { var s = _stores[from.Slot]; if (filter > 0) return s.Spare(filter) > 0 && s.Out(filter) && Wants(to, filter) ? s.Take(filter, 1) * filter : 0; for (var i = 1; i < s.Has.Length; i++) if (s.Spare(i) > 0 && s.Out(i) && Wants(to, i)) return s.Take(i, 1) * i; return 0; }
             case Holder.Extractor: { ref var e = ref Extractors[from.Slot]; if (e.Buffer <= 0 || !Wants(to, e.Item)) return 0; e.Buffer--; return e.Item; }
             default: return 0;
         }

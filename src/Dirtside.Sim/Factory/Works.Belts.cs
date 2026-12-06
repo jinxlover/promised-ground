@@ -4,6 +4,9 @@ namespace Dirtside.Sim.Factory;
 
 /// <summary>An item riding a belt, for a picture that wants them one by one.</summary>
 public readonly record struct Riding(ushort Item, float X, float Z, float Lift, byte Dir);
+/// <summary>A straight stretch of one run of belt, for the picture's painted tiles (Build 4): its run, its first (upstream) and last tile, which way it runs (as <see cref="Thing.Dir"/>),
+/// how many tiles, and the stretch of its run's lanes it covers (Lo..Hi, counted back from the run's end, 240 a tile).</summary>
+public readonly record struct BeltStrip(int Run, int FromTile, int ToTile, byte Dir, int Tiles, int Lo, int Hi);
 
 // Belts are cut into runs of up to 32 tiles. Each of a run's two lanes keeps the gaps between its items, not their places, so a run costs the same
 // whether it carries one item or a hundred: only the first gap that is still open shrinks. A tile is 240 long, an item 60; a plain belt moves 12 a tick.
@@ -12,7 +15,9 @@ public sealed partial class Works
     public const int TileLong = 240, ItemLong = 60, MostTiles = 32, Lane = 256;
     private enum End : byte { None, Run, Side, Splitter, Store }
     private struct BeltTile { public int Thing, Tile, Run, EndAt, Long, Speed; public byte Dir; public Does Does; }
-    private struct Run { public int First, Tiles, Long, Speed, To, ToAt; public End End; public byte ToLane; public bool Free; }
+    /// <summary>Power: the share of its speed it may move at (a war yard's runs get it from the war's net, the colony's are always 1); Carry: what is left of a step over.
+    /// X0..Z1: the tiles it covers (its box, made with the run, so a picture can skip runs it doesn't see).</summary>
+    private struct Run { public int First, Tiles, Long, Speed, To, ToAt; public End End; public byte ToLane; public bool Free; public float Power, Carry; public int X0, Z0, X1, Z1; }
     private struct LaneState { public int Head, Count, Open, Tail; }
     /// <summary>Half 0 is the tile further north or west. Filter: that item always goes to half 1, everything else to half 0.</summary>
     private struct Splitter { public int Thing, Out0, Out1, Filter; public byte Turn0, Turn1; }
@@ -114,8 +119,13 @@ public sealed partial class Works
             r = _runCount++;
             if (r == _runs.Length) { Array.Resize(ref _runs, r * 2); Array.Resize(ref _lanes, r * 4); Array.Resize(ref _gap, r * 4 * Lane); Array.Resize(ref _item, r * 4 * Lane); Array.Resize(ref _runTile, r * 2 * MostTiles); }
         }
-        _runs[r] = new Run { First = chain[0], Tiles = chain.Count, Long = len, Speed = _tiles[chain[0]].Speed }; var tiles = CollectionsMarshal.AsSpan(_tiles); var end = 0;
-        for (var i = chain.Count - 1; i >= 0; i--) { ref var t = ref tiles[chain[i]]; t.Run = r; t.EndAt = end; end += t.Long; _runTile[r * MostTiles + i] = chain[i]; }
+        _runs[r] = new Run { First = chain[0], Tiles = chain.Count, Long = len, Speed = _tiles[chain[0]].Speed, Power = Yard ? _runs[r].Power : 1, X0 = int.MaxValue, Z0 = int.MaxValue, X1 = int.MinValue, Z1 = int.MinValue };
+        var tiles = CollectionsMarshal.AsSpan(_tiles); var end = 0; ref var made = ref _runs[r];
+        for (var i = chain.Count - 1; i >= 0; i--)
+        {
+            ref var t = ref tiles[chain[i]]; t.Run = r; t.EndAt = end; end += t.Long; _runTile[r * MostTiles + i] = chain[i]; int x = t.Tile % Map.N, z = t.Tile / Map.N;
+            made.X0 = Math.Min(made.X0, x); made.X1 = Math.Max(made.X1, x); made.Z0 = Math.Min(made.Z0, z); made.Z1 = Math.Max(made.Z1, z);
+        }
         Span<int> at = stackalloc int[Lane]; Span<ushort> what = stackalloc ushort[Lane];
         for (var lane = 0; lane < 2; lane++)
         {
@@ -163,13 +173,13 @@ public sealed partial class Works
     {
         for (var r = 0; r < _runCount; r++)
         {
-            ref var run = ref _runs[r]; if (run.Free) continue;
-            if (_lanes[r * 2].Count > 0) StepLane(ref run, r * 2);
-            if (_lanes[r * 2 + 1].Count > 0) StepLane(ref run, r * 2 + 1);
+            ref var run = ref _runs[r]; if (run.Free || run.Power <= 0) continue; run.Carry += run.Speed * run.Power; var step = (int)run.Carry; run.Carry -= step; if (step <= 0) continue;
+            if (_lanes[r * 2].Count > 0) StepLane(ref run, r * 2, step);
+            if (_lanes[r * 2 + 1].Count > 0) StepLane(ref run, r * 2 + 1, step);
         }
     }
 
-    private void StepLane(ref Run run, int l)
+    private void StepLane(ref Run run, int l, int step)
     {
         ref var s = ref _lanes[l]; var b = l * Lane + s.Head;
         if (_gap[b] == 0 && run.End != End.None && HandOn(ref run, l & 1, _item[b]))
@@ -177,7 +187,7 @@ public sealed partial class Works
             s.Head++; s.Count--; s.Open = 0; if (s.Count == 0) { s.Head = 0; s.Tail = run.Long; return; }
             b++; _gap[b] += ItemLong;
         }
-        var left = run.Speed; var i = s.Open;
+        var left = step; var i = s.Open;
         while (i < s.Count)
         {
             int g = _gap[b + i]; if (g == 0) { i++; continue; }
@@ -292,13 +302,67 @@ public sealed partial class Works
         p.Full = n * (float)ItemLong / (q.Long * 2); p.Holds = new Cargo((ushort)what, (ushort)n); p.Busy = moves ? 1 : 0;
     }
 
-    /// <summary>Every item on the belts inside a square of the map (metres), for close pictures. Returns how many were written.</summary>
+    // ---- Runs for the war and the picture (Build 4)
+
+    /// <summary>How many places for runs there are (some may be free: <see cref="RunUsed"/>).</summary>
+    public int RunSlots => _runCount;
+    public bool RunUsed(int r) => (uint)r < (uint)_runCount && !_runs[r].Free;
+    public int RunTiles(int r) => _runs[r].Tiles;
+    /// <summary>A run's box in tiles (both ends included).</summary>
+    public (int X0, int Z0, int X1, int Z1) RunBox(int r) { ref var run = ref _runs[r]; return (run.X0, run.Z0, run.X1, run.Z1); }
+    /// <summary>The share of its speed a run may move at (a war yard: its grid's share and the belts' speed; 0 stands still with its items on it).</summary>
+    public void SetRunPower(int r, float power) => _runs[r].Power = MathF.Max(0, power);
+    public float RunPower(int r) => _runs[r].Power;
+    /// <summary>Items on a run now, both lanes.</summary>
+    public int RunItems(int r) => _lanes[r * 2].Count + _lanes[r * 2 + 1].Count;
+
+    /// <summary>The straight stretches of every run, upstream first in each run, as many as fit. Nothing is allocated.</summary>
+    public int Strips(Span<BeltStrip> into)
+    {
+        var n = 0; var tiles = CollectionsMarshal.AsSpan(_tiles);
+        for (var r = 0; r < _runCount && n < into.Length; r++)
+        {
+            ref var run = ref _runs[r]; if (run.Free) continue; var a = 0;
+            for (var i = 1; i <= run.Tiles && n < into.Length; i++)
+            {
+                if (i < run.Tiles && tiles[_runTile[r * MostTiles + i]].Dir == tiles[_runTile[r * MostTiles + a]].Dir) continue;
+                ref var first = ref tiles[_runTile[r * MostTiles + a]]; ref var last = ref tiles[_runTile[r * MostTiles + i - 1]];
+                into[n++] = new BeltStrip(r, first.Tile, last.Tile, first.Dir, i - a, last.EndAt, first.EndAt + first.Long); a = i;
+            }
+        }
+        return n;
+    }
+    /// <summary>The items riding a stretch (both lanes), in the yard's own metres, as many as fit.</summary>
+    public int StripRiders(in BeltStrip strip, Span<Riding> into)
+    {
+        var r = strip.Run; if (!RunUsed(r)) return 0; var n = 0;
+        for (var lane = 0; lane < 2; lane++)
+        {
+            ref var s = ref _lanes[r * 2 + lane]; var b = (r * 2 + lane) * Lane + s.Head; var pos = 0;
+            for (var i = 0; i < s.Count; i++)
+            {
+                pos += _gap[b + i]; var mid = pos + ItemLong / 2; pos += ItemLong; if (mid < strip.Lo) continue; if (mid >= strip.Hi) break; if (n == into.Length) return n; into[n++] = Rider(r, lane, mid, _item[b + i]);
+            }
+        }
+        return n;
+    }
+    /// <summary>Where an item rides: the tile of its run that holds the place (counted back from the run's end) and its lane.</summary>
+    private Riding Rider(int r, int lane, int mid, ushort item)
+    {
+        ref var run = ref _runs[r]; var tiles = CollectionsMarshal.AsSpan(_tiles); var k = run.Tiles - 1; while (k > 0 && mid >= tiles[_runTile[r * MostTiles + k]].EndAt + tiles[_runTile[r * MostTiles + k]].Long) k--;
+        ref var t = ref tiles[_runTile[r * MostTiles + k]]; var f = (t.EndAt + t.Long - mid) / (float)TileLong; int dx = t.Dir == 0 ? 1 : t.Dir == 2 ? -1 : 0, dz = t.Dir == 1 ? 1 : t.Dir == 3 ? -1 : 0;
+        var o = lane == 0 ? -0.24f : 0.24f; var x = Map.Wx(t.Tile % Map.N + 0.5 + dx * (f - 0.5) - dz * o); var z = Map.Wx(t.Tile / Map.N + 0.5 + dz * (f - 0.5) + dx * o);
+        return new Riding(item, (float)x, (float)z, 0.8f, t.Dir);
+    }
+
+    /// <summary>Every item on the belts inside a square of the map (metres), for close pictures. Returns how many were written. Runs whose box lies outside are skipped whole (Build 4),
+    /// so the cost is by the runs and items in view, not by all of them.</summary>
     public int Riders(double x0, double z0, double x1, double z1, Span<Riding> into)
     {
         var n = 0; var tiles = CollectionsMarshal.AsSpan(_tiles);
         for (var r = 0; r < _runCount; r++)
         {
-            ref var run = ref _runs[r]; if (run.Free) continue;
+            ref var run = ref _runs[r]; if (run.Free) continue; if (Map.Wx(run.X1 + 1) < x0 || Map.Wx(run.X0) > x1 || Map.Wx(run.Z1 + 1) < z0 || Map.Wx(run.Z0) > z1) continue;
             for (var lane = 0; lane < 2; lane++)
             {
                 ref var s = ref _lanes[r * 2 + lane]; var b = (r * 2 + lane) * Lane + s.Head; var pos = 0; var k = run.Tiles - 1;
