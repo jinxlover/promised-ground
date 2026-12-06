@@ -35,3 +35,14 @@ Branch `track/b4-tankmodel`, worktree `E:/Dirtside-data/wt/b4-tankmodel`, cut fr
 - Are the renders right? Shape and colours are waiting for your yes.
 - I painted the gun's back pale (white) so the "neck" shows when the gun dips. The plan called it the gun's "iron back"; say if you want it black like the rest.
 - "1.5 m across" orange plate: read as 1.5 m across not counting the slot (so the plate is about 2.2 m with the slot in the middle) and 1.5 m long.
+
+## Review (wave 1 reviewer, 5 Dec)
+Read build_ox.py, the sidecars, the test and the six renders against VEHICLES.md "The Ox". Pivots, axes (Blender to game), neck sum (back rises 0.62 m at 22 degrees, clears the slot floor at +12), muzzle, coax, rear gun, collision boxes, number place, paint channels against crowd.frag and schemes.json, the PNG writer and the UV flip all check out. No code changed, so no checks were run.
+Left for the next round, not fixed here (the model is in the owner's render loop, `tank-renders/OWNER_LOOP.md`; changing it now would skip that loop):
+- **Neck test picture misreads the plan.** The plan says "gun down over a bank, a bug below": the tank should stand on the bank's top with the bug at its foot. `bank_and_bug()` puts a rising bank in front like a wall and the bug 1 m off the nose, inside the Ox's "can't see or hit within 6 m". Fix in the next round: tank on a plateau whose edge drops about 2.5 m ahead, bug about 11 m out at the bottom.
+- **The pale line on cut plate edges is missing** (VEHICLES.md section 2, "plates that are half bug", owner said yes). Belongs with the owner's "more detail" in round 2.
+- **Riders and the rear gun:** the rear gun's barrel runs 0.3 m from the right-hand seats at hip height. Round 2 moves the gun onto the rail; check the seats again then.
+- `exhaust_dir` points forward and up although the comment says the exhausts blow sideways (one direction serves both pipes). Harmless.
+For b4-ox (wave 3), besides the "machine" paint zones above:
+- `CrowdPart.Step` gives every human-side body its own size (0.97 to 1.03). Hull, turret and gun are three bodies, so pin the turret's and gun's size to the hull's, or the pieces slip up to 10 cm apart.
+- Bodies of radius 0.85 m or more push each other aside unless they ride a carrier: the turret and gun must ride (Carrier set), or they shove off the hull.
