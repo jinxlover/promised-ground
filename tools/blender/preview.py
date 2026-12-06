@@ -130,8 +130,9 @@ def setup_material(mat):
 
 def render(objects, path, view="three_quarter", size=900, samples=24, focus=None, distance=None, pitch=40.0,
            yaw=-30.0, ortho_scale=None, device="CPU", width=None, lens=50, sun_yaw=135.0, sun_pitch=18.0,
-           setup=True):
-    """Renders the objects on a snow plane under a low warm sun (like the game's look test)."""
+           setup=True, clear=False):
+    """Renders the objects on a snow plane under a low warm sun (like the game's look test).
+    clear (v0.1.1, the cards: tools/blender/render_cards.py): no ground, a see-through background and plain even light, so the shape reads."""
     scene = bpy.context.scene
     if setup:
         for mat in {m for o in objects if o.type == "MESH" for m in o.data.materials}:
@@ -159,19 +160,19 @@ def render(objects, path, view="three_quarter", size=900, samples=24, focus=None
     scene.cycles.transparent_max_bounces = 96
     scene.render.resolution_x = width or size
     scene.render.resolution_y = size
-    scene.render.film_transparent = False
+    scene.render.film_transparent = clear
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
     world = bpy.data.worlds.new("sky")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.7, 0.92, 1.0)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.8, 0.8, 0.8, 1.0) if clear else (0.62, 0.7, 0.92, 1.0)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 1.1 if clear else 0.9
     scene.world = world
 
     sun_data = bpy.data.lights.new("sun", "SUN")
-    sun_data.energy = 4.5
-    sun_data.color = (1.0, 0.9, 0.78)
+    sun_data.energy = 2.6 if clear else 4.5
+    sun_data.color = (1.0, 0.98, 0.95) if clear else (1.0, 0.9, 0.78)
     sun_data.angle = math.radians(2.0)
     sun = bpy.data.objects.new("sun", sun_data)
     scene.collection.objects.link(sun)
@@ -183,14 +184,16 @@ def render(objects, path, view="three_quarter", size=900, samples=24, focus=None
     centre = (lo + hi) / 2 if focus is None else Vector(focus)
     extent = (hi - lo).length
 
-    bpy.ops.mesh.primitive_plane_add(size=max(40.0, extent * 4))
-    ground = bpy.context.active_object
-    gmat = bpy.data.materials.new("preview_snow")
-    gmat.use_nodes = True
-    gmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.8, 0.82, 0.86, 1)
-    gmat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
-    ground.data.materials.append(gmat)
-    ground.location.z = lo.z if lo.z > -0.5 else 0.0
+    ground = None
+    if not clear:
+        bpy.ops.mesh.primitive_plane_add(size=max(40.0, extent * 4))
+        ground = bpy.context.active_object
+        gmat = bpy.data.materials.new("preview_snow")
+        gmat.use_nodes = True
+        gmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.8, 0.82, 0.86, 1)
+        gmat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+        ground.data.materials.append(gmat)
+        ground.location.z = lo.z if lo.z > -0.5 else 0.0
 
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)
@@ -211,5 +214,6 @@ def render(objects, path, view="three_quarter", size=900, samples=24, focus=None
     bpy.ops.render.render(write_still=True)
     # Leave the scene as it was for the next render.
     for o in (cam, sun, ground):
-        bpy.data.objects.remove(o)
+        if o is not None:
+            bpy.data.objects.remove(o)
     print("  preview", path)
