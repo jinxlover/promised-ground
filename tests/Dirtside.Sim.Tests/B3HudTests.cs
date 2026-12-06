@@ -4,7 +4,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Build 3, track hud: the depot's slider keeps what was chosen (item 11), and the resource strip's numbers (item 19).</summary>
+/// <summary>Build 3, track hud: the resource strip's numbers (item 19). The depot's slider went in v0.1.1, and its check with it.</summary>
 public class B3HudTests
 {
     private static readonly WarSetup Small = new(Half: 600, Apart: 600, Squads: 2, Bugs: 0);
@@ -15,20 +15,6 @@ public class B3HudTests
     private static int Depot(BattleSim s) { var kind = s.BuildingKinds.First(k => k.Name == "depot").Number; var all = new BuildingNow[256]; var n = s.CopyBuildings(all); return all[..n].First(b => b.Kind == kind && b.Side == Side.Humans).Number; }
     private static StoreNow Store(BattleSim s, int building, Good g) { var into = new StoreNow[16]; var n = s.CopyStore(building, into); for (var i = 0; i < n; i++) if (into[i].Good == g) return into[i]; throw new InvalidOperationException($"no {g} in {building}"); }
     private static StockNow Stock(BattleSim s, Good g) { var into = new StockNow[16]; var n = s.CopyStocks(Side.Humans, into); for (var i = 0; i < n; i++) if (into[i].Good == g) return into[i]; throw new InvalidOperationException($"no {g}"); }
-    private static int Percent(in StoreNow g) => (int)MathF.Round(g.Want * 100f / g.Most); // as the depot's panel reads it
-
-    /// <summary>Every value 0 to 100 sent from the slider reads back the same, for rounds and shells; a new depot reads 50.</summary>
-    [Fact]
-    public void TheDepotSliderKeepsWhatWasChosen()
-    {
-        using var s = BattleSim.NewWar(5, Small); var d = Depot(s); Set(Structure(s, d), "Built", 1f); s.Step();
-        Assert.Equal(50, Percent(Store(s, d, Good.Rounds))); Assert.Equal(50, Percent(Store(s, d, Good.Shells)));
-        for (var v = 0; v <= 100; v++)
-        {
-            s.Give(new Order(OrderKind.Want, d, What: v)); s.Step();
-            Assert.Equal(v, Percent(Store(s, d, Good.Rounds))); Assert.Equal(v, Percent(Store(s, d, Good.Shells)));
-        }
-    }
 
     /// <summary>Ready is what may be spent (promised goods aren't), and a standing depot adds room for 200 rounds, half of its 400.</summary>
     [Fact]

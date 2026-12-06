@@ -36,7 +36,7 @@ public sealed partial class BattleSim
                 if (o.Group < 0 && o.What == TakeUpGrid) { TakeUpGridAt(o); return; } // Build 4: belts and arms of a yard, by their cells
                 if (ours is null || ours == w.Ship || ours.Ruin) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
             }
-            case OrderKind.First: { if (ours is null) return; foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
+            case OrderKind.First: { if (ours is null || KindOf(ours).Does is Purpose.Depot) return; /* v0.1.1 (A2): never on a supply depot */ foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
             case OrderKind.Make:
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
@@ -53,7 +53,6 @@ public sealed partial class BattleSim
             }
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && (_d.Recipes[o.What].At != KindOf(ours).Name || !Unlocked(_d.Recipes[o.What].Needs))) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
             case OrderKind.Rally: if (ours is not null) Rally(ours, o); break; // the meeting point: the ground, or one of our buildings (Muster)
-            case OrderKind.Want: if (ours is not null) ours.Keep = Math.Clamp(o.What, 0, 100) / 100f; break;
             case OrderKind.Deconstruct: DeconstructOrder(o); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs)
             case OrderKind.Repair: RepairOrder(o); break; // Build 5: Engineers repair a vehicle (BattleSim.War.Jobs.cs)
             case OrderKind.FireMission: { if ((uint)o.Group < (uint)Infantry && _squads[o.Group] is { Trade: Trade.Armed } q) SowerOrder(q, o); break; } // Build 5: the Sower's fire mission (BattleSim.War.Armed.cs)

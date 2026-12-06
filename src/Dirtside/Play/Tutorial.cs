@@ -102,7 +102,7 @@ public sealed class Tutorial : IPlayPart
     private static bool Lit(PlayContext c, string name) => Of(c)?._ui is { } ui && ui.Where(name, out _);
     /// <summary>How often the player has done this since the step began.</summary>
     private static int Since(PlayContext c, string deed) => Of(c) is { } t ? c.Deeds.Times(deed) - t._was.GetValueOrDefault(deed) : 0;
-    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save", "press supply.want", "supply want"];
+    private static readonly string[] Watched = ["order attack", "order stop", "order hold", "order back", "order holdfire", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "group save"];
     private readonly Dictionary<string, int> _was = [];
     /// <summary>One of our mines stands on (finished: and is built on) the nearest found field of this ore to the ship.</summary>
     private static bool MineOn(PlayContext c, Good good, bool finished = false)

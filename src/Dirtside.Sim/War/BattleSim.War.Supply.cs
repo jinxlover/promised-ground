@@ -51,12 +51,12 @@ public sealed partial class BattleSim
     /// <summary>How many come out each time.</summary>
     private int OutEach(Structure s) => KindOf(s).Does switch { Purpose.HandFurnace => Math.Max(1, _d.Works.HandFurnace.Makes), Purpose.ElectricFurnace => Math.Max(1, _d.Works.ElectricFurnace.Makes), _ => s.Recipe >= 0 ? _d.Recipes[s.Recipe].Many : 1 };
 
-    /// <summary>What carriers try to keep there: a depot its share of ammunition (half of it rounds, half shells), a works what it needs for its recipe.</summary>
+    /// <summary>What carriers try to keep there: a depot all the room of its share of ammunition (half of it rounds, half shells; v0.1.1: no slider, it fills), a works what it needs for its recipe.</summary>
     private int WantOf(Structure s, Good g)
     {
         var d = KindOf(s); if (!s.Stands) return 0; if (g == Good.Rockets && !RocketsOpen()) return 0;
-        if (d.Does == Purpose.Depot) return Ammo(g) ? (int)MathF.Round(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / AmmoKinds()) : 0;
-        if (d.Does == Purpose.RepairDepot) return g == Good.Rockets ? (int)MathF.Round(Math.Max(0, _d.RepairDepot.RocketsRoom) * (s.Keep >= 0 ? s.Keep : 1)) : 0; // Build 5: the repair depot keeps rockets for the Sower
+        if (d.Does == Purpose.Depot) return Ammo(g) ? d.Holds / AmmoKinds() : 0;
+        if (d.Does == Purpose.RepairDepot) return g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0; // Build 5: the repair depot keeps rockets for the Sower
         if (!Maker(s)) return 0; var each = InEach(s, g); if (each <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (InEach(s, (Good)k) > 0) inputs++; return Math.Max(each, d.Holds / Math.Max(1, inputs));
     }
 
@@ -253,11 +253,11 @@ public sealed partial class BattleSim
         if (_w is null) return -1; Structure? best = null; var bd = 1e9f; foreach (var s in _w.Buildings) { var d = KindOf(s); if (s.Side != Side.Humans || !s.Stands || d.Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var far = Vector2.Distance(new(s.X, s.Z), new(x, z)); if (far < d.Reach && far < bd) { bd = far; best = s; } } return best?.Number ?? -1;
     }
 
-    /// <summary>Minutes of fighting the squads round a depot have in it: its crates of rounds, by how many squads it serves and what a squad uses in a minute of fighting. -1: not a depot of ours.</summary>
-    public float FightLeft(int depot)
+    /// <summary>v0.1.1 (A2): boxes of rounds in our standing stores within reach of X, Z: the ship, supply depots and (once the supply track adds them) ammo crates. It replaced FightLeft.</summary>
+    public int RoundsNear(float x, float z, float reach)
     {
-        if (_w is null || Find(depot) is not { } s || s.Side != Side.Humans || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) return -1; var reach = KindOf(s).Reach; var squads = 0;
-        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0 || q.Trade != Trade.Soldiers) continue; float dx = q.X - s.X, dz = q.Z - s.Z; if (dx * dx + dz * dz < reach * reach) squads++; }
-        return s.Has[(int)Good.Rounds] / (Math.Max(1, squads) * MathF.Max(0.01f, _d.Supply.CratesPerMinute));
+        if (_w is null) return 0; var n = 0; var r2 = reach * reach;
+        foreach (var s in _w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz <= r2) n += s.Has[(int)Good.Rounds]; }
+        return n;
     }
 }

@@ -94,7 +94,7 @@ public class B5SupplyTests
     [Fact]
     public void A_supply_depot_full_of_ammunition_still_takes_factory_goods()
     {
-        using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80); depot.Keep = 1;
+        using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80);
         foreach (var g in new[] { Good.Rounds, Good.Shells, Good.Rockets }) depot.Has[(int)g] = (int)Call(s, "MostOf", depot, g)!;
         Assert.True(depot.Has[(int)Good.Rockets] > 0, "a third of the supply depot is for rockets after Rocketry");
         Assert.Equal(s.Data.Buildings[Kind(s, "depot")].GoodsRoom, (int)Call(s, "MostOf", depot, Good.Iron)!);

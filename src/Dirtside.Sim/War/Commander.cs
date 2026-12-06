@@ -300,7 +300,7 @@ internal sealed partial class Commander
         if (s.QuietSince < 0 || Since(s.QuietSince) < _d.Pause) { s.Why = Code(WhyQuiet, n); return; }
         for (var k = 0; k < _sn; k++) { ref var g = ref _groups[_soldiers[k]]; if (s.Role[g.Number] == (byte)AideRole.Front && g.Ammo < _d.AmmoGo) { s.Why = Code(WhyAmmo, n); return; } }
         var depot = _eyes.DepotFor(next.X, next.Y); if (depot < 0) { s.Why = Code(WhyDepot, n); return; }
-        if (_eyes.FightLeft(depot) < _d.FightGo) { s.Why = Code(WhyRounds, n); return; }
+        if (_eyes.RoundsNear(next.X, next.Y, DepotReach()) < _d.RoundsGo) { s.Why = Code(WhyRounds, n); return; } // v0.1.1 (A2): boxes of rounds near the next line, not minutes
         if (_tick - s.NoGroundAt < 10 * ISimView.TicksPerSecond) { s.Why = Code(WhyNoGround, n); return; }
         var i = s.LineN; if (!Plan(i, next, Dir(fm))) { s.Why = Code(WhyNoGround, n); return; }
         s.LineN++; s.Next = i; Stage(AideStage.Dig); s.Why = Code(WhyDig, i);
@@ -442,6 +442,8 @@ internal sealed partial class Commander
         var p = park + new Vector2(j % 4 * 8 - 12, 0); var t = Sum(AideRole.Park, _s.Front, j, 1, 0); if (!Due(g, t, p)) return; Tell(g.Number, AideRole.Park, t, new Told(OrderKind.Move, g.Number, p.X, p.Y));
     }
     private static int s_building(int number) => number << 25;
+    /// <summary>v0.1.1: how far a supply depot serves (war.json depot reach), the reach in which rounds count for the next line.</summary>
+    private float DepotReach() { var kinds = _eyes.BuildingKinds; var r = 0f; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Does == Purpose.Depot) r = MathF.Max(r, kinds[i].Reach); return r > 0 ? r : 250; }
 
     // ---- What it says: one sentence, made once for every line number, so a look allocates nothing.
 

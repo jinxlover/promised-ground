@@ -53,7 +53,7 @@ public sealed partial class BattleSim : IWar
 
     public int CopyStore(int building, Span<StoreNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], WantOf(s, (Good)g), most); } return n;
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], most); } return n;
     }
 
     public int CopyQueue(int building, Span<QueueNow> into)

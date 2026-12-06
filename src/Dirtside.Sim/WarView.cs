@@ -128,7 +128,7 @@ public readonly record struct BuildingNow(int Number, int Kind, Side Side, float
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None); // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders)
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
-public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
+public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most);
 
 /// <summary>One kind of goods over a whole side. In, Out: each minute, over the last two. Ready: what can be used now; Most: room for it in all stores (0: not counted).</summary>
 public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);
@@ -260,8 +260,8 @@ public interface IWar : ICommanded
     string WhyShort(int group, out bool cut);
     /// <summary>The building whose store serves this place, or -1.</summary>
     int DepotFor(float x, float z);
-    /// <summary>Minutes of fighting the squads round this depot (or the ship) have in it, from its crates of rounds: the number for the front. -1: not one of our stores.</summary>
-    float FightLeft(int depot) => -1;
+    /// <summary>v0.1.1 (A2): boxes of rounds in our standing stores (the ship, supply depots, ammo crates) within reach of X, Z. It replaced FightLeft (the AI commander waits on it).</summary>
+    int RoundsNear(float x, float z, float reach) => 0;
 
     /// <summary>Whether time may run fast now: nothing fights, no awake bugs near our people or buildings, nothing was lost in the last tick. Why: what forbids it, in plain words.</summary>
     bool Quiet(out string why);

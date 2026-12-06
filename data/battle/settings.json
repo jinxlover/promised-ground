@@ -295,7 +295,7 @@
       "keepPerLine": { "name": "Squads left on each such line", "means": "", "range": [0, 10] },
       "reserveBack": { "name": "The reserve stands behind by (m)", "means": "", "range": [0, 500] },
       "ammoGo": { "name": "It moves up only with ammunition above", "means": "", "range": [0, 1], "unit": "%" },
-      "fightGo": { "name": "Minutes of fighting in the supply depot before it moves up", "means": "", "range": [0, 120] },
+      "roundsGo": { "name": "Boxes of rounds near the next line before it moves up", "means": "In the ship, supply depots and ammo crates.", "range": [0, 100] },
       "breakShare": { "name": "A line falls back with this much left", "means": "", "range": [0, 1], "unit": "%" },
       "retake": { "name": "Quiet seconds before it sets a line in order", "means": "", "range": [0, 300] },
       "stopShort": { "name": "It stops this far from its goal (m)", "means": "", "range": [0, 10000] },
@@ -314,7 +314,6 @@
     } },
     { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
       "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
-      "lowDepot": {"name": "Supply depots are kept filled to", "means": "Unless you set one yourself.", "range": [0, 1], "unit": "%"},
       "truckCarries": {"name": "A truck carries", "means": "Pieces of one kind of goods. Research may raise it.", "range": [1, 2000]},
       "truckLoading": {"name": "Seconds to load one piece", "means": "And to unload it.", "range": [0, 5]},
       "bombsPerShell": {"name": "Mortar bombs from one shell", "means": "Mortars need less.", "range": [1, 20]},
@@ -324,7 +323,6 @@
       "least": {"name": "Smallest load worth a drive", "means": "Pieces. Less waits until there is more.", "range": [1, 200]},
       "digRich": {"name": "Ore in a field for a mine's ordinary speed", "means": "Richer fields dig faster, poorer ones slower.", "range": [100, 500000]},
       "digMost": {"name": "A mine on a rich field digs at most (times)", "means": "Its ordinary speed. It never digs slower than a quarter.", "range": [1, 10]},
-      "cratesPerMinute": {"name": "Crates a squad uses in a minute of fighting", "means": "Only for the minutes of fighting a supply depot shows.", "range": [0.1, 20]},
       "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]},
       "shipKeeps": {"name": "The ship keeps for building", "means": "Of each ore and food. Works are brought only what the ship has above this.", "range": [0, 5000]}
     } },

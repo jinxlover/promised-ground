@@ -41,7 +41,7 @@ public enum OrderKind : byte
     Build,
     /// <summary>Group = building: an unfinished one is given up and its price comes back, a finished one is taken down for half.</summary>
     Remove,
-    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer.</summary>
+    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer. v0.1.1: refused for supply depots and ammo crates.</summary>
     First,
     /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already.
     /// At a fitting hall: What = the kit (<see cref="KitInfo.Number"/>), X = the squad's group number + 1.</summary>
@@ -52,8 +52,6 @@ public enum OrderKind : byte
     Switch,
     /// <summary>Group = headquarters: who is made there goes to X, Z. What = the building's <see cref="BuildingNow.Number"/> + 1 that they go to (0: the ground at X, Z).</summary>
     Rally,
-    /// <summary>Group = building: trucks keep What percent of its room filled, 0 to 100.</summary>
-    Want,
     /// <summary>Group = Engineers: mend the building What, or (-1) whatever is nearest to X, Z.</summary>
     Mend,
 

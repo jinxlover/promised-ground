@@ -36,16 +36,14 @@ public sealed partial class BattleData
     public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null) { public Cost Cost => new(Iron, Copper, Coal, Food); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
-    /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
     /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>
     /// <param name="TruckLoading">Seconds to load or unload one piece.</param>
     /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it; no truck drives it meanwhile.</param>
     /// <param name="Least">The smallest load worth a drive.</param>
     /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
-    /// <param name="CratesPerMinute">Crates of rounds a squad uses in a minute of fighting: only for the minutes a depot shows.</param>
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
     /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
-    public sealed record SupplyData(float Fetch, float LowDepot, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float CratesPerMinute, float ScorchEvery, int ShipKeeps = 100);
+    public sealed record SupplyData(float Fetch, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100);
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
@@ -102,7 +100,7 @@ public sealed partial class BattleData
     public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15, float Grid = 1, float RowGap = 1.5f); // Build 5 (b5-ghosts): Grid: free buildings snap to a world grid of so many metres; RowGap: metres between buildings laid in a dragged row
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
-        int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
+        int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, int RoundsGo = 6, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
         float HelpReach = 150, int MinSquads = 2, float Think = 2, float BunkerReach = 40,
         float HqNear = 400, float InnerClear = 15, float SupportGap = 35, float FieldClear = 60, float SideLong = 60, int SidesLeast = 6, int SidesMost = 16, float GateWide = 6, int SupportSides = 3,
         float ReserveLong = 40, int OutlinesAhead = 3, float ThreatReach = 800, float ThreatHalfLife = 600, float HiveWeight = 20, float QuietWeight = 2, float CounterWait = 10,
