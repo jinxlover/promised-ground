@@ -3,7 +3,12 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>Ore in the ground of a war's map. Found: we know of it. FoundBugs: the Hive knows of it (its bodies have been near it, or it lay beside the Hive at the start).</summary>
-internal sealed class Patch { public Good Good; public float X, Z, Radius; public int Left, Full; public bool Found, FoundBugs; }
+internal sealed class Patch
+{
+    public Good Good; public float X, Z, Radius; public int Left, Full; public bool Found, FoundBugs;
+    /// <summary>What our mines dig out of it (Build 4): an iron field gives iron ore, which a furnace smelts into iron; the rest come out as they are. The Hive's digs take <see cref="Good"/> itself.</summary>
+    public Good Dug => Good == Good.Iron ? Good.IronOre : Good;
+}
 
 /// <summary>A war's map as the rules keep it. A real planet comes from <see cref="PlanetMap"/>; the small proving ground is made here: the ship in the east, the Hive in the west, a little ore near each, the rich fields between them and on the sides. Nobody has been here before: no roads, no houses, no trenches.</summary>
 internal sealed class Planet
@@ -18,7 +23,7 @@ internal sealed class Planet
         var earth = new Earth(m.Land, m.Overview); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive), FoundBugs = f.Start && Vector2.Distance(new(f.X, f.Z), m.Hive) <= Vector2.Distance(new(f.X, f.Z), m.Ship) }).ToArray();
         return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m } };
     }
-    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron ore", "copper ore", "coal", "food", "howitzer", "mortar"];
+    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron", "copper ore", "coal", "food", "howitzer", "mortar", "iron ore"]; // by Good: what a load is
 
     /// <summary>The ground a war is fought on: a planet, or below <see cref="PlanetMap.Least"/> the small proving ground.</summary>
     public static BattleField Field(ulong seed, WarSetup w, BattleData d)

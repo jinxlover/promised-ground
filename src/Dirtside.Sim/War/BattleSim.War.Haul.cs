@@ -16,7 +16,9 @@ internal struct LineCut { public int From, To, Until; public float X, Z; }
 internal sealed class Haulage : ILoaded
 {
     public const int MostLines = 1024, MostCuts = 64, MostJobs = 2048; public const byte NoTruck = 1, Empty = 2;
-    public Haul[] Trucks = []; public int[] WorksAt = [], WorksSlot = []; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN; public readonly LineCut[] Cuts = new LineCut[MostCuts];
+    public Haul[] Trucks = []; public int[] WorksAt = [], WorksSlot = [];
+    /// <summary>Build 4, by worker: seconds he has stood with nothing to do; after works.idleLeave he walks back to the ship and is gone. WentHome: those gone since the news last said so.</summary>
+    public float[] Idle = []; public int WentHome; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN; public readonly LineCut[] Cuts = new LineCut[MostCuts];
     /// <summary>By building place: seconds of work since its ground was last burnt, and how often it was.</summary>
     public readonly float[] Burnt = new float[WarState.Most]; public readonly int[] Scorched = new int[WarState.Most];
     /// <summary>By building place, as last planned: ammunition wanted by the depots that are filled from it (rounds, shells).</summary>
@@ -25,8 +27,8 @@ internal sealed class Haulage : ILoaded
     [Made("scratch of one planning")] public float[] Key = [], Home = []; [Made("scratch of one planning")] public int[] Order = [], Need = [], Crew = [], Free = []; [Made("scratch of one planning")] public Job[] Jobs = []; [Made("scratch")] public int JobsN, FreeN;
 
     public Haulage() { }
-    public Haulage(int trucks, int workers) { Trucks = new Haul[trucks]; WorksAt = new int[workers]; WorksSlot = new int[workers]; Array.Fill(WorksAt, -1); ((ILoaded)this).Loaded(); }
-    void ILoaded.Loaded() { Key = new float[WarState.Most]; Home = new float[WarState.Most]; Order = new int[WarState.Most]; Need = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; Free = new int[Trucks.Length]; Jobs = new Job[MostJobs]; }
+    public Haulage(int trucks, int workers) { Trucks = new Haul[trucks]; WorksAt = new int[workers]; WorksSlot = new int[workers]; Idle = new float[workers]; Array.Fill(WorksAt, -1); ((ILoaded)this).Loaded(); }
+    void ILoaded.Loaded() { if (Idle.Length != WorksAt.Length) Idle = new float[WorksAt.Length]; /* a save from before Build 4 */ Key = new float[WarState.Most]; Home = new float[WarState.Most]; Order = new int[WarState.Most]; Need = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; Free = new int[Trucks.Length]; Jobs = new Job[MostJobs]; }
     public int ExtraOf(int slot) => (uint)slot < WarState.Most ? Extra[slot * 2] + Extra[slot * 2 + 1] : 0;
 }
 
@@ -121,6 +123,7 @@ public sealed partial class BattleSim
             Move(i, ref b, 0, 0, false); Do(ref b, u.Stage is 2 or 4 ? Act.Work : Act.Idle); return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Go) { if (GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) Do(ref b, Act.Work); else Do(ref b, Act.Run); return; }
+        if (b.Role == Role.Hand && t.Duty == Duty.Leave) { if (GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Walk * b.Pace, HomeNear() - 1)) Do(ref b, Act.Idle); else Do(ref b, Act.Walk); return; } // Build 4: back to the ship; Workers() takes him off there
         Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle);
     }
 
@@ -128,11 +131,12 @@ public sealed partial class BattleSim
 
     // ---- Workers: once a second, one thread. Mines, farms and works that need people get the nearest free ones; those who arrived are their crew.
 
-    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works;
+    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works or Purpose.HandFurnace;
 
     private void Workers()
     {
         var w = _w!; var h = _haul; var n = w.Buildings.Count; Array.Clear(h.Crew, 0, n); for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (s.Side == Side.Humans && Crewed(KindOf(s).Does)) s.Crew = 0; }
+        GoingHome();
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
             if (h.WorksAt[u] < 0) continue; var i = FirstWorker + u; var s = Store(h.WorksAt[u], h.WorksSlot[u]); if (!_b[i].Able || s is null || h.Crew[s.Slot] >= KindOf(s).Crew) { Unwork(u); continue; }
@@ -147,6 +151,36 @@ public sealed partial class BattleSim
                 if (best < 0) return; var at = h.Crew[k]++; h.WorksAt[best] = s.Number; h.WorksSlot[best] = k; var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; Toward(FirstWorker + best, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a));
             }
         }
+    }
+
+    // ---- Build 4: workers who are not needed go back to the ship. Once a second, one thread (from Workers()).
+    // A worker with no work (replaced, his building gone, or never given any) who has stood idle works.idleLeave seconds walks back to the ship and is gone there: no corpse, no food back,
+    // and his place is free for a new one. ADDITION to the owner's words: nobody leaves, and the clock stands, while an outline of a building that wants workers waits to be built,
+    // so workers bought ahead of building stay. News: "N workers went back to the ship" once the last of a group is gone.
+
+    /// <summary>How near the ship a worker going home is there.</summary>
+    private float HomeNear() { var d = KindOf(_w!.Ship); return MathF.Max(d.HalfWide, d.HalfDeep) + 4; }
+
+    /// <summary>An outline of ours that will want workers when it stands: then nobody goes home.</summary>
+    private bool CrewWaits() { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Crewed(KindOf(s).Does) && KindOf(s).Crew > 0) return true; return false; }
+
+    private void GoingHome()
+    {
+        var w = _w!; var h = _haul; var ship = w.Ship; if (ship.Ruin || h.Idle.Length != h.WorksAt.Length) return; var waits = CrewWaits(); var wait = MathF.Max(0, _d.Works.IdleLeave); var near = HomeNear(); var leaving = false;
+        for (var u = 0; u < h.WorksAt.Length; u++)
+        {
+            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0) { h.Idle[u] = 0; continue; }
+            if (t.Duty == Duty.Leave)
+            {
+                if (waits) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // an outline came: he stays where he is
+                float dx = ship.X - b.X, dz = ship.Z - b.Z; if (dx * dx + dz * dz > near * near) { leaving = true; continue; }
+                b.Act = Act.Dead; b.Hp = 0; TakeOff(i); h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; h.WentHome++; continue; // gone into the ship: the slot is free for a new worker
+            }
+            if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; continue; } // busy at something else (walking, digging)
+            if (waits) continue; h.Idle[u] += 1; if (h.Idle[u] < wait) continue;
+            float ax = ship.X - b.X, az = ship.Z - b.Z; t = new Task { Duty = Duty.Leave, X = ship.X, Z = ship.Z, Node = -1, Other = ship.Number, Way = ax * ax + az * az < 80 * 80 ? 0 : 1 + w.Ways.Ask(ship.X, ship.Z, _tick, b.X, b.Z) }; leaving = true;
+        }
+        if (h.WentHome > 0 && !leaving) { Tell(NewsKind.Told, h.WentHome == 1 ? "1 worker went back to the ship" : $"{h.WentHome} workers went back to the ship", ship.X, ship.Z); h.WentHome = 0; }
     }
 
     private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(x, z, _tick, b.X, b.Z) }; }
@@ -177,12 +211,12 @@ public sealed partial class BattleSim
         // Works: their inputs from the nearest store that has them, in any direction; what they made, to the ship.
         for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; if (!Ours(s, Purpose.Works) || s.Recipe < 0) continue; var r = _d.Recipes[s.Recipe];
+            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var many = OutEach(s); // works, and the hand furnace (Build 4)
             for (var g = 1; g < WarState.Goods; g++)
             {
-                if (r.Cost[(Good)g] <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + r.Many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
+                if (InEach(s, (Good)g) <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
-                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters) || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
+                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters or Purpose.HandFurnace) || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
                 if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First);
             }
         }
@@ -191,8 +225,9 @@ public sealed partial class BattleSim
         for (var k = 0; k < n; k++)
         {
             var s = w.Buildings[k]; var p = s.Side == Side.Humans && s.Stands ? KindOf(s).Does : Purpose.Bank; if (p is not (Purpose.Mine or Purpose.Farm or Purpose.Depot)) continue; var over = p == Purpose.Depot ? -OreRoom(s) : 0;
-            for (var g = (int)Good.Iron; g <= (int)Good.Food; g++)
+            foreach (var good in Bulk) // an explicit list: iron ore lies at the end of the goods (Build 4)
             {
+                var g = (int)good;
                 var free = s.Has[g] - s.Going[g]; if (free <= 0 || free < Math.Max(su.Least, Math.Min(su.TruckCarries, KindOf(s).Holds) / 2) && over <= 0 && s.Has[g] < KindOf(s).Holds) continue; /* a mine waits for half a load */ Structure? to = null; var bd = float.MaxValue; var room = 0;
                 for (var o = 0; o < n; o++)
                 {
@@ -207,8 +242,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Something to carry. First: for the building put first. Soon: ore that lies where ammunition should, which goes right after ammunition.</summary>
-    /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.</summary>
-    private int Spare(Structure x, Good g) => x.Has[(int)g] - x.Going[(int)g] - (KindOf(x).Does == Purpose.Headquarters && !Ammo(g) ? _d.Supply.ShipKeeps : 0);
+    /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.
+    /// A hand furnace gives only the iron it made (Build 4), and the ship keeps no iron ore: nothing is built of it.</summary>
+    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (p == Purpose.HandFurnace && g != Good.Iron) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g != Good.IronOre ? _d.Supply.ShipKeeps : 0); }
 
     private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {
