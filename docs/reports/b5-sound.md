@@ -35,7 +35,7 @@ after the owner's yes.
    I did not publish; the lead republishes artifact a8329aab-f267-436b-9449-d332c968985f.
 
 ## Files
-Track: tools/audio/apply_votes.py, tools/audio/README.md, assets/audio/* (bank.json, 98 *_pick wavs, old groups deleted),
+Track: tools/audio/apply_votes.py, tools/audio/README.md, assets/audio/* (bank.json, 105 *_pick wavs, old groups deleted),
 data/audio.json, assets/CREDITS.md, src/Dirtside/Play/PlaySound.cs, src/Dirtside/Audio/AudioData.cs and SoundTable.cs (the waiting
 list; outside the brief's file list, needed so silence is not a broken bank), tests/Dirtside.Tests/B5SoundTests.cs (new),
 SoundsTests.cs (its "no silent sound" line now allows exactly the waiting ones). View.cs not touched.
