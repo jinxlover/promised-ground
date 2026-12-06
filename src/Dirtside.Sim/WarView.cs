@@ -125,7 +125,7 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 /// Dug: a bit for each piece of a line (builders.lineStep metres; foxholes one piece each), set when that piece is dug, in any order (builders W2; 0: read Built as before). Waiting: an ordered
 /// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).</summary>
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
-    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false);
+    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None); // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders)
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
@@ -177,7 +177,7 @@ public readonly record struct AideLineNow(int Number, float AX, float AZ, float 
 public readonly record struct YardView(int Number, float X, float Z, float Half, int Things, int Riders, int Lanes);
 /// <summary>One thing on a yard's grid. Kind: its building kind (<see cref="BuildingInfo.Number"/>). Dir 0..3 as <see cref="Order.Dir"/>. Busy 0..1. Power: the share of its need it gets, 0..1.
 /// Built: 0..1 while Engineers build it (yards track: a ghost until 1). Cells are counted from the yard's north-west corner, 0..cells-1, x east and z south; X, Z: its middle in metres.</summary>
-public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power, float Built = 1, float X = 0, float Z = 0);
+public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power, float Built = 1, float X = 0, float Z = 0, Good Short = Good.None); // Build 5 (gaps): Short: a ghost not yet paid whose goods are short, of what (None: not waiting for goods)
 /// <summary>A strip of belt in a yard, for the painted, arrowed tiles: from cell to cell, which way it runs, how fast its surface moves (m/s), and the riders on it from First, Count of them.</summary>
 public readonly record struct LaneStrip(int Yard, int FromX, int FromZ, int ToX, int ToZ, byte Dir, float Speed, int First, int Count);
 /// <summary>One item riding a belt: where it is and what it is (<see cref="Good"/>).</summary>

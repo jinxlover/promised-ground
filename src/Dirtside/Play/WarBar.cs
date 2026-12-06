@@ -382,15 +382,34 @@ public sealed class WarBar : IPlayPart
         for (var i = 0; i < _mineN; i++)
         {
             ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind];
-            if (b.Waiting && ui is Ui u && u.Project is { } project && project(new Vector2(b.X, b.Z), MathF.Max(2, k.Height) + 2.5f, out var at) && at.X > -30 && at.Y > -30 && at.X < ui.Size.X + 30 && at.Y < ui.Size.Y + 30)
+            if (b.Waiting && b.Short != Good.None && ui is Ui u && u.Project is { } project && project(new Vector2(b.X, b.Z), MathF.Max(2, k.Height) + 2.5f, out var at) && at.X > -30 && at.Y > -30 && at.X < ui.Size.X + 30 && at.Y < ui.Size.Y + 30)
             {
-                var box = new Vector2(22, 22); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 5); ui.TextAt(at, "!", Dark with { W = on }, 17, true); // the flashing icon: goods are short
+                var box = new Vector2(22, 22); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 5); ui.TextAt(at, "!", Dark with { W = on }, 17, true); // the flashing icon: goods are short (Build 5 gaps: only while they are)
             }
             if (mouse is { } m && hovered < 0 && Over(b, k, m)) hovered = i;
         }
-        if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind];
-        var words = h.Waiting ? $"{kind.Shown} waits for goods{ShortOf(c, h.Number)}. It costs {Price(kind.Cost)}" : h.Teams == 0 ? "Waiting for builders" : h.Built <= 0 ? "Builders are on their way" : $"Being built: {h.Built:P0}";
-        c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, h.Waiting ? Waits : Ui.Bone, 14);
+        if (WaitingGrid(c, ui, on, hovered < 0 ? mouse : null) || hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
+        var words = shortNow ? $"{kind.Shown} waits for goods: short of {_war!.NameOf(h.Short).ToLowerInvariant()}. It costs {Price(kind.Cost)}" : h.Teams == 0 ? "Waiting for builders" : h.Built <= 0 ? "Builders are on their way" : $"Being built: {h.Built:P0}";
+        c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
+    }
+
+    /// <summary>Build 5 (gaps; item 9, the owner: a flashing icon over a waiting ghost while goods are short, and a hover saying why): belt and inserter ghosts on a yard's grid, laid but not
+    /// paid, whose goods are short (YardThing.Short). One icon for a run of them (none within 26 pixels of the last); under the mouse, what it waits for. True: the hover was one of them.</summary>
+    private bool WaitingGrid(PlayContext c, IUi ui, float on, Vector2? mouse)
+    {
+        AskYards(); var last = new Vector2(-1000); var hovered = -1; var near = LineDraw.Cell * 0.75f;
+        for (var i = 0; i < _gridThingsN; i++)
+        {
+            ref var t = ref _gridThings[i]; if (t.Short == Good.None || t.Built >= 1) continue;
+            if (ui is Ui u && u.Project is { } project && project(new Vector2(t.X, t.Z), 2.5f, out var at) && at.X > -30 && at.Y > -30 && at.X < ui.Size.X + 30 && at.Y < ui.Size.Y + 30 && Vector2.DistanceSquared(at, last) > 26 * 26)
+            {
+                last = at; var box = new Vector2(18, 18); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 4); ui.TextAt(at, "!", Dark with { W = on }, 15, true);
+            }
+            if (mouse is { } m && hovered < 0 && MathF.Abs(m.X - t.X) <= near && MathF.Abs(m.Y - t.Z) <= near) hovered = i;
+        }
+        if (hovered < 0 || (uint)_gridThings[hovered].Kind >= (uint)_every.Count) return false; ref var h = ref _gridThings[hovered]; var kind = _every[h.Kind];
+        c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), 1.5f, Labels.Chosen, $"{kind.Shown} waits for goods: short of {_war!.NameOf(h.Short).ToLowerInvariant()}. It costs {Price(kind.Cost)}", Waits, 14);
+        return true;
     }
     /// <summary>The mouse is over an ordered building's footprint, or near an ordered line.</summary>
     private static bool Over(in BuildingNow b, in BuildingInfo k, Vector2 m)
@@ -399,8 +418,6 @@ public sealed class WarBar : IPlayPart
         if (b.Long > 0) return MathF.Abs(Vector2.Dot(d, f)) <= b.Long / 2 + 1 && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= 2.5f;
         return MathF.Abs(Vector2.Dot(d, f)) <= MathF.Max(1.5f, k.HalfDeep) && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= MathF.Max(1.5f, k.HalfWide);
     }
-    /// <summary>": short of iron", from the place the picture is given (PlaceView.Short).</summary>
-    private string ShortOf(PlayContext c, int number) { foreach (ref readonly var p in c.Live.Sim.Places) if (p.Id == number) return p.Short == Good.None ? "" : $": short of {_war!.NameOf(p.Short).ToLowerInvariant()}"; return ""; }
 
     /// <summary>The ghost's words: why not, or the price and time; a line's length; for a mine, which ore lies under it and how much is left.</summary>
     private string Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
