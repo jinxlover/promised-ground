@@ -580,7 +580,7 @@ internal sealed partial class Commander
         {
             ref var g = ref _groups[_sowers[k]]; var at = park + side * ((k - (_wn - 1) / 2f) * 14);
             if (g.Doing == "Firing") continue;
-            if (g.Doing == "Holding" && g.Ammo > 0 && (s.SowerAt[g.Number] < 0 || Since(s.SowerAt[g.Number]) >= 15) && Target(g, out var tx, out var tz))
+            if (_war.Awake && g.Doing == "Holding" && g.Ammo > 0 && (s.SowerAt[g.Number] < 0 || Since(s.SowerAt[g.Number]) >= 15) && Target(g, out var tx, out var tz))
             {
                 s.SowerAt[g.Number] = _tick; _hand(KeySower + g.Number, new Told(OrderKind.FireMission, g.Number, tx, tz, tx, tz)); continue;
             }
