@@ -18,7 +18,7 @@ public sealed partial class BattleData
 
     /// <summary>A6.2 (opening W1): colonies grow on ore fields with at least FieldLeast ore; a colony's size follows its field (BugsPerOre bugs a piece of ore, NestsLeast to NestsMost nests);
     /// at least FromShip m from our ship, FromHive m from the Hive, Apart m from each other. No count: as many as the planet's fields allow.</summary>
-    public sealed record ColoniesData(int FieldLeast = 25000, float BugsPerOre = 0.01f, int NestsLeast = 1, int NestsMost = 6, float FromShip = 3500, float FromHive = 3000, float Apart = 2500);
+    public sealed record ColoniesData(int FieldLeast = 180000, float BugsPerOre = 0.002f, int NestsLeast = 1, int NestsMost = 6, float FromShip = 3500, float FromHive = 3000, float Apart = 4000);
 
     /// <summary>A6.7 (opening W1): the Builder bug (Mason). PerNest: builders a nest brings; Build: growth one builder adds each second, as a share of the work's own pace; Most: builders
     /// counted at one work; Reach: metres from the work.</summary>
