@@ -71,6 +71,16 @@ public sealed partial class BattleSim
         return best;
     }
 
+    /// <summary>The player's Repair order (the hammer on a hurt vehicle, place-rules W3): Engineers in hand repair the vehicle of body Id What, or (What -1) the hurt one nearest X, Z
+    /// within 12 m. Assigned, so no range; the team's anchor moves there. A Plough or anyone else: nothing.</summary>
+    private void RepairOrder(in Dirtside.Sim.Order o)
+    {
+        if ((uint)o.Group >= (uint)Infantry || _squads[o.Group] is not { Trade: Trade.Engineers, Able: > 0 } q) return; var t = -1;
+        if (o.What >= 0) { var i = SlotOf(o.What); if (i >= FirstTruck && i < FirstTruck + TruckSlots) t = i - FirstTruck; }
+        else { var bd = 12f * 12f; for (var v = 0; v < TruckSlots; v++) { if (!VehicleHurt(v)) continue; var d = Vector2.DistanceSquared(VehicleAt(v), new(o.X, o.Z)); if (d < bd) { bd = d; t = v; } } }
+        if (t < 0 || !VehicleHurt(t)) return; q.Site = RepairBase + t; q.SiteAt = -1; q.Hand = 0; var at = VehicleAt(t); SetAnchor(q, at.X, at.Y);
+    }
+
     /// <summary>An Engineer's work at the vehicle his team repairs: round it, within reach (his group's thinking; any thread, writes only his task). False: on the way with his squad, or done.</summary>
     private bool RepairWork(ref Body b, ref Task t, Squad q)
     {

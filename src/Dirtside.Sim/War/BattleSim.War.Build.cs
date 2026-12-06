@@ -54,6 +54,7 @@ public sealed partial class BattleSim
             case OrderKind.Rally: if (ours is not null) Rally(ours, o); break; // the meeting point: the ground, or one of our buildings (Muster)
             case OrderKind.Want: if (ours is not null) ours.Keep = Math.Clamp(o.What, 0, 100) / 100f; break;
             case OrderKind.Deconstruct: MarkDeconstruct(o.X, o.Z, o.ToX, o.ToZ, o.Dir); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs, place-rules W3)
+            case OrderKind.Repair: RepairOrder(o); break; // Build 5: Engineers repair a vehicle (BattleSim.War.Jobs.cs)
             case OrderKind.Mend: { if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); break; } // Build 5: assigned (the hammer): the anchor moves there
         }
     }
