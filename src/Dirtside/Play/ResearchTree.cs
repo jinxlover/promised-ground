@@ -9,25 +9,33 @@ namespace Dirtside.Play;
 /// Drag to move it, the wheel zooms where the mouse is. Click a card: its details beside the tree (cost, time, what it opens, what it needs), and the queue's buttons.
 /// The queue runs along the top: the first is researched, with its progress bar. Everything is asked of <see cref="IWar"/>; every button gives an <see cref="OrderKind.Research"/> order.
 /// Opened with I (the deed "research") and the Research buttons; owned and drawn by <see cref="WarPanels"/>.
+/// Build 5 (item 22, the owner: "less empty space and a search bar"): cards closer, less padding, the whole tree zoomed to fit when it opens; a Find box at the top of the details
+/// column matches a card by its name and by what it opens (buildings, recipes, makes, kits), ignoring case, like Factorio's: matching cards keep an amber edge, the rest dim.
+/// Enter (or Next) centres the next match. While the box has the keys, game keys don't fire (Ui takes them). Esc clears the search first, then closes (WarPanels).
 /// </summary>
 public sealed class ResearchTree
 {
     private static readonly Vector4 Known = new(0.42f, 0.66f, 0.26f, 1), KnownFill = new(0.09f, 0.14f, 0.07f, 0.96f), Can = new(0.95f, 0.62f, 0.12f, 1), CanFill = new(0.16f, 0.11f, 0.05f, 0.96f),
         Locked = new(0.62f, 0.18f, 0.12f, 1), LockedFill = new(0.09f, 0.065f, 0.06f, 0.96f), Line = new(0.40f, 0.38f, 0.34f, 0.9f), Bar = new(0.95f, 0.52f, 0.07f, 1), Iron = new(0.62f, 0.64f, 0.66f, 1),
         Copper = new(0.85f, 0.48f, 0.24f, 1), Coal = new(0.20f, 0.20f, 0.22f, 1), Food = new(0.50f, 0.70f, 0.30f, 1), Time = new(0.62f, 0.59f, 0.52f, 1);
-    private const float Details = 340, QueueTall = 70;
+    private const float Details = 300, QueueTall = 70, Margin = 12, FitLeast = 0.45f, FitMost = 1f;
+    private static readonly Vector4 Dimmed = new(0.02f, 0.02f, 0.02f, 0.72f);
 
-    /// <summary>The tree is open.</summary>
-    public bool Open { get; set; }
+    /// <summary>The tree is open. Opening it zooms the whole tree to fit (once; the player's own zoom then stands).</summary>
+    public bool Open { get => _open; set { if (value && !_open) _fitted = false; _open = value; } }
+    private bool _open, _fitted;
+    /// <summary>What is typed in the Find box ("" nothing: no card is dimmed).</summary>
+    public string Find => _find;
+    private string _find = "", _found = "\0"; private string?[] _hay = []; private bool[] _hit = []; private int _hits, _nextHit; private Vector2 _areaSize = new(800, 600);
     private MakeInfo[] _techs = []; private string[][] _names = []; private int[][] _needs = []; private (int Col, int Row)[] _at = []; private readonly Dictionary<int, int> _byMake = [];
     private readonly Dictionary<int, string> _unlocks = []; private readonly QueueNow[] _q = new QueueNow[64]; private readonly int[] _queue = new int[64]; private int _queueN;
-    private Vector2 _pan = new(30, 30); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1;
+    private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1;
 
     /// <summary>The war's makes, asked again now and then by the panels: the cards are laid out once, their state (known, why not) is kept fresh.</summary>
     public void Set(IReadOnlyList<MakeInfo> makes, Func<string, float, float> measure)
     {
         var n = 0; foreach (var m in makes) if (m.Side == Side.Humans && m.Made == Made.Research) n++;
-        if (n != _techs.Length) { _techs = new MakeInfo[n]; _byMake.Clear(); _unlocks.Clear(); _at = []; }
+        if (n != _techs.Length) { _techs = new MakeInfo[n]; _byMake.Clear(); _unlocks.Clear(); _at = []; _hay = new string?[n]; _hit = new bool[n]; _found = "\0"; }
         var i = 0; foreach (var m in makes) if (m.Side == Side.Humans && m.Made == Made.Research) { _techs[i] = m; _byMake[m.Number] = i; i++; }
         if (_at.Length == n && n > 0) return; // the same tree: only its state changed
         _needs = new int[n][]; _names = new string[n][];
@@ -46,6 +54,49 @@ public sealed class ResearchTree
     {
         var lines = new List<string>(); var now = ""; foreach (var word in text.Split(' ')) { var longer = now == "" ? word : now + " " + word; if (now != "" && measure(longer, size) > width) { lines.Add(now); now = word; } else now = longer; }
         if (now != "") lines.Add(now); return [.. lines.Take(3)];
+    }
+
+    // ---- Find (item 22)
+
+    /// <summary>Sets the search and works out which cards match; <paramref name="unlocks"/> says what a make opens (IWar.Unlocks), asked once per card. How many match.</summary>
+    public int Search(string find, Func<int, string>? unlocks)
+    {
+        _find = find ?? ""; if (_found == _find && _hay.Length == _techs.Length) return _hits; _found = _find; _hits = 0; _nextHit = 0; var key = _find.Trim();
+        if (_hay.Length != _techs.Length) { _hay = new string?[_techs.Length]; _hit = new bool[_techs.Length]; }
+        for (var t = 0; t < _techs.Length; t++)
+        {
+            if (key == "") { _hit[t] = false; continue; }
+            _hay[t] ??= Plain(_techs[t].Shown) + " | " + (unlocks?.Invoke(_techs[t].Number) ?? ""); _hit[t] = Matches(_hay[t]!, key); if (_hit[t]) _hits++;
+        }
+        return _hits;
+    }
+
+    /// <summary>Every word typed (split by spaces) is somewhere in the card's words, ignoring case: "inserter" finds Automation, "repair dep" the repair depot.</summary>
+    public static bool Matches(string hay, string find)
+    {
+        var any = false; foreach (var word in find.Split(' ', StringSplitOptions.RemoveEmptyEntries)) { any = true; if (hay.IndexOf(word, StringComparison.OrdinalIgnoreCase) < 0) return false; } return any;
+    }
+
+    /// <summary>The names of the cards the search matches now (for the tests and the tutorial).</summary>
+    public IEnumerable<string> Hits() { for (var t = 0; t < _techs.Length && t < _hit.Length; t++) if (_hit[t]) yield return _techs[t].Name; }
+
+    /// <summary>Esc: clears the search. False: there was none (so Esc closes the tree).</summary>
+    public bool ClearFind() { if (_find == "") return false; Search("", null); return true; }
+
+    /// <summary>The next matching card is chosen and centred in the tree.</summary>
+    private void NextHit()
+    {
+        if (_hits == 0 || _hit.Length != _techs.Length || _at.Length != _techs.Length) return;
+        for (var k = 0; k < _techs.Length; k++) { var t = (_nextHit + k) % _techs.Length; if (!_hit[t]) continue; _nextHit = t + 1; _chosen = t; _pan = _areaSize / 2 - (ResearchLayout.Place(_at[t]) + new Vector2(ResearchLayout.CardW, ResearchLayout.CardH) / 2) * _zoom; return; }
+    }
+
+    /// <summary>The zoom and pan at which the whole tree fits an area of this size with the margin round it (clamped, so a big tree stays readable and a small one isn't blown up).</summary>
+    public static (float Zoom, Vector2 Pan) Fit((int Col, int Row)[] at, Vector2 area)
+    {
+        if (at.Length == 0) return (FitMost, new Vector2(Margin)); int cols = 0, rows = 0; foreach (var (c, r) in at) { cols = Math.Max(cols, c); rows = Math.Max(rows, r); }
+        var whole = ResearchLayout.Place((cols, rows)) + new Vector2(ResearchLayout.CardW, ResearchLayout.CardH); var room = Vector2.Max(area - new Vector2(2 * Margin), Vector2.One);
+        var zoom = Math.Clamp(MathF.Min(room.X / whole.X, room.Y / whole.Y), FitLeast, FitMost); var left = MathF.Max(0, (room.X - whole.X * zoom) / 2); var top = MathF.Max(0, (room.Y - whole.Y * zoom) / 2);
+        return (zoom, new Vector2(Margin + left, Margin + top));
     }
 
     private bool IsKnown(int t) => _techs[t].Done;
@@ -71,7 +122,8 @@ public sealed class ResearchTree
         // the panel is as tall as asked: its rows are reserved by one space, and everything is drawn loose inside it (clipped to it)
         if (!ui.Panel("research tree", "Research  (I closes)", at, size, false)) { ui.EndPanel(); return; }
         ui.Space(size.Y - UiStyle.TitleBar - 2 * UiStyle.Pad + UiStyle.Gap - 1); // a point short, so it never scrolls
-        var area = at + new Vector2(0, UiStyle.TitleBar + QueueTall); var areaSize = size - new Vector2(0, UiStyle.TitleBar + QueueTall);
+        var area = at + new Vector2(0, UiStyle.TitleBar + QueueTall); var areaSize = size - new Vector2(0, UiStyle.TitleBar + QueueTall); _areaSize = areaSize;
+        if (!_fitted && _at.Length > 0) { (_zoom, _pan) = Fit(_at, areaSize); _fitted = true; } // item 22: the whole tree on screen when it opens
         if (u is not null && u.Over("research tree") && u.Wheel != 0 && Inside(u.Mouse, area, areaSize))
         {
             var was = _zoom; _zoom = Math.Clamp(_zoom * MathF.Pow(1.15f, u.Wheel), 0.3f, 1.6f); var world = (u.Mouse - area - _pan) / was; _pan = u.Mouse - area - world * _zoom;
@@ -95,7 +147,9 @@ public sealed class ResearchTree
             var lo = Vector2.Max(p, area); var hi = Vector2.Min(p + new Vector2(cw, ch), area + areaSize); var (hover, held, clicked) = (false, false, false);
             if (u is not null && hi.X > lo.X && hi.Y > lo.Y) { u.Call("research." + _techs[t].Name); /* the tutorial and the panels script find a card by this name */ (hover, held, clicked) = u.Area("card." + _techs[t].Name, lo, hi - lo); }
             anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
+            var hit = _find.Trim() != "" && t < _hit.Length && _hit[t]; if (hit) ui.Box(p - Vector2.One * 5 * _zoom, new Vector2(cw, ch) + Vector2.One * 10 * _zoom, Can, 8 * _zoom); // a match: an amber edge
             DrawCard(ui, u, t, p, cw, ch, hover, head);
+            if (_find.Trim() != "" && !hit && t != _chosen) ui.Box(p, new Vector2(cw, ch), Dimmed, 5 * _zoom); // not a match: dimmed
         }
         if (u is not null)
         {
@@ -128,7 +182,7 @@ public sealed class ResearchTree
         var known = IsKnown(t); var ready = Ready(t); var frame = known ? Known : ready ? Can : Locked; var fill = known ? KnownFill : ready ? CanFill : LockedFill; var z = _zoom;
         if (t == _chosen) ui.Box(p - Vector2.One * 3 * z, new Vector2(cw, ch) + Vector2.One * 6 * z, Ui.Glow, 7 * z);
         ui.Box(p, new Vector2(cw, ch), hover ? frame with { W = 1 } : frame with { W = 0.85f }, 5 * z); ui.Box(p + Vector2.One * 3 * z, new Vector2(cw, ch) - Vector2.One * 6 * z, fill, 4 * z);
-        var icon = 84 * z; var ip = p + new Vector2((cw - icon) / 2, 8 * z); ui.Box(ip - Vector2.One * 2 * z, new Vector2(icon, icon) + Vector2.One * 4 * z, new Vector4(0, 0, 0, 0.35f), 4 * z);
+        var icon = 76 * z; var ip = p + new Vector2((cw - icon) / 2, 8 * z); ui.Box(ip - Vector2.One * 2 * z, new Vector2(icon, icon) + Vector2.One * 4 * z, new Vector4(0, 0, 0, 0.35f), 4 * z);
         if (u is null || !u.Icon(ip, new Vector2(icon, icon), _techs[t].Icon, known || ready ? 0 : 0.8f, known || ready ? 1 : 0.7f)) ui.TextAt(ip + new Vector2(icon / 2, icon / 2), Initials(_techs[t].Shown), Ui.Bone, 26 * z, middle: true);
         var queued = Place(t); if (queued >= 0)
         {
@@ -152,15 +206,22 @@ public sealed class ResearchTree
     private void Card(PlayContext c, IUi ui, Ui? u, Vector2 at, Vector2 size, QueueNow head)
     {
         if (!ui.Panel("research card", "Research", at, size, false)) { ui.EndPanel(); return; }
+        // Find (item 22): a card by its name or by what it opens. Enter or Next: the next match, centred.
+        var typing = u?.Typing == true; var find = _find; ui.Call("research.find"); ui.TextBox("research find", ref find, 170); Search(find, c.War is { } war ? war.Unlocks : null);
+        if (typing && u is not null && u.KeysPressed.Contains("Enter")) NextHit();
+        ui.SameLine(); ui.Call("research.next"); if (ui.Button("Next", 50, _hits == 0 ? "No card matches" : null)) NextHit();
+        ui.SameLine(); ui.Text(_find.Trim() == "" ? "Find" : _hits == 1 ? "1 card" : $"{_hits} cards", _find.Trim() != "" && _hits == 0 ? Locked : Ui.Dim, 13);
+        var findTall = UiStyle.Row + UiStyle.Gap;
         if (_chosen < 0 || _chosen >= _techs.Length)
         {
             ui.Text("Click a card to see what it costs, what it needs and what it opens.", Ui.Dim, 14);
             ui.Text("Green: known. Amber: can be researched now. Red: something must be known first; researching it puts that first in the queue.", Ui.Dim, 13);
             ui.Text("Drag to move the tree; the wheel zooms.", Ui.Dim, 13);
+            ui.Text("Find: type a name or what you want (\"inserter\", \"rockets\"); matching cards stay lit. Enter: the next one. Esc clears it.", Ui.Dim, 13);
         }
         else
         {
-            var t = _chosen; var m = _techs[t]; var top = at + new Vector2(UiStyle.Pad, UiStyle.TitleBar + UiStyle.Pad);
+            var t = _chosen; var m = _techs[t]; var top = at + new Vector2(UiStyle.Pad, UiStyle.TitleBar + UiStyle.Pad + findTall);
             ui.Box(top, new Vector2(104, 104), IsKnown(t) ? KnownFill : Ready(t) ? CanFill : LockedFill, 6); if (u is null || !u.Icon(top + Vector2.One * 4, new Vector2(96, 96), m.Icon)) ui.TextAt(top + new Vector2(52, 52), Initials(m.Shown), Ui.Bone, 30, middle: true);
             ui.Space(112); ui.Text(Plain(m.Shown), Ui.Bone, 18);
             var queued = Place(t); var state = IsKnown(t) ? "Known." : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". Waiting: " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Can be researched now." : "Needs research first.";
@@ -200,7 +261,7 @@ public sealed class ResearchTree
 /// cards it needs, then each card that others need moved near the middle of those. Two cards never share a place, and a place is bigger than a card, so cards never overlap.</summary>
 public static class ResearchLayout
 {
-    public const float CardW = 128, CardH = 152, StepX = 196, StepY = 172;
+    public const float CardW = 128, CardH = 140, StepX = 150, StepY = 160; // Build 5 (item 22): closer (was 152 tall on steps of 196 x 172)
 
     /// <summary>The top left corner of a card at this place, at zoom 1.</summary>
     public static Vector2 Place((int Col, int Row) at) => new(at.Col * StepX, at.Row * StepY);
