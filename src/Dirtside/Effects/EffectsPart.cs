@@ -101,9 +101,54 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
                 case HappeningKind.Thump: Thump(c, h, at); break; // Build 4 (fence): a thump post of the sonic fence struck the ground
+                case HappeningKind.Plough: Plough(c, h, at); break; // Build 5 (item 35): a Plough's scoop bites or dumps
             }
         }
-        Digging(c); Wedge(c, bodies);
+        Digging(c); Crumbs(c, bodies); Wedge(c, bodies);
+    }
+
+    /// <summary>Build 5 (item 35): how near the camera a Plough's earth is thrown (m); further off it would not be seen.</summary>
+    private const float PloughSeen = 250;
+    private int _ploughKind = -2;
+
+    /// <summary>The ground's own dust (planet.json look.dust: ash), never a fixed clay colour (item 32).</summary>
+    private static Vector3 Dust(LiveContext c) { var d = c.Renderer.Look.DustOr; return new Vector3(d[0], d[1], d[2]); }
+
+    /// <summary>Build 5 (item 35, AD 6): a Plough's scoop. The bite (What 1): a burst of dust at the cut's end and three to five clods kicked up along the arm (on the surface, a
+    /// building or a bank line: dust only). The dump (What 2): a column of clods and earth falling from the scoop onto the heap over 0.4 s, and dust that drifts downwind; the heap
+    /// itself rises in the ground (its Ground happening). All in the ground's dust colour.</summary>
+    private void Plough(LiveContext c, in Happening h, double at)
+    {
+        if (h.What == 0) return; var ground = c.Place(h.X, h.Z, 0.1f); if (Vector3.DistanceSquared(ground, _c.Camera.Focus) > PloughSeen * PloughSeen) return;
+        var dust = Dust(c); var clod = dust * 0.55f; var earth = h.Other == 0; var r = MathF.Max(0.4f, h.Size);
+        if (h.What == 1)
+        {
+            var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitX;
+            for (var i = 0; i < 4; i++) _particles.Small(2, ground + new Vector3(_d.Range(-r, r), 0, _d.Range(-r, r)) * 0.5f, Vector3.Normalize(new Vector3(_d.Range(-0.4f, 0.4f), 1, _d.Range(-0.4f, 0.4f)) - way * 0.4f),
+                1.2f + 0.5f * r, 1.6f, 0, dust * _d.Range(0.85f, 1.15f), at + i * 0.03, ref _d);
+            if (earth) { var n = 3 + (int)(_d.Unit() * 3); for (var i = 0; i < n; i++) _particles.Small(2, ground, Vector3.Normalize(new Vector3(_d.Range(-0.5f, 0.5f), 1.4f, _d.Range(-0.5f, 0.5f)) - way * 0.6f), 0.5f, 0.9f, 0, clod * _d.Range(0.8f, 1.2f), at + i * 0.04, ref _d); }
+            return;
+        }
+        var from = c.Place(h.X, h.Z, MathF.Max(0.5f, h.Lift));
+        if (earth) { var n = 8 + (int)(_d.Unit() * 5); for (var i = 0; i < n; i++) _particles.Small(2, from + new Vector3(_d.Range(-0.5f, 0.5f), _d.Range(-0.2f, 0.2f), _d.Range(-0.5f, 0.5f)), Vector3.Normalize(new Vector3(_d.Range(-0.15f, 0.15f), -1, _d.Range(-0.15f, 0.15f))), 0.45f, 0.7f, 0, clod * _d.Range(0.8f, 1.2f), at + 0.4 * i / n, ref _d); }
+        var drift = Vector3.Normalize(Wind + Vector3.UnitY * 0.6f);
+        for (var i = 0; i < 3; i++) _particles.Small(2, ground + new Vector3(_d.Range(-r, r), 0.2f, _d.Range(-r, r)), drift, 2.0f + r, 3.0f, 0, dust * _d.Range(0.9f, 1.1f), at + 0.15 + i * 0.1, ref _d);
+    }
+
+    /// <summary>Build 5 (item 35): while a Plough's scoop lifts full and swings to the spoil (the rules' phase 0.45 to 0.75, a trench's earth), a crumb falls from its lip every
+    /// 0.15 s, near the camera only. Where the lip is comes from the arm's own keys (CrowdPart.ArmOf), so the crumbs fall from the drawn scoop.</summary>
+    private void Crumbs(LiveContext c, ReadOnlySpan<BodyView> bodies)
+    {
+        if (Crowd.CrowdPart.Current is not { } crowd || c.Sim.Tick % 3 != 0) return; var kinds = c.Sim.Kinds;
+        if (_ploughKind == -2) { _ploughKind = -1; for (var k = 0; k < kinds.Count; k++) if (kinds[k].Name == "plough") _ploughKind = k; } if (_ploughKind < 0) return;
+        if (crowd.ArmOf(_ploughKind) is not { } arm) return; var dust = Dust(c) * 0.6f;
+        foreach (ref readonly var b in bodies)
+        {
+            if (b.Kind != _ploughKind || b.Act == Act.Dead || !float.IsFinite(b.AimPitch)) continue; var (phase, reach, surface) = Crowd.CrowdPart.ArmReading(b.AimPitch); if (surface || phase < 0.45f || phase >= 0.75f) continue;
+            var (tip, _) = arm.At(phase, reach, false); var lip = c.Place(b.X + MathF.Sin(b.AimYaw) * tip.X, b.Z + MathF.Cos(b.AimYaw) * tip.X, MathF.Max(0.3f, tip.Y));
+            if (Vector3.DistanceSquared(lip, _c.Camera.Focus) > PloughSeen * PloughSeen) continue;
+            _particles.Small(2, lip, -Vector3.UnitY, 0.3f, 0.6f, 0, dust * _d.Range(0.8f, 1.2f), c.TickTime, ref _d);
+        }
     }
 
     /// <summary>Build 4 (item 5): a rocket left the tube. Its record goes to the card, which draws the missile, trail, launch smoke and back-blast; the mouth and the back of

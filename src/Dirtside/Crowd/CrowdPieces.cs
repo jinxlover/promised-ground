@@ -68,6 +68,9 @@ public sealed partial class CrowdPart
         var p = p0 + (p1 - p0) * t; p -= MathF.Floor(p); return BattleSim.PloughArm(p, s0 == s1 ? r0 + (r1 - r0) * t : r1, s1);
     }
 
+    /// <summary>How the arm of a body of this sim kind moves (the Plough), or null: for the effects, which drop crumbs from its scoop.</summary>
+    public ArmLook? ArmOf(int simKind) => (uint)simKind < (uint)_kindOf.Length && _kindOf[simKind] >= 0 ? _kinds[_kindOf[simKind]].Arm : null;
+
     /// <summary>A round left the gun of body <paramref name="id"/>: if it rides a kind with a belt (the Ox's rail gunner), that belt feeds one round.</summary>
     private void Fed(int id)
     {
