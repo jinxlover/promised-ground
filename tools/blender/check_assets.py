@@ -14,6 +14,10 @@ Own texture sets (material own.<set>, docs/asset-conventions.md): the three maps
 assets/textures/models/<model>/<set>/, are PNG, power of two, the same size, at most 2048 (truck, soldiers) or 1024
 (everything else); UV0 of those primitives inside 0..1 without gross overlap (UV area at most 1); texel density at
 least 512 px/m (soldiers), 1024 (weapons), 384 (truck); estimated VRAM of all model sets at most 0.8 GB.
+Build 5: every vehicle sidecar listing "variants" (repaired, damaged, wreck) names files that exist (.glb and crowd
+.body.json), with a health band for each non-repaired state; its "pieces" and "chain" name files that exist. A truck
+variant (truck_damaged) may use its family's sidecar (truck.vehicle.json) when that lists it. --only truck,sower,plough
+checks just those families (the whole-game VRAM total is then a note, with the family's share).
 Runs with any Python 3 (no Blender needed).
 """
 import copy
@@ -436,6 +440,8 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
         set_problems, (w, h) = check_own_set(name, oset, textures)
         problems += set_problems
         floor = own_min_density(name)
+        if floor and model_kind(name) == "truck" and os.path.exists(os.path.join(vehicle_folder or MODELS, name + ".body.json")):
+            floor = None   # Build 5: the truck family is drawn as crowd bodies at the crowd's one map size (1024), as the Ox: no floor
         for (s_, state), (uv_area, area) in sorted(own_area.items()):
             if s_ != oset:
                 continue
@@ -513,6 +519,13 @@ def check_vehicle(name, nodes, folder=None):
     """The vehicle sidecar: present, collision boxes on nodes that exist with positive half sizes and unit
     rotations, wheel radii for wheels that exist, at least three ground contacts."""
     path = os.path.join(folder or MODELS, name + ".vehicle.json")
+    family = os.path.join(folder or MODELS, model_kind(name) + ".vehicle.json")
+    if not os.path.exists(path) and os.path.exists(family):
+        try:   # Build 5: truck_damaged and truck_wreck share truck.vehicle.json when it lists them under "variants"
+            if name in (json.load(open(family, encoding="utf-8")).get("variants") or {}).values():
+                path = family
+        except Exception:
+            pass
     try:
         data = json.load(open(path, encoding="utf-8"))
     except Exception as e:
@@ -535,6 +548,48 @@ def check_vehicle(name, nodes, folder=None):
     if len(data.get("contacts", [])) < 3:
         problems.append("fewer than three ground contacts")
     return problems
+
+
+def check_variants(folder=None):
+    """Build 5: every vehicle sidecar that lists "variants" (repaired, damaged, wreck) or "pieces" names files that are
+    there: each a .glb with its crowd .body.json; a damaged or wreck variant names its health band's data key; a "chain"
+    names only listed pieces. Returns [(sidecar, problem)]."""
+    folder = folder or MODELS
+    out = []
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith(".vehicle.json"):
+            continue
+        try:
+            data = json.load(open(os.path.join(folder, f), encoding="utf-8"))
+        except Exception as e:
+            out.append((f, f"unreadable: {e}"))
+            continue
+        if not isinstance(data, dict) or not data.get("variants"):
+            continue   # older sidecars (the Build 4 truck's "pieces" is a list of debris parts) have no variants: not checked here
+        chain = data.get("chain") or []
+        if not all(isinstance(data.get(k) or {}, dict) for k in ("variants", "pieces", "bands")) \
+                or not isinstance(chain, list) or not all(isinstance(c, dict) for c in chain):
+            out.append((f, "variants, pieces and bands must be objects and chain a list of objects"))
+            continue
+        variants = {k: v for k, v in (data.get("variants") or {}).items() if not k.startswith("_")}
+        pieces = {k: v for k, v in (data.get("pieces") or {}).items() if not k.startswith("_")}
+        if "repaired" not in variants or "wreck" not in variants:
+            out.append((f, f"variants need at least repaired and wreck, got {sorted(variants)}"))
+        for state, model in variants.items():
+            for ext in (".glb", ".body.json"):
+                if not os.path.exists(os.path.join(folder, model + ext)):
+                    out.append((f, f"variant {state}: {model}{ext} is missing"))
+            if state != "repaired" and not (data.get("bands") or {}).get(state):
+                out.append((f, f"variant {state} has no health band (bands.{state})"))
+        for key, model in pieces.items():
+            if not os.path.exists(os.path.join(folder, model + ".glb")):
+                out.append((f, f"piece {key}: {model}.glb is missing"))
+        names = set(pieces.values()) | set(variants.values())
+        for link in chain:
+            for k in ("piece", "parent"):
+                if link.get(k) not in names:
+                    out.append((f, f"chain {k} {link.get(k)!r} is not one of its pieces"))
+    return out
 
 
 def check_library(lib, py_names):
@@ -693,12 +748,14 @@ def selftest_places():
     return out
 
 
-def run(folder=MODELS, quiet=False, textures=TEXTURES):
+def run(folder=MODELS, quiet=False, textures=TEXTURES, only=None):
+    """only: model name prefixes (--only truck,sower,plough): check just those files and their sidecars; the
+    all-models VRAM total is then printed as a note with the family's share (it is a whole-game figure)."""
     lib, py_names = library()
     failures = check_library(lib, py_names)
     for p in failures:
         print("FAIL library:", p)
-    files = sorted(f for f in os.listdir(folder) if f.endswith(".glb"))
+    files = sorted(f for f in os.listdir(folder) if f.endswith(".glb") and (not only or f.startswith(tuple(only))))
     if not files:
         print("FAIL: no .glb files in", folder)
         return 1
@@ -725,19 +782,35 @@ def run(folder=MODELS, quiet=False, textures=TEXTURES):
         for p in problems:
             print("       -", p)
         bad += bool(problems)
+    for sidecar, p in check_variants(folder):
+        if not only or sidecar.startswith(tuple(only)):
+            print(f"FAIL variants {sidecar}: {p}")
+            bad += 1
     vram, sets, vram_problems = own_vram(textures)
     for model, set_name in sets:
-        if (model, set_name) not in used_sets:
+        if (model, set_name) not in used_sets and not only:
             print(f"note: texture set models/{model}/{set_name} is not used by any model (still counted in VRAM)")
     print(f"own texture sets: {len(sets)}, estimated VRAM {vram / 1024 ** 3:.3f} GB "
           f"(limit {OWN_VRAM_LIMIT / 1024 ** 3:.1f} GB)")
+    if only:
+        share = 0
+        for model, set_name in sets:
+            if model.startswith(tuple(only)):
+                for kind in OWN_MAPS:
+                    path = os.path.join(textures, "models", model, set_name, kind + ".png")
+                    if os.path.exists(path):
+                        share += vram_bytes(*png_info(path))
+        print(f"of which {'/'.join(only)}: {share / 1024 ** 2:.0f} MB")
+        for p in vram_problems:
+            print("note (whole game, not this family):", p)
+        vram_problems = []
     for p in vram_problems:
         print("FAIL textures:", p)
     bad += len(vram_problems)
-    for p in check_ruins(PLACES):
+    for p in ([] if only else check_ruins(PLACES)):
         print("FAIL ruins:", p)
         bad += 1
-    for p in check_places():
+    for p in ([] if only else check_places()):
         print("FAIL places:", p)
         bad += 1
     print(f"{len(files)} assets checked, {bad} failing")
@@ -864,6 +937,7 @@ def selftest():
     results += selftest_skin(lib)
     results += selftest_own(lib)
     results += selftest_truck(lib)
+    results += selftest_variants()
     results += selftest_body()
     results += selftest_places()
     ok = all(results)
@@ -1041,6 +1115,45 @@ def selftest_own(lib):
     return out
 
 
+def selftest_variants():
+    """Build 5: a vehicle family whose sidecar lists its variants; break it by taking one away."""
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        def touch(name):
+            open(os.path.join(tmp, name), "w").close()
+        spec = {"variants": {"repaired": "van", "damaged": "van_damaged", "wreck": "van_wreck"},
+                "bands": {"damaged": "war.json vehicleLooks.damagedBelow", "wreck": "war.json vehicleLooks.wreckAt"},
+                "pieces": {"Hull": "van", "Arm": "van_arm"}, "chain": [{"piece": "van_arm", "parent": "van"}]}
+        json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
+        for m in ("van", "van_damaged", "van_wreck", "van_arm"):
+            touch(m + ".glb")
+            touch(m + ".body.json")
+
+        def case(label, expect=None):
+            p = check_variants(tmp)
+            ok = not p if expect is None else any(expect in x for _, x in p)
+            print(f"{('passed' if ok else 'FAILED') if expect is None else ('caught' if ok else 'MISSED')}: {label} -> {p[:1]}")
+            out.append(ok)
+        case("a whole family")
+        os.remove(os.path.join(tmp, "van_damaged.glb"))
+        case("a missing variant", "van_damaged.glb is missing")
+        touch("van_damaged.glb")
+        os.remove(os.path.join(tmp, "van_arm.glb"))
+        case("a missing piece", "van_arm.glb is missing")
+        touch("van_arm.glb")
+        spec["chain"].append({"piece": "van_scoop", "parent": "van_arm"})
+        json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
+        case("a chain naming a piece it has not", "van_scoop")
+        spec["chain"].pop()
+        del spec["bands"]["wreck"]
+        json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
+        case("a wreck without its health band", "bands.wreck")
+        spec["variants"] = ["van", "van_wreck"]
+        json.dump(spec, open(os.path.join(tmp, "van.vehicle.json"), "w"))
+        case("variants written as a list (no crash)", "must be objects")
+    return out
+
+
 def selftest_truck(lib):
     """Truck parts and the new budgets."""
     out = []
@@ -1086,4 +1199,5 @@ if __name__ == "__main__":
         PLACES = os.path.abspath(sys.argv[sys.argv.index("--places") + 1])
     if "--places-only" in sys.argv:  # just the place checks (and their selftest with --selftest)
         sys.exit(0 if (all(selftest_places()) if "--selftest" in sys.argv else not [print("FAIL places:", p) for p in check_ruins(PLACES) + check_places()]) else 1)
-    sys.exit(selftest() if "--selftest" in sys.argv else run())
+    _only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+    sys.exit(selftest() if "--selftest" in sys.argv else run(only=_only))
