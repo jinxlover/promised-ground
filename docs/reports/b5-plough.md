@@ -58,3 +58,13 @@ Branch `track/b5-plough`, cut from build5 at 9bbb6a0 (after the wave 3 join). It
 1. The check said "AimPitch stays finite through raise, save and load"; the plan and fault b say NaN means stowed. I read it as: stowed is NaN (never 0, which would be a scoop's start), and while it digs the reading is a finite phase that a save keeps. Both are checked.
 2. `spoilBank` (0.9) was "counts as a bank, m high". The spoil bank is a bank for cover whatever its height; I used the number as how high heaps on one place may pile. Say if you meant something else.
 3. The panel now shows only Move, Stop, Hold, Build for the Plough (your list), so it lost Fall back, Hold fire, Patrol, Join, Split, the commander's button and Deconstruct. Say if any should come back.
+
+## Review (adversarial pass, by reading)
+Read the whole diff against build5 (rules, picture, effects, panel, data, checks) against AD 5-6, check5-AD a-h and the owner's decisions. Fixed:
+1. **Crew from idle workers lost when a Plough couldn't be raised.** The ship takes `crews.plough` idle workers when it pays; RaisePlough's two refusals gave the price back but not the workers (owner: given back on cancel). Now `GiveBackWorkers`.
+2. **The crew raised was `plough.crew`, not the workers taken (`crews.plough`).** Change one in settings and men appeared or vanished. Now the crew is `crews.plough`, as Engineers do; `plough.crew`'s settings line says it is no longer read (Questions 4).
+3. **The spoil heap's Ground happening carried its height in Lift; Earth.Apply reads From.Y** (else half the radius). Any Earth that replays happenings would pile every dump 0.6 m, past `plough.spoilBank`. Now From.Y = the height.
+Checked and sound: bite-only labour (no loss or doubling on interruption), Hold before back-off, driven Plough stows and takes no work, own jobs within builders.reach of its anchor, one stretch from its near end, spoil side toward the ship, spoil bank found by CoverNear, NaN stowed through raise/save/load, no per-tick allocation in StepPloughs, renderer chain posed on the stack, sidecar parents must come first.
+Run once after the fixes: B5PloughTests (4 passed), ChangeTests.EveryNumberIsDescribed (passed). Sim builds.
+
+4. (Question) `plough.crew` ("People on a Plough") is no longer read: the crew is Crews, "Workers who crew a Plough". Say if the line should go.

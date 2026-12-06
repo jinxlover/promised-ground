@@ -176,7 +176,7 @@
       "scoop": {"name": "Seconds a scoop", "means": "Each scoop digs as much as the Plough's teams do in that time (2 m of trench at first). Longer: slower digging.", "range": [0.5, 30]},
       "spoilBank": {"name": "Spoil heaps pile up to (m)", "means": "The spoil a Plough dumps at the back of a trench is a low bank (cover); heaps dumped on the same place pile up to this height.", "range": [0, 3], "more": true},
       "most": { "name": "Most Ploughs at once", "means": "", "range": [0, 20] },
-      "crew": { "name": "People on a Plough", "means": "", "range": [1, 6] },
+      "crew": { "name": "People on a Plough", "means": "Not read since Build 5: a Plough's crew is Crews, \"Workers who crew a Plough\" (taken from idle workers).", "range": [1, 6] },
       "health": { "name": "Health of a Plough", "means": "", "range": [100, 20000] },
       "lineTeams": { "name": "A Plough digs trench lines as fast as", "means": "So many teams of Engineers.", "range": [0, 20] },
       "buildTeams": { "name": "A Plough builds the rest as fast as", "means": "So many teams of Engineers.", "range": [0, 20] },
