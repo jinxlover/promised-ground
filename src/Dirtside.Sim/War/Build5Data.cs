@@ -24,10 +24,11 @@ public sealed partial class BattleData
 
     /// <summary>The Sower, the unguided rocket truck (Z5 9 without rocketsPerShell; sower W3). It fires over the cab. Most at once; crew (from idle workers); health; rockets in a load;
     /// seconds between rockets in a ripple; seconds legs down and up; rack elevation and turntable (rad/s); TraverseMost: turntable most (rad either side, small: it fires over the cab);
-    /// Least and Reach (m); spread along and across as a share of the distance; Reload: seconds for a full load; AI: least crowd, ours kept this far from the ellipse, metres it moves after firing.</summary>
+    /// Least and Reach (m); spread along and across as a share of the distance; Reload: seconds for a full load; AI: least crowd, ours kept this far from the ellipse, metres it moves after firing.
+    /// FireLeast: the rack's lowest firing elevation (rad; lower, the rockets would strike the plate behind the cab). TurnAhead: metres it drives at a time to turn and face a target.</summary>
     public sealed record RocketTruckData(int Most = 6, int Crew = 3, float Health = 2400, int Rockets = 16, float Ripple = 0.25f, float Settle = 3, float Unsettle = 2, float ElevateRate = 0.35f,
         float Traverse = 0.5f, float TraverseMost = 0.26f, float Least = 150, float Reach = 900, float SpreadLong = 0.06f, float SpreadWide = 0.025f, float Reload = 30, int AiCrowd = 25,
-        float DangerClose = 60, float Scoot = 80);
+        float DangerClose = 60, float Scoot = 80, float FireLeast = 0.14f, float TurnAhead = 15);
 
     /// <summary>The repair depot (the owner's Q4; supply W2, vehicles-wire W4). Reach: vehicles parked this near are mended (m); AtOnce: how many at a time; Mend: health a second;
     /// IronPer: health mended for one iron; RocketsRoom: rockets it stores; DriveBelow: idle damaged trucks below this share of health drive there by themselves.</summary>
@@ -64,7 +65,7 @@ public sealed partial class BattleData
 
     /// <summary>The Sower's rocket (Z5 9; sower W3): explosive kg, damage, armour it goes through; the fire each burst leaves (radius m, seconds, heat); and its motor and back-blast.</summary>
     public sealed record SalvoData(float Kg = 3, float Damage = 600, float Pen = 4, float FireR = 3, float FireSeconds = 8, float FireHot = 40, SalvoRocket? Rocket = null);
-    /// <summary>The motor: boost and sustain (m/s2), coast (s), burn (s), most seconds aloft; the back-blast cone (degrees), hurt within (m), its damage, and fear to 25 m.</summary>
+    /// <summary>The motor (as RocketMotor): speed off the rack and top speed (m/s), metres before it lights, seconds it burns, most seconds aloft; the back-blast cone (degrees), hurt within (m), its damage, and fear to 25 m.</summary>
     public sealed record SalvoRocket(float Boost = 60, float Coast = 2, float Sustain = 320, float Burn = 1.2f, float MaxSeconds = 14, float BackCone = 50, float BackHurt = 12, float BackDamage = 60, float BackFear = 15);
 
     /// <summary>The planet's look (planet.json "look"; C10; look-sheet W1 and look-wire W4 change it, nothing else). Today's values, so nothing changes on screen until the owner approves

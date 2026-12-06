@@ -60,13 +60,7 @@ public sealed partial class BattleSim
                 var tube = Tube(b); var w = WeaponOf(b); var word = tube ? StanceTube : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : StanceStanding;
                 return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, (tube ? b.Wait : b.Reload) is var left && left > 0 ? Math.Clamp(1 - left / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word);
             }
-            case SteerMode.Truck:
-            {
-                var g = GunnerOf(_steerGroup); var speed = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ);
-                if (g < 0) return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.Yaw, Speed: speed, Word: SteerNoGunner);
-                ref var m = ref _b[g]; var w = WeaponOf(m);
-                return new SteerNow(b.Id, true, "", m.Rounds, m.Mags, m.Reload > 0 ? Math.Clamp(1 - m.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(g, w), b.Yaw, m.AimYaw, _steer.Pitch, speed);
-            }
+            case SteerMode.Truck: return SowerNow(_steerI, _steerWord); // Build 5: every armed truck is a Sower now (BattleSim.War.Armed.cs)
             case SteerMode.GunTank: return GunTankNow(_steerI, _steerWord);
             case SteerMode.Tank: return OxNow(_steerI);
             default: return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch, Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Word: _steerWord);
@@ -80,7 +74,7 @@ public sealed partial class BattleSim
         _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
-        if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode == SteerMode.GunTank && _squads[group].Truck >= 0) _w.Rides[_squads[group].Truck - FirstTruck].Mission = false; }
+        if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; r.Mission = r.Rippling = false; r.Shells = 0; } }
     }
 
     private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; }
@@ -171,14 +165,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[i]; var keys = _steerHeld; var pressed = _steerPressed; var fire = (keys & SteerKeys.Fire) != 0;
         switch (_steerMode)
         {
-            case SteerMode.Truck:
-            {
-                var g = GunnerOf(_steerGroup); if (g < 0) return; ref var m = ref _b[g]; var w = WeaponOf(m); m.Target = -1;
-                if (m.Reload <= 0 && m.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && m.Rounds < w.Magazine || m.Rounds == 0 && fire)) { m.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, m.Skill); m.Burst = 0; return; }
-                if (!fire || m.Reload > 0) { m.Fire = 1; return; }
-                m.Fire += w.Shots * Dt; while (m.Fire >= 1) { m.Fire -= 1; if (m.Rounds <= 0 || !FireAlong(g, m.AimYaw, _steer.Pitch)) { m.Fire = 0; break; } }
-                return;
-            }
+            case SteerMode.Truck: SowerHands(i); return; // Build 5: the Sower: aim, legs, held left ripples (BattleSim.War.Armed.cs)
             case SteerMode.GunTank:
             {
                 ref var r = ref _w!.Rides[i - FirstTruck]; r.Mission = false; r.AimX = _steer.AimX; r.AimZ = _steer.AimZ; _steerWord = GunTankWhy(i, r.AimX, r.AimZ);
@@ -229,6 +216,7 @@ public sealed partial class BattleSim
     /// speed (steer.truck.steer); tracks (the howitzer tank, the Ox) turn on the spot. Writes only itself.</summary>
     private void Driven(int i, ref Body b)
     {
+        if (_steerMode == SteerMode.Truck && SowerLegsHeld(i)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // Build 5: the Sower's legs are down (or moving): it can't drive
         var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode == SteerMode.Truck;
         if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
         float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;

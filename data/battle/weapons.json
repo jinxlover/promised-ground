@@ -24,7 +24,7 @@
   "flamer":   { "calibre": 20,  "damage": 40, "pen": 1.0, "good": 20,  "most": 25,  "spread": 150, "shots": 4.0, "burst": 8, "pause": 1.0, "magazine": 40, "magazines": 1, "reload": 8.0 },
   "shortgun": { "calibre": 18,  "damage": 90, "pen": 2.0, "good": 8,   "most": 12,  "spread": 60,  "shots": 2.0, "burst": 1, "pause": 0.6, "magazine": 3,  "magazines": 8, "reload": 6.0 },
   "marksman": { "calibre": 7.6, "damage": 45, "pen": 4.0, "good": 180, "most": 250, "spread": 4,   "shots": 0.5, "burst": 1, "pause": 2.5, "magazine": 5,  "magazines": 8, "reload": 3.5 },
-  "salvo": { "_": "The Sower's rocket (Build 5, Z5 9): explosive kg, damage, armour it goes through, the fire it leaves (m, s, heat); its motor (m/s2, s) and back-blast (degrees, m, damage, fear)",
+  "salvo": { "_": "The Sower's rocket (Build 5, Z5 9): explosive kg, damage, armour it goes through, the fire it leaves (m, s, heat); its motor (m/s off the rack, m before it lights, m/s top, s burning, most s aloft) and back-blast (degrees, m, damage, fear)",
       "kg": 3, "damage": 600, "pen": 4, "fireR": 3, "fireSeconds": 8, "fireHot": 40,
-      "rocket": { "boost": 60, "coast": 2, "sustain": 320, "burn": 1.2, "maxSeconds": 14, "backCone": 50, "backHurt": 12, "backDamage": 60, "backFear": 15 } }
+      "rocket": { "boost": 25, "coast": 2, "sustain": 115, "burn": 1.6, "maxSeconds": 16, "backCone": 50, "backHurt": 12, "backDamage": 60, "backFear": 15 } }
 }
