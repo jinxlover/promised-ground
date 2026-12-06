@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         }
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)
-        if (forced && t.Duty == Duty.Hold) { t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Duty = Duty.Fast; t.Way = q.Way; } // the squad's own thinking hasn't reached him yet this order: he goes at once
+        if (forced && t.Duty == Duty.Hold && !IsAlone(i)) { t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Duty = Duty.Fast; t.Way = q.Way; } // the squad's own thinking hasn't reached him yet this order: he goes at once
         if (b.Role == Role.Medic && _w is not null && !forced && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers and the badly wounded to the hospital (BattleSim.War.Medics.cs)
         if (b.Kit != 0 && _w is not null && KitDeeds(i, ref b, q, think, fx)) return; // kit: a smoke tin as they fall back, a charge on a burrow (BattleSim.War.Kit.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
@@ -60,7 +60,7 @@ public sealed partial class BattleSim
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
         if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        b.Burst = 0; if (open) KeptPose(ref b, q); else { b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); } /* in cover the cover decides */ b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
+        b.Burst = 0; if (open) KeptPose(ref b, q); else { b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); } /* in cover the cover decides */ b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(PostYawOf(i, q, b.Slot)) ? PostYawOf(i, q, b.Slot) : q.Arc, 2 * Dt); /* v0.1.1: a man told alone looks his own way */ b.AimYaw = b.Yaw;
     }
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)
@@ -86,7 +86,7 @@ public sealed partial class BattleSim
     private void Look(int i, ref Body b, Squad q, FxList fx)
     {
         if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; if (q.SeenN == 0 || b.Reload > 0) { if (q.SeenN == 0) { b.Target = -1; if (_w is not null) AimsAtWall(i, ref b, q, WeaponOf(b), fx); } return; } // build: with no bug in sight an attack fires at walls
-        var gun = b.Role == Role.Gunner; var marks = b.Role == Role.Marksman; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q);
+        var gun = b.Role == Role.Gunner; var marks = b.Role == Role.Marksman; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q); if (QuietOf(i) is var quiet && quiet != 0) from = quiet == 1 ? MathF.Min(from, 12) : MathF.Max(from, _d.Squads.FireFrom); // v0.1.1: his own hold fire (12 m: as a squad holding fire)
         for (var n = 0; n < q.SeenN; n++)
         {
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : marks ? 2 : 1) * (open ? 1.25f : 1)) continue;

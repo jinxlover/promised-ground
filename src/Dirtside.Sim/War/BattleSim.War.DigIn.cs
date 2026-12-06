@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         int able = 0, there = 0, covered = 0;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
-            ref var b = ref _b[i]; if (!b.Able) continue; if (b.Riding || b.Within >= 0 || b.Asleep) return false; able++; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++;
+            ref var b = ref _b[i]; if (!b.Able || IsAlone(i)) continue; /* v0.1.1 (select): a man told alone isn't waited for */ if (b.Riding || b.Within >= 0 || b.Asleep) return false; able++; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++;
             if (b.Where != 0 || IsDug(b.X, b.Z) && !IsFlooded(b.X, b.Z)) covered++;
         }
         if (able == 0 || there * 5 < able * 4 || covered * 2 >= able) return false;
