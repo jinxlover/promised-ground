@@ -121,7 +121,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             case HappeningKind.Hit or HappeningKind.PartOff or HappeningKind.Death:
             {
                 // A demo death has no body: its kind is -1 - Body and its heading comes with it.
-                var i = Index(h.Body); var kind = h.Body < 0 ? -1 - h.Body : i >= 0 ? bodies[i].Kind : 0; var info = _c.Sim.Kinds[kind]; if (info.IsPlace) return;
+                var i = Index(h.Body); var kind = h.Body < 0 ? -1 - h.Body : i >= 0 ? bodies[i].Kind : 0; var info = _c.Sim.Kinds[kind]; if (info.IsPlace || info.Side == Side.Humans && info.Radius >= 1) return; // Build 4: trucks, ploughs and tanks don't bleed
                 var look = i >= 0 ? bodies[i].Look : 0; var shells = _shells[kind]; var human = info.Side == Side.Humans;
                 var v = new Victim
                 {
