@@ -46,6 +46,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     /// <summary>0..1: how much darker the land is that nobody has seen.</summary>
     public float Unseen { get; set; }
     public Earth Earth { get; } public GroundTiles Tiles { get; } public TrenchWorks Trenches { get; }
+    /// <summary>Blood and bug juice on the card (liquid-look W3): the ground reads its set (set 2) for soaked soil, stains, the far view and plumes.</summary>
+    public Dirtside.Liquid.LiquidGpu Liquid { get; } = null!;
     /// <summary>1 = as made; less draws fewer blades.</summary>
     public float GrassDensity { get; set; } = 1f;
     public bool DrawGrass { get; set; } = true;
@@ -57,7 +59,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _gpu = gpu; _frame = frame; Earth = earth; var device = gpu.Device;
         try
         {
-            Map = new LandMapGpu(gpu); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth);
+            Map = new LandMapGpu(gpu); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth); Liquid = new Dirtside.Liquid.LiquidGpu(gpu, frame, earth);
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
             foreach (var m in Materials) { _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_a.png"), srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, m + "_n.png"), srgb: false)); }
             _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
@@ -77,7 +79,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _set.WriteBuffer(0, 4, VkDescriptorType.StorageBuffer, _patches, new ByteSize64((ulong)MaxPatches * (ulong)sizeof(GroundPatch)));
             for (var i = 0; i < _textures.Count; i++) _set.WriteImage(0, 5, VkDescriptorType.CombinedImageSampler, _textures[i].View, Texture.Layout, i == _textures.Count - 1 ? _noiseSampler : _tileSampler, i);
             _set.WriteSampled(0, 6, Map.Land.View, _linear, read); _set.WriteSampled(0, 7, Map.Seen.View, _linear, read);
-            _layout = device.CreatePipelineLayout([frame.Layout, _set.Layout], [new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }], null);
+            _layout = device.CreatePipelineLayout([frame.Layout, _set.Layout, Liquid.SetLayout], [new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }], null);
 
             var trench = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<TrenchWorks.Vertex>(), VkVertexInputRate.Vertex)
                 .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<TrenchWorks.Vertex>(nameof(TrenchWorks.Vertex.Position)))
@@ -193,7 +195,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private void Bind(CommandBuffer commands, Matrix4x4 viewProj, float shadow, out Push push)
     {
         static float Wrap(double v) => (float)(v - Math.Floor(v / 512) * 512);
-        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _set[0]], []);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _set[0], Liquid.Set], []);
         push = new Push { ViewProj = viewProj, Origin = new Vector4(Wrap(Tiles.OriginX), Wrap(Tiles.OriginZ), (float)Tiles.OriginX, (float)Tiles.OriginZ), Misc = new Vector4(Map.Scale, Unseen, _pixel, shadow) };
         commands.PushConstants(_layout, Stages, ByteSize.Zero, push);
     }
@@ -248,6 +250,6 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _pipelines.Clear(); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null); if (!_linear.IsNull()) device.DestroySampler(_linear, null); if (!_tileSampler.IsNull()) device.DestroySampler(_tileSampler, null); if (!_noiseSampler.IsNull()) device.DestroySampler(_noiseSampler, null);
-        foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose();
+        foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose(); Liquid?.Dispose();
     }
 }

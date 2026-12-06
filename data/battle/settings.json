@@ -419,6 +419,19 @@
       "exposure": {"name": "Brightness", "means": "The picture only.", "range": [0.1, 3], "acts": "new", "more": true},
       "juiceMetal": {"name": "How metallic bug juice looks", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
     } },
+    { "tab": "Planet", "group": "How blood and bug juice look", "at": "planet.look.liquid", "numbers": {
+      "bloodRough": {"name": "Fresh blood's roughness", "means": "Lower shines more. The picture only.", "range": [0, 1], "acts": "new", "more": true},
+      "bloodDryRough": {"name": "Dried blood's roughness", "means": "The picture only.", "range": [0, 1], "acts": "new", "more": true},
+      "juiceRough": {"name": "Fresh bug juice's roughness", "means": "The picture only.", "range": [0, 1], "acts": "new", "more": true},
+      "juiceSetRough": {"name": "Set bug juice's roughness", "means": "Once it stops running. The picture only.", "range": [0, 1], "acts": "new", "more": true},
+      "juiceDryMetal": {"name": "How metallic dried bug juice looks", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "shimmer": {"name": "Bug juice shimmer", "means": "How strongly its colour shifts with the angle. The picture only.", "range": [0, 2], "acts": "new", "more": true},
+      "shimmerSet": {"name": "Shimmer once set", "means": "Share of the shimmer left when it stops running. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "filmScale": {"name": "Shimmer bands", "means": "More gives more bands of colour. The picture only.", "range": [0.2, 10], "acts": "new", "more": true},
+      "soakDarken": {"name": "How dark soaked soil gets", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "soakTint": {"name": "How much soaked soil takes the colour", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
+    } },
     { "tab": "War", "group": "Blood and bug juice", "at": "war.liquid", "numbers": {
       "pour": {"name": "How much bodies bleed", "means": "Times the litres in each body.", "range": [0, 10]},
       "dry": {"name": "How fast blood dries (mm an hour)", "means": "", "range": [0, 500]},

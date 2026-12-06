@@ -57,6 +57,16 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookGrade;           // x saturation, y contrast, z shadow coolness, w highlight warmth
     vec4 lookBlood;           // rgb human blood
     vec4 lookJuice;           // rgb bug juice, w metal
+    // How blood and bug juice look (liquid-look W3, planet.json "look" "liquid"; liquid_look.glsl reads them).
+    vec4 lookBloodDeep;       // rgb deep blood, w fresh roughness
+    vec4 lookBloodDry;        // rgb dried blood, w its roughness
+    vec4 lookBloodThrough;    // rgb light through thin blood, w how dark soaked soil gets
+    vec4 lookJuiceDeep;       // rgb deep juice, w fresh roughness
+    vec4 lookJuiceDry;        // rgb dried juice, w its metal
+    vec4 lookJuiceThrough;    // rgb light through thin juice, w roughness once set
+    vec4 lookSoakBlood;       // rgb soil soaked with blood, w how much soil takes the colour
+    vec4 lookSoakJuice;       // rgb soil soaked with juice, w plume strength
+    vec4 lookFilm;            // x shimmer, y shimmer left once set, z bands
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

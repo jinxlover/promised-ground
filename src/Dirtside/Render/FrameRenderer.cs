@@ -409,6 +409,7 @@ public sealed class FrameRenderer : IDisposable
         c.LookSun = new Vector4(V(k.SunOr), k.SunElevation); c.LookSky = new Vector4(V(k.SkyOr), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, k.Exposure, 0f);
         c.LookAmbient = new Vector4(V(k.BounceOr), k.BounceAo); c.LookWater = new Vector4(V(k.WaterOr), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
         c.LookBlood = new Vector4(V(k.BloodOr), 0f); c.LookJuice = new Vector4(V(k.JuiceOr), k.JuiceMetal);
+        Dirtside.Liquid.LiquidColours.Fill(ref c, k); // liquid-look W3: blood and bug juice from planet.json "look" "liquid"
     }
 
     /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>

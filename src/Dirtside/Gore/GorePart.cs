@@ -18,10 +18,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
     /// <summary>0 none, 1 less (no pieces but lost limbs, a third of the fluid), 2 all of it. The player's gore level in the game menu (play.json "Gore"; Full at first).</summary>
     public static int Level { get; set; } = 2;
 
-    private const int Laters = 49152, Buckets = 256, MaxRuns = 1024, MaxBleeders = 512, Ids = 65536;
+    private const int Laters = 49152, Buckets = 256, MaxBleeders = 512, Ids = 65536;
     private const float Tick = 1f / ISimView.TicksPerSecond;
     private struct Later { public Stamp Stamp; public int Next; public bool Keep; }
-    private struct Run { public Vector2 At, Along; public float Left, Radius; public int Wait; public bool Human; }
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
     private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
@@ -37,7 +36,6 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private readonly GoreGpu _g; private readonly GoreHeights _ground; private readonly GoreStains _stains; private readonly GorePieces _pieces; private readonly GoreFluid _fluid; private readonly GoreDemo? _demo;
     private readonly Later[] _later = new Later[Laters]; private readonly int[] _bucket = new int[Buckets]; private int _free; private long _tick;
-    private readonly Run[] _runs = new Run[MaxRuns]; private int _running;
     private readonly Bleeder[] _bleed = new Bleeder[MaxBleeders]; private int _bleeding;
     private readonly int[] _idKey = new int[Ids], _idAt = new int[Ids];
     private readonly uint[][] _shells; private Roll _roll = new(4242); private LiveContext _c; private Vector2 _focus; private float _view = 70, _now; private bool _drawn; private long _deaths, _burstTick; private int _bursts; private double _tickMs, _worstTick; private int _ticks;
@@ -91,7 +89,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
-        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies); Slide(bodies);
+        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Bleed(bodies); Slide(bodies);
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
         if (war is not null && _tick % 10 == 0) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
@@ -196,7 +194,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (v.Human)
         {
             Spray(middle, dir, 0.4f, (int)(16 * v.Worth) + 2, 2f, 6f, 0.005f, 0.016f, v.Time, true);
-            Stain(StampKind.Splat, v.At + flat * 0.5f, 0.38f, flat * 1.6f, 0.7f, v.Time + 0.25f, true); Pool(v.At, 0.42f, v.Time + 0.5f, 9f, true);
+            Stain(StampKind.Splat, v.At + flat * 0.5f, 0.38f, flat * 1.6f, 0.7f, v.Time + 0.25f, true);
             if (torn < 0.8f) return;
             // Build 4 (item 6): torn by a heavy blast. His limbs come off as the rules say (PartOff); here a burst of red, a wider stain and a little meat. Brief and serious.
             Spray(middle, Vector3.UnitY * 0.7f + dir * 0.5f, 0.8f, (int)(40 * v.Worth) + 4, 1.5f, 7f, 0.005f, 0.026f, v.Time, true);
@@ -213,7 +211,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)
                 String(middle, dir + Vector3.UnitY, (dir + _roll.Ball() * 0.35f + Vector3.UnitY * 0.35f) * _roll.Range(2.5f, 6.5f), 0.018f * r, v.Time, _roll.Range(0.5f, 0.9f), false);
             if (v.Worth > 0.25f) Puff(middle + dir * 0.3f, dir * 2.2f, 0.4f * s, 0.4f, v.Time, 0.7f, false);
-            Stain(_roll.Chance(0.4f) ? StampKind.Smear : StampKind.Splat, v.At + flat * _roll.Range(0.5f, 1.1f) * s, _roll.Range(0.30f, 0.62f) * s, flat * _roll.Range(1.1f, 1.9f), 0.8f, v.Time + 0.3f, false); Pool(v.At + Around(0.25f * s), 0.62f * s, v.Time + 0.35f, 12f, false);
+            Stain(_roll.Chance(0.4f) ? StampKind.Smear : StampKind.Splat, v.At + flat * _roll.Range(0.5f, 1.1f) * s, _roll.Range(0.30f, 0.62f) * s, flat * _roll.Range(1.1f, 1.9f), 0.8f, v.Time + 0.3f, false);
             if (torn > 0.12f && _roll.Chance(v.Worth)) Throw(v, "shard_0", middle, dir * 2.5f + Vector3.UnitY * 3f, r, 0.6f, 0.3f);
             return;
         }
@@ -228,7 +226,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         Spray(middle, Vector3.UnitY * 0.9f + push * 0.12f, 1f, Count(120 * torn * v.Worth, 8), 1.8f * power, 10f * power, 0.006f * r, 0.040f * r, v.Time, false);
         for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.85f, v.Time, _roll.Range(0.95f, 1.5f), false);
         Stain(StampKind.Burst, v.At + flat * 0.15f * strength / 20f, 1.45f * s * (0.6f + 0.5f * torn), flat * (1f + 0.03f * MathF.Min(strength, 20f)), 0.95f, v.Time + 0.06f, false);
-        Stain(StampKind.Splat, v.At + Around(0.5f * s), 0.75f * s, flat * 1.2f, 0.9f, v.Time + 0.12f, false); Pool(v.At + Around(0.3f * s), 0.75f * s * torn, v.Time + 0.3f, 8f, false);
+        Stain(StampKind.Splat, v.At + Around(0.5f * s), 0.75f * s, flat * 1.2f, 0.9f, v.Time + 0.12f, false);
         // Build 4 (item 6, "more dismemberment"): the limbs that fly are the ones the crowd leaves off the body, so none is drawn twice. Opened (0.35-0.8): the legs and
         // arms it sheds, more the harder it was torn. Torn apart (over 0.8): at Full the crowd takes the whole body away and the animal flies part by part; at Less its
         // trunk stays and only its limbs and head fly.
@@ -353,7 +351,6 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 l.Last = here; l.Slid += d;
             }
             if (b.Velocity != default) continue;
-            if (l.Slid > 0.3f || l.Hard) Pool(new Vector3(here.X, _ground.At(here.X, here.Y), here.Y), 0.3f * l.Size, _now + 0.6f, 7f, l.Human);
             l = _sliders[--_sliding];
         }
     }
@@ -445,34 +442,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Stain(StampKind kind, Vector3 at, float radius, Vector3 along, float amount, float time, bool human) =>
         Put(new Stamp { X = at.X, Z = at.Z, Radius = MathF.Min(radius, StainList.MaxRadius), Birth = time, Along = new Vector2(along.X, along.Z), Amount = amount, Code = Code(kind, human) }, true);
 
-    /// <summary>Wells up over some seconds in widening sheets, and what the place can't hold runs off.</summary>
-    private void Pool(Vector3 at, float radius, float time, float seconds, bool human)
-    {
-        const int steps = 5; radius = MathF.Min(radius * (Level == 1 ? 0.6f : 1f), 3f);
-        for (var k = 0; k < steps; k++) { var t = (k + 1f) / steps; Stain(StampKind.Pool, at + Around(radius * 0.12f), radius * MathF.Sqrt(t) * 1.15f, default, 0.5f, time + seconds * t * t, human); }
-        if (_ground.Fall(at.X, at.Z).Length() < 0.035f) return;
-        for (var n = 0; n < 2 && _running < MaxRuns; n++)
-        {
-            var o = Around(radius * 0.6f); _runs[_running++] = new Run { At = new Vector2(at.X + o.X, at.Z + o.Z), Left = radius * _roll.Range(1.2f, 3.2f), Radius = _roll.Range(0.045f, 0.10f) * MathF.Sqrt(radius * 2), Wait = 12 + _roll.Below(30), Human = human };
-        }
-    }
-
-    private void Trickle()
-    {
-        for (var i = _running - 1; i >= 0; i--)
-        {
-            ref var r = ref _runs[i]; if (r.Wait-- > 0) continue;
-            var fall = _ground.Fall(r.At.X, r.At.Y); var steep = fall.Length();
-            if (steep < 0.02f || r.Left <= 0)
-            {
-                // A hollow, or spent: what is left stands there.
-                var left = MathF.Max(r.Left, 0.1f) + r.Radius * 2; Stain(StampKind.Pool, new Vector3(r.At.X, 0, r.At.Y), MathF.Min(0.28f * MathF.Sqrt(left) + r.Radius, 1.2f), default, 0.7f, _now, r.Human);
-                r = _runs[--_running]; continue;
-            }
-            var want = fall / steep + new Vector2(_roll.Bell(), _roll.Bell()) * 0.55f; r.Along = Vector2.Normalize(r.Along * 1.2f + want); var step = r.Radius * 1.5f; r.At += r.Along * step; r.Left -= step; r.Wait = (int)Math.Clamp(1.2f / (steep * 4f + 0.15f), 1, 7);
-            Stain(StampKind.Pool, new Vector3(r.At.X, 0, r.At.Y), r.Radius * _roll.Range(0.85f, 1.4f), new Vector3(r.Along.X, 0, r.Along.Y) * 2f, 0.6f, _now, r.Human);
-        }
-    }
+    // Build 5 (liquid-look W3, U 3D): the stamps that pretended to be pools welling up and runs trickling downhill are gone. Pools, runs and rivers are now the liquid itself,
+    // with its real volume (the rules' Earth.Liquid, drawn by Liquid/LiquidPart.cs); spray, splats, smears and drops stay here as stains.
 
     private void Put(in Stamp s, bool keep)
     {

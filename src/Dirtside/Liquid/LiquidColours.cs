@@ -1,0 +1,45 @@
+using System.Numerics;
+using Dirtside.Render;
+using Dirtside.Sim.Battle;
+
+namespace Dirtside.Liquid;
+
+/// <summary>
+/// How blood and bug juice look, from planet.json "look" (blood, juice, juiceMetal) and its "liquid" block (Build 5, liquid-look W3). The colours live in the data file
+/// only: every key is needed, and a missing one stops the picture with its name. Human blood is red; bug juice is purple, shimmering and metallic. The frame block carries
+/// them to every gore, crowd, ground and liquid shader (lighting.glsl look*).
+/// </summary>
+public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector4 BloodDeep, Vector4 BloodDry, Vector4 BloodThrough, Vector4 JuiceDeep, Vector4 JuiceDry, Vector4 JuiceThrough,
+    Vector4 SoakBlood, Vector4 SoakJuice, Vector4 Film)
+{
+    private static BattleData.PlanetLook? _last; private static LiquidColours _cached; private static readonly object Gate = new();
+    private static readonly Lazy<BattleData.PlanetLook> Game = new(() => BattleData.Load().Look);
+
+    /// <summary>The colours of a look. A look without a "liquid" block (a test scene's empty look) takes the game's own planet.json.</summary>
+    /// <exception cref="InvalidDataException">planet.json lacks a key, named in the message.</exception>
+    public static LiquidColours From(BattleData.PlanetLook look)
+    {
+        var l = look.Liquid ?? Game.Value.Liquid ?? throw Missing("liquid");
+        if (look.Liquid is null) look = Game.Value;
+        static Vector3 C(float[]? a, string key) => a is { Length: 3 } && a.All(float.IsFinite) ? new Vector3(a[0], a[1], a[2]) : throw Missing(key);
+        static float N(float? v, string key) => v is { } f && float.IsFinite(f) ? f : throw Missing(key);
+        return new LiquidColours(
+            new Vector4(C(look.Blood, "../blood"), 0), new Vector4(C(look.Juice, "../juice"), look.JuiceMetal),
+            new Vector4(C(l.BloodDeep, "bloodDeep"), N(l.BloodRough, "bloodRough")), new Vector4(C(l.BloodDry, "bloodDry"), N(l.BloodDryRough, "bloodDryRough")),
+            new Vector4(C(l.BloodThrough, "bloodThrough"), N(l.SoakDarken, "soakDarken")), new Vector4(C(l.JuiceDeep, "juiceDeep"), N(l.JuiceRough, "juiceRough")),
+            new Vector4(C(l.JuiceDry, "juiceDry"), N(l.JuiceDryMetal, "juiceDryMetal")), new Vector4(C(l.JuiceThrough, "juiceThrough"), N(l.JuiceSetRough, "juiceSetRough")),
+            new Vector4(C(l.SoakBlood, "soakBlood"), N(l.SoakTint, "soakTint")), new Vector4(C(l.SoakJuice, "soakJuice"), N(l.PlumeStrength, "plumeStrength")),
+            new Vector4(N(l.Shimmer, "shimmer"), N(l.ShimmerSet, "shimmerSet"), N(l.FilmScale, "filmScale"), 0));
+    }
+
+    private static InvalidDataException Missing(string key) => new($"planet.json \"look\" \"liquid\": the key \"{key}\" is missing or not a number (or an [r, g, b] colour). Blood and bug juice take their colours from there only.");
+
+    /// <summary>Into the frame block, each frame: worked out again only when the look changes (nothing allocated per frame).</summary>
+    public static void Fill(ref FrameConstants c, BattleData.PlanetLook k)
+    {
+        LiquidColours v;
+        lock (Gate) { if (!ReferenceEquals(k, _last)) { _cached = From(k); _last = k; } v = _cached; }
+        c.LookBlood = v.Blood; c.LookJuice = v.Juice; c.LookBloodDeep = v.BloodDeep; c.LookBloodDry = v.BloodDry; c.LookBloodThrough = v.BloodThrough;
+        c.LookJuiceDeep = v.JuiceDeep; c.LookJuiceDry = v.JuiceDry; c.LookJuiceThrough = v.JuiceThrough; c.LookSoakBlood = v.SoakBlood; c.LookSoakJuice = v.SoakJuice; c.LookFilm = v.Film;
+    }
+}

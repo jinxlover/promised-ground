@@ -2,6 +2,9 @@
 
 // Ash-olive grass, umber earth where it was broken, chalk where it was dug deep, soot where it burnt, standing water in the hollows.
 #include "ground_surface.glsl"
+#define LIQUID_SET 2
+#include "liquid_look.glsl"
+#include "liquid_common.glsl"
 
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec2 slope;
@@ -129,6 +132,28 @@ void main()
 
     if (sunk < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, sunk)); // dug earth is umber, not rust
 
+    // ---- blood and bug juice (Build 5, liquid-look W3), as our side last saw them: soil they soaked into is darker, a little glossy and faintly tinted (red-brown, or violet
+    // where juice soaked in); what dried leaves a stain: a matte brown-black crust for blood, a graphite-violet crust with metal flecks for juice. Glossy and dark, so it reads
+    // on black ash and fungus ground as well as earth. Colours from planet.json through the frame block.
+    vec4 soilNow = vec4(0.0), wetNow = vec4(0.0); float liquidMetal = 0.0, farPool = 0.0, farJuice = 0.0;
+    if (lp.coarse.z > 0.0) coarseBetween(whole, soilNow, wetNow);
+    if (soilNow.w > 0.0)
+    {
+        float grainL = textureGrad(NOISE, whole / 3.1, gradX / 3.1, gradY / 3.1).g, broadL = textureGrad(NOISE, whole.yx / 11.0 + 0.2, gradX / 11.0, gradY / 11.0).b;
+        float juiceSoak = soilNow.y > 0.02 ? soilNow.z : wetNow.y;
+        float soaked = smoothstep(0.02, 0.9, soilNow.x * (0.75 + 0.5 * grainL));
+        vec3 soakTint = mix(frame.lookSoakBlood.rgb, frame.lookSoakJuice.rgb, juiceSoak);
+        s.albedo = mix(s.albedo, s.albedo * soakTint, soaked * frame.lookSoakBlood.w) * (1.0 - frame.lookBloodThrough.w * soaked * 0.6);
+        s.rough = mix(s.rough, 0.38, soaked * 0.55);
+        float stain = soilNow.y * (0.55 + 0.9 * grainL) * (0.8 + 0.4 * broadL), cover = smoothstep(0.06, 0.40, stain);
+        float juiceStain = marbled(soilNow.z, whole, 0.0, 30.0);
+        s.albedo = mix(s.albedo, mix(frame.lookBloodDry.rgb, frame.lookJuiceDry.rgb, juiceStain) * (0.8 + 0.4 * grainL), cover * 0.92);
+        s.rough = mix(s.rough, mix(frame.lookBloodDry.w, frame.lookJuiceThrough.w, juiceStain), cover); s.bend *= 1.0 - 0.5 * cover;
+        liquidMetal = cover * juiceStain * frame.lookJuiceDry.w * smoothstep(0.30, 0.70, textureGrad(NOISE, whole / 0.9, gradX / 0.9, gradY / 0.9).r);
+        // From afar, beyond the card's own surface, the pools themselves tint the ground.
+        if (wetNow.w > 0.0 && !inFine(whole)) { farPool = smoothstep(0.002, 0.06, wetNow.x); farJuice = marbled(wetNow.y, whole, frame.camera.w, wetNow.z * 60.0); }
+    }
+
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
     if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
@@ -136,7 +161,13 @@ void main()
 
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
-    lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
+    lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = liquidMetal; lit.translucency = 0.35 * leaf;
+    if (farPool > 0.0)
+    {
+        vec3 a, t; fluidColour(0.8, 0.0, 1.0 - farJuice, a, t);
+        lit.albedo = mix(lit.albedo, a, farPool); lit.roughness = mix(lit.roughness, fluidRough(0.0, smoothstep(lp.rules.x, lp.rules.y, wetNow.z), 1.0 - farJuice), farPool);
+        lit.metallic = mix(lit.metallic, fluidMetal(0.0, 1.0 - farJuice), farPool); lit.normal = normalize(mix(lit.normal, lit.geometricNormal, farPool)); lit.translucency *= 1.0 - farPool;
+    }
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
     if (puddle > 0.0)
     {
@@ -146,6 +177,20 @@ void main()
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
         lit.albedo = mix(lit.albedo, mix(lit.albedo * vec3(0.55, 0.50, 0.44), vec3(0.046, 0.036, 0.025), smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * 0.012; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? 0.08 : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
+        // Where blood or juice ran into a river or lake: a short coloured plume at the inflow, leaning out from the bank, drawn in streaks downstream and fading (liquid-look W3).
+        int plumes = int(lp.plumes.x); float plumeK = 0.0, plumeJuice = 0.0;
+        for (int k = 0; k < plumes && k < 64; k++)
+        {
+            vec4 a = plumeAt[k * 2], b = plumeAt[k * 2 + 1]; float age = lp.step.w - b.x; if (age < 0.0 || age > lp.plumes.y) continue;
+            vec2 d = whole - a.xy; if (dot(d, d) > (lp.plumes.z + 8.0) * (lp.plumes.z + 8.0)) continue;
+            vec2 dir = b.yz; float along = dot(d, dir), across = dot(d, vec2(-dir.y, dir.x)), life = age / max(lp.plumes.y, 1e-3);
+            float reach = lp.plumes.z * sqrt(clamp(life * 3.0, 0.05, 1.0)), width = 1.0 + max(along, 0.0) * 0.35 + age * 0.05;
+            float streak = textureLod(NOISE, (whole - dir * age * 0.4) / 5.0 + vec2(across * 0.05, 0.0), 0.0).g;
+            float here = smoothstep(reach + 2.0, reach * 0.3, along) * smoothstep(-2.5, 0.5, along) * exp(-across * across / (width * width)) * (0.55 + 0.9 * streak) * (1.0 - life) * a.z;
+            if (here > plumeK) { plumeK = here; plumeJuice = step(streak, a.w); }
+        }
+        plumeK = clamp(plumeK * frame.lookSoakJuice.w, 0.0, 1.0) * puddle;
+        if (plumeK > 0.0) { lit.albedo = mix(lit.albedo, mix(frame.lookBlood.rgb, frame.lookJuice.rgb, plumeJuice) * 0.6, plumeK); lit.metallic = max(lit.metallic, plumeK * plumeJuice * frame.lookJuice.w * 0.5); }
     }
     if (puddle > 0.0 && changeAt.z >= 0.0)
     {
