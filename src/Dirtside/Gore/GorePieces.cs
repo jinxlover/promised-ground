@@ -66,15 +66,33 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
 
     // ------------------------------------------------------------------ flying
 
-    public void Throw(int shape, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, float size, uint shell, float wet, float bleed, bool human, float birth)
+    /// <summary>Throws a piece. Returns its place in the ring (with <see cref="Serial"/> it can be taken up again later: <see cref="Hide"/>), -1 when the air is full.</summary>
+    public int Throw(int shape, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, float size, uint shell, float wet, float bleed, bool human, float birth)
     {
-        if (_flying == MaxFlying) return;
-        var slot = _next; _next = (_next + 1) % Max; _used = Math.Min(Max, _used + 1);
+        if (_flying == MaxFlying) return -1;
+        var slot = _next; _serial[slot] = ++_serials; _next = (_next + 1) % Max; _used = Math.Min(Max, _used + 1);
         if (_flyer[slot] >= 0) Land(_flyer[slot]); // the ring went all the way round: that one stays where it is
         var s = Shapes.All[shape]; at.Y = MathF.Max(at.Y, _ground.At(at.X, at.Z) + 0.05f);
         _fly[_flying] = new Flying { At = at, Was = at, Turn = turn, TurnWas = turn, Speed = speed, Spin = spin, Size = size, Slot = slot, Shape = (short)shape, Human = human ? (byte)1 : (byte)0, Bleed = bleed, NextDrip = 0.02f }; _flyer[slot] = _flying++;
         _shape[slot] = (short)shape; _x[slot] = at.X; _y[slot] = at.Y; _z[slot] = at.Z; _r[slot] = s.Radius * size;
         _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = _roll.Unit(), Shell = shell, Wet = wet, Birth = birth };
+        return slot;
+    }
+
+    // Build 4 (item 6, gore-look): a corpse lifted by a carrier takes its remains with it, so its pieces are taken up.
+    private readonly int[] _serial = new int[Max]; private int _serials;
+    /// <summary>Which throw a place in the ring holds now (the ring overwrites the oldest).</summary>
+    public int Serial(int slot) => (uint)slot < Max ? _serial[slot] : 0;
+
+    /// <summary>Takes up one piece (it is no longer drawn), if the ring still holds that throw.</summary>
+    public void Hide(int slot, int serial) { if ((uint)slot < Max && _serial[slot] == serial && serial != 0) { _r[slot] = -1e9f; _moved = true; } }
+
+    /// <summary>Takes up the lying pieces within <paramref name="radius"/> metres of <paramref name="at"/> (flat distance). One pass over the ring.</summary>
+    public int Take(Vector2 at, float radius)
+    {
+        var taken = 0; var r2 = radius * radius;
+        for (var s = 0; s < _used; s++) { if (_flyer[s] >= 0 || _r[s] < 0) continue; var dx = _x[s] - at.X; var dz = _z[s] - at.Y; if (dx * dx + dz * dz <= r2) { _r[s] = -1e9f; taken++; } }
+        if (taken > 0) _moved = true; return taken;
     }
 
     private void Land(int i)
@@ -88,7 +106,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
     {
         for (var s = 0; s < _used; s++)
         {
-            var dx = _x[s] - at.X; var dz = _z[s] - at.Z; var d2 = dx * dx + dz * dz; if (d2 > radius * radius || _flying == MaxFlying) continue;
+            var dx = _x[s] - at.X; var dz = _z[s] - at.Z; var d2 = dx * dx + dz * dz; if (d2 > radius * radius || _flying == MaxFlying || _r[s] < 0) continue;
             if (_flyer[s] >= 0) { ref var g = ref _fly[_flyer[s]]; g.Speed += new Vector3(dx, 1, dz) * (strength * 0.3f / (1 + d2)); continue; }
             var p = _gpu.Data[s]; var near = 1 - MathF.Sqrt(d2) / radius; var v = Vector3.Normalize(new Vector3(dx, 0.6f + radius * 0.5f, dz) + _roll.Ball() * 0.4f) * strength * near * _roll.Range(0.5f, 1.1f) / MathF.Sqrt(MathF.Max(p.Size, 0.5f));
             _fly[_flying] = new Flying { At = p.At, Was = p.At, Turn = p.Turn, TurnWas = p.Turn, Speed = v, Spin = _roll.Ball() * 12f * near, Size = p.Size, Slot = s, Shape = _shape[s], Bleed = 0 }; _flyer[s] = _flying++;

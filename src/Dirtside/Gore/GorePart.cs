@@ -23,7 +23,17 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private struct Later { public Stamp Stamp; public int Next; public bool Keep; }
     private struct Run { public Vector2 At, Along; public float Left, Radius; public int Wait; public bool Human; }
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
-    private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; }
+    private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
+    /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
+    public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head"];
+    /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
+    /// SmearStep metres a thrown body really slides (the rules decide how far: thrown.slide), for at most SmearSeconds after it lands.</summary>
+    private const float CarriedReach = 1.5f, SmearStep = 0.4f, SmearSeconds = 6f;
+    /// <summary>A thrown body sliding after it landed: where its smear got to, how far it has slid, how big and whose it is.</summary>
+    private struct Slider { public int Body; public Vector2 Last; public float Slid, Size, Until; public bool Human, Hard; }
+    private readonly Slider[] _sliders = new Slider[256]; private int _sliding;
+    // The carcass piece each torn body left, so a carrier that lifts the body takes it up (ring of the latest).
+    private readonly int[] _carcassBody = new int[1024], _carcassSlot = new int[1024], _carcassSerial = new int[1024]; private int _carcassNext;
 
     private readonly GoreGpu _g; private readonly GoreHeights _ground; private readonly GoreStains _stains; private readonly GorePieces _pieces; private readonly GoreFluid _fluid; private readonly GoreDemo? _demo;
     private readonly Later[] _later = new Later[Laters]; private readonly int[] _bucket = new int[Buckets]; private int _free; private long _tick;
@@ -62,6 +72,13 @@ public sealed class GorePart : ILivePart, IOpaquePass
         return B(MathF.Sqrt(c.X)) | B(MathF.Sqrt(c.Y)) << 8 | B(MathF.Sqrt(c.Z)) << 16 | B(r) << 24;
     }
 
+    /// <summary>A linear colour and roughness as a piece's look (square root of linear, roughness in the last byte).</summary>
+    private static uint Pack(Vector3 c, float rough)
+    {
+        static uint B(float v) => (uint)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);
+        return B(MathF.Sqrt(MathF.Max(0, c.X))) | B(MathF.Sqrt(MathF.Max(0, c.Y))) << 8 | B(MathF.Sqrt(MathF.Max(0, c.Z))) << 16 | B(rough) << 24;
+    }
+
     // ------------------------------------------------------------------ the simulation's ticks
 
     public void OnTick(LiveContext c)
@@ -74,9 +91,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
-        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
+        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies); Slide(bodies);
         foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
+        if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
     }
 
@@ -106,18 +124,24 @@ public sealed class GorePart : ILivePart, IOpaquePass
             case HappeningKind.Hit or HappeningKind.PartOff or HappeningKind.Death:
             {
                 // A demo death has no body: its kind is -1 - Body and its heading comes with it.
-                var i = Index(h.Body); var kind = h.Body < 0 ? -1 - h.Body : i >= 0 ? bodies[i].Kind : 0; var info = _c.Sim.Kinds[kind]; if (info.IsPlace) return;
+                var i = Index(h.Body); var kind = h.Body < 0 ? -1 - h.Body : i >= 0 ? bodies[i].Kind : 0; var info = _c.Sim.Kinds[kind]; if (info.IsPlace || info.Side == Side.Humans && info.Radius >= 1) return; // Build 4: trucks, ploughs and tanks don't bleed
                 var look = i >= 0 ? bodies[i].Look : 0; var shells = _shells[kind]; var human = info.Side == Side.Humans;
                 var v = new Victim
                 {
                     Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z), z), Time = _now + h.At * Tick,
-                    Worth = Worth(x, z), Body = h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)],
+                    Worth = Worth(x, z), Body = h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
                 };
+                if (human) { v.Parts = Crowd.CrowdPart.Current?.PartsOf(kind) ?? ManParts; if (Crowd.CrowdPart.Current?.CoatOf(kind, h.Body) is { } coat) v.Shell = Pack(coat, 0.85f); }
                 if (h.Kind == HappeningKind.Hit) Hit(v, h); else if (h.Kind == HappeningKind.PartOff) PartOff(v, h); else Death(v, h);
                 break;
             }
             case HappeningKind.Blast when Level == 2:
                 _pieces.Stir(new Vector3(x, _ground.At(x, z), z), MathF.Pow(h.Size, 1 / 3f) * 2.4f, MathF.Pow(h.Size, 1 / 3f) * 4.5f); break;
+            case HappeningKind.Thrown:
+            {
+                var i = Index(h.Body); if (i < 0) break; var info = _c.Sim.Kinds[bodies[i].Kind]; var human = info.Side == Side.Humans; if (info.IsPlace || human && info.Radius >= 1) break; // a thrown wreck doesn't bleed
+                Landing(h.Body, new Vector3(x, _ground.At(x, z), z), h.From, h.Size, human ? 0.8f : info.Height / 1.3f, human, Worth(x, z)); break;
+            }
             case HappeningKind.Ground:
                 _ground.Changed(x, z, h.Size * 2.2f); _pieces.Stir(new Vector3(x, _ground.At(x, z), z), h.Size * 1.3f, 0.5f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
                 break;
@@ -157,12 +181,18 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (v.Human)
         {
             Spray(middle, dir, 0.4f, (int)(16 * v.Worth) + 2, 2f, 6f, 0.005f, 0.016f, v.Time, true);
-            Stain(StampKind.Splat, v.At + flat * 0.5f, 0.38f, flat * 1.6f, 0.7f, v.Time + 0.25f, true); Pool(v.At, 0.42f, v.Time + 0.5f, 9f, true); return;
+            Stain(StampKind.Splat, v.At + flat * 0.5f, 0.38f, flat * 1.6f, 0.7f, v.Time + 0.25f, true); Pool(v.At, 0.42f, v.Time + 0.5f, 9f, true);
+            if (torn < 0.8f) return;
+            // Build 4 (item 6): torn by a heavy blast. His limbs come off as the rules say (PartOff); here a burst of red, a wider stain and a little meat. Brief and serious.
+            Spray(middle, Vector3.UnitY * 0.7f + dir * 0.5f, 0.8f, (int)(40 * v.Worth) + 4, 1.5f, 7f, 0.005f, 0.026f, v.Time, true);
+            Stain(StampKind.Burst, v.At + flat * 0.3f, 0.9f, flat * 1.3f, 0.85f, v.Time + 0.08f, true);
+            for (var n = Count(2 * v.Worth, 1); n > 0; n--) Throw(v, n % 2 == 0 ? "meat_0" : "meat_1", middle + _roll.Ball() * 0.2f, (dir * _roll.Range(2f, 5f) + Vector3.UnitY * _roll.Range(2f, 4f) + _roll.Ball()), _roll.Range(0.55f, 0.8f), 1f, 0.8f);
+            return;
         }
         if (torn < 0.35f)
         {
             // A leg or two goes with the fall (the crowd leaves the same ones out).
-            if (v.Body >= 0 && Level == 2) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info) && v.Worth > 0.2f && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
+            if (v.Body >= 0) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn) && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
             // Fell whole: the shot goes through it, it drops and empties slowly under itself.
             Spray(middle + dir * 0.3f * s, dir + Vector3.UnitY * 0.15f, 0.30f, (int)(26 * v.Worth) + 3, 3f, 8f, 0.007f * r, 0.030f * r, v.Time, false);
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)
@@ -184,11 +214,22 @@ public sealed class GorePart : ILivePart, IOpaquePass
         for (var n = Count(5 * torn * v.Worth, 1); n > 0; n--) Puff(middle + _roll.Ball() * 0.35f * s, _roll.Ball() * 2.6f + Vector3.UnitY * 1.6f + push, _roll.Range(0.45f, 0.85f) * s, 0.85f, v.Time, _roll.Range(0.95f, 1.5f), false);
         Stain(StampKind.Burst, v.At + flat * 0.15f * strength / 20f, 1.45f * s * (0.6f + 0.5f * torn), flat * (1f + 0.03f * MathF.Min(strength, 20f)), 0.95f, v.Time + 0.06f, false);
         Stain(StampKind.Splat, v.At + Around(0.5f * s), 0.75f * s, flat * 1.2f, 0.9f, v.Time + 0.12f, false); Pool(v.At + Around(0.3f * s), 0.75f * s * torn, v.Time + 0.3f, 8f, false);
+        // Build 4 (item 6, "more dismemberment"): the limbs that fly are the ones the crowd leaves off the body, so none is drawn twice. Opened (0.35-0.8): the legs and
+        // arms it sheds, more the harder it was torn. Torn apart (over 0.8): at Full the crowd takes the whole body away and the animal flies part by part; at Less its
+        // trunk stays and only its limbs and head fly.
+        var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
+        if (!gone || Level < 2)
+        {
+            var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Body, parts) : 0;
+            for (var k = 0; k < parts; k++) // every part the crowd leaves off flies, near the camera or not, so none just vanishes
+            {
+                if ((lost >> k & 1) != 0 || (gone ? (off >> k & 1) == 0 || v.Info.Parts[k].StartsWith("plate", StringComparison.Ordinal) : !Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn))) continue;
+                Place(v, k, out var at, out var side); Part(v, k, Out(at, middle, side, power) + push, 0.9f);
+            }
+        }
         if (Level < 2) return;
-        // Above 0.8 the crowd takes the body away, and the whole animal flies, part by part, until the count is spent. Below it the body
-        // lies there opened: lumps, guts and broken shell, and only a limb or two.
-        var gone = torn > 0.8f; var most = Count((gone ? Math.Clamp(5 + 10 * torn * MathF.Sqrt(s), 6, 16) : 5 + 4 * torn) * v.Worth, 1); var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
-        var chunks = Math.Max(1, (int)(most * (gone ? 0.36f : 0.75f))); var limbs = most - chunks;
+        var most = Count((gone ? Math.Clamp(5 + 10 * torn * MathF.Sqrt(s), 6, 16) : 5 + 4 * torn) * v.Worth, 1);
+        var chunks = gone ? Math.Max(1, (int)(most * 0.36f)) : most; var limbs = gone ? most - chunks : 0;
         if (parts > 0)
             for (int n = 0, k = _roll.Below(parts); n < parts && limbs > 0; n++, k = (k + 5) % parts)
             {
@@ -216,7 +257,14 @@ public sealed class GorePart : ILivePart, IOpaquePass
     /// <summary>Where a breakable part sits on the body (rough: the crowd knows the pose, we don't), and which way is out.</summary>
     private static void Place(in Victim v, int part, out Vector3 at, out Vector3 side)
     {
-        var ahead = new Vector3(MathF.Sin(v.Yaw), 0, MathF.Cos(v.Yaw)); var right = new Vector3(-ahead.Z, 0, ahead.X); var name = (uint)part < (uint)v.Info.Parts.Count ? v.Info.Parts[part] : ""; float f = 0, r = 0, u = 0.75f;
+        var ahead = new Vector3(MathF.Sin(v.Yaw), 0, MathF.Cos(v.Yaw)); var right = new Vector3(-ahead.Z, 0, ahead.X); var name = v.Parts is { } list && (uint)part < (uint)list.Count ? list[part] : ""; float f = 0, r = 0, u = 0.75f;
+        if (v.Human)
+        {
+            // A man, in metres: hips, shoulders, head.
+            if (name.StartsWith("leg", StringComparison.Ordinal)) { r = name[^1] == 'l' ? -0.11f : 0.11f; u = 0.85f; } else if (name.StartsWith("arm", StringComparison.Ordinal)) { r = name[^1] == 'l' ? -0.21f : 0.21f; u = 1.38f; }
+            else if (name == "head") u = 1.62f; else u = 1.1f;
+            side = Vector3.Normalize(right * MathF.Sign(r) + Vector3.UnitY * (r == 0 ? 1f : 0.35f) + ahead * 0.05f); at = v.At + right * r + Vector3.UnitY * u; return;
+        }
         if (name.StartsWith("leg", StringComparison.Ordinal)) { r = name[4] == 'l' ? -1 : 1; f = name[^1] == '1' ? 0.15f : -0.25f; u = 0.55f; }
         else if (name.StartsWith("arm", StringComparison.Ordinal)) { r = name[^1] == 'l' ? -0.8f : 0.8f; f = 0.45f; u = 0.65f; }
         else if (name.StartsWith("plate", StringComparison.Ordinal)) { f = 0.35f - 0.22f * (name[^1] - '1'); u = 0.95f; }
@@ -226,8 +274,11 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Part(in Victim v, int part, Vector3 speed, float wet)
     {
-        Place(v, part, out var at, out var side); var name = (uint)part < (uint)v.Info.Parts.Count ? v.Info.Parts[part] : "shard"; var real = _pieces.For(v.Info.Name, v.Info.Parts);
+        Place(v, part, out var at, out var side); var name = v.Parts is { } list && (uint)part < (uint)list.Count ? list[part] : "shard"; if (v.Human && name is "rifle" or "shard") return; // the rules never tear a rifle off
+        var real = v.Human ? null : _pieces.For(v.Info.Name, v.Info.Parts);
         int shape; var size = v.Size; Quaternion turn;
+        // A man's limb starts where the crowd last drew that joint, when it can say.
+        if (v.Human && Crowd.CrowdPart.Current is { } crowd && crowd.TryPart(v.Body, part, out var joint, out _, out _)) at = joint + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ);
         if (real is { } kind && (uint)part < (uint)kind.Parts.Length && kind.Parts[part] >= 0)
         {
             // Real models face +X; a body with yaw 0 faces +Z.
@@ -236,13 +287,13 @@ public sealed class GorePart : ILivePart, IOpaquePass
         else
         {
             var ahead = new Vector3(MathF.Sin(v.Yaw), 0, MathF.Cos(v.Yaw)); var x = name.StartsWith("plate", StringComparison.Ordinal) ? -ahead : name == "head" ? ahead : side;
-            shape = Stand(name); turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-x.Z, x.X));
+            shape = Stand(name, v.Human); turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-x.Z, x.X)); if (v.Human) size = 1; // a man's stand-ins are made in metres for a man
         }
         var heavy = MathF.Pow(v.Size, 0.25f); _pieces.Throw(shape, at, turn, speed / heavy, _roll.Ball() * _roll.Range(5f, 17f) / heavy, size, v.Shell, _roll.Range(0.05f, 0.60f) * wet, 0.8f, v.Human, v.Time);
         if (v.Worth > 0.2f) String(at, speed * 0.12f, speed * 0.88f / heavy, 0.020f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.35f, 0.7f), v.Human, 0.15f);
     }
 
-    private int Stand(string name) => _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
+    private int Stand(string name, bool human = false) => human ? _pieces.Shapes.Find(name == "head" ? "man_head" : name.StartsWith("leg", StringComparison.Ordinal) ? "man_leg" : "man_arm") : _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
         : name.StartsWith("plate", StringComparison.Ordinal) ? name[^1] < '3' ? "plate_0" : name[^1] < '5' ? "plate_1" : "plate_2" : "shard_0");
 
     private void Throw(in Victim v, string name, Vector3 at, Vector3 speed, float size, float wet, float bleed, int n = 0)
@@ -252,8 +303,61 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var shape = -1; if (name is not ("carcass" or "gut") && _pieces.For(v.Info.Name, v.Info.Parts) is { Chunks.Length: > 0 } real) { shape = real.Chunks[(n + _roll.Below(2)) % real.Chunks.Length]; size = 1; }
         if (shape < 0) shape = _pieces.Shapes.Find(name);
         var heavy = MathF.Pow(v.Size, 0.25f);
-        var whole = name == "carcass"; _pieces.Throw(shape, at, whole ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, v.Yaw - MathF.PI / 2 + _roll.Bell()) : Quaternion.Normalize(new Quaternion(_roll.Ball(), _roll.Bell())), speed / heavy, _roll.Ball() * (whole ? 3f : _roll.Range(4f, 15f)) / heavy, size, v.Shell, wet, bleed, v.Human, v.Time);
+        var whole = name == "carcass"; var slot = _pieces.Throw(shape, at, whole ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, v.Yaw - MathF.PI / 2 + _roll.Bell()) : Quaternion.Normalize(new Quaternion(_roll.Ball(), _roll.Bell())), speed / heavy, _roll.Ball() * (whole ? 3f : _roll.Range(4f, 15f)) / heavy, size, v.Shell, wet, bleed, v.Human, v.Time);
         if (bleed > 0.5f && v.Worth > 0.2f) String(at, speed * 0.1f, speed * 0.9f / heavy, 0.026f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.4f, 0.8f), v.Human, 0.15f);
+        if (whole && slot >= 0 && v.Body >= 0) { var c = _carcassNext; _carcassNext = (c + 1) % _carcassBody.Length; _carcassBody[c] = v.Body; _carcassSlot[c] = slot; _carcassSerial[c] = _pieces.Serial(slot); }
+    }
+
+    // ------------------------------------------------------------------ Build 4 (item 6): thrown bodies, carried remains
+
+    /// <summary>A thrown body comes down (HappeningKind.Thrown: From its way and speed then, Size how hard 0..1): a splat where it struck and a few drops up; then
+    /// (<see cref="Slide"/>) a smear along the way it really slides, and a small pool where it comes to rest. Red for men, ichor for bugs, by the stains' own colours.</summary>
+    private void Landing(int body, Vector3 at, Vector3 from, float hard, float size, bool human, float worth)
+    {
+        var flat = new Vector2(from.X, from.Z); var speed = flat.Length(); var way = speed > 0.05f ? new Vector3(flat.X / speed, 0, flat.Y / speed) : Vector3.UnitX; var s = human ? 0.8f : size;
+        Stain(StampKind.Splat, at + way * 0.2f * s, (0.26f + 0.32f * hard) * s, way * Math.Clamp(1f + 0.3f * speed, 1f, 2.6f), 0.8f, _now, human);
+        if (worth > 0.3f && hard > 0.2f) Spray(at + Vector3.UnitY * 0.12f * s, Vector3.UnitY + way * 0.5f, 0.75f, (int)(9 * hard * worth) + 1, 0.8f, 2.5f + 3f * hard, 0.005f, 0.017f * MathF.Sqrt(s), _now, human);
+        // It slides on (or bounces): follow it, the same entry again after a bounce.
+        var n = 0; while (n < _sliding && _sliders[n].Body != body) n++; var again = n < _sliding; if (!again) { if (_sliding == _sliders.Length) return; _sliding++; }
+        _sliders[n] = new Slider { Body = body, Last = new Vector2(at.X, at.Z), Size = s, Until = _now + SmearSeconds, Human = human, Hard = hard > 0.5f || again && _sliders[n].Hard, Slid = again ? _sliders[n].Slid : 0 };
+    }
+
+    /// <summary>Each tick: a thrown body sliding on the ground leaves a drag smear, thinning out, every <see cref="SmearStep"/> metres; where it stops, what it still
+    /// bleeds pools. Taken up, gone or too long: forgotten. Fixed arrays, nothing allocated.</summary>
+    private void Slide(ReadOnlySpan<BodyView> bodies)
+    {
+        for (var i = _sliding - 1; i >= 0; i--)
+        {
+            ref var l = ref _sliders[i]; var at = Index(l.Body); if (at < 0 || l.Until < _now || bodies[at].Carrier >= 0 || bodies[at].Act != Act.Dead) { l = _sliders[--_sliding]; continue; }
+            ref readonly var b = ref bodies[at]; if (b.Lift > 0.05f) continue; // in the air again: it lands again first
+            var here = new Vector2((float)b.X, (float)b.Z); var gone = here - l.Last; var d = gone.Length();
+            if (d >= SmearStep)
+            {
+                var way = gone / d; var t = MathF.Min(1, l.Slid / 3f); var mid = l.Last + gone * 0.5f;
+                Stain(StampKind.Smear, new Vector3(mid.X, _ground.At(mid.X, mid.Y), mid.Y), MathF.Max(0.08f, 0.2f * l.Size * (1.15f - 0.55f * t)), new Vector3(way.X, 0, way.Y) * 2.4f, 0.7f * (1 - 0.45f * t), _now, l.Human);
+                l.Last = here; l.Slid += d;
+            }
+            if (b.Velocity != default) continue;
+            if (l.Slid > 0.3f || l.Hard) Pool(new Vector3(here.X, _ground.At(here.X, here.Y), here.Y), 0.3f * l.Size, _now + 0.6f, 7f, l.Human);
+            l = _sliders[--_sliding];
+        }
+    }
+
+    /// <summary>A carrier lifted one of the dead: its torn carcass and the pieces lying round it go with it (the crowd draws the remains on the carrier).</summary>
+    private void Lift(in Crowd.CrowdPart.Lifted l)
+    {
+        for (var i = 0; i < _carcassBody.Length; i++) if (_carcassBody[i] == l.Body && _carcassSerial[i] != 0) { _pieces.Hide(_carcassSlot[i], _carcassSerial[i]); _carcassSerial[i] = 0; }
+        _pieces.Take(new Vector2((float)l.X, (float)l.Z), CarriedReach);
+    }
+
+    /// <summary>A thrown bug lost a leg or arm landing (the crowd left it off): it flies off where it struck.</summary>
+    private void Shed(in Crowd.CrowdPart.LostLimb l, ReadOnlySpan<BodyView> bodies)
+    {
+        var i = Index(l.Body); if (i < 0) return; ref readonly var b = ref bodies[i]; var info = _c.Sim.Kinds[b.Kind]; if (info.IsPlace) return; float x = (float)b.X, z = (float)b.Z;
+        var v = new Victim { Kind = b.Kind, Info = info, Human = info.Side == Side.Humans, Size = info.Height / 1.3f, Yaw = b.Yaw, At = new Vector3(x, _ground.At(x, z), z), Time = _now, Worth = Worth(x, z), Body = b.Id, Parts = info.Parts,
+            Shell = _shells[b.Kind] is { Length: > 0 } shells ? shells[Math.Min(b.Look, shells.Length - 1)] : 0 };
+        Place(v, l.Part, out var at, out var side);
+        Part(v, l.Part, side * _roll.Range(1.5f, 3.5f) + Vector3.UnitY * _roll.Range(1.5f, 3f), 0.9f); Spray(at, side + Vector3.UnitY * 0.4f, 0.5f, (int)(10 * v.Worth) + 1, 1.5f, 4.5f, 0.006f, 0.022f, _now, false);
     }
 
     // ------------------------------------------------------------------ fluid

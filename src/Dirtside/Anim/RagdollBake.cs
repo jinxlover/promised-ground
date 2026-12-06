@@ -494,3 +494,56 @@ internal static class JoltRuntime
         }
     }
 }
+
+/// <summary>
+/// Build 4 (item 6, plan O step 10): the "thrown" falls of a man flung by a blast, baked ONCE, offline, on the CPU, with <see cref="RagdollBake.Run"/>
+/// (tools/thrownbake), and shipped as ordinary clips (assets/anim/thrown_&lt;way&gt;.wlanim). The game plays them like any death clip: no physics at run time,
+/// no live ragdolls. The rules carry the body along its arc (BodyView.Lift), so the clips are taken in place: the hips never move sideways and never rise
+/// above where they started; only the limbs flail and the body comes down. The crowd picks one by the way the body flies against the way it faced.
+/// </summary>
+public static class ThrownClips
+{
+    /// <summary>Stored rate of the clips (as every shipped clip) and the longest a clip runs (s); a fall that has come to rest ends sooner.</summary>
+    public const float Fps = 30f, MostSeconds = 3f;
+
+    /// <summary>The ways a man is thrown, in his own frame (+X ahead, +Y up, -Z his left), and the push the bake gives (m/s).</summary>
+    public static readonly (string Name, Vector3 Push)[] Ways =
+    [
+        ("thrown_back", new(-5.5f, 1.6f, 0.4f)), ("thrown_forward", new(5.5f, 1.4f, -0.4f)), ("thrown_left", new(0.4f, 1.6f, -5.5f)),
+        ("thrown_right", new(-0.4f, 1.6f, 5.5f)), ("thrown_spin", new(-3.5f, 3.8f, 3.5f)), ("thrown_skid", new(-6.5f, 0.3f, 0.8f)),
+    ];
+
+    /// <summary>The clip names, in <see cref="Ways"/> order.</summary>
+    public static readonly string[] Names = [.. Ways.Select(w => w.Name)];
+
+    /// <summary>Bakes one way from <paramref name="stand"/> (a clip he stands in, sampled at <paramref name="at"/> s). The ground is flat under his lowest
+    /// joint. Root sideways travel taken out, root never above its start.</summary>
+    public static AnimClip Bake(Skeleton skeleton, AnimClip stand, float at, int way, int seed = 1)
+    {
+        var n = skeleton.Names.Length; const float dt = 1f / 30f;
+        var start = new Pose(n); var previous = new Pose(n); Pose.Sample(stand, at, start); Pose.Sample(stand, at - dt, previous);
+        var q = new Quaternion[n]; var p = new Vector3[n]; Ragdoll.WorldJoints(skeleton, start, q, p); var floor = float.MaxValue; foreach (var v in p) floor = MathF.Min(floor, v.Y); floor -= 0.04f;
+        var fall = RagdollBake.Run(skeleton, start, previous, dt, Ways[way].Push, (_, _) => floor, seed);
+        var frames = Math.Clamp((int)MathF.Ceiling(MathF.Min(fall.Length, MostSeconds) * Fps) + 1, 2, AnimClip.MaxFrames);
+        var root = new Vector3[frames]; var local = new Quaternion[frames * n]; var pose = new Pose(n); var first = Vector3.Zero;
+        for (var f = 0; f < frames; f++)
+        {
+            fall.Sample(f / Fps, pose); var r = pose.Root; if (f == 0) first = r;
+            root[f] = new Vector3(first.X, MathF.Min(r.Y, first.Y), first.Z); for (var k = 0; k < n; k++) local[f * n + k] = Quaternion.Normalize(pose.Local[k]);
+        }
+        return new AnimClip(Ways[way].Name, Fps, false, frames, (string[])skeleton.Names.Clone(), root, local) { Parents = (int[])skeleton.Parents.Clone() };
+    }
+
+    /// <summary>Writes a clip as a .wlanim (the layout <see cref="AnimClip.Load"/> reads).</summary>
+    public static void Write(AnimClip clip, string path)
+    {
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write("WLAN"u8); w.Write(AnimClip.Version); w.Write((uint)clip.Bones.Length); w.Write((uint)clip.FrameCount); w.Write(clip.Fps); w.Write(clip.Loops ? 1u : 0u);
+        for (var b = 0; b < clip.Bones.Length; b++) { var name = System.Text.Encoding.UTF8.GetBytes(clip.Bones[b]); w.Write((byte)name.Length); w.Write(name); w.Write(clip.Parents.Length > b ? clip.Parents[b] : b - 1); }
+        for (var f = 0; f < clip.FrameCount; f++)
+        {
+            var r = clip.Root[f]; w.Write(r.X); w.Write(r.Y); w.Write(r.Z);
+            for (var b = 0; b < clip.Bones.Length; b++) { var q = clip.Local[f * clip.Bones.Length + b]; w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); }
+        }
+    }
+}
