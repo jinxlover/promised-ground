@@ -83,6 +83,7 @@ public class V011TutorialTests
                 case "squad":
                     {
                         // As a player: Workers while Rifle squad is grey, then Rifle squad (WarPanels: the button orders only when it isn't grey).
+                        c.Deeds.Did("group save"); c.Deeds.Did("make squad"); for (var f = 0; f < 10; f++) Frame(); Assert.True(t.Now == "squad", "Ctrl+number passed the Rifle squad step"); // review: not a squad ordered
                         var worker = war.Makes.First(m => m.Name == "worker").Number;
                         for (var k = 0; k < 40 && war.Makes.First(m => m.Name == "squad").Why != ""; k++) { if (k % 6 == 0) war.Give(new Order(OrderKind.Make, war.War.Ours, What: worker)); Ticks(100); }
                         var rifle = war.Makes.First(m => m.Name == "squad"); Assert.True(rifle.Why == "", $"Rifle squad stayed grey: {rifle.Why}"); war.Give(new Order(OrderKind.Make, war.War.Ours, What: rifle.Number)); c.Deeds.Did("make squad"); break;

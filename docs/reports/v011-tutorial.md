@@ -41,3 +41,10 @@ Nothing of the track left. Docs (HOW TO PLAY, CONTROLS, DEMO) are the docs track
 1. The build bar is taught with a **hospital** (the kit lacks one). Fine, or another building?
 2. Steps "rockets", "think" and "green" were cut as rule-restating (item 16). Say if any should come back in short words.
 3. Note 25 reads "idle" in the rules' grey reason ("Needs 11 idle workers"). If the text sweep drops the word "idle", the arrow stays on Rifle squad.
+
+## Review (wave 3 review)
+Read the whole diff against the plan notes, A2 2.7, A6 5, item 14, A3.4 and the owner's answers. Found and fixed:
+1. **Note 25 could pass without a squad ordered.** Ctrl+number also records "make squad" (`Commands.cs:435`), so the Rifle squad step passed on a Ctrl+number. Now only the ship's button counts (`make squad` beyond `group save`). Check added in `Every_step_can_pass_in_a_tutorial_war`; seen failing with the old test, then passing.
+2. **A3.4 "a little narrower":** the box was `min(400, 0.4 x window)`, wider than before (460, 0.32) on windows under about 1280 px. Now `min(400, 0.3 x window)`: narrower at every size.
+Checked and fine: every pointer is a real name (`make.worker`, `build.crate`, `panel.supply`, `map.hive`); the hospital (30 iron, 10 food) is payable from the start stock, so "wait" ends; the amber ghost is the yellow outline of note 29; HoldStrip is read in `StripTick`; SlowDown also lowers the speed a pause comes back to; attack step has no hold; no "guns", "rockets", "think", "green" steps.
+Checks run once after the fix (`--max 3`): V011TutorialTests and B5TutorialTests, 3 passed.

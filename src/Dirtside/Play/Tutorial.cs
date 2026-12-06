@@ -67,7 +67,7 @@ public sealed class Tutorial : IPlayPart
             new("deconstruct", "Deconstruct is in the Engineers' panel. You don't need it now. Click Next.", "Click Next in this box.", c => Has(c, GroupKind.Engineers) ? "order.deconstruct" : "land:engineers", _ => false, Next: true),
             new("ship", "Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
             // Note 25: done only when a squad was really ordered; while Rifle squad is grey for want of idle workers, it points at Workers.
-            new("squad", "Click Rifle squad. A squad needs idle workers: while it is grey, click Workers.", "In the ship's panel, click Workers, then Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? WantsWorkers(c) ? "make.worker" : "make.squad" : "land:ship", c => Since(c, "make squad") > 0),
+            new("squad", "Click Rifle squad. A squad needs idle workers: while it is grey, click Workers.", "In the ship's panel, click Workers, then Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? WantsWorkers(c) ? "make.worker" : "make.squad" : "land:ship", c => Since(c, "make squad") > Since(c, "group save")), // Ctrl+number also says "make squad" (Commands.cs): only the ship's button counts
             // A2 2.7 (v0.1.1, no bearers): the kit's supply depot, a crate near the lit squad, the chain in one step, the depot read.
             new("depot", "This is your supply depot. It holds goods. Click Next.", "Click Next in this box.", _ => "land:depot", _ => false, Next: true),
             new("crate", "Build an ammo crate near the lit squad: select the Engineers, click Build, then Ammo crate.", "Engineers, Build, Ammo crate, then a click near the lit squad.", c => Planning(c, "crate") ? "land:squad" : Bar(c) ? "build.crate" : Open(c), c => Stands(c, "crate")),
@@ -209,7 +209,7 @@ public sealed class Tutorial : IPlayPart
         if (_step < 0 || _step >= _steps.Count || c.War is null || paper is not Ui ui || c.MapOpen) return; _project = ui.Project; _ui = ui; _size = ui.Size; var s = _steps[_step];
         _panels.Clear(); ui.Panels(_panels); var point = s.Point(c);
         // v0.1.1 (A3.4): top middle, just under the resource bar, a little narrower.
-        var look = InterfaceData.Now.Tutorial; var wide = MathF.Min(look.Width, ui.Size.X * 0.4f); var at = new Vector2((ui.Size.X - wide) / 2, MathF.Max(look.Top, UiStyle.TopBar + 2));
+        var look = InterfaceData.Now.Tutorial; var wide = MathF.Min(look.Width, ui.Size.X * 0.3f); /* narrower than before (460, 0.32 of the window) at every size */ var at = new Vector2((ui.Size.X - wide) / 2, MathF.Max(look.Top, UiStyle.TopBar + 2));
         ui.Friendly = true; try
         {
             if (ui.Panel("tutorial", "", at, new Vector2(wide, 0), false))
