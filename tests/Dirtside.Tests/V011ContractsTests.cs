@@ -53,7 +53,7 @@ public class V011ContractsTests
         {
             File.WriteAllText(path, JsonSerializer.Serialize(new { Wasd = true, Keys = new Dictionary<string, string> { ["option.hold"] = "off", ["option.drag"] = "points", ["option.hints"] = "off", ["alarm"] = "End", ["move"] = "N" } }));
             var s = PlaySettings.Load(path); Assert.True(s.Wasd); Assert.NotNull(s.Keys);
-            foreach (var gone in PlaySettings.Gone) Assert.False(s.Keys!.ContainsKey(gone), $"{gone} is still there");
+            foreach (var gone in (string[])["option.hold", "option.drag", "option.hints", "alarm"]) Assert.False(s.Keys!.ContainsKey(gone), $"{gone} is still there");
             Assert.Equal("N", s.Keys!["move"]); var map = new KeyMap(s.Wasd, s.Keys); Assert.Equal("N", map["move"]); Assert.Equal("Home", map["ship"]); Assert.Equal("W", map["direct.forward"]);
         }
         finally { File.Delete(path); }
