@@ -70,8 +70,12 @@ BODY_LODS = ("LOD0", "LOD1", "LOD2")
 
 
 def body_of(name):
-    """The kind a body file belongs to (bug_hurrier.gore -> bug_hurrier); the torn pieces wear the body's textures."""
-    return name[:-5] if name.endswith(".gore") else name
+    """The kind a body file belongs to (bug_hurrier.gore -> bug_hurrier); the torn pieces wear the body's textures. A man's first-person
+    files (soldier_rifle.fp, soldier_rifle.legs) wear his textures too, as the game finds them (CrowdKind.ViewOf)."""
+    for end in (".gore", ".fp", ".legs"):
+        if name.endswith(end):
+            return name[:-len(end)]
+    return name
 
 
 def check_body(name, js, binary, folder=None):
