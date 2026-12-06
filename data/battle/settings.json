@@ -1340,7 +1340,7 @@
     { "tab": "The Hive", "group": "How a war opens", "at": "hive.hive", "numbers": {
       "opening.hiveNear": {"name": "Our people this near the Hive wake it (m)", "means": "", "range": [0, 5000]},
       "opening.near": {"name": "Our people this near a colony wake it (m)", "means": "Only that colony.", "range": [0, 3000]},
-      "opening.wakeLocal": {"name": "Nests that wake round a place", "means": "", "range": [0, 200]},
+      "opening.wakeLocal": {"name": "A woken colony is all up within (s)", "means": "", "range": [0, 200]},
       "opening.colonyShare": {"name": "The Hive turns to war when it has lost", "means": "Share of its colonies.", "range": [0, 1], "unit": "%"},
       "opening.patience": {"name": "The Hive turns to war anyway after (minutes)", "means": "From the landing.", "range": [0, 600]},
       "opening.watchers": {"name": "Groups that watch our base", "means": "Sent from the nearest colony.", "range": [0, 20], "step": 1},

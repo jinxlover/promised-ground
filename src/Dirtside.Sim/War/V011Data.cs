@@ -11,8 +11,8 @@ public sealed partial class BattleData
     /// "mine:coal". Within: metres from the ship.</summary>
     public sealed record StarterKitData(string[]? Kinds = null, float Within = 220);
 
-    /// <summary>A6 (opening W1): how a war opens. HiveNear: our people this near the Hive wake it (m); Near: this near a colony wakes that colony only (m); WakeLocal: nests that wake at once
-    /// round a place; ColonyShare: the Hive turns to war when this share of its colonies is lost; Patience: minutes after the landing when it turns to war anyway (A6.1: 2 hours);
+    /// <summary>A6 (opening W1): how a war opens. HiveNear: our people this near the Hive wake it (m); Near: this near a colony wakes that colony only (m); WakeLocal: seconds in which every
+    /// nest of a woken colony is up (those nearest the trouble at once); ColonyShare: the Hive turns to war when this share of its colonies is lost; Patience: minutes after the landing when it turns to war anyway (A6.1: 2 hours);
     /// Watchers: groups of about WatchSize bugs sent from the nearest colony to watch our base from WatchAt m, a new look every WatchEvery s (A6.6).</summary>
     public sealed record OpeningData(float HiveNear = 600, float Near = 250, int WakeLocal = 20, float ColonyShare = 0.5f, float Patience = 120, int Watchers = 3, int WatchSize = 12, float WatchAt = 320, float WatchEvery = 120);
 
