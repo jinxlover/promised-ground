@@ -95,4 +95,20 @@ public class B4BlastTests : IDisposable
             Assert.True(feet.Top(b[j].X, b[j].Z) <= feet.Walk(b[j].X, b[j].Z) + 0.31f, "a corpse came down inside a wall"); Assert.True(MathF.Abs(b[j].X) < feet.Half && MathF.Abs(b[j].Z) < feet.Half);
         }
     }
+
+    /// <summary>A launcher inside a bunker never fires his tube (Garrisoned has no rocket: critic 2.3, a check and no new rule), with Shield bugs in plain sight before it.</summary>
+    [Fact]
+    public void ALauncherInABunkerNeverFires()
+    {
+        var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 0, Stock: 4), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = 0 })); using var _s = s; for (var t = 0; t < 40; t++) s.Step();
+        var b = (Body[])Field(s, "_b"); var q = ((Squad[])Field(s, "_squads")).First(x => x.Able > 3 && x.Trade == Trade.Soldiers); var kinds = s.BuildingKinds; var kind = Enumerable.Range(0, kinds.Count).First(k => kinds[k].Name == "bunker");
+        var bunker = typeof(BattleSim).GetMethod("Place", Any)!.Invoke(s, [kind, q.X + 30, q.Z, 0f, 1f])!; var number = (int)Field(bunker, "Number"); float x = (float)Field(bunker, "X"), z = (float)Field(bunker, "Z");
+        s.Give(new Order(OrderKind.Move, q.I, x, z, What: 2)); var man = Enumerable.Range(q.First, q.Count).First(i => b[i].Role == Role.Launcher && b[i].Able);
+        for (var t = 0; t < 20 * 90 && b[man].Within != number; t++) s.Step(); Assert.Equal(number, b[man].Within); Assert.Equal(3, b[man].Where);
+        var shield = Enumerable.Range(0, s.Puttable.Count).First(k => s.Puttable[k].Side == Side.Bugs && s.Puttable[k].Kind == "bug_shoveller"); s.Do(new Cheat(CheatKind.Put, shield, 4, x + 45, z)); s.Do(new Cheat(CheatKind.FreezeBugs, 1)); s.Step();
+        for (var i = 0; i < b.Length; i++) if (b[i].Side == Side.Bugs && b[i].Alive && !b[i].Gone) { b[i].Hp = 1e9f; b[i].Full = 1e9f; }
+        var rockets = b[man].Mounds; var shots = 0; var seen = 0;
+        for (var t = 0; t < 20 * 20; t++) { s.Step(); if (q.SeenN > 0) seen++; foreach (var h in s.Happenings) if (h.Kind == HappeningKind.Shot && h.Body == b[man].Id && h.What == 2) shots++; }
+        Assert.True(seen > 0, "the squad inside never saw the bugs: this proves nothing"); Assert.Equal(0, shots); Assert.Equal(rockets, b[man].Mounds); Assert.Equal(number, b[man].Within);
+    }
 }
