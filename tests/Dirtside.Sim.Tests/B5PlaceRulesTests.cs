@@ -47,6 +47,15 @@ public class B5PlaceRulesTests
         Assert.False(s.InInfluence(float.NaN, 0)); Assert.True(float.IsFinite(s.InfluenceEdge(1)));
     }
 
+    /// <summary>Join W3: a building refused for standing on another names that one (BuildGuess.Blocker), so ghosts can outline it in red.</summary>
+    [Fact]
+    public void ARefusalNamesTheBuildingInTheWay()
+    {
+        using var s = BattleSim.NewWar(9, Small, With()); var at = Open(s, 60, out _); var depot = Put(s, "depot", at, 1f);
+        var g = s.CanBuild(new Order(OrderKind.Build, -1, at.X + 1, at.Y, at.X + 11, at.Y, WarTests.Kind(s, "depot")));
+        Assert.False(g.Can); Assert.True(depot.Number == g.Blocker, g.Why);
+    }
+
     /// <summary>Item 9: a building ordered with nothing in store waits, unpaid, short of iron, and no team goes to it; iron arrives, builders start, and only then is it paid, once.
     /// A waiting ghost given up gives nothing back.</summary>
     [Fact]

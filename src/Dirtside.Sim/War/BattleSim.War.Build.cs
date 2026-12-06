@@ -91,7 +91,7 @@ public sealed partial class BattleSim
     public BuildGuess CanBuild(in Told o)
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
-        var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why) => new(false, why, -1, d.Seconds, pay);
+        var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
         if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d);
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
         if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
@@ -104,15 +104,23 @@ public sealed partial class BattleSim
         // Build 4 yards: an electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
         var yard = Snap(o, d, out var at); if (yard is { Length: > 0 }) return No(yard); var grid = yard == ""; float px = grid ? at.X : o.X, pz = grid ? at.Z : o.Z, pyaw = grid ? at.Yaw : Faces(o);
         var box = grid ? new Block(d.Name, px, pz, pyaw, MathF.Max(0.25f, d.HalfWide - 1.5f), MathF.Max(0.25f, d.HalfDeep - 1.5f), d.Height) : Box(d, o.X, o.Z, Faces(o));
-        if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
+        if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2, BlockerNear(d, px, pz)); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
         if (!grid && YardBlocked(d, o.X, o.Z, Faces(o))) return No("Something of the yard stands there"); // a free building in a yard: not on its belts and arms
         foreach (var s in _w.Buildings)
         {
-            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (grid && at.Yard >= 0 && InYard(s, at.Yard)) { if (d.Gap > 0 && s.Kind == o.What && (s.X - px) * (s.X - px) + (s.Z - pz) * (s.Z - pz) < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them"); continue; } if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building"); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building");
-            if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them");
+            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (grid && at.Yard >= 0 && InYard(s, at.Yard)) { if (d.Gap > 0 && s.Kind == o.What && (s.X - px) * (s.X - px) + (s.Z - pz) * (s.Z - pz) < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number); continue; } if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building", s.Number); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
+            if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
         var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay);
+    }
+
+    /// <summary>Build 5 (join W3): the nearest standing building whose room overlaps d put at x, z, or -1 (the ground's refusal doesn't say whose it is; ghosts outline it).</summary>
+    private int BlockerNear(BattleData.BuildingData d, float x, float z)
+    {
+        var best = -1; var bd = float.MaxValue;
+        foreach (var s in _w!.Buildings) { if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d2 < r * r && d2 < bd) { bd = d2; best = s.Number; } }
+        return best;
     }
 
     // ---- The meeting point (item 8, the owner): the ground, or one of our buildings. Hands-ui sends Rally with What = that building's Number + 1.

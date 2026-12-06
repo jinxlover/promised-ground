@@ -74,7 +74,7 @@ public enum OrderKind : byte
     Detach,
     /// <summary>Group = Engineers (or a Plough): repair the vehicle (body Id) What, or (-1) the nearest hurt one to X, Z (builders W2, place-rules W3's hammer).</summary>
     Repair,
-    /// <summary>Smart Deconstruct (place-rules W3): the box X, Z to ToX, ToZ; Dir = what the drag started on (0 empty ground: everything of ours in the box; else that kind only, e.g. belts).</summary>
+    /// <summary>Smart Deconstruct (place-rules W3): the box X, Z to ToX, ToZ; the rules decide from the start point what goes (empty ground: everything of ours in the box, never the ship; else that kind only, e.g. belts); Group = a building's Number marks just that one.</summary>
     Deconstruct,
     /// <summary>The Sower's fire mission (sower W3): a full salvo on X, Z, or walked along the line X, Z to ToX, ToZ. What = rockets (0: all it has).</summary>
     FireMission,
