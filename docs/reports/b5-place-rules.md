@@ -55,3 +55,14 @@ Items: 19 (rules), 9 (rules: waiting ghosts, R, locked), 11 (smart Deconstruct),
 1. Deconstructing something not finished gives back its whole price (as Factorio cancels ghosts), even if half built. Keep that?
 2. A ghost short of goods is not walked to by Engineers until the goods are there (one marked "First" is). Fine?
 3. A drag started on the ship counts as empty ground (everything else in the square goes, never the ship). Fine?
+
+## Review (adversarial pass, by reading)
+Read the whole track diff against build5: influence, waiting ghosts (buildings, lines, belts, inserters, poles), smart Deconstruct (walk, marks, workers, commander's lines), the Intent cursor.
+Found and fixed (`Play/WarBar.cs`, builds clean, no new warnings):
+- **"Take down a pole" was still on the Power tab** (an instant take-down beside Deconstruct; the owner: one Deconstruct for everything, "Take it down" goes). It is now the Deconstruct
+  button, shown on every tab of the Engineers' bar (it was only on Works), and opening it no longer jumps to the Works tab. Poles were already handled by Deconstruct's walk.
+- **Shift+R did not turn a belt back** (only buildings had it): now R a quarter on, Shift+R a quarter back, for belts too.
+Checked and fine: Slot is the list index (PayWaiting); goods counted and paid the same way (Stored/Pay); new fields saved by the save's own walk; nothing made per tick; the
+"any thread" readers run between steps (the step-ahead waits before the parts draw); the bar's refusal of unpaid placing is lifted by ghosts W3 (their branch), so the join needs both.
+Left for the join (not defects here): `Orders.cs`'s comment on Deconstruct still says Dir carries the start kind (the rules decide it from the start point; Group = a building's
+number marks just that one). Joint file, comment only: the lead may correct it at the join. The old `OrderKind.Remove` take-down paths stay in the rules but no button sends them.

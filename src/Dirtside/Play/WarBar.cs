@@ -104,7 +104,7 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
-    private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; if (_for == "engineers") { _tab = 2; Shown(); } _takeDown = false; Say("Deconstruct: drag a square. Where it starts decides what goes; a click marks one thing. Right click ends"); } }
+    private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; _takeDown = false; Say("Deconstruct: drag a square. Where it starts decides what goes; a click marks one thing. Right click ends"); } }
     /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Draw the trench: click where it begins, then each piece. The squad's engineer digs it, his mates beside him"); return; } }
 
@@ -217,7 +217,7 @@ public sealed class WarBar : IPlayPart
             {
                 ui.Call("build.buildings"); if (ui.Button(_tab == 0 ? "[Buildings]" : "Buildings", 108)) { _tab = 0; Shown(); _barH = 0; } ui.SameLine(); ui.Call("build.power"); if (ui.Button(_tab == 1 ? "[Power]" : "Power", 108)) { _tab = 1; Shown(); _barH = 0; }
                 ui.SameLine(); ui.Call("build.works"); if (ui.Button(_tab == 2 ? "[Works]" : "Works", 108)) { _tab = 2; Shown(); _barH = 0; }
-                if (_tab == 1) { ui.Call("build.takedown"); if (ui.Button(_takeDown ? "Taking down poles" : "Take down a pole", 176)) { _takeDown = !_takeDown; if (_takeDown) { Drop(c); Say("Click near a pole to take it down. Right click ends"); } } }
+                if (_tab != 2) { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything, poles too, on every tab; "Take down a pole" goes
                 if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
             }
             if (_tab == 2 || _for == "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); }
@@ -420,7 +420,7 @@ public sealed class WarBar : IPlayPart
     private void PlaceBelt(PlayContext c, in BuildingInfo k, PlayInput input)
     {
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_beltA is not null) { _beltA = null; _xFirst = null; } else Drop(c); return; }
-        if (!input.Ctrl && input.Take("R")) _beltDir = (byte)((_beltDir + 1) & 3);
+        if (!input.Ctrl && input.Take("R")) _beltDir = (byte)((_beltDir + (input.Shift ? 3 : 1)) & 3); // Build 5 (owner): R a quarter on, Shift+R a quarter back
         _at = input.OverPanel ? null : c.Ground(input.Mouse);
         if (_at is not { } here) { if (_beltA is not null && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _beltA = null; _xFirst = null; } if (input.LeftDown) input.LeftDown = false; return; } // let go off the ground: the drag ends, nothing is laid later
         var corner = _beltA is not null ? _beltCorner : YardCorner(c, here); var cell = LineDraw.CellOf(here, corner); // a drag keeps the grid it began on (cells of two grids never mix)
