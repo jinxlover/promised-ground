@@ -46,3 +46,10 @@ The older `DirectTests` pass too.
 1. The Sower's legs go down and up on the Vault key (Space by default). Fine, or should legs be their own key on the Keys page?
 2. A squad riding a truck: T drives the truck, not a man. Fine?
 3. A cargo truck you take keeps its job on hold (its load stays aboard) and goes on with it when you let go. Fine?
+
+## Review (wave 2 review, 6 Dec 2026)
+Read the whole track diff against v011: the sim side (Steer.cs cargo mode, Haul.cs Assign), DirectPart (keys from the map, no 1-9, T order, random man, Cargo ride), DirectHud (hints from the keys, Drive HUD), and the checks.
+- Owner's item 10 is there in full: every direct key is read from `KeyMap.Direct` (Esc fixed, P and the game's keys pass through); 1-9 do nothing while driving (all pressed keys but the game's own are eaten) and the HUD boxes have no numbers; T takes the body under the mouse, else the man in hand, else a random man of the squad in hand; every vehicle kind (cargo truck, Sower, Construction Vehicle, Ox, howitzer tank) is driven, the armed ones aim and fire.
+- Checked: a selected vehicle (Sower, Ox, howitzer tank, Construction Vehicle) is selected through its crew squad; the crew ride it, so T takes the vehicle. Cargo trucks have no group and can't be selected, so they are taken by pointing at them (T under the mouse). The hauling state machine loads and unloads only through the truck's own moves, so a driven truck holds its errand as the report says. Hints are rebuilt only on a key change (no per-frame strings).
+- Fixed: stale "1-9 men" lines in `docs/CONTROLS.md` (the direct control row and the key table) and the `PlayContext.Direct` comment in `src/Dirtside/Play/PlayPart.cs` (comment only). Built: 0 errors. No behaviour changed, so no checks were rerun.
+- Left as is (small): in the first half second after a vehicle is made its crew are not aboard yet, so T on its selected squad then takes a crewman on foot.
