@@ -270,13 +270,28 @@ def thumpers(p):
     p.puff(40, 100, 8); p.puff(90, 102, 8); p.bolt(104, 30, 0.7)
 
 
+def rocketry(p):
+    """Build 5: a rack of unguided rockets on a truck bed, one leaving with its trail."""
+    p.box(8, 84, 92, 104, OLIVE_D, r=3); p.wheel(26, 106, 10); p.wheel(74, 106, 10)
+    p.poly([(20, 84), (84, 46), (94, 60), (30, 96)], OLIVE)
+    for k in range(3): p.bar(26 + k * 4, 80 - k * 7, 86 + k * 4, 46 - k * 7, 6, IRON)
+    p.puff(98, 40, 7); p.line([(100, 36), (112, 18)], SMOKE, 3, ink=False); p.poly([(108, 22), (118, 8), (122, 14), (112, 26)], RED)
+
+
+def repair_depot(p):
+    """Build 5: an open gantry hall with a wrench, where trucks are mended for iron."""
+    p.poly([(10, 112), (10, 46), (64, 22), (118, 46), (118, 112)], IRON); p.box(26, 58, 102, 112, DARK, r=2)
+    p.box(38, 82, 90, 104, OLIVE, r=3); p.wheel(48, 106, 7); p.wheel(80, 106, 7)
+    p.bar(70, 36, 104, 70, 7, STEEL); p.disc(70, 36, 9, STEEL, lit=False); p.disc(70, 36, 4, DARK, lit=False)
+
+
 def unknown(p):
     p.disc(64, 64, 40, DARK, lit=False); p.arc(64, 52, 14, 180, 400, BONE, 7); p.line([(64, 66), (64, 76)], BONE, 7, ink=False); p.disc(64, 90, 4, BONE, lit=False)
 
 
 ICONS = {f.__name__: f for f in [artillery, bigger_trucks, officers, listening, deeper_mines, ploughs, field_kit, second_gun, burners, short_guns, baskets, second_launcher,
                                  marksmen, shell_plate, stretchers, charges, smoke_tins, howitzer_tank, tanks, steam_power, power_lines, electric_mining, electric_smelting,
-                                 automation, logistics, thumpers, unknown]}
+                                 automation, logistics, thumpers, rocketry, repair_depot, unknown]}
 
 
 def main():
