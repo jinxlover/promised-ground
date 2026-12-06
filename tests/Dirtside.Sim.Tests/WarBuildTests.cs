@@ -153,7 +153,7 @@ public class WarBuildTests(ITestOutputHelper said)
         using (var s = BattleSim.NewWar(13, Small, With(("war.start.howitzers", 1), ("war.start.mortars", 0))))
         {
             var ship = B(s, s.War.Ours); var pit = (Structure)Call(s, "Place", WarTests.Kind(s, "howitzer_pit"), ship.X + 300, ship.Z - 300, 0f, 1f)!; for (var i = 0; i < 40; i++) s.Step();
-            Assert.Equal("No shells: no depot within 250 m", B(s, pit.Number).Why); Assert.Equal("Too near another mine: 25 m between them", MineBeside(s));
+            Assert.Equal("No shells near", B(s, pit.Number).Why); // v0.1.1 (A2): shells come from the stack its crew carries Assert.Equal("Too near another mine: 25 m between them", MineBeside(s));
         }
     }
 
