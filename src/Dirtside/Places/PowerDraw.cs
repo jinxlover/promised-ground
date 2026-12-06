@@ -28,6 +28,7 @@ public sealed class PowerDraw : IDisposable
             if ((uint)k.Number >= (uint)_does.Length) continue; _does[k.Number] = k.Does; _kindHeight[k.Number] = k.Height; _kindDeep[k.Number] = k.HalfDeep; _kindWide[k.Number] = k.HalfWide;
             if (k.Does == Purpose.PowerPole) _height[k.Name switch { "medium_pole" => 1, "big_pole" => 2, _ => 0 }] = MathF.Max(2, k.Height);
         }
+        _modelled = new bool[kinds.Count]; foreach (var k in kinds) if ((uint)k.Number < (uint)_modelled.Length) _modelled[k.Number] = WarYard.Modelled(k.Name);
         _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
     }
 
@@ -41,11 +42,14 @@ public sealed class PowerDraw : IDisposable
         for (var i = 0; i < b; i++) { ref var x = ref _all[i]; if (!Ours(x)) continue; hash = hash * 31 + x.Number * 17 + (int)(x.Built * 16) + (x.Ruin ? 1 : 0); }
         if (hash == _drawnHash) return; _drawnHash = hash; _used = 0;
         Array.Fill(_index, -1); for (var i = 0; i < n; i++) if ((uint)_poles[i].Number < (uint)_index.Length) _index[_poles[i].Number] = i;
-        for (var i = 0; i < n; i++) Pole(c, _poles[i]);
+        for (var i = 0; i < n; i++) if (!_poleModel[Math.Min(2, (int)_poles[i].Size)]) Pole(c, _poles[i]); // Build 5 (buildings-wire W4): a pole with a model of its own is PlacesPart's
         for (var i = 0; i < m; i++) Wire(c, _links[i]);
         for (var i = 0; i < b; i++) { ref var x = ref _all[i]; if (!Ours(x) || x.Ruin) continue; if (_does[x.Kind] == Purpose.Pipe) Pipe(c, x); else if (x.Built >= 1) Marks(c, x); }
         _pass.Lots.Clear(); for (var i = 0; i < _used; i++) _pass.Lots.Add(_spare[i]); _pass.Changed();
     }
+
+    /// <summary>Build 5 (buildings-wire W4, item 8): which of these have models of their own (PlacesPart draws them): the poles by size, the pipe's length, and by kind the pump, boiler and engine.</summary>
+    private readonly bool[] _poleModel = [WarYard.Modelled("small_pole"), WarYard.Modelled("medium_pole"), WarYard.Modelled("big_pole")]; private readonly bool _pipeModel = WarYard.Modelled("pipe"); private bool[] _modelled = [];
 
     private bool Ours(in BuildingNow x) => x.Side == Side.Humans && (uint)x.Kind < (uint)_does.Length && _does[x.Kind] is Purpose.Pipe or Purpose.Pump or Purpose.Boiler or Purpose.SteamEngine;
 
@@ -89,7 +93,7 @@ public sealed class PowerDraw : IDisposable
         for (var k = 0; k < pieces; k++)
         {
             var mid = a + dir * (step * (k + 0.5f)); var y = c.Sim.Ground(mid.X, mid.Y); var l = Lot(mid.X, mid.Y, y, step / 2 + 1, 1); var laid = (k + 0.5f) / pieces <= p.Built;
-            if (!laid) { Put(l, 0, 0.05f, 0, 0.08f, 0.08f, step / 2, Rising, p.Yaw); continue; }
+            if (!laid) { Put(l, 0, 0.05f, 0, 0.08f, 0.08f, step / 2, Rising, p.Yaw); continue; } if (_pipeModel) continue; // Build 5: laid lengths are the pipe model's (PlacesPart)
             Put(l, 0, 0.45f, 0, 0.22f, 0.44f, step / 2 + 0.05f, Steel, p.Yaw); Put(l, 0, 0, 0, 0.1f, 0.45f, 0.1f, Soot, p.Yaw); // the pipe and a trestle under it
         }
     }
@@ -99,6 +103,7 @@ public sealed class PowerDraw : IDisposable
     {
         float h = _kindHeight[b.Kind], d = _kindDeep[b.Kind], w = _kindWide[b.Kind], yaw = b.Yaw; var l = Lot(b.X, b.Z, c.Sim.Ground(b.X, b.Z), MathF.Max(w, d) + 3, h + 3);
         void At(float x, float y, float z, float hx, float hh, float hz, Vector3 ink, float turn = 0) { var o = Turn(x, z, yaw); Put(l, o.X, y, o.Y, hx, hh, hz, ink, yaw + turn); }
+        if (_modelled[b.Kind]) { for (var k = -1; k <= 1; k += 2) At(k * 0.32f, 0.02f, d + 1.45f, 0.1f, 0.06f, 0.5f, Bone, -k * MathF.PI / 4); At(0, 0.02f, d + 0.8f, 0.09f, 0.06f, 0.6f, Bone); return; } // Build 5 (buildings-wire W4): its own model shows what it is; the front arrow stays, on the ground before its front
         for (var k = -1; k <= 1; k += 2) At(k * 0.32f, h + 0.02f, d * 0.45f, 0.1f, 0.06f, 0.5f, Bone, -k * MathF.PI / 4); At(0, h + 0.02f, d * 0.05f, 0.09f, 0.06f, d * 0.4f, Bone); // the front arrow
         switch (_does[b.Kind])
         {

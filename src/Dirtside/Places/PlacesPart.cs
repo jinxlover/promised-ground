@@ -72,6 +72,15 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         if (_files.TryGetValue(file, out var k)) return k;
         var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _files[file] = k;
     }
+    /// <summary>Build 5 (buildings-wire W4), for WarYard: the kind's own model shows its goods itself (stacks or heaps that fill), so no piles beside it.</summary>
+    public bool ShowsGoods(string kind) => Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
+    /// <summary>Build 5 (buildings-wire W4), for WarYard: the top of the kind's own roof (its roof piece's, else its model's), or null when it has no model of its own.</summary>
+    public float? TopOf(string kind)
+    {
+        if (_tops.TryGetValue(kind, out var top)) return top;
+        return _tops[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind ? (PlaceModel.Exists(kind + "_roof") ? Load(kind + "_roof").Model!.Max.Y : m.Max.Y) : null;
+    }
+    private readonly Dictionary<string, float?> _tops = [];
     /// <summary>A kind's own model, or null (no stand-in, nothing written to the missing list): the line pieces (poles, pipe lengths, fence posts).</summary>
     private KindDraw? Own(string name) => PlaceModel.Exists(name) ? Load(name) : null;
     private readonly Dictionary<string, string?> _fileOf = []; private readonly Dictionary<string, KindDraw> _files = [];
@@ -132,7 +141,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             if (works > 0) foreach (var q in m.Lights) if (q.Always < 0.05f && q.Strength > 1) _lights.Add((World(q.At), q.Strength * busy, q.Radius));
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
-            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * m.Max.Y) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
+            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
         }
         if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
         if (_war is not null) LinePieces(c);
