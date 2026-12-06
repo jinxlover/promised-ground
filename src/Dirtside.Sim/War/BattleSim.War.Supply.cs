@@ -87,6 +87,16 @@ public sealed partial class BattleSim
     private void PayBack(Side side, in Cost c, float share = 1) { var home = side == Side.Bugs ? _w!.Hive : _w!.Ship; for (var g = 1; g < WarState.Goods; g++) { var n = (int)(c[(Good)g] * share); home.Has[g] += n; _w.Out[(int)side, g] -= n; } }
 
     private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for coal", "Waiting for food", "Waiting for howitzers", "Waiting for mortars", "Waiting for iron ore", "Waiting for rockets"];
+    /// <summary>v0.1.1 (note 29): the goods in "Waiting for X", by <see cref="Good"/>.</summary>
+    private static readonly string[] GoodWords = ["", "ammunition", "shells", "iron", "copper", "coal", "food", "howitzers", "mortars", "iron ore", "rockets"];
+    /// <summary>Words for every set of short goods, made once each (nothing made per tick after the first): "Waiting for iron", "Waiting for iron and copper", "Waiting for iron, copper and coal".</summary>
+    private static readonly string?[] s_waitingWords = new string?[1 << WarState.Goods];
+    internal static string WaitingWords(int goods)
+    {
+        goods &= (1 << WarState.Goods) - 2; if (goods == 0) return ""; if (s_waitingWords[goods] is { } made) return made;
+        var names = new List<string>(); for (var g = 1; g < WarState.Goods; g++) if ((goods & 1 << g) != 0) names.Add(g < GoodWords.Length ? GoodWords[g] : ((Good)g).ToString().ToLowerInvariant());
+        var s = "Waiting for " + (names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1]); return s_waitingWords[goods] = s;
+    }
 
     /// <summary>Once a second: digging and making, each into its own store. Every tick: the trucks (.Haul.cs).</summary>
     private void StepSupply()
@@ -98,8 +108,8 @@ public sealed partial class BattleSim
                 case Purpose.Mine or Purpose.Farm:
                 {
                     var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (d.Does == Purpose.Mine && patch is not { Left: > 0 }) { s.Busy = 0; s.Why = "The ore is gone"; break; } var g = (int)(patch is null ? Good.Food : DugAt(s)); /* Build 4: our mines on iron dig iron ore */
-                    if (s.Side == Side.Bugs) { if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Full: waiting for carriers"; break; } s.Busy = 1; s.Why = ""; s.Work += d.Rate / 60; var b = Math.Min((int)s.Work, d.Holds - s.Has[g]); s.Work -= (int)s.Work; if (b <= 0) break; if (patch is not null) { b = Math.Min(b, patch.Left); patch.Left -= b; } s.Has[g] += b; w.In[(int)s.Side, g] += b; break; } // the Hive's: into its own store, and its carriers take it home (hive)
-                    if (share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; } if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; }
+                    if (s.Side == Side.Bugs) { if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for carriers"; break; } s.Busy = 1; s.Why = ""; s.Work += d.Rate / 60; var b = Math.Min((int)s.Work, d.Holds - s.Has[g]); s.Work -= (int)s.Work; if (b <= 0) break; if (patch is not null) { b = Math.Min(b, patch.Left); patch.Left -= b; } s.Has[g] += b; w.In[(int)s.Side, g] += b; break; } // the Hive's: into its own store, and its carriers take it home (hive)
+                    if (share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; } if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck"; break; }
                     var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
                     if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine) Burns(s, share); break;
                 }
@@ -108,8 +118,8 @@ public sealed partial class BattleSim
                     if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && VehicleWhyNot(r.Raises!) is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
                     if (s.Work <= 0)
                     {
-                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ = g; break; }
-                        if (short_ > 0) { s.Busy = 0; s.Why = WaitingFor[short_]; break; } for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
+                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck"; break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) short_ |= 1 << g;
+                        if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); break; } for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
                     }
                     s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
@@ -132,8 +142,8 @@ public sealed partial class BattleSim
         var w = _w!; var f = _d.Works.HandFurnace; int ore = Math.Max(0, f.Ore), coal = Math.Max(0, f.Coal), makes = Math.Max(1, f.Makes); if (share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; return; }
         if (s.Work <= 0)
         {
-            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck"; return; }
-            if (s.Has[(int)Good.IronOre] - s.Going[(int)Good.IronOre] < ore) { s.Busy = 0; s.Why = WaitingFor[(int)Good.IronOre]; return; } if (s.Has[(int)Good.Coal] - s.Going[(int)Good.Coal] < coal) { s.Busy = 0; s.Why = WaitingFor[(int)Good.Coal]; return; }
+            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck"; return; }
+            { var lack = (s.Has[(int)Good.IronOre] - s.Going[(int)Good.IronOre] < ore ? 1 << (int)Good.IronOre : 0) | (s.Has[(int)Good.Coal] - s.Going[(int)Good.Coal] < coal ? 1 << (int)Good.Coal : 0); if (lack != 0) { s.Busy = 0; s.Why = WaitingWords(lack); return; } }
             s.Has[(int)Good.IronOre] -= ore; s.Has[(int)Good.Coal] -= coal; w.Out[1, (int)Good.IronOre] += ore; w.Out[1, (int)Good.Coal] += coal; s.Work = 0.001f;
         }
         s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; s.Has[(int)Good.Iron] += makes; w.In[1, (int)Good.Iron] += makes;
@@ -145,7 +155,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (patch is not { Left: > 0 }) { s.Busy = 0; s.Why = patch is null ? "There is no ore here" : "The ore is gone"; return; }
         var g = (int)DugAt(s); var power = PowerShare(s); if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
-        if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or a belt"; return; } if (!PowerWords(s.Why)) s.Why = "";
+        if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck or a belt"; return; } if (!PowerWords(s.Why)) s.Why = "";
         var rich = Math.Clamp(patch.Left / MathF.Max(1, _d.Supply.DigRich), 0.25f, MathF.Max(0.25f, _d.Supply.DigMost)); s.Busy = power; s.Work += d.Rate / 60 * power * rich * Raised("mines.rate");
         var n = Math.Min(Math.Min((int)s.Work, d.Holds - s.Has[g]), patch.Left); if (n <= 0) return; s.Work -= n; patch.Left -= n; s.Has[g] += n; w.In[1, g] += n; Burns(s, power);
     }
@@ -157,7 +167,7 @@ public sealed partial class BattleSim
         var w = _w!; var f = _d.Works.ElectricFurnace; int ore = Math.Max(1, f.Ore), makes = Math.Max(1, f.Makes); var power = PowerShare(s);
         if (s.Work <= 0)
         {
-            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or an inserter"; return; }
+            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck or an inserter"; return; }
             if (s.Has[(int)Good.IronOre] - s.Going[(int)Good.IronOre] < ore) { s.Busy = 0; s.Why = WaitingFor[(int)Good.IronOre]; return; }
             if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
             s.Has[(int)Good.IronOre] -= ore; w.Out[1, (int)Good.IronOre] += ore; s.Work = 0.001f;

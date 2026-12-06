@@ -25,7 +25,7 @@ internal sealed class Structure
     public int RallyOn = -1, Held, Teams; public float Machine, GainNow; public int[]? Men;
     // ---- Build 5 (C0). Doomed: marked for Deconstruct; workers take it down (place-rules W3). Edge: finished within influence.edgeBand of the edge, so its circle is the larger
     // (place-rules W3). Waiting: an ordered ghost not yet paid, waiting for goods; Short: what it waits for (ghosts W3). RuinAt: the tick it fell (ruins fade; buildings-wire W4).
-    public bool Doomed, Edge, Waiting; public Good Short; public int RuinAt = -1;
+    public bool Doomed, Edge, Waiting; public Good Short; /** v0.1.1: every good it is short of, a bit each (1 << good) */ public int ShortAll; public int RuinAt = -1;
     /// <summary>Build 5 (C0; builders W2): pieces of a line (builders.lineStep metres; a foxhole is one piece): Claims holds the group number + 1 of the team digging each stretch (0: free),
     /// Dug a bit for each piece dug, in any order. Fixed, so nothing is made while the war runs.</summary>
     public readonly int[] Claims = new int[Stretches]; public ulong Dug; public const int Stretches = 64;

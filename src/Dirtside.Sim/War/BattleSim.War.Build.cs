@@ -206,7 +206,7 @@ public sealed partial class BattleSim
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
-    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None && (uint)s.Short < (uint)WaitingFor.Length ? WaitingFor[(int)s.Short] /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left: the ship makes more" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left: the ship makes more" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
 
     internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 
@@ -475,7 +475,7 @@ public sealed partial class BattleSim
         if (s.Mended <= 0) { if (bd.MendIron > 0 && !Pay(Side.Humans, new Cost(bd.MendIron, 0, 0, 0))) { s.Why = MendWaits; return; } s.Mended = 10; if (ReferenceEquals(s.Why, MendWaits)) s.Why = ""; }
         s.Mended -= team; s.Hp = MathF.Min(d.Health, s.Hp + bd.Mend * team);
     }
-    private const string MendWaits = "Mending waits for iron";
+    private const string MendWaits = "Waiting for iron";
 
     // ---- Build 5 (item 9, the owner): waiting ghosts. An order is placed before it can be paid, as Factorio's blueprints: nothing is paid when it is put down, so a cancelled one
     // gives nothing back. When builders start on it (their work lands on it), it is paid, in the order placed: an older ghost short of a good holds that good back from newer ones.
@@ -506,9 +506,9 @@ public sealed partial class BattleSim
         var held = 0; // goods an older ghost that builders started on is short of: newer ones wait behind it for those
         for (var i = 0; i < n; i++)
         {
-            var s = w.Buildings[_waiting[i]]; var price = PriceOf(s); s.Short = Good.None;
-            for (var g = 1; g < WarState.Goods && s.Short == Good.None; g++) if (price[(Good)g] > _stock[g]) s.Short = (Good)g;
-            for (var g = 1; g < WarState.Goods && s.Short == Good.None; g++) if (price[(Good)g] > 0 && (held & 1 << g) != 0) s.Short = (Good)g;
+            var s = w.Buildings[_waiting[i]]; var price = PriceOf(s); s.Short = Good.None; s.ShortAll = 0;
+            for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > _stock[g]) { s.ShortAll |= 1 << g; if (s.Short == Good.None) s.Short = (Good)g; }
+            for (var g = 1; g < WarState.Goods && s.Short == Good.None; g++) if (price[(Good)g] > 0 && (held & 1 << g) != 0) { s.Short = (Good)g; s.ShortAll |= 1 << g; }
             if (!Worked(s)) continue;
             if (s.Short == Good.None && Pay(Side.Humans, price)) { s.Waiting = false; s.Version++; for (var g = 1; g < WarState.Goods; g++) _stock[g] -= price[(Good)g]; continue; }
             Unwork(s); for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > _stock[g]) held |= 1 << g;

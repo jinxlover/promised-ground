@@ -96,7 +96,7 @@ public sealed partial class BattleSim
     {
         var mine = s.Why.StartsWith(PostsWorking, StringComparison.Ordinal); if (s.Why != "" && !PowerWords(s.Why) && !mine) return; if (works >= count) { if (mine) s.Why = ""; return; }
         int w = Math.Clamp(works, 0, 64), c = Math.Clamp(count, 0, 64), k = (w * 65 + c) * 2 + (broken > 0 ? 1 : 0);
-        s.Why = PostWordsMade[k] ??= $"{PostsWorking}{w} of {c}. {(broken > 0 ? "Broken posts wait for Engineers" : "Each post needs a pole's square on it")}";
+        s.Why = PostWordsMade[k] ??= $"{PostsWorking}{w} of {c}. {(broken > 0 ? "Waiting for Engineers" : "Each post needs a pole's square on it")}";
     }
 
     /// <summary>The posts of our fences for the picture: where, whether each thumps now, the stretch to the next post of its line and the band it holds there (0: none).</summary>

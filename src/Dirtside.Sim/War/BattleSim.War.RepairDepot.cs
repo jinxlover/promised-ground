@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // Nobody else mends a vehicle by himself. Wrecks are dead bodies: never mended here, only cleared (BattleSim.War.Wrecks.cs).
 public sealed partial class BattleSim
 {
-    private const string MendWaitsIron = "Mending waits for iron";
+    private const string MendWaitsIron = "Waiting for iron";
 
     /// <summary>Once a second, one thread, from the war's step: damaged idle trucks are sent, those mended are let go, and each depot mends the nearest parked vehicles.</summary>
     internal void StepRepairDepots()

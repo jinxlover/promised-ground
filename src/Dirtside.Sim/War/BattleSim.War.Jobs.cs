@@ -11,7 +11,7 @@ namespace Dirtside.Sim.Battle;
 // when no build or mend job is in reach. One thread, except the readers marked "any thread".
 public sealed partial class BattleSim
 {
-    private const string NoneInReach = "Waiting for Engineers: none in reach";
+    private const string NoneInReach = "Waiting for Engineers";
     /// <summary>True only while an order of the AI commander's is given (Aide.cs GiveAide): what it lays is not the player's own (Structure.Asked).</summary>
     [Save.Made("only while one of the commander's orders is given")] private bool _aideGives;
     /// <summary>By truck place: team-seconds of mending a vehicle since iron was last paid (as Structure.Mended for buildings).</summary>

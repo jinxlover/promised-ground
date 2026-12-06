@@ -61,7 +61,7 @@ public class B5SupplyTests
         Assert.True(w.Ship.Has[(int)Good.Iron] < iron, "mending paid no iron");
         // no iron anywhere: it waits, says so, and mends nothing
         ref var u = ref b[trucks[0]]; u.Hp = u.Full * 0.6f; foreach (var st in w.Buildings) st.Has[(int)Good.Iron] = 0; repair.Work = 0.99f;
-        s.StepRepairDepots(); Assert.Equal(u.Full * 0.6f, u.Hp, 1); Assert.Equal("Mending waits for iron", repair.Why);
+        s.StepRepairDepots(); Assert.Equal(u.Full * 0.6f, u.Hp, 1); Assert.Equal("Waiting for iron", repair.Why);
     }
 
     [Fact]
