@@ -96,6 +96,8 @@ public sealed class Mixer
     // Ducking: one envelope (dB) per target, and one for the music.
     private readonly float[] _duckDb, _duckHeld;
     private float _musicDuckDb, _musicDuckHeld;
+    private readonly int[] _duckByCategory;
+    private readonly int _duckSmall = -1;
     private double _clock;
 
     public float SceneTime { get; private set; }
@@ -135,6 +137,11 @@ public sealed class Mixer
         _scripted = _cues.Count;
         _duckDb = new float[_data.Duck.Targets.Length];
         _duckHeld = new float[_data.Duck.Targets.Length];
+        _duckByCategory = new int[Enum.GetValues<SoundCategory>().Length];
+        Array.Fill(_duckByCategory, -1);
+        for (var i = 0; i < _data.Duck.Targets.Length; i++)
+            if (_data.Duck.Targets[i] == "weapons_small") _duckSmall = i;
+            else if (Enum.TryParse<SoundCategory>(_data.Duck.Targets[i], true, out var cat)) _duckByCategory[(int)cat] = i;
         foreach (var g in bank.Groups)
             _bags[g] = new ShuffleBag();
         Grow(_scripted - 1);
@@ -156,7 +163,7 @@ public sealed class Mixer
     private void Choose(int index)
     {
         var c = _cues[index];
-        _variant[index] = Pick(c.Def.Near);
+        _variant[index] = Pick(c.Def.Group);
         _pitchOf[index] = Semitones(c.Def.PitchSemis * Signed());
         _jitterOf[index] = c.Def.GainJitterDb * Signed();
     }
@@ -195,7 +202,7 @@ public sealed class Mixer
     /// when its group has no sound, or when it is a loop (<see cref="StartLoop"/>). The cue is copied: the caller may reuse it.</summary>
     public bool Add(Cue c)
     {
-        if (c.Def.Loop || _pending.Count >= 400 || !_bank.Has(c.Def.Near))
+        if (c.Def.Loop || _pending.Count >= 400 || !_bank.Has(c.Def.Group))
             return false;
         _pending.Add(Take(c));
         return true;
@@ -205,7 +212,7 @@ public sealed class Mixer
     /// <see cref="StopLoop"/>. <see cref="LoopHandle.None"/> when the cue is not a loop or its group has no sound.</summary>
     public LoopHandle StartLoop(Cue c)
     {
-        if (!c.Def.Loop || !_bank.Has(c.Def.Near))
+        if (!c.Def.Loop || !_bank.Has(c.Def.Group))
             return LoopHandle.None;
         var i = Take(c);
         var cue = _cues[i];
@@ -256,10 +263,10 @@ public sealed class Mixer
     public float LengthOf(int index)
     {
         var c = _cues[index];
-        if (!_bank.Has(c.Def.Near))
+        if (!_bank.Has(c.Def.Group))
             return 0f;
         var (v, pitch, _) = VariationOf(index);
-        var n = Math.Max(_bank.Get(c.Def.Near, v).Length, c.Def.Far is { } f && _bank.Has(f) ? _bank.Get(f, v).Length : 0);
+        var n = Math.Max(_bank.Get(c.Def.Group, v).Length, c.Def.FarGroup is { } f && _bank.Has(f) ? _bank.Get(f, v).Length : 0);
         return n / (float)Rate / pitch;
     }
 
@@ -445,22 +452,12 @@ public sealed class Mixer
     private static int FramesUntil(float time, float t0, float rate) =>
         time <= t0 ? 0 : Math.Clamp((int)((time - t0) / rate * Rate), 0, Block - 1);
 
-    private int DuckSlot(SoundDef d)
-    {
-        var targets = _data.Duck.Targets;
-        for (var i = 0; i < targets.Length; i++)
-        {
-            var t = targets[i];
-            if (t == "weapons_small" ? d.Category == SoundCategory.Weapons && d.Class >= 2 : string.Equals(t, d.Category.ToString(), StringComparison.OrdinalIgnoreCase))
-                return i;
-        }
-        return -1;
-    }
+    private int DuckSlot(SoundDef d) => d.Category == SoundCategory.Weapons && d.Class >= 2 && _duckSmall >= 0 ? _duckSmall : _duckByCategory[(int)d.Category];
 
     private void Start(int index, float offsetSeconds, int wait, Listener l, float now)
     {
         var c = _cues[index];
-        if (!_bank.Has(c.Def.Near))
+        if (!_bank.Has(c.Def.Group))
         {
             Release(index);
             return;
@@ -477,9 +474,9 @@ public sealed class Mixer
             Release(index);
             return;
         }
-        var lead = AddVoice(c, index, _bank.Get(c.Def.Near, variant), c.Def.Far is { } far && _bank.Has(far) ? _bank.Get(far, variant) : null,
+        var lead = AddVoice(c, index, _bank.Get(c.Def.Group, variant), c.Def.FarGroup is { } far && _bank.Has(far) ? _bank.Get(far, variant) : null,
             pitch, _pitchOf[index], jitterDb, wait, loudness, offsetSeconds, 0, null);
-        if (c.Def.Layers is { } layers)
+        if (c.Def.Layers is { } layers && !c.Def.Standing)
             for (var k = 0; k < layers.Length; k++)
                 if (_bank.Has(layers[k]))
                 {
@@ -498,7 +495,7 @@ public sealed class Mixer
         var v = _spare.TryPop(out var s) ? s : new Voice();
         v.Cue = c; v.CueIndex = index; v.Near = near; v.Far = far; v.Pitch = pitch; v.Spread = spread; v.JitterDb = jitterDb; v.Wait = wait; v.Loudness = loudness;
         v.Pos = offsetSeconds * Rate * pitch; v.Elapsed = offsetSeconds; v.Filter = default; v.GainL = v.GainR = 0; v.Stopping = v.Primed = v.Virtual = false;
-        v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.Far is not null;
+        v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.FarGroup is not null;
         if (c.Def.Loop)
             v.Pos %= near.Length;
         _voices.Add(v);
@@ -519,7 +516,7 @@ public sealed class Mixer
         {
             if (v.Stopping || v.Layer != 0 || v.Cue.Def.Loop)
                 continue;
-            if (group && v.Cue.Def.Near != def.Near)
+            if (group && v.Cue.Def.Group != def.Group)
                 continue;
             live++;
             var left = v.Loudness * MathF.Max(0f, 1f - (float)(v.Pos / Math.Max(v.Length, 1)));

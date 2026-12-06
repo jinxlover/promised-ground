@@ -14,26 +14,25 @@ public sealed class SoundBank
     private readonly Dictionary<string, float[][]> _groups;
     private readonly List<string> _standIns = [], _silent = [];
 
-    /// <summary>The groups, and for every live sound (data/audio.json) whose own takes are not in the bank yet, its fallback group under the
-    /// sound's name: today's sound plays until real takes are added, by itself, group by group (never a setting).</summary>
+    /// <summary>The groups. Every live sound (data/audio.json) whose own takes are not in the bank yet plays its fallback group: today's
+    /// sound stays until real takes are added, by itself, sound by sound (never a setting).</summary>
     public SoundBank(Dictionary<string, float[][]> groups)
     {
-        _groups = new Dictionary<string, float[][]>(groups);
+        _groups = groups;
         foreach (var d in AudioData.Current.Sounds.Values)
         {
-            Stand(d.Near, d.Fallback, d.Name);
-            if (d.Far is { } far) Stand(far, d.FarFallback, null);
+            d.Standing = false;
+            d.Group = d.Near;
+            if (!_groups.ContainsKey(d.Near))
+            {
+                if (d.Fallback is { } f && _groups.ContainsKey(f)) { d.Group = f; d.Standing = true; _standIns.Add($"{d.Name}: {d.Near} <- {f}"); }
+                else _silent.Add(d.Name);
+            }
+            d.FarGroup = d.Far is { } far && _groups.ContainsKey(far) ? far : d.FarFallback is { } ff && _groups.ContainsKey(ff) ? ff : null;
         }
     }
 
-    private void Stand(string group, string? fallback, string? silentName)
-    {
-        if (_groups.ContainsKey(group)) return;
-        if (fallback is not null && _groups.TryGetValue(fallback, out var f)) { _groups[group] = f; _standIns.Add($"{group} <- {fallback}"); }
-        else if (silentName is not null && !_silent.Contains(silentName)) _silent.Add(silentName);
-    }
-
-    /// <summary>Groups that play their fallback ("group <- fallback").</summary>
+    /// <summary>Sounds that play their fallback ("sound: group <- fallback").</summary>
     public IReadOnlyList<string> StandIns => _standIns;
     /// <summary>Live sounds with neither takes nor a fallback yet: silent until the sounds track adds them.</summary>
     public IReadOnlyList<string> Silent => _silent;

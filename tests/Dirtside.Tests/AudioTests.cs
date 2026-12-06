@@ -337,4 +337,187 @@ public class AudioTests
                     $"{g} {v} is not normalised (peak {peak}, rms {SoundBuild.Rms(s)})");
             }
     }
+
+    // ------------------------------------------------------------------------------------------------ Build 4: data, bags, loops, music
+
+    static string AudioJson()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "data", "audio.json")))
+                return Path.Combine(d.FullName, "data", "audio.json");
+        throw new FileNotFoundException("data/audio.json");
+    }
+
+    [Fact]
+    public void Audio_json_loads_and_a_bad_one_says_what_is_wrong_and_where()
+    {
+        var path = AudioJson();
+        var d = AudioData.Load(path);
+        Assert.Contains("rifle", d.Sounds.Keys);
+        Assert.Equal(3, d.Music.Calm.Length);
+        Assert.Equal(-1f, Assert.Single(d.Music.Battle).TrimDb);
+        Assert.Equal(-14f, d.Music.MusicDb);
+        // Every fallback a live sound names is in the shipped bank (today's sound plays until real takes come).
+        var bank = SoundBank.Load();
+        foreach (var s in d.Sounds.Values)
+            if (s.Fallback is { } f)
+                Assert.True(bank.Has(f), $"{s.Name}: fallback {f} is not in the bank");
+        var text = File.ReadAllText(path);
+        var e1 = Assert.Throws<Dirtside.Assets.AssetException>(() => AudioData.Read("{ not json", "bad.json"));
+        Assert.Contains("bad.json", e1.Message);
+        Assert.Contains("not valid JSON", e1.Message);
+        var e2 = Assert.Throws<Dirtside.Assets.AssetException>(() => AudioData.Read(text.Replace("\"musicDb\": -14", "\"musicDb\": \"loud\""), "mine.json"));
+        Assert.Contains("music", e2.Message);
+        Assert.Contains("musicDb", e2.Message);
+        var e3 = Assert.Throws<Dirtside.Assets.AssetException>(() => AudioData.Read(text.Replace("\"cat\": \"weapons\"", "\"cat\": \"noise\""), "mine.json"));
+        Assert.Contains("noise", e3.Message);
+    }
+
+    [Fact]
+    public void The_shuffle_bag_never_repeats_the_last_two_over_ten_thousand_picks()
+    {
+        foreach (var takes in new[] { 2, 3, 4, 6 })
+        {
+            var bag = new ShuffleBag();
+            var random = new Random(takes);
+            int last1 = -1, last2 = -1;
+            var seen = new int[takes];
+            for (var i = 0; i < 10_000; i++)
+            {
+                var pick = bag.Next(takes, 2, random);
+                Assert.InRange(pick, 0, takes - 1);
+                Assert.NotEqual(last1, pick);
+                if (takes > 2)
+                    Assert.NotEqual(last2, pick);
+                (last2, last1) = (last1, pick);
+                seen[pick]++;
+            }
+            Assert.All(seen, n => Assert.True(n > 10_000 / takes / 3, $"{takes} takes: {string.Join(",", seen)}"));
+        }
+    }
+
+    [Fact]
+    public void The_ogg_reader_says_when_a_song_is_missing_or_damaged_and_never_crashes()
+    {
+        Assert.Null(OggSong.Open(Path.Combine(Path.GetTempPath(), "no such song.ogg"), out var missing));
+        Assert.Contains("missing", missing);
+        var junk = Path.Combine(Path.GetTempPath(), $"dirtside junk {Environment.ProcessId}.ogg");
+        File.WriteAllBytes(junk, Enumerable.Range(0, 5000).Select(i => (byte)(i * 37)).ToArray());
+        try
+        {
+            Assert.Null(OggSong.Open(junk, out var bad));
+            Assert.Contains("could not be read", bad);
+        }
+        finally { File.Delete(junk); }
+        // A real song streams a block at a time.
+        var folder = Dirtside.Assets.AssetFolder.Find();
+        using (var song = OggSong.Open(Path.Combine(folder, AudioData.Current.Music.Calm[0].File), out var why))
+        {
+            Assert.True(song is not null, why);
+            Assert.Equal(2, song.Channels);
+            Assert.True(song.Seconds > 60);
+            var block = new float[Mixer.Block * 2];
+            var loudest = 0f;
+            for (var b = 0; b < 400; b++)
+            {
+                Assert.Equal(Mixer.Block, song.Read(block, Mixer.Block));
+                loudest = MathF.Max(loudest, block.Max(MathF.Abs));
+            }
+            Assert.True(loudest > 1e-3f);
+        }
+        // A player whose songs are all missing plays silence and says so.
+        using var player = new MusicPlayer(AudioData.Current.Music, Path.GetTempPath());
+        var mix = new float[Mixer.Block * 2];
+        for (var b = 0; b < 50; b++)
+            player.Render(mix, muted: false, duckDb: 0);
+        Assert.True(mix.All(x => x == 0f));
+        Assert.Equal(4, player.Problems.Count);
+    }
+
+    [Fact]
+    public void The_playlist_goes_to_battle_on_the_quiet_signal_and_back_to_calm()
+    {
+        var songs = new[] { new Song("a", "a.ogg", 0), new Song("b", "b.ogg", 0), new Song("c", "c.ogg", 0) };
+        var list = new Playlist(new MusicData(songs, [new Song("war", "w.ogg", -1)], Fade: 6, CalmAfter: 30, MusicDb: -14, MenuDb: -18, DuckDb: -3, SilenceBetween: 0));
+        const float dt = 0.1f, length = 60;
+        var left = 0f;
+        var started = new List<(Playlist.Mood, int)>();
+        void Run(float seconds, bool fighting, bool menu = false)
+        {
+            for (var t = 0f; t < seconds; t += dt)
+            {
+                left -= dt;
+                if (list.Step(dt, fighting, menu, left) is { } c) { started.Add((c.Mood, c.Song)); left = length; }
+            }
+        }
+        Run(10, false);
+        Assert.Equal([(Playlist.Mood.Calm, 0)], started);
+        Run(1, true); // fighting: the battle song at once
+        Assert.Equal((Playlist.Mood.Battle, 0), started[^1]);
+        Run(100, true); // a battle song that ends mid-fight cross-fades into its own start
+        Assert.True(started.Count(s => s == (Playlist.Mood.Battle, 0)) >= 2);
+        Assert.DoesNotContain(started.Skip(1), s => s.Item1 == Playlist.Mood.Calm);
+        var n = started.Count;
+        Run(25, false); // quiet, but not long enough
+        Assert.Equal(Playlist.Mood.Battle, list.Now);
+        Run(6, false); // 30 s of quiet: calm again, the next calm song in turn
+        Assert.Equal((Playlist.Mood.Calm, 1), started.Skip(n).First(x => x.Item1 == Playlist.Mood.Calm));
+        Assert.Equal(Playlist.Mood.Calm, list.Now);
+        Run(130, false); // calm songs in turn, cross-fading
+        Assert.Contains((Playlist.Mood.Calm, 2), started);
+        Assert.Equal((Playlist.Mood.Calm, 0), started[^1]);
+        Run(20, true, menu: true); // the main menu stays calm
+        Assert.Equal(Playlist.Mood.Calm, list.Now);
+        list.Bad(Playlist.Mood.Calm, 1); // a song that can't be played is skipped
+        var afterBad = started.Count;
+        Run(70, false);
+        Assert.DoesNotContain((Playlist.Mood.Calm, 1), started.Skip(afterBad));
+    }
+
+    [Fact]
+    public void Live_sounds_and_loops_by_handle_allocate_nothing_after_warm_up_and_a_big_blast_ducks()
+    {
+        var bank = ClickBank(0.3f);
+        var m = new Mixer(bank, []) { Live = true };
+        m.Seek(0f, Origin);
+        var rifle = AudioData.Current.Sound("rifle");
+        var blast = AudioData.Current.Sound("blast_155");
+        var cue = new Cue(rifle, 0f, new Vector3(10f, 0f, 0f), 1, "shot");
+        var engine = new Cue(SoundTable.Vehicles["truck"].Engine, 0f, new Vector3(20f, 0f, 0f), 2, "engine");
+        var block = new float[Mixer.Block * 2];
+        LoopHandle h = default;
+        long before = 0;
+        for (var tick = 0; tick < 400; tick++)
+        {
+            if (tick == 200)
+                before = GC.GetAllocatedBytesForCurrentThread();
+            if (tick % 100 == 0)
+                h = m.StartLoop(engine);
+            for (var k = 0; k < 9; k++)
+            {
+                cue.Def = k == 0 && tick % 50 == 0 ? blast : rifle;
+                cue.Ducks = cue.Def == blast;
+                cue.Time = m.SceneTime;
+                cue.Position = new Vector3(5f + k, 0f, tick % 7);
+                m.Add(cue);
+            }
+            m.MoveLoop(h, new Vector3(20f, 0f, tick * 0.1f), 0f, 1f + tick % 10 * 0.01f);
+            if (tick % 100 == 90)
+                m.StopLoop(h);
+            for (var b = 0; b < 4; b++)
+                m.Render(block, 1f, Origin);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 1024, $"{allocated} bytes allocated in 200 ticks after warm-up");
+        Assert.True(m.ActiveVoices <= Mixer.MaxVoices + 1);
+        Assert.True(m.Sounding(h)); // stopped at tick 390: still fading
+        for (var b = 0; b < 150; b++)
+            m.Render(block, 1f, Origin);
+        Assert.False(m.Sounding(h)); // stopped by handle, faded and gone
+        Assert.True(m.Stats.Ducks > 0);
+        m.DuckNow();
+        m.Render(block, 1f, Origin);
+        m.Render(block, 1f, Origin);
+        Assert.True(m.DuckDb(0) < -1f && m.MusicDuckDb < -0.5f);
+    }
 }

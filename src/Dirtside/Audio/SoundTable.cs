@@ -13,6 +13,12 @@ public sealed record SoundDef(string Near, string? Far, SoundCategory Category, 
 {
     /// <summary>Its row name in audio.json.</summary>
     public string Name { get; init; } = Near;
+    /// <summary>The bank group it plays: <see cref="Near"/>, or its <see cref="Fallback"/> until Near has takes (set by the bank, <see cref="SoundBank"/>).</summary>
+    public string Group { get; set; } = Near;
+    /// <summary>The far group it plays (<see cref="Far"/> or <see cref="FarFallback"/>), or null.</summary>
+    public string? FarGroup { get; set; } = Far;
+    /// <summary>True while it plays its fallback: its layers wait for its own takes too.</summary>
+    public bool Standing { get; set; }
     /// <summary>Layers heard with <see cref="Near"/> (each take picked on its own): a blast's crack, body and falling dirt.</summary>
     public string[]? Layers { get; init; }
     /// <summary>Priority: 0 never gives way (alarms, the interface), 1 big guns and blasts, 2 small arms, 3 bugs, 4 debris and foley (first to go).</summary>
