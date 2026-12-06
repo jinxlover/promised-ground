@@ -59,10 +59,60 @@ public static class DirectAim
         ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, colour, 15);
     }
 
+    /// <summary>Build 5 (item 20): the Sower's aim view. The rings for least and reach, the rack's line, the landing OVAL at the laid point (long along the flight: SpreadLong by
+    /// SpreadWide, the rules' half-axes), red when <paramref name="oursNear"/> (ours inside it or within rocketTruck.dangerClose of it), the display arc, and by the cursor the distance,
+    /// seconds of flight, rockets left and the word. <paramref name="behind"/>: one of ours stands in the back-blast behind the truck: red strokes mark the wedge (backCone, backHurt).</summary>
+    public static void DrawSower(IUi ui, in SteerNow now, Vector2 truck, Vector2? cursor, Vector2 mouse, Words words, bool oursNear, bool behind, float backHurt, float backConeDeg)
+    {
+        if (now.Body < 0) return;
+        if (now.Least > 0) ui.Ring(truck, now.Least, Far, 2);
+        if (now.Reach > 0) ui.Ring(truck, now.Reach, Ring, 3);
+        var land = new Vector2(now.LandX, now.LandZ); var ok = float.IsFinite(land.X + land.Y) && land != default; var far = ok ? Vector2.Distance(truck, land) : now.Reach;
+        var along = new Vector2(MathF.Sin(now.TurretYaw), MathF.Cos(now.TurretYaw)); ui.Line(truck, truck + along * MathF.Max(20, far), Barrel, 1.5f);
+        // The truck's own bearing: the rack turns only a little either side of it (it fires over the cab).
+        var hull = new Vector2(MathF.Sin(now.HullYaw), MathF.Cos(now.HullYaw)); ui.Line(truck, truck + hull * 40, Fine with { W = 0.5f }, 1);
+        if (ok)
+        {
+            var colour = oursNear ? Red : Land; Oval(ui, land, Vector2.Normalize(land - truck + new Vector2(1e-4f, 0)), MathF.Max(2, now.SpreadLong), MathF.Max(1.5f, now.SpreadWide), colour, oursNear ? 3.5f : 2.5f); ui.Ring(land, 0.8f, colour, 2);
+            if (ui is Ui u && u.Project is { } project)
+            {
+                Vector2 was = default; var had = false;
+                for (var k = 0; k <= ArcSteps; k++) { var s = k / (float)ArcSteps; var at = Vector2.Lerp(truck, land, s); if (!project(at, Lift(s, now.Flight), out var p)) { had = false; continue; } if (had) ui.Line2(was, p, Arc, 1.5f); was = p; had = true; }
+            }
+        }
+        if (behind && backHurt > 0) // the back-blast wedge behind the truck, while one of ours stands in it
+        {
+            var back = -hull; var half = backConeDeg * 0.5f * MathF.PI / 180; static Vector2 Turn(Vector2 v, float a) => new(v.X * MathF.Cos(a) - v.Y * MathF.Sin(a), v.X * MathF.Sin(a) + v.Y * MathF.Cos(a));
+            ui.Line(truck, truck + Turn(back, half) * backHurt, Red, 2.5f); ui.Line(truck, truck + Turn(back, -half) * backHurt, Red, 2.5f); ui.Line(truck + Turn(back, half) * backHurt, truck + Turn(back, -half) * backHurt, Red, 2);
+        }
+        var d = cursor is { } c ? Vector2.Distance(truck, c) : far; var bad = now.Word is not ("" or "Ready") || now.Rockets <= 0 || cursor is { } cc && (Vector2.Distance(truck, cc) < now.Least || Vector2.Distance(truck, cc) > now.Reach);
+        var ink = bad ? Red : Fine; ui.TextAt(mouse + new Vector2(18, 10), words.Rockets(d, now.Flight, now.Rockets), ink, 15);
+        ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, ink, 15); if (oursNear) ui.TextAt(mouse + new Vector2(18, 46), "Our own people are near where it falls", Red, 14);
+    }
+
+    /// <summary>An oval on the ground round <paramref name="mid"/>, its long half-axis <paramref name="along"/> metres along <paramref name="way"/> (a unit direction), the other across it.</summary>
+    public static void Oval(IUi ui, Vector2 mid, Vector2 way, float along, float across, Vector4 colour, float width)
+    {
+        var side = new Vector2(-way.Y, way.X); const int N = 36; var was = mid + way * along;
+        for (var k = 1; k <= N; k++) { var a = k * MathF.Tau / N; var p = mid + way * (MathF.Cos(a) * along) + side * (MathF.Sin(a) * across); ui.Line(was, p, colour, width); was = p; }
+    }
+
+    /// <summary>Whether a map point lies inside the oval (as <see cref="Oval"/> draws it), grown by <paramref name="grow"/> metres on every side.</summary>
+    public static bool InOval(Vector2 p, Vector2 mid, Vector2 way, float along, float across, float grow)
+    {
+        var d = p - mid; float u = Vector2.Dot(d, way) / MathF.Max(0.1f, along + grow), v = (d.X * -way.Y + d.Y * way.X) / MathF.Max(0.1f, across + grow); return u * u + v * v <= 1;
+    }
+
     /// <summary>The words by the cursor, made only when a shown number changes, so a steady aim costs nothing each frame.</summary>
     public sealed class Words
     {
-        private int _m = -1, _s = -1, _n = -1; private string _line = "";
+        private int _m = -1, _s = -1, _n = -1, _rm = -1, _rs = -1, _rn = -1; private string _line = "", _rockets = "";
+        /// <summary>Build 5: the Sower's line: metres, seconds of flight, rockets left.</summary>
+        public string Rockets(float metres, float seconds, int rockets)
+        {
+            var m = (int)MathF.Round(metres); var s = (int)MathF.Round(seconds * 10); if (m == _rm && s == _rs && rockets == _rn) return _rockets;
+            (_rm, _rs, _rn) = (m, s, rockets); return _rockets = string.Create(CultureInfo.InvariantCulture, $"{m} m   {s / 10f:0.0} s   {rockets} rockets");
+        }
         public string Line(float metres, float seconds, int shells)
         {
             var m = (int)MathF.Round(metres); var s = (int)MathF.Round(seconds * 10); if (m == _m && s == _s && shells == _n) return _line;

@@ -35,7 +35,7 @@ public sealed class ParticleChain : IParticleEffect
 /// </summary>
 public sealed class FxRockets
 {
-    public const int Max = 64, MostBlocks = 192, EachMost = 4;
+    public const int Max = 128, MostBlocks = 256, EachMost = 4; // Build 5: six Sowers rippling together put 96 rockets up at once
     /// <summary>Seconds a trail puff lasts (fx_common.glsl ROCKET_SMOKE); seconds the launch smoke and back-blast last.</summary>
     public const float SmokeLife = 6f, LaunchLife = 4.6f;
 
@@ -128,7 +128,7 @@ public sealed class FxRockets
 /// </summary>
 public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 {
-    public const int MaxBlasts = 144, MaxSmall = 4096, MaxFires = 48, MaxBlocks = 768, MaxSmallDrawn = 1600;
+    public const int MaxBlasts = 144, MaxSmall = 4096, MaxFires = 96, MaxBlocks = 768, MaxSmallDrawn = 1600; // Build 5: a Sower's salvo leaves 16 fires
     /// <summary>Build 4: where the rockets' records start (after the blasts, fires and small events).</summary>
     private const int FirstRocket = MaxBlasts + MaxFires + MaxSmall;
     private const int Patch = 10, GroundN = 6;

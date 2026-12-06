@@ -35,6 +35,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private struct Flash { public double At; public Vector3 Place; public float Size, Life; }
     /// <summary>Build 4: a Shot's What when a rocket left the tube (BattleSim.Rockets.cs); the rocket's munition, a Blast's What (BattleSim.Munitions).</summary>
     private const ushort RocketShot = 2, RocketBurst = 3;
+    /// <summary>Build 5 (the Sower, BattleSim.Rockets.cs): a Shot's What when a rocket leaves its rack (flown with weapons.json salvo's motor), and its Blast's What.</summary>
+    private const ushort SalvoShot = 11, SalvoBurst = 10;
     /// <summary>Build 4: the grey of a wall's or building's grit; a bug's shell; the red of the back-blast wedge.</summary>
     private static readonly Vector3 Grit = new(0.30f, 0.29f, 0.27f), Chitin = new(0.25f, 0.21f, 0.16f), Iron = new(0.2f, 0.19f, 0.18f);
     /// <summary>Build 4: what a burst struck, as the picture shows it.</summary>
@@ -81,7 +83,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             switch (h.Kind)
             {
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
-                case HappeningKind.Shot when h.What == RocketShot: Rocket(c, h, at); break;
+                case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
                 case HappeningKind.Shot: Shot(c, h, at, n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Hit && all[n + 1].Body == h.Other, bodies); break;
@@ -109,7 +111,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Rocket(LiveContext c, in Happening h, double at)
     {
         _shots++; _rockets++; if (h.From.LengthSquared() < 1e-4f) return; var way = Vector3.Normalize(h.From); var from = c.Place(h.X, h.Z, h.Lift);
-        var motor = c.Sim is IChanging { Data.Launcher.Rocket: { } r } ? RocketMotor.Of(r) : RocketMotor.Pg7;
+        var motor = h.What == SalvoShot ? c.Sim is IChanging { Data.Salvo.Rocket: { } s } ? new RocketMotor(s.Boost, s.Coast, s.Sustain, s.Burn, s.MaxSeconds) : RocketMotor.Pg7 // Build 5: the Sower's rocket
+            : c.Sim is IChanging { Data.Launcher.Rocket: { } r } ? RocketMotor.Of(r) : RocketMotor.Pg7;
         _particles.Rocket(from, way, motor, h.Body, c.TickTime, ref _d); // the rules fly it from the start of the tick it was fired in
         AddFlash(from + way * 0.4f, 3f, 0.07f, at); AddFlash(from - way * 1.8f, 2.5f, 0.1f, at);
     }
@@ -183,7 +186,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Blast(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
     {
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
-        if (h.What == RocketBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
+        if (h.What is RocketBurst or SalvoBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
         // Build 4 (item 5): what it struck says what it throws.
         var hit = h.Other >= 0 ? Find(h.Other, bodies) : -1; var struck = Struck.Ground;
         if (hit >= 0) { ref readonly var b = ref bodies[hit]; var info = c.Sim.Kinds[b.Kind]; struck = Judge(true, b.Side, info.Radius, b.Look < info.Looks.Count ? info.Looks[b.Look] : "", 0, h.Lift); }
