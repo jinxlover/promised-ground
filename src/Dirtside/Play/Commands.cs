@@ -199,6 +199,7 @@ public sealed partial class Commands : IPlayPart
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
         if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
+        if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d }) { _spaceM = d.Commands.Space; _looseM = d.Steady.Loose; _ringM = d.Steady.Ring; }
         _planN = Spread(_plan, kind, to, then); for (var p = 0; p < _planN; p++) { var k = _plan[p].Group; _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, new Vector2(_plan[p].X, _plan[p].Z) - to); }
         if (!send) return; Ghosts(c); SendPlan(c); _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
     }
@@ -216,9 +217,20 @@ public sealed partial class Commands : IPlayPart
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers); _sortDir = side; _sortBack = false; all.Sort(_byDir);
         var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);
-        var made = 0; for (var n = 0; n < many && made < into.Length; n++) { var p = to + side * ((n / rows - (wide - 1) / 2f) * 20) + on * (((rows - 1) / 2f - n % rows) * 14); into[made++] = new Order(kind, _g[_walkers[n]].Number, p.X, p.Y, Shape: ShapeNow, Then: then, Force: _force); }
+        // Item 29: side by side by their real widths (as the rules lay each: men x the formation's spacing, a ring's span) plus a 6 m gap, not every 20 m, so big groups never overlap.
+        Span<float> col = stackalloc float[Math.Min(wide, 256)]; for (var n = 0; n < many; n++) { var k = Math.Min(n / rows, col.Length - 1); col[k] = MathF.Max(col[k], Width(_g[_walkers[n]].Able)); }
+        var total = 0f; for (var k = 0; k < col.Length; k++) total += col[k] + (k > 0 ? 6 : 0);
+        var made = 0; var start = -total / 2; var cx = start; var lastCol = -1;
+        for (var n = 0; n < many && made < into.Length; n++)
+        {
+            var k = Math.Min(n / rows, col.Length - 1); if (k != lastCol) { if (lastCol >= 0) cx += col[lastCol] + 6; lastCol = k; }
+            var p = to + side * (cx + col[k] / 2) + on * (((rows - 1) / 2f - n % rows) * 14); into[made++] = new Order(kind, _g[_walkers[n]].Number, p.X, p.Y, Shape: ShapeNow, Then: then, Force: _force);
+        }
         return made;
     }
+    private float _spaceM = 2.6f, _looseM = 7, _ringM = 4;
+    /// <summary>How wide a group of so many men stands for a click in the formation now.</summary>
+    private float Width(int men) { men = Math.Max(1, men); return ShapeNow switch { Formation.Ring => 2 * MathF.Max(_ringM, men * _spaceM / MathF.Tau), Formation.Column => 2 * _spaceM, Formation.Loose => (men - 1) * _looseM, _ => (men - 1) * _spaceM }; }
     /// <summary>The one way of sorting groups along a direction, made once (a lambda for each sort would be garbage every frame of a drag).</summary>
     private Vector2 _sortDir; private bool _sortBack; private Comparison<int>? _byDirMade; private Comparison<int> _byDir => _byDirMade ??= ByDir;
     private int ByDir(int a, int b) { var d = Vector2.Dot(new(_g[a].X, _g[a].Z), _sortDir).CompareTo(Vector2.Dot(new(_g[b].X, _g[b].Z), _sortDir)); return _sortBack ? -d : d; }

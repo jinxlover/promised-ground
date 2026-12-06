@@ -146,7 +146,16 @@ public sealed partial class Commands
         if (_rAt is { } to) Go(c, OrderKind.Move, to, then: _then);
     }
 
-    private float _rightAt = -9; private bool _force;
+    private float _rightAt = -9; private bool _force, _forceSaid; private int _ringMen; private int _ringWas = -1; private string _ringWords = "";
+    /// <summary>What a forced squad's card says (the rules' Doing).</summary>
+    private const string Forced = "Running (forced)";
+
+    /// <summary>Item 28: a Ring dragged from its middle: the radius the rules will lay (commands.ringLeast, at least 1.2 m a man round it, to commands.ringMost), its outline and "Ring 24 m".</summary>
+    private void RingDrag(PlayContext c, IUi ui, Vector2 mid, Vector2 edge)
+    {
+        if (c.Battle is not Dirtside.Sim.Battle.IChanging { Data: { } d }) return; var least = MathF.Max(d.Commands.RingLeast, _ringMen * 1.2f / MathF.Tau); var r = Math.Clamp(Vector2.Distance(mid, edge), least, MathF.Max(least, d.Commands.RingMost));
+        var colour = _force ? Orange : Ghost; ui.Ring(mid, r, colour with { W = 0.5f }, 2); var m = (int)MathF.Round(r); if (m != _ringWas) { _ringWas = m; _ringWords = $"Ring {m} m"; } ui.Word(mid + new Vector2(0, r), 2, _ringWords, White, 15);
+    }
     /// <summary>Seconds a split, and a first right-click, are remembered for a forced order (weapons.json commands.forceWindow).</summary>
     private static float ForceWindow(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Commands.ForceWindow : 0.35f;
 
@@ -163,8 +172,8 @@ public sealed partial class Commands
     private void LinePlan(PlayContext c, OrderKind kind, Vector2 a, Vector2 b, Vector2 p0, Vector2 p1, bool then)
     {
         var men = 0; if (Walkers(int.MaxValue) == 0) { _planN = _ghostN = 0; return; } foreach (var i in _walkers) men += _g[i].Able;
-        var len = Vector2.Distance(a, b); var px = Vector2.Distance(p0, p1); var metresPerPoint = c.Camera.ViewWidthMetres / MathF.Max(1, _ui.X); var tightest = MathF.Max(men * 1.5f, 40 * metresPerPoint);
-        _points = false; if (_walkers.Count == 1 && (_map.DragPoints || len < tightest) || _walkers.Count > 1 && len < men * 1.5f && px < 40)
+        var len = Vector2.Distance(a, b); var px = Vector2.Distance(p0, p1); _ringMen = men;
+        _points = false; if (_walkers.Count == 1 && _map.DragPoints || px < 40) // item 29: a drag under 40 px only turns them, for any group size; longer, it is the shape
         {
             Go(c, kind, a, then: then, send: false); Ghosts(c); if (_walkers.Count > 1) return; _points = true; _pointYaw = MathF.Atan2(b.X - a.X, b.Y - a.Y); for (var i = 0; i < _ghostN; i++) _ghosts[i] = _ghosts[i] with { Yaw = _pointYaw }; return;
         }
@@ -188,6 +197,7 @@ public sealed partial class Commands
             var o = _plan[p]; var men = 0; while (at < _ghostN && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
             Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
+        if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go regardless of danger"); quiet = true; } // the first forced order: once
         if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) Say("Next, after what they do now"); }
         if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack; }
         _planN = _ghostN = 0; _points = false;
@@ -210,7 +220,7 @@ public sealed partial class Commands
         for (var i = 0; i < _ghostN; i++) red |= DrawGhost(c, ui, _ghosts[i], 1, far, known);
         if (_shift && _hand is Hand.Free or Hand.Right) Going(c, ui, far, known); // Shift: where the squads in hand that are on their way will stand (item 15)
         for (var p = 0; p < _planN; p++) if (Find(_plan[p].Group) is >= 0 and var i && _g[i].Kind == GroupKind.Vehicle) { var to = _plan[p].What == 1 ? new Vector2(_plan[p].X + _plan[p].ToX, _plan[p].Z + _plan[p].ToZ) / 2 : new Vector2(_plan[p].X, _plan[p].Z); ui.Ring(to, 3, Ghost, 3); }
-        if (_planN > 0 && _plan[0].What == 1) { Vector2 a = new(_plan[0].X, _plan[0].Z), b = new(_plan[0].ToX, _plan[0].ToZ); ui.Line(a, b, Ghost with { W = 0.35f }, 2); if (ShapeNow is not (Formation.Column or Formation.Ring)) { var d = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); var f = new Vector2(-d.Y, d.X); var m = (a + b) / 2; var arrow = MathF.Max(4, c.Camera.ViewWidthMetres / 60); ui.Line(m, m + f * arrow, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f + d * arrow * 0.3f, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f - d * arrow * 0.3f, White, 3); } }
+        if (_planN > 0 && _plan[0].What == 1) { Vector2 a = new(_plan[0].X, _plan[0].Z), b = new(_plan[0].ToX, _plan[0].ToZ); ui.Line(a, b, (_plan[0].Force ? Orange : Ghost) with { W = 0.35f }, 2); if (_plan[0].Shape == Formation.Ring) RingDrag(c, ui, a, b); if (ShapeNow is not (Formation.Column or Formation.Ring)) { var d = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); var f = new Vector2(-d.Y, d.X); var m = (a + b) / 2; var arrow = MathF.Max(4, c.Camera.ViewWidthMetres / 60); ui.Line(m, m + f * arrow, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f + d * arrow * 0.3f, White, 3); ui.Line(m + f * arrow, m + f * arrow * 0.6f - d * arrow * 0.3f, White, 3); } }
         if (_points && _ghostN > 0) { var m = new Vector2(_ghosts[0].X, _ghosts[0].Z); var arrow = MathF.Max(5, c.Camera.ViewWidthMetres / 50); ui.Line(m, m + new Vector2(MathF.Sin(_pointYaw), MathF.Cos(_pointYaw)) * arrow, White, 3); }
         // The squads in hand: what waits in their queue, numbered, and a red mark where an order brings them close enough to open fire before the war.
         foreach (var k in _chosen)
@@ -232,7 +242,7 @@ public sealed partial class Commands
     private bool DrawGhost(PlayContext c, IUi ui, in PostGuess g, float alpha, bool far, int known)
     {
         var at = new Vector2(g.X, g.Z); var group = c.Battle.GroupOf(g.Body); var gi = Find(group); if (gi >= 0 && _g[gi].Kind == GroupKind.Vehicle) return false;
-        var colour = g.Level != CoverLevel.Open || g.Trench ? Covered : Ghost; var warn = Warned(at, gi >= 0 ? _g[gi].Opens : 0, known); if (warn) colour = Red with { W = 0.8f }; colour.W *= alpha;
+        var colour = _force && _planN > 0 ? Orange with { W = 0.6f } : g.Level != CoverLevel.Open || g.Trench ? Covered : Ghost; var warn = Warned(at, gi >= 0 ? _g[gi].Opens : 0, known); if (warn) colour = Red with { W = 0.8f }; colour.W *= alpha;
         if (far) { ui.Ring(at, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 400), colour, 3); return warn; } ui.Ring(at, 0.45f, colour, 2); ui.Figure(at, g.Yaw, g.Trench ? 0.55f : g.Act == Act.TakeCover ? 1.1f : 1.75f, colour); // standing in the open, kneeling in cover, only his head and shoulders above a trench
         return warn;
     }

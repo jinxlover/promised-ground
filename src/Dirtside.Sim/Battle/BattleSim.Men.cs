@@ -28,7 +28,8 @@ public sealed partial class BattleSim
             var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
-        if (b.Role == Role.Medic && _w is not null && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers to the hospital (BattleSim.War.Medics.cs)
+        var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)
+        if (b.Role == Role.Medic && _w is not null && !forced && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers and the badly wounded to the hospital (BattleSim.War.Medics.cs)
         if (b.Kit != 0 && _w is not null && KitDeeds(i, ref b, q, think, fx)) return; // kit: a smoke tin as they fall back, a charge on a burrow (BattleSim.War.Kit.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
@@ -37,16 +38,19 @@ public sealed partial class BattleSim
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
         if (_aside[i] != 0) { StepAside(i, ref b); return; } // a launcher clearing his back-blast (BattleSim.Rockets.cs)
-        float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
-        var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && (away < 0.8f || away < 1.4f && !(_w is not null && _g.DugIn(t.X, t.Z))); /* cover track: a post in a war's dug trench is reached only on its floor (0.87 m wide each side), not on the lip */ var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
+        var cared = CareSpot(i, ref b, q, t, think, out var tx, out var tz, out var duck); var tn = cared ? -1 : t.Node; // Build 5 self-care (BattleSim.SelfCare.cs): his own spot for now, never the squad's order
+        float dx = tx - b.X, dz = tz - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
+        var there = tn >= 0 ? b.InTrench && (b.Node == tn || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && (away < 0.8f || away < 1.4f && !(_w is not null && _g.DugIn(tx, tz))); /* cover track: a post in a war's dug trench is reached only on its floor (0.87 m wide each side), not on the lip */ var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
         // Going: a run in his turn doesn't stop for shooting; a walk forward does.
-        var hold = there || t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45;
+        var hold = there || !forced && !cared && (t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45); // forced: no stopping to shoot; out of danger first
         if (!hold)
         {
-            b.Up = false; var run = _d.Kinds[b.Kind].Run * b.Pace * (b.Hp < 60 ? 0.75f : 1) * (b.Press > p.Pinned && !b.InTrench ? 0.3f : 1); var fast = t.Duty is Duty.Fast or Duty.Back || q.Near > 0 || away > 25; GoTo(i, ref b, t.X, t.Z, t.Node, fast ? run : _d.Kinds[b.Kind].Walk * b.Pace, 0.7f);
-            if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : b.Press > p.Pinned && !b.InTrench ? Act.Crawl : fast ? Act.Run : Act.Walk); return;
+            b.Up = false; var low = b.Press > p.Pinned && !b.InTrench && !forced; /* forced: they run, never crawl */ var run = _d.Kinds[b.Kind].Run * b.Pace * (b.Hp < 60 ? 0.75f : 1) * (low ? 0.3f : 1); var fast = t.Duty is Duty.Fast or Duty.Back || q.Near > 0 || away > 25 || forced || cared; GoTo(i, ref b, tx, tz, tn, fast ? run : _d.Kinds[b.Kind].Walk * b.Pace, 0.7f);
+            if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : low ? Act.Crawl : fast ? Act.Run : Act.Walk); return;
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
+        if (duck) { b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; } // in a trench with a blast coming: heads down (self-care)
+        var open = OutOfCover(b); if (open && there && b.PoseAt != q.Since && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) PickPose(ref b, q); if (open && !forced) LowerPose(ref b); // item 2: one kept pose out of cover (BattleSim.Pose.cs)
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait > _d.Launcher.Reload - RocketNumbers.ReloadShown && !(b.Act == Act.Fire && b.ActTime < 0.4f)) { b.Up = false; Do(ref b, Act.Reload); return; } // the tube's reload, shown
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
         var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill * (Step(b.Level)?.Reload ?? 1); fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
@@ -55,7 +59,7 @@ public sealed partial class BattleSim
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
         if (b.Alert > 0) { b.Burst = 0; if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        b.Burst = 0; b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
+        b.Burst = 0; if (open) KeptPose(ref b, q); else { b.Up = b.Slot % 3 == 0 || q.Near == 0 && q.Crowd == 0 && b.Slot % 2 == 0; Do(ref b, q.Near + q.Crowd + q.Heard > 0 ? b.Up ? Act.Aim : Act.TakeCover : Act.Idle); } // in cover the cover decides b.Yaw = Turn(b.Yaw, _w is not null && q.SeenN == 0 && !float.IsNaN(q.PostYaw[b.Slot]) ? q.PostYaw[b.Slot] : q.Arc, 2 * Dt); b.AimYaw = b.Yaw;
     }
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)
@@ -181,6 +185,8 @@ public sealed partial class BattleSim
     {
         b.Up = false; b.VX = b.VZ = 0; if (b.Carrier >= 0) { ref var c = ref _s[b.Carrier]; if (!c.Alive || c.Down) b.Carrier = -1; else { b.X = c.X - MathF.Sin(c.Yaw) * 0.9f; b.Z = c.Z - MathF.Cos(c.Yaw) * 0.9f; b.Yaw = c.Yaw; b.InTrench = c.InTrench; b.Node = c.Node; } }
         if (b.Asleep) { Do(ref b, Act.Wounded); return; } // gassed: sleeps until a medic or the bugs carry him; never wakes by himself
+        if (b.Stable && b.Within >= 0 && InWard(b)) { Do(ref b, Act.Wounded); return; } // in a hospital's bed: the ward heals him (BattleSim.War.Medics.cs)
+        if (b.Stable && b.Heavy && _w is not null) { if (b.Carrier < 0) { b.Work += Dt; if (b.Work > _d.Medics.HeavyBleed) { fx.Add(FxKind.Die, i).At = 0.5f; return; } } Do(ref b, Act.Wounded); return; } // Build 5 (item 25): a heavy wound, bandaged, never gets up at the front; he bleeds out over medics.heavyBleed unless a medic carries him in
         if (b.Stable) { b.Work += Dt * (q.Near == 0 ? 1 : 0.5f); if (b.Work > _d.People.Back && b.Carrier < 0) { b.Down = false; b.Hp = b.Full * _d.People.BackHealth; b.Nerve = MathF.Max(b.Nerve, 55); Do(ref b, Act.Idle); fx.Decide(i, false, Choice.GetUp, Why.Calm, b.X, b.Z); } else Do(ref b, Act.Wounded); return; }
         b.Bleed -= Dt; if (b.Bleed <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } if (b.Carrier >= 0 || b.InTrench || b.Within >= 0 || b.Bleed < 25) { Do(ref b, Act.Wounded); return; } // inside a bunker or a hospital he doesn't crawl
         float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 2 || d > 70) { Do(ref b, Act.Wounded); return; } Do(ref b, Act.Crawl); Move(i, ref b, dx / d * 0.35f, dz / d * 0.35f, true); if (_g.NodeOn(b.X, b.Z) is var n && n != Footing.Nowhere) Enter(ref b, n);

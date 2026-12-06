@@ -15,6 +15,7 @@ public sealed partial class BattleSim
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
         var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !HoldsFire(q)) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
         if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); // hands: experience (Steady.cs)
+        if (q.Forced && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack) && (q.Enter < 0 || AllIn(q))) q.Forced = false; // a forced order is over once they are there (Build 5): self-care again
         switch (q.Order)
         {
             case Order.Outpost when !q.Player: if (q.Near >= s.OutpostCrowd || q.Able < q.Count * 0.7f || q.Ammo < 0.12f) { fx.Decide(q.I, true, Choice.FallBack, q.Near >= s.OutpostCrowd ? Why.Crowded : Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(0, 0, q.Z)); } break;
@@ -23,6 +24,9 @@ public sealed partial class BattleSim
         }
         Assign(q, fx);
     }
+
+    /// <summary>Every able man of a squad that was told into a building is inside it.</summary>
+    private bool AllIn(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Within != q.Enter) return false; return true; }
 
     private void Give(Squad q, Order order, int node) { q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; if (node >= 0) PostsInTrench(q, node, 1); }
 
@@ -65,29 +69,30 @@ public sealed partial class BattleSim
     {
         // Half the squad runs while the other half shoots; then they change over. With nobody near, all go.
         var there = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++; }
-        if (there >= q.Able * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); q.Order = Order.Hold; q.Since = _tick; return; }
+        if (there >= q.Able * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); q.Order = Order.Hold; q.Since = _tick; q.Forced = false; return; } // arrived: a forced order is over
         if (_tick - q.TurnAt > 64) { q.TurnAt = _tick; q.Turn ^= 1; if (q.Crowd > 0) fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); }
     }
 
     private void Assign(Squad q, FxList fx)
     {
-        var moving = q.Order is Order.FallBack or Order.Counter or Order.Reinforce; var s = _d.Squads; var helpers = 0; var most = q.Near > 6 ? 1 : Math.Max(1, q.Able / 4);
+        var moving = q.Order is Order.FallBack or Order.Counter or Order.Reinforce; var forced = moving && q.Forced; var s = _d.Squads; var helpers = 0; var most = q.Near > 6 ? 1 : Math.Max(1, q.Able / 4); var safe = _d.SelfCare?.RescueSafe ?? 10;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Broken) { t.Duty = Duty.Hold; t.Other = -1; continue; }
-            if (t.Duty == Duty.Help) { ref var v = ref _b[t.Other]; if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most) { helpers++; continue; } if (b.Carries >= 0) continue; }
+            if (t.Duty == Duty.Help && !forced) { ref var v = ref _b[t.Other]; if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most) { helpers++; continue; } if (b.Carries >= 0) continue; }
             t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Other = -1; t.Why = Why.Ordered; t.Duty = Duty.Hold; t.Way = moving ? q.Way : 0; if (i == q.Fetcher) { t.Duty = Duty.Fetch; continue; } if (_w is not null && Builds(i, ref b, ref t, q)) continue; if (!moving) continue;
+            if (forced) { t.Duty = Duty.Fast; continue; } // forced: all run at once, nobody stops to cover the others
             var mine = (b.Slot & 1) == q.Turn; var retreat = q.Order == Order.FallBack; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4) continue;
             if (q.Crowd == 0 || mine || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2 || retreat && q.Near > 0 && CountNear(b.X, b.Z, 12, Side.Bugs) > 2 && CountNear(b.X, b.Z, 12, Side.Humans) < 5) t.Duty = retreat || q.Order == Order.Reinforce ? Duty.Fast : Duty.Go; else { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; }
         }
         if (q.Fetcher >= 0 && (!_b[q.Fetcher].Able || _b[q.Fetcher].Broken)) q.Fetcher = -1;
         var walled = q.Enter >= 0 && _w is not null; // in a bunker (Build 4, item 13): bugs near the walls don't stop the runner, only bugs attacking the bunker itself (BattleSim.War.Garrison.cs)
         if (q.Fetcher < 0 && !moving && (_w is null ? _dump > 0 : CanFetch(q)) && q.Ammo < s.LowAmmo && q.Able > 2 && (walled ? RunnerMayGo(q) : q.Inside == 0)) { var best = -1; var rank = int.MaxValue; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0) continue; if (walled) { var r = RunnerRank(q, b); if (r < rank) { rank = r; best = i; } continue; } if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
-        if (moving && q.Near > 0 || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
+        if (moving && q.Near > 0 || forced || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
         for (var v = 0; v < FirstBug && helpers < most; v++)
         {
             // Their own first of all, and others near by whose squad has nobody left to go.
-            ref var w = ref _b[v]; if (w.Group != q.I && (_squads[w.Group].Able > 1 || (w.X - q.X) * (w.X - q.X) + (w.Z - q.Z) * (w.Z - q.Z) > 30 * 30)) continue; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, 10, Side.Bugs) > 0 || !w.InTrench && q.Near > q.Able) continue; var best = -1; var bd = reach; var taken = false;
+            ref var w = ref _b[v]; if (w.Group != q.I && (_squads[w.Group].Able > 1 || (w.X - q.X) * (w.X - q.X) + (w.Z - q.Z) * (w.Z - q.Z) > 30 * 30)) continue; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, safe, Side.Bugs) > 0 || InDanger(w.X, w.Z) || !w.InTrench && q.Near > q.Able) continue; /* Build 5 self-care: only when it is safe (selfCare.rescueSafe, no danger on him) */ var best = -1; var bd = reach; var taken = false;
             for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (_task[i].Duty == Duty.Help && _task[i].Other == v) { taken = true; break; } if (!b.Able || b.Broken || b.Press > 0.5f || _task[i].Duty is Duty.Help or Duty.Fetch) continue; float dx = b.X - w.X, dz = b.Z - w.Z, d = MathF.Sqrt(dx * dx + dz * dz) + (b.Role == Role.Medic ? -15 : b.Role is Role.Gunner or Role.Leader ? 14 : 0); if (d < bd) { bd = d; best = i; } }
             if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding; if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else { var near = best - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; } fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
         }

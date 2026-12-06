@@ -1,0 +1,183 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+// Build 5 (item 26, AB 26 as check5-AB and the owner corrected it). OWNER: the men track (wave 2).
+// Soldiers care about their own lives, always under orders. Who may move a man (critic C8), first wins: broken (runs) > driven by hand > forced order > Hold (stays, even in blasts)
+// > the player's order > self-care > dig-in > the commander's re-post. Self-care never changes a squad's order: it moves one man's spot (his "care" spot, kept beside his post),
+// at most every selfCare.every seconds; an escape from a landing shell, gas or fire is the one move it makes sooner. What it does:
+//   - steps out of danger: a shell or bug grenade about to land (selfCare.lead seconds ahead), a fire, gas, a Sower's back-blast; selfCare.clear metres out, never into another;
+//     in a trench he ducks for a blast and leaves only for gas or fire; back to his post when it is over;
+//   - keeps out of our own lanes of fire (machine gunners, flamers, marksmen and gun trucks with a target): a sidestep out of the lane, in front of the shooter;
+//   - seeks cover under fire: a man in the open, pressed or with bugs in his squad's opening range, takes the best cover within selfCare.reach of his post (a dug trench within
+//     selfCare.squadReach), never a flooded trench (IsFlooded), never inside a danger;
+//   - leaves a flooded spot even when nobody shoots;
+//   - lowers his pose (BattleSim.Pose.cs);
+//   - falls back from a hopeless spot (the squad's order, the owner's own rule: overrun selfCare.overrun to one, fewer than selfCare.spent of the squad standing, or out of rounds,
+//     with bugs near), once in selfCare.rest seconds; it then holds where it fell back to; an alert says so;
+//   - helps the wounded only when it is safe (BattleSim.Squads.cs Assign: no bug within selfCare.rescueSafe of him, not inside a danger).
+// Under Hold (H) none of it moves him: Hold means hold (the owner). A forced order (double right-click) turns it all off until the squad arrives. Broken men run as ever.
+// The dangers and lanes are made once a quarter second on one thread (Queues) into fixed arrays; men read them while they think. Nothing is allocated in the step.
+public sealed partial class BattleSim
+{
+    private const byte DangerBlast = 0, DangerFire = 1, DangerGas = 2, DangerBack = 3, CareNone = 0, CareDanger = 1, CareLane = 2, CareCover = 3, CareDry = 4;
+    [Save.Made("made again every quarter second from what flies, burns and drifts")] private readonly float[] _dangerX = new float[256], _dangerZ = new float[256], _dangerR = new float[256], _dangerDue = new float[256], _dangerUntil = new float[256];
+    [Save.Made("made again every quarter second")] private readonly byte[] _dangerKind = new byte[256]; [Save.Made("made again every quarter second")] private int _dangerN;
+    [Save.Made("made again every half second from who shoots at what")] private readonly float[] _laneAX = new float[64], _laneAZ = new float[64], _laneBX = new float[64], _laneBZ = new float[64];
+    [Save.Made("made again every half second")] private readonly int[] _laneBy = new int[64]; [Save.Made("made again every half second")] private int _laneN;
+    /// <summary>By body (ours, below FirstBug): his care spot, what made it (Care*), the squad order (Squad.Since) it belongs to, until when it holds (seconds; escapes), and when he last moved for himself (tick).</summary>
+    private float[] _careX = [], _careZ = [], _careUntil = [], _duckUntil = []; private byte[] _careKind = []; private int[] _careFor = [], _careAt = [];
+    /// <summary>By squad: the tick it last fell back by itself (rests selfCare.rest seconds after).</summary>
+    private int[] _fellAt = [];
+
+    /// <summary>Each tick, one thread (from <see cref="Queues"/>): room made once, the dangers every quarter second, the lanes every half, the hopeless look once a second.</summary>
+    private void SelfCareTick()
+    {
+        var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
+        if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); }
+        if (_tick % 5 == 0) Dangers(); if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]);
+    }
+
+    /// <summary>Danger circles: shells and grenades in the air (where and when they land, their torn ground and a bit), fires, gas, and the back-blast behind a Sower that ripples.</summary>
+    private void Dangers()
+    {
+        _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length);
+        for (var k = 0; k < _flyN && _dangerN < most; k++)
+        {
+            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin) continue; var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
+            Danger(f.X, f.Z, gas ? 6 : 3.2f * MathF.Cbrt(kg), f.Due, f.Due + (gas ? 4 : 0.4f), gas ? DangerGas : DangerBlast);
+        }
+        for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, now, _fires[k].Until, DangerFire);
+        for (var k = 0; k < _cloudN && _dangerN < most; k++) if (_clouds[k].Kind == 1 && _clouds[k].Until > now) Danger(_clouds[k].X, _clouds[k].Z, _clouds[k].R, now, _clouds[k].Until, DangerGas);
+        if (_w is not null && _d.Salvo?.Rocket is { } r) for (var k = 0; k < _w.Rides.Length && _dangerN < most; k++)
+        {
+            if (!_w.Rides[k].Rippling) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue; ref var v = ref _b[t]; var back = r.BackHurt * 0.55f;
+            Danger(v.X - MathF.Sin(v.Yaw) * back, v.Z - MathF.Cos(v.Yaw) * back, back + 1, now, now + 1, DangerBack); // behind the rack: the Sower fires over the cab (the owner's answer)
+        }
+    }
+    private void Danger(float x, float z, float r, float due, float until, byte kind) { var n = _dangerN++; _dangerX[n] = x; _dangerZ[n] = z; _dangerR[n] = r; _dangerDue[n] = due; _dangerUntil[n] = until; _dangerKind[n] = kind; }
+
+    /// <summary>The danger X, Z lies in now (a blast counts selfCare.lead seconds before it lands), or -1. In a trench only gas and fire count; a blast makes him duck (duck).</summary>
+    private int DangerAt(float x, float z, bool trench, out bool duck)
+    {
+        duck = false; var now = _tick * Dt; var lead = _d.SelfCare?.Lead ?? 2;
+        for (var k = 0; k < _dangerN; k++)
+        {
+            float dx = x - _dangerX[k], dz = z - _dangerZ[k], r = _dangerR[k]; if (dx * dx + dz * dz > r * r || _dangerUntil[k] < now) continue;
+            if (_dangerKind[k] == DangerBlast && _dangerDue[k] - now > lead) continue; if (trench && _dangerKind[k] is DangerBlast or DangerBack) { duck = true; continue; } return k;
+        }
+        return -1;
+    }
+    /// <summary>Inside any danger now or soon (for rescues, cover and escapes).</summary>
+    private bool InDanger(float x, float z) => DangerAt(x, z, false, out _) >= 0;
+
+    /// <summary>Lanes of our own fire: each machine gunner, flamer and marksman of ours with a target, and the gun on each gun truck that has one (up to 64).</summary>
+    private void Lanes()
+    {
+        _laneN = 0; var n = FirstBug;
+        for (var i = 0; i < n && _laneN < _laneAX.Length; i++)
+        {
+            ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Target < 0 || b.Role is not (Role.Gunner or Role.Flamer or Role.Marksman) || (uint)b.Target >= (uint)_b.Length) continue; ref var t = ref _b[b.Target]; if (!t.Alive) continue;
+            var k = _laneN++; _laneAX[k] = b.X; _laneAZ[k] = b.Z; _laneBX[k] = t.X; _laneBZ[k] = t.Z; _laneBy[k] = i;
+        }
+    }
+
+    /// <summary>A lane of our fire passes within selfCare.lane of X, Z, in front of its shooter (not man i himself): the way to step out of it (unit, sideways), else zero.</summary>
+    private Vector2 InLane(int i, float x, float z)
+    {
+        var lane = _d.SelfCare?.Lane ?? 1.5f;
+        for (var k = 0; k < _laneN; k++)
+        {
+            if (_laneBy[k] == i) continue; var a = new Vector2(_laneAX[k], _laneAZ[k]); var d = new Vector2(_laneBX[k], _laneBZ[k]) - a; var len = d.Length(); if (len < 2) continue; d /= len;
+            var p = new Vector2(x, z) - a; var along = Vector2.Dot(p, d); if (along < 1.5f || along > len) continue; var off = p.X * d.Y - p.Y * d.X; if (MathF.Abs(off) > lane) continue;
+            var side = new Vector2(d.Y, -d.X); return off >= 0 ? side : -side;
+        }
+        return Vector2.Zero;
+    }
+
+    /// <summary>One man, as he thinks (any thread, writes only him): may self-care move his spot? Then where. False: he goes to his post as told. Out: where to stand, a node there
+    /// or -1, and whether he only ducks (in a trench, a blast coming).</summary>
+    private bool CareSpot(int i, ref Body b, Squad q, in Task t, bool think, out float x, out float z, out bool duck)
+    {
+        x = t.X; z = t.Z; duck = false; var sc = _d.SelfCare; if (sc is null || (uint)i >= (uint)_careX.Length) return false;
+        var now = _tick * Dt; duck = _duckUntil[i] > now;
+        // Who may not be moved by self-care: Hold means hold, a forced order runs until they arrive, a squad on the move goes where it is sent, and jobs of their own.
+        var free = !q.Holds && !q.Forced && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack) && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && i != _steerI;
+        if (!free) { _careKind[i] = CareNone; _duckUntil[i] = 0; duck = false; return false; }
+        if (_careKind[i] != CareNone && (_careFor[i] != q.Since || _careKind[i] is CareDanger or CareLane && _careUntil[i] < now)) _careKind[i] = CareNone; // a new order, or the danger is over: back to his post
+        if (think)
+        {
+            var trench = b.InTrench; var every = _tick - _careAt[i] >= sc.Every * ISimView.TicksPerSecond;
+            var k = DangerAt(b.X, b.Z, trench, out var down); if (down) _duckUntil[i] = now + 0.6f;
+            if (k >= 0 && _careKind[i] != CareDanger) Escape(i, ref b, q, k, sc); // escapes don't wait for selfCare.every
+            else if (_careKind[i] != CareDanger && every)
+            {
+                var lane = trench ? Vector2.Zero : InLane(i, b.X, b.Z);
+                if (lane != Vector2.Zero) { var to = new Vector2(b.X, b.Z) + lane * (sc.Lane * 2 + 0.5f); if (!_g.Stuck(to.X, to.Y) && !InDanger(to.X, to.Y)) Care(i, q, to, CareLane, now + 2); }
+                else if (_w is not null && Here(i, q, t) is var spot && IsFlooded(spot.X, spot.Y)) { if (Cover(i, ref b, q, spot, sc, true) is { } dry) Care(i, q, dry, CareDry, float.MaxValue); }
+                else if (_careKind[i] == CareNone && OutOfCover(b) && (b.Press > sc.Crouch || q.Crowd > 0) && Cover(i, ref b, q, new Vector2(t.X, t.Z), sc, false) is { } cover) Care(i, q, cover, CareCover, float.MaxValue);
+            }
+        }
+        if (_careKind[i] == CareNone) return false; x = _careX[i]; z = _careZ[i]; return true;
+    }
+
+    /// <summary>Where he stands for the order now: his care spot if he has one, else his post.</summary>
+    private Vector2 Here(int i, Squad q, in Task t) => _careKind[i] != CareNone ? new Vector2(_careX[i], _careZ[i]) : new Vector2(t.X, t.Z);
+
+    private void Care(int i, Squad q, Vector2 to, byte kind, float until) { var e = _g.Half - 5; _careX[i] = Math.Clamp(to.X, -e, e); _careZ[i] = Math.Clamp(to.Y, -e, e); _careKind[i] = kind; _careFor[i] = q.Since; _careUntil[i] = until; _careAt[i] = _tick; }
+
+    /// <summary>Out of danger k: straight away from its middle to selfCare.clear beyond its edge; if that is in another danger or blocked, turned a little either way.</summary>
+    private void Escape(int i, ref Body b, Squad q, int k, BattleData.SelfCareData sc)
+    {
+        var mid = new Vector2(_dangerX[k], _dangerZ[k]); var away = new Vector2(b.X, b.Z) - mid; var l = away.Length(); away = l < 0.1f ? new Vector2(MathF.Sin(b.Yaw + MathF.PI), MathF.Cos(b.Yaw + MathF.PI)) : away / l; var far = _dangerR[k] + sc.Clear;
+        for (var turn = 0; turn < 7; turn++)
+        {
+            var a = (turn + 1) / 2 * 0.6f * (turn % 2 == 0 ? 1 : -1); float c = MathF.Cos(a), s = MathF.Sin(a); var d = new Vector2(away.X * c - away.Y * s, away.X * s + away.Y * c); var to = mid + d * far;
+            if (_g.Stuck(to.X, to.Y) || InDanger(to.X, to.Y)) continue; Care(i, q, to, CareDanger, MathF.Max(_dangerUntil[k], _tick * Dt + 0.5f)); return;
+        }
+    }
+
+    /// <summary>The best cover near his post: rings out to selfCare.reach (a dug trench out to selfCare.squadReach), facing the bugs, clear of his mates' places, never flooded or in danger.
+    /// Only a clear gain on where he stands now counts (any dry place, when dry). Null: none.</summary>
+    private Vector2? Cover(int i, ref Body b, Squad q, Vector2 post, BattleData.SelfCareData sc, bool dry)
+    {
+        var face = new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var here = dry ? -1e9f : Score(b.X, b.Z, face); var best = post; var bs = here + 0.35f; var found = false; var edge = _g.Half - 5;
+        var far = MathF.Max(sc.Reach, sc.SquadReach);
+        for (var ring = 1; ring <= 6; ring++)
+        {
+            var r = far * ring / 6; var many = Math.Clamp((int)(r * 1.6f), 6, 24); var trenchOnly = r > sc.Reach;
+            for (var n = 0; n < many; n++)
+            {
+                var a = n * MathF.Tau / many + ring * 0.37f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y)) continue;
+                var dug = _w is not null && IsDug(p.X, p.Y); if (trenchOnly && !dug) continue; if (_w is not null && dug && IsFlooded(p.X, p.Y)) continue; if (InDanger(p.X, p.Y) || Taken(q, i, p)) continue;
+                var score = Score(p.X, p.Y, face) - 0.06f * r; if (score > bs) { bs = score; best = p; found = true; }
+            }
+        }
+        return found ? best : null;
+    }
+
+    /// <summary>A mate of his has his post or care spot within 1.2 m of p.</summary>
+    private bool Taken(Squad q, int i, Vector2 p)
+    {
+        for (var m = 0; m < q.Count; m++)
+        {
+            var o = q.First + m; if (o == i || !_b[o].Able) continue; var at = (uint)o < (uint)_careX.Length && _careKind[o] != CareNone ? new Vector2(_careX[o], _careZ[o]) : new Vector2(q.PostX[m], q.PostZ[m]);
+            if (Vector2.DistanceSquared(at, p) < 1.44f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Once a second, one thread: a squad of the player's in a hopeless spot falls back by itself (the owner: then it holds where it fell back to). Not under Hold, not while
+    /// forced, not on the move, in a bunker or on a truck, not the squad of the man you drive; not the AI commander's (its own rules stand). Once in selfCare.rest seconds.</summary>
+    private void Hopeless(Squad q)
+    {
+        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || !q.Player || q.Aide != 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers)) return;
+        if (q.Band >= 0 && q.Band != q.I || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[q.I] < sc.Rest * ISimView.TicksPerSecond) return;
+        if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
+        var able = BandAble(q); var bugs = CountNear(q.X, q.Z, 25, Side.Bugs); if (bugs == 0) return; var men = 0; if (q.Band < 0) men = Filled(q); else for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) men += Filled(_squads[k]);
+        var why = bugs > sc.Overrun * able ? "overrun" : able < sc.Spent * men ? "too few left" : q.Ammo < 0.02f ? "out of rounds" : null; if (why is null) return;
+        _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I); if (q.Band >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) _fellAt[k] = _tick; GiveToBand(q, o); } else GiveSquad(q, o);
+        Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of rounds" ? Why.Empty : Why.Losses, q.X, q.Z, -1);
+        if (_w is not null) Tell(NewsKind.Bad, $"Squad {q.I + 1} fell back: {why}", q.X, q.Z);
+    }
+}
