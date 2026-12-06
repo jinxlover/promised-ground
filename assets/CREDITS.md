@@ -427,5 +427,5 @@ library; its licence files ship in the package's LICENSES folder) through the BR
 | crawl_snow__2.wav | made | synthesised | made for this project | 42 KB |
 
 ## Ground (made for this project)
-`textures/ground/*` come from `tools/textures/build_ground.py`: grass, clods, chalk and noise are drawn from seeded noise; mud and planks are the Poly Haven sets listed above, repacked. `models/dead_tree_*.glb` come from `tools/blender/build_dead_trees.py`.
+`textures/ground/*` come from `tools/textures/build_ground.py`: grass, clods, chalk and noise are drawn from seeded noise; mud and planks are the Poly Haven sets listed above, repacked. `models/dead_tree_*.glb` come from `tools/blender/build_dead_trees.py`. Build 5's planet (`build_ground.py --planet`): fungus, ashclods and tephra are drawn from seeded noise; ashmud is the Poly Haven brown_mud_03 set, greyed and darkened to wet ash. `models/spire_*.glb` come from `tools/blender/build_spires.py` (made here).
 - `assets/textures/places`: made by `tools/blender/humans/make_materials.py`; its timber, burlap and earth layers are resized from the sets credited above.

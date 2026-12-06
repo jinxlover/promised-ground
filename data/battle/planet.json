@@ -32,5 +32,10 @@
     "bladeDamp": [0.18, 0.13, 0.22], "bladeGreen": [0.24, 0.18, 0.27], "bladeStraw": [0.3, 0.27, 0.36], "bladeBurnt": [0.028, 0.024, 0.020], "bladeFar": [0.22, 0.17, 0.2],
     "clodDark": [0.07, 0.066, 0.065], "clodLight": [0.12, 0.115, 0.11], "stoneDark": [0.05, 0.048, 0.05], "stoneLight": [0.09, 0.086, 0.09], "stoneChalk": [0.3, 0.29, 0.27],
     "fungusMat": [0.15, 0.115, 0.19], "fungusFlesh": [0.22, 0.14, 0.13], "fungusCap": [0.24, 0.2, 0.3], "spores": [0.45, 0.4, 0.5], "spire": [0.22, 0.18, 0.2], "spireRib": [0.1, 0.08, 0.09], "basalt": [0.05, 0.048, 0.05], "glowCrack": [1.2, 0.12, 0.04], "trodden": [0.16, 0.16, 0.165], "tephra": [0.3, 0.29, 0.27], "wildAsh": [0.075, 0.072, 0.075], "ashDrift": [0.19, 0.185, 0.19], "skySmoke": [5, 0.2, 0.85],
+    "dust": [0.085, 0.08, 0.078], "dustPale": [0.30, 0.29, 0.28],
+    "ground": { "_": "How the ground varies over the planet (item 32, look-wire W4; art/b5-look round 1, NOT approved). Amounts, not colours; see build5's planet.json for what each key means.",
+      "alive": 0.5, "flesh": 0.3, "caps": 0.2, "drifts": 0.35, "basaltSteep": 0.6, "ashTufts": 0.25, "tuftHeight": 0.6, "tuftCurl": 0.8,
+      "crackWidth": 0.12, "crackEvery": 9, "crackDark": 0.6, "districts": 4, "districtRadius": 650, "districtFar": 3000, "startClear": 1500,
+      "spores": 400, "embers": 200, "moteReach": 150, "vents": 2 },
     "mapLow": [0.42, 0.34, 0.4], "mapHigh": [0.36, 0.35, 0.34], "mapStone": [0.26, 0.25, 0.26], "mapWet": [0.45, 0.35, 0.42], "mapBare": [0.4, 0.39, 0.37], "mapRoad": [0.5, 0.48, 0.45], "mapWater": [0.14, 0.09, 0.09] }
 }
