@@ -3,7 +3,7 @@
 Branch `track/b5-docs`, worktree `E:/Dirtside-data/wt/b5-docs`, cut from `build5` at 73144f8 (after the wave 4 join). The worktree did not exist when this run began; it was made here. Done.
 
 ## Done
-- [x] **`docs/BUILD5_TRY.md`**: the owner's play sheet, 91 short numbered lines grouped by items 1-36, then the answers (repair depot, vehicle repair, crews, wrecks, ruins). Taken from every plan's "Please try" and every track report, including the art tracks' unmerged reports. Lines that need unapproved art say *(after the art)*.
+- [x] **`docs/BUILD5_TRY.md`**: the owner's play sheet, 92 short numbered lines grouped by items 1-36, then the answers (repair depot, vehicle repair, crews, wrecks, ruins). Taken from every plan's "Please try" and every track report, including the art tracks' unmerged reports. Lines that need unapproved art say *(after the art)*.
 - [x] **`docs/CONTROLS.md`**: a Build 5 "Built" line. Section 1d is rewritten: selecting (single men, splitting on an order, Ctrl+number, Ctrl+click, double-click follow, forced double right-click, ring drag), the command panel and Build above it, building (ghost colours, R / Shift+R, drag rows, waiting ghosts, influence, "Needs research", U Deconstruct with the drag-start rule, the hammer), vehicles (Sower fire mission on G, the wrench), first person. Section 1b: gun truck to the Sower (its aim view, Space legs, hold left), the Plough can be driven, sights and slide. Section 1c: R / Shift+R and Deconstruct; "Take down a pole" removed. The orders table, the mouse table (single men, wreck, hammer, wrench) and the Plough line are updated.
 - [x] **`HOW TO PLAY.md`**: Engineers and the Build menu, reach and far jobs, waiting ghosts, influence, Deconstruct, the Plough, digging and foxholes, crews from workers, wounded and hospitals, the Sower and rockets, the repair depot, wrecks and ruins, self-care, poses, Hold and forced orders, flooding, the commander's base line, research Find. Keys tables updated. "Not in yet" says which art waits on the owner.
 - [x] **`docs/PLAN.md` section 1**: the Build 5 / v0.1 entry. It has the built line for items 1-36, what waits on the owner (every art loop, with folders), and that releasing v0.1 waits for the owner, with no date.
@@ -26,3 +26,11 @@ Branch `track/b5-docs`, worktree `E:/Dirtside-data/wt/b5-docs`, cut from `build5
 ## Questions for the owner
 1. The Sower name: the nearest clash is Endless Space's Sowers (a machine faction in a sci-fi strategy game). Keep "the Sower"?
 2. VEHICLES' shared carriers table still says a Mule "tows a Drum or Sower of about 3 t" (the old towed Sower). I left it because my brief limits that table to the Plough column. Should it go?
+
+## Review (wave 5 reviewer)
+Read the whole diff against build5 and checked the docs' numbers and words against data and code (panel buttons, reach 150 m, influence 200 m, Sower and repair depot numbers, research chain, foxholes, word strings). Fixed:
+- **Stale after the wave 5 join:** PLAN and BUILD5_TRY said the first-person code, the Engineers' kit and the kept sound picks wait on the art. `track/b5-gaps` joins track/b5-fp's code (streaks, grey boxes, sights, recoil, slide, legs, plain-box kit, folding shovel; his own body stands in) and `track/b5-sound-final` joins track/b5-sound (kept takes, pump and belt silent). Only the fp art and the new sounds wait. Item 5, 12 and 18 headers and PLAN's waiting line fixed; PLAN says "arms and legs" (the owner's words; the word test reads only HOW TO PLAY).
+- **Missing from the play sheet:** the commander's Sowers (critic answer 6: fire only at seen bugs well beyond the base line). Added as line 59; later lines renumbered. Item 21 named with 25 (its replacement).
+- **Name check:** the lore asks for books as well; added a book search (nothing found for a weapon or unit). Still not a trademark check.
+- Left for the lead: the ammunition works' "means" in war.json still says "rounds or shells" (rockets too after Rocketry); the "arm" lines in settings.json and the Plough status (word test) stay with their owners.
+- Docs only: no checks run (the word test reads HOW TO PLAY, which this review did not change).

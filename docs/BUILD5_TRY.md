@@ -2,7 +2,7 @@
 
 One short line per thing to try, by the number of your Build 5 list. **Start a new war: Build 4 saves won't open.** The game says **v0.1** in the main menu. Keys: `docs/CONTROLS.md` 1d. No agent has played this build: every line is something only the real game can show.
 
-**Waiting on your yes (art):** the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, the first-person arms and legs (with the Engineers' new back kit and the short folding shovel), and the new sounds. Until the lead merges each one after your yes, the game shows today's stand-ins. Lines marked *(after the art)* need that.
+**Waiting on your yes (art):** the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, the first-person arms and legs, and the new sounds. Until the lead merges each one after your yes, the game shows stand-ins: in first person, the man's own body stands in for the new arms and legs. Lines marked *(after the art)* need that. The first-person code (no streaks, no grey boxes, sights, recoil, slide, legs), the Engineers' new back kit in plain boxes, the short folding shovel and your kept sounds are in the game now.
 
 ## 1. Blood and bug juice
 1. A big fight on open ground: red and purple pools form, run downhill, stop, and leave a dark soaked patch and a stain that dries over the next minutes.
@@ -28,7 +28,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 15. Press Build: the menu opens **above** the panel. A Plough: only trench line and earth bank. A worker: trench line, bank and Deconstruct.
 16. A rifle squad: Trench (or B) puts a trench line in hand; their engineer digs it with his mates.
 
-## 5. First person *(after the art for the arms and legs)*
+## 5. First person *(works now with his own body standing in; the new arms and legs after the art)*
 17. Blow up a squad with bugs near, then look at the bodies from first person and from above: no long dark streaks.
 18. T into a man: no grey boxes; the side panels, map and build bar are gone. T back to commanding brings them back.
 19. Hip fire; hold right to aim down the sights; walk, sprint (Shift), slide (C while sprinting), reload (R). Tight? Does the aim climb and come back? Too much bob?
@@ -64,7 +64,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 37. Press U, drag from a belt over belts and a pole: only belts get red crosses. Drag from empty ground: everything of ours (never the ship). Click a marked thing: unmarked. Workers come and take it down; part of the price comes back.
 38. Deconstruct a wreck: workers clear it and some iron comes back.
 
-## 12. The Engineers' kit *(after the first-person art merge)*
+## 12. The Engineers' kit *(plain boxes now)*
 39. Zoom in on an Engineer team from the side and behind: a folding shovel, a pick, sandbags, cutters; nothing above the head. Anyone digging uses the short folding shovel, on bent knees.
 
 ## 13. Icons on their units
@@ -83,7 +83,7 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 ## 17. The tutorial teaches ammunition
 47. Play the tutorial: does it explain the supply depot near the troops, how ammunition moves, that guns are never a supply item, and how to read "minutes of fighting left" and "Keep it filled"? Plain enough?
 
-## 18. Sounds *(new sounds after the listening board)*
+## 18. Sounds *(your kept takes now; the new sounds after the listening board)*
 48. Fire, blasts, bug deaths, digging, the alarm, trucks and the Ox: each is one of the takes you kept.
 49. A pump, an electric mine and a belt make no sound.
 50. On the listening board: the new Sower, Plough, tunnel heave and bug-building sounds. Until you say yes they are silent in the game.
@@ -99,60 +99,61 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 56. Stand a squad close behind it, and fire near your own trench: is the danger clear (red oval, red wedge)? Fires burn our men too.
 57. Fire it empty and park it at a supply depot or repair depot with rockets: it reloads. The ship gives none.
 58. Set an ammunition works to "Rockets": rockets on the top strip, then in the ship, then in your supply depots.
+59. Hand a Sower to the commander (Ctrl+U, Defend): it parks behind the reserve and fires only at bugs your men have seen well beyond the base line, never near our own.
 
 ## 22. Research tree
-59. Press I: the whole tree fits the screen. Type "inserter" in Find: Automation lights up. Enter jumps to it; Esc clears, Esc again closes.
+60. Press I: the whole tree fits the screen. Type "inserter" in Find: Automation lights up. Enter jumps to it; Esc clears, Esc again closes.
 
 ## 23. No yard box
-60. The build menu has no yard box. Inserters fill and empty a supply depot, the works or the ship.
+61. The build menu has no yard box. Inserters fill and empty a supply depot, the works or the ship.
 
 ## 24 and 31. Single men, Ctrl+number, follow
-61. Click one rifleman: only he has a circle, and his card shows above the panel.
-62. Box 3 men of one squad and 2 of another, press Ctrl+1: a new squad of 5. Press 1: it comes back.
-63. Click a squad's card or map icon: the whole squad.
-64. Pick 14 riflemen and 2 Engineers, Ctrl+2: a joined squad and an Engineers squad, both on 2. Men in a bunker: "Get them out first".
-65. Double-click a man or a card: the camera follows. Pan or Esc: it stops. Ctrl+click a gunner: every gunner on screen.
+62. Click one rifleman: only he has a circle, and his card shows above the panel.
+63. Box 3 men of one squad and 2 of another, press Ctrl+1: a new squad of 5. Press 1: it comes back.
+64. Click a squad's card or map icon: the whole squad.
+65. Pick 14 riflemen and 2 Engineers, Ctrl+2: a joined squad and an Engineers squad, both on 2. Men in a bunker: "Get them out first".
+66. Double-click a man or a card: the camera follows. Pan or Esc: it stops. Ctrl+click a gunner: every gunner on screen.
 
-## 25. Squads grow only through medics and hospitals
-66. No "Fill a squad" anywhere. A new squad at the ship needs 11 idle workers (the button says how many are idle).
-67. Fight until men fall: some get up after a bandage; others stay down. With no hospital the ship says "No hospital: N wounded bleeding"; about 10 minutes later they die.
-68. Build a hospital: medics carry them in when it is quiet, and two minutes later they walk back to their squad.
-69. Let a whole squad die while one of its men is in the hospital: he comes out as a worker.
+## 21 and 25. Squads grow only through medics and hospitals
+67. No "Fill a squad" anywhere. A new squad at the ship needs 11 idle workers (the button says how many are idle).
+68. Fight until men fall: some get up after a bandage; others stay down. With no hospital the ship says "No hospital: N wounded bleeding"; about 10 minutes later they die.
+69. Build a hospital: medics carry them in when it is quiet, and two minutes later they walk back to their squad.
+70. Let a whole squad die while one of its men is in the hospital: he comes out as a worker.
 
 ## 26. Self-care
-70. Drop our own mortar near your men: they step away. Press H first: they stay.
-71. Put a squad in front of a firing machine gun of ours: they step aside.
-72. Let a squad be overrun: it falls back with an alert and holds there.
+71. Drop our own mortar near your men: they step away. Press H first: they stay.
+72. Put a squad in front of a firing machine gun of ours: they step aside.
+73. Let a squad be overrun: it falls back with an alert and holds there.
 
 ## 27-29. Formations and dragging
-73. Drag a Ring from a trench outwards: "Ring N m" follows the mouse (start is the middle), and men near the trench get into it.
-74. Join three squads (J) and drag 80 m in Line and in Loose: one line, the whole length.
-75. Double right-click a squad across a burning patch: orange ghosts, they run straight through, then take cover. Broken men still run, and have no white circle.
+74. Drag a Ring from a trench outwards: "Ring N m" follows the mouse (start is the middle), and men near the trench get into it.
+75. Join three squads (J) and drag 80 m in Line and in Loose: one line, the whole length.
+76. Double right-click a squad across a burning patch: orange ghosts, they run straight through, then take cover. Broken men still run, and have no white circle.
 
 ## 30. No jitter in direct control
-76. Hand squads to the commander, then drive a man with T and fire a lot: the other squads stay put.
+77. Hand squads to the commander, then drive a man with T and fire a lot: the other squads stay put.
 
 ## 32. The planet *(after the look art)*
-77. From the highest camera: fungus in the valleys, ash on high ground, an ember-red sky, black-glass water. Can you tell soldier and bug apart on both?
-78. Shell a fungal field: char and ash that stays. Fly to a far volcanic district: thin dull-red cracks, never near a start.
-79. Spores and embers near the camera; spires in the woods. Frame rate in the wide view against Build 4.
+78. From the highest camera: fungus in the valleys, ash on high ground, an ember-red sky, black-glass water. Can you tell soldier and bug apart on both?
+79. Shell a fungal field: char and ash that stays. Fly to a far volcanic district: thin dull-red cracks, never near a start.
+80. Spores and embers near the camera; spires in the woods. Frame rate in the wide view against Build 4.
 
 ## 33. Digging in on arrival
-80. Move a rifle squad to open ground and wait: after a few seconds the men scrape foxholes in pairs. Leave them three minutes: a trench joins them.
+81. Move a rifle squad to open ground and wait: after a few seconds the men scrape foxholes in pairs. Leave them three minutes: a trench joins them.
 
 ## 35. The Plough *(the model after the art)*
-81. Make a Plough (2 idle workers) and draw a trench behind the base: the arm reaches, the scoop bites and a piece of trench appears; it swings and dumps, and a heap rises on the base side. Every few scoops it moves on.
-82. A scoop about every 3 s: too frantic or fine? (Settings, Ploughs, "Seconds a scoop").
-83. Put a squad by the finished trench on the base side: it takes the spoil bank as cover.
-84. Give it Hold and let bugs come near: it stays and folds its arm. Without Hold it backs off.
-85. T on the Plough: drive it with W A S D, arm stowed; T again for the chase camera.
+82. Make a Plough (2 idle workers) and draw a trench behind the base: the arm reaches, the scoop bites and a piece of trench appears; it swings and dumps, and a heap rises on the base side. Every few scoops it moves on.
+83. A scoop about every 3 s: too frantic or fine? (Settings, Ploughs, "Seconds a scoop").
+84. Put a squad by the finished trench on the base side: it takes the spoil bank as cover.
+85. Give it Hold and let bugs come near: it stays and folds its arm. Without Hold it backs off.
+86. T on the Plough: drive it with W A S D, arm stowed; T again for the chase camera.
 
 ## 36. Readable breaches
-86. Wait for a bug tunnel near your lines: where your men can see, a bulge of earth runs over the ground with cracks and dust. The hole opens and bugs climb out one after another, walk out, then spread.
+87. Wait for a bug tunnel near your lines: where your men can see, a bulge of earth runs over the ground with cracks and dust. The hole opens and bugs climb out one after another, walk out, then spread.
 
 ## Your answers
-87. **Repair depot** (research Steam power, then the repair depot): park a damaged vehicle beside it; its health rises while iron drops. A truck below half with nothing to do drives there by itself, then goes back to hauling.
-88. **Engineers repair vehicles** when no build job waits: hurt a truck near idle Engineers.
-89. **Crews from workers:** cancel a paid squad: the workers walk out again.
-90. **Wrecks stay** until you clear them (Deconstruct or the clear cursor).
-91. **Ruins fade** (line 28).
+88. **Repair depot** (research Steam power, then the repair depot): park a damaged vehicle beside it; its health rises while iron drops. A truck below half with nothing to do drives there by itself, then goes back to hauling.
+89. **Engineers repair vehicles** when no build job waits: hurt a truck near idle Engineers.
+90. **Crews from workers:** cancel a paid squad: the workers walk out again.
+91. **Wrecks stay** until you clear them (Deconstruct or the clear cursor).
+92. **Ruins fade** (line 28).

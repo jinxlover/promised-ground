@@ -13,9 +13,10 @@
 8. Web: `"Sower" multiple rocket launcher OR MLRS OR mine-laying vehicle military`. No real weapon called Sower.
 9. Steam store search for "sower": *BARD IDLE - Freedom Sowers*, and DLC pages for ENDLESS Space 2 and ENDLESS Legend (by the same studio, Amplitude). Nothing called Sower or The Sower. A web search for `"The Sower" game Steam` also found *The Debt We Sow* (farming) and a game "Sower" on RAWG (an exploration story game). Neither is about war.
 10. Earlier (4 December 2026, ARTILLERY.md): the same name was checked for the old towed rocket rake. That search also found "Sower of Corpses" (Death Guard) and said never to link our Sower with corpses or plague.
+11. Books (added in review, 6 December 2026; the lore asks for books too): web `"The Sower" science fiction novel OR book war machine`. Found *Sower* by P. B. Cannon (2017, a post-apocalyptic novel about an AI partner) and Octavia Butler's *Parable of the Sower*. Neither has a weapon, vehicle or unit called Sower.
 
 ## What it means
-- No game, tabletop or real army uses "Sower" for a rocket truck, a vehicle or a unit that we found.
+- No game, tabletop game, book or real army uses "Sower" for a rocket truck, a vehicle or a unit that we found.
 - **The nearest clash is Endless Space's Sowers, a robot faction in a sci-fi strategy game.** It is the same name in the same broad genre, but a faction of machines, not a vehicle. Endless Space 2 doesn't have them.
 - "Sower of Corpses" (Warhammer, Death Guard) is a rule name in a fan document. Keep our Sower away from corpses and plague, as ARTILLERY.md already says. (Today the Sower's fires burn bug dead to ash. That is fire, not sowing corpses, but don't name anything "Sower of ..." after it.)
 - A search engine misses things, and this is not a trademark check.
