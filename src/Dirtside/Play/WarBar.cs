@@ -321,7 +321,19 @@ public sealed class WarBar : IPlayPart
             Rect(ui, mid - new Vector2(ex, ez), mid + new Vector2(ex, ez), ink, 3); for (var x = mid.X - ex + LineDraw.Cell; x < mid.X + ex - 0.1f; x += LineDraw.Cell) ui.Line(new(x, mid.Y - ez), new(x, mid.Y + ez), ink with { W = 0.35f }, 1); for (var z = mid.Y - ez + LineDraw.Cell; z < mid.Y + ez - 0.1f; z += LineDraw.Cell) ui.Line(new(mid.X - ex, z), new(mid.X + ex, z), ink with { W = 0.35f }, 1);
             var reach = (dir & 1) == 0 ? ez : ex; Arrow(ui, mid, f, reach + 1.2f, ink); if (k.Does == Purpose.Arm) Arrow(ui, mid - f * LineDraw.Cell, f, LineDraw.Cell * 0.8f, ink with { W = 0.5f }); // an arm: from the tile behind to the tile ahead
         }
-        Reach(c, ui); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+        Reach(c, ui); Blocker(ui, _guess); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+    }
+
+    /// <summary>X 9.3: what stands in the way (<see cref="BuildGuess.Blocker"/>, the rules' answer) outlined in red.</summary>
+    private void Blocker(IUi ui, in BuildGuess g)
+    {
+        if (g.Can || g.Blocker < 0) return;
+        for (var i = 0; i < _mineN; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Number != g.Blocker || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind]; var f = Ahead(b.Yaw); var r = new Vector2(f.Y, -f.X); var p = new Vector2(b.X, b.Z);
+            float w = b.Long > 0 ? MathF.Max(1, k.HalfWide) : MathF.Max(1, k.HalfWide) + 0.3f, d = b.Long > 0 ? b.Long / 2 : MathF.Max(1, k.HalfDeep) + 0.3f; Span<Vector2> q = [p - r * w - f * d, p + r * w - f * d, p + r * w + f * d, p - r * w + f * d];
+            for (var j = 0; j < 4; j++) ui.Line(q[j], q[(j + 1) & 3], Cannot, 4); return;
+        }
     }
 
     /// <summary>A free building in hand, or a dragged row of it: each copy's footprint (its edge, the keep-clear dashes, an arrow out of its door), its ghost, and the words.</summary>
@@ -338,7 +350,7 @@ public sealed class WarBar : IPlayPart
             for (var j = 0; j < 4; j++) { var b0 = q[j] + Vector2.Normalize(q[j] - p) * 2.1f; var b1 = q[(j + 1) & 3] + Vector2.Normalize(q[(j + 1) & 3] - p) * 2.1f; for (var t = 0f; t < 0.99f; t += 0.2f) ui.Line(Vector2.Lerp(b0, b1, t), Vector2.Lerp(b0, b1, t + 0.1f), ink with { W = 0.4f }, 1.5f); } // the 1.5 m kept clear, dashed
             Arrow(ui, p + fw * d, fw, 3, ink); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters or Purpose.RepairDepot) ui.Ring(p, k.Reach, ink with { W = 0.5f }, 1.5f);
         }
-        Reach(c, ui); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+        Reach(c, ui); Blocker(ui, _guess); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
     }
 
     /// <summary>A row's words: how many may go, the price each, or the first copy's reason.</summary>
