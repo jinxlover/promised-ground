@@ -40,6 +40,6 @@ public class SoldierTests
     {
         Assert.Empty(Directory.GetFiles(Path.Combine(AssetFolder.Find(), "places"), "coffin*")); Assert.DoesNotContain(Places.TestBastion.Build().Kinds, k => k.Contains("coffin", StringComparison.Ordinal));
         var land = new Earth(new Land(7)); foreach (var b in Sim.Battle.BattleField.Country(land, 7, 300).Blocks.Concat(Sim.Battle.BattleField.Barrows(7).Blocks)) Assert.True(File.Exists(Path.Combine(AssetFolder.Find(), "places", b.Kind + ".place")), b.Kind);
-        var person = CrowdKind.Load(new KindInfo("colonist", Side.Humans, false, 0.35f, 1.75f, ["worker"], []), _ => { }); Assert.EndsWith("soldier_rifle.glb", person.Source.Model.Path);
+        var person = CrowdKind.Load(new KindInfo("colonist", Side.Humans, false, 0.35f, 1.75f, ["worker"], []), _ => { }); Assert.EndsWith("worker.glb", person.Source.Model.Path); // the colonist wears the worker's own body since Build 4 (B4WorkerLookTests)
     }
 }
