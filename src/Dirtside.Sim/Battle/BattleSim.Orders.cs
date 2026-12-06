@@ -158,8 +158,9 @@ public sealed partial class BattleSim
     // squad (counted on its card) and does what he was told until the next order given to his whole squad brings him back into its order. Riflemen and Engineers only.
 
     /// <summary>One man's own order. Go: 0 none (he follows his squad), 1 runs there, 2 goes there fighting, 3 holds there. Quiet: 0 as his squad, 1 holds fire, 2 fires at will.
-    /// Yaw: the way he looks there (NaN: as his squad). Id: whose it is (a slot raised anew for another man is nobody's).</summary>
-    private struct Alone { public int Id, Node; public byte Go, Quiet; public float X, Z, Yaw; }
+    /// Yaw: the way he looks there (NaN: as his squad). Id: whose it is (a slot raised anew for another man is nobody's). Patrol: he walks between From and X, Z, fighting, until told
+    /// otherwise. Follow: 1 + the squad he keeps up with (0: none).</summary>
+    private struct Alone { public int Id, Node, Follow; public byte Go, Quiet; public bool Patrol; public float X, Z, Yaw, FromX, FromZ; }
     /// <summary>Each man's own order, by body slot; grown to the bodies at the first one-man order (between steps).</summary>
     private Alone[] _alone = [];
 
@@ -183,17 +184,17 @@ public sealed partial class BattleSim
         if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire)) return false;
         if (!b.Able || b.Broken || b.Within >= 0 || b.Riding) return true; // the fallen and the running take no order; in a bunker or on a truck he stays with his squad
         if (_alone.Length < _b.Length) Array.Resize(ref _alone, _b.Length); ref var a = ref _alone[i]; if (a.Id != b.Id) a = new Alone { Id = b.Id, Node = -1, Yaw = float.NaN };
-        var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (o.Kind is not (OrderKind.HoldFire or OrderKind.Face)) { a.Patrol = false; a.Follow = 0; }
         switch (o.Kind)
         {
             case OrderKind.HoldFire: a.Quiet = (byte)(o.What != 0 ? 1 : 2); return true;
             case OrderKind.Face: { float dx = o.X - b.X, dz = o.Z - b.Z; if (dx * dx + dz * dz < 0.25f) return true; a.Yaw = MathF.Atan2(dx, dz); if (a.Go == 0) Here(ref a, b); return true; }
             case OrderKind.Hold or OrderKind.Stop: Here(ref a, b); x = b.X; z = b.Z; break;
             case OrderKind.Back: { var to = Behind(q); x = to.X; z = to.Y; Toward(ref a, x, z, 1); break; }
-            case OrderKind.Follow: { if ((uint)o.What >= (uint)Infantry || Standing(_squads[o.What]) == 0) return true; var f = _squads[o.What]; x = f.X; z = f.Z; Toward(ref a, x, z, 1); break; }
+            case OrderKind.Follow: { if ((uint)o.What >= (uint)Infantry || Standing(_squads[o.What]) == 0) return true; var f = _squads[o.What]; x = f.X; z = f.Z; Toward(ref a, x, z, 1); a.Follow = o.What + 1; break; } // he keeps up with them (AloneTask)
             default:
                 if (o.What == 1) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: its middle (the hands lay single men out along it themselves)
-                Toward(ref a, x, z, (byte)(o.Kind == OrderKind.Move ? 1 : 2)); a.Yaw = float.NaN; break;
+                Toward(ref a, x, z, (byte)(o.Kind == OrderKind.Move ? 1 : 2)); a.Yaw = float.NaN; if (o.Kind == OrderKind.Patrol) { a.Patrol = true; a.FromX = b.X; a.FromZ = b.Z; } break; // patrol: back and forth (AloneTask)
         }
         if (q.Fetcher == i) q.Fetcher = -1; // a runner told elsewhere is no longer the runner (his run is given up: BattleSim.War.Haul.cs)
         Log(b.Id, false, Side.Humans, o.Kind is OrderKind.Hold or OrderKind.Stop ? Choice.Hold : o.Kind == OrderKind.Back ? Choice.FallBack : Choice.Reinforce, Why.Ordered, x, z, -1); return true;
@@ -212,7 +213,8 @@ public sealed partial class BattleSim
     private bool AloneTask(int i, ref Body b, ref Task t, Squad q)
     {
         if (!IsAlone(i) || b.Carries >= 0 && t.Duty == Duty.Help) return false; ref var a = ref _alone[i];
-        if (a.Go is 1 or 2) { float dx = a.X - b.X, dz = a.Z - b.Z; if (a.Node >= 0 ? b.InTrench && b.Node == a.Node : dx * dx + dz * dz < 2.25f) a.Go = 3; }
+        if (a.Follow > 0) { var f = _squads[a.Follow - 1]; if (Standing(f) == 0) { a.Follow = 0; Here(ref a, b); } else { float fx = f.X - b.X, fz = f.Z - b.Z; if (fx * fx + fz * fz > 36) { a.X = f.X; a.Z = f.Z; a.Node = -1; a.Go = 1; } else if (a.Go != 3) Here(ref a, b); } } // following: he keeps within 6 m of them
+        else if (a.Go is 1 or 2) { float dx = a.X - b.X, dz = a.Z - b.Z; if (a.Node >= 0 ? b.InTrench && b.Node == a.Node : dx * dx + dz * dz < 2.25f) { if (a.Patrol) { float bx = a.FromX, bz = a.FromZ; a.FromX = a.X; a.FromZ = a.Z; Toward(ref a, bx, bz, 2); } else a.Go = 3; } } // a patrol turns at each end
         t.X = a.X; t.Z = a.Z; t.Node = a.Node; t.Other = -1; t.Why = Why.Ordered; t.Way = 0; t.Duty = a.Go switch { 1 => Duty.Fast, 2 => Duty.Go, _ => Duty.Hold }; if (i == q.Fetcher) q.Fetcher = -1; return true;
     }
 }

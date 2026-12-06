@@ -56,3 +56,13 @@ Also run once: B5PanelTests, CommandTests, B3IdleTests, DirectTests (only the ol
 ## Questions for the owner
 1. A man ordered alone stays alone until his whole squad is ordered (by its card). Shift+click several men gives each his own spot. Is that right?
 2. Cargo trucks: you can't select them today, so they have no panel. Should they become selectable (Move, Stop, Hold, Unload)?
+
+## Review (6 Dec 2026)
+Read the whole diff against v011. Item 11's cause checked (cards placed at `_stripAt + (x, StripY)`, a window lower); fix and the rest of A3.1, A3.3, notes 6, 10, 14, 24, item 4 hold.
+- **Fixed: a man told alone on Patrol walked once to the far end and stopped there**, and one told to Follow walked once to where the squad stood and stayed. The owner's rule is that the man takes the order itself: now a man alone patrols back and forth between where he stood and the spot (fighting), and one told to follow keeps within 6 m of that squad until it has nobody standing (`Alone.Patrol/FromX/FromZ/Follow`, `BattleSim.Orders.cs`). Saved with the war like the rest of `_alone`.
+- Check added: `V011AloneTests.A_man_patrolling_alone_turns_at_the_end`. Broken once (the turn taken out): failed; restored: passes.
+- Left as they are, for the owner (below): Shift-queued orders to a single man replace his order instead of queueing; Engineer team numbers are kept in the interface, so after a load they are counted again from 1.
+
+### More questions for the owner (review)
+3. Shift+order to one man alone: today the new order replaces his last one (squads queue up to 8). Should single men queue too?
+4. "Engineer team N" keeps its number while you play, but a loaded save numbers the teams again (team 3 may come back as team 2). Keep it so, or should the number be saved?

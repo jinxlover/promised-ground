@@ -32,4 +32,13 @@ public class V011AloneTests
         }
         finally { Directory.Delete(folder, true); }
     }
+    [Fact]
+    public void A_man_patrolling_alone_turns_at_the_end()
+    {
+        using var s = BattleSim.NewWar(7, new WarSetup(Half: 1500, Apart: 2400, Squads: 2, Bugs: 0), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = 0, ["war.start.mortars"] = 0, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0 }));
+        for (var i = 0; i < 20; i++) s.Step(); var g = new GroupInfo[512]; var n = s.CopyGroups(g); var q = g[..n].First(x => x.Kind == GroupKind.Squad && x.Side == Side.Humans && x.Able > 0);
+        var body = s.Bodies.ToArray().First(b => b.Act != Act.Dead && s.GroupOf(b.Id) == q.Number); s.Give(new Order(OrderKind.Patrol, q.Number, (float)body.X + 6, (float)body.Z, Man: body.Id)); for (var i = 0; i < 600; i++) s.Step();
+        var a = (Array)typeof(BattleSim).GetField("_alone", Any)!.GetValue(s)!; var one = a.GetValue(body.Id & 0xFFFF)!;
+        Assert.True(Alone(s, body.Id), "the man was not told alone"); Assert.Equal((byte)2, (byte)one.GetType().GetField("Go")!.GetValue(one)!); // still on his patrol, not holding at its end
+    }
 }
