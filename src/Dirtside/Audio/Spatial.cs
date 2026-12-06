@@ -26,7 +26,7 @@ public readonly record struct Listener(Vector3 Position, Vector3 Right, float Zo
 /// </summary>
 public static class Spatial
 {
-    public const float SpeedOfSound = 343f;
+    public static float SpeedOfSound => AudioData.Current.SpeedOfSound;
     /// <summary>The far version starts to replace the near one here and has fully replaced it there (metres).</summary>
     public const float NearEnd = 35f, FarFull = 140f;
 
@@ -62,9 +62,9 @@ public static class Spatial
 
     /// <summary>The category's level at this zoom (dB): its table level plus its zoom curve.</summary>
     public static float CategoryDb(SoundCategory c, float zoom) =>
-        SoundTable.CategoryDb[c] + SoundTable.WideZoomDb[c] * Math.Clamp(zoom, 0f, 1f);
+        SoundTable.CategoryDb(c) + SoundTable.WideZoomDb(c) * Math.Clamp(zoom, 0f, 1f);
 
     /// <summary>Linear gain of a sound at a distance (before the master and the volume setting).</summary>
     public static float Gain(SoundDef def, float extraDb, float metres, float zoom, bool positional = true) =>
-        Db.ToGain(def.LevelDb + extraDb + CategoryDb(def.Category, zoom)) * (positional ? Falloff(metres, def.RefMetres) : 1f);
+        Db.ToGain(def.LevelDb + extraDb + CategoryDb(def.Category, zoom)) * (positional && SoundTable.Positional(def.Category) ? Falloff(metres, def.RefMetres) : 1f);
 }

@@ -1,5 +1,5 @@
 {
-  "_": "Sound (Build 4, M-audio.md; the audio-engine track reads it, the sounds track fills the takes). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. Skeleton written by the contracts step: group names are the contract; other tracks only emit happenings and never edit PlaySound.cs.",
+  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; until a group has real takes the game plays its 'fallback' (and 'farFallback') group from today's bank, by itself, per group. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
   "master": 5,
   "menuDuck": 0.45,
   "speedOfSound": 343,
@@ -46,11 +46,7 @@
       "db": -12,
       "wideZoomDb": 4
     },
-    "music": {
-      "db": -14,
-      "wideZoomDb": 0,
-      "positional": false
-    }
+    "_music": "The music's level is music.musicDb below (one number)."
   },
   "duck": {
     "triggerKg": 1,
@@ -60,12 +56,12 @@
     "hold": 0.4,
     "release": 2.5,
     "targets": [
-      "weapons_small",
-      "bugs",
       "debris",
-      "footsteps"
+      "footsteps",
+      "weapons_small",
+      "bugs"
     ],
-    "musicDb": -3
+    "_": "A blast of triggerKg or more within 'within' metres pushes the targets down by db; they come back one after another in this order (release grows by a quarter for each). Music ducks by music.duckDb."
   },
   "swarm": {
     "grid": 3,
@@ -85,7 +81,9 @@
       "pitch": 0.6,
       "vol": 1.5,
       "max": 6,
-      "class": 2
+      "class": 2,
+      "fallback": "shot_762r_near",
+      "farFallback": "shot_762r_far"
     },
     "machine_gun": {
       "takes": "shot_mg_auto",
@@ -96,7 +94,9 @@
       "pitch": 0.4,
       "vol": 1.0,
       "max": 6,
-      "class": 2
+      "class": 2,
+      "fallback": "shot_50_auto",
+      "farFallback": "shot_50_far"
     },
     "launcher": {
       "takes": "launch_rocket",
@@ -106,7 +106,8 @@
       "pitch": 0.8,
       "vol": 1.5,
       "max": 3,
-      "class": 1
+      "class": 1,
+      "fallback": "rocket_launch"
     },
     "howitzer_fire": {
       "takes": "gun_howitzer_near",
@@ -117,7 +118,9 @@
       "pitch": 0.7,
       "vol": 1.0,
       "max": 6,
-      "class": 1
+      "class": 1,
+      "fallback": "gun_tank_near",
+      "farFallback": "gun_tank_far"
     },
     "mortar_fire": {
       "takes": "gun_mortar",
@@ -128,7 +131,9 @@
       "pitch": 0.8,
       "vol": 1.0,
       "max": 6,
-      "class": 1
+      "class": 1,
+      "fallback": "gun_tank_near",
+      "farFallback": "gun_tank_far"
     },
     "shell_flight": {
       "takes": "shell_incoming",
@@ -154,7 +159,8 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 8,
-      "class": 1
+      "class": 1,
+      "fallback": "exp_155_near"
     },
     "blast_81": {
       "layers": [
@@ -169,7 +175,8 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 6,
-      "class": 1
+      "class": 1,
+      "fallback": "exp_81_near"
     },
     "hit_body": {
       "takes": "hit_flesh",
@@ -179,7 +186,8 @@
       "pitch": 1.5,
       "vol": 3.0,
       "max": 4,
-      "class": 4
+      "class": 4,
+      "fallback": "strike_snow"
     },
     "hit_bug": {
       "takes": "hit_shell",
@@ -189,7 +197,8 @@
       "pitch": 2.0,
       "vol": 3.0,
       "max": 4,
-      "class": 3
+      "class": 3,
+      "fallback": "strike_snow"
     },
     "bug_chitter": {
       "takes": "bug_chitter",
@@ -261,7 +270,8 @@
       "cat": "fire",
       "db": -12,
       "ref": 8,
-      "loop": true
+      "loop": true,
+      "fallback": "fire"
     },
     "human_death": {
       "takes": "kit_fall",
@@ -279,14 +289,16 @@
       "db": -14,
       "ref": 10,
       "loop": true,
-      "pitchBySpeed": 5
+      "pitchBySpeed": 5,
+      "fallback": "engine_truck"
     },
     "plough": {
       "takes": "plough_run",
       "cat": "vehicles",
       "db": -12,
       "ref": 12,
-      "loop": true
+      "loop": true,
+      "fallback": "engine_tank"
     },
     "built_ours": {
       "takes": "build_clank",
@@ -316,7 +328,8 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 3,
-      "class": 1
+      "class": 1,
+      "fallback": "debris_earth"
     },
     "alarm": {
       "takes": "siren",
@@ -367,7 +380,8 @@
       "takes": "wind_field",
       "cat": "ambience",
       "db": -14,
-      "loop": true
+      "loop": true,
+      "fallback": "wind"
     },
     "distant_battle": {
       "takes": "war_far",
@@ -428,7 +442,8 @@
       "db": -12,
       "ref": 12,
       "loop": true,
-      "pitchBySpeed": 4
+      "pitchBySpeed": 4,
+      "fallback": "engine_tank"
     },
     "tank_cannon": {
       "takes": "tank_cannon",
@@ -439,7 +454,9 @@
       "pitch": 0.7,
       "vol": 1.0,
       "max": 4,
-      "class": 1
+      "class": 1,
+      "fallback": "gun_tank_near",
+      "farFallback": "gun_tank_far"
     },
     "belt": {
       "takes": "belt_run",
@@ -453,14 +470,16 @@
       "cat": "fire",
       "db": -20,
       "ref": 8,
-      "loop": true
+      "loop": true,
+      "fallback": "fire"
     },
     "boiler": {
       "takes": "boiler_hiss",
       "cat": "vehicles",
       "db": -20,
       "ref": 8,
-      "loop": true
+      "loop": true,
+      "fallback": "smoke_hiss"
     },
     "steam_engine": {
       "takes": "steam_engine",
@@ -485,31 +504,713 @@
       "vol": 2.0,
       "max": 4,
       "class": 4
+    },
+    "blast_grenade": {
+      "takes": "exp_grenade",
+      "far": "exp_grenade_far",
+      "cat": "explosions",
+      "db": -10,
+      "ref": 10,
+      "pitch": 1.0,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1,
+      "fallback": "exp_grenade_near",
+      "farFallback": "exp_81_far"
+    },
+    "debris_after": {
+      "takes": "debris_dirt",
+      "cat": "debris",
+      "db": -16,
+      "ref": 8,
+      "pitch": 0.7,
+      "vol": 1.5,
+      "max": 5,
+      "class": 4,
+      "after": 0.7,
+      "fallback": "debris_earth"
+    }
+  },
+  "scene": {
+    "_": "The film viewer's sounds (scene timeline, --audio-mix). Weapons by weapon id, launchers and main guns, munitions' blasts, vehicles' engine and running gear.",
+    "weapons": {
+      "rifle_a": {
+        "takes": "shot_556_near",
+        "far": "shot_556_far",
+        "cat": "weapons",
+        "db": -12,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "rifle_b": {
+        "takes": "shot_762x39_near",
+        "far": "shot_762x39_far",
+        "cat": "weapons",
+        "db": -12,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "coax_762": {
+        "takes": "shot_762r_auto",
+        "far": "shot_762r_far",
+        "cat": "weapons",
+        "db": -14,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 5
+      },
+      "hmg_127": {
+        "takes": "shot_50_auto",
+        "far": "shot_50_far",
+        "cat": "weapons",
+        "db": -11,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 5
+      },
+      "autocannon_30": {
+        "takes": "shot_50_near",
+        "far": "shot_50_far",
+        "cat": "weapons",
+        "db": -7,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 4
+      },
+      "m1_garand": {
+        "takes": "shot_3006_near",
+        "far": "shot_3006_far",
+        "cat": "weapons",
+        "db": -11,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6,
+        "clipPingEvery": 8
+      },
+      "m1903_springfield": {
+        "takes": "shot_3006_near",
+        "far": "shot_3006_far",
+        "cat": "weapons",
+        "db": -11,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "m1918_bar": {
+        "takes": "shot_3006_auto",
+        "far": "shot_3006_far",
+        "cat": "weapons",
+        "db": -12,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "m1919": {
+        "takes": "shot_3006_auto",
+        "far": "shot_3006_far",
+        "cat": "weapons",
+        "db": -13,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "m2hb": {
+        "takes": "shot_50_auto",
+        "far": "shot_50_far",
+        "cat": "weapons",
+        "db": -10,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "m1_thompson": {
+        "takes": "shot_45_auto",
+        "far": "shot_45_far",
+        "cat": "weapons",
+        "db": -14,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "m1911": {
+        "takes": "shot_45_near",
+        "far": "shot_45_far",
+        "cat": "weapons",
+        "db": -15,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "kar98k": {
+        "takes": "shot_762r_near",
+        "far": "shot_762r_far",
+        "cat": "weapons",
+        "db": -11,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "mg42": {
+        "takes": "shot_762r_auto",
+        "far": "shot_762r_far",
+        "cat": "weapons",
+        "db": -13,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 8
+      },
+      "mg34": {
+        "takes": "shot_762r_auto",
+        "far": "shot_762r_far",
+        "cat": "weapons",
+        "db": -13,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      },
+      "mp40": {
+        "takes": "shot_9mm_auto",
+        "far": "shot_9mm_far",
+        "cat": "weapons",
+        "db": -14,
+        "ref": 8,
+        "pitch": 0.6,
+        "vol": 1.5,
+        "max": 6
+      }
+    },
+    "launchers": {
+      "rpg_pg7": {
+        "takes": "rocket_launch",
+        "cat": "weapons",
+        "db": -9,
+        "ref": 10,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      },
+      "bazooka": {
+        "takes": "rocket_launch",
+        "cat": "weapons",
+        "db": -10,
+        "ref": 10,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      },
+      "panzerschreck": {
+        "takes": "rocket_launch",
+        "cat": "weapons",
+        "db": -9,
+        "ref": 10,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      },
+      "panzerfaust": {
+        "takes": "rocket_launch",
+        "cat": "weapons",
+        "db": -9,
+        "ref": 10,
+        "pitch": 1.01,
+        "vol": 1.5,
+        "max": 3
+      },
+      "tank_125_he": {
+        "takes": "gun_tank_near",
+        "far": "gun_tank_far",
+        "cat": "weapons",
+        "db": -2,
+        "ref": 12,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      },
+      "gun_75": {
+        "takes": "gun_tank_near",
+        "far": "gun_tank_far",
+        "cat": "weapons",
+        "db": -4,
+        "ref": 12,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      },
+      "gun_88": {
+        "takes": "gun_tank_near",
+        "far": "gun_tank_far",
+        "cat": "weapons",
+        "db": -3,
+        "ref": 12,
+        "pitch": 0.68,
+        "vol": 1.5,
+        "max": 3
+      }
+    },
+    "munitions": {
+      "howitzer_155_he": {
+        "takes": "exp_155_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": 0,
+        "ref": 18,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "mortar_81_he": {
+        "takes": "exp_81_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -7,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "tank_125_he": {
+        "takes": "exp_tankhe_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": -3,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "tank_125_apfsds": {
+        "takes": "exp_30mm_hit",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -10,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "autocannon_30_he": {
+        "takes": "exp_30mm_hit",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -15,
+        "ref": 10,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 4,
+        "class": 1
+      },
+      "rpg_pg7": {
+        "takes": "exp_81_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -8,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "grenade_m67": {
+        "takes": "exp_grenade_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -10,
+        "ref": 10,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "mine_at": {
+        "takes": "exp_mine_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": -1,
+        "ref": 18,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "smoke_81": {
+        "takes": "smoke_pop",
+        "cat": "explosions",
+        "db": -20,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "smoke_grenade": {
+        "takes": "smoke_pop",
+        "cat": "explosions",
+        "db": -24,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "ammo_cookoff": {
+        "takes": "cookoff_secondary",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -4,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "howitzer_105_he": {
+        "takes": "exp_155_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": -3,
+        "ref": 16,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "mortar_60_he": {
+        "takes": "exp_81_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -10,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "gun_75_he": {
+        "takes": "exp_tankhe_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": -5,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "gun_88_he": {
+        "takes": "exp_tankhe_near",
+        "far": "exp_155_far",
+        "cat": "explosions",
+        "db": -4,
+        "ref": 15,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "stielhandgranate": {
+        "takes": "exp_grenade_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -10,
+        "ref": 10,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      },
+      "grenade_mk2": {
+        "takes": "exp_grenade_near",
+        "far": "exp_81_far",
+        "cat": "explosions",
+        "db": -10,
+        "ref": 10,
+        "pitch": 0.84,
+        "vol": 1.0,
+        "max": 6,
+        "class": 1
+      }
+    },
+    "airburst155": {
+      "takes": "exp_airburst_near",
+      "far": "exp_airburst_far",
+      "cat": "explosions",
+      "db": -1,
+      "ref": 25,
+      "pitch": 0.84,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1
+    },
+    "delay155": {
+      "takes": "exp_delay_near",
+      "far": "exp_155_far",
+      "cat": "explosions",
+      "db": -2,
+      "ref": 18,
+      "pitch": 0.84,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1
+    },
+    "rpgOnHull": {
+      "takes": "exp_rpg_hull",
+      "far": "exp_81_far",
+      "cat": "explosions",
+      "db": -7,
+      "ref": 15,
+      "pitch": 0.84,
+      "vol": 1.0,
+      "max": 6,
+      "class": 1
+    },
+    "snowBurst": {
+      "takes": "snow_whumpf",
+      "cat": "debris",
+      "db": -18,
+      "ref": 10,
+      "pitch": 0.68,
+      "vol": 1.5,
+      "max": 8
+    },
+    "debrisEarth": {
+      "takes": "debris_earth",
+      "cat": "debris",
+      "db": -16,
+      "ref": 8,
+      "pitch": 0.68,
+      "vol": 1.5,
+      "max": 5
+    },
+    "debrisMetal": {
+      "takes": "debris_metal",
+      "cat": "debris",
+      "db": -16,
+      "ref": 8,
+      "pitch": 0.68,
+      "vol": 1.5,
+      "max": 4
+    },
+    "strike": {
+      "takes": "strike_snow",
+      "cat": "debris",
+      "db": -26,
+      "ref": 4,
+      "pitch": 1.65,
+      "vol": 1.5,
+      "max": 4
+    },
+    "clipPing": {
+      "takes": "clip_ping",
+      "cat": "weapons",
+      "db": -24,
+      "ref": 4,
+      "pitch": 0.68,
+      "vol": 1.5,
+      "max": 2
+    },
+    "rocketFlight": {
+      "takes": "rocket_flight",
+      "cat": "weapons",
+      "db": -16,
+      "ref": 10,
+      "pitch": 0.84,
+      "vol": 1.5,
+      "max": 4,
+      "loop": true
+    },
+    "fire": {
+      "takes": "fire",
+      "cat": "fire",
+      "db": -10,
+      "ref": 8,
+      "pitch": 0.51,
+      "vol": 1.5,
+      "max": 4,
+      "loop": true
+    },
+    "cookoffPop": {
+      "takes": "cookoff_pop",
+      "cat": "fire",
+      "db": -12,
+      "ref": 10,
+      "pitch": 1.96,
+      "vol": 3,
+      "max": 4
+    },
+    "cookoffCrackle": {
+      "takes": "cookoff_crackle",
+      "cat": "fire",
+      "db": -20,
+      "ref": 8,
+      "pitch": 2.42,
+      "vol": 4,
+      "max": 4
+    },
+    "cookoffSecondary": {
+      "takes": "cookoff_secondary",
+      "far": "exp_81_far",
+      "cat": "explosions",
+      "db": -4,
+      "ref": 15,
+      "pitch": 0.84,
+      "vol": 1.0,
+      "max": 2,
+      "class": 1
+    },
+    "smokeHiss": {
+      "takes": "smoke_hiss",
+      "cat": "fire",
+      "db": -26,
+      "ref": 5,
+      "pitch": 0.68,
+      "vol": 1.5,
+      "max": 2,
+      "loop": true
+    },
+    "wind": {
+      "takes": "wind",
+      "cat": "ambience",
+      "db": -14,
+      "ref": 10,
+      "pitch": 0.0,
+      "vol": 0,
+      "max": 2,
+      "loop": true
+    },
+    "step": {
+      "takes": "step_snow",
+      "cat": "footsteps",
+      "db": -24,
+      "ref": 3,
+      "pitch": 1.33,
+      "vol": 2.5,
+      "max": 6
+    },
+    "crawl": {
+      "takes": "crawl_snow",
+      "cat": "footsteps",
+      "db": -28,
+      "ref": 3,
+      "pitch": 1.33,
+      "vol": 1.5,
+      "max": 3
+    },
+    "vehicles": {
+      "tank": {
+        "engine": {
+          "takes": "engine_tank",
+          "cat": "vehicles",
+          "db": -12,
+          "ref": 12,
+          "pitch": 0.17,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "gear": {
+          "takes": "tracks",
+          "cat": "vehicles",
+          "db": -12,
+          "ref": 10,
+          "pitch": 0.34,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "topSpeed": 6
+      },
+      "carrier": {
+        "engine": {
+          "takes": "engine_truck",
+          "cat": "vehicles",
+          "db": -14,
+          "ref": 10,
+          "pitch": 0.17,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "gear": {
+          "takes": "tyres_snow",
+          "cat": "vehicles",
+          "db": -18,
+          "ref": 8,
+          "pitch": 0.34,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "topSpeed": 8
+      },
+      "truck": {
+        "engine": {
+          "takes": "engine_truck",
+          "cat": "vehicles",
+          "db": -14,
+          "ref": 10,
+          "pitch": 0.17,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "gear": {
+          "takes": "tyres_snow",
+          "cat": "vehicles",
+          "db": -18,
+          "ref": 8,
+          "pitch": 0.34,
+          "vol": 0,
+          "max": 4,
+          "loop": true
+        },
+        "topSpeed": 10
+      }
     }
   },
   "music": {
-    "_": "The owner's soundtrack (Build 4): calm songs play in turn with cross-fades; the battle song starts when the war stops being quiet and calm returns after calmAfter seconds of quiet. Levels in dB; trimDb per song.",
+    "_": "The owner's soundtrack. Calm songs play in turn, each cross-fading into the next over 'fade' seconds; the battle song comes in when the war stops being quiet and calm returns after 'calmAfter' seconds of quiet; a battle song that ends mid-fight cross-fades into its own start. Levels in dB: musicDb in the game, menuDb on the main menu, duckDb under big blasts, trimDb per song. silenceBetween: seconds of quiet between calm songs (0: straight cross-fade). fightingWithin: outside a war, a shot or blast this many seconds ago still counts as fighting.",
     "calm": [
       {
         "name": "Track 01 Promised Ground",
-        "file": "music/track_01_promised_ground.ogg",
+        "file": "music/calm_01.ogg",
         "trimDb": 0
       },
       {
         "name": "Track 02 Promised Ground",
-        "file": "music/track_02_promised_ground.ogg",
+        "file": "music/calm_02.ogg",
         "trimDb": 0
       },
       {
         "name": "Track 03 Promised Ground",
-        "file": "music/track_03_promised_ground.ogg",
+        "file": "music/calm_03.ogg",
         "trimDb": 0
       }
     ],
     "battle": [
       {
         "name": "Battle Music O1",
-        "file": "music/battle_music_o1.ogg",
+        "file": "music/battle_01.ogg",
         "trimDb": -1
       }
     ],
@@ -518,6 +1219,7 @@
     "musicDb": -14,
     "menuDb": -18,
     "duckDb": -3,
-    "silenceBetween": 0
+    "silenceBetween": 0,
+    "fightingWithin": 5
   }
 }

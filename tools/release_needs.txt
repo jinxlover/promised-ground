@@ -91,6 +91,11 @@ assets/anim/soldier_rifle_reload.wlanim
 assets/anim/soldier_rifle_run.wlanim
 assets/anim/soldier_rifle_throw.wlanim
 assets/audio/bank.json
+# The soundtrack (Build 4, Audio/MusicPlayer.cs; data/audio.json "music" names them).
+assets/music/calm_01.ogg
+assets/music/calm_02.ogg
+assets/music/calm_03.ogg
+assets/music/battle_01.ogg
 assets/audio/clip_ping__0.wav
 assets/audio/clip_ping__1.wav
 assets/audio/cookoff_crackle__0.wav

@@ -214,6 +214,10 @@ public sealed partial class PlayApp
     /// <summary>Plays a problem report back.</summary>
     public void Replay(string file) { _want = ProblemReport.Open(file).Setup with { Replay = file }; _menu.Close(); }
     public void SetVolume(float v) => Settings = Settings with { Volume = v };
+    /// <summary>The Music slider (0..1), apart from the effects' <see cref="SetVolume"/>.</summary>
+    public void SetMusicVolume(float v) => Settings = Settings with { MusicVolume = Math.Clamp(v, 0, 1) };
+    /// <summary>The soundtrack's battle signal: in a war, the war is not quiet (fighting, or the enemy near our people); in a battle, shots or blasts lately. A war that is over is calm.</summary>
+    private bool Fighting() => _sim is { } s && _sound is { } sound && (s.AtWar ? s.End == BattleEnd.None && !s.Quiet(out _) : sound.FoughtLately(_time));
     /// <summary>The gore level (0 Off, 1 Less, 2 Full): remembered and used at once.</summary>
     public void SetGore(int level) { Remember(Settings with { Gore = Math.Clamp(level, 0, 2) }); Gore.GorePart.Level = Settings.Gore; }
     public void SetGraphics(string quality, float scale) { Remember(Settings with { Quality = quality, RenderScale = scale }); _remake = true; }
@@ -294,7 +298,7 @@ public sealed partial class PlayApp
         _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
-        _sound!.Volume = Settings.Volume * (_menu.Open ? 0.45f : 1); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
+        _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
         if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
