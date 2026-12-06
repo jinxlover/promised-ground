@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Scene;
 
@@ -12,43 +13,20 @@ public sealed record Rocket(float BoostSpeed, float CoastMetres, float SustainSp
 {
     public static readonly Rocket Pg7 = new(115f, 11f, 295f, 0.4f, 4.5f);
 
-    public float CoastSeconds => CoastMetres / BoostSpeed;
-    public float Acceleration => (SustainSpeed - BoostSpeed) / BurnSeconds;
+    /// <summary>The motor maths lives in the rules (Dirtside.Sim.Battle.RocketMotor, Build 4), so the live game's rockets and these look-test ones fly the same.</summary>
+    public RocketMotor Motor => new(BoostSpeed, CoastMetres, SustainSpeed, BurnSeconds, MaxSeconds);
+
+    public float CoastSeconds => Motor.CoastSeconds;
+    public float Acceleration => Motor.Acceleration;
     /// <summary>Distance flown when the sustainer burns out (m).</summary>
-    public float BurnEndMetres => CoastMetres + 0.5f * (BoostSpeed + SustainSpeed) * BurnSeconds;
-
+    public float BurnEndMetres => Motor.BurnEndMetres;
     /// <summary>Distance flown along the line after <paramref name="t"/> seconds.</summary>
-    public float DistanceAt(float t)
-    {
-        if (t <= 0f)
-            return 0f;
-        if (t <= CoastSeconds)
-            return BoostSpeed * t;
-        var b = MathF.Min(t - CoastSeconds, BurnSeconds);
-        var s = CoastMetres + BoostSpeed * b + 0.5f * Acceleration * b * b;
-        return t - CoastSeconds > BurnSeconds ? s + SustainSpeed * (t - CoastSeconds - BurnSeconds) : s;
-    }
-
+    public float DistanceAt(float t) => Motor.DistanceAt(t);
     /// <summary>Speed along the line at <paramref name="t"/>.</summary>
-    public float SpeedAt(float t) =>
-        t <= CoastSeconds ? BoostSpeed : BoostSpeed + Acceleration * MathF.Min(t - CoastSeconds, BurnSeconds);
-
+    public float SpeedAt(float t) => Motor.SpeedAt(t);
     /// <summary>Seconds to fly <paramref name="metres"/> along the line (inverse of <see cref="DistanceAt"/>).</summary>
-    public float TimeTo(float metres)
-    {
-        if (metres <= CoastMetres)
-            return metres / BoostSpeed;
-        if (metres <= BurnEndMetres)
-        {
-            // CoastMetres + v0 b + a b^2 / 2 = metres
-            var a = Acceleration;
-            var b = (-BoostSpeed + MathF.Sqrt(BoostSpeed * BoostSpeed + 2f * a * (metres - CoastMetres))) / a;
-            return CoastSeconds + b;
-        }
-        return CoastSeconds + BurnSeconds + (metres - BurnEndMetres) / SustainSpeed;
-    }
-
-    public float MaxMetres => DistanceAt(MaxSeconds);
+    public float TimeTo(float metres) => Motor.TimeTo(metres);
+    public float MaxMetres => Motor.MaxMetres;
 }
 
 /// <summary>

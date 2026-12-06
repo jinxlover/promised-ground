@@ -108,8 +108,9 @@ public sealed partial class BattleSim
         return !FightNear(v.X, v.Z, c.QuietReach, _tick - (int)(c.Calm * ISimView.TicksPerSecond));
     }
 
-    /// <summary>A body carriers may want: either side's dead, or one of ours asleep from gas.</summary>
-    private static bool Fetchable(in Body b) => !b.Gone && (b.Act == Act.Dead || b.Side == Side.Humans && b.Asleep && b.Down);
+    /// <summary>A body carriers may want: either side's dead, or one of ours asleep from gas; never one still flying or sliding from a blast (Build 4: carriers carry what lies where
+    /// it is drawn, BattleSim.Thrown.cs).</summary>
+    private static bool Fetchable(in Body b) => !b.Gone && OnTheGround(b) && (b.Act == Act.Dead || b.Side == Side.Humans && b.Asleep && b.Down);
 
     /// <summary>Once a second: where bugs fight, and the bodies near those fights are marked to be carried off once it is over. A man of ours who wakes is not marked any more.</summary>
     private void MarkBodies()
@@ -122,7 +123,7 @@ public sealed partial class BattleSim
         var reach = (Carrying).MarkReach; var since = _tick - 2 * ISimView.TicksPerSecond;
         for (var i = 0; i < FirstBug; i++)
         {
-            ref var b = ref _b[i]; if (b.Gone) continue; var lies = Fetchable(b); if (!lies) { if (b.Marked) b.Marked = false; continue; }
+            ref var b = ref _b[i]; if (b.Gone) continue; var lies = Fetchable(b); if (!lies) { if (b.Marked && OnTheGround(b)) b.Marked = false; continue; } // one in the air keeps its mark
             if (!b.Marked && b.Carrier < 0 && FightNear(b.X, b.Z, reach, since)) b.Marked = true;
         }
         foreach (var d in m.Dead) { ref var b = ref _b[d]; if (b.Side == Side.Bugs && !b.Marked && b.Act == Act.Dead && FightNear(b.X, b.Z, reach, since)) b.Marked = true; }

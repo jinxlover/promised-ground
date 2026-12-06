@@ -43,7 +43,7 @@ public sealed partial class BattleData
     public sealed record ThrownData(float Least = 6, float PerStrength = 0.25f, float MostMan = 9, float MostBug = 11, float ElevationLeast = 20, float ElevationMost = 65, float Heaviest = 2,
         float Bounce = 0.25f, float Slide = 0.6f, int Aloft = 512, float Again = 0.6f, float TearNear = 0.5f, float TearKg = 1);
 
-    /// <summary>The rocket in flight and the back-blast (weapons.json launcher "rocket"; N-rockets.md 5). Boost, Sustain: m/s squared; Coast: m/s; Burn: seconds of the motor; MaxSeconds: then it bursts
+    /// <summary>The rocket in flight and the back-blast (weapons.json launcher "rocket"; N-rockets.md 5). Boost: m/s leaving the tube; Coast: metres before the motor lights; Sustain: m/s when it has burned; Burn: seconds of the motor; MaxSeconds: then it bursts
     /// in the air. BackCone: degrees behind the tube; BackHurt: metres; BackDamage; BackFear: metres in which men flinch. ReloadShown: seconds the reload is shown. AiWait: seconds the AI waits for
     /// a man behind to move; SideStep: metres it steps aside.</summary>
     public sealed record RocketData(float Boost = 115, float Coast = 11, float Sustain = 295, float Burn = 0.4f, float MaxSeconds = 4.5f, float BackCone = 60, float BackHurt = 3, float BackDamage = 45,

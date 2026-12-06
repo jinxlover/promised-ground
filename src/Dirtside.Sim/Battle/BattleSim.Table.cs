@@ -86,8 +86,9 @@ public sealed partial class BattleSim
         return count;
     }
 
-    /// <summary>The first body a round meets on its way, as it was at the start of the tick. The shooter doesn't count, nor do friends shoulder to shoulder with him.</summary>
-    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed)
+    /// <summary>The first body a round meets on its way, as it was at the start of the tick. The shooter doesn't count, nor do friends shoulder to shoulder with him (within
+    /// <paramref name="friendFree"/> metres along the way; a rocket already in flight passes 0, so a friend who steps into its path is struck).</summary>
+    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed, float friendFree = 3.2f)
     {
         var best = -1; var bt = most; var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return -1; var lastX = -9; var lastZ = -9; var mySide = _s[shooter].Side; var mine = _s[shooter].InTrench;
         for (var t = 0f; t < bt + HashCell; t += HashCell)
@@ -105,7 +106,7 @@ public sealed partial class BattleSim
         void Test(int i)
         {
             if (i == shooter || i == passed) return; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < 0.3f) return; var t = along / flat; if (t >= bt) return; var r = _d.Kinds[s.Kind].Radius * 0.8f;
-            var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > r || s.Side == mySide && along < 3.2f) return; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return;
+            var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > r || s.Side == mySide && along < friendFree) return; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return;
             var y0 = y + dir.Y * t; if (y0 < s.Foot || y0 > s.Head) return; bt = t; best = i;
         }
     }

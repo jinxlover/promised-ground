@@ -36,6 +36,7 @@ public sealed partial class BattleSim
         if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
+        if (_aside[i] != 0) { StepAside(i, ref b); return; } // a launcher clearing his back-blast (BattleSim.Rockets.cs)
         float dx = t.X - b.X, dz = t.Z - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
         var there = t.Node >= 0 ? b.InTrench && (b.Node == t.Node || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && (away < 0.8f || away < 1.4f && !(_w is not null && _g.DugIn(t.X, t.Z))); /* cover track: a post in a war's dug trench is reached only on its floor (0.87 m wide each side), not on the lip */ var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
         // Going: a run in his turn doesn't stop for shooting; a walk forward does.
@@ -46,6 +47,7 @@ public sealed partial class BattleSim
             if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : b.Press > p.Pinned && !b.InTrench ? Act.Crawl : fast ? Act.Run : Act.Walk); return;
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
+        if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait > _d.Launcher.Reload - RocketNumbers.ReloadShown && !(b.Act == Act.Fire && b.ActTime < 0.4f)) { b.Up = false; Do(ref b, Act.Reload); return; } // the tube's reload, shown
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
         var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill * (Step(b.Level)?.Reload ?? 1); fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
         if (b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
@@ -137,13 +139,32 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>The launcher's choice: the nearest Shield, Truck (60 m nearer), Glue or Flame bug the squad sees, 14 m to his reach, in sight. He leads it by the rocket's real flight time
+    /// and raises the tube so the rocket comes back onto the line there (RocketPath). He holds fire if the first 9 m are blocked or a friend stands on the line; with a man of ours in
+    /// the back-blast he waits launcher.rocket.aiWait, and in the open he steps aside launcher.rocket.sideStep first. Any thread: writes only himself and deeds.</summary>
     private void Launcher(int i, ref Body b, Squad q, float eye, FxList fx)
     {
         var best = -1; var bs = 1e9f; for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive || s.Kind is not (Shoveller or BierKind or CenserKind or TaperKind)) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 14 || d > _d.Launcher.Most) continue; var score = d - (s.Kind == BierKind ? 60 : 0); if (score < bs) { bs = score; best = t; } }
-        if (best < 0 || !Sights(ref b, eye, best)) return; ref var v = ref _s[best]; b.Wait = _d.Launcher.Reload + b.Dice.Range(0, 2.5f); b.Mounds--; var w = _d.Launcher; float x = v.X - b.X, z = v.Z - b.Z, dist = MathF.Sqrt(x * x + z * z); var yaw = MathF.Atan2(x + v.VX * dist / 150, z + v.VZ * dist / 150) + Bell(ref b.Dice) * w.Spread * 0.001f / b.Skill; var pitch = MathF.Atan2(v.Foot + (v.Head - v.Foot) * 0.5f - eye, dist) + Bell(ref b.Dice) * w.Spread * 0.0006f;
-        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var far = _g.Strike(b.X, eye, b.Z, dir, w.Most * 1.3f); var hit = Meets(i, b.X, eye, b.Z, dir, far, ref far, -1); if (hit >= 0 && _s[hit].Side == Side.Humans || far < 9) return;
-        b.Yaw = b.AimYaw = yaw; b.Up = b.InTrench; b.Act = Act.Fire; b.ActTime = 0; b.Cool = 1.2f; fx.Decide(i, false, Choice.Rocket, Why.Dangerous, v.X, v.Z, best); ref var f = ref fx.Add(FxKind.Shot, i, hit); f.X = b.X; f.Z = b.Z; f.Y = eye - _g.Walk(b.X, b.Z) + (b.InTrench ? _field.TrenchDepth : 0); f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre; f.W = 2; f.V = (ushort)q.Lookout; f.At = 0.1f;
-        ref var e = ref fx.Add(FxKind.Burst, i, hit); e.X = b.X + dir.X * far; e.Z = b.Z + dir.Z * far; e.Y = MathF.Max(0.1f, eye + dir.Y * far - _g.Walk(e.X, e.Z)); e.At = MathF.Min(0.95f, 0.1f + far / 150 * ISimView.TicksPerSecond * 0.05f);
+        if (best < 0 || !Sights(ref b, eye, best)) return; ref var v = ref _s[best]; var w = _d.Launcher; var m = Motor; float x = v.X - b.X, z = v.Z - b.Z, dist = MathF.Sqrt(x * x + z * z); var fly = m.TimeTo(dist);
+        var yaw = MathF.Atan2(x + v.VX * fly, z + v.VZ * fly) + Bell(ref b.Dice) * w.Spread * 0.001f / b.Skill; var aim = v.Foot + (v.Head - v.Foot) * 0.5f - eye;
+        var pitch = MathF.Atan2(aim, dist) + RocketPath.Raise(m, MathF.Sqrt(dist * dist + aim * aim)) + Bell(ref b.Dice) * w.Spread * 0.0006f;
+        var dir = RocketPath.Along(yaw, pitch); var far = _g.Strike(b.X, eye, b.Z, dir, w.Most * 1.3f); var hit = Meets(i, b.X, eye, b.Z, dir, far, ref far, -1); if (hit >= 0 && _s[hit].Side == Side.Humans || far < 9) return;
+        if (FriendBehind(i, b.X, b.Z, yaw))
+        {
+            var r = RocketNumbers; b.Wait = r.AiWait; if (!b.InTrench && r.SideStep > 0) _aside[i] = (b.Slot % 2 == 0 ? 1 : -1) * MathF.Max(Dt, r.AiWait);
+            if (_tick - b.LastDeed > 40) { b.LastDeed = _tick; fx.Decide(i, false, Choice.Hold, Why.FriendsTooNear, b.X, b.Z); } return;
+        }
+        b.Wait = w.Reload + b.Dice.Range(0, 2.5f); b.Mounds--;
+        b.Yaw = b.AimYaw = yaw; b.AimPitch = pitch; b.Up = b.InTrench; b.Act = Act.Fire; b.ActTime = 0; b.Cool = 1.2f; fx.Decide(i, false, Choice.Rocket, Why.Dangerous, v.X, v.Z, best);
+        ref var f = ref fx.Add(FxKind.Rocket, i, best); f.X = b.X + dir.X * 0.6f; f.Z = b.Z + dir.Z * 0.6f; f.Y = eye + dir.Y * 0.6f; f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre; f.V = (ushort)q.Lookout; f.At = 0.1f;
+    }
+
+    /// <summary>A launcher steps aside to clear the man behind him: launcher.rocket.sideStep metres across his aim in launcher.rocket.aiWait seconds, then looks again.</summary>
+    private void StepAside(int i, ref Body b)
+    {
+        var r = RocketNumbers; var left = MathF.Abs(_aside[i]) - Dt; var way = MathF.Sign(_aside[i]); _aside[i] = left > 0 ? way * left : 0;
+        var speed = MathF.Min(_d.Kinds[b.Kind].Run, r.SideStep / MathF.Max(Dt, r.AiWait)); float c = MathF.Cos(b.AimYaw), s = MathF.Sin(b.AimYaw);
+        var yaw = b.Yaw; Move(i, ref b, c * way * speed, -s * way * speed, false); b.Yaw = yaw; Do(ref b, Act.Walk);
     }
 
     private void Grenades(int i, ref Body b, Squad q, FxList fx)

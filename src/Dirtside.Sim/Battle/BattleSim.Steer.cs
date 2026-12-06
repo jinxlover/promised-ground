@@ -56,7 +56,7 @@ public sealed partial class BattleSim
             case SteerMode.Man:
             {
                 var tube = Tube(b); var w = WeaponOf(b); var word = tube ? StanceTube : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : StanceStanding;
-                return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, b.Reload > 0 ? Math.Clamp(1 - b.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word);
+                return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, (tube ? b.Wait : b.Reload) is var left && left > 0 ? Math.Clamp(1 - left / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word);
             }
             case SteerMode.Truck:
             {
@@ -254,8 +254,18 @@ public sealed partial class BattleSim
         Rounds(i, ref b, w, 0.5f, fx, b.X, b.Z, y, dir, most, far, hit, false, false); b.Act = Act.Fire; b.ActTime = 0; return true;
     }
 
-    /// <summary>A rocket from the launcher's tube (the blast-rules track: RocketPath, back-blast).</summary>
-    private bool RocketAlong(int i, float yaw, float pitch) => false;
+    /// <summary>A rocket from the launcher's tube along yaw and pitch (the blast-rules track). The player raises the tube himself: gravity pulls the rocket down as it pulls the AI's
+    /// (RocketPath). The AI's spread (HandSpread), the same back-blast (he can hurt his own men: BattleSim.Rockets.cs), one rocket at a time with launcher.reload between. Never from
+    /// inside a bunker or a truck (he can't be driven there). One thread (StepSteer).</summary>
+    private bool RocketAlong(int i, float yaw, float pitch)
+    {
+        ref var b = ref _b[i]; if (b.Role != Role.Launcher || b.Mounds <= 0 || b.Wait > 0 || b.Within >= 0 || b.Riding || !b.Able) return false; var w = _d.Launcher; var keys = i == _steerI ? _steerHeld : SteerKeys.None;
+        var ground = _g.Walk(b.X, b.Z); var eye = b.InTrench ? ground + 0.38f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.3f : (keys & SteerKeys.Crouch) != 0 ? 0.9f : 1.35f);
+        var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.6f; var dir = RocketPath.Along(yaw, pitch);
+        b.Mounds--; b.Wait = _steerReloadOf = w.Reload; b.Act = Act.Fire; b.ActTime = 0; b.Cool = 0.5f; b.AimPitch = pitch; b.Up = b.InTrench;
+        ref var f = ref _steerFx.Add(FxKind.Rocket, i, -1); f.X = b.X + dir.X * 0.6f; f.Z = b.Z + dir.Z * 0.6f; f.Y = eye + dir.Y * 0.6f; f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre;
+        f.V = (ushort)((uint)b.Group < (uint)_squads.Length ? _squads[b.Group].Lookout : MostEyes); f.At = 0.3f; return true;
+    }
 
     /// <summary>A gout of flame along yaw, as far as the flamer reaches or the ground stops it: the AI's own gout (Torch), from his magazine.</summary>
     private bool FlameAlong(int i, float yaw, float pitch)
