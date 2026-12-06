@@ -49,7 +49,7 @@ public sealed partial class Commands : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); c.ChosenMan = _menN > 0 ? _men[0] : -1; /* Build 5 (gaps; item 24): the loose man T takes, kept up to date each frame (it was set once, when nobody was in hand) */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
@@ -68,7 +68,7 @@ public sealed partial class Commands : IPlayPart
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "This building sends nobody out: only the ship and the gun works have a meeting point" : "Nobody is selected. Click a soldier or drag a box first"); } break;
         }
-        Selected(c);
+        Selected(c); c.ChosenMan = _menN > 0 ? _men[0] : -1; // after this frame's choosing
     }
 
     private static void Take(PlayInput i) => i.LeftPressed = i.LeftReleased = i.RightPressed = i.RightReleased = false;

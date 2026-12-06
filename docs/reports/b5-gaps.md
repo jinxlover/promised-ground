@@ -56,3 +56,9 @@ Read: every `docs/reports/b5-*.md`, the four join reports, EXEC5 sections 0-2 an
 ## Questions for the owner
 1. The slide pose is one I keyed by hand (left leg out, right folded under). Fine, or would you rather a Kimodo-made slide?
 2. Smoke: thin grey over a damaged vehicle's engine, black over a wreck for 60 s (war.json vehicleLooks). Right amount?
+
+## Review (wave 5 review pass)
+Read the track's diff against build5 (the three wave 1 joins and G2-G12) for crash risks, logic bugs and owner words left short.
+- **Fixed: G5 did nothing in the game.** `PlayContext.ChosenMan` was set once, in the `Commands` constructor, when nobody is in hand, so it stayed -1 and T still took the first able man of the squad. Its check set `ChosenMan` by hand, so it passed. Now `Commands.Update` keeps it current every frame (after the men are refreshed and after this frame's choosing). New check `B5PanelTests.A_loose_man_in_hand_is_the_one_T_takes` drives a real click: seen failing without the fix (ChosenMan -1), passes with it; `TTakesTheLooseManInHand` and the panel check still pass.
+- Read and found sound: G2 smoke (no allocation, old wrecks don't smoke, one volume slot per wreck), G3 short-of-goods on ghosts, G6 blast hits (the following hits only until the next Blast), G7 only `Armed` rides lose their shells, G10 fog on the save line, G11, G12, the Steer merge (kick, slide and the commander's TakeBack both kept).
+- Small, left as is: the yard ghosts' "short of" compares each ghost's price with the whole store, so several ghosts can each look paid for while the store covers only some; the rules pay them one at a time and the icon shows on the next ones as the store runs down.

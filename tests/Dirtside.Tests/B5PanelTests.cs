@@ -137,4 +137,14 @@ public class B5PanelTests
         using var d = new Desk(); var man = d.Man(d.Plough.Number).Id; d.Under = man; d.Frame(true); d.Frame(); d.Frame(true); d.Frame(); d.Under = -1; Assert.True(d.Hands.Following, "a double click didn't follow");
         d.Frame(keys: "Escape"); Assert.False(d.Hands.Following, "Esc didn't stop following");
     }
+
+    /// <summary>Build 5 (gaps review; item 24): clicking one rifleman puts him in hand as a loose man, and the context names him for T (it was set once, before anyone was in hand);
+    /// clicking a whole kind (the Plough) lets him go.</summary>
+    [Fact]
+    public void A_loose_man_in_hand_is_the_one_T_takes()
+    {
+        using var d = new Desk(); var man = d.Man(d.Rifles.Number, b => b.Role == 0).Id; d.Click(man);
+        Assert.Single(d.Hands.Men.ToArray()); Assert.Equal(man, d.C.ChosenMan);
+        d.Click(d.Man(d.Plough.Number).Id); Assert.Empty(d.Hands.Men.ToArray()); Assert.Equal(-1, d.C.ChosenMan);
+    }
 }
