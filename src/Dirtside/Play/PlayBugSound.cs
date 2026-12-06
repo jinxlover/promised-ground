@@ -29,7 +29,9 @@ public sealed class MixerOut(Mixer mixer) : ISoundOut
 {
     public Mixer Mixer => mixer;
     public int UiSounds { get; private set; }
-    public void Add(ReadOnlySpan<Cue> cues) { foreach (var c in cues) mixer.Add(c); }
+    /// <summary>One-shots sent so far.</summary>
+    public long Sent { get; private set; }
+    public void Add(ReadOnlySpan<Cue> cues) { Sent += cues.Length; foreach (var c in cues) mixer.Add(c); }
     public LoopHandle StartLoop(Cue c) => mixer.StartLoop(c);
     public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch) => mixer.MoveLoop(h, position, gainDb, pitch);
     public void StopLoop(LoopHandle h) => mixer.StopLoop(h);
