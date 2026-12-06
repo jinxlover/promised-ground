@@ -239,4 +239,11 @@ public sealed partial class BattleSim
             b.By = by; b.Where = (byte)(_g.DugIn(b.X, b.Z) ? 1 : by >= 0 ? 5 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0); // a trench first, then at a building (its own idles), then a bank or low cover
         }
     }
+
+    // ---- Build 5 (C0, C3; OWNER: the builders track, wave 2). One query each, used by everyone: whether a place is dug (per piece of a line, in any order: Structure.Dug) and whether
+    // it is flooded (Footing.Flooded: the liquid). Until builders fills IsDug: the ground's own dug test, as today.
+    /// <summary>A dug place of ours (trench or foxhole floor) at x, z.</summary>
+    private bool IsDug(float x, float z) => _g.DugIn(x, z);
+    /// <summary>A dug place flooded with blood or juice: not cover, posts skip it, no digging in (C3).</summary>
+    private bool IsFlooded(float x, float z) => IsDug(x, z) && _g.Flooded(x, z);
 }

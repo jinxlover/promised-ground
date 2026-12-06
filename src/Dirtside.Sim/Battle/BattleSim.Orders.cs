@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind == OrderKind.Detach) { DetachOrder(order); return; } // Build 5: loose men split off (BattleSim.Detach.cs), in battles and wars alike
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
         var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);

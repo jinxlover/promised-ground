@@ -14,7 +14,18 @@ public sealed partial class BattleData
     /// ChaseBack, ChaseUp: a driven vehicle's chase camera, metres behind and above the hull (steer-look).</summary>
     public sealed record SteerData(float CrouchSpeed = 0.6f, float ProneSpeed = 0.35f, float Eye = 1.65f, float CrouchEye = 1.1f, float ProneEye = 0.5f, float Fov = 70, float AdsFov = 40, float ScopeFov = 15,
         float Mouse = 0.12f, float FollowFrom = 15, float AdsSpread = 0.6f, float HipSpread = 1.3f, float PredictEase = 10, float ShoulderRight = 0.6f, float ShoulderBack = 2.2f, float ShoulderUp = 0.4f,
-        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f);
+        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null);
+    /// <summary>Build 5 (V 5c and the owner's AAA feel; fp W1): the first-person arms, legs and rifle. ViewFov and Near: the held view's own lens (degrees, m); WorldNear: the world's near plane
+    /// while driven (m, moved out of code); Hip and Sights: where the rifle sits (m: right, up, forward; arrays); AdsTime: seconds to the sights; bob, breath and lag of the arms; kick of the
+    /// picture (KickBack m, KickUp degrees, KickBackSights m, Settle s, ViewShake degrees); recoil that moves the real aim (KickPitch, KickYaw degrees a shot; Recover degrees a second back);
+    /// SprintDrop (m) and SprintTilt (degrees): the arms while sprinting; Slide: seconds of a slide, SlideSpeed: share of the run speed; HitMark, KillMark: seconds the marks show;
+    /// the legs view: EyeForward (m the eye sits ahead of the body's middle) and BodyDown (m of body drawn below the eye).</summary>
+    public sealed record HeldData(float ViewFov = 55, float Near = 0.02f, float WorldNear = 0.08f, float[]? Hip = null, float[]? Sights = null, float AdsTime = 0.18f, float BobHeight = 0.012f,
+        float BobSide = 0.008f, float Breath = 0.003f, float Lag = 0.06f, float KickBack = 0.035f, float KickUp = 1.2f, float KickBackSights = 0.02f, float Settle = 0.12f, float ViewShake = 0.3f,
+        float KickPitch = 0.6f, float KickYaw = 0.25f, float Recover = 6, float SprintDrop = 0.12f, float SprintTilt = 25, float Slide = 0.8f, float SlideSpeed = 1.3f, float HitMark = 0.15f,
+        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f);
+    /// <summary>Build 5: the Sower driven by hand (sower W3): its aim view's field of view (degrees).</summary>
+    public sealed record SteerRocketData(float ScopeFov = 20);
     /// <summary>The gun truck driven by hand: gun traverse (rad/s), the gunner's sight (degrees), how its steering falls with speed.</summary>
     public sealed record SteerTruckData(float Traverse = 2.5f, float ScopeFov = 20, float Steer = 0.6f);
 
@@ -83,7 +94,7 @@ public sealed partial class BattleData
     /// the share of an attack's nests that go by tunnel; the hole's radius (m); seconds a tunnel raid fights before it goes home.</summary>
     public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
         float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5, float Clear = 30, float Heard = 1500,
-        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180);
+        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180, float Rise = 0.8f, float HeaveSize = 6); // Build 5 (item 36; fog W2): seconds a bug takes to rise out of the hole; metres of a moving heave
     /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
     /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
     /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence. Build 4 probes track: seconds before a sector is probed again; metres from it a probe waits before it hits;

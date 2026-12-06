@@ -56,6 +56,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[f.B]; if (b.Act == Act.Dead || b.Gone) return; var dir = new Vector3(f.DX, f.DY, f.DZ);
         if (b.Side == Side.Humans)
         {
+            var hide = PoseHide(f.B); if (hide < 1 && !b.Dice.Chance(hide)) return; // Build 5: his pose makes him harder to hit (BattleSim.Pose.cs)
             if (_b[f.A].Side == Side.Humans) Tally.FriendlyHits++; _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, _b[f.A].Id, 255, b.X, b.Z, f.Y, dir, MathF.Min(1, f.Q / b.Full))); HurtPerson(f.B, f.Q * b.Dice.Range(0.5f, 1.6f), dir, 0, f.At, _d.People.Down); return;
         }
         var from = MathF.Atan2(-dir.X, -dir.Z); var angle = Angle(b.Yaw, from); var k = _d.Kinds[b.Kind]; var part = PartHit(ref b, angle, dir.Y < -0.5f, ref b.Dice); var turned = MathF.Abs(angle);
@@ -165,7 +166,7 @@ public sealed partial class BattleSim
             for (var e = from; e < to; e++)
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive) continue; float dx = b.X - f.X, dz = b.Z - f.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
-                b.Press = MathF.Min(1.3f, b.Press + s.Press * (1 - d / r)); b.Nerve -= 4 * (1 - d / r); if (d < s.Splash) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, -1, 0), s.Damage / b.Full)); HurtPerson(i, s.Damage * b.Dice.Range(0.4f, 1.4f), new Vector3(0, -1, 0), 0, at, 0.8f); }
+                b.Press = MathF.Min(1.3f, b.Press + s.Press * (1 - d / r)); b.Nerve -= 4 * (1 - d / r); if (d < s.Splash && (PoseHide(i) >= 1 || b.Dice.Chance(PoseHide(i)))) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, -1, 0), s.Damage / b.Full)); HurtPerson(i, s.Damage * b.Dice.Range(0.4f, 1.4f), new Vector3(0, -1, 0), 0, at, 0.8f); }
             } }
         }
     }
@@ -195,6 +196,7 @@ public sealed partial class BattleSim
         else { b.Hurt = 1; var h = _houses[b.Group]; if (_w is not null && _b[u.By].Side == Side.Humans) Stung(h, u.By); if (u.What < 2 && h.LastBlast != Tally.Blasts) { if (_tick - h.ShelledAt > 160) h.Shelled = 0; h.ShelledAt = _tick; h.LastBlast = Tally.Blasts; h.Shelled++; } }
         var blast = d < u.Near ? u.Damage * (1 - 0.65f * d / u.Near) * shield : 0; var splinters = d < u.Near ? 0 : u.Damage * 0.34f * (1 - (d - u.Near) / (u.Far - u.Near)) * (1 - (d - u.Near) / (u.Far - u.Near)) * shield; if (i == u.Struck) blast = MathF.Max(blast, u.Damage);
         if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / u.Far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }
+        if (b.Side == Side.Humans && splinters > 0 && PoseHide(i) < 1 && !b.Dice.Chance(PoseHide(i))) splinters = 0; // Build 5: fragments miss a man lying low more often (BattleSim.Pose.cs)
         if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (_b[u.By].Side == Side.Humans) Tally.FriendlyHits++; HurtPerson(i, hit, dir * (3 + 3 * u.Root), blast > b.Full * 2 ? 1 : 0.2f, u.At, _d.People.DownBlast); } return; }
         var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (u.Pen * (1 - 0.5f * d / u.Far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) return; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
         var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * u.Root), MathF.Min(1, share)));

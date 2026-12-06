@@ -45,12 +45,13 @@ public sealed partial class BattleSim
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { UnorderKit(ours, o.What); return; }
                 if (ours is null || (uint)o.What >= (uint)ours.Queue.Count) return; var research = _d.Makes[ours.Queue[o.What]].Made == Made.Research;
-                if (o.What == Head(ours, research)) { ref var paid = ref research ? ref ours.RPaid : ref ours.Paid; if (paid) PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); paid = false; if (research) ours.RPart = 0; else ours.Part = 0; }
+                if (o.What == Head(ours, research)) { ref var paid = ref research ? ref ours.RPaid : ref ours.Paid; if (paid) { PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); GiveBackWorkers(CrewOf(_d.Makes[ours.Queue[o.What]].Made)); } paid = false; if (research) ours.RPart = 0; else ours.Part = 0; }
                 ours.Queue.RemoveAt(o.What); if (o.What < ours.For.Count) ours.For.RemoveAt(o.What); break;
             }
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && (_d.Recipes[o.What].At != KindOf(ours).Name || !Unlocked(_d.Recipes[o.What].Needs))) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
             case OrderKind.Rally: if (ours is not null) Rally(ours, o); break; // the meeting point: the ground, or one of our buildings (Muster)
             case OrderKind.Want: if (ours is not null) ours.Keep = Math.Clamp(o.What, 0, 100) / 100f; break;
+            case OrderKind.Deconstruct: MarkDeconstruct(o.X, o.Z, o.ToX, o.ToZ, o.Dir); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs, place-rules W3)
             case OrderKind.Mend: { if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; break; }
         }
     }
@@ -70,7 +71,9 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why) => new(false, why, -1, d.Seconds, pay);
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d); if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d);
+        if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
+        if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m"); var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
@@ -469,7 +472,7 @@ public sealed partial class BattleSim
     private void StepLine(Structure s, bool research)
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; ref var paid = ref research ? ref s.RPaid : ref s.Paid; ref var part = ref research ? ref s.RPart : ref s.Part;
-        if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; }
+        if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !TakeIdleWorkers(CrewOf(m.Made), out _)) return; if (!Pay(s.Side, m.Cost)) { GiveBackWorkers(CrewOf(m.Made)); return; } paid = true; part = 0; } // Build 5: crews from idle workers (BattleSim.War.Crews.cs)
         part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; switch (m.Made)
         {
             case Made.Squad or Made.Engineers:

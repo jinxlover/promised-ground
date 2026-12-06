@@ -15,6 +15,12 @@ public sealed partial class Commands
     private readonly Order[] _hoverPlan = new Order[16]; private readonly PostGuess[] _hoverGhosts = new PostGuess[512], _going = new PostGuess[512]; private readonly List<int> _parted = new(128);
     private static InterfaceData Look => InterfaceData.Now;
 
+    /// <summary>Build 5 (C0, critic C5; OWNER: the place-rules track, wave 3): the one cursor that shows what a click does. Hammer: build or repair at a site; Wrench: mend a vehicle at a
+    /// repair depot; Enter: get in; Attack: a bug; Clear: a wreck or a ruin. Every tool asks CursorNow; until place-rules fills it in it follows today's badge.</summary>
+    public enum IntentCursor : byte { None, Hammer, Wrench, Enter, Attack, Clear }
+    /// <summary>The one cursor for the current answer. Stub: Attack, Enter and Mend (as the hammer) from today's right-click answer; the rest none.</summary>
+    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend => IntentCursor.Hammer, _ => IntentCursor.None };
+
     /// <summary>For tests and scripts: what a right click here would do now (Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, None).</summary>
     public string IntentNow => _want.ToString();
     /// <summary>For tests and scripts: the last order the hands gave, places of single men (Post) left out.</summary>

@@ -224,4 +224,8 @@ internal sealed partial class Footing : Save.ILoaded
 
     /// <summary>The next lookout to work out again, since craters change what is seen.</summary>
     public int NextLook() { if (Lookout.Length == 0) return -1; _refresh = (_refresh + 1) % Lookout.Length; return _refresh; }
+
+    /// <summary>Build 5 (C0, C3; OWNER: the liquid-sim track, wave 2): a dug place whose floor stands under war.json liquid.flooded metres of blood or bug juice. Flooded: not cover, posts
+    /// skip it, nobody digs in there. Until the liquid lands: never.</summary>
+    public bool Flooded(float x, float z) => false;
 }

@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// <summary>The gun works has finished one: the truck and its crew stand in front of it, get on, and go to its rally point. One thread.</summary>
     private void RaiseArmed(Structure s)
     {
-        var w = _w!; var a = _d.Armed; var r = _d.Recipes[s.Recipe]; if (ArmedWhyNot() is { Length: > 0 } why) { for (var g = 1; g < WarState.Goods; g++) { s.Has[g] += r.Cost[(Good)g]; w.Out[(int)s.Side, g] -= r.Cost[(Good)g]; } s.Why = why; return; } // its price goes back into the works' own store, where it was taken from
+        var w = _w!; var a = _d.Armed; var r = _d.Recipes[s.Recipe]; var why = ArmedWhyNot(); if (why.Length == 0 && !TakeIdleWorkers(CrewOf(Made.Sower), out var crew)) why = crew; /* Build 5: its crew from idle workers (Crews.cs) */ if (why.Length > 0) { for (var g = 1; g < WarState.Goods; g++) { s.Has[g] += r.Cost[(Good)g]; w.Out[(int)s.Side, g] -= r.Cost[(Good)g]; } s.Why = why; return; } // its price goes back into the works' own store, where it was taken from
         var off = KindOf(s).HalfDeep + 9; float x = s.X + MathF.Sin(s.Yaw) * off, z = s.Z + MathF.Cos(s.Yaw) * off; var t = FreeTruck(); var k = RaiseSquad(Trade.Armed, Math.Clamp(a.Crew, 1, _d.Squads.Size), x, z); if (k < 0 || !RaiseHand(Trade.Trucks, x, z)) return;
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = a.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck; w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };

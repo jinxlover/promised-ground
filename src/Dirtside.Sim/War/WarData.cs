@@ -63,7 +63,10 @@ public sealed partial class BattleData
     /// <param name="DugBlast">Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.</param>
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
-        float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8);
+        float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8,
+        float Reach = 150, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f);
+    // Build 5 (V 6b, C7; builders W2): Reach: a team takes jobs by itself only within this of its anchor (its last Move or Hold spot); a line is cut into LineStep stretches, a leftover under
+    // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
 
     /// <summary>One place inside a bunker. X, Z: metres from its middle (+Z the front); Yaw: the way he looks, radians from the front; Arc: degrees he may shoot across. Kind: "mg", "rifle", "door" or "wait".</summary>
     public sealed record PortData(string Name, float X, float Z, float Yaw, float Arc, string Kind);
@@ -78,7 +81,10 @@ public sealed partial class BattleData
     public sealed record RallyData(float Around = 3);
     /// <summary>The Plough, the Engineers' digging machine. Most: at once. Crew: people on it. LineTeams, BuildTeams: it works as so many teams of Engineers on trench lines and on the rest.
     /// WorkReach: metres from its work. KeepAway: it backs off from bugs this near; Calm: seconds without them before it goes back.</summary>
-    public sealed record PloughData(int Most = 4, int Crew = 2, float Health = 3000, float LineTeams = 4, float BuildTeams = 2, float WorkReach = 6, float KeepAway = 80, float Calm = 20);
+    public sealed record PloughData(int Most = 4, int Crew = 2, float Health = 3000, float LineTeams = 4, float BuildTeams = 2, float WorkReach = 6, float KeepAway = 80, float Calm = 20,
+        float StandOff = 5.5f, float ReachMost = 7.5f, float Slew = 1.2f, float[]? Spoil = null, float Scoop = 3, float SpoilBank = 0.9f);
+    // Build 5 (AD; plough W4): it stands StandOff m from the piece it digs and reaches ReachMost; the deck slews at Slew rad/s; a scoop every Scoop seconds digs one piece; the spoil heap
+    // (Spoil: length, width, height in m) is dumped at the back toward base and counts as a bank SpoilBank m high.
     /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.
     /// Build 5 (C2; the men track): Light: the share of men going down whose wound is light (bandaged, up in the field); the rest are heavy (carried to the hospital). Heal: seconds a heavy wound
     /// needs in the hospital. HeavyBleed: seconds a bandaged heavy wound lies before he bleeds out if nobody carries him.</summary>
@@ -98,7 +104,13 @@ public sealed partial class BattleData
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
         int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
-        float HelpReach = 150, int MinSquads = 2, float Think = 2, float BunkerReach = 40);
+        float HelpReach = 150, int MinSquads = 2, float Think = 2, float BunkerReach = 40,
+        float HqNear = 400, float InnerClear = 15, float SupportGap = 35, float FieldClear = 60, float SideLong = 60, int SidesLeast = 6, int SidesMost = 16, float GateWide = 6, int SupportSides = 3,
+        float ReserveLong = 40, int OutlinesAhead = 3, float ThreatReach = 800, float ThreatHalfLife = 600, float HiveWeight = 20, float QuietWeight = 2, float CounterWait = 10,
+        float ReplanEvery = 6, float ReassignEvery = 10, float SideMargin = 0.25f, float CalmFor = 10, float GarrisonShare = 0.25f, int GarrisonMin = 1, float SowerBeyond = 150);
+    // Build 5 (Y 3 as check-Y corrected it, AE 30; commander W4): the base line follows the influence edge (innerClear outside it); defence in depth (support, field of fire, sides,
+    // gates, reserve, outlines); threats from bugs only, sticky (sideMargin, reassignEvery), re-planned at most every replanEvery s, the alarm off only after calmFor s quiet;
+    // on Advance a garrison (garrisonShare, at least garrisonMin) stays; its Sowers fire only at seen bugs sowerBeyond m past the base line.
 
     public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
