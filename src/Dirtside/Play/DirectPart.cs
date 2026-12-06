@@ -29,7 +29,7 @@ public sealed class DirectPart : IPlayPart
         ("W", "forward"), ("S", "back"), ("A", "left"), ("D", "right"), ("Shift", "sprint"), ("C", "crouch"), ("Z", "lie down"), ("R", "reload"), ("G", "grenade"), ("Space", "vault"), ("Q", "the launcher's tube"),
         ("1", "man 1"), ("2", "man 2"), ("3", "man 3"), ("4", "man 4"), ("5", "man 5"), ("6", "man 6"), ("7", "man 7"), ("8", "man 8"), ("9", "man 9"), ("Escape", "leave"), ("P", "pause"),
     ];
-    private const float Thrown = 3, Said = 3.5f, Chase = 9, ChaseUp = 4.5f;
+    private const float Thrown = 3, Said = 3.5f;
 
     private readonly PostGuess[] _ghosts = new PostGuess[64]; private readonly int[] _men = new int[9], _slots = new int[9]; private readonly float[] _health = new float[9]; private readonly DirectHud _hud = new(); private readonly DirectAim.Words _words = new();
     private DirectView _view; private Ride _ride; private int _body = -1, _index = -1, _group = -1, _gunner = -1, _menN, _lit = -1, _ghostN, _thrown = -1, _refresh;
@@ -97,7 +97,7 @@ public sealed class DirectPart : IPlayPart
         }
         else
         {
-            Scoped = input.RightDown; if (input.LeftDown) keys |= SteerKeys.Fire; if (Scoped) keys |= SteerKeys.Scope;
+            Scoped = input.RightDown && _ride != Ride.GunTank; /* the howitzer tank has no scope: its chase camera stays */ if (input.LeftDown) keys |= SteerKeys.Fire; if (Scoped) keys |= SteerKeys.Scope;
             if (_ride is Ride.GunTank or Ride.Tank || _ride == Ride.Truck) _aim = Ahead(c, 400); // the chase camera's aim: the ground at the crosshair
             input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false; input.Wheel = 0; input.MiddleDown = false; input.OverPanel = true; // nothing else answers the mouse
         }
@@ -159,7 +159,7 @@ public sealed class DirectPart : IPlayPart
             default:
             {
                 // The chase camera: behind and above the hull, turned by the mouse; right goes to the gunner's sight for as long as it is held.
-                var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * Chase + Vector3.UnitY * ChaseUp; Ease(scope && _ride != Ride.GunTank ? st.Truck?.ScopeFov ?? 20 : st.Fov, dt);
+                var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * st.ChaseBack + Vector3.UnitY * st.ChaseUp; Ease(scope && _ride != Ride.GunTank ? st.Truck?.ScopeFov ?? 20 : st.Fov, dt);
                 if (scope && _ride != Ride.GunTank) { eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp)); break; }
                 Hold(c, hand, PullIn(c, new Vector3(_eye.X, eyeY + 2.5f, _eye.Y), eye), Ahead3(_yaw, _pitch - 0.22f), Lens.Direct(_fov, st.FarClamp)); break;
             }

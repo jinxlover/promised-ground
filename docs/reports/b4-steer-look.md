@@ -50,3 +50,11 @@ Also run once: SteerTests (6 pass after the rule edits) and SaveTests.Everything
 - T with nobody under the cursor takes the squad's lowest slot (the sergeant). Fine?
 - A squad sent with the middle button stays there until you walk back to it.
 - The first-person rifle is two boxes on the screen (stand-in); men up close and the 1.2 km cut are yours to judge.
+
+## Review (wave 2 review, read only; the game was not run)
+Read the whole diff against the owner's words for items 1 and 2 and plan L. The T cycle (man, vehicle, howitzer tank), Esc, cursor catch and release, 1x, latching before the step ahead, commands standing down, the thrown follow, the aim view's rings, circle, arc, line and words are all there. No old/new switch, no per-frame garbage found in the steer path.
+Fixed:
+- **Howitzer tank chase view: the right button drew the black scope frame** over a picture that never zoomed (it has no scope). Right does nothing there now.
+- **The chase camera's distances were numbers in code** (9 m behind, 4.5 m up). Now `steer.chaseBack` / `steer.chaseUp` in data/battle/steer.json, with settings lines (Soldiers, Direct control). SteerData (Build4Data.cs) gets the two fields at its end.
+Left as they are (picture-only placements, noted): the gunner's eye heights (2.2, 1.5, 2.6 m) and the 3 s thrown follow. In a trench the eye stays at standing height even when crouched (the rules' word is "In a trench").
+Checks run once after the fix: DirectTests (6) and SettingsTests.ChangeCompare... pass; solution builds, no new warnings.
