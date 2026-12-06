@@ -157,7 +157,7 @@ def budget(name, lod):
     kind = model_kind(name)
     if kind == "tank":
         return 80000 if lod == "LOD0" else 20000
-    if kind in ("carrier", "truck") or name.startswith("ox_"):  # the Ox's pieces (build_ox.py): the truck's budget
+    if kind in ("carrier", "truck") or name.startswith(("ox_", "sower", "plough")):  # the Ox's pieces (build_ox.py), and Build 5's Sower and Plough families (whole, _damaged, _wreck, pieces): the truck's budget
         return 40000 if lod == "LOD0" else 12000
     if body_of(name) in BODY_BUDGET:
         return 8000 if name.endswith(".gore") else BODY_BUDGET[body_of(name)][("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]
@@ -549,6 +549,34 @@ def check_library(lib, py_names):
     return problems
 
 
+PLACES = os.path.join(os.path.dirname(MODELS), "places")
+
+
+def check_ruins(folder=PLACES):
+    """Build 5: every building's hand-made ruin, <name>_ruin.place, is a readable place file (DPL1, a JSON head with its name) whose intact <name>.place exists."""
+    problems = []
+    if not os.path.isdir(folder):
+        return problems
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith("_ruin.place"):
+            continue
+        data = open(os.path.join(folder, f), "rb").read()
+        if data[:4] != b"DPL1" or len(data) < 8:
+            problems.append(f"{f}: not a place file (DPL1)")
+            continue
+        size = struct.unpack_from("<I", data, 4)[0]
+        try:
+            head = json.loads(data[8:8 + size].decode("utf-8"))
+        except Exception as e:
+            problems.append(f"{f}: head unreadable: {e}")
+            continue
+        if head.get("name") != f[:-6]:
+            problems.append(f"{f}: its head names {head.get('name')!r}")
+        if not os.path.exists(os.path.join(folder, f[:-11] + ".place")):
+            problems.append(f"{f}: no intact {f[:-11]}.place beside it")
+    return problems
+
+
 def run(folder=MODELS, quiet=False, textures=TEXTURES):
     lib, py_names = library()
     failures = check_library(lib, py_names)
@@ -590,6 +618,9 @@ def run(folder=MODELS, quiet=False, textures=TEXTURES):
     for p in vram_problems:
         print("FAIL textures:", p)
     bad += len(vram_problems)
+    for p in check_ruins():
+        print("FAIL ruins:", p)
+        bad += 1
     print(f"{len(files)} assets checked, {bad} failing")
     return 1 if bad else 0
 

@@ -45,7 +45,7 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 
 | | Human ground | Bug ground |
 |---|---|---|
-| **Colour** | Grass goes yellow, then grey. Pale dug clay, cinders, wet black tracks | Greener than the wild land round it, in many greens |
+| **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet) |
 | **Line** | Straight. Cut across the land: fence, rail, ditch, belt, road | Curved. Follows slope and water: terraces, trails, channels |
 | **Edge** | Hard. A fence, and then nothing | Soft. You can't say where it starts |
 | **Trees** | Stumps in rows | Left, tended, or planted |
@@ -56,14 +56,14 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 | **Small life** | None | Birds, flies in the light, moving grass |
 
 **On the day we land all of it is theirs or wild,** and the only bare ground is the ring the ship burned.
-**How it changes.** It is slow, and it is in the ground, **never in a colour filter over a region.** First the feet, then the tracks, then the trees, then the green. Under fire human ground turns brown in a minute and stays. Ground that bugs take back greens from the craters outward, because craters hold water.
-**First colour guesses** (linear): tended green 0.07, 0.12, 0.04 · wild ash-olive 0.10, 0.12, 0.06 · worn 0.15, 0.14, 0.10 · dead 0.17, 0.165, 0.15.
+**How it changes.** It is slow, and it is in the ground, **never in a colour filter over a region.** First the feet, then the tracks, then the fungus. Under fire living ground turns to grey ash in a minute and stays. About half the planet is alive when we land: fungus in valleys, wet ground and woods; ash and basalt on high, dry ground. Nothing grows back in Build 5: the planet starts alive and humans kill it.
+**First colour guesses** (linear; they live in `data/battle/planet.json` "look", never in shaders): fungal mat 0.16, 0.11, 0.15 · fleshy undersides 0.30, 0.16, 0.15 · young caps 0.32, 0.28, 0.34 · wild ash 0.085, 0.080, 0.078 (charcoal, not black: our soldiers are black) · basalt 0.05, 0.048, 0.05 · dead ash-grey 0.17, 0.165, 0.16 · dug tephra 0.30, 0.29, 0.27.
 
 **Human works.** Tall, upright, symmetrical, repeated. Iron, black tar, poured grey, one orange panel. You can always see the join. Fire shows through narrow amber windows. They stand **on** the land, on a flat pad, with a bare ring round them. **They must be beautiful.** The viewer should want to live in there.
 **Bug works.** Low, round, ribbed, each one different. Turf, packed earth, resin, shell, copper-green ribs. You can't find the join. They are **in** the land, and roots go up the walls. **They must be alive:** breathing, dripping, crowded, warm. Frightening from outside, busy and calm within.
 
 **How the light treats them**
-- **One sun, the same for both.** Nobody gets villain light. No red sky over bugs, no gold halo over us. The light is honest, and that is why it hurts.
+- **One sun and one ember-red sky, the same for both.** Nobody gets villain light: the red sky is over everyone, us included, and no gold halo over us. The light is honest, and that is why it hurts.
 - **We fight the light.** Our smoke greys our own sun and lays a moving shadow on our own fields. We answer with fire, 1,900 K, and it is splendid: at dusk the furnace halls are the loveliest thing in sight, **and everything they shine on is dead.**
 - **They let it through.** Low sun goes *through* them: a Cask's amber belly, thin shell edges, wet leaves, a Stoup's skin of water in the air. Inside a mound: shafts of day, warm reflected light, and the Hearth.
 - **At night** we are hard bright lamps with black between, and we go dark at the alarm. They are nearly dark: slow breathing glow from a vent, a pale garden.
@@ -87,11 +87,11 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 Not murky. If a still looks like brown fog, it has failed. **Dirty things in clean light.**
 
 ## 2. Light and colour
-- Sun 18 to 30 degrees up, warm; sky fill cool. Shadows long enough to read what stands.
-- Ground: ash-olive grass, wet umber earth, chalk where it is dug, changed by whoever holds it (section 0). **Saturation is kept for what matters.**
-- **Humans:** dull black, soot grey, gun iron, a worn white chest, one orange shoulder. That is the default paint. Furnace light 1,900 K. **No brown plate.**
-- **Bugs:** shell colour says **what they are made of** (BUG_INDUSTRY.md). Flesh between plates: raw wine red. Blood: thick, wet, **violet-crimson when fresh, drying to black tar.** Acid clear to straw-yellow, and smoking. Resin amber to black. Gas a low pale haze. **Never neon, never glowing green.**
-- Human blood is red and there is less of it.
+- Sun 18 to 30 degrees up, warm, under one ember-red sky (dark maroon overhead, an ember haze band at the horizon); the shadow fill is rust, not cool blue. Shadows long enough to read what stands. Far land turns rust-grey; near land stays clean (no red fog over everything).
+- Ground: burnt and volcanic (grey ash, black basalt, a few thin cracks of dull deep-red glow, sparse and never near a base, never orange) plus alien living ground (fungus, purple-grey spores, tall organic spires). Water is black glass mirroring the ember sky. Changed by whoever holds it (section 0). **Saturation is kept for what matters.**
+- **Humans:** dull black, soot grey, gun iron, a worn white chest, one orange shoulder. That is the default paint, and it must read on grey ash. Furnace light 1,900 K. **No brown plate.**
+- **Bugs:** shell colour says **what they are made of** (BUG_INDUSTRY.md). Flesh between plates: raw wine red (flesh, not fluid). **Every bug fluid is purple and metallic** (wounds, drops, spatter, pools): it shimmers violet, blue and green-gold as it moves, and dulls as it sets. Acid and gas keep their own looks (acid clear to straw-yellow and smoking, gas a low pale haze). Resin amber to black. **Never neon, never glowing green.**
+- **Human blood is red** and there is less of it. It never passes for fungus flesh: brighter, wetter and redder than the mauve ground, and it dries dark.
 
 ## 3. Humans
 **Details and every reason:** [ARMS_AND_ARMOUR.md](design/ARMS_AND_ARMOUR.md), GAME_BIBLE.md 8.2 to 8.8. ✔ is the user's.
