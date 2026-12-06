@@ -50,6 +50,9 @@
   },
   "Dig": {
    "clip": "dig"
+  },
+  "Ride": {
+   "clip": "ride"
   }
  },
  "parts": [

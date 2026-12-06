@@ -143,13 +143,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
         first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_rod, _leg) = (first, first + 1);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
-        _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
+        var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs)
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
-        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); Current = this;
     }
 
@@ -195,6 +195,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             _slots[s].Seen = c.Sim.Tick;
         }
         for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
+        WrecksNow(c); // Build 5: the band that picks a damaged model, and the wrecks (CrowdVehicles.cs)
         _tickTime = c.TickTime; _tubeId = c.Sim is ICommanded steered && steered.Steering() is { Body: >= 0, Word: "Rocket tube" } held ? held.Body : -1; // the driven launcher raised his tube (BattleSim.Steer.cs StanceTube)
         foreach (ref readonly var h in c.Sim.Happenings)
         {
@@ -248,10 +249,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var on = Find(bodies[i].Carrier); if (on == _slotOfBody[i]) on = -1;
             if (on != slot.Carrier) { if (on >= 0 && slot.Carrier < 0 && bodies[i].Act == Act.Dead && _liftedCount < _lifted.Length) _lifted[_liftedCount++] = new Lifted(bodies[i].Id, slot.X1, slot.Z1); slot.Carrier = on; slot.Seat = 255; } // Build 4: the remains go with it; the gore takes up its pieces
             if (on < 0) continue;
-            if (_riderCount == _riders.Length) Array.Resize(ref _riders, _riderCount * 2); _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
+            if (_riderCount == _riders.Length) { Array.Resize(ref _riders, _riderCount * 2); Array.Resize(ref _riderPlace, _riders.Length); } _riderPlace[_riderCount] = bodies[i].Slot; _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
         }
         for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
-        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) continue; var free = BitOperations.TrailingZeroCount(~_seats[s.Carrier]); s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~_seats[s.Carrier]); /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
     }
 
     /// <summary>Big bodies don't stand inside each other: those the rules let overlap are moved apart, in the picture only, by a share of it each tick and
@@ -320,6 +321,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var info = _infos[b.Kind]; var k = _kindOf[b.Kind]; if (k < 0) { s.Kind = ushort.MaxValue; return; }
         if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
+        k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
@@ -572,9 +574,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Fill(FrameInfo frame)
     {
         // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
-        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
+        PlaceWrecks(); // Build 5 (C11): the wrecks (CrowdVehicles.cs)
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
@@ -586,8 +589,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var hull = _kinds[s.Kind]; var size = body.Place.W; var b = _blend; var rel = s.Rel0 + (s.Rel1 - s.Rel0) * b; var pitch = s.Pitch0 + (s.Pitch1 - s.Pitch0) * b;
         var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var old = new Vector3(body.OldPlace.X, body.OldPlace.Y, body.OldPlace.Z);
         var (_, _, gunAt, gunTurn) = Lay(hull, at, body.Turn, rel, pitch, size); var (_, _, oldGunAt, oldGunTurn) = Lay(hull, old, body.OldTurn, rel, pitch, size);
-        for (var k = 0; k < Math.Min(16, (int)s.Rods); k++) { var off = CrowdKind.SowerRod(k) * size; Piece(_rod, gunAt + Vector3.Transform(off, gunTurn), gunTurn, oldGunAt + Vector3.Transform(off, oldGunTurn), oldGunTurn, size, in body, s.Own); }
-        var info = _infos[_sowerOf]; var down = Math.Clamp(s.Legs0 + (s.Legs1 - s.Legs0) * b, 0, 1); var y = 0.55f + (info.Height * 0.42f + 0.25f - 0.55f) * (1 - down);
+        if (!SowerRockets(in s, in body, gunAt, gunTurn, oldGunAt, oldGunTurn)) for (var k = 0; k < Math.Min(16, (int)s.Rods); k++) { var off = CrowdKind.SowerRod(k) * size; Piece(_rod, gunAt + Vector3.Transform(off, gunTurn), gunTurn, oldGunAt + Vector3.Transform(off, oldGunTurn), oldGunTurn, size, in body, s.Own); } // Build 5: the model's rockets (CrowdVehicles.cs)
+        var info = _infos[_sowerOf]; var down = Math.Clamp(s.Legs0 + (s.Legs1 - s.Legs0) * b, 0, 1); if (SowerLegs(in s, in body, down)) return; var y = 0.55f + (info.Height * 0.42f + 0.25f - 0.55f) * (1 - down);
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) { var leg = new Vector3(-info.Radius * 1.55f, y, side * info.Radius * 0.62f) * size; Piece(_leg, at + Vector3.Transform(leg, body.Turn), body.Turn, old + Vector3.Transform(leg, body.OldTurn), body.OldTurn, size, in body, s.Own); }
     }
 
@@ -602,7 +605,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (s.Carrier >= 0 && !riders) return; // after those they ride
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
-        if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0)
+        if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !_isWreck[s.Kind]) // Build 5: a wreck stays upright
         {
             // No death clip: it rolls over and lies on its back or face.
             var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
@@ -616,7 +619,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
-        if (s.Kind == _sower && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
+        if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
@@ -672,7 +675,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private (Vector3, Quaternion) Riding(ref Slot s, Quaternion own)
     {
         ref var on = ref _slots[s.Carrier]; if (on.Kind == ushort.MaxValue || on.Seen == 0) return Where(ref s);
-        var kind = _kinds[on.Kind]; var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
+        var kind = _kinds[on.Kind]; if (OnBench(ref s, ref on, kind, out var benchAt, out var benchTurn)) return (benchAt, benchTurn); // Build 5: on the truck's benches (CrowdVehicles.cs)
+        var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
         return (at, Quaternion.Normalize(on.WasTurn * kind.TurnOf(on.WasPose.X, joint) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Id, 6) - 0.5f) * 0.9f)));
     }
 
@@ -690,13 +694,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
             foreach (var v in back) if (Math.Abs(v.X - p.X) < near && Math.Abs(v.Z - p.Z) < near && v.Y > y) y = v.Y;
             seats[i] = i == 64 && kind.Bed ? new Vector3(-kind.Radius * 0.35f, kind.Centre.Y * 0.75f, 0) : i == 64 && !kind.Source.Painted ? centre : p with { Y = y - 0.05f };
         }
+        if (kind.Seats.Length > 0) { for (var i = 0; i < 64; i++) seats[i] = kind.Seats[i % kind.Seats.Length].At; seats[64] = kind.HasBed ? kind.BedAt : seats[64]; } // Build 5: the sidecar's bench seats and load box
         _seatAt[k] = seats; return seats[seat];
     }
 
     /// <summary>The heap a body carries, where it was and where it is.</summary>
     private void Carry(in Slot s, CrowdKind kind, in CrowdPass.Body on)
     {
-        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = _heap; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = kind.Radius * (kind.Bed ? 0.8f : 0.42f) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
+        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = _heap; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = (kind.HasBed ? kind.BedHalf.X * 0.75f : kind.Radius * (kind.Bed ? 0.8f : 0.42f)) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
         Vector3 Spot(Vector4 place, Quaternion turn, float frame) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, at) * own, turn);
         _loads[l] = new CrowdPass.Body
         {

@@ -35,7 +35,7 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
-public sealed class CrowdKind
+public sealed partial class CrowdKind
 {
     /// <summary>A clip inside <see cref="Rows"/>: its first frame, how many, and how fast.</summary>
     public readonly record struct Baked(int First, int Frames, float Fps, bool Loops) { public float Length => (Frames - 1) / Fps; }
@@ -61,8 +61,8 @@ public sealed class CrowdKind
     public required CrowdLook[] Looks { get; init; }
     /// <summary>Joint and bind point of the "load" socket (-1: none, carried things go on top).</summary>
     public int LoadJoint { get; private set; } = -1;
-    /// <summary>A truck made of boxes: its load lies on the open bed behind the cab.</summary>
-    public bool Bed => Source.Model.Path == "generated:truck";
+    /// <summary>A truck made of boxes, or a model with a load box in its sidecar (Build 5: the truck's bed between the benches): its load lies on the bed behind the cab.</summary>
+    public bool Bed => HasBed || Source.Model.Path == "generated:truck";
     public Vector3[] JointAt { get; private set; } = [];
     /// <summary>Each joint's bind pose: joint frame to body frame.</summary>
     public Matrix4x4[] Bind { get; private set; } = [];
@@ -88,39 +88,19 @@ public sealed class CrowdKind
     /// crowd.vert slides the belt's texture by W times the share of a round fed, so the rounds move from the box into the gun as the gunner fires (CrowdPieces.cs counts them).</summary>
     public Vector4 Belt { get; private set; }
 
-    public static CrowdKind Load(KindInfo info, Action<string> say)
+    public static CrowdKind Load(KindInfo info, Action<string> say) => Load(info, say, AssetFolder.Find());
+
+    /// <summary>A kind from the files in <paramref name="assets"/> (the game's own folder, or a test's). A kind drawn from files reads its vehicle sidecar too (CrowdVehicle.cs): the turret
+    /// and gun of a hull, and (Build 5) the variants, seats, bed, rockets, legs and chain. A Plough whose arm is broken is drawn as boxes, said.</summary>
+    public static CrowdKind Load(KindInfo info, Action<string> say, string assets)
     {
-        var kind = LoadOne(info, say); if (kind.Source.Model.Path.EndsWith("_hull.glb", StringComparison.OrdinalIgnoreCase)) Ride(kind, info, say); return kind;
+        var kind = LoadOne(info, say, assets); if (kind.Source.Model.Path.StartsWith("generated:", StringComparison.Ordinal)) return kind;
+        return Vehicle(kind, info, say, assets) || info.Name != "plough" ? kind : Bake(info, Plough(), say);
     }
 
-    /// <summary>The turret and gun of a hull drawn from "&lt;name&gt;_hull.glb", from "&lt;name&gt;.vehicle.json". A missing or broken piece leaves the hull alone, said.</summary>
-    private static void Ride(CrowdKind hull, KindInfo info, Action<string> say)
+    private static CrowdKind LoadOne(KindInfo info, Action<string> say, string assets)
     {
-        var model = Path.GetFileNameWithoutExtension(hull.Source.Model.Path); var spec = Path.Combine(Path.GetDirectoryName(hull.Source.Model.Path)!, model[..^5] + ".vehicle.json");
-        if (!File.Exists(spec)) return;
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(spec)); var r = doc.RootElement; var pieces = r.GetProperty("pieces"u8);
-            static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
-            string[] names = [pieces.GetProperty("Turret"u8).GetString()!, pieces.GetProperty("Gun"u8).GetString()!]; var made = new CrowdKind[names.Length];
-            for (var k = 0; k < names.Length; k++)
-            {
-                var piece = LoadOne(info with { Name = names[k] }, say); if (!piece.Source.Model.Path.EndsWith(names[k] + ".glb", StringComparison.OrdinalIgnoreCase)) { say($"BROKEN FILE for {names[k]}: the {info.Name} is drawn without it"); return; }
-                made[k] = piece;
-            }
-            hull.TurretAt = V(r.GetProperty("turret_at"u8)); hull.GunAt = V(r.GetProperty("gun_at"u8)); hull.Pieces = made;
-            if (r.TryGetProperty("belt"u8, out var belt) && belt.GetProperty("uv_rect"u8) is var rect && hull.Source.Coat is not null)
-                hull.Belt = new Vector4(rect[0].GetSingle(), rect[2].GetSingle(), 0, Math.Clamp(belt.GetProperty("period_v"u8).GetSingle(), 0, 0.5f));
-        }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException or AssetException)
-        {
-            say($"BROKEN FILE {spec}, the {info.Name} is drawn without its turret: {e.Message}");
-        }
-    }
-
-    private static CrowdKind LoadOne(KindInfo info, Action<string> say)
-    {
-        var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
+        var glb = Path.Combine(assets, "models", info.Name + ".glb");
         // Build 4 (item 11): a kind without files of its own that is drawn as another (the colony's colonist is a worker, never a rifleman).
         if (!File.Exists(glb) && DrawnAs.TryGetValue(info.Name, out var like) && File.Exists(Path.Combine(assets, "models", like + ".glb")))
         {
@@ -204,7 +184,7 @@ public sealed class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces)
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["plough"] = "plough_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces). Build 5 (AD 10.1): the Plough is drawn from its hull, its arm riding it
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
@@ -223,8 +203,17 @@ public sealed class CrowdKind
     /// rack of 4 x 4 open rails that faces forward over the cab and tilts with the rack's elevation. Its 16 rods (one a rocket) and its two legs are drawn by the crowd (CrowdPart.cs).
     /// Readable: cab in front, rack up or down, how many rockets are left, legs down or up. Each colour is its own tinted material; the band at the rack's mouth is orange here (the
     /// model's band wears the scheme's band zone, CrowdPaint.SowerBand).</summary>
-    public static CrowdKind Sower(KindInfo truck, Action<string> say)
+    public static CrowdKind Sower(KindInfo truck, Action<string> say) => Sower(truck, say, AssetFolder.Find());
+
+    /// <summary>Build 5 (C4, vehicles-wire): the Sower's model when its files are there (sower_hull.glb with its mount and rack riding it, its rockets, legs and variants, sower.vehicle.json);
+    /// else, or when they are broken (said), the stand-in below.</summary>
+    public static CrowdKind Sower(KindInfo truck, Action<string> say, string assets)
     {
+        if (File.Exists(Path.Combine(assets, "models", "sower_hull.glb")))
+        {
+            var model = Load(truck with { Name = "sower_hull" }, say, assets); if (model.Source.Model.Path.EndsWith("sower_hull.glb", StringComparison.OrdinalIgnoreCase) && model.Pieces.Length >= 2) return model;
+            say("BROKEN FILE for sower_hull: the Sower is drawn as boxes");
+        }
         float h = truck.Height, r = truck.Radius; var info = truck with { Name = "sower" };
         (string Material, Vector4 Tint)[] paints = [("metal", new(0.10f, 0.10f, 0.105f, 1)), ("metal", new(0.05f, 0.05f, 0.055f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.24f, 0.24f, 0.25f, 1))];
         var body = new List<(Vector3, Vector3)> { (new(r * 1.05f, h * 0.58f, 0), new(r * 0.45f, h * 0.40f, r * 0.62f)), (new(r * 1.62f, h * 0.36f, 0), new(r * 0.16f, h * 0.16f, r * 0.55f)), (new(-r * 0.35f, h * 0.31f, 0), new(r * 1.35f, h * 0.06f, r * 0.66f)) };
@@ -255,23 +244,23 @@ public sealed class CrowdKind
         return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
     }
 
-    /// <summary>STAND-IN for the Plough (plan J section 5; metres, +X the front): a white blade in front, a big toothed digging wheel behind, a low black cab with our one orange roof plate.
-    /// 9 m long, 3.4 wide and high. Each colour is its own tinted material, so the parts read apart (one painted look would make it all one colour).</summary>
+    /// <summary>STAND-IN for the Plough (Build 5, AD 10.6: reshaped to the remade design; metres, +X the front): two tracks, a turning deck with the cab on its left front and our one orange
+    /// roof plate, a counterweight behind, the rear blade, and the arm stowed: a pale boom forward from its pin, the dark stick folded back under it, the iron scoop low ahead of the front
+    /// idler. Still: the arm does not move. Each colour is its own tinted material, so the parts read apart.</summary>
     private static CrowdSource Plough()
     {
         (string Material, Vector4 Tint)[] paints = [("metal", new(0.06f, 0.06f, 0.065f, 1)), ("metal", new(0.13f, 0.13f, 0.13f, 1)), ("paint", new(0.86f, 0.85f, 0.80f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.30f, 0.30f, 0.32f, 1)), ("planks", new(0.70f, 0.70f, 0.66f, 1))];
-        var black = new List<(Vector3, Vector3)> { (new(-0.2f, 1.4f, 0), new(2.8f, 0.5f, 1.3f)), (new(0.9f, 2.6f, 0), new(1.0f, 0.7f, 1.1f)), (new(2.8f, 0.9f, 1.2f), new(0.6f, 0.1f, 0.1f)), (new(2.8f, 0.9f, -1.2f), new(0.6f, 0.1f, 0.1f)), (new(-3.0f, 1.6f, 0), new(0.8f, 0.2f, 0.2f)) };
-        var soot = new List<(Vector3, Vector3)> { (new(-0.2f, 0.5f, 1.35f), new(3.2f, 0.5f, 0.35f)), (new(-0.2f, 0.5f, -1.35f), new(3.2f, 0.5f, 0.35f)) };
-        var white = new List<(Vector3, Vector3)> { (new(3.5f, 0.75f, 0), new(0.15f, 0.65f, 1.7f)), (new(1.92f, 2.6f, 0), new(0.025f, 0.25f, 0.4f)) };
-        var orange = new List<(Vector3, Vector3)> { (new(0.9f, 3.34f, 0), new(1.1f, 0.04f, 1.2f)) };
-        var iron = new List<(Vector3, Vector3)> { (new(-3.9f, 1.2f, 0), new(1.2f, 1.2f, 0.6f)) };
-        for (var k = 0; k < 8; k++) { var a = k * MathF.Tau / 8; orange.Add((new(-3.9f + 1.25f * MathF.Cos(a), 1.2f + 1.25f * MathF.Sin(a), 0), new(0.15f, 0.15f, 0.62f))); }
-        var timber = new List<(Vector3, Vector3)> { (new(-0.6f, 2.1f, 1.1f), new(1.5f, 0.25f, 0.2f)), (new(-0.6f, 2.1f, -1.1f), new(1.5f, 0.25f, 0.2f)) };
+        var black = new List<(Vector3, Vector3)> { (new(0, 1.3f, 0), new(1.5f, 0.15f, 1.5f)), (new(0.6f, 2.05f, -0.85f), new(0.75f, 0.6f, 0.6f)), (new(-1.5f, 1.75f, 0), new(0.4f, 0.4f, 1.3f)), (new(4.9f, 1.0f, 0.25f), new(0.75f, 0.16f, 0.18f)), (new(4.05f, 0.62f, 0.25f), new(0.35f, 0.14f, 0.18f)) }; // deck, cab, counterweight, the stick folded back in two steps
+        var soot = new List<(Vector3, Vector3)> { (new(0, 0.5f, 1.4f), new(2.4f, 0.5f, 0.3f)), (new(0, 0.5f, -1.4f), new(2.4f, 0.5f, 0.3f)), (new(-2.75f, 0.6f, 0), new(0.12f, 0.45f, 1.7f)) }; // tracks, the rear blade
+        var white = new List<(Vector3, Vector3)> { (new(3.65f, 1.7f, 0.25f), new(2.9f, 0.25f, 0.22f)), (new(-1.92f, 1.75f, 0), new(0.025f, 0.25f, 0.4f)) }; // the boom, the counterweight's number
+        var orange = new List<(Vector3, Vector3)> { (new(0.6f, 2.67f, -0.85f), new(0.5f, 0.03f, 0.45f)) };
+        var iron = new List<(Vector3, Vector3)> { (new(3.4f, 0.42f, 0.25f), new(0.55f, 0.38f, 0.62f)) }; // the scoop
+        var timber = new List<(Vector3, Vector3)> { (new(-0.3f, 1.85f, 1.3f), new(0.9f, 0.15f, 0.15f)) };
         List<(Vector3, Vector3)>[] parts = [black, soot, white, orange, iron, timber];
         var model = new Model
         {
             Path = "generated:plough", Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
-            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-5.1f, 0, -1.7f), BoundsMax = new Vector3(3.7f, 3.4f, 1.7f), Radius = 4.8f,
+            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-2.9f, 0, -1.7f), BoundsMax = new Vector3(6.6f, 2.7f, 1.7f), Radius = 6.8f,
         };
         return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
     }
