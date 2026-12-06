@@ -1,5 +1,5 @@
 {
-  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; until a group has real takes the game plays its 'fallback' (and 'farFallback') group from today's bank, by itself, per group. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
+  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
   "master": 5,
   "menuDuck": 0.45,
   "speedOfSound": 343,
@@ -71,6 +71,36 @@
     "deathsPerTick": 3,
     "massDeathCount": 12
   },
+  "hooks": {
+    "_": "How the live game turns what happens into sound (Play/PlaySound.cs): how many of each kind a tick passes on, how far engines, machines, fires, diggers and the bugs' links are heard, the shovel's rhythm (seconds), the swarm bed's level (dB at one bug, dB more per doubling), the rocket's sound speed (m/s), far fighting (metres, and how much fighting is a full bed), the yard's cell (metres, as works.json yards.cell), the least seconds between two order answers.",
+    "shots": 9,
+    "blasts": 6,
+    "hits": 3,
+    "engines": 8,
+    "engineWithin": 250,
+    "engineTopSpeed": 12,
+    "machines": 6,
+    "machineWithin": 150,
+    "fires": 6,
+    "fireWithin": 200,
+    "diggers": 4,
+    "digWithin": 60,
+    "digEvery": 1.1,
+    "links": 3,
+    "linkWithin": 300,
+    "swarmCellLeast": 25,
+    "swarmCellMost": 200,
+    "swarmDbPerDoubling": 3,
+    "swarmDbAtOne": -9,
+    "chitterQuietAfterDeath": 1.5,
+    "massWithin": 20,
+    "rocketSpeed": 150,
+    "rocketMostSeconds": 4.5,
+    "distantFrom": 300,
+    "distantFull": 30,
+    "yardCell": 1.5,
+    "orderEvery": 0.12
+  },
   "sounds": {
     "rifle": {
       "takes": "shot_rifle_near",
@@ -81,9 +111,7 @@
       "pitch": 0.6,
       "vol": 1.5,
       "max": 6,
-      "class": 2,
-      "fallback": "shot_762r_near",
-      "farFallback": "shot_762r_far"
+      "class": 2
     },
     "machine_gun": {
       "takes": "shot_mg_auto",
@@ -94,9 +122,7 @@
       "pitch": 0.4,
       "vol": 1.0,
       "max": 6,
-      "class": 2,
-      "fallback": "shot_50_auto",
-      "farFallback": "shot_50_far"
+      "class": 2
     },
     "launcher": {
       "takes": "launch_rocket",
@@ -106,8 +132,7 @@
       "pitch": 0.8,
       "vol": 1.5,
       "max": 3,
-      "class": 1,
-      "fallback": "rocket_launch"
+      "class": 1
     },
     "howitzer_fire": {
       "takes": "gun_howitzer_near",
@@ -118,9 +143,7 @@
       "pitch": 0.7,
       "vol": 1.0,
       "max": 6,
-      "class": 1,
-      "fallback": "gun_tank_near",
-      "farFallback": "gun_tank_far"
+      "class": 1
     },
     "mortar_fire": {
       "takes": "gun_mortar",
@@ -131,9 +154,7 @@
       "pitch": 0.8,
       "vol": 1.0,
       "max": 6,
-      "class": 1,
-      "fallback": "gun_tank_near",
-      "farFallback": "gun_tank_far"
+      "class": 1
     },
     "shell_flight": {
       "takes": "shell_incoming",
@@ -159,8 +180,7 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 8,
-      "class": 1,
-      "fallback": "exp_155_near"
+      "class": 1
     },
     "blast_81": {
       "layers": [
@@ -175,8 +195,7 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 6,
-      "class": 1,
-      "fallback": "exp_81_near"
+      "class": 1
     },
     "hit_body": {
       "takes": "hit_flesh",
@@ -186,8 +205,7 @@
       "pitch": 1.5,
       "vol": 3.0,
       "max": 4,
-      "class": 4,
-      "fallback": "strike_snow"
+      "class": 4
     },
     "hit_bug": {
       "takes": "hit_shell",
@@ -197,8 +215,7 @@
       "pitch": 2.0,
       "vol": 3.0,
       "max": 4,
-      "class": 3,
-      "fallback": "strike_snow"
+      "class": 3
     },
     "bug_chitter": {
       "takes": "bug_chitter",
@@ -218,6 +235,16 @@
       "pitch": 1.5,
       "vol": 2.5,
       "max": 4,
+      "class": 3
+    },
+    "bug_death_mass": {
+      "takes": "bug_death_mass",
+      "cat": "bugs",
+      "db": -14,
+      "ref": 12,
+      "pitch": 1.0,
+      "vol": 2.0,
+      "max": 2,
       "class": 3
     },
     "bug_swarm": {
@@ -270,8 +297,7 @@
       "cat": "fire",
       "db": -12,
       "ref": 8,
-      "loop": true,
-      "fallback": "fire"
+      "loop": true
     },
     "human_death": {
       "takes": "kit_fall",
@@ -289,16 +315,14 @@
       "db": -14,
       "ref": 10,
       "loop": true,
-      "pitchBySpeed": 5,
-      "fallback": "engine_truck"
+      "pitchBySpeed": 5
     },
     "plough": {
       "takes": "plough_run",
       "cat": "vehicles",
       "db": -12,
       "ref": 12,
-      "loop": true,
-      "fallback": "engine_tank"
+      "loop": true
     },
     "built_ours": {
       "takes": "build_clank",
@@ -328,8 +352,7 @@
       "pitch": 1.0,
       "vol": 1.5,
       "max": 3,
-      "class": 1,
-      "fallback": "debris_earth"
+      "class": 1
     },
     "alarm": {
       "takes": "siren",
@@ -380,8 +403,7 @@
       "takes": "wind_field",
       "cat": "ambience",
       "db": -14,
-      "loop": true,
-      "fallback": "wind"
+      "loop": true
     },
     "distant_battle": {
       "takes": "war_far",
@@ -390,7 +412,7 @@
       "loop": true
     },
     "rocket_launch": {
-      "takes": "rocket_launch",
+      "takes": "launch_rocket",
       "cat": "weapons",
       "db": -9,
       "ref": 10,
@@ -400,11 +422,12 @@
       "class": 1
     },
     "rocket_flight": {
-      "takes": "rocket_flight",
+      "takes": "rocket_burn",
       "cat": "weapons",
       "db": -14,
       "ref": 12,
-      "loop": true
+      "loop": true,
+      "fadeOut": 0.15
     },
     "thump": {
       "takes": "thump",
@@ -442,8 +465,7 @@
       "db": -12,
       "ref": 12,
       "loop": true,
-      "pitchBySpeed": 4,
-      "fallback": "engine_tank"
+      "pitchBySpeed": 4
     },
     "tank_cannon": {
       "takes": "tank_cannon",
@@ -454,9 +476,7 @@
       "pitch": 0.7,
       "vol": 1.0,
       "max": 4,
-      "class": 1,
-      "fallback": "gun_tank_near",
-      "farFallback": "gun_tank_far"
+      "class": 1
     },
     "belt": {
       "takes": "belt_run",
@@ -470,16 +490,14 @@
       "cat": "fire",
       "db": -20,
       "ref": 8,
-      "loop": true,
-      "fallback": "fire"
+      "loop": true
     },
     "boiler": {
       "takes": "boiler_hiss",
       "cat": "vehicles",
       "db": -20,
       "ref": 8,
-      "loop": true,
-      "fallback": "smoke_hiss"
+      "loop": true
     },
     "steam_engine": {
       "takes": "steam_engine",
@@ -514,9 +532,7 @@
       "pitch": 1.0,
       "vol": 1.0,
       "max": 6,
-      "class": 1,
-      "fallback": "exp_grenade_near",
-      "farFallback": "exp_81_far"
+      "class": 1
     },
     "debris_after": {
       "takes": "debris_dirt",
@@ -527,8 +543,7 @@
       "vol": 1.5,
       "max": 5,
       "class": 4,
-      "after": 0.7,
-      "fallback": "debris_earth"
+      "after": 0.7
     }
   },
   "scene": {

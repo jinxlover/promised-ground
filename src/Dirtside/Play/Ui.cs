@@ -117,10 +117,13 @@ public sealed class Ui(UiPass pass) : IUi
 
     private string Name(string text) { var key = _pid + "/" + text; var n = _names[key] = _names.GetValueOrDefault(key) + 1; return n == 1 ? key : key + "#" + n; }
 
+    /// <summary>Presses of anything in any panel since the game began (the interface click sound, Play/PlaySound.cs).</summary>
+    public static long Clicks { get; private set; }
+
     private (bool Hover, bool Held, bool Clicked) Touch(string id, Vector2 at, Vector2 size)
     {
         var m = _mouse * Scale; var on = _hot == _p && _p is not null && Inside(_mouse, at, size) && m.X >= _clip.X && m.Y >= _clip.Y && m.X < _clip.Z && m.Y < _clip.W; if (on && _pressed && _active is null) _active = id; var held = _active == id;
-        var clicked = held && _released && on; if (_call != "") { _called[_call] = (new UiPlace(at, size), _frame); if (clicked) Deeds?.Did("press " + _call); _call = ""; } return (on && (_active is null || held), held, clicked);
+        var clicked = held && _released && on; if (clicked) Clicks++; /* the sounds track: PlaySound clicks once per press */ if (_call != "") { _called[_call] = (new UiPlace(at, size), _frame); if (clicked) Deeds?.Did("press " + _call); _call = ""; } return (on && (_active is null || held), held, clicked);
     }
 
     // ---- Names, so that the tutorial can point at things and knows when they were pressed

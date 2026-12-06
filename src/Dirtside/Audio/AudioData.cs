@@ -13,6 +13,40 @@ public sealed record DuckData(float TriggerKg, float Within, float Db, float Att
 /// <summary>The numbers the bug sounds use (data/audio.json "swarm"); the sounds track reads them.</summary>
 public sealed record SwarmData(int Grid, float ChitterPerSecond, float ChitterWithin, float ChitterMaxZoom, int DeathsPerTick, int MassDeathCount);
 
+/// <summary>How the live game turns what happens into sound (data/audio.json "hooks", the sounds track): how many of each kind a tick passes on,
+/// how far engines, machines, diggers and links are heard from, and the rhythm of digging. Missing numbers take these first values.</summary>
+public sealed record HookData
+{
+    public int Shots { get; init; } = 9;
+    public int Blasts { get; init; } = 6;
+    public int Hits { get; init; } = 3;
+    public int Engines { get; init; } = 8;
+    public float EngineWithin { get; init; } = 250;
+    /// <summary>Metres a second at which an engine sounds flat out (its pitchBySpeed reached).</summary>
+    public float EngineTopSpeed { get; init; } = 12;
+    public int Machines { get; init; } = 6;
+    public float MachineWithin { get; init; } = 150;
+    public int Fires { get; init; } = 6;
+    public float FireWithin { get; init; } = 200;
+    public int Diggers { get; init; } = 4;
+    public float DigWithin { get; init; } = 60;
+    public float DigEvery { get; init; } = 1.1f;
+    public int Links { get; init; } = 3;
+    public float LinkWithin { get; init; } = 300;
+    public float SwarmCellLeast { get; init; } = 25;
+    public float SwarmCellMost { get; init; } = 200;
+    public float SwarmDbPerDoubling { get; init; } = 3;
+    public float SwarmDbAtOne { get; init; } = -9;
+    public float ChitterQuietAfterDeath { get; init; } = 1.5f;
+    public float MassWithin { get; init; } = 20;
+    public float RocketSpeed { get; init; } = 150;
+    public float RocketMostSeconds { get; init; } = 4.5f;
+    public float DistantFrom { get; init; } = 300;
+    public float DistantFull { get; init; } = 30;
+    public float YardCell { get; init; } = 1.5f;
+    public float OrderEvery { get; init; } = 0.12f;
+}
+
 /// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
 public sealed record Song(string Name, string File, float TrimDb);
 
@@ -52,6 +86,8 @@ public sealed class AudioData
     public IReadOnlyDictionary<string, SoundDef> Sounds { get; private init; } = new Dictionary<string, SoundDef>();
     public required SceneSounds Scene { get; init; }
     public required MusicData Music { get; init; }
+    /// <summary>How happenings become sounds in the live game (optional block "hooks").</summary>
+    public HookData Hooks { get; init; } = new();
     /// <summary>Where it was read from (a path, or "built in").</summary>
     public string From { get; private init; } = "";
 
@@ -150,8 +186,24 @@ public sealed class AudioData
                 }
                 return songs.ToArray();
             }
+            var hooks = new HookData();
+            if (root.TryGetProperty("hooks"u8, out var hk))
+            {
+                p.Object(hk, "\"hooks\"");
+                float H(string n, float usual, float min = 0, float max = 100000) => p.Number(hk, n, "hooks", usual, min, max);
+                hooks = new HookData
+                {
+                    Shots = (int)H("shots", 9, 1, 64), Blasts = (int)H("blasts", 6, 1, 64), Hits = (int)H("hits", 3, 1, 64), Engines = (int)H("engines", 8, 0, 32), EngineWithin = H("engineWithin", 250), EngineTopSpeed = H("engineTopSpeed", 12, 0.1f),
+                    Machines = (int)H("machines", 6, 0, 32), MachineWithin = H("machineWithin", 150), Fires = (int)H("fires", 6, 0, 32), FireWithin = H("fireWithin", 200),
+                    Diggers = (int)H("diggers", 4, 0, 32), DigWithin = H("digWithin", 60), DigEvery = H("digEvery", 1.1f, 0.1f), Links = (int)H("links", 3, 0, 16), LinkWithin = H("linkWithin", 300),
+                    SwarmCellLeast = H("swarmCellLeast", 25, 1), SwarmCellMost = H("swarmCellMost", 200, 1), SwarmDbPerDoubling = H("swarmDbPerDoubling", 3, 0, 24), SwarmDbAtOne = H("swarmDbAtOne", -9, -80, 24),
+                    ChitterQuietAfterDeath = H("chitterQuietAfterDeath", 1.5f), MassWithin = H("massWithin", 20), RocketSpeed = H("rocketSpeed", 150, 1), RocketMostSeconds = H("rocketMostSeconds", 4.5f, 0.1f),
+                    DistantFrom = H("distantFrom", 300), DistantFull = H("distantFull", 30, 1), YardCell = H("yardCell", 1.5f, 0.01f), OrderEvery = H("orderEvery", 0.12f),
+                };
+            }
             var data = new AudioData
             {
+                Hooks = hooks,
                 From = from,
                 MasterDb = p.Number(root, "master", "the file"),
                 MenuDuck = p.Number(root, "menuDuck", "the file", 0.45f, 0, 1),

@@ -8,33 +8,25 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Play;
 
 /// <summary>
-/// The battle's sound, from what happened in each tick, and the soundtrack. Only the loudest of a tick are passed on (where the ears are, which is above the
-/// place looked at and further off when zoomed out), and the mixer plays each when its sound arrives, duller with distance, and lets the quietest give way.
-/// Sounds by name from data/audio.json. The cues are this class's own few, filled again each tick (the mixer copies them): nothing is allocated per tick.
+/// The battle's sound, from what happened in each tick, and the soundtrack. The hearing (<see cref="Hearing"/>) turns the tick's happenings,
+/// the bodies and the buildings into sounds; the mixer plays each when its sound arrives, duller with distance, and lets the quietest give way.
 /// </summary>
 public sealed class PlaySound : IDisposable
 {
-    private const int Shots = 9, Blasts = 6, Hits = 3;
-    private sealed class Slot { public readonly Cue Cue = new(AudioData.Current.Sound("rifle"), 0, Vector3.Zero, 0, "battle"); public float Loud; public bool Used; }
-    private readonly LiveAudio _audio; private readonly SoundBank _bank;
-    private readonly Slot[] _shots = Make(Shots), _blasts = Make(Blasts), _hits = Make(Hits), _debris = Make(Blasts);
-    private readonly Cue[] _send = new Cue[Shots + Blasts * 2 + Hits]; private int _seed; private double _wasTime; private float _rate; private int _epoch; private Listener _ears;
-    private readonly SoundDef _rifle, _gun, _launcher, _howitzer, _mortar, _blast155, _blast81, _grenade, _hit, _debrisAfter;
-    private readonly DuckData _duck;
-    /// <summary>The last time (battle seconds) a shot or a blast was heard: the soundtrack's "fighting" outside a war.</summary>
-    private double _foughtAt = double.NegativeInfinity;
-    public long Heard { get; private set; }
+    private readonly LiveAudio _audio;
+    private readonly Hearing _hearing;
+    private double _wasTime; private float _rate; private int _epoch;
+    public long Heard => _hearing.Heard;
     public LiveAudio Audio => _audio;
-
-    private static Slot[] Make(int n) { var s = new Slot[n]; for (var i = 0; i < n; i++) s[i] = new Slot(); return s; }
+    public Hearing Hearing => _hearing;
 
     public PlaySound(SoundBank bank, OrbitCamera camera, float aspect, float volume, bool silent)
     {
-        var d = AudioData.Current; _bank = bank; _duck = d.Duck;
-        (_rifle, _gun, _launcher, _howitzer, _mortar) = (d.Sound("rifle"), d.Sound("machine_gun"), d.Sound("launcher"), d.Sound("howitzer_fire"), d.Sound("mortar_fire"));
-        (_blast155, _blast81, _grenade, _hit, _debrisAfter) = (d.Sound("blast_155"), d.Sound("blast_81"), d.Sound("blast_grenade"), d.Sound("hit_body"), d.Sound("debris_after"));
+        var d = AudioData.Current;
         var wind = new List<Cue>(); for (var side = 0; side < 2; side++) wind.Add(new Cue(d.Sound("wind"), 0, Vector3.Zero, side, "wind") { Positional = false, Pan = side == 0 ? -0.7f : 0.7f, Persistent = true, FadeIn = 1.5f });
-        _ears = Listener.From(camera, aspect); _audio = LiveAudio.Start(bank, wind, _ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music));
+        var ears = Listener.From(camera, aspect);
+        _audio = LiveAudio.Start(bank, wind, ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music));
+        _hearing = new Hearing(new LiveOut(_audio), bank) { Ears = ears };
     }
 
     public float Volume { set => _audio.Volume = value; }
@@ -44,50 +36,445 @@ public sealed class PlaySound : IDisposable
     public void Music(bool fighting, bool menu, float volume) => _audio.Music(fighting, menu, volume);
 
     /// <summary>A shot or a blast was heard in the last few seconds of battle time (data/audio.json music.fightingWithin). A clock that went back (a new battle) forgets the old one's fighting.</summary>
-    public bool FoughtLately(double now) { var d = now - _foughtAt; if (d < 0) { _foughtAt = double.NegativeInfinity; return false; } /* a new battle: its clock began again */ return d < AudioData.Current.Music.FightingWithin; }
+    public bool FoughtLately(double now) => _hearing.FoughtLately(now);
 
     /// <summary>Right after a tick, with its happenings.</summary>
-    public void Tick(LiveContext c)
+    public void Tick(LiveContext c) => _hearing.Tick(c.Sim, c.TickTime);
+
+    /// <summary>Once a frame: the clock as the battle really runs (a PC that can't keep up plays slower, the sound with it), where the ears are, and the interface's clicks and order answers.</summary>
+    public void Frame(double time, float dt, bool stands, OrbitCamera camera, float aspect, double originX = 0, double originZ = 0)
     {
-        Clear(_shots); Clear(_blasts); Clear(_hits);
-        foreach (ref readonly var h in c.Sim.Happenings)
+        var ears = Listener.From(camera, aspect); ears = ears with { Position = ears.Position + new Vector3((float)originX, 0, (float)originZ) }; _hearing.Ears = ears;
+        var now = dt > 0 ? (float)((time - _wasTime) / dt) : 0; if (time < _wasTime || time > _wasTime + 2) { _epoch++; now = _rate; } _wasTime = time; _rate = stands ? 0 : _rate <= 0 ? now : _rate + (Math.Clamp(now, 0, 6) - _rate) * Math.Clamp(dt * 4, 0, 1); _audio.Update((float)time, _rate, _epoch, ears);
+        _hearing.Frame(time);
+    }
+
+    public void Dispose() => _audio.Dispose();
+}
+
+/// <summary>
+/// What the ears make of each tick. Every group in data/audio.json "sounds" is hooked here:
+/// <list type="bullet">
+/// <item>Happenings: shots by calibre and weapon (rifle, machine gun, launcher and rocket, mortar, howitzer, glue spray, flame), blasts by size
+/// (glue splash, fuel burst, a rocket's end), hits and torn parts (ours or theirs), deaths (ours plain; theirs quiet, a mass take for many),
+/// built (ours clank, theirs soil), wrecked, fire (a loop for as long as it burns), horn, alarm, research, unloading and moulting, thrown bodies
+/// landing, the fence's thumps, the ground heaving over a tunnel, tank rounds.</item>
+/// <item>Bodies, in one pass: the swarm and its chitter and links (<see cref="PlayBugSound"/>), engines of the nearest vehicles by speed,
+/// the shovels of the nearest diggers.</item>
+/// <item>Shells in flight (<see cref="BattleSim.CopyShells"/>): the incoming sound before they land. Rockets: a flight loop from ignition to end.</item>
+/// <item>The war's buildings: furnaces, boilers, steam engines, pumps, electric mines (buildings and yard things) and running belts hum while they work.</item>
+/// <item>Far fighting: the distant battle bed. The interface: a click per press, an answer per order (read from the battle's recording).</item>
+/// </list>
+/// Only the loudest few of each kind per tick are passed on (data/audio.json "hooks"). Its cues and lists are its own, filled again each tick:
+/// nothing is allocated per tick.
+/// </summary>
+public sealed class Hearing
+{
+    private const float Dt = 1f / ISimView.TicksPerSecond;
+    private enum Need : byte { None, Hit, Death }
+    private sealed class Slot { public readonly Cue Cue = new(AudioData.Current.Sound("rifle"), 0, Vector3.Zero, 0, "battle"); public float Loud; public bool Used; public int Body; public Need Need; }
+
+    private readonly ISoundOut _out; private readonly SoundBank _bank; private readonly HookData _k; private readonly DuckData _duck; private readonly SwarmData _swarmData;
+    private readonly Slot[] _shots, _blasts, _hits, _debris, _deaths, _misc;
+    private readonly Cue[] _send;
+    private readonly SoundDef _rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar, _blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter,
+        _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research,
+        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant;
+    private readonly PlayBugSound _bugs;
+    private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops;
+    private int _seed;
+    /// <summary>The last time (battle seconds) a shot or a blast was heard: the soundtrack's "fighting" outside a war.</summary>
+    private double _foughtAt = double.NegativeInfinity;
+    public long Heard { get; private set; }
+    public Listener Ears { get; set; }
+    public PlayBugSound Bugs => _bugs;
+    /// <summary>Loops kept now (checks).</summary>
+    public int Loops => _bugs.Loops + _engines.Count + _machines.Count + _fires.Count + _far.Count + _rocketLoops.Count;
+
+    // Bodies whose side decides the sound (hits, torn parts, deaths): ids wanted this tick and what was found.
+    private readonly int[] _wantId; private readonly Side[] _wantSide; private int _wantN;
+    // Per kind of body or place, worked out when the kinds change.
+    private int _kindsSeen = -1; private SoundDef?[] _kindEngine = new SoundDef?[64]; private bool[] _kindBeadle = new bool[64], _kindLink = new bool[64];
+    // Nearest vehicles and diggers this tick.
+    private readonly int[] _engIdx, _digIdx; private readonly float[] _engD, _digD; private int _engN, _digN;
+    // Fires burning: where and until when (battle seconds).
+    private readonly double[] _fireX = new double[64], _fireZ = new double[64], _fireUntil = new double[64]; private int _fireNext;
+    private readonly int[] _fireIdx; private readonly float[] _fireD; private int _fireN;
+    // Rockets in flight.
+    private readonly Vector3[] _rocketAt = new Vector3[16], _rocketDir = new Vector3[16]; private readonly double[] _rocketT0 = new double[16]; private readonly bool[] _rocketOn = new bool[16];
+    // Shells, buildings, yards: buffers of their own.
+    private readonly ShellView[] _shellsNow = new ShellView[512];
+    private readonly BuildingNow[] _buildings = new BuildingNow[2048];
+    private readonly SteamPiece[] _steam = new SteamPiece[512];
+    private readonly YardView[] _yards = new YardView[16]; private readonly YardThing[] _things = new YardThing[2048]; private readonly LaneStrip[] _lanes = new LaneStrip[1024];
+    private readonly float[] _machD; private readonly Vector3[] _machAt; private readonly SoundDef?[] _machDef; private readonly long[] _machKey; private int _machN;
+    private double _farHeat, _lastTick = double.NegativeInfinity; private long _tick;
+    // The interface.
+    private long _clicksSeen = -1; private BattleTape? _tape; private int _eventsSeen; private double _orderAt = double.NegativeInfinity;
+    // Many deaths together: one mass take.
+    private double _massFrom = double.NegativeInfinity, _massPlayed = double.NegativeInfinity; private int _massCount;
+
+    private static Slot[] Make(int n) { var s = new Slot[n]; for (var i = 0; i < n; i++) s[i] = new Slot(); return s; }
+
+    public Hearing(ISoundOut output, SoundBank bank)
+    {
+        var d = AudioData.Current; _out = output; _bank = bank; _k = d.Hooks; _duck = d.Duck; _swarmData = d.Swarm;
+        _shots = Make(_k.Shots); _blasts = Make(_k.Blasts); _hits = Make(_k.Hits); _debris = Make(_k.Blasts); _deaths = Make(Math.Max(1, _swarmData.DeathsPerTick) * 2); _misc = Make(12);
+        _send = new Cue[_shots.Length + _blasts.Length * 2 + _hits.Length + _deaths.Length + _misc.Length];
+        _wantId = new int[_hits.Length + _deaths.Length]; _wantSide = new Side[_wantId.Length];
+        SoundDef S(string n) => d.Sound(n);
+        (_rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar) = (S("rifle"), S("machine_gun"), S("launcher"), S("rocket_launch"), S("rocket_flight"), S("howitzer_fire"), S("mortar_fire"));
+        (_blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter, _shellFlight) = (S("blast_155"), S("blast_81"), S("blast_grenade"), S("hit_body"), S("hit_bug"), S("debris_after"), S("shell_flight"));
+        (_humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire) = (S("human_death"), S("bug_death"), S("bug_death_mass"), S("glue_spray"), S("glue_splash"), S("fuel_burst"), S("fire_loop"));
+        (_builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research, _thump, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("alarm"), S("horn"), S("research"), S("thump"), S("heave"));
+        (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"), S("belt"));
+        (_furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("pump"), S("ui_click"), S("ui_order"), S("distant_battle"));
+        _bugs = new PlayBugSound(output);
+        _engines = new LoopSet(Math.Max(1, _k.Engines), _truck); _machines = new LoopSet(Math.Max(1, _k.Machines), _furnace); _fires = new LoopSet(Math.Max(1, _k.Fires), _fire);
+        _far = new LoopSet(1, _distant); _rocketLoops = new LoopSet(_rocketOn.Length, _rocketFlight);
+        _engIdx = new int[Math.Max(1, _k.Engines)]; _engD = new float[_engIdx.Length]; _digIdx = new int[Math.Max(1, _k.Diggers)]; _digD = new float[_digIdx.Length];
+        _fireIdx = new int[Math.Max(1, _k.Fires)]; _fireD = new float[_fireIdx.Length];
+        _machD = new float[Math.Max(1, _k.Machines)]; _machAt = new Vector3[_machD.Length]; _machDef = new SoundDef?[_machD.Length]; _machKey = new long[_machD.Length];
+    }
+
+    /// <summary>A shot or a blast was heard in the last few seconds of battle time. A clock that went back (a new battle) forgets the old one's fighting.</summary>
+    public bool FoughtLately(double now) { var d = now - _foughtAt; if (d < 0) { _foughtAt = double.NegativeInfinity; return false; } return d < AudioData.Current.Music.FightingWithin; }
+
+    /// <summary>Once a frame: a click for each new press in any panel, an answer for each order the battle took (its recording), at most one per hooks.orderEvery seconds.</summary>
+    public void Frame(double now)
+    {
+        var clicks = Ui.Clicks; if (_clicksSeen >= 0 && clicks != _clicksSeen) _out.Ui(_uiClick); _clicksSeen = clicks;
+        var tape = BattleTape.Current; if (!ReferenceEquals(tape, _tape)) { _tape = tape; _eventsSeen = tape?.Events.Count ?? 0; return; }
+        if (tape is null) return; var events = tape.Events; var ordered = false;
+        for (; _eventsSeen < events.Count; _eventsSeen++) if (events[_eventsSeen].What == "order") ordered = true;
+        if (ordered && (now - _orderAt >= _k.OrderEvery || now < _orderAt)) { _out.Ui(_uiOrder); _orderAt = now; }
+    }
+
+    /// <summary>Right after a tick, with its happenings. <paramref name="tickTime"/>: when the tick began (battle seconds).</summary>
+    public void Tick(ISimView sim, double tickTime)
+    {
+        if (tickTime < _lastTick - 1) StopAll(); // a new battle: the old one's loops fade
+        _tick++; _lastTick = tickTime;
+        Clear(_shots); Clear(_blasts); Clear(_hits); Clear(_deaths); Clear(_misc); _wantN = 0;
+        var war = sim as IWar; var atWar = war is { AtWar: true }; var kinds = sim.Kinds; Kinds(kinds);
+        bool alarm = false, horn = false, research = false; var farNow = 0; var anyDeath = false;
+        float earsX = Ears.Position.X, earsZ = Ears.Position.Z, farFrom2 = _k.DistantFrom * _k.DistantFrom;
+        foreach (ref readonly var h in sim.Happenings)
+        {
             switch (h.Kind)
             {
                 case HappeningKind.Shot:
-                    _foughtAt = c.TickTime;
-                    if (h.Size is >= 5 and < 10) Offer(_shots, c, h, _rifle); else if (h.Size is >= 10 and < 25) Offer(_shots, c, h, _gun); else if (h.Size is > 85 and < 100) Offer(_shots, c, h, _launcher); else if (h.Size >= 120) Offer(_blasts, c, h, _howitzer); else if (h.Size is >= 75 and <= 85) Offer(_shots, c, h, _mortar); break;
+                    _foughtAt = tickTime; if (Far2(h, earsX, earsZ) > farFrom2) farNow++;
+                    if (h.What == 5) Offer(_misc, sim, tickTime, h, _glueSpray); // a bug's glue
+                    else if (h.What == 6) Offer(_misc, sim, tickTime, h, _fuelBurst, -6); // the flamer
+                    else if (h.What == 2) { Offer(_shots, sim, tickTime, h, _rocketLaunch); Rocket(sim, tickTime, h); }
+                    else if (h.Size is >= 5 and < 10) Offer(_shots, sim, tickTime, h, _rifle);
+                    else if (h.Size is >= 10 and < 25) Offer(_shots, sim, tickTime, h, _gun);
+                    else if (h.Size is > 85 and < 100) { Offer(_shots, sim, tickTime, h, _launcher); Rocket(sim, tickTime, h); }
+                    else if (h.Size >= 120) Offer(_blasts, sim, tickTime, h, _howitzer);
+                    else if (h.Size is >= 75 and <= 85) Offer(_shots, sim, tickTime, h, _mortar);
+                    break;
                 case HappeningKind.Blast:
-                    _foughtAt = c.TickTime;
-                    var name = h.What < BattleSim.Munitions.Length ? BattleSim.Munitions[h.What] : ""; if (name is "resin" or "fuel_fire") break; // theirs: silent until the bugs get their sounds
-                    Offer(_blasts, c, h, h.Size > 3 ? _blast155 : h.Size > 0.7f ? _blast81 : _grenade, ducks: h.Size >= _duck.TriggerKg); break;
-                case HappeningKind.Hit: Offer(_hits, c, h, _hit); break;
+                {
+                    _foughtAt = tickTime; if (Far2(h, earsX, earsZ) > farFrom2) farNow++;
+                    var name = h.What < BattleSim.Munitions.Length ? BattleSim.Munitions[h.What] : "";
+                    if (name == "resin") { Offer(_misc, sim, tickTime, h, _glueSplash); break; }
+                    if (name == "fuel_fire") { Offer(_misc, sim, tickTime, h, _fuelBurst); break; }
+                    if (name == "rpg_pg7") RocketEnds(h, tickTime);
+                    Offer(_blasts, sim, tickTime, h, h.Size > 3 ? _blast155 : h.Size > 0.7f ? _blast81 : _grenade, ducks: h.Size >= _duck.TriggerKg);
+                    break;
+                }
+                case HappeningKind.Cannon: _foughtAt = tickTime; Offer(_blasts, sim, tickTime, h, _cannon, ducks: true); break;
+                case HappeningKind.Hit: Offer(_hits, sim, tickTime, h, _hitBody, need: Need.Hit); break;
+                case HappeningKind.PartOff: Offer(_hits, sim, tickTime, h, _hitBody, 3, need: Need.Hit); break;
+                case HappeningKind.Death: anyDeath = true; Offer(_deaths, sim, tickTime, h, _humanDeath, need: Need.Death); break;
+                case HappeningKind.Built: Offer(_misc, sim, tickTime, h, SideOf(war, atWar, kinds, h.What) == Side.Bugs ? _builtTheirs : _builtOurs); break;
+                case HappeningKind.Wrecked: Offer(_misc, sim, tickTime, h, _wrecked); break;
+                case HappeningKind.Fire: AddFire(h, tickTime); break;
+                case HappeningKind.Spray: Offer(_misc, sim, tickTime, h, _glueSplash); break;
+                case HappeningKind.Unloaded: Offer(_misc, sim, tickTime, h, _builtTheirs, -6); break;
+                case HappeningKind.Moulted: Offer(_misc, sim, tickTime, h, _builtTheirs, -3); break;
+                case HappeningKind.Thrown: Offer(_misc, sim, tickTime, h, _bodyThud, 6 * (Math.Clamp(h.Size, 0, 1) - 1)); break;
+                case HappeningKind.Thump: Offer(_misc, sim, tickTime, h, _thump); break;
+                case HappeningKind.Heave: Offer(_misc, sim, tickTime, h, _heave, h.From.Y > 0 ? 4 : 0); break;
+                case HappeningKind.Horn: horn = true; break;
+                case HappeningKind.Alarm: alarm = true; break;
+                case HappeningKind.Research: research = true; break;
             }
-        var n = 0; foreach (var s in _shots) if (s.Used) _send[n++] = s.Cue; foreach (var s in _hits) if (s.Used) _send[n++] = s.Cue;
-        // Falling dirt after a blast, until the blast's own layers play it (data: blast layers "debris_dirt"; a blast still on its fallback plays no layers).
+        }
+        if (alarm) _out.Ui(_alarm);
+        if (horn) _out.Ui(_horn);
+        if (research) _out.Ui(_research);
+        Bodies(sim, tickTime);
+        Sides(sim, tickTime, anyDeath);
+        Shells(sim, tickTime);
+        Digging(sim, tickTime);
+        if (_tick % 10 == 0) { Fires(sim, tickTime); if (atWar) Machines(war!, sim); else _machines.StopAll(_out); }
+        Rockets(tickTime);
+        Distant(farNow);
+        Send();
+    }
+
+    // ---- happenings
+
+    private static float Far2(in Happening h, float x, float z) { var dx = (float)h.X - x; var dz = (float)h.Z - z; return dx * dx + dz * dz; }
+
+    private static void Clear(Slot[] slots) { foreach (var s in slots) { s.Used = false; s.Loud = 0; s.Need = Need.None; s.Body = -1; } }
+
+    private void Offer(Slot[] best, ISimView sim, double tickTime, in Happening h, SoundDef def, float extraDb = 0, bool ducks = false, Need need = Need.None)
+    {
+        var at = new Vector3((float)h.X, sim.Ground(h.X, h.Z) + MathF.Max(h.Lift, 0.5f), (float)h.Z); /* map metres: the picture's origin moves */
+        var distance = Vector3.Distance(at, Ears.Position); var loud = Spatial.Gain(def, extraDb, distance, Ears.Zoom); if (loud < 0.0008f) return;
+        var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Used && best[k].Loud >= loud) return;
+        var s = best[k]; s.Used = true; s.Loud = loud; s.Need = need; s.Body = h.Body; var cue = s.Cue;
+        cue.Def = def; cue.Time = (float)tickTime + h.At / ISimView.TicksPerSecond; cue.Position = at; cue.Seed = _seed++ & 0xFFFFFF; cue.Label = "battle"; cue.GainDb = extraDb; cue.Pitch = 1; cue.Ducks = ducks && distance <= _duck.Within;
+    }
+
+    private static Side SideOf(IWar? war, bool atWar, IReadOnlyList<KindInfo> kinds, int what)
+    {
+        if (atWar && what < war!.BuildingKinds.Count) return war.BuildingKinds[what].Side;
+        return what < kinds.Count ? kinds[what].Side : Side.Humans;
+    }
+
+    /// <summary>The side of each struck or dead body decides its sound: ours plain, theirs wet and quiet. Many deaths close together within a second: one mass take.</summary>
+    private void Sides(ISimView sim, double tickTime, bool anyDeath)
+    {
+        foreach (var s in _hits)
+            if (s.Used && Found(s.Body) == Side.Bugs) s.Cue.Def = _hitBug;
+        if (!anyDeath) return;
+        Slot? loudestBug = null; var bugsSent = 0;
+        foreach (var s in _deaths)
+        {
+            if (!s.Used || Found(s.Body) != Side.Bugs) continue;
+            s.Cue.Def = _bugDeath; _bugs.Died(s.Cue.Position);
+            if (loudestBug is null || s.Loud > loudestBug.Loud) loudestBug = s;
+            if (++bugsSent > _swarmData.DeathsPerTick) s.Used = false; // bug deaths are quiet and few
+        }
+        if (loudestBug is null) return;
+        if (tickTime - _massFrom > 1 || tickTime < _massFrom) { _massFrom = tickTime; _massCount = 0; }
+        var at = loudestBug.Cue.Position; var within = _k.MassWithin * _k.MassWithin;
+        foreach (ref readonly var h in sim.Happenings)
+            if (h.Kind == HappeningKind.Death) { var dx = (float)h.X - at.X; var dz = (float)h.Z - at.Z; if (dx * dx + dz * dz <= within) _massCount++; }
+        if (_massCount < _swarmData.MassDeathCount) return;
+        foreach (var s in _deaths) if (s.Used && s != loudestBug && ReferenceEquals(s.Cue.Def, _bugDeath)) s.Used = false; // one take stands for them all
+        if (tickTime - _massPlayed > 1 || tickTime < _massPlayed) { _massPlayed = tickTime; loudestBug.Cue.Def = _bugMass; loudestBug.Used = true; }
+        else loudestBug.Used = false;
+    }
+
+    private Side Found(int body) { for (var i = 0; i < _wantN; i++) if (_wantId[i] == body) return _wantSide[i]; return Side.Humans; }
+
+    // ---- bodies
+
+    private void Kinds(IReadOnlyList<KindInfo> kinds)
+    {
+        if (kinds.Count == _kindsSeen) return;
+        _kindsSeen = kinds.Count;
+        if (_kindEngine.Length < kinds.Count) { _kindEngine = new SoundDef?[kinds.Count * 2]; _kindBeadle = new bool[kinds.Count * 2]; _kindLink = new bool[kinds.Count * 2]; }
+        for (var i = 0; i < kinds.Count; i++)
+        {
+            var n = kinds[i].Name; var place = kinds[i].IsPlace;
+            _kindEngine[i] = place ? null : n switch { "truck" or "gun_truck" => _truck, "plough" => _plough, "howitzer_tank" or "battle_tank" or "ox" or "gun_tank" => _tankEngine, _ => null };
+            _kindBeadle[i] = !place && n == "bug_beadle";
+            _kindLink[i] = place && n is "psy_tower" or "hive";
+        }
+    }
+
+    /// <summary>One pass over the bodies: the sides asked for, the bugs (swarm, chitter, links), the nearest vehicles and diggers.</summary>
+    private void Bodies(ISimView sim, double tickTime)
+    {
+        foreach (var s in _hits) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Humans; }
+        foreach (var s in _deaths) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Humans; }
+        var ears = Ears; _bugs.Begin(ears, sim.Ground(ears.Position.X, ears.Position.Z), tickTime);
+        _engN = _digN = 0; float engMost = _k.EngineWithin, digMost = _k.DigWithin;
+        var bodies = sim.Bodies;
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            ref readonly var b = ref bodies[i];
+            for (var w = 0; w < _wantN; w++) if (_wantId[w] == b.Id) _wantSide[w] = b.Side;
+            if (b.Health <= 0 || b.Act == Act.Dead || b.Kind >= _kindsSeen) continue;
+            if (b.Side == Side.Bugs)
+            {
+                _bugs.Bug(b);
+                if (_kindBeadle[b.Kind]) _bugs.Link(b.Id, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1f, (float)b.Z));
+                continue;
+            }
+            if (_kindEngine[b.Kind] is not null && b.Within < 0) { var d = Dist(b.X, b.Z, ears); if (d <= engMost) Keep(_engIdx, _engD, ref _engN, i, d); }
+            if (b.Act == Act.Dig) { var d = Dist(b.X, b.Z, ears); if (d <= digMost) Keep(_digIdx, _digD, ref _digN, i, d); }
+        }
+        foreach (ref readonly var p in sim.Places)
+            if (p.Kind < _kindsSeen && _kindLink[p.Kind] && p.Built >= 1 && p.Health > 0) _bugs.Link(-1L - p.Id, new Vector3((float)p.X, sim.Ground(p.X, p.Z) + 2f, (float)p.Z));
+        _bugs.End(sim, Dt);
+        _engines.Begin();
+        for (var n = 0; n < _engN; n++)
+        {
+            ref readonly var b = ref bodies[_engIdx[n]]; var def = _kindEngine[b.Kind]!;
+            var speed = Math.Clamp(b.Velocity.Length() / _k.EngineTopSpeed, 0f, 1f);
+            _engines.Want(_out, b.Id, def, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1.2f, (float)b.Z), -5f + 5f * speed, MathF.Pow(2f, def.PitchBySpeed * speed / 12f), seed: b.Id);
+        }
+        _engines.End(_out);
+    }
+
+    private static float Dist(double x, double z, in Listener l) { var dx = (float)x - l.Position.X; var dz = (float)z - l.Position.Z; return MathF.Sqrt(dx * dx + dz * dz); }
+
+    /// <summary>Keeps the nearest few (sorted by distance) in fixed arrays.</summary>
+    private static void Keep(int[] idx, float[] dist, ref int count, int i, float d)
+    {
+        var n = count; if (n == idx.Length && d >= dist[n - 1]) return; if (n < idx.Length) count++; else n--;
+        while (n > 0 && dist[n - 1] > d) { idx[n] = idx[n - 1]; dist[n] = dist[n - 1]; n--; }
+        idx[n] = i; dist[n] = d;
+    }
+
+    /// <summary>A shovel goes in once each hooks.digEvery seconds of a digger's dig (his own rhythm, from when he began).</summary>
+    private void Digging(ISimView sim, double tickTime)
+    {
+        var bodies = sim.Bodies; var every = _k.DigEvery;
+        for (var n = 0; n < _digN; n++)
+        {
+            ref readonly var b = ref bodies[_digIdx[n]];
+            if (MathF.Floor(b.ActTime / every) == MathF.Floor((b.ActTime - Dt) / every)) continue;
+            Offer(_misc, sim, tickTime, new Happening(HappeningKind.Ground, 0, b.Id, -1, 0, b.X, b.Z, 0.3f, default, 0), _dig);
+        }
+    }
+
+    // ---- shells, rockets, fires, machines, far fighting
+
+    /// <summary>The incoming sound of shells and mortar bombs, starting shell_flight.before seconds before each lands, where it lands.</summary>
+    private void Shells(ISimView sim, double tickTime)
+    {
+        if (sim is not BattleSim bs) return;
+        var n = bs.CopyShells(_shellsNow); var before = _shellFlight.Before;
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var s = ref _shellsNow[i];
+            if (s.What is not ("shell" or "mortar") || s.Seconds > before || s.Seconds <= before - Dt) continue;
+            Offer(_misc, sim, tickTime, new Happening(HappeningKind.Shot, 0, -1, -1, 0, s.X, s.Z, 6f, default, 0), _shellFlight, s.What == "mortar" ? -4 : 0);
+        }
+    }
+
+    private void Rocket(ISimView sim, double tickTime, in Happening h)
+    {
+        var k = Array.IndexOf(_rocketOn, false); if (k < 0) return;
+        _rocketOn[k] = true; _rocketT0[k] = tickTime + h.At * Dt; _rocketDir[k] = h.From.LengthSquared() > 1e-6f ? Vector3.Normalize(h.From) : Vector3.UnitZ;
+        _rocketAt[k] = new Vector3((float)h.X, sim.Ground(h.X, h.Z) + MathF.Max(h.Lift, 1.2f), (float)h.Z);
+    }
+
+    private Vector3 RocketAt(int k, double now) => _rocketAt[k] + _rocketDir[k] * (float)(_k.RocketSpeed * Math.Max(0, now - _rocketT0[k]));
+
+    /// <summary>A rocket burst: the flight that would be nearest there ends.</summary>
+    private void RocketEnds(in Happening h, double tickTime)
+    {
+        var best = -1; var bd = float.MaxValue;
+        for (var k = 0; k < _rocketOn.Length; k++)
+        {
+            if (!_rocketOn[k]) continue;
+            var at = RocketAt(k, tickTime); var dx = at.X - (float)h.X; var dz = at.Z - (float)h.Z; var d = dx * dx + dz * dz;
+            if (d < bd) { bd = d; best = k; }
+        }
+        if (best >= 0) _rocketOn[best] = false;
+    }
+
+    /// <summary>Each rocket's burn moves with it, from ignition to its end (a burst, or the most seconds it can fly).</summary>
+    private void Rockets(double tickTime)
+    {
+        _rocketLoops.Begin();
+        for (var k = 0; k < _rocketOn.Length; k++)
+        {
+            if (!_rocketOn[k]) continue;
+            if (tickTime - _rocketT0[k] > _k.RocketMostSeconds) { _rocketOn[k] = false; continue; }
+            _rocketLoops.Want(_out, k, _rocketFlight, RocketAt(k, tickTime), 0f, 1f, seed: k);
+        }
+        _rocketLoops.End(_out);
+    }
+
+    private void AddFire(in Happening h, double tickTime)
+    {
+        var k = _fireNext++ % _fireX.Length; _fireX[k] = h.X; _fireZ[k] = h.Z; _fireUntil[k] = tickTime + Math.Max(1, (int)h.What);
+    }
+
+    private void Fires(ISimView sim, double tickTime)
+    {
+        _fireN = 0; var ears = Ears;
+        for (var i = 0; i < _fireX.Length; i++) if (_fireUntil[i] > tickTime) { var d = Dist(_fireX[i], _fireZ[i], ears); if (d <= _k.FireWithin) Keep(_fireIdx, _fireD, ref _fireN, i, d); }
+        _fires.Begin();
+        for (var n = 0; n < _fireN; n++) { var i = _fireIdx[n]; _fires.Want(_out, i, _fire, new Vector3((float)_fireX[i], sim.Ground(_fireX[i], _fireZ[i]) + 0.5f, (float)_fireZ[i]), seed: i); }
+        _fires.End(_out);
+    }
+
+    private SoundDef? MachineSound(Purpose p) => p switch
+    {
+        Purpose.HandFurnace or Purpose.ElectricFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, Purpose.Pump or Purpose.ElectricMine => _pump, _ => null,
+    };
+
+    private void KeepMachine(long key, SoundDef def, Vector3 at)
+    {
+        for (var i = 0; i < _machN; i++) if (_machKey[i] == key) return; // a steam piece the buildings list already gave
+        var d = Vector3.Distance(at, Ears.Position); if (d > _k.MachineWithin) return;
+        var n = _machN; if (n == _machD.Length && d >= _machD[n - 1]) return; if (n < _machD.Length) _machN++; else n--;
+        while (n > 0 && _machD[n - 1] > d) { (_machD[n], _machAt[n], _machDef[n], _machKey[n]) = (_machD[n - 1], _machAt[n - 1], _machDef[n - 1], _machKey[n - 1]); n--; }
+        (_machD[n], _machAt[n], _machDef[n], _machKey[n]) = (d, at, def, key);
+    }
+
+    /// <summary>The war's machines that work now hum: furnaces, boilers, steam engines, pumps, electric mines (buildings and things in yards), and running belts.</summary>
+    private void Machines(IWar war, ISimView sim)
+    {
+        _machN = 0; var kinds = war.BuildingKinds;
+        var n = war.CopyBuildings(_buildings);
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var b = ref _buildings[i];
+            if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Busy < 0.05f || b.Kind >= kinds.Count || MachineSound(kinds[b.Kind].Does) is not { } def) continue;
+            KeepMachine(b.Number, def, new Vector3(b.X, sim.Ground(b.X, b.Z) + 1.5f, b.Z));
+        }
+        var steam = war.CopySteam(_steam);
+        for (var i = 0; i < steam; i++)
+            if (_steam[i].Busy >= 0.05f && MachineSound(_steam[i].Does) is { } def && war.Building(_steam[i].Building, out var b)) KeepMachine(b.Number, def, new Vector3(b.X, sim.Ground(b.X, b.Z) + 1.5f, b.Z));
+        var yards = war.CopyYards(_yards); var cell = _k.YardCell;
+        for (var y = 0; y < yards; y++)
+        {
+            ref readonly var yard = ref _yards[y]; float ox = yard.X - yard.Half, oz = yard.Z - yard.Half;
+            var things = war.CopyYardThings(yard.Number, _things);
+            for (var i = 0; i < things; i++)
+            {
+                ref readonly var t = ref _things[i];
+                if (t.Busy < 0.05f || t.Kind >= kinds.Count || MachineSound(kinds[t.Kind].Does) is not { } def) continue;
+                float x = ox + (t.CellX + 0.5f) * cell, z = oz + (t.CellZ + 0.5f) * cell;
+                KeepMachine((long)(yard.Number + 1) << 40 | (long)(t.CellX & 0xFFFFF) << 20 | (uint)(t.CellZ & 0xFFFFF), def, new Vector3(x, sim.Ground(x, z) + 1f, z));
+            }
+            var lanes = war.CopyLanes(yard.Number, _lanes); double sx = 0, sz = 0; var moving = 0;
+            for (var i = 0; i < lanes; i++) if (_lanes[i].Speed > 0) { sx += (_lanes[i].FromX + _lanes[i].ToX) * 0.5 + 0.5; sz += (_lanes[i].FromZ + _lanes[i].ToZ) * 0.5 + 0.5; moving++; }
+            if (moving > 0) { float x = ox + (float)(sx / moving) * cell, z = oz + (float)(sz / moving) * cell; KeepMachine(-1L - yard.Number, _belt, new Vector3(x, sim.Ground(x, z) + 0.5f, z)); }
+        }
+        _machines.Begin();
+        for (var i = 0; i < _machN; i++) _machines.Want(_out, _machKey[i], _machDef[i]!, _machAt[i], seed: (int)_machKey[i]);
+        _machines.End(_out);
+    }
+
+    /// <summary>Fighting heard from far off (beyond hooks.distantFrom metres): a low bed that swells with it and dies away.</summary>
+    private void Distant(int farNow)
+    {
+        _farHeat = _farHeat * MathF.Exp(-Dt / 4f) + farNow;
+        _far.Begin();
+        if (_farHeat >= 0.5) _far.Want(_out, 0, _distant, Ears.Position, MathF.Max(-30f, 20f * MathF.Log10((float)Math.Min(1, _farHeat / _k.DistantFull))), 1f, positional: false);
+        _far.End(_out);
+    }
+
+    private void Send()
+    {
+        var n = 0;
+        foreach (var s in _shots) if (s.Used) _send[n++] = s.Cue;
+        foreach (var s in _hits) if (s.Used) _send[n++] = s.Cue;
+        foreach (var s in _deaths) if (s.Used) _send[n++] = s.Cue;
+        foreach (var s in _misc) if (s.Used) _send[n++] = s.Cue;
+        // Falling dirt after a blast, until the blast's own layers play it (a blast still on its fallback plays no layers).
         var dirtLayer = _bank.Has("debris_dirt");
         for (var i = 0; i < _blasts.Length; i++)
         {
             var s = _blasts[i]; if (!s.Used) continue; _send[n++] = s.Cue;
             if (!(dirtLayer && !s.Cue.Def.Standing) && (ReferenceEquals(s.Cue.Def, _blast155) || ReferenceEquals(s.Cue.Def, _blast81))) { var dirt = _debris[i].Cue; dirt.CopyFrom(s.Cue); dirt.Def = _debrisAfter; dirt.Time = s.Cue.Time + _debrisAfter.After; dirt.Seed = s.Cue.Seed + 7; dirt.GainDb = ReferenceEquals(s.Cue.Def, _blast155) ? 0 : -7; dirt.Ducks = false; dirt.Label = "earth"; _send[n++] = dirt; }
         }
-        if (n > 0) { _audio.Add(_send.AsSpan(0, n)); Heard += n; }
+        if (n > 0) { _out.Add(_send.AsSpan(0, n)); Heard += n; }
     }
 
-    private static void Clear(Slot[] slots) { foreach (var s in slots) { s.Used = false; s.Loud = 0; } }
-
-    private void Offer(Slot[] best, LiveContext c, in Happening h, SoundDef def, bool ducks = false)
-    {
-        var at = new Vector3((float)h.X, c.Sim.Ground(h.X, h.Z) + MathF.Max(h.Lift, 0.5f), (float)h.Z); /* map metres: the picture's origin moves */ var distance = Vector3.Distance(at, _ears.Position); var loud = Spatial.Gain(def, 0, distance, _ears.Zoom); if (loud < 0.0008f) return;
-        var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Used && best[k].Loud >= loud) return;
-        var s = best[k]; s.Used = true; s.Loud = loud; var cue = s.Cue;
-        cue.Def = def; cue.Time = (float)c.TickTime + h.At / ISimView.TicksPerSecond; cue.Position = at; cue.Seed = _seed++ & 0xFFFFFF; cue.Label = "battle"; cue.GainDb = 0; cue.Pitch = 1; cue.Ducks = ducks && distance <= _duck.Within;
-    }
-
-    /// <summary>Once a frame: the clock as the battle really runs (a PC that can't keep up plays slower, the sound with it) and where the ears are.</summary>
-    public void Frame(double time, float dt, bool stands, OrbitCamera camera, float aspect, double originX = 0, double originZ = 0)
-    {
-        _ears = Listener.From(camera, aspect); _ears = _ears with { Position = _ears.Position + new Vector3((float)originX, 0, (float)originZ) }; var now = dt > 0 ? (float)((time - _wasTime) / dt) : 0; if (time < _wasTime || time > _wasTime + 2) { _epoch++; now = _rate; } _wasTime = time; _rate = stands ? 0 : _rate <= 0 ? now : _rate + (Math.Clamp(now, 0, 6) - _rate) * Math.Clamp(dt * 4, 0, 1); _audio.Update((float)time, _rate, _epoch, _ears);
-    }
-
-    public void Dispose() => _audio.Dispose();
+    /// <summary>Every loop fades out (a new battle).</summary>
+    public void StopAll() { _bugs.StopAll(); _engines.StopAll(_out); _machines.StopAll(_out); _fires.StopAll(_out); _far.StopAll(_out); _rocketLoops.StopAll(_out); Array.Clear(_rocketOn); Array.Clear(_fireUntil); }
 }

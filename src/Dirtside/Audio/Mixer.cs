@@ -106,6 +106,8 @@ public sealed class Mixer
     public MixStats Stats { get; } = new();
     /// <summary>The soundtrack, mixed in after the effects' volume (it has its own) and played through pauses.</summary>
     public MusicPlayer? Music { get; set; }
+    /// <summary>The interface's clicks and order answers: heard through a pause, at the effects' volume (<see cref="UiVoices"/>).</summary>
+    public UiVoices? Interface { get; set; }
 
     public int ActiveVoices
     {
@@ -380,6 +382,7 @@ public sealed class Mixer
             _mix[2 * f + 1] *= g;
         }
         _outGain = target;
+        Interface?.Render(_mix, Muted ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume);
         Music?.Render(_mix, Muted, _musicDuckDb);
         _limiter.Process(_mix);
         _mix.CopyTo(stereo);
