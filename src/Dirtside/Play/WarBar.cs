@@ -72,7 +72,10 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The kinds on the tab shown: the Power tab's, or everything else.</summary>
-    private void Shown() { _shown.Clear(); foreach (var k in _kinds) if ((IsPower(k.Does) ? 1 : IsWorks(k.Does) ? 2 : 0) == _tab) _shown.Add(k); }
+    private void Shown() { _shown.Clear(); foreach (var k in _kinds) if (_for == "engineers" ? (IsPower(k.Does) ? 1 : IsWorks(k.Does) ? 2 : 0) == _tab && k.By(_for) : k.By(_for)) _shown.Add(k); }
+    /// <summary>Build 5 (item 4): whose menu it is, from the command panel (PlayContext.Builder): "engineers" (everything, with its tabs; also with nothing in hand), "plough", "workers" or "squad"
+    /// (a rifle squad: no menu, its Trench button takes the trench line). Each list is the kinds whose war.json "builtBy" names that builder.</summary>
+    private string _for = "engineers"; private float _barH;
     private BuildingInfo? Planned(PlayContext c) { foreach (var k in _kinds) if (k.Number == c.Planning) return k; return null; }
     private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
 
@@ -82,9 +85,12 @@ public sealed class WarBar : IPlayPart
         _alt = input.Alt; var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c)?.Does.IsLine() == true; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
-        if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else _open = !_open; if (_open) c.Deeds.Did("open build"); }
+        var builder = c.Builder is "plough" or "workers" or "squad" ? c.Builder : "engineers"; if (builder != _for) { _for = builder; _barH = 0; if (c.Planning < 0) _open = false; Shown(); }
+        var asks = c.PanelAsks; c.PanelAsks = ""; // the command panel's Build, Trench and Deconstruct buttons (CommandPanel.cs)
+        if (asks == "trench" || asks == "build" && _for == "squad") Trench(c); else if (asks == "build") { if (c.Planning >= 0) Drop(c); _open = !_open; if (_open) c.Deeds.Did("open build"); } else if (asks == "deconstruct") Deconstruct(c);
+        if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else if (_for == "squad") Trench(c); else _open = !_open; if (_open) c.Deeds.Did("open build"); }
         if (!input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
-        { _takeUp = !_takeUp; _takeFrom = null; if (_takeUp) { _open = true; _tab = 2; Shown(); _takeDown = false; Say("Drag over belts and inserters to take them up. Right click ends"); } }
+            Deconstruct(c);
         if (c.Planning >= 0) Place(c, input);
         else if (_takeDown) TakeDown(c, input);
         else if (_takeUp) TakeUp(c, input);
@@ -96,6 +102,11 @@ public sealed class WarBar : IPlayPart
         }
         c.BarOpen = _open && c.Planning < 0;
     }
+
+    /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
+    private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; _takeFrom = null; if (_takeUp) { _open = true; if (_for == "engineers") { _tab = 2; Shown(); } _takeDown = false; Say("Drag over belts and inserters to take them up. Right click ends"); } }
+    /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
+    private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Draw the trench: click where it begins, then each piece. The squad's engineer digs it, his mates beside him"); return; } }
 
     private void Pick(PlayContext c, in BuildingInfo k)
     {
@@ -169,7 +180,9 @@ public sealed class WarBar : IPlayPart
     }
     /// <summary>Build 4 (the owner: workers dig too): a bank or trench line goes to the workers when "Workers dig it" is chosen, else to the chosen Engineers or whoever is free.</summary>
     private bool _byHands;
-    private int Diggers(PlayContext c, in BuildingInfo k) => _byHands && k.Does.IsDug() && _war is { WorkersGroup: >= 0 and var hands } ? hands : Team(c);
+    private int Diggers(PlayContext c, in BuildingInfo k) => (_for == "workers" || _byHands && _for == "engineers") && k.Does.IsDug() && _war is { WorkersGroup: >= 0 and var hands } ? hands : _for == "squad" ? Squad(c) : Team(c);
+    /// <summary>The first chosen rifle squad, or -1 (item 4: its Trench).</summary>
+    private int Squad(PlayContext c) { if (c.Chosen.Count == 0) return -1; var n = _war!.CopyGroups(_teams); for (var i = 0; i < n; i++) if (_teams[i].Kind == GroupKind.Squad && _teams[i].Side == Side.Humans && c.Chosen.Contains(_teams[i].Number)) return _teams[i].Number; return -1; }
 
     /// <summary>The first chosen group of Engineers or Ploughs, or -1.</summary>
     private int Team(PlayContext c)
@@ -192,41 +205,47 @@ public sealed class WarBar : IPlayPart
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
 
+    /// <summary>The menu sits ABOVE the command panel (the owner), its width, growing upward; with nothing in hand, above the same corner. It scrolls when the window is short.</summary>
     private void Bar(PlayContext c, IUi ui)
     {
-        const float wide = 740; var at = new Vector2(MathF.Max(270, (ui.Size.X - wide) / 2 - 120), ui.Size.Y - 340);
-        if (ui.Panel("build", "Build", at, new Vector2(wide, 0), false))
+        if (_for == "squad") return; var wide = 4 * 92f + 22; var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
+        if (ui is Ui u) { if (u.Where("orders.block", out var block)) { wide = block.Size.X; bottom = block.At - new Vector2(0, 6); } if (_barH <= 0 && u.Where("panel build", out var was)) _barH = was.Size.Y; }
+        var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall); var half = (wide - 34) / 2;
+        if (ui.Panel("build", _for switch { "plough" => "Build: Plough", "workers" => "Build: workers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
-            if (ui.Button(_tab == 0 ? "[Buildings]" : "Buildings", 120)) { _tab = 0; Shown(); } ui.SameLine(); ui.Call("build.power"); if (ui.Button(_tab == 1 ? "[Power]" : "Power", 120)) { _tab = 1; Shown(); }
-            ui.SameLine(); ui.Call("build.works"); if (ui.Button(_tab == 2 ? "[Works]" : "Works", 120)) { _tab = 2; Shown(); }
-            if (_tab == 2) { ui.SameLine(); ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 196)) { _takeUp = !_takeUp; _takeFrom = null; if (_takeUp) { Drop(c); _takeDown = false; Say("Drag over belts and inserters to take them up. Right click ends"); } } }
-            if (_tab == 1) { ui.SameLine(); ui.Call("build.takedown"); if (ui.Button(_takeDown ? "Taking down poles" : "Take down a pole", 176)) { _takeDown = !_takeDown; if (_takeDown) { Drop(c); Say("Click near a pole to take it down. Right click ends"); } } }
-            if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
-            ui.Text(c.Planning < 0 ? "Pick a building. Engineers build it. Nothing is paid until you put it down." : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R turns it. Right click puts it back.", Ui.Dim, 14);
+            if (_for == "engineers")
+            {
+                ui.Call("build.buildings"); if (ui.Button(_tab == 0 ? "[Buildings]" : "Buildings", 108)) { _tab = 0; Shown(); _barH = 0; } ui.SameLine(); ui.Call("build.power"); if (ui.Button(_tab == 1 ? "[Power]" : "Power", 108)) { _tab = 1; Shown(); _barH = 0; }
+                ui.SameLine(); ui.Call("build.works"); if (ui.Button(_tab == 2 ? "[Works]" : "Works", 108)) { _tab = 2; Shown(); _barH = 0; }
+                if (_tab == 1) { ui.Call("build.takedown"); if (ui.Button(_takeDown ? "Taking down poles" : "Take down a pole", 176)) { _takeDown = !_takeDown; if (_takeDown) { Drop(c); Say("Click near a pole to take it down. Right click ends"); } } }
+                if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
+            }
+            if (_tab == 2 || _for == "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); }
+            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Plough digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. Nothing is paid until you put it down." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R turns it. Right click puts it back.", Ui.Dim, 14);
             for (var i = 0; i < _shown.Count; i++)
             {
-                var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 4 != 0) ui.SameLine(); ui.Call("build." + k.Name);
-                var off = k.Locked != "" ? $"Needs research: {k.Locked}" : null; if (ui.Button($"{key}{k.Shown}", 176, off)) Pick(c, k);
+                var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 2 != 0) ui.SameLine(); ui.Call("build." + k.Name);
+                var off = k.Locked != "" ? $"Needs research: {k.Locked}" : null; if (ui.Button($"{key}{k.Shown}", half, off)) Pick(c, k);
             }
             ui.Space(2); if (c.Planning >= 0 && Planned(c) is { } p) ui.Text($"{p.Shown}: {p.Means} Costs {Price(p.Cost)}.", Ui.Bone, 14);
-            if (c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: workers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Free workers dig the lines you draw now" : "Engineers dig the lines you draw now"); } }
-            Making(c, ui);
+            if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: workers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Free workers dig the lines you draw now" : "Engineers dig the lines you draw now"); } }
+            if (_for == "engineers") Making(c, ui, half);
         }
         ui.EndPanel();
     }
 
     /// <summary>What the ship and the works make, ordered from here too: one click, one more.</summary>
-    private void Making(PlayContext c, IUi ui)
+    private void Making(PlayContext c, IUi ui, float half)
     {
         if (_makes.Count == 0 && _recipes.Count == 0) return; ui.Space(4); ui.Text("Make", Ui.Dim, 14); var ship = _war!.War.Ours; var n = 0;
         foreach (var m in _makes)
         {
-            if (n++ % 4 != 0) ui.SameLine(); ui.Call("make." + m.Name); if (ui.Button(m.Shown, 176, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (n++ % 2 != 0) ui.SameLine(); ui.Call("make." + m.Name); if (ui.Button(m.Shown, half, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
         foreach (var r in _recipes)
         {
-            if (n++ % 4 != 0) ui.SameLine(); var works = Works(r.Building); ui.Call("recipe." + Key(r.Shown)); var off = r.Locked != "" ? "Needs research: " + r.Locked : works < 0 ? $"Needs a {Shown(r.Building).ToLowerInvariant()}" : null;
-            if (ui.Button(r.Shown, 176, off)) { c.Battle.Give(new Order(OrderKind.Switch, works, What: r.Number)); c.Deeds.Did("recipe " + Key(r.Shown)); Say($"The {Shown(r.Building).ToLowerInvariant()} makes {r.Shown.ToLowerInvariant()} now"); }
+            if (n++ % 2 != 0) ui.SameLine(); var works = Works(r.Building); ui.Call("recipe." + Key(r.Shown)); var off = r.Locked != "" ? "Needs research: " + r.Locked : works < 0 ? $"Needs a {Shown(r.Building).ToLowerInvariant()}" : null;
+            if (ui.Button(r.Shown, half, off)) { c.Battle.Give(new Order(OrderKind.Switch, works, What: r.Number)); c.Deeds.Did("recipe " + Key(r.Shown)); Say($"The {Shown(r.Building).ToLowerInvariant()} makes {r.Shown.ToLowerInvariant()} now"); }
         }
     }
     /// <summary>A name made of words, for the tutorial: "Gun truck" is "gun_truck".</summary>

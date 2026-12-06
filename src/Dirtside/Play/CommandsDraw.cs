@@ -126,7 +126,7 @@ public sealed partial class Commands
     private void Layout()
     {
         _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans && _g[i].Able > 0) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
-        var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var right = _panelShown ? _blockAt.X - 12 : _ui.X - 20; var room = MathF.Max(_cell.X, 2 * (right - _ui.X / 2) - 2 * (ArrowWide + 4)); // clear of the command panel at the bottom right _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1;
+        var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var right = _panelShown ? _blockAt.X - 12 : _ui.X - 20; var room = MathF.Max(_cell.X, 2 * (right - _ui.X / 2) - 2 * (ArrowWide + 4)); _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1; // clear of the command panel at the bottom right
         if (_seek && _chosen.Count > 0) { _seek = false; for (var k = 0; k < _cells; k++) if (_chosen.Contains(_g[_cellOf[k]].Number)) { if (k < _first) _first = k; else if (k >= _first + _fit) _first = k - _fit + 1; break; } }
         _first = Math.Clamp(_first, 0, Math.Max(0, _cells - _fit)); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y - 8);
     }
