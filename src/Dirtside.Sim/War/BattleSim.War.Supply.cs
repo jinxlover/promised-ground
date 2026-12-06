@@ -11,14 +11,21 @@ public sealed partial class BattleSim
     /// For ammunition it is the room for that one kind: half the depot each for rounds and shells, as the trucks fill it (Build 3, item 11: the slider read half of itself).</summary>
     private int MostOf(Structure s, Good g)
     {
-        var d = KindOf(s); return d.Does switch
+        var d = KindOf(s); if (g == Good.Rockets && !RocketsOpen()) return 0; /* Build 5: nobody keeps rockets before Rocketry */ return d.Does switch
         {
-            Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds / 2 : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
+            Purpose.Headquarters => d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, Purpose.Boiler => g == Good.Coal ? d.Holds : 0,
             Purpose.ElectricMine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.ElectricFurnace => g is Good.IronOre or Good.Iron ? d.Holds : 0, _ => 0,
         };
     }
-    private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells;
+    private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells or Good.Rockets;
+    /// <summary>Build 5 (item 20, owner: "Rockets are their own supply good"): the ammunition a supply depot keeps, in its order: rounds, shells, rockets. Its index in <see cref="Haulage.Extra"/>.</summary>
+    private static readonly Good[] AmmoGoods = [Good.Rounds, Good.Shells, Good.Rockets];
+    private static int AmmoIx(Good g) => g == Good.Rounds ? 0 : g == Good.Shells ? 1 : 2;
+    /// <summary>Rockets can be made: the recipe that makes them is open (war.json: the ammunition works' "rockets", needs Rocketry).</summary>
+    private bool RocketsOpen() { foreach (var r in _d.Recipes) if (r.Makes == Good.Rockets && Unlocked(r.Needs)) return true; return false; }
+    /// <summary>How many kinds of ammunition share a supply depot's room: rounds and shells half each; after Rocketry, a third each with rockets (AE "Rockets as their own good").</summary>
+    private int AmmoKinds() => RocketsOpen() ? 3 : 2;
     /// <summary>Ore and food: what mines and farms dig, depots take in the room ammunition leaves, and goes home (Build 4: iron ore too, at the end of the goods).</summary>
     private static readonly Good[] Bulk = [Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.IronOre];
     /// <summary>What a mine of ours digs: its field's <see cref="Patch.Dug"/> (iron fields give iron ore); the Hive's digs take the field's own good.</summary>
@@ -47,16 +54,17 @@ public sealed partial class BattleSim
     /// <summary>What carriers try to keep there: a depot its share of ammunition (half of it rounds, half shells), a works what it needs for its recipe.</summary>
     private int WantOf(Structure s, Good g)
     {
-        var d = KindOf(s); if (!s.Stands) return 0; if (d.Does == Purpose.Depot) return Ammo(g) ? (int)MathF.Round(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / 2) : 0;
+        var d = KindOf(s); if (!s.Stands) return 0; if (g == Good.Rockets && !RocketsOpen()) return 0;
+        if (d.Does == Purpose.Depot) return Ammo(g) ? (int)MathF.Round(d.Holds * (s.Keep >= 0 ? s.Keep : _d.Supply.LowDepot) / AmmoKinds()) : 0;
+        if (d.Does == Purpose.RepairDepot) return g == Good.Rockets ? (int)MathF.Round(Math.Max(0, _d.RepairDepot.RocketsRoom) * (s.Keep >= 0 ? s.Keep : 1)) : 0; // Build 5: the repair depot keeps rockets for the Sower
         if (!Maker(s)) return 0; var each = InEach(s, g); if (each <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (InEach(s, (Good)k) > 0) inputs++; return Math.Max(each, d.Holds / Math.Max(1, inputs));
     }
 
     /// <summary>Ammunition in a depot and on its way there.</summary>
-    private static int AmmoIn(Structure s) => s.Has[(int)Good.Rounds] + s.Coming[(int)Good.Rounds] + s.Has[(int)Good.Shells] + s.Coming[(int)Good.Shells];
+    private static int AmmoIn(Structure s) => s.Has[(int)Good.Rounds] + s.Coming[(int)Good.Rounds] + s.Has[(int)Good.Shells] + s.Coming[(int)Good.Shells] + s.Has[(int)Good.Rockets] + s.Coming[(int)Good.Rockets];
     private static int OreIn(Structure s) { var n = 0; foreach (var g in Bulk) n += s.Has[(int)g] + s.Coming[(int)g]; return n; }
-    /// <summary>Room for more ore and food in a depot: what ammunition doesn't have or keep. Below 0: ore lies where shells should, and is carried on first.</summary>
     /// <summary>Room left for factory goods. Build 5 (item 23): a supply depot with goodsRoom keeps that much apart from its ammunition (belts end at it); else the room ammunition leaves.</summary>
-    private int OreRoom(Structure s) { var d = KindOf(s); if (d.GoodsRoom > 0) return d.GoodsRoom - OreIn(s); var keep = WantOf(s, Good.Rounds) + WantOf(s, Good.Shells) + _haul.ExtraOf(s.Slot); return d.Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
+    private int OreRoom(Structure s) { var d = KindOf(s); if (d.GoodsRoom > 0) return d.GoodsRoom - OreIn(s); var keep = WantOf(s, Good.Rounds) + WantOf(s, Good.Shells) + WantOf(s, Good.Rockets) + _haul.ExtraOf(s.Slot); return d.Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
 
     private bool CanPay(Side side, in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0 && Stored(side, (Good)g) < c[(Good)g]) return false; return true; }
 
@@ -78,7 +86,7 @@ public sealed partial class BattleSim
 
     private void PayBack(Side side, in Cost c, float share = 1) { var home = side == Side.Bugs ? _w!.Hive : _w!.Ship; for (var g = 1; g < WarState.Goods; g++) { var n = (int)(c[(Good)g] * share); home.Has[g] += n; _w.Out[(int)side, g] -= n; } }
 
-    private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for coal", "Waiting for food", "Waiting for howitzers", "Waiting for mortars", "Waiting for iron ore"];
+    private static readonly string[] WaitingFor = ["", "Waiting for ammunition", "Waiting for shells", "Waiting for iron", "Waiting for copper", "Waiting for coal", "Waiting for food", "Waiting for howitzers", "Waiting for mortars", "Waiting for iron ore", "Waiting for rockets"];
 
     /// <summary>Once a second: digging and making, each into its own store. Every tick: the trucks (.Haul.cs).</summary>
     private void StepSupply()

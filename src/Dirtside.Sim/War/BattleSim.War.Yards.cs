@@ -130,7 +130,7 @@ public sealed partial class BattleSim
     /// (stores give anything; a mine what it digs; a farm food; a maker what it makes).</summary>
     private void Shelves(Structure s, Store st)
     {
-        if (st.Room is not { } room || st.Gives is not { } gives) return; var p = KindOf(s).Does; var store = p is Purpose.Headquarters or Purpose.Depot; var maker = Maker(s); var made = MadeBy(s);
+        if (st.Room is not { } room || st.Gives is not { } gives) return; var p = KindOf(s).Does; var store = p is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot; /* Build 5: the repair depot takes and gives rockets (MostOf) */ var maker = Maker(s); var made = MadeBy(s);
         for (var g = 1; g < WarState.Goods && g < room.Length; g++)
         {
             room[g] = store || maker && InEach(s, (Good)g) > 0 ? Math.Max(0, MostOf(s, (Good)g)) : 0;

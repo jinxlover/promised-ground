@@ -21,7 +21,7 @@ public sealed class HudStrip
     private sealed class Cell { public Good Good; public string Name = "", Amount = "", Room = "", Rate = "", Tip = "", Call = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
     private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1);
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
-    private readonly Cell[] _cells = new Cell[8]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
+    private readonly Cell[] _cells = new Cell[10]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
     private readonly string[] _numbers = new string[10000]; private string _clock = ""; private int _clockAt = -1; private string _fps = ""; private int _fpsAt = -1;
     private readonly Func<string, float, float>? _measure;
 
@@ -110,6 +110,7 @@ public sealed class HudStrip
     {
         if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick; var n = war.CopyStocks(Side.Humans, _stock); _cellsN = 0;
         foreach (var g in UiStyle.Goods) Put(war, Find(n, g));
+        if (Array.IndexOf(UiStyle.Goods, Good.Rockets) < 0 && Find(n, Good.Rockets) is { } r && (r.Most > 0 || r.Has > 0)) Put(war, r); // Build 5: rockets, once Rocketry gives them room (or some are held)
         foreach (var g in (ReadOnlySpan<Good>)[Good.Howitzer, Good.Mortar]) if (Array.IndexOf(UiStyle.Goods, g) < 0 && Find(n, g) is { Ready: > 0 } s) Put(war, s); // only while there are some
     }
     private StockNow Find(int n, Good g) { for (var i = 0; i < n; i++) if (_stock[i].Good == g) return _stock[i]; return new StockNow(g, 0, 0, 0); }
