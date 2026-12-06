@@ -231,7 +231,7 @@ Ground vehicles are named for working animals and loads, aircraft for farm tools
 | **Mule** | Supply truck |
 | **Pannier** | Armoured ammunition carrier that parks behind the line |
 | **Litter** | Tracked armoured ambulance |
-| **Plough** | Engineering vehicle: builds bases, digs trenches, clears rubble |
+| **Plough** | Engineering vehicle: a digger with a long arm and a scoop; digs trenches scoop by scoop, builds and mends bases |
 | **Badger** | Infantry fighting vehicle: autocannon, missile, carries a squad |
 | **Hound** | Fast open car with a gun, four seats. Fits: gun, flame, supply |
 | **Ox** | Main battle tank |
@@ -571,7 +571,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Mule** | A flat bed at exactly wagon height, a high blunt nose | Crates slide across from a train without lifting. The nose is high to wade | No armour |
 | **Pannier** | Shelves down both sides behind iron shutters, opening at chest height | Men in a trench take what they need without climbing in or asking | When it burns, it all burns |
 | **Litter** | A tall soft-riding box with a very wide ramp and the orange hand on top | Stretchers go in level. Wide tracks and long springs, because shell ground kills the wounded | Tall and slow. One gun, because bugs go for what the others depend on |
-| **Plough** *(Build 3: stand-in boxes, researched at the ship)* | A blade in front, a big toothed wheel behind | The blade fills, the wheel cuts. **The wheel is as wide as a trench floor,** so one drive is one trench. Each balances the other | Can't fight, is loud and slow. It backs off when bugs come within 80 m, so the front still needs Engineers. It costs research (240 s, 80 iron, 30 copper), then 40 iron, 10 copper, 6 food and two people |
+| **Plough** *(Build 5: remade; stand-in boxes until the owner approves the model)* | Long arm and toothed scoop on a slewing deck, blade behind | The arm reaches into the cut from undug ground, so the machine never stands in its own trench. **The scoop is as wide as a trench floor,** so each scoop is a piece of trench. The deck swings the spoil to the back, toward base, where it becomes a low bank (cover). The blade steadies it while digging | It must stop to dig; the long pale arm is seen from far off; slow per scoop, loud, and can't fight |
 | **Badger** | A tall armoured box with a small gun turret and a full-width ramp | Men in 45 kg are slow to get up and slow to climb, so the roof is as high as a standing helmet and they walk out together | A barn door to hit |
 | **Hound** | An open car with a ring of rail | Everybody sees and shoots every way, and can fall out in a second. Safe only while it moves | One burst of resin |
 | **Ox** | A low wide hull, a fat turret, a deep slot for the gun to dip | Its enemies are close and low, so the gun must point well **down** over a bank. That needs room above the breech, so the turret is fat. Thickest on the roof | Sees nothing near its own hull. Needs men beside it |

@@ -55,7 +55,7 @@ public sealed class TruckModelTests : IDisposable
         // A broken sidecar: the truck is drawn, said.
         File.WriteAllText(Path.Combine(Assets, "models", "truck.vehicle.json"), "{ \"variants\": { \"damaged\": 3 }, \"seats\": [ [1, 2] ] }"); said.Clear();
         Assert.EndsWith("truck.glb", CrowdKind.Load(Truck, said.Add, Assets).Source.Model.Path); Assert.Contains(said, s => s.Contains("BROKEN FILE"));
-        // The Plough: whole, its chain of five loads; one arm piece missing, it is drawn as boxes.
+        // The Plough (its own loader, CrowdPlough.cs, with this reader's wreck): whole, its chain of five loads; one arm piece missing, it is drawn as boxes.
         foreach (var n in new[] { "plough_hull", "plough_cab", "plough_boom", "plough_stick", "plough_bucket", "plough_blade", "plough_wreck" }) Model(n);
         File.WriteAllText(Path.Combine(Assets, "models", "plough.vehicle.json"), """
             { "pieces": { "Hull": "plough_hull", "Turret": "plough_cab", "Gun": "plough_boom", "Stick": "plough_stick", "Bucket": "plough_bucket", "Blade": "plough_blade" }, "turret_at": [0, 1.15, 0], "gun_at": [0.75, 0.55, 0.25],
@@ -63,13 +63,15 @@ public sealed class TruckModelTests : IDisposable
               "chain": [ { "piece": "plough_cab", "parent": "plough_hull", "at": [0, 1.15, 0], "axis": [0, 1, 0], "min": -180, "max": 180 }, { "piece": "plough_boom", "parent": "plough_cab", "at": [0.75, 0.55, 0.25], "axis": [0, 0, 1], "min": -45, "max": 60 },
                          { "piece": "plough_stick", "parent": "plough_boom", "at": [5.8, 0, 0], "axis": [0, 0, 1], "min": -150, "max": -35 }, { "piece": "plough_bucket", "parent": "plough_stick", "at": [3, 0, 0], "axis": [0, 0, 1], "min": -100, "max": 60 },
                          { "piece": "plough_blade", "parent": "plough_hull", "at": [-1.95, 0.55, 0], "axis": [0, 0, 1], "min": 0, "max": 15 } ],
-              "stowed": { "slew": 0, "boom": 0, "stick": -150, "bucket": 40, "blade": 12 }, "tip": [1.19, -1.26, 0] }
+              "stowed": { "slew": 0, "boom": 0, "stick": -150, "bucket": 40, "blade": 12 }, "tip": [1.19, -1.26, 0],
+              "dig_cycle": { "keys": [ { "phase": "reach", "reach": 9, "height": 0.6, "curl": -70 }, { "phase": "bite", "reach": 7, "height": 0.15, "curl": -15 }, { "phase": "scoop", "reach": 6, "height": 0.45, "curl": 50 },
+                                       { "phase": "lift", "reach": 6, "height": 2, "curl": 70 }, { "phase": "dump", "reach": 6, "height": 2.2, "curl": -95 } ] } }
             """);
         var plough = new KindInfo("plough", Side.Humans, false, 2.4f, 3.4f, [], []); said.Clear(); var whole = CrowdKind.Load(plough, said.Add, Assets);
-        Assert.DoesNotContain(said, s => s.Contains("BROKEN")); Assert.EndsWith("plough_hull.glb", whole.Source.Model.Path); Assert.Equal(5, whole.Chain.Length); Assert.Equal(2, whole.Pieces.Length); Assert.NotNull(whole.Wreck);
-        Assert.Equal(-1, whole.Chain[0].Parent); Assert.Equal(2, whole.Chain[3].Parent); Assert.Equal(-150 * MathF.PI / 180, whole.ChainStowed[2], 3);
+        Assert.DoesNotContain(said, s => s.Contains("BROKEN")); Assert.EndsWith("plough_hull.glb", whole.Source.Model.Path); Assert.Equal(5, whole.Chain.Length); Assert.Equal(5, whole.Pieces.Length); Assert.NotNull(whole.Wreck);
+        Assert.Equal(-1, whole.Chain[0].Parent); Assert.Equal(2, whole.Chain[3].Parent); Assert.Equal(-150 * MathF.PI / 180, whole.Arm!.Stowed[1], 3);
         File.Delete(Path.Combine(Assets, "models", "plough_stick.glb")); said.Clear();
-        Assert.Equal("generated:plough", CrowdKind.Load(plough, said.Add, Assets).Source.Model.Path); Assert.Contains(said, s => s.Contains("BROKEN FILE for plough_stick"));
+        Assert.Equal("generated:plough", CrowdKind.Load(plough, said.Add, Assets).Source.Model.Path); Assert.Contains(said, s => s.Contains("BROKEN FILE for the Plough") && s.Contains("plough_stick"));
     }
 
     /// <summary>The art branch's own files, when a folder of them is named (DIRTSIDE_ART_ASSETS): the truck, the Sower and the Plough load whole.</summary>
@@ -79,7 +81,7 @@ public sealed class TruckModelTests : IDisposable
         if (Environment.GetEnvironmentVariable("DIRTSIDE_ART_ASSETS") is not { Length: > 0 } art) return; var said = new List<string>();
         var truck = CrowdKind.Load(Truck, said.Add, art); Assert.NotNull(truck.Damaged); Assert.NotNull(truck.Wreck); Assert.Equal(11, truck.Seats.Length); Assert.True(truck.HasBed);
         var sower = CrowdKind.Sower(Truck, said.Add, art); Assert.EndsWith("sower_hull.glb", sower.Source.Model.Path); Assert.Equal(2, sower.Pieces.Length); Assert.Equal(16, sower.RocketSlots.Length); Assert.NotNull(sower.Rocket); Assert.NotNull(sower.Legs); Assert.NotNull(sower.Damaged); Assert.NotNull(sower.Wreck);
-        var plough = CrowdKind.Load(new KindInfo("plough", Side.Humans, false, 2.4f, 3.4f, [], []), said.Add, art); Assert.Equal(5, plough.Chain.Length); Assert.NotNull(plough.Wreck); Assert.Null(plough.Damaged); Assert.True(plough.DigCycle.Length >= 5);
+        var plough = CrowdKind.Load(new KindInfo("plough", Side.Humans, false, 2.4f, 3.4f, [], []), said.Add, art); Assert.Equal(5, plough.Chain.Length); Assert.NotNull(plough.Wreck); Assert.Null(plough.Damaged); Assert.True(plough.Arm!.Keys.Length >= 5);
         Assert.DoesNotContain(said, s => s.Contains("BROKEN"));
     }
 }

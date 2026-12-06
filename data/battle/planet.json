@@ -20,10 +20,10 @@
     "land": { "riverHalf": 16, "fordEvery": 3000, "fordHalf": 45, "ranges": 13, "between": 3, "rangeLength": 8000, "rangeHeight": 310, "rangeHalf": 430, "passEvery": 1900, "lakes": 8, "lakeHalf": 330, "steep": 0.5, "steepCost": 7, "woodCost": 1.6, "fordCost": 2, "slopeCost": 2.5 },
     "oreLook": { "_": "How ore fields look on the ground: the picture only", "lumpsPer100m2": 1.5, "lumpSmall": 0.3, "lumpBig": 0.8, "steps": 8, "rim": 0.25, "emptyLumps": 6 }
   },
-  "look": { "_": "The planet's look (Build 5, C0): the picture only. Today's values until the owner approves the new look sheet. Colours are linear rgb [r, g, b]: the sun, the sky fill, the sky at the horizon and overhead, the ground's bounce, deep water, human blood (red) and bug juice (purple, metallic). Liquid colours live here, not in shaders.",
+  "look": { "_": "The planet's look (Build 5, C0): the picture only. Today's values until the owner approves the new look sheet. Colours are linear rgb [r, g, b]: the sun, the sky fill, the sky at the horizon and overhead, the ground's bounce, deep water, human blood (red) and bug juice (purple, metallic), and dust: the ash thrown up from dug ground (a Plough's scoop, its spoil). Liquid colours live here, not in shaders.",
     "sunElevation": 24, "sunToward": [-0.55, -0.83], "sun": [15.2, 12.1, 8.1], "sky": [2.20, 2.46, 2.92], "horizon": [1.45, 1.60, 1.78], "zenith": [0.46, 0.72, 1.20],
     "haze": 0.00007, "hazeHeight": 420, "clouds": 0.5, "bounce": [0.17, 0.145, 0.095], "bounceAo": 0.85, "water": [0.046, 0.036, 0.025], "waterMirror": 0.012,
-    "saturation": 0.92, "contrast": 0.42, "shadowCool": 0.45, "highlightWarm": 0.2, "exposure": 0.68, "blood": [0.30, 0.02, 0.015], "juice": [0.22, 0.05, 0.30], "juiceMetal": 0.8,
+    "saturation": 0.92, "contrast": 0.42, "shadowCool": 0.45, "highlightWarm": 0.2, "exposure": 0.68, "blood": [0.30, 0.02, 0.015], "juice": [0.22, 0.05, 0.30], "juiceMetal": 0.8, "dust": [0.20, 0.19, 0.18],
     "liquid": { "_": "Blood and bug juice on the ground, in the air and on bodies (Build 5, liquid-look W3). The picture only. Colours are linear rgb [r, g, b]: blood is red and never passes for fungus flesh; bug juice is purple, shimmering and metallic. Fresh thin colours are look.blood and look.juice above. Every key is needed: a missing one stops the game with its name.",
       "bloodDeep": [0.060, 0.0040, 0.0030], "bloodDry": [0.020, 0.0075, 0.0055], "bloodThrough": [0.75, 0.030, 0.015],
       "juiceDeep": [0.10, 0.025, 0.16], "juiceDry": [0.035, 0.024, 0.050], "juiceThrough": [0.30, 0.06, 0.45],

@@ -60,7 +60,8 @@ public struct BodyView
     public bool Asleep;
     /// <summary>Slot: his place in his squad or household (0: the sergeant). Role: his job, as numbered in Battle/State.cs (0 rifleman, 1 sergeant, 2 medic, 3 machine gunner, 4 his mate, ...).</summary>
     public byte Slot, Role;
-    /// <summary>Radians up (+) or down (-) of the gun or rifle against level; 0 when nobody is aiming by hand (Build 4, direct control).</summary>
+    /// <summary>Radians up (+) or down (-) of the gun or rifle against level; 0 when nobody is aiming by hand (Build 4, direct control).
+    /// Build 5, a Plough: its arm, NaN stowed, else BattleSim.PloughArm (the fraction is the scoop's phase, the whole part the reach to the bite; CrowdPieces.cs reads it).</summary>
     public float AimPitch;
     /// <summary>Build 5 (C0; men W2 fills it): the pose he keeps out of cover (<see cref="BodyPose"/>). Stand until the men track picks one.</summary>
     public BodyPose Pose;
@@ -123,6 +124,9 @@ public enum HappeningKind : byte
     Heave,
     /// <summary>Build 4: a tank round left the gun at To along From (the battle tank or the howitzer tank). Size = calibre in mm.</summary>
     Cannon,
+    /// <summary>Build 5 (the plough track): a Plough's arm. Body = the Plough. What 0: a scoop begins (the work goes on); 1: the bite at To (Other 1: on the surface, dust only; From the
+    /// way the arm reaches; Size the dust's radius); 2: the dump at To, Lift up (Other 0: earth falls on the heap there, 1: dust only; Size the heap's radius).</summary>
+    Plough,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an

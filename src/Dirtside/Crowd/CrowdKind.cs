@@ -91,11 +91,12 @@ public sealed partial class CrowdKind
     public static CrowdKind Load(KindInfo info, Action<string> say) => Load(info, say, AssetFolder.Find());
 
     /// <summary>A kind from the files in <paramref name="assets"/> (the game's own folder, or a test's). A kind drawn from files reads its vehicle sidecar too (CrowdVehicle.cs): the turret
-    /// and gun of a hull, and (Build 5) the variants, seats, bed, rockets, legs and chain. A Plough whose arm is broken is drawn as boxes, said.</summary>
+    /// and gun of a hull, and (Build 5) the variants, seats, bed, rockets, legs and chain. The Plough has its own loader (CrowdPlough.cs).</summary>
     public static CrowdKind Load(KindInfo info, Action<string> say, string assets)
     {
+        if (info.Name == "plough") return PloughKind(info, say, assets); // Build 5 (item 35): one loader for the Plough, its hull and its arm's chain, or the stand-in boxes (CrowdPlough.cs)
         var kind = LoadOne(info, say, assets); if (kind.Source.Model.Path.StartsWith("generated:", StringComparison.Ordinal)) return kind;
-        return Vehicle(kind, info, say, assets) || info.Name != "plough" ? kind : Bake(info, Plough(), say);
+        Vehicle(kind, info, say, assets); return kind;
     }
 
     private static CrowdKind LoadOne(KindInfo info, Action<string> say, string assets)
@@ -108,7 +109,7 @@ public sealed partial class CrowdKind
             catch (AssetException e) { say($"BROKEN FILE for {info.Name} (drawn as {like}), drawn as a stand-in: {e.Message}"); }
         }
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
-        if (info.Name == "plough" && !File.Exists(glb)) return Bake(info, Plough(), say);
+        if (info.Name == "plough") return PloughKind(info, say, assets); // Build 5 (item 35): the hull and its arm, or the stand-in boxes (CrowdPlough.cs)
         // Build 4 stand-ins until their tracks wire models: the howitzer tank (steer-rules) and the battle tank, the Ox (ox track, from the tankmodel track's Blender model).
         if (info.Name == "howitzer_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.2f, 3.4f, 2.4f, 1.3f, 6.5f, true), say);
         if (info.Name == "battle_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.6f, 3.6f, 2.2f, 1.1f, 4.8f, false), say);
@@ -184,7 +185,7 @@ public sealed partial class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["plough"] = "plough_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces). Build 5 (AD 10.1): the Plough is drawn from its hull, its arm riding it
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces). The Plough has its own loader (CrowdPlough.cs)
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
@@ -240,27 +241,6 @@ public sealed partial class CrowdKind
         {
             Path = "generated:" + name, Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
             Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => (b, i)).Where(p => p.b.Count > 0).Select(p => Boxes(p.b) with { Material = p.i })])], BoundsMin = min, BoundsMax = max, Radius = MathF.Max(max.Length(), min.Length()),
-        };
-        return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
-    }
-
-    /// <summary>STAND-IN for the Plough (Build 5, AD 10.6: reshaped to the remade design; metres, +X the front): two tracks, a turning deck with the cab on its left front and our one orange
-    /// roof plate, a counterweight behind, the rear blade, and the arm stowed: a pale boom forward from its pin, the dark stick folded back under it, the iron scoop low ahead of the front
-    /// idler. Still: the arm does not move. Each colour is its own tinted material, so the parts read apart.</summary>
-    private static CrowdSource Plough()
-    {
-        (string Material, Vector4 Tint)[] paints = [("metal", new(0.06f, 0.06f, 0.065f, 1)), ("metal", new(0.13f, 0.13f, 0.13f, 1)), ("paint", new(0.86f, 0.85f, 0.80f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.30f, 0.30f, 0.32f, 1)), ("planks", new(0.70f, 0.70f, 0.66f, 1))];
-        var black = new List<(Vector3, Vector3)> { (new(0, 1.3f, 0), new(1.5f, 0.15f, 1.5f)), (new(0.6f, 2.05f, -0.85f), new(0.75f, 0.6f, 0.6f)), (new(-1.5f, 1.75f, 0), new(0.4f, 0.4f, 1.3f)), (new(4.9f, 1.0f, 0.25f), new(0.75f, 0.16f, 0.18f)), (new(4.05f, 0.62f, 0.25f), new(0.35f, 0.14f, 0.18f)) }; // deck, cab, counterweight, the stick folded back in two steps
-        var soot = new List<(Vector3, Vector3)> { (new(0, 0.5f, 1.4f), new(2.4f, 0.5f, 0.3f)), (new(0, 0.5f, -1.4f), new(2.4f, 0.5f, 0.3f)), (new(-2.75f, 0.6f, 0), new(0.12f, 0.45f, 1.7f)) }; // tracks, the rear blade
-        var white = new List<(Vector3, Vector3)> { (new(3.65f, 1.7f, 0.25f), new(2.9f, 0.25f, 0.22f)), (new(-1.92f, 1.75f, 0), new(0.025f, 0.25f, 0.4f)) }; // the boom, the counterweight's number
-        var orange = new List<(Vector3, Vector3)> { (new(0.6f, 2.67f, -0.85f), new(0.5f, 0.03f, 0.45f)) };
-        var iron = new List<(Vector3, Vector3)> { (new(3.4f, 0.42f, 0.25f), new(0.55f, 0.38f, 0.62f)) }; // the scoop
-        var timber = new List<(Vector3, Vector3)> { (new(-0.3f, 1.85f, 1.3f), new(0.9f, 0.15f, 0.15f)) };
-        List<(Vector3, Vector3)>[] parts = [black, soot, white, orange, iron, timber];
-        var model = new Model
-        {
-            Path = "generated:plough", Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
-            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-2.9f, 0, -1.7f), BoundsMax = new Vector3(6.6f, 2.7f, 1.7f), Radius = 6.8f,
         };
         return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
     }

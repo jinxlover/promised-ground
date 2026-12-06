@@ -11,17 +11,12 @@ namespace Dirtside.Crowd;
 /// - the damaged and wreck models (the picture picks one by the body's health: war.json vehicleLooks; a wreck is drawn for a wreck object, IWar.CopyWrecks);
 /// - the truck's bench seats (11, with the way each man faces) and its load box, the bed;
 /// - the Sower's rockets (one model drawn per loaded slot, in firing order) and its legs (one piece turned about its pivot);
-/// - the Plough's chain of pieces (cab, boom, stick, scoop, blade), each turned about its pin, its stowed pose and the dig cycle's keys (the plough track poses and draws the chain).
-/// A missing or broken file falls back: a damaged model to the repaired one, a wreck to stand-in boxes, any piece of the Plough's arm to the Plough as boxes; each said once in the log.
+/// - the Plough's wreck (its chain of pieces, stowed pose and dig cycle are read by the Plough's own loader, CrowdPlough.cs, which calls this for its variants).
+/// A missing or broken file falls back: a damaged model to the repaired one, a wreck to stand-in boxes; each said once in the log.
 /// Sidecars without "variants" (the Ox) are read as before: only the turret and gun pieces.
 /// </summary>
 public sealed partial class CrowdKind
 {
-    /// <summary>One piece of a chain (the Plough's arm): its kind, the link it hangs from (-1: the hull), its pin in the parent's frame, the axis it turns about and how far (radians).</summary>
-    public readonly record struct ChainLink(string Name, CrowdKind Piece, int Parent, Vector3 At, Vector3 Axis, float Min, float Max);
-    /// <summary>One key of the Plough's dig cycle (plough.vehicle.json "dig_cycle"): where the scoop's tip stands in the cab's frame (reach out, height over the ground, m), its curl, the cab's
-    /// slew and the two-link answer (boom and stick), all in radians.</summary>
-    public readonly record struct DigKey(string Phase, float Reach, float Height, float Curl, float Slew, float Boom, float Stick);
     /// <summary>A seat: where a man's feet are (the bed's floor under the bench, in this kind's frame) and the turn about up that faces him the way he sits (models face +X).</summary>
     public readonly record struct SeatPlace(Vector3 At, float Turn);
 
@@ -43,25 +38,20 @@ public sealed partial class CrowdKind
     public Vector3 LegsAt { get; private set; }
     public Vector3 LegsAxis { get; private set; } = Vector3.UnitZ;
     public float LegsUp { get; private set; }
-    /// <summary>The Plough's arm, from the cab out: every link of the sidecar's "chain" in its order; the stowed pose (radians, by link); the scoop's tip in the scoop's frame; the cycle.</summary>
-    public ChainLink[] Chain { get; private set; } = [];
-    public float[] ChainStowed { get; private set; } = [];
-    public Vector3 Tip { get; private set; }
-    public DigKey[] DigCycle { get; private set; } = [];
     /// <summary>The family's sidecar has variants: a Build 5 vehicle (the truck, the Sower, the Plough).</summary>
     public bool IsVehicle { get; private set; }
 
-    /// <summary>Reads the sidecar of a kind drawn from files, if it has one. False: the kind must be drawn as boxes (the Plough with a broken arm piece). One thread per kind.</summary>
-    private static bool Vehicle(CrowdKind kind, KindInfo info, Action<string> say, string assets)
+    /// <summary>Reads the sidecar of a kind drawn from files, if it has one. A broken sidecar leaves the kind without what it lists, said. One thread per kind.</summary>
+    private static void Vehicle(CrowdKind kind, KindInfo info, Action<string> say, string assets)
     {
         var model = Path.GetFileNameWithoutExtension(kind.Source.Model.Path); var hull = model.EndsWith("_hull", StringComparison.OrdinalIgnoreCase); var family = hull ? model[..^5] : model;
-        var spec = Path.Combine(Path.GetDirectoryName(kind.Source.Model.Path)!, family + ".vehicle.json"); if (!File.Exists(spec)) return true;
+        var spec = Path.Combine(Path.GetDirectoryName(kind.Source.Model.Path)!, family + ".vehicle.json"); if (!File.Exists(spec)) return;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(spec), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement;
             var pieces = r.TryGetProperty("pieces"u8, out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
-            if (hull && pieces.ValueKind == JsonValueKind.Object && !Riders(kind, info, say, assets, r, pieces)) return !r.TryGetProperty("chain"u8, out _); // the turret and gun (the Ox's way)
-            if (!r.TryGetProperty("variants"u8, out var variants) || variants.ValueKind != JsonValueKind.Object) return true; // a Build 4 sidecar: nothing more
+            if (hull && pieces.ValueKind == JsonValueKind.Object && !r.TryGetProperty("chain"u8, out _) && !Riders(kind, info, say, assets, r, pieces)) return; // the turret and gun (the Ox's way); a chain's pieces are the Plough loader's
+            if (!r.TryGetProperty("variants"u8, out var variants) || variants.ValueKind != JsonValueKind.Object) return; // a Build 4 sidecar: nothing more
             kind.IsVehicle = true;
             // The variants: each its own model, with the hull's riding pieces (the damaged Sower keeps its rack).
             if (variants.TryGetProperty("damaged"u8, out var dm) && dm.GetString() is { Length: > 0 } damaged)
@@ -98,38 +88,12 @@ public sealed partial class CrowdKind
                 else { kind.Legs = leg; kind.LegsAt = V(legs.GetProperty("at"u8)); kind.LegsAxis = Vector3.Normalize(V(legs.GetProperty("axis"u8))); kind.LegsUp = legs.GetProperty("up"u8).GetSingle() * (MathF.PI / 180); }
             }
             kind.Damaged?.Share(kind);
-            // The Plough's chain: every piece must load, or the whole Plough is drawn as boxes (a hull with no arm would read wrong).
-            if (r.TryGetProperty("chain"u8, out var chain) && chain.ValueKind == JsonValueKind.Array)
-            {
-                var links = new List<ChainLink>(); var made = new Dictionary<string, CrowdKind>(StringComparer.OrdinalIgnoreCase);
-                if (kind.Pieces.Length >= 2) { made[pieces.GetProperty("Turret"u8).GetString()!] = kind.Pieces[0]; made[pieces.GetProperty("Gun"u8).GetString()!] = kind.Pieces[1]; }
-                foreach (var c in chain.EnumerateArray())
-                {
-                    var name = c.GetProperty("piece"u8).GetString()!; var parent = c.GetProperty("parent"u8).GetString()!;
-                    if (!made.TryGetValue(name, out var piece)) { piece = Piece(info, name, say, assets, out var why); if (piece is null) { say($"BROKEN FILE for {name}: the {info.Name} is drawn as boxes ({why})"); return false; } made[name] = piece; }
-                    var up = links.FindIndex(l => l.Name.Equals(parent, StringComparison.OrdinalIgnoreCase)); if (up < 0 && !parent.Equals(model, StringComparison.OrdinalIgnoreCase)) throw new JsonException($"chain: {name} hangs from {parent}, which comes later or is not in it");
-                    links.Add(new ChainLink(name, piece, up, V(c.GetProperty("at"u8)), Vector3.Normalize(V(c.GetProperty("axis"u8))), c.GetProperty("min"u8).GetSingle() * (MathF.PI / 180), c.GetProperty("max"u8).GetSingle() * (MathF.PI / 180)));
-                }
-                kind.Chain = [.. links]; kind.ChainStowed = new float[links.Count];
-                if (r.TryGetProperty("stowed"u8, out var stowed))
-                    for (var i = 0; i < links.Count; i++)
-                    {
-                        var key = links[i].Name.Contains("cab") ? "slew" : links[i].Name[(links[i].Name.LastIndexOf('_') + 1)..]; // plough_cab -> slew, plough_boom -> boom ...
-                        if (stowed.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Number) kind.ChainStowed[i] = a.GetSingle() * (MathF.PI / 180);
-                    }
-                if (r.TryGetProperty("tip"u8, out var tip)) kind.Tip = V(tip);
-                if (r.TryGetProperty("dig_cycle"u8, out var cycle) && cycle.TryGetProperty("keys"u8, out var keys))
-                    kind.DigCycle = [.. keys.EnumerateArray().Select(k => new DigKey(k.GetProperty("phase"u8).GetString()!, F(k, "reach"u8), F(k, "height"u8), F(k, "curl"u8) * (MathF.PI / 180), F(k, "slew"u8) * (MathF.PI / 180), F(k, "boom"u8) * (MathF.PI / 180), F(k, "stick"u8) * (MathF.PI / 180)))];
-            }
-            return true;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException or AssetException)
         {
-            say($"BROKEN FILE {spec}, the {info.Name} is drawn without what it lists: {e.Message}"); return !HasChain(spec);
+            say($"BROKEN FILE {spec}, the {info.Name} is drawn without what it lists: {e.Message}");
         }
         static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
-        static float F(JsonElement e, ReadOnlySpan<byte> n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 0;
-        static bool HasChain(string spec) { try { return File.ReadAllText(spec).Contains("\"chain\"", StringComparison.Ordinal); } catch (IOException) { return false; } }
     }
 
     /// <summary>The turret and gun riding a hull (the Ox's way, Build 4): "pieces" Turret and Gun, "turret_at", "gun_at", and the rail gun's "belt". False: a piece is missing or broken (said).</summary>

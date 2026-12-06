@@ -76,7 +76,7 @@
 | **Litter** ✔ | Brings the hurt back | 3, and six hurt | 14 | 6.2, 3.2, 3.0 | 6 / 4.5 | 3 |
 | **Plough** ✔ | The Engineers' store and digger | 2 | 26 | 9.0, 3.4, 3.4 | 4 / 3 | 3; one at the start |
 
-*Build 3 stand-in: boxes, researched at the ship ("Research: Plough"), made there, at most 4. Digs trench lines as 4 Engineer squads, builds and mends the rest as 2, on top of any Engineers there.*
+*Build 3 stand-in: boxes, researched at the ship ("Research: Plough"), made there, at most 4. Digs trench lines as 4 Engineer squads, builds and mends the rest as 2, on top of any Engineers there.* *Build 5: remade as a digger: a scoop every 3 s (war.json plough.scoop) digs a piece of trench at once, the spoil is dumped at the back toward base as a low bank, and it steps on every two or three scoops. Stand-in boxes until the owner approves the model.*
 | **Thatch** ✔ | Clears the sky over a place | 3 | 18 | 6.0, 3.0, 3.2 | 7.5 / 5 | 3 |
 | **Ox** ✔ | Kills big bodies, carries the attack | 4 | 46 | 7.2, 3.6, 2.7 | 5 / 3.8 | 5 |
 | **Span** ✔ | Lays a bridge | 2 | 44 | 9.5, 3.6, 3.3 | 5 / 3.5 | 5 |
@@ -136,14 +136,14 @@ The armoured truck pushed by two people in `E:\Dirtside-data\refs\75_fettlers.pn
 ### The carriers
 | | **Mule** | **Pannier** | **Litter** | **Plough** |
 |---|---|---|---|---|
-| **Shape** | Flat bare bed **at exactly wagon height,** high blunt nose, six disc wheels, half-doors. At first the coal drum | Shelves down both sides behind iron shutters that fold up into a little roof. Low hull, no turret, no crane | Tall box on very wide tracks, long springs you see working, ramp as wide as the body, **the orange open hand** on roof and sides | **Blade in front, toothed wheel behind,** iron cabin between, racks of timber |
-| **Why** | Crates slide across from a train. You see the load. The nose is high to wade | Men in a trench take what they need at chest height. Shutters keep claws out and drips off the powder | Stretchers go in level, two abreast. Shell ground kills the wounded | Each balances the other. **The wheel is as wide as a trench floor** |
-| **Crew, gun** | Driver, mate. None | Driver, storeman. 1 machine gun | Driver, medic, bearer. 1 machine gun | Driver, wheelman, and an Engineer team on the racks. None |
+| **Shape** | Flat bare bed **at exactly wagon height,** high blunt nose, six disc wheels, half-doors. At first the coal drum | Shelves down both sides behind iron shutters that fold up into a little roof. Low hull, no turret, no crane | Tall box on very wide tracks, long springs you see working, ramp as wide as the body, **the orange open hand** on roof and sides | **A long arm and a toothed scoop** on a deck that turns, tracks under it, a blade at the back. White boom, black stick (the scheme's colours), one orange roof plate, timber racks, the coal drum |
+| **Why** | Crates slide across from a train. You see the load. The nose is high to wade | Men in a trench take what they need at chest height. Shutters keep claws out and drips off the powder | Stretchers go in level, two abreast. Shell ground kills the wounded | The arm digs from undug ground. **The scoop is as wide as a trench floor,** so each scoop is a piece of trench. The spoil goes to the back as a low bank |
+| **Crew, gun** | Driver, mate. None | Driver, storeman. 1 machine gun | Driver, medic, bearer. 1 machine gun | Driver, digger (two workers). None |
 | **Carries** | **40 spaces** ✔ (1.7 t), or tows a Drum or Sower of about 3 t | **30 spaces:** an Ox's whole load, or some of everything. Serves people within 60 m, and an Ox that backs up to it | 4 lying, 2 sitting | Field works for about 200 m of trench |
 | **Armour** | 1 all round | 4, 4, 3, 5, 3 | 4, 4, 3, 5, 3 | 3, 2, 2, 4, 3 |
 | **Can't** | Cross a trench, claws, wire or deep mud. Go past the dump ✔ | Survive its own fire | Hurry, fight, hide | Fight, or be quiet |
 | **Minutes to make** | 23 | 40, new recipe | 39 | 43 |
-| **Nearest** | Any army truck. Ours has no grille | Warhammer's *Trojan:* a crane on a borrowed hull. So neither | Real ones, which are lower | Real trenching machines |
+| **Nearest** | Any army truck. Ours has no grille | Warhammer's *Trojan:* a crane on a borrowed hull. So neither | Real ones, which are lower | Real tracked excavators. Ours has slab plates, slit windows and no maker's cab or yellow |
 
 **A loaded Mule or Pannier that is hit** goes as a dump pit of that size does, after the same 10 to 20 s of warning. *The Mule can get a bolted cab roof, and later a drone jammer.* **Towing:** a Plough or an Ox tows an Ox, a Badger its own weight, a Mule guns.
 **Kept, LATER.** **Span:** the Ox's hull, no turret, a folded bridge **longer than itself.** Laid in 60 s over up to 12 m. Carries all but a Bull. About 103 minutes. *Real bridge tanks all look alike.* **Hod:** a legged shell-carrier for the Stamp, as GAME_BIBLE 8.12 asks. **Ferry:** after release. **Nets, sandbags, branches, cage armour** (DESIGN 18) are fits at the vehicle shed, one honest use each: a cage keeps small bugs off the eyes for a while, nets hide a parked tank from flyers, sandbags shelter riders.

@@ -46,7 +46,7 @@ Placing one building is like Company of Heroes. Placing four hundred belts can't
 - **Order matters, so you can say it:** *this first*. Nothing else to manage.
 - **More teams build faster together:** 2 squads build at 150%, 3 at 200%, 4 at 250%, and no more after 4 (Build 3).
 - **Engineers are the front:** with bugs near, two of four keep building at half pace while the others fight, and they prefer work near bugs we see. The Plough builds in the rear.
-- **The Plough** (bulldozer) belongs to them: it digs a trench in one drive, and it is their store on wheels, so a team beside it never runs out.
+- **The Plough** (a digger: a long arm and a scoop) belongs to them: it digs a trench scoop by scoop, and it is their store on wheels, so a team beside it never runs out.
 - Engineers are colonists with the job *builder*. Losing four is losing four people from a town, and the bugs learn building from them (RESEARCH.md 3).
 
 ## 4. Why it is good
