@@ -225,14 +225,14 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     // ---- Build 5 (buildings-wire W4, item 8): the line pieces that have models of their own: poles (small, medium, big), pipe lengths along a pipe, a post at each fence post.
     // Worked out each half second of the rules (as PowerDraw and FenceDraw do), into arrays kept from run to run; added to the batch every frame.
     private readonly List<(KindDraw Kind, PlaceInstance Item)> _pieces = []; private long _piecesAt = -100; private readonly PowerPoleView[] _poles = new PowerPoleView[2000]; private readonly FenceView[] _posts = new FenceView[2048];
-    private readonly Dictionary<int, float> _ageOf = new(256); private KindDraw?[]? _poleOf; private KindDraw? _pipe, _pipeRuin, _post, _postRuin; private float _pipeLength = 1;
+    private readonly Dictionary<int, float> _ageOf = new(256); private KindDraw?[]? _poleOf; private KindDraw? _pipe, _pipeRuin, _post, _postRuin; private float _pipeLength = 1; private int _piecesHash; private readonly List<KindDraw> _wasKinds = new(8);
 
     private void LinePieces(LiveContext c)
     {
         if (_poleOf is null) { _poleOf = [Own("small_pole"), Own("medium_pole"), Own("big_pole")]; _pipe = Own("pipe"); _pipeRuin = Own("pipe_ruin"); _post = Own("sonic_fence"); _postRuin = Own("sonic_fence_ruin"); if (_pipe?.Model is { } pm) _pipeLength = MathF.Max(0.3f, pm.Max.Z - pm.Min.Z); }
         var tick = c.Sim.Tick; if (tick - _piecesAt >= 10 || tick < _piecesAt)
         {
-            _piecesAt = tick; foreach (var (k, _) in _pieces) k.StillChanged = true; _pieces.Clear(); var war = _war!;
+            _piecesAt = tick; var before = _pieces.Count; var was = _piecesHash; _wasKinds.Clear(); foreach (var (k, _) in _pieces) if (!_wasKinds.Contains(k)) _wasKinds.Add(k); _pieces.Clear(); var war = _war!;
             var n = war.CopyPoles(_poles); for (var i = 0; i < n; i++) { ref var p = ref _poles[i]; if (_poleOf[Math.Min(2, (int)p.Size)] is { } k && p.Built > 0) Piece(c, k, p.X, p.Z, 0, p.Built, 1, 0, p.Number); }
             _ageOf.Clear(); for (var i = 0; i < _count; i++) if (_view[i].RuinAge > 0) _ageOf[_view[i].Id] = _view[i].RuinAge;
             var b = war.CopyBuildings(_all);
@@ -248,7 +248,8 @@ public sealed class PlacesPart : ILivePart, IFrameLights
                 }
             }
             if (_post is not null) { var f = war.CopyFence(_posts); for (var i = 0; i < f; i++) { ref var p = ref _posts[i]; if (!FenceStands(p.Building, b)) continue; var yaw = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ); if (p.Broken) Piece(c, _postRuin ?? _post, p.X, p.Z, yaw, 1, _postRuin is null ? 0 : 0.5f, 0, p.Building * 97 + i); else Piece(c, _post, p.X, p.Z, yaw, 1, 1, 0, p.Building * 97 + i, p.Working ? 1 : 0); } }
-            foreach (var (k, _) in _pieces) k.StillChanged = true;
+            var hash = _pieces.Count; foreach (var (_, it) in _pieces) hash = hash * 31 + (int)(it.Place.X * 8) * 7 + (int)(it.Place.Z * 8) + (int)(it.Place.Y * 16) * 3 + (int)(it.State.X * 32) + (int)(it.State.Y * 64) * 5 + (int)it.State.Z;
+            _piecesHash = hash; if (hash != was || _pieces.Count != before) { foreach (var (k, _) in _pieces) k.StillChanged = true; foreach (var k in _wasKinds) k.StillChanged = true; } // unchanged: the shadows keep what they drew
         }
         foreach (var (k, item) in _pieces) Add(k, item with { Place = item.Place - new Vector4((float)c.OriginX, 0, (float)c.OriginZ, 0) });
     }
