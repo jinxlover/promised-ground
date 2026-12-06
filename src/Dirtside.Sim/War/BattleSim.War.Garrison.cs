@@ -199,11 +199,16 @@ public sealed partial class BattleSim
             if (b.Within == s.Number)
             {
                 if (!b.Alive || b.Gone) { men[k] = -1; continue; } // he died there: his place is free, he lies where he fell
-                if (q is null || q.Enter != s.Number) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); men[k] = -1; continue; } held++; continue;
+                if (q is null || q.Enter != s.Number) { OutAtDoor(ref b, s, k); Do(ref b, Act.Idle); men[k] = -1; continue; }
+                if (v == q.Fetcher && b.Load == 0 && !CanFetch(q)) q.Fetcher = -1; // no store with rounds in reach any more: no runner (picked again when there is one)
+                if (v == q.Fetcher && b.Load == 0 && b.Able && !b.Broken && _tick >= _doorNext[s.Slot] && !Besieged(s)) { RunnerOut(ref b, s); _doorNext[s.Slot] = _tick + each; continue; } // the runner goes for a crate; his place stays his
+                held++; continue;
             }
             if (q is null || !b.Able || b.Asleep || q.Enter != s.Number || b.Port != k) { if (b.Within < 0 && b.Port == k) b.Port = -1; men[k] = -1; continue; } // on his way, but no longer
             if (b.Riding || (b.X - dx) * (b.X - dx) + (b.Z - dz) * (b.Z - dz) > AtDoor * AtDoor || _tick < _doorNext[s.Slot]) continue;
-            GoIn(ref b, s, d, k); held++; _doorNext[s.Slot] = _tick + each;
+            if (v == q.Fetcher && b.Load == 0 && CanFetch(q)) continue; // the runner, just out: not back in without his crate
+            GoIn(ref b, s, d, k); held++; _doorNext[s.Slot] = _tick + each; DealOut(v); // back with a crate: it goes round inside (nothing if he carries none)
+            if (v == q.Fetcher && b.Load == 0) q.Fetcher = -1; // back empty-handed (the store ran dry while he was out): he is no longer the runner, so he doesn't go in and out for ever
         }
         s.Held = held; if (!second || held == 0) return;
         if (PortsGassed(s)) { GasOut(s); return; }
@@ -216,6 +221,42 @@ public sealed partial class BattleSim
     {
         var p = Spot(s, d, k); b.Within = s.Number; b.Where = 3; b.Port = k; b.X = b.LastX = p.In.X; b.Z = b.LastZ = p.In.Y; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = p.Yaw; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false;
         b.Target = b.Threat = -1; b.SinceMoved = b.Held = b.Stuck = 0; b.WayAt = 0; b.Alert = 0; b.Act = p.Kind == 0 ? Act.Idle : Act.Aim; b.ActTime = 0;
+    }
+
+    /// <summary>The squad's runner leaves by the door for a crate (Build 4, item 13): out in the open, but his place inside (Structure.Men, Body.Port) stays his, so his port stands empty until he is back.</summary>
+    private void RunnerOut(ref Body b, Structure s)
+    {
+        var (x, z) = DoorOf(s); b.Within = -1; b.Where = 0; LayAt(ref b, x, z); b.GoX = x; b.GoZ = z; b.Up = false; b.Reload = 0; Do(ref b, Act.Run);
+    }
+
+    /// <summary>Bugs are attacking this bunker itself (the owner, 5 December 2026): it was struck within bunker.runnerWait seconds, a bug near it is set on it or its door, or one stands at the door.
+    /// Bugs merely near the walls don't count. One look over the bugs round it; changes nothing.</summary>
+    private bool Besieged(Structure s)
+    {
+        if (_tick - s.HurtAt <= (int)(_d.Bunker.RunnerWait * ISimView.TicksPerSecond)) return true;
+        var d = KindOf(s); var (dx, dz) = DoorOf(s); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), w = d.HalfWide + 1.5f, h = d.HalfDeep + 1.5f; var reach = MathF.Max(d.HalfWide, d.HalfDeep) + 10;
+        var half = _g.Half; int x0 = HashAxis(s.X - reach, half), x1 = HashAxis(s.X + reach, half), z0 = HashAxis(s.Z - reach, half), z1 = HashAxis(s.Z + reach, half);
+        for (var cz = z0; cz <= z1; cz++)
+            for (var cx = x0; cx <= x1;)
+            {
+                var from = Along(cz, ref cx, x1, out var to);
+                for (var e = from; e < to; e++)
+                {
+                    ref var o = ref _hashAt[e]; if (o.Side != Side.Bugs || o.Down) continue; if ((o.X - dx) * (o.X - dx) + (o.Z - dz) * (o.Z - dz) < 9) return true; // at the door
+                    ref readonly var t = ref _task[o.I]; if (t.Duty != Duty.Attack) continue; float x = t.X - s.X, z = t.Z - s.Z;
+                    if (MathF.Abs(x * c - z * n) <= w && MathF.Abs(x * n + z * c) <= h || (t.X - dx) * (t.X - dx) + (t.Z - dz) * (t.Z - dz) < 9) return true; // set on it or its door
+                }
+            }
+        return false;
+    }
+
+    /// <summary>A squad in a bunker may send its runner: the bunker stands and is not being attacked (<see cref="Besieged"/>).</summary>
+    private bool RunnerMayGo(Squad q) => BunkerOf(q) is { } s && s.Stands && s.Men is not null && !Besieged(s);
+
+    /// <summary>Who of a squad in a bunker runs for ammunition, lowest first: a man outside without a place, then one at a waiting place, then a rifle slit, then a nest (the gunner and the sergeant never: Assign leaves them out).</summary>
+    private int RunnerRank(Squad q, in Body b)
+    {
+        if (b.Port < 0) return 0; if (BunkerOf(q) is not { } s || s.Men is null || b.Within != s.Number) return 4; var kind = Spot(s, KindOf(s), b.Port).Kind; return kind == 0 ? 1 : kind == 1 ? 2 : 3;
     }
 
     /// <summary>Once a second: a free port is taken by a man from a waiting place, or by a man whose own arc has been empty for bunker.swapAfter seconds while bugs are in the free one's.</summary>
@@ -301,10 +342,10 @@ public sealed partial class BattleSim
 
     // ---- The men (many threads, each writing only himself)
 
-    /// <summary>On his way into a bunker: to its door, where he waits his turn (let in by <see cref="AtTheDoor"/>).</summary>
-    private void Approach(int i, ref Body b)
+    /// <summary>On his way into a bunker: to its door, where he waits his turn (let in by <see cref="AtTheDoor"/>). Carry: the runner back with a crate.</summary>
+    private void Approach(int i, ref Body b, bool carry = false)
     {
-        b.Up = false; b.Target = -1; if (GoTo(i, ref b, b.GoX, b.GoZ, -1, _d.Kinds[b.Kind].Run * b.Pace, 1)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run);
+        b.Up = false; b.Target = -1; if (GoTo(i, ref b, b.GoX, b.GoZ, -1, _d.Kinds[b.Kind].Run * b.Pace * (carry ? 0.75f : 1), 1)) { Move(i, ref b, 0, 0, false); Do(ref b, carry ? Act.Carry : Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : carry ? Act.Carry : Act.Run); // the runner carries his crate back
     }
 
     /// <summary>A man inside a bunker: he stands at his place and fires out through his port at bugs in its arc; the wounded lie where they are (mates inside tend them).</summary>

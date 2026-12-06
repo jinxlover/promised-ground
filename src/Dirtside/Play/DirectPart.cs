@@ -22,7 +22,7 @@ public sealed class DirectPart : IPlayPart
 {
     private enum Ride : byte { Man, Truck, GunTank, Tank }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
-    public static readonly string[] Through = ["P", "Pause", "F10", "F11", "F12", "F9"];
+    public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
     /// <summary>What each key does while driving (CONTROLS.md, direct control). No key does two things; T (or the player's own "direct" key) cycles, Esc leaves.</summary>
     public static readonly (string Key, string What)[] Own =
     [
@@ -107,7 +107,7 @@ public sealed class DirectPart : IPlayPart
         }
         input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the body, never the commander's view
         // Every key but the game's own is direct control's while driving.
-        for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0) p.RemoveAt(i);
+        var hide = c.Map["hide"]; for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0 && p[i] != hide) p.RemoveAt(i); // the hide key as the player set it (b4-gaps)
         c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None;
         _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go");
     }

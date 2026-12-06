@@ -88,14 +88,14 @@ public sealed partial class BattleSim
     /// <summary>Each tick, one thread (from <see cref="Queues"/>): each squad once a second says where its men stand, and an idle one looks for better cover near it.</summary>
     private void IdleCovers()
     {
-        for (var k = _tick % ISimView.TicksPerSecond; k < Infantry; k += ISimView.TicksPerSecond) { var q = _squads[k]; if (q.Able == 0) continue; WhereMen(q); IdleCover(q); }
+        for (var k = _tick % ISimView.TicksPerSecond; k < Infantry; k += ISimView.TicksPerSecond) { var q = _squads[k]; if (q.Able == 0) continue; WhereMen(q); if (q.Band < 0) IdleCover(q); else if (q.Band == q.I) BandIdleCover(q); } // a band: only its head looks, for all of it (Build 4, item 13)
     }
 
-    /// <summary>Standing idle, so it may look for cover: holding where it was sent, not told Hold (H), seeing and hearing no bugs, no orders waiting, not under the AI commander, not a band,
-    /// not Engineers at work, nobody on a truck, in a bunker or asleep.</summary>
+    /// <summary>Standing idle, so it may look for cover: holding where it was sent, not told Hold (H), seeing and hearing no bugs, no orders waiting, not under the AI commander,
+    /// not Engineers at work, nobody on a truck, in a bunker or asleep. A band looks only when every member is idle (<see cref="BandIdleCover"/>).</summary>
     private bool IdleNow(Squad q)
     {
-        if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Band >= 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
+        if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
         if (Site(q) is not null || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }
         return true;
@@ -141,6 +141,68 @@ public sealed partial class BattleSim
         finally { _faceAs = default; }
         if (!found) return;
         _faceAs = face; try { Send(q, Order.Reinforce, to.X, to.Y); } finally { _faceAs = default; } q.Quick = false; q.IdleSince = _tick;
+    }
+
+    /// <summary>A band looks for cover as one (Build 4, item 13): only when every member is idle (one under fire or told Hold keeps it all where it is), from the middle of its members, at the
+    /// same trench lines, banks and buildings a squad weighs (never a bunker: going in would split it). The whole shape is shifted there, each man keeping his place in it and taking the best
+    /// cover near his new spot, so the band keeps its shape and its face to the bugs. It goes only for a clear gain (commands.idleGain a man), as one order with the places as the player's ghosts.</summary>
+    private void BandIdleCover(Squad head)
+    {
+        var c = _d.Commands; var w = _w!; if (c.IdleCoverReach <= 0) return; var quiet = int.MinValue; float mx = 0, mz = 0; int squads = 0, size = 0; var idle = true;
+        for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; size += m.Count; if (Standing(m) == 0) continue; if (!IdleNow(m)) idle = false; quiet = Math.Max(quiet, m.Quiet); mx += m.X; mz += m.Z; squads++; }
+        if (!idle || squads == 0) { head.IdleSince = _tick; return; }
+        var tps = ISimView.TicksPerSecond; var since = _tick - head.IdleSince; var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - quiet < wait) return;
+        var look = Math.Max(tps, (int)(c.IdleLook * tps)); if (head.CoverSeen == w.CoverVersion && (since - wait) % look >= tps) return; head.CoverSeen = w.CoverVersion;
+        var face = IdleFace(head); var here = new Vector2(mx / squads, mz / squads); var reach = c.IdleCoverReach;
+        var now = 0f; var able = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) { if (!_b[m.First + i].Able) continue; now += Score(m.PostX[i], m.PostZ[i], face); able++; } }
+        if (able == 0) return; now /= able; var bestGain = c.IdleGain; var to = Vector2.Zero; var found = false;
+        Keeping(size); KeepBand(head, true);
+        try
+        {
+            foreach (var s in w.Buildings)
+            {
+                if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
+                if (s.Long > 0)
+                {
+                    if (s.Laid <= 0 || !d.Does.IsDug()) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
+                    if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
+                }
+                else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
+                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y)) continue;
+                var then = ShiftBand(head, p - here, face) / able; KeepBand(head, false);
+                if (then - now > bestGain) { bestGain = then - now; to = p - here; found = true; }
+            }
+            if (found) { ShiftBand(head, to, face); for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) { if (!_b[m.First + i].Able) continue; m.PendX[i] = m.PostX[i]; m.PendZ[i] = m.PostZ[i]; m.PendYaw[i] = m.PostYaw[i]; m.PendAt[i] = _tick; } } }
+        }
+        finally { KeepBand(head, false); }
+        if (!found) return; // the places are the player's-ghost places (Pend, this tick): Send takes them. The band stays a band; nobody is marked as sent by hand.
+        _faceAs = face; try { for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I || Standing(m) == 0) continue; Send(m, Order.Reinforce, m.X + to.X, m.Z + to.Y); m.Quick = false; m.IdleSince = _tick; } } finally { _faceAs = default; }
+        head.IdleSince = _tick;
+    }
+
+    /// <summary>Every member's posts kept (keep) or put back (not keep), members lowest first, in the scratch made by <see cref="Keeping"/>.</summary>
+    private void KeepBand(Squad head, bool keep) { var at = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; if (keep) Keep(m, at, k); else PutBack(m, at, k); at += m.Count; } }
+
+    /// <summary>The band's shape moved by d: each able man's post moved, then the best cover near it (kept clear of the members laid before, through <see cref="_taken"/>), facing face.
+    /// Written into the posts; the sum of the men's cover there.</summary>
+    private float ShiftBand(Squad head, Vector2 d, Vector2 face)
+    {
+        var sum = 0f; var t0 = _takenN; var yaw = MathF.Atan2(face.X, face.Y);
+        try
+        {
+            for (var k = 0; k < Infantry; k++)
+            {
+                var m = _squads[k]; if (m.Band != head.I) continue; var last = Vector2.Zero;
+                for (var i = 0; i < m.Count; i++)
+                {
+                    if (!_b[m.First + i].Able) continue; var best = Best(m, new Vector2(m.PostX[i], m.PostZ[i]) + d, face, i, true); var node = _g.NodeOn(best.X, best.Y); m.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
+                    m.PostX[i] = best.X; m.PostZ[i] = best.Y; m.PostYaw[i] = yaw; m.Anchor = -1; sum += Score(best.X, best.Y, face); last = best;
+                }
+                LayRest(m, last.X, last.Y); for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able && _takenN < _taken.Length) _taken[_takenN++] = new Vector2(m.PostX[i], m.PostZ[i]);
+            }
+        }
+        finally { _takenN = t0; }
+        return sum;
     }
 
     /// <summary>The way an idle squad watches: towards the bugs it sees, else away from where it would run (the bugs it knows of), else as it faces.</summary>

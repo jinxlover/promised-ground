@@ -8,7 +8,30 @@ namespace Dirtside.Play;
 /// </summary>
 public static class KeysPage
 {
-    private static string? _listening, _taken, _wanted;
+    private static string? _listening, _taken, _wanted, _why;
+
+    /// <summary>The function keys a deed may take (F1, F2, F9, F11, F12 are the game's own).</summary>
+    private static readonly string[] Functions = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
+
+    /// <summary>A function key pressed this frame (they type nothing, so the typed letters never show them), or null.</summary>
+    public static string? FunctionKey(IReadOnlyList<string> pressed) { for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Functions, pressed[i]) >= 0) return pressed[i]; return null; }
+
+    /// <summary>Why this key can't be given to this deed, or null if it can (taken by another deed is a swap, asked separately). Refused for every deed: the keys the game keeps for itself
+    /// (<see cref="KeyMap.Reserved"/>: Esc, Space, F1, F2, F9, F11, F12, - and +, the camera's). Hiding the interface takes only a function key (F3 to F8, F10): it comes first of all the keys,
+    /// so a letter there would be eaten from the build bar and the orders.</summary>
+    public static string? Refused(string deed, string key, bool wasd)
+    {
+        foreach (var r in KeyMap.Reserved(wasd)) if (r == key) return $"{KeyMap.Shown(key)} is the game's own key. Pick another.";
+        if (deed == "hide" && Array.IndexOf(Functions, key) < 0) return "Hiding the interface takes a function key: F3 to F8, or F10.";
+        return null;
+    }
+
+    /// <summary>Why a swap can't be offered, or null: the key belongs to another deed, which would get this deed's key in return, and that deed refuses it (hiding takes only a function key).</summary>
+    public static string? SwapRefused(KeyMap map, string deed, string key)
+    {
+        var by = map.TakenBy(key); if (by is null || by == deed) return null;
+        return Refused(by, map[deed], map.Wasd) is null ? null : $"{KeyMap.Shown(key)} hides the interface, and hiding would get {KeyMap.Shown(map[deed])} in a swap. Give hiding another function key first.";
+    }
 
     /// <summary>The first start asks, with two big buttons. True while it is asked.</summary>
     public static bool Ask(Ui ui, PlayApp app, Vector2 at)
@@ -40,15 +63,21 @@ public static class KeysPage
         ui.Space(6); ui.Text("Click a key, then press the one you want.", Ui.Dim, 14);
         if (_listening is { } deed)
         {
-            ui.Text($"Press a key for: {Says(deed)}.   Esc: never mind", Ui.Glow, 15); var typed = KeyMap.FromTyped(ui.Typed.Length > 0 ? ui.Typed[^1..] : "");
-            if (typed is not null) { var by = map.TakenBy(typed); if (by is not null && by != deed) { _taken = by; _wanted = typed; } else { changed[deed] = typed; Keep(app, changed); } _listening = null; }
-            if (ui.Button("Never mind", 120)) _listening = null;
+            ui.Text($"Press a key for: {Says(deed)}.   Esc: never mind", Ui.Glow, 15); var typed = FunctionKey(ui.KeysPressed) ?? KeyMap.FromTyped(ui.Typed.Length > 0 ? ui.Typed[^1..] : "");
+            if (typed is not null)
+            {
+                if (Refused(deed, typed, map.Wasd) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening
+                else if (SwapRefused(map, deed, typed) is { } no) _why = no; // a swap would hand hiding a key it can't take
+                else { _why = null; var by = map.TakenBy(typed); if (by is not null && by != deed) { _taken = by; _wanted = typed; } else { changed[deed] = typed; Keep(app, changed); } _listening = null; }
+            }
+            if (_why is not null) ui.Text(_why, Ui.Dim, 14);
+            if (ui.Button("Never mind", 120)) { _listening = null; _why = null; }
         }
         if (_taken is { } other && _wanted is { } key && _listening is null)
         {
             ui.Text($"{KeyMap.Shown(key)} is taken by: {Says(other)}.", Ui.Glow, 15); if (ui.Button("Swap them", 120)) { var mine = Wanting; changed[mine] = key; changed[other] = map[mine]; Keep(app, changed); _taken = _wanted = null; } ui.SameLine(); if (ui.Button("Leave it", 120)) _taken = _wanted = null;
         }
-        foreach (var (d, says, _, _) in KeyMap.All) { if (ui.Button(KeyMap.Shown(map[d]), 90)) { _listening = d; _taken = null; Wanting = d; } ui.SameLine(); ui.Text(says); }
+        foreach (var (d, says, _, _) in KeyMap.All) { if (ui.Button(KeyMap.Shown(map[d]), 90)) { _listening = d; _taken = null; _why = null; Wanting = d; } ui.SameLine(); ui.Text(says); }
         ui.Space(); ui.Text("Company of Heroes 2 players: H is hold fire there for some units. Here that is " + KeyMap.Shown(map["holdfire"]) + ".", Ui.Dim, 14); ui.Space();
         foreach (var (name, keys) in app.AllKeys()) { if (name != "") { ui.Space(); ui.Text(name, Ui.Dim, 14); } foreach (var (k, what) in keys) ui.Pair(k, what, 190); }
     }
