@@ -62,8 +62,13 @@ public sealed class FxRockets
     /// The small difference between where the picture had it and the burst (a trench's depth, a tick's rounding) is kept and spread over the flight, so the missile ends in the blast.</summary>
     public int End(int shooter, Vector3 at, double when)
     {
-        var best = -1;
-        for (var i = 0; i < Max; i++) { ref var r = ref _all[i]; if (r.Used && r.Shooter == shooter && double.IsPositiveInfinity(r.End) && r.Start <= when + 0.06 && (best < 0 || r.Start < _all[best].Start)) best = i; }
+        // Of his rockets still up, the one whose drawn path is nearest the burst at that time (two of his can be up at once, and the later one can burst first).
+        var best = -1; var bestMiss = float.MaxValue;
+        for (var i = 0; i < Max; i++)
+        {
+            ref var r = ref _all[i]; if (!r.Used || r.Shooter != shooter || !double.IsPositiveInfinity(r.End) || r.Start > when + 0.06) continue;
+            var off = Vector3.DistanceSquared(at, RocketPath.At(r.Motor, r.From, r.Dir, (float)Math.Max(0, when - r.Start))); if (off < bestMiss) { bestMiss = off; best = i; }
+        }
         if (best < 0) return -1; ref var o = ref _all[best]; o.End = Math.Max(when, o.Start + 0.001);
         var miss = at - RocketPath.At(o.Motor, o.From, o.Dir, (float)(o.End - o.Start)); o.Fix = miss.LengthSquared() > 36 ? Vector3.Zero : miss; return best;
     }

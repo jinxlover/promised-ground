@@ -42,6 +42,16 @@ public class B4RocketLookTests
         Assert.False(r.Alive(i, 10 + r.Life(i) + 0.01));
     }
 
+    /// <summary>Review: two of one man's rockets are up and the later one bursts first (it struck something near): the burst ends the later one, the earlier flies on.</summary>
+    [Fact]
+    public void A_burst_ends_the_right_one_of_his_rockets()
+    {
+        var r = new FxRockets(); var m = RocketMotor.Pg7; var from = new Vector3(0, 1.5f, 0);
+        var far = r.Add(from, Vector3.Normalize(new Vector3(0, 0.02f, 1)), m, 9, 10, 1); var near = r.Add(from, Vector3.Normalize(new Vector3(1, 0.02f, 0)), m, 9, 10.2, 2);
+        var burst = RocketPath.At(m, from, Vector3.Normalize(new Vector3(1, 0.02f, 0)), 0.3f);
+        Assert.Equal(near, r.End(9, burst, 10.5)); Assert.True(r.Alive(far, 10.6)); Assert.True(double.IsPositiveInfinity(r[far].End));
+    }
+
     /// <summary>Nothing the picture does for rockets each frame makes garbage (one frame of a hundred rockets, after the first).</summary>
     [Fact]
     public void Rocket_frames_make_no_garbage()

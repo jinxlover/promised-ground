@@ -57,3 +57,13 @@ No joint file changed. No saved state added (picture only). No data numbers adde
 - The trail shows only while the motor burns (about 11 m to 93 m out), as on a real PG-7; past that the missile flies on with only its red tracer. Say if you want smoke
   all the way to the target.
 - The tube stays on the shoulder 4.5 s after each rocket, then is slung while he uses his rifle. Say if he should keep it up whenever bugs he would rocket are near.
+
+## Review (wave 3 reviewer)
+Read the whole diff (EffectsPart, FxParticles/FxRockets, fx.comp, CrowdPart, the checks) against the owner's item 5 and the sim's Shot/Blast sends. All asked-for parts are there:
+missile seen in flight, trail laid as it flies, launch and back-blast puffs, bursts by what they struck with flash and light (howitzer, howitzer tank and Ox alike), tube on the
+shoulder with the rifle stowed. No old/new switch, nothing allocated per frame, caps hold. Two real defects, both fixed:
+- **Wrong rocket ended**: when two of one man's rockets were up and the later one burst first, the earlier one was ended (and bent wrongly). Now the burst ends the rocket
+  whose path is nearest it. New check `A_burst_ends_the_right_one_of_his_rockets`, seen failing with the old rule, passing now.
+- **Wedge width fixed at 60 degrees on the card**: the red back-blast wedge ignored `launcher.rocket.backCone` in data. It now carries the data's angle to the shader.
+- Left as is: the Ox's own Cannon happening has no sender yet (the Ox track's); the howitzer tank's muzzle is a Shot (What 3), drawn as before.
+Checks run once after the fixes: B4RocketLookTests, 8 of 8 pass (the shader compile check covers the fx.comp change).

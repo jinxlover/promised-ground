@@ -122,19 +122,19 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     }
 
     /// <summary>Build 4 (item 5, N 4.1): while the player drives a launcher with his tube up and one of ours stands in the cone behind it (launcher.rocket backHurt, backCone),
-    /// red strokes mark the cone on the ground, renewed each tick. The rules hurt that man if he fires (BattleSim.Rockets.cs BackBlast).</summary>
+    /// red strokes mark the cone on the ground (as wide as backCone: it rides in the small event's far), renewed each tick. The rules hurt that man if he fires (BattleSim.Rockets.cs BackBlast).</summary>
     private void Wedge(LiveContext c, ReadOnlySpan<BodyView> bodies)
     {
         if (c.Sim is not ICommanded cmd) return; var now = cmd.Steering(); if (now.Body < 0 || now.Word != TubeWord) return;
         var i = Find(now.Body, bodies); if (i < 0) return; ref readonly var me = ref bodies[i];
-        var r = c.Sim is IChanging { Data.Launcher.Rocket: { } rd } ? rd : null; var reach = r?.BackHurt ?? 3; var cone = MathF.Cos((r?.BackCone ?? 60) * 0.5f * MathF.PI / 180); if (reach <= 0) return;
+        var r = c.Sim is IChanging { Data.Launcher.Rocket: { } rd } ? rd : null; var reach = r?.BackHurt ?? 3; var coneDeg = r?.BackCone ?? 60; var cone = MathF.Cos(coneDeg * 0.5f * MathF.PI / 180); if (reach <= 0) return;
         float bx = -MathF.Sin(me.AimYaw), bz = -MathF.Cos(me.AimYaw); var near = false;
         for (var n = 0; n < bodies.Length && !near; n++)
         {
             ref readonly var b = ref bodies[n]; if (n == i || b.Side != Side.Humans || b.Act == Act.Dead || b.Within >= 0 || b.Carrier >= 0) continue;
             float dx = (float)(b.X - me.X), dz = (float)(b.Z - me.Z), d = MathF.Sqrt(dx * dx + dz * dz); near = d <= reach && d > 0.05f && (dx * bx + dz * bz) / d >= cone;
         }
-        if (near) _particles.Small(5, c.Place(me.X, me.Z, 0.15f), new Vector3(bx, 0, bz), reach, 0.1f, 0, new Vector3(1, 0.1f, 0.05f), c.TickTime, ref _d);
+        if (near) _particles.Small(5, c.Place(me.X, me.Z, 0.15f), new Vector3(bx, 0, bz), reach, 0.1f, coneDeg, new Vector3(1, 0.1f, 0.05f), c.TickTime, ref _d);
     }
     /// <summary>The stance word the rules give a driven launcher with his tube up (BattleSim.Steer.cs StanceTube).</summary>
     private const string TubeWord = "Rocket tube";

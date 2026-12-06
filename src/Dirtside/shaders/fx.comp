@@ -181,8 +181,8 @@ Lit small(Event e, uint j)
     if (what == 5)
     {
         // Build 4: the back-blast wedge behind the launcher the player drives, while one of ours stands in it: eight red strokes across the cone on the ground.
-        // d = the way behind the tube, size = how deep the danger reaches (launcher.rocket.backHurt).
-        float a = (float(j) / 7.0 - 0.5) * radians(60.0);
+        // d = the way behind the tube, size = how deep the danger reaches (launcher.rocket.backHurt), more.w how wide (backCone).
+        float a = (float(j) / 7.0 - 0.5) * radians(e.more.w); // more.w = launcher.rocket.backCone, degrees
         vec3 w = normalize(vec3(d.x, 0.0, d.z) + vec3(1e-4, 0.0, 0.0)), across = vec3(w.z, 0.0, -w.x), ray = w * cos(a) + across * sin(a);
         return glow(at + ray * size, at + ray * 0.6, 0.07, vec3(1.0, 0.08, 0.03), 7.0 * (1.0 - t / e.more.z), 1.0);
     }
