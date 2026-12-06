@@ -97,4 +97,15 @@ Item 1 (bug building art), A1 owner answers 1-11, A6.7 builder bugs in the growt
 ## Status
 - Done: layers, scripts, all `.place` files, checks, docs (GAME_BIBLE 8.15 rows, Comb 30 copper and 500 m in 8.11 and BUG_INDUSTRY 4).
 - Rounds: see `OWNER_LOOP.md` in the renders folder.
-- **Round 1 rendered** (`round-1/`, 12 pictures, all present, listed in `OWNER_LOOP.md`): the burrow and the psy tower together.
+- **All rounds rendered**, 92 pictures, every one listed in `OWNER_LOOP.md` and checked present:
+  - round 1 (12): the burrow and the psy tower together (game camera 115/400/1,100 m, front three-quarter, a quarter, half and
+    three quarters grown with builder bugs, hurt, fallen, dusk, night, beside today's boxes);
+  - round 2 (10): the Hive, every view. Its gates sat buried in the mound; fixed, and
+  - round 4 (10): the Hive again with its four gates standing out;
+  - round 3 (59): the sap garden, dig, bug hole, burrow and psy tower each with every view (game camera at three widths at the
+    detail level the game draws, front three-quarter, stages incl. fallen, dusk, night, beside its box, silhouettes at real
+    size at 400 and 1,100 m), four seeds of the burrow, tower and garden, the tower beside spire_a and spire_stump, the hole
+    open / shovelled shut / blown in, and one whole new place alone and beside our base;
+  - round 5 (1): the hole's stages again without builder bugs (round 3's row wrongly had two; a hole opens at once).
+- Known in the pictures: at 1,100 m across the works are a few pixels (that is their real size there; the far levels carry the
+  dark mass). The garden and dig have no vents, so no night glow.

@@ -487,26 +487,28 @@ def size_marks(P, at, r):
     P.glb("soldier_rifle", (at[0] + r + 1.5, at[1], at[2] + 2), yaw=.6); P.glb("bug_biter", (at[0] + r + 3.5, at[1], at[2] - 1.5), yaw=2.0)
 
 
-def views(P, name, folder, pics, tag, focus_y=None):
+def views(P, name, folder, pics, tag, focus_y=None, only=None):
     """The views every kind gets, written as <tag>_<view>.png."""
     out = []; head = P.placed(folder, name)[0]; lo, hi = V(head["min"]), V(head["max"]); r = P.radius_of(head); hw, hd, h = SIZE.get(name, (r, r, hi.y))
     fy = focus_y if focus_y is not None else (lo.y + hi.y) / 2 * .6
     def path(v): p = os.path.join(pics, f"{tag}_{v}.png"); out.append(p); return p
-    # the game camera, the level the game would draw
-    for wdt in (115, 400, 1100):
+    want = lambda v: only is None or v == only
+    for wdt in ((115, 400, 1100) if want("rtscam") else ()):   # the game camera, the level the game would draw
         cam = P.stage(); mats = P.materials(); lv = P.level_for(head, wdt); put(P, name, folder, mats, level=lv)
         if wdt == 115: size_marks(P, (0, 0, 0), r)
         P.rts(cam, (0, fy, 0), wdt); P.snap(path(f"rtscam{wdt}_level{lv}"))
-    cam = P.stage(res=(1400, 1000)); mats = P.materials(); put(P, name, folder, mats); size_marks(P, (0, 0, 0), r); w = max(hi.x - lo.x, hi.z - lo.z, (hi.y - lo.y) * 1.3) * 1.25 + 4
-    P.shoot(cam, (0, fy, 0), 32, 24, w, (1400, 1000)); P.snap(path("front34"))
+    w = max(hi.x - lo.x, hi.z - lo.z, (hi.y - lo.y) * 1.3) * 1.25 + 4
+    if want("front34"): cam = P.stage(res=(1400, 1000)); mats = P.materials(); put(P, name, folder, mats); size_marks(P, (0, 0, 0), r); P.shoot(cam, (0, fy, 0), 32, 24, w, (1400, 1000)); P.snap(path("front34"))
+    if not want("stages"): return out
     # stages: a quarter, half and three quarters grown with builder bugs at work, grown, hurt, fallen
     cam = P.stage(res=(2600, 640)); mats = P.materials(); step = max(hi.x - lo.x, hi.z - lo.z) + 6; row = (("1/4", .25, 1), ("1/2", .5, 1), ("3/4", .75, 1), ("grown", 1, 1), ("hurt", 1, .45), ("fallen", None, 1))
     for i, (txt, b, hl) in enumerate(row):
         x = (i - 2.5) * step; nm = name + "_ruin" if b is None else name
         put(P, nm, folder, mats, at=(x, 0, 0), built=b or 1, health=hl)
-        if b is not None and b < 1: builders(P, (x, 0, 0), r * .75, 2 if b < .6 else 1, seed=i)
+        if b is not None and b < 1 and not name.startswith("bug_hole"): builders(P, (x, 0, 0), r * .75, 2 if b < .6 else 1, seed=i)   # a hole opens at once: no builders
         P.label(txt, x, hi.z + 3.5, max(1.2, step * .09))
     P.shoot(cam, ((0, (hi.y - lo.y) * .3, 0)), 0, 26, 6 * step + 4, (2600, 640)); P.snap(path("stages"))
+    if only: return out
     # dusk and night (the faint breathing glow in the vents)
     for light in ("dusk", "night"):
         cam = P.stage(light, res=(1400, 1000)); mats = P.materials(); place, objs, y0 = put(P, name, folder, mats)
@@ -613,6 +615,8 @@ def main():
         for n in names:
             views(P, n, folder, pics, tag(n))
             if n in ("bug_burrow", "psy_tower", "hive_garden"): seeds_row(P, n, folder, pics, tag(n))
+    elif what == "stages":   # just the stages row of the kinds named
+        for n in names: views(P, n, folder, pics, tag(n), only="stages")
     elif what == "anchor": anchor(P, folder, pics, tag("anchor"))
     elif what == "spires": spires(P, folder, pics, tag("psy_tower"))
     elif what == "hole": holes(P, folder, pics, tag("bug_hole"))
