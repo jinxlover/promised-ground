@@ -29,6 +29,12 @@ public sealed record PlaceLevel(PlaceVertex[] Vertices, uint[] Indices, int Stil
 /// <summary>A building, machine or pile: assets/places/&lt;kind&gt;.place.</summary>
 public sealed record PlaceModel(string Name, Vector3 Min, Vector3 Max, IReadOnlyList<PlaceLevel> Levels, IReadOnlyList<PlacePart> Parts, IReadOnlyList<PlaceSmoke> Smokes, IReadOnlyList<PlaceLight> Lights)
 {
+    /// <summary>v0.1.1 (bugwire W1, W2): a grown bug work (the head's "grown": true). Each vertex's Spare byte is its code, growth &lt;&lt; 3 | optional
+    /// (tools/blender/bugworks/grown.py): it rises by growth order, hurt takes growth away in reverse, the seed leaves out some optional groups.</summary>
+    public bool Grown { get; init; }
+    /// <summary>v0.1.1 (bugwire W4): how fast it works standing idle, 0..1 (the head's "idle"; 0 when it says none). Its parts turn and its stacks smoke at least this much.</summary>
+    public float Idle { get; init; }
+
     public static string PathOf(string kind) => Path.Combine(AssetFolder.Find(), "places", kind + ".place");
     public static bool Exists(string kind) => File.Exists(PathOf(kind));
 
@@ -56,7 +62,8 @@ public sealed record PlaceModel(string Name, Vector3 Min, Vector3 Max, IReadOnly
             return new PlaceModel(r.GetProperty("name").GetString()!, Three(r.GetProperty("min")), Three(r.GetProperty("max")), levels,
                 r.GetProperty("parts").EnumerateArray().Select(p => new PlacePart((PartMotion)p.GetProperty("type").GetInt32(), Three(p.GetProperty("pivot")), Three(p.GetProperty("axis")), p.GetProperty("rate").GetSingle(), p.GetProperty("amp").GetSingle())).ToArray(),
                 r.GetProperty("smokes").EnumerateArray().Select(s => new PlaceSmoke(Three(s), s[3].GetSingle(), s[4].GetSingle())).ToArray(),
-                r.GetProperty("lights").EnumerateArray().Select(s => new PlaceLight(Three(s), s[3].GetSingle(), s[4].GetSingle(), s[5].GetSingle())).ToArray());
+                r.GetProperty("lights").EnumerateArray().Select(s => new PlaceLight(Three(s), s[3].GetSingle(), s[4].GetSingle(), s[5].GetSingle())).ToArray())
+            { Grown = r.TryGetProperty("grown"u8, out var g) && g.ValueKind == JsonValueKind.True, Idle = r.TryGetProperty("idle"u8, out var idle) && idle.ValueKind == JsonValueKind.Number ? Math.Clamp(idle.GetSingle(), 0, 1) : 0 };
         }
         catch (Exception e) when (e is not AssetException) { throw new AssetException(path, $"the file is damaged ({e.Message})", e); }
         static Vector3 Three(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());

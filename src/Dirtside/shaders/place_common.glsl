@@ -27,7 +27,7 @@ layout(location = 6) in vec4 iPlace;   // xyz, w yaw
 layout(location = 7) in vec4 iState;   // built, health, busy, full
 layout(location = 8) in vec4 iMove;    // phase, previous phase, seed, first part
 layout(location = 9) in vec4 iTint;    // what it holds: rgb, w height of the place (m)
-layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1), z size (1 as built)
+layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1), z size (1 as built), w 0 ours, 1 grown (a bug work), 2 a vent's glow (GrownLook)
 
 mat3 yawMatrix(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
 
@@ -70,8 +70,11 @@ vec3 movePart(vec3 p, uint part, float stepAt, float phase, float busy, float fu
 }
 
 vec3 placeWorld(vec3 local) { return iPlace.xyz + yawMatrix(iPlace.w) * (local * iLight.z); }
-// Foundations: what stands on the ground at y 0 reaches down into it, so slopes never show a gap.
-vec3 founded(vec3 p) { if (p.y < 0.004 && inWhat.y == 0u) p.y -= 1.2; return p; }
+// Foundations: what stands on the ground at y 0 reaches down into it, so slopes never show a gap. Not grown works (v0.1.1, bugwire W2): they are made
+// sitting in the land as the rules leave it (a heap's skirts, a crater's floor, a dig's cut go below their middle by design), nor the glow pieces.
+vec3 founded(vec3 p) { if (p.y < 0.004 && inWhat.y == 0u && iLight.w < 0.5) p.y -= 1.2; return p; }
+// What the fragment stages need to draw a grown work: x what it is (Light.W: 0 ours, 1 grown, 2 a glow piece), y its face's code byte (PlaceVertex.Spare).
+uvec2 grownOf() { return uvec2(uint(iLight.w + 0.5), inWhat.w); }
 #endif
 
 #ifdef STAGE_FRAGMENT
@@ -82,6 +85,17 @@ float placeNoise(vec3 p)
     return mix(mix(mix(placeHash(i), placeHash(i + vec3(1, 0, 0)), f.x), mix(placeHash(i + vec3(0, 1, 0)), placeHash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(placeHash(i + vec3(0, 0, 1)), placeHash(i + vec3(1, 0, 1)), f.x), mix(placeHash(i + vec3(0, 1, 1)), placeHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+
+// v0.1.1 (bugwire W2): a grown bug work. Each face carries a code (PlaceVertex.Spare = growth << 3 | optional, tools/blender/bugworks/grown.py, the first
+// vertex's: Vulkan's provoking vertex). It shows by growth order up to `built` (the frame first, the life last); hurt takes growth away in reverse (the life
+// first; the frame stands to the last, a fifth); the seed leaves out about two in five of the optional groups 1..7, so no two look alike. The renders
+// (bugworks/pictures.py to_mesh) do the same. Returns how much growth is left above this face (negative: not there).
+bool grownLeftOut(uint group, float seed) { return group != 0u && fract(sin((seed * 3.7 + 1.0) * 12.9898 + float(group) * 78.233 + 1.3) * 43758.5453) < 0.4; }
+float grownKeep(vec4 state) { return min(state.x, state.y < 0.999 ? 0.2 + 0.8 * clamp(state.y, 0.0, 1.0) : 1.0); }
+float grownGrowth(uint code) { return float(code >> 3u) / 31.0; }
+float grownThere(uint code, vec4 state, float seed) { return grownLeftOut(code & 7u, seed) ? -1.0 : grownKeep(state) - grownGrowth(code) + 1e-4; }
+// Ours or grown, as the instance says (grown.x: 1 grown; 2, a glow piece, is always whole).
+float placeOrGrown(vec3 local, vec4 state, float height, float seed, uvec2 grown);
 
 // Below `built` 1 a place rises course by course, some panels ahead of others; below half health it breaks from the top down.
 // Returns metres under the edge (negative: not there).
@@ -101,6 +115,12 @@ float placeThere(vec3 local, vec4 state, float height, float seed)
         float hole = placeNoise(block * vec3(0.46, 0.36, 0.46) + seed * 31.0) * 0.85 + placeHash(block.yzx + seed) * 0.15; under = min(under, (0.84 - (0.5 - state.y) * 0.40 - hole) * 3.0 + crumb);
     }
     return under;
+}
+float placeOrGrown(vec3 local, vec4 state, float height, float seed, uvec2 grown)
+{
+    if (grown.x == 1u) return grownThere(grown.y, state, seed);
+    if (grown.x == 2u) return 1000.0;
+    return state.x < 0.999 || state.y < 0.5 ? placeThere(local, state, height, seed) : 1000.0;
 }
 #endif
 #endif
