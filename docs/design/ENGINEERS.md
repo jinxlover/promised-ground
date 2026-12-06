@@ -33,9 +33,10 @@
 | Timbered trench, dugouts, bunkers, concrete, tank traps, ditches, watchtowers | | ✔ |
 | Mortar and field gun pits, pit rail | | ✔ |
 | **All base buildings:** halls, houses, stores, barracks, works, the headquarters' wings | | ✔ |
-| **The factory:** drills, belts, arms, pipes, machines, power | | ✔ |
+| **The factory:** drills, belts, inserters, pipes, machines, power | | ✔ |
 | Track, stations, roads, bridges, tunnels | | ✔ |
-| Full repair, taking down, clearing wrecks | | ✔ |
+| Full repair, vehicle repair | | ✔ |
+| Taking down and clearing wrecks (Build 5: workers do it, with Deconstruct) | | |
 
 **The test for anything new:** would a squad need it in the next five minutes to hold where it stands? Then the squad engineer may build it. Otherwise only Engineers.
 
@@ -46,6 +47,8 @@ Placing one building is like Company of Heroes. Placing four hundred belts can't
 - **Order matters, so you can say it:** *this first*. Nothing else to manage.
 - **More teams build faster together:** 2 squads build at 150%, 3 at 200%, 4 at 250%, and no more after 4 (Build 3).
 - **Engineers are the front:** with bugs near, two of four keep building at half pace while the others fight, and they prefer work near bugs we see. The Plough builds in the rear.
+- **Build 5, as built:** a team takes jobs on its own only within its reach (150 m) of where it was last sent. A building you place yourself, however far, gets the nearest idle team; with Engineers selected the hammer cursor sends them to any outline or anything hurt. Their own order of work: outlines, then far outlines you placed, then mending, then repairing hurt vehicles. A line is cut into 10 m stretches, one team a stretch, men 2 m apart. Waiting ghosts (short of goods) are not walked to until the goods are there. Workers take things down (Deconstruct) and clear wrecks. A new team of Engineers takes 4 idle workers at the ship.
+- **The squad engineer's menu** is one button, **Trench**: a trench line he digs with his mates. A rifle squad that stops in the open with no cover digs **foxholes** by itself, and joins them into a trench if it stays.
 - **The Plough** (a digger: a long arm and a scoop) belongs to them: it digs a trench scoop by scoop, and it is their store on wheels, so a team beside it never runs out.
 - Engineers are colonists with the job *builder*. Losing four is losing four people from a town, and the bugs learn building from them (RESEARCH.md 3).
 
