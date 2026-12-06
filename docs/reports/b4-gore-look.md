@@ -49,3 +49,11 @@ Plans: O-gore steps 5-8 and 10, check-O, critic 2.4. The game was never run.
 - The rules can throw a dead truck (its radius 1.7 m is under `thrown.heaviest` 2 m). The picture tumbles it slowly. Say if vehicles should never fly.
 - Carriers take up the gore lying within 1.5 m of each corpse they lift, so fields clear as the bugs recycle their dead.
 - Tumble speeds and the smear length are look numbers in code (marked STAND-IN), not in the settings, like the rest of the gore's look.
+
+## Review (adversarial read, 5 December)
+Read the whole diff against the owner's notes, plan O, check-O and critic 2.4. No old/new switch, no per-body allocation, no saved state, gore level read only from `GorePart.Level`. Fixed:
+- **Drag smear guessed the slide from a copy of `thrown.slide` in code** (0.6, also a cap of 4 m). Tuning "slide" in the settings would leave smears the wrong length. Now the smear follows the body as the rules really slide it (`GorePart.Slide`, fixed ring of 256), a stamp every 0.4 m, and the pool goes where it really stops. The copied number is gone.
+- **Limbs vanished far from the camera**: the crowd left a shed leg off every dead bug, but the gore threw it only when near the camera (Worth), and at Less (Worth x0.35) that was most bodies. Also a cap of 6/8 per body. Now every part the crowd leaves off flies.
+- **Holes in the trunk at Less**: a torn bug at Less lost its shell plates in the picture, but the gore throws no plates at Less. At Less it now keeps its plates (`Broken(..., plates)`); new check line, seen failing once.
+- **Off drew men without limbs**: the rules' lost limbs were hidden even at Off, with no piece flying. At Off the dead are now drawn whole, as the report promised.
+Checks run once after the fixes: B4GoreLookTests 8 of 8.

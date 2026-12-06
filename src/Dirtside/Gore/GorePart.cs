@@ -26,9 +26,12 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
     public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head"];
-    /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); how far a thrown body slides for its
-    /// landing speed (the rules' thrown.slide grip, for the drag smear's length only) and the longest smear (m).</summary>
-    private const float CarriedReach = 1.5f, SmearGrip = 0.6f, SmearMost = 4f;
+    /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
+    /// SmearStep metres a thrown body really slides (the rules decide how far: thrown.slide), for at most SmearSeconds after it lands.</summary>
+    private const float CarriedReach = 1.5f, SmearStep = 0.4f, SmearSeconds = 6f;
+    /// <summary>A thrown body sliding after it landed: where its smear got to, how far it has slid, how big and whose it is.</summary>
+    private struct Slider { public int Body; public Vector2 Last; public float Slid, Size, Until; public bool Human, Hard; }
+    private readonly Slider[] _sliders = new Slider[256]; private int _sliding;
     // The carcass piece each torn body left, so a carrier that lifts the body takes it up (ring of the latest).
     private readonly int[] _carcassBody = new int[1024], _carcassSlot = new int[1024], _carcassSerial = new int[1024]; private int _carcassNext;
 
@@ -88,7 +91,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
-        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies);
+        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Trickle(); Bleed(bodies); Slide(bodies);
         foreach (ref readonly var h in c.Sim.Happenings) if (_demo is null || h.Kind is HappeningKind.Ground) Happen(h, bodies);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
@@ -137,7 +140,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             case HappeningKind.Thrown:
             {
                 var i = Index(h.Body); if (i < 0) break; var info = _c.Sim.Kinds[bodies[i].Kind]; var human = info.Side == Side.Humans; if (info.IsPlace || human && info.Radius >= 1) break; // a thrown wreck doesn't bleed
-                Landing(new Vector3(x, _ground.At(x, z), z), h.From, h.Size, human ? 0.8f : info.Height / 1.3f, human, Worth(x, z)); break;
+                Landing(h.Body, new Vector3(x, _ground.At(x, z), z), h.From, h.Size, human ? 0.8f : info.Height / 1.3f, human, Worth(x, z)); break;
             }
             case HappeningKind.Ground:
                 _ground.Changed(x, z, h.Size * 2.2f); _pieces.Stir(new Vector3(x, _ground.At(x, z), z), h.Size * 1.3f, 0.5f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
@@ -189,7 +192,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (torn < 0.35f)
         {
             // A leg or two goes with the fall (the crowd leaves the same ones out).
-            if (v.Body >= 0) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn) && v.Worth > 0.2f && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
+            if (v.Body >= 0) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn) && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
             // Fell whole: the shot goes through it, it drops and empties slowly under itself.
             Spray(middle + dir * 0.3f * s, dir + Vector3.UnitY * 0.15f, 0.30f, (int)(26 * v.Worth) + 3, 3f, 8f, 0.007f * r, 0.030f * r, v.Time, false);
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)
@@ -217,11 +220,11 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
         if (!gone || Level < 2)
         {
-            var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Body, parts) : 0; var thrown = 0;
-            for (var k = 0; k < parts && thrown < (gone ? 6 : 8); k++)
+            var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Body, parts) : 0;
+            for (var k = 0; k < parts; k++) // every part the crowd leaves off flies, near the camera or not, so none just vanishes
             {
-                if ((lost >> k & 1) != 0 || (gone ? (off >> k & 1) == 0 || v.Info.Parts[k].StartsWith("plate", StringComparison.Ordinal) : !Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn)) || v.Worth < 0.15f) continue;
-                Place(v, k, out var at, out var side); Part(v, k, Out(at, middle, side, power) + push, 0.9f); thrown++;
+                if ((lost >> k & 1) != 0 || (gone ? (off >> k & 1) == 0 || v.Info.Parts[k].StartsWith("plate", StringComparison.Ordinal) : !Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn))) continue;
+                Place(v, k, out var at, out var side); Part(v, k, Out(at, middle, side, power) + push, 0.9f);
             }
         }
         if (Level < 2) return;
@@ -307,20 +310,37 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     // ------------------------------------------------------------------ Build 4 (item 6): thrown bodies, carried remains
 
-    /// <summary>A thrown body comes down (HappeningKind.Thrown: From its way and speed then, Size how hard 0..1): a splat where it struck, a few drops up, a smear
-    /// as long as it slides, and a small pool where it comes to rest. Red for men, ichor for bugs, by the stains' own colours.</summary>
-    private void Landing(Vector3 at, Vector3 from, float hard, float size, bool human, float worth)
+    /// <summary>A thrown body comes down (HappeningKind.Thrown: From its way and speed then, Size how hard 0..1): a splat where it struck and a few drops up; then
+    /// (<see cref="Slide"/>) a smear along the way it really slides, and a small pool where it comes to rest. Red for men, ichor for bugs, by the stains' own colours.</summary>
+    private void Landing(int body, Vector3 at, Vector3 from, float hard, float size, bool human, float worth)
     {
         var flat = new Vector2(from.X, from.Z); var speed = flat.Length(); var way = speed > 0.05f ? new Vector3(flat.X / speed, 0, flat.Y / speed) : Vector3.UnitX; var s = human ? 0.8f : size;
         Stain(StampKind.Splat, at + way * 0.2f * s, (0.26f + 0.32f * hard) * s, way * Math.Clamp(1f + 0.3f * speed, 1f, 2.6f), 0.8f, _now, human);
         if (worth > 0.3f && hard > 0.2f) Spray(at + Vector3.UnitY * 0.12f * s, Vector3.UnitY + way * 0.5f, 0.75f, (int)(9 * hard * worth) + 1, 0.8f, 2.5f + 3f * hard, 0.005f, 0.017f * MathF.Sqrt(s), _now, human);
-        // It slides on: a drag smear along the way, thinning out, then what it still bleeds pools where it stops.
-        var slide = speed > 0.6f ? MathF.Min(SmearMost, speed * speed / (2 * SmearGrip * GoreFluid.Gravity)) : 0; var steps = Math.Clamp((int)(slide / 0.4f), 0, 10);
-        for (var k = 1; k <= steps; k++)
+        // It slides on (or bounces): follow it, the same entry again after a bounce.
+        var n = 0; while (n < _sliding && _sliders[n].Body != body) n++; var again = n < _sliding; if (!again) { if (_sliding == _sliders.Length) return; _sliding++; }
+        _sliders[n] = new Slider { Body = body, Last = new Vector2(at.X, at.Z), Size = s, Until = _now + SmearSeconds, Human = human, Hard = hard > 0.5f || again && _sliders[n].Hard, Slid = again ? _sliders[n].Slid : 0 };
+    }
+
+    /// <summary>Each tick: a thrown body sliding on the ground leaves a drag smear, thinning out, every <see cref="SmearStep"/> metres; where it stops, what it still
+    /// bleeds pools. Taken up, gone or too long: forgotten. Fixed arrays, nothing allocated.</summary>
+    private void Slide(ReadOnlySpan<BodyView> bodies)
+    {
+        for (var i = _sliding - 1; i >= 0; i--)
         {
-            var t = k / (float)steps; Stain(StampKind.Smear, at + way * slide * t, MathF.Max(0.08f, 0.2f * s * (1.15f - 0.55f * t)), way * 2.4f, 0.7f * (1 - 0.45f * t), _now + t * slide / MathF.Max(speed, 0.5f) * 2, human);
+            ref var l = ref _sliders[i]; var at = Index(l.Body); if (at < 0 || l.Until < _now || bodies[at].Carrier >= 0 || bodies[at].Act != Act.Dead) { l = _sliders[--_sliding]; continue; }
+            ref readonly var b = ref bodies[at]; if (b.Lift > 0.05f) continue; // in the air again: it lands again first
+            var here = new Vector2((float)b.X, (float)b.Z); var gone = here - l.Last; var d = gone.Length();
+            if (d >= SmearStep)
+            {
+                var way = gone / d; var t = MathF.Min(1, l.Slid / 3f); var mid = l.Last + gone * 0.5f;
+                Stain(StampKind.Smear, new Vector3(mid.X, _ground.At(mid.X, mid.Y), mid.Y), MathF.Max(0.08f, 0.2f * l.Size * (1.15f - 0.55f * t)), new Vector3(way.X, 0, way.Y) * 2.4f, 0.7f * (1 - 0.45f * t), _now, l.Human);
+                l.Last = here; l.Slid += d;
+            }
+            if (b.Velocity != default) continue;
+            if (l.Slid > 0.3f || l.Hard) Pool(new Vector3(here.X, _ground.At(here.X, here.Y), here.Y), 0.3f * l.Size, _now + 0.6f, 7f, l.Human);
+            l = _sliders[--_sliding];
         }
-        if (slide > 0.3f || hard > 0.5f) Pool(at + way * slide, 0.3f * s, _now + 0.6f + slide / MathF.Max(speed, 0.5f), 7f, human);
     }
 
     /// <summary>A carrier lifted one of the dead: its torn carcass and the pieces lying round it go with it (the crowd draws the remains on the carrier).</summary>
@@ -336,7 +356,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var i = Index(l.Body); if (i < 0) return; ref readonly var b = ref bodies[i]; var info = _c.Sim.Kinds[b.Kind]; if (info.IsPlace) return; float x = (float)b.X, z = (float)b.Z;
         var v = new Victim { Kind = b.Kind, Info = info, Human = info.Side == Side.Humans, Size = info.Height / 1.3f, Yaw = b.Yaw, At = new Vector3(x, _ground.At(x, z), z), Time = _now, Worth = Worth(x, z), Body = b.Id, Parts = info.Parts,
             Shell = _shells[b.Kind] is { Length: > 0 } shells ? shells[Math.Min(b.Look, shells.Length - 1)] : 0 };
-        if (v.Worth < 0.15f) return; Place(v, l.Part, out var at, out var side);
+        Place(v, l.Part, out var at, out var side);
         Part(v, l.Part, side * _roll.Range(1.5f, 3.5f) + Vector3.UnitY * _roll.Range(1.5f, 3f), 0.9f); Spray(at, side + Vector3.UnitY * 0.4f, 0.5f, (int)(10 * v.Worth) + 1, 1.5f, 4.5f, 0.006f, 0.022f, _now, false);
     }
 

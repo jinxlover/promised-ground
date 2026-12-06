@@ -16,6 +16,8 @@ public class B4GoreLookTests
         Assert.False(CrowdPart.HidesTorn(true, true, false, 0)); Assert.False(CrowdPart.HidesTorn(true, true, false, 1)); Assert.True(CrowdPart.HidesTorn(true, true, false, 2));
         Assert.False(CrowdPart.HidesTorn(true, true, true, 2)); Assert.False(CrowdPart.HidesTorn(false, true, false, 2)); Assert.False(CrowdPart.HidesTorn(true, false, false, 2));
         Assert.Equal(0, CrowdPart.Broken(0, true, 0b1111, 0b11, 0b100)); Assert.Equal(0b1111 | 0b100, CrowdPart.Broken(1, true, 0b1111, 0b11, 0b100));
+        // Review: at Less a torn body keeps its plates (the gore throws only limbs and head there); at Full they go.
+        Assert.Equal(0b0011 | 0b100, CrowdPart.Broken(1, true, 0b1111, 0b11, 0b100, 0b1100)); Assert.Equal(0b1111 | 0b100, CrowdPart.Broken(2, true, 0b1111, 0b11, 0b100, 0b1100));
     }
 
     [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_sergeant"), InlineData("worker"), InlineData("colonist")]

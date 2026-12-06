@@ -92,6 +92,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     // ---- Build 4 (item 6, gore-look): bodies thrown by blasts, and the dead lifted by carriers ----
     /// <summary>By kind: its baked thrown falls in <see cref="ThrownClips.Ways"/> order (back, forward, left, right, spin, skid), -1 each when it has none (bugs).</summary>
     private readonly int[][] _thrownClip;
+    /// <summary>By kind: which of its parts are shell plates (bits), kept on a torn body at Less gore.</summary>
+    private readonly int[] _plates;
     /// <summary>STAND-IN look numbers (item 6): how fast a thrown man tumbles (rad/s, least and most), and a bug of half a metre's radius (smaller ones faster);
     /// how quickly the tumble eases back into the death pose on the ground (s); a throw slower than this (m/s) skids rather than flies.</summary>
     private const float SpinManLeast = 3, SpinManMost = 9, SpinBugLeast = 2, SpinBugMost = 12, SpinSettle = 0.12f, SkidBelow = 3f;
@@ -133,7 +135,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
-        _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][];
+        _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
+        for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
@@ -332,7 +335,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (dead) s.DeadFor += Dt;
         if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
         s.LastLift = b.Lift;
-        s.Lost = (ushort)(b.PartsLost | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra) : 0)); // the men's torn pieces are the gore part's
+        s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         s.Stowed = StowedFor(kind, b.Act);
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
@@ -516,8 +519,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public static bool HidesTorn(bool torn, bool dead, bool carried, int goreLevel) => torn && dead && !carried && goreLevel >= 2;
 
     /// <summary>The parts of a dead bug the picture leaves out besides what the rules took: none with gore Off; a torn body's shreds, else the legs it shed, and
-    /// what it lost landing.</summary>
-    public static int Broken(int goreLevel, bool torn, int shreds, int shed, ushort extra) => goreLevel == 0 ? 0 : (torn ? shreds : shed) | extra;
+    /// what it lost landing.
+    /// At Less a torn body keeps its shell plates (<paramref name="plates"/>, the gore throws only its limbs and head there), so its trunk has no holes.</summary>
+    public static int Broken(int goreLevel, bool torn, int shreds, int shed, ushort extra, int plates = 0) => goreLevel == 0 ? 0 : (torn ? goreLevel == 1 ? shreds & ~plates : shreds : shed) | extra;
 
     /// <summary>Turns a body by <paramref name="angle"/> about <paramref name="axis"/> (world) round its middle (<paramref name="centre"/>, in its own frame).</summary>
     public static void Tumble(ref Vector3 at, ref Quaternion turn, Vector3 centre, Vector3 axis, float angle)
