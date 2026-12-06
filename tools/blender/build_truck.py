@@ -817,7 +817,7 @@ def render_truck(round_no):
         f"the truck, shape round on grey (Build 5 item 7; files truck_r{round_no}_*)",
         "- `front34`, `rear34` (back flap rolled up, 11 stand-in men seated on the benches), `rear_men` (closer, through the open back), `side` (orthographic, a 1.85 m man), `top`.",
         "- `seated_fit_top` and `seated_fit34`: a fit check only: the tarp's roof and the bows' tops are cut away IN THE PICTURE (the model has no cut-away): 11 stand-in men seated, 6 on the left bench, 5 on the right, the sergeant last on the right by the back.",
-        "- `states`: repaired (left), damaged (middle), wreck (right). `damaged_close`, `wreck_close`.",
+        "- `states`: the wreck nearest (left), damaged in the middle, repaired furthest (right). `damaged_close` (the bent fender and door, the hanging shutter, the flat tyre, holes, the torn tarp), `wreck_close`.",
         "- `rtscam` and `rtscam_zoom`: the game's camera (115 m across, 46 degrees down): one truck of each state, an Ox and a squad for scale.",
         "- To scale: 7.2 m long, 3.05 m over the tarp. The tarp is in the scheme's coat colour (Registry Issue's coat is dark grey; another scheme recolours it). Paint shown: Registry Issue.",
     ])
@@ -853,7 +853,7 @@ def render_sower(round_no):
         "- `front34_travel`: rack down for travel, legs up, 16 rockets loaded.",
         "- `front34_firing`, `side_firing` (orthographic, a 1.85 m man), `rear34_firing`: rack raised 40 degrees over the cab, legs down, 10 left (6 fired). It fires over the cab: the truck faces the target; the back-blast goes out behind over the bed's iron blast floor; the slatted shield covers the cab.",
         "- `rack_close`: the rack from behind: two decks of eight open troughs, the band round the mouth in the scheme's band colour.",
-        "- `states`: repaired (travel, left), damaged (firing, middle), wreck (right).",
+        "- `states`: the wreck nearest (left), damaged in the middle (firing), repaired furthest (right, travelling).",
         "- `rtscam` and `rtscam_zoom`: the game's camera with a truck, an Ox and a squad.",
     ])
     print("rendered:", shots.made)
