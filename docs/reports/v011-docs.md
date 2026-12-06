@@ -32,3 +32,14 @@ Everything is in `docs/BUILD011_TRY.md`.
 1. **Saves in the patch notes:** written as "v0.1 saves may not open. Start a new war." (no save work was done, per A5.4).
 2. **The bug building art** is described in the patch notes as part of v0.1.1, since you said to go on without more renders. If the lead doesn't merge it, that section's first part needs taking out.
 3. Every other question is in `docs/BUILD011_TRY.md`, under the item it belongs to.
+
+## Review
+Read every changed doc against the owner's notes (items 1-21), EXEC011 section 7 and every v011 report. Fixed:
+- **Patch notes spoke to the owner** in a player document: "...you will be alerted" step "is in your words". Now "A step says ...".
+- **Patch notes "Removed" listed "free markers at the landing"**: v0.1 never had them (no colonies then). Line taken out.
+- **Patch notes "Until the art arrives, the old boxes are drawn in bug colours"**: contradicts the owner's yes (art merged at the end). Taken out; the art section now describes the release. If the lead does not merge `art/v011-bugs`, that section needs the stand-in line back.
+- **HOW TO PLAY had no line on the hold being gone** (asked by the brief): added "Every order is instant from the start: there is no hold before the war."
+- **BUILD011_TRY missed two questions:** EXEC011 section 7 Q11 (Builder bugs in the growing renders) and buildbar Q2 (one Engineer given a building stays in his squad). Added.
+- **CONTROLS trench row** still said men who don't fit "stand 3 m behind": v0.1.1 note added (joined trenches, any trench within 10 m, other cover, never the edge).
+Build: 0 errors. No code changed, no checks run, no game run.
+Still for the lead: the text-sweep quotes (see "Not done"); the tank research not needing Steel is a real gap, asked in BUILD011_TRY.

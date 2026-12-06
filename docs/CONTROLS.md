@@ -340,7 +340,7 @@ Every order is part of the battle's record: same seed and orders, same battle. `
 | Between men, loose | 7 m | | One squad: facing, not line, below | Its tightest line, or 40 pixels if that is more |
 | Tightest, widest | 1.5 m, 8 m | | Most rows of squads | 4 |
 | Looks for cover within | 3 m (today's) | | Ghosts show after holding | 0.2 s |
-| Gets into a trench within | 7 m (today's; right-click on or near a dug trench: they fill it, a place every 1.6 m, facing the bugs; who doesn't fit stands 3 m behind) | | Hold to start the war | gone (v0.1.1) |
+| Gets into a trench within | 7 m (today's; right-click on or near a dug trench: they fill it, a place every 1.6 m, facing the bugs; who doesn't fit stands 3 m behind; v0.1.1: they go along joined trenches, then any trench within 10 m, then other cover, never the heaped edge) | | Hold to start the war | gone (v0.1.1) |
 | Between squads, rows | 20 m, 14 m (today's) | | A and S count as tapped below | 0.3 s |
 | Gun: pack, set up | 20 s, 30 s | | Yellow mark | A quarter beyond opening range |
 | Orders in a queue | 8 | | Group keeps its layout if within | 150 m |

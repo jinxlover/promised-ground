@@ -69,7 +69,6 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - A bug building grows from its frame out: frame first, then skin, then the living parts. The newest growth is dark and wet and dries pale. It grows smoothly, with no orange rails, and stops when its builders stop.
 - Hurt takes the growth away in reverse: the living parts go first and the frame stands last. A fallen building slumps into a ruin that fades and sinks.
 - Each one looks a little different. Pale mist rises from the vents. At night the vents glow faintly.
-- Until the art arrives, the old boxes are drawn in bug colours, with no bright green.
 
 **Bug holes**
 - A bug hole stays open after its raid, and the Hive can use it again.
@@ -228,7 +227,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - The Rifle squad step needs a squad made at the ship. With too few idle workers it points at Workers first.
 - The arrow points only at things on the screen and not under a panel. Otherwise the box says where.
 - The attack step has no hold: "press A, then click the ground".
-- The step "When you attempt to build outside of the build zone, you will be alerted" is in your words.
+- A step says "When you attempt to build outside of the build zone, you will be alerted".
 - Steps say "Click Next". Steps that explained how the game thinks are gone (guns, rockets, soldiers looking after themselves, green men).
 
 ## Words
@@ -252,7 +251,6 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - "... made: N men. 1 brings them back" when Ctrl+number makes a squad.
 - The Sower turning back into a cargo truck, and "Sower lost: its crew is gone".
 - "ammunition 100%" and "steady" on squad labels.
-- Free markers at the landing: you find colonies by looking or with a Listening Post.
 - The tutorial's guns, rockets, soldiers-think and green-men steps.
 
 ## Known gaps

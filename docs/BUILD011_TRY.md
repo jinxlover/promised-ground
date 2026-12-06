@@ -29,6 +29,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 - Dragging Deconstruct over empty ground now also marks any bug holes in the square. Fine?
 - Closing a hole: Engineers fill it through Deconstruct; explosives (shells, grenades, rockets, bombs) close it by damage. It never closes by itself.
 - Char: a fallen bug building leaves char only when our flame killed it.
+- In the renders, a growing bug building shows one or two Builder bugs at it, never once it is finished.
 - The planet has no night: the sun stands at 24 degrees, so the vent glow shows only with a low sun. Should night come in an update, or should the glow show in today's light?
 
 ## 2. Supply depot and ammo crates
@@ -202,6 +203,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 
 **Question**
 - "Most used first": the kinds you have the most of (built or ordered) come first. The order changes only when the menu is closed and opened again.
+- One Engineer clicked and given a building: he stays in his squad, and the site goes to his squad.
 
 ## 20 (A3.2, A3.3). Home and the panels
 73. Move the view far off, press Home: back at the ship.
