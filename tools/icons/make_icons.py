@@ -548,11 +548,14 @@ def formation_line(p): _men(p, [(16 + i * 24, 64) for i in range(5)])
 def formation_loose(p): _men(p, [(20, 30), (60, 62), (100, 26), (106, 92), (24, 98), (64, 108)])
 def formation_column(p): _men(p, [(64, 16 + i * 24) for i in range(5)])
 def formation_ring(p): _men(p, [(64 + math.cos(i * math.tau / 7) * 44, 64 + math.sin(i * math.tau / 7) * 44) for i in range(7)])
+def formation_auto(p):
+    """They pick their own shape: a few men and a turning arrow round them."""
+    p.arc(64, 64, 50, 200, 330, GO, 9); p.poly([(104, 30), (120, 56), (92, 52)], GO); _men(p, [(46, 52), (82, 52), (64, 84)])
 
 
 ORDERS = {f.__name__.replace("_", ".", 1): f for f in [order_move, order_attack, order_stop, order_hold, order_holdfire, order_patrol, order_back, order_trench, order_build,
                                                      order_join, order_part, order_commander, order_deconstruct, order_unload, order_firemission, order_fire,
-                                                     formation_line, formation_loose, formation_column, formation_ring]}
+                                                     formation_line, formation_loose, formation_column, formation_ring, formation_auto]}
 
 
 ICONS = {f.__name__: f for f in [artillery, bigger_trucks, officers, listening, deeper_mines, ploughs, field_kit, second_gun, burners, short_guns, baskets, second_launcher,

@@ -317,11 +317,11 @@ public sealed class Ui(UiPass pass) : IUi
     }
 
     public bool Tile(string picture, string label, float width, string? off = null) => Tile(picture, label, width, off, null, null);
-    /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason in red on the tile and under the mouse). True when clicked and it can be had.</summary>
+    /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason short and red on the tile; the card says it whole). True when clicked and it can be had.</summary>
     public bool Tile(string picture, string label, float width, string? off, Cost? cost, Func<Good, int>? have)
     {
         if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
-        if (hover && !string.IsNullOrEmpty(off)) _tip = off; LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
+        LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
         CostCard.TileFace(this, at, width, picture, label, off, hover, held, cost, have, MeasureFn, HasFn); return clicked && off is null;
     }
 

@@ -1,10 +1,24 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
-/// <summary>One line of a label.</summary>
-public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14);
+/// <summary>One line of a label. v0.1.1 (cards, A4): Price: a price drawn as icons after the words ([iron] x20 [clock] 20 s), Seconds the time in it (0: none); null: words only.</summary>
+public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14, Cost? Price = null, float Seconds = 0)
+{
+    /// <summary>The line's width in points: the words, and the price row after them.</summary>
+    public float Wide(Func<string, float, float> measure, Func<string, bool>? has)
+    {
+        var w = Text == "" ? 0 : measure(Text, Size); if (Price is not { } p) return w; return w + (Text == "" ? 0 : Size * 0.5f) + CostCard.RowWide(p, Size, Seconds, 0, measure, has);
+    }
+    /// <summary>Draws the line with its top left there.</summary>
+    public void Draw(IUi ui, Vector2 at, float fade, Func<string, float, float> measure, Func<string, bool>? has)
+    {
+        var ink = Ink with { W = Ink.W * fade }; if (Text != "") ui.TextAt(at, Text, ink, Size); if (Price is not { } p) return;
+        var x = at.X + (Text == "" ? 0 : measure(Text, Size) + Size * 0.5f); CostCard.Row(ui, new Vector2(x, at.Y), p, Size, null, Seconds, 0, measure, has, ink);
+    }
+}
 
 /// <summary>
 /// The one place that decides where words stand on the battlefield. Parts say what they want written over what, each frame, in any order; nothing is drawn until all have spoken.
@@ -34,7 +48,7 @@ public sealed class Labels
     /// <param name="bar">0..1: a bar of health under the words. Below 0: none.</param>
     public void Say(string key, Vector2 at, int weight, ReadOnlySpan<LabelLine> lines, Vector4 edge = default, float bar = -1, float fade = 1)
     {
-        if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "") o.Lines.Add(l);
+        if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "" || l.Price is not null) o.Lines.Add(l);
     }
     /// <summary>One line over a place on the land, if it is on the window.</summary>
     public void Say(IUi paper, string key, Vector2 map, float lift, int weight, string text, Vector4 ink, float size = 14) { if (paper is not Ui ui) { paper.Word(map, lift, text, ink, size); return; } if (ui.Project is { } p && p(map, lift, out var at) && at.X > -50 && at.Y > -20 && at.X < ui.Size.X + 50 && at.Y < ui.Size.Y + 50) Say(key, at, weight, [new LabelLine(text, ink, size)]); }
@@ -50,7 +64,7 @@ public sealed class Labels
     /// <summary>The window calls this once a frame, after all parts.</summary>
     public void Draw(Ui ui, Vector2 mouse)
     {
-        ui.Panels(_shut); _taken.Clear(); Asked = _now.Count; Shown = 0; foreach (var o in _now) { o.Wide = 0; o.High = o.Bar >= 0 ? 12 : 5; foreach (var l in o.Lines) { o.Wide = MathF.Max(o.Wide, ui.Measure(l.Text, l.Size)); o.High += l.Size * 1.2f; } o.Wide += 16; }
+        ui.Panels(_shut); _taken.Clear(); Asked = _now.Count; Shown = 0; foreach (var o in _now) { o.Wide = 0; o.High = o.Bar >= 0 ? 12 : 5; foreach (var l in o.Lines) { o.Wide = MathF.Max(o.Wide, l.Wide(ui.Measurer, ui.Holds)); o.High += l.Size * 1.2f; } o.Wide += 16; }
         _now.Sort((a, b) => a.Weight != b.Weight ? b.Weight - a.Weight : Vector2.DistanceSquared(a.At, mouse).CompareTo(Vector2.DistanceSquared(b.At, mouse)) is var d and not 0 ? d : string.CompareOrdinal(a.Key, b.Key));
         foreach (var o in _now)
         {
@@ -61,7 +75,7 @@ public sealed class Labels
                 box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box)) continue; found = true; o.Try = k;
             }
             if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Plate with { W = Plate.W * o.Fade }, 1.5f);
-            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { ui.TextAt(corner + new Vector2(9, y), l.Text, l.Ink with { W = l.Ink.W * o.Fade }, l.Size); y += l.Size * 1.2f; }
+            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
             if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), (o.Bar > 0.6f ? new Vector4(0.42f, 0.66f, 0.26f, 1) : o.Bar > 0.3f ? new Vector4(0.95f, 0.52f, 0.07f, 1) : new Vector4(0.95f, 0.10f, 0.05f, 1)) with { W = o.Fade });
         }
         _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
