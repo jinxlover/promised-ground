@@ -31,6 +31,11 @@
     <None Include="shaders\**" CopyToOutputDirectory="Always" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The sound numbers travel inside the program (Audio/AudioData.cs); data/audio.json beside the assets, when there, wins. -->
+    <EmbeddedResource Include="..\..\data\audio.json" LogicalName="audio.json" />
+  </ItemGroup>
+
   <!-- Shaders deleted from the source tree must not linger in bin either. -->
   <Target Name="RemoveStaleShaders" AfterTargets="Build">
     <ItemGroup>
@@ -58,7 +63,8 @@
     <!-- Sound output (Audio/LiveAudio.cs): OpenAL Soft, OpenAL32.dll from Ahwoo.Brutal.OpenAl.Native. The mixing itself
          is ours (Audio/Mixer.cs), so the offline mix for captures and the live window play the same thing. -->
     <PackageReference Include="Ahwoo.Brutal.OpenAl" Version="[2026.10.3]" />
-    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- The soundtrack (Audio/MusicPlayer.cs): OGG Vorbis, read a block at a time. Approved by the owner 2026-12-05. -->
+    <PackageReference Include="NVorbis" Version="[0.10.5]" />
   </ItemGroup>
 
   <ItemGroup>

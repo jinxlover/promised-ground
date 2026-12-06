@@ -52,9 +52,9 @@ public sealed class LiveAudio : IDisposable
 
     /// <summary>Starts the sound thread. A machine without a sound device gets a message and a silent game.</summary>
     public static LiveAudio Start(SoundBank bank, IReadOnlyList<Cue> cues, Listener listener, float sceneTime, bool silent,
-        float volume, bool muted, bool live = false)
+        float volume, bool muted, bool live = false, MusicPlayer? music = null)
     {
-        var audio = new LiveAudio(new Mixer(bank, cues) { Volume = volume, Muted = muted, Live = live }, silent);
+        var audio = new LiveAudio(new Mixer(bank, cues, Environment.TickCount) { Volume = volume, Muted = muted, Live = live, Music = music }, silent);
         audio._posted = (sceneTime, 0f, 0, listener, Stopwatch.GetTimestamp());
         audio._thread.Start();
         return audio;
@@ -73,6 +73,40 @@ public sealed class LiveAudio : IDisposable
         lock (_gate)
             foreach (var c in cues)
                 _mixer.Add(c);
+    }
+
+    /// <summary>A live loop (engine, fire, swarm bed) starts now; see <see cref="Mixer.StartLoop"/>.</summary>
+    public LoopHandle StartLoop(Cue c)
+    {
+        lock (_gate)
+            return _mixer.StartLoop(c);
+    }
+
+    public void MoveLoop(LoopHandle h, System.Numerics.Vector3 position, float gainDb = 0f, float pitch = 1f)
+    {
+        lock (_gate)
+            _mixer.MoveLoop(h, position, gainDb, pitch);
+    }
+
+    public void StopLoop(LoopHandle h)
+    {
+        lock (_gate)
+            _mixer.StopLoop(h);
+    }
+
+    /// <summary>The soundtrack's signals, once a frame: the war is not quiet, the main menu is up, the Music slider.</summary>
+    public void Music(bool fighting, bool menu, float volume)
+    {
+        lock (_gate)
+            if (_mixer.Music is { } m)
+                (m.Fighting, m.Menu, m.Volume) = (fighting, menu, Math.Clamp(volume, 0f, 1f));
+    }
+
+    /// <summary>The song playing and any songs that could not be played (reports).</summary>
+    public (string? Playing, string? Problem) MusicState()
+    {
+        lock (_gate)
+            return _mixer.Music is { } m ? (m.Playing, m.Problems.Count > 0 ? m.Problems[^1] : null) : (null, null);
     }
 
     /// <summary>What plays now (cue index, label), for checks: nothing stuck or doubled after a cut.</summary>
@@ -225,5 +259,7 @@ public sealed class LiveAudio : IDisposable
         _stop = true;
         if (_thread.IsAlive)
             _thread.Join(2000);
+        lock (_gate)
+            _mixer.Music?.Dispose();
     }
 }

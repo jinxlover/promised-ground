@@ -8,24 +8,45 @@ public readonly record struct CueControl(Vector3 Position, float Gain, float Pit
 
 /// <summary>
 /// One sound in the scene's script: what (<see cref="Def"/>), when it leaves its source (scene time; the listener
-/// hears it later by the speed of sound), where (world position), and a seed for its variant, pitch and level. Loops
-/// run until <see cref="Until"/>; <see cref="Control"/> moves them or changes their level and pitch over time.
+/// hears it later by the speed of sound), where (world position), and a seed. Loops run until <see cref="Until"/>;
+/// <see cref="Control"/> moves them or changes their level and pitch over time (live loops are moved by handle instead,
+/// <see cref="Mixer.MoveLoop"/>). The live mixer copies a cue it is given into one of its own (<see cref="CopyFrom"/>),
+/// so a caller may reuse one cue object for every sound it sends: nothing is allocated per sound.
 /// </summary>
 public sealed record Cue(SoundDef Def, float Time, Vector3 Position, int Seed, string Label)
 {
+    public SoundDef Def { get; set; } = Def;
+    public float Time { get; set; } = Time;
+    public Vector3 Position { get; set; } = Position;
+    public int Seed { get; set; } = Seed;
+    public string Label { get; set; } = Label;
     /// <summary>Extra level (dB) for this one (a bigger or smaller cook-off).</summary>
-    public float GainDb { get; init; }
-    public float Pitch { get; init; } = 1f;
-    /// <summary>Loops: the scene time it fades out (0.5 s); one-shots ignore it.</summary>
-    public float Until { get; init; } = float.PositiveInfinity;
+    public float GainDb { get; set; }
+    public float Pitch { get; set; } = 1f;
+    /// <summary>Loops: the scene time it fades out (<see cref="SoundDef.FadeOut"/>); one-shots ignore it.</summary>
+    public float Until { get; set; } = float.PositiveInfinity;
     /// <summary>Loops: seconds it takes to come up from silence.</summary>
-    public float FadeIn { get; init; } = 0.05f;
-    public Func<float, CueControl>? Control { get; init; }
+    public float FadeIn { get; set; } = 0.05f;
+    public Func<float, CueControl>? Control { get; set; }
     /// <summary>False: heard the same everywhere (ambience), at <see cref="Pan"/>.</summary>
-    public bool Positional { get; init; } = true;
-    public float Pan { get; init; }
+    public bool Positional { get; set; } = true;
+    public float Pan { get; set; }
     /// <summary>Keeps playing through a loop wrap or a replay (the wind) instead of restarting.</summary>
-    public bool Persistent { get; init; }
+    public bool Persistent { get; set; }
+    /// <summary>A big blast near the ears: when it is heard the ducking bus pushes the small sounds and the music down.</summary>
+    public bool Ducks { get; set; }
+
+    /// <summary>Becomes a copy of <paramref name="c"/> (the mixer's pooled cues).</summary>
+    public Cue CopyFrom(Cue c)
+    {
+        (Def, Time, Position, Seed, Label) = (c.Def, c.Time, c.Position, c.Seed, c.Label);
+        (GainDb, Pitch, Until, FadeIn, Control, Positional, Pan, Persistent, Ducks) = (c.GainDb, c.Pitch, c.Until, c.FadeIn, c.Control, c.Positional, c.Pan, c.Persistent, c.Ducks);
+        return this;
+    }
+
+    /// <summary>Equality by reference: cues are things that happen, two alike are still two.</summary>
+    public bool Equals(Cue? other) => ReferenceEquals(this, other);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 }
 
 /// <summary>

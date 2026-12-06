@@ -12,8 +12,31 @@ public sealed class SoundBank
 {
     public const int Rate = SoundBuild.Rate;
     private readonly Dictionary<string, float[][]> _groups;
+    private readonly List<string> _standIns = [], _silent = [];
 
-    public SoundBank(Dictionary<string, float[][]> groups) => _groups = groups;
+    /// <summary>The groups, and for every live sound (data/audio.json) whose own takes are not in the bank yet, its fallback group under the
+    /// sound's name: today's sound plays until real takes are added, by itself, group by group (never a setting).</summary>
+    public SoundBank(Dictionary<string, float[][]> groups)
+    {
+        _groups = new Dictionary<string, float[][]>(groups);
+        foreach (var d in AudioData.Current.Sounds.Values)
+        {
+            Stand(d.Near, d.Fallback, d.Name);
+            if (d.Far is { } far) Stand(far, d.FarFallback, null);
+        }
+    }
+
+    private void Stand(string group, string? fallback, string? silentName)
+    {
+        if (_groups.ContainsKey(group)) return;
+        if (fallback is not null && _groups.TryGetValue(fallback, out var f)) { _groups[group] = f; _standIns.Add($"{group} <- {fallback}"); }
+        else if (silentName is not null && !_silent.Contains(silentName)) _silent.Add(silentName);
+    }
+
+    /// <summary>Groups that play their fallback ("group <- fallback").</summary>
+    public IReadOnlyList<string> StandIns => _standIns;
+    /// <summary>Live sounds with neither takes nor a fallback yet: silent until the sounds track adds them.</summary>
+    public IReadOnlyList<string> Silent => _silent;
 
     public IReadOnlyCollection<string> Groups => _groups.Keys;
     public bool Has(string group) => _groups.ContainsKey(group);
@@ -51,6 +74,9 @@ public sealed class SoundBank
         var missing = SoundTable.Groups().Where(g => !groups.ContainsKey(g)).ToList();
         if (missing.Count > 0)
             throw new AssetException(manifest, $"the sound table needs groups that are not in the bank: {string.Join(", ", missing)} (rebuild with Dirtside --build-sounds)");
-        return new SoundBank(groups.ToDictionary(p => p.Key, p => p.Value.ToArray()));
+        var bank = new SoundBank(groups.ToDictionary(p => p.Key, p => p.Value.ToArray()));
+        if (bank.Silent.Count > 0)
+            Console.WriteLine($"Sounds with no takes yet (silent): {string.Join(", ", bank.Silent)}");
+        return bank;
     }
 }

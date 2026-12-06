@@ -5,28 +5,39 @@ namespace Dirtside.Audio;
 /// <summary>Counters of one mixer (reports and tests).</summary>
 public sealed class MixStats
 {
-    public int Started, Dropped, Stolen, PeakVoices, Seeks;
+    public int Started, Dropped, Stolen, PeakVoices, Seeks, Ducks;
+}
+
+/// <summary>A live loop (an engine, a fire, a swarm) the game started, moves and stops (<see cref="Mixer.StartLoop"/>).
+/// A handle whose loop has ended is simply ignored.</summary>
+public readonly record struct LoopHandle(int Slot, int Generation)
+{
+    public static readonly LoopHandle None = new(-1, 0);
+    public bool Valid => Slot >= 0;
 }
 
 /// <summary>
 /// The sound engine: plays the scene's <see cref="Cue"/>s against scene time, in blocks of <see cref="Block"/> stereo
 /// frames at 48 kHz. Each one-shot starts when its sound reaches the listener (emission time + distance / speed of
-/// sound); loops follow their <see cref="Cue.Control"/>. Every voice is placed (falloff, distance low-pass, near/far
-/// crossfade, pan), the category and zoom levels come from <see cref="SoundTable"/>, at most <see cref="MaxVoices"/> play
-/// (a full group or a full mixer lets the quietest give way), and the sum goes through the volume setting and the
-/// master <see cref="Limiter"/>.
-/// <para>The same class renders the offline mix for captures and the live window's sound, and it is deterministic:
-/// the same cues, listener and calls give the same samples. <see cref="Seek"/> is a cut (loop wrap, replay): every
-/// voice stops within one block (persistent ambience excepted) and what is sounding at the new time starts part-way,
-/// so nothing is left stuck or doubled. A scene rate of 0 (pause) fades out within one block and freezes.</para>
+/// sound); loops follow their <see cref="Cue.Control"/> or, live, their handle (<see cref="StartLoop"/>). Every voice is
+/// placed (falloff, distance low-pass, near/far crossfade, pan), the category and zoom levels come from data/audio.json,
+/// each group's take comes from a shuffle bag (never one of the last few), at most <see cref="MaxVoices"/> one-shots play
+/// (a full group or mixer lets the quietest of the same priority class, then of a less important class, give way), big
+/// blasts duck the small sounds and the music, and the sum goes through the volume setting and the master <see cref="Limiter"/>.
+/// <para>The same class renders the offline mix for captures and the live window's sound; with the same seed, cues,
+/// listener and calls it gives the same samples. <see cref="Seek"/> is a cut (loop wrap, replay): every voice stops within
+/// one block (persistent ambience excepted) and what is sounding at the new time starts part-way, so nothing is left stuck
+/// or doubled. A scene rate of 0 (pause) fades the effects out within one block and freezes; the music goes on.</para>
+/// <para>Live cues and voices are pooled: after warm-up, sending sounds and rendering allocates nothing.</para>
 /// </summary>
 public sealed class Mixer
 {
     public const int Rate = SoundBank.Rate;
     public const int Block = 256;
-    public const int MaxVoices = 48;
+    /// <summary>One-shots heard at once (data/audio.json voices.oneShots).</summary>
+    public static int MaxVoices => AudioData.Current.OneShots;
     /// <summary>Loops heard at once; beyond this the quietest are muted (kept running) until they are among the loudest.</summary>
-    public const int MaxLoops = 24;
+    public static int MaxLoops => AudioData.Current.Loops;
     /// <summary>Limiter ceiling (dB, sample and estimated between-sample peaks): keeps the true peak under -6 dBTP.</summary>
     public const float CeilingDb = -7.5f;
     /// <summary>Default volume setting (0..1); 0.5 is the calibrated level, 1 is +6 dB.</summary>
@@ -34,13 +45,14 @@ public sealed class Mixer
 
     private sealed class Voice
     {
-        public required Cue Cue;
-        public required int CueIndex;
-        public required float[] Near;
+        public Cue Cue = null!;
+        public int CueIndex;
+        public float[] Near = [];
         public float[]? Far;
         public double Pos;
         public int Wait;
-        public float Pitch, JitterDb;
+        /// <summary>Pitch as started, and the part of it that is the take's own random spread (a live loop's pitch is that times its cue's).</summary>
+        public float Pitch, Spread, JitterDb;
         /// <summary>Seconds since the cue began (part-way starts included): the loops' fade-in.</summary>
         public float Elapsed;
         public OnePole2 Filter;
@@ -49,84 +61,213 @@ public sealed class Mixer
         /// <summary>A loop over <see cref="MaxLoops"/>: it keeps running silently.</summary>
         public bool Virtual;
         public float Loudness;
+        /// <summary>0: the sound itself; 1..: its layers, which end with it.</summary>
+        public int Layer;
+        public Voice? Lead;
+        public long LeadId, Id;
+        /// <summary>Its ducking slot (index in data's duck targets), or -1.</summary>
+        public int Duck;
+        /// <summary>Layers fade out with distance where the lead crossfades to its far version.</summary>
+        public bool FadeFar;
         public int Length => Math.Max(Near.Length, Far?.Length ?? 0);
     }
 
     private readonly SoundBank _bank;
+    private readonly AudioData _data;
     private readonly List<Cue> _cues;
     // A live battle has no script: cues come as things happen (Add), after the scripted ones, and their places are used again.
     private readonly int _scripted;
     private readonly Stack<int> _free = new();
+    private readonly List<int> _refs = [], _gen = [], _variant = [];
+    private readonly List<float> _pitchOf = [], _jitterOf = [];
+    private readonly List<int> _loopStarts = [];
     private bool _begun;
     private readonly List<Voice> _voices = [];
+    private readonly Stack<Voice> _spare = new();
+    private long _ids;
     private readonly List<int> _pending = [];
     private readonly float[] _mix = new float[Block * 2];
-    private Limiter _limiter = new(CeilingDb);
+    private float[] _loud = new float[64];
+    private readonly Limiter _limiter = new(CeilingDb);
     private int _next;
     private float _outGain;
+    private readonly Random _random;
+    private readonly Dictionary<string, ShuffleBag> _bags = [];
+    // Ducking: one envelope (dB) per target, and one for the music.
+    private readonly float[] _duckDb, _duckHeld;
+    private float _musicDuckDb, _musicDuckHeld;
+    private double _clock;
 
     public float SceneTime { get; private set; }
     public float Volume { get; set; } = DefaultVolume;
     public bool Muted { get; set; }
     public MixStats Stats { get; } = new();
-    public int ActiveVoices => _voices.Count(v => !v.Stopping);
+    /// <summary>The soundtrack, mixed in after the effects' volume (it has its own) and played through pauses.</summary>
+    public MusicPlayer? Music { get; set; }
+
+    public int ActiveVoices
+    {
+        get
+        {
+            var n = 0;
+            foreach (var v in _voices)
+                if (!v.Stopping && v.Layer == 0)
+                    n++;
+            return n;
+        }
+    }
+
     public IReadOnlyList<Cue> Cues => _cues;
     /// <summary>Labels of the voices playing now (tests: nothing doubled).</summary>
-    public IEnumerable<(int Cue, string Label)> Playing => _voices.Where(v => !v.Stopping).Select(v => (v.CueIndex, v.Cue.Label));
+    public IEnumerable<(int Cue, string Label)> Playing => _voices.Where(v => !v.Stopping && v.Layer == 0).Select(v => (v.CueIndex, v.Cue.Label));
     public float LimiterMinGain => _limiter.MinGain;
+    /// <summary>The music's duck now (dB, 0 or below).</summary>
+    public float MusicDuckDb => _musicDuckDb;
+    /// <summary>A target category's duck now (dB), by its place in data's duck targets.</summary>
+    public float DuckDb(int target) => _duckDb[target];
 
-    public Mixer(SoundBank bank, IEnumerable<Cue> cues)
+    public Mixer(SoundBank bank, IEnumerable<Cue> cues, int seed = 1)
     {
         _bank = bank;
+        _data = AudioData.Current;
+        _random = new Random(seed);
         _cues = cues.OrderBy(c => c.Time).ToList();
         _scripted = _cues.Count;
+        _duckDb = new float[_data.Duck.Targets.Length];
+        _duckHeld = new float[_data.Duck.Targets.Length];
+        foreach (var g in bank.Groups)
+            _bags[g] = new ShuffleBag();
+        Grow(_scripted - 1);
+        for (var i = 0; i < _scripted; i++)
+            Choose(i);
+        for (var i = 0; i < 64; i++)
+            _spare.Push(new Voice());
     }
 
     /// <summary>True: sounds come as they happen (<see cref="Add"/>), and a jump of the clock moves the clock without cutting what plays.</summary>
     public bool Live { get; init; }
 
-    /// <summary>A one-shot that has just happened: it plays when its sound arrives. False when too many are on their way.</summary>
-    public bool Add(Cue c)
+    private void Grow(int i)
     {
-        if (c.Def.Loop || _pending.Count >= 400)
-            return false;
-        if (!_free.TryPop(out var i))
+        while (_refs.Count <= i) { _refs.Add(0); _gen.Add(1); _variant.Add(0); _pitchOf.Add(1); _jitterOf.Add(0); }
+    }
+
+    /// <summary>The take, pitch and level of the cue at <paramref name="index"/>: drawn once, when it comes.</summary>
+    private void Choose(int index)
+    {
+        var c = _cues[index];
+        _variant[index] = Pick(c.Def.Near);
+        _pitchOf[index] = Semitones(c.Def.PitchSemis * Signed());
+        _jitterOf[index] = c.Def.GainJitterDb * Signed();
+    }
+
+    private float Signed() => (float)(_random.NextDouble() * 2 - 1);
+    private static float Semitones(float s) => MathF.Pow(2f, s / 12f);
+
+    /// <summary>The next take of a group from its shuffle bag.</summary>
+    private int Pick(string group)
+    {
+        var n = _bank.Variants(group);
+        if (n <= 1)
+            return 0;
+        if (!_bags.TryGetValue(group, out var bag))
+            _bags[group] = bag = new ShuffleBag();
+        return bag.Next(n, _data.NoRepeat, _random);
+    }
+
+    /// <summary>A place for a live cue: a copy of <paramref name="c"/> in one of the mixer's own pooled cues.</summary>
+    private int Take(Cue c)
+    {
+        if (_free.TryPop(out var i))
+            _cues[i].CopyFrom(c);
+        else
         {
             i = _cues.Count;
-            _cues.Add(c);
+            _cues.Add(new Cue(c.Def, c.Time, c.Position, c.Seed, c.Label).CopyFrom(c));
+            Grow(i);
         }
-        _cues[i] = c;
-        _pending.Add(i);
+        _refs[i] = 1;
+        Choose(i);
+        return i;
+    }
+
+    /// <summary>A one-shot that has just happened: it plays when its sound arrives. False when too many are on their way,
+    /// when its group has no sound, or when it is a loop (<see cref="StartLoop"/>). The cue is copied: the caller may reuse it.</summary>
+    public bool Add(Cue c)
+    {
+        if (c.Def.Loop || _pending.Count >= 400 || !_bank.Has(c.Def.Near))
+            return false;
+        _pending.Add(Take(c));
         return true;
     }
 
+    /// <summary>Starts a live loop (an engine, a fire, a swarm bed) now; move it with <see cref="MoveLoop"/>, end it with
+    /// <see cref="StopLoop"/>. <see cref="LoopHandle.None"/> when the cue is not a loop or its group has no sound.</summary>
+    public LoopHandle StartLoop(Cue c)
+    {
+        if (!c.Def.Loop || !_bank.Has(c.Def.Near))
+            return LoopHandle.None;
+        var i = Take(c);
+        var cue = _cues[i];
+        cue.Time = SceneTime;
+        cue.Until = float.PositiveInfinity;
+        cue.Control = null;
+        _loopStarts.Add(i);
+        return new LoopHandle(i, _gen[i]);
+    }
+
+    private bool Holds(LoopHandle h) => h.Slot >= _scripted && h.Slot < _cues.Count && _gen[h.Slot] == h.Generation && _refs[h.Slot] > 0;
+
+    /// <summary>A live loop's place, extra level (dB) and pitch (1 = as recorded) from now on.</summary>
+    public void MoveLoop(LoopHandle h, Vector3 position, float gainDb = 0f, float pitch = 1f)
+    {
+        if (!Holds(h))
+            return;
+        var c = _cues[h.Slot];
+        c.Position = position;
+        c.GainDb = gainDb;
+        c.Pitch = pitch;
+    }
+
+    /// <summary>Ends a live loop: it fades away over its sound's fadeOut seconds.</summary>
+    public void StopLoop(LoopHandle h)
+    {
+        if (Holds(h) && float.IsPositiveInfinity(_cues[h.Slot].Until))
+            _cues[h.Slot].Until = SceneTime;
+    }
+
+    /// <summary>True while the loop is starting or sounding.</summary>
+    public bool Sounding(LoopHandle h) => Holds(h);
+
     private void Release(int index)
     {
-        if (index >= _scripted)
-            _free.Push(index);
+        if (index < _scripted || index >= _refs.Count || _refs[index] <= 0)
+            return;
+        if (--_refs[index] > 0)
+            return;
+        _gen[index]++;
+        _free.Push(index);
     }
 
-    /// <summary>The bank variant a cue plays (from its seed) and its seeded pitch and level.</summary>
-    public (int Variant, float Pitch, float JitterDb) VariationOf(Cue c)
-    {
-        var r = new SeededRandom(SeededRandom.Hash(c.Seed, c.Def.Near.Length, c.Def.Near[0]));
-        var variant = r.Below(Math.Max(1, _bank.Variants(c.Def.Near)));
-        return (variant, c.Pitch * (1f + c.Def.PitchJitter * r.Signed()), c.Def.GainJitterDb * r.Signed());
-    }
+    /// <summary>The bank variant a cue plays and its pitch and level, as drawn when it came (scripted cues: when the mixer was made).</summary>
+    public (int Variant, float Pitch, float JitterDb) VariationOf(int index) => (_variant[index], _cues[index].Pitch * _pitchOf[index], _jitterOf[index]);
 
-    /// <summary>Seconds a one-shot cue sounds (its longest version).</summary>
-    public float LengthOf(Cue c)
+    /// <summary>Seconds the one-shot cue at <paramref name="index"/> sounds (its longest version).</summary>
+    public float LengthOf(int index)
     {
-        var (v, pitch, _) = VariationOf(c);
-        var n = Math.Max(_bank.Get(c.Def.Near, v).Length, c.Def.Far is { } f ? _bank.Get(f, v).Length : 0);
+        var c = _cues[index];
+        if (!_bank.Has(c.Def.Near))
+            return 0f;
+        var (v, pitch, _) = VariationOf(index);
+        var n = Math.Max(_bank.Get(c.Def.Near, v).Length, c.Def.Far is { } f && _bank.Has(f) ? _bank.Get(f, v).Length : 0);
         return n / (float)Rate / pitch;
     }
 
-    private Vector3 PositionOf(Cue c, float t) => c.Control is { } ctl ? ctl(t).Position : c.Position;
+    private static Vector3 PositionOf(Cue c, float t) => c.Control is { } ctl ? ctl(t).Position : c.Position;
 
     /// <summary>Scene time at which the listener hears the start of a one-shot cue.</summary>
     public static float Arrival(Cue c, Vector3 source, Listener l) =>
-        c.Time + (c.Positional ? Spatial.Delay(Vector3.Distance(source, l.Position)) : 0f);
+        c.Time + (c.Positional && SoundTable.Positional(c.Def.Category) ? Spatial.Delay(Vector3.Distance(source, l.Position)) : 0f);
 
     /// <summary>A cut to scene time <paramref name="t"/>: stop what plays (except persistent ambience) and start what
     /// is sounding at <paramref name="t"/> part-way through.</summary>
@@ -141,6 +282,16 @@ public sealed class Mixer
                     Release(i);
                 _pending.Clear();
             }
+            // Live loops keep going through a jump of the clock: their times move with it, so none fades out or comes back.
+            var shift = t - SceneTime;
+            foreach (var v in _voices)
+                if (v.Cue.Def.Loop && v.CueIndex >= _scripted && v.Layer == 0)
+                {
+                    v.Cue.Time += shift;
+                    v.Cue.Until += shift;
+                }
+            foreach (var i in _loopStarts)
+                _cues[i].Time = t;
             SceneTime = t;
             return;
         }
@@ -159,7 +310,7 @@ public sealed class Mixer
             {
                 if (t >= c.Until)
                     continue;
-                if (c.Persistent && _voices.Any(v => v.CueIndex == i && !v.Stopping))
+                if (c.Persistent && Sounds(i))
                     continue;
                 Start(i, t - c.Time, 0, l, t);
             }
@@ -168,11 +319,19 @@ public sealed class Mixer
                 var arrival = Arrival(c, PositionOf(c, c.Time), l);
                 if (arrival > t)
                     _pending.Add(i);
-                else if (t - arrival < LengthOf(c))
+                else if (t - arrival < LengthOf(i))
                     Start(i, t - arrival, 0, l, t);
             }
         }
         SceneTime = t;
+    }
+
+    private bool Sounds(int index)
+    {
+        foreach (var v in _voices)
+            if (v.CueIndex == index && !v.Stopping)
+                return true;
+        return false;
     }
 
     /// <summary>Renders <see cref="Block"/> stereo frames into <paramref name="stereo"/> and moves scene time on by
@@ -187,23 +346,22 @@ public sealed class Mixer
         Array.Clear(_mix);
         var target = Muted || rate <= 0f ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume;
         var frozen = rate <= 0f && _outGain <= 0f;
+        StepDucks();
         if (!frozen)
         {
             if (rate > 0f)
                 Trigger(t0, t1, rate, l);
-            var loops = _voices.Where(v => v.Cue.Def.Loop && !v.Stopping).ToList();
-            foreach (var v in loops)
-                v.Virtual = false;
-            if (loops.Count > MaxLoops)
-                foreach (var v in loops.OrderByDescending(v => v.Loudness).ThenBy(v => v.CueIndex).Skip(MaxLoops))
-                    v.Virtual = true;
+            LimitLoops();
             for (var i = 0; i < _voices.Count; i++)
                 if (!RenderVoice(_voices[i], t0, l))
                 {
-                    Release(_voices[i].CueIndex);
+                    var v = _voices[i];
+                    Release(v.CueIndex);
                     _voices.RemoveAt(i--);
+                    v.Cue = null!; v.Lead = null;
+                    _spare.Push(v);
                 }
-            Stats.PeakVoices = Math.Max(Stats.PeakVoices, _voices.Count);
+            Stats.PeakVoices = Math.Max(Stats.PeakVoices, ActiveVoices);
         }
         // Down (pause, mute) within one block; back up over about 40 ms, so a resume never bursts in.
         if (target > _outGain)
@@ -215,9 +373,41 @@ public sealed class Mixer
             _mix[2 * f + 1] *= g;
         }
         _outGain = target;
+        Music?.Render(_mix, Muted, _musicDuckDb);
         _limiter.Process(_mix);
         _mix.CopyTo(stereo);
         SceneTime = t1;
+        _clock += Block / (double)Rate;
+    }
+
+    /// <summary>Loops over the limit are muted (kept running), quietest first; allocates nothing.</summary>
+    private void LimitLoops()
+    {
+        var n = 0;
+        foreach (var v in _voices)
+            if (v.Cue.Def.Loop && !v.Stopping && v.Layer == 0)
+            {
+                v.Virtual = false;
+                if (n == _loud.Length) Array.Resize(ref _loud, n * 2);
+                _loud[n++] = v.Loudness;
+            }
+        var most = MaxLoops;
+        if (n <= most)
+            return;
+        var span = _loud.AsSpan(0, n);
+        span.Sort();
+        var threshold = span[n - most]; // the quietest of the loudest 'most'
+        var louder = 0;
+        foreach (var x in span)
+            if (x > threshold) louder++;
+        var equalsKept = most - louder;
+        foreach (var v in _voices)
+            if (v.Cue.Def.Loop && !v.Stopping && v.Layer == 0)
+            {
+                if (v.Loudness > threshold) continue;
+                if (v.Loudness == threshold && equalsKept-- > 0) continue;
+                v.Virtual = true;
+            }
     }
 
     private void Trigger(float t0, float t1, float rate, Listener l)
@@ -234,6 +424,9 @@ public sealed class Mixer
                 _pending.Add(_next);
             _next++;
         }
+        foreach (var i in _loopStarts)
+            Start(i, 0f, 0, l, t0);
+        _loopStarts.Clear();
         for (var k = 0; k < _pending.Count; k++)
         {
             var c = _cues[_pending[k]];
@@ -241,7 +434,7 @@ public sealed class Mixer
             if (arrival > t1)
                 continue;
             var late = MathF.Max(0f, t0 - arrival);
-            if (late < LengthOf(c))
+            if (late < LengthOf(_pending[k]))
                 Start(_pending[k], late, FramesUntil(arrival, t0, rate), l, t0);
             else
                 Release(_pending[k]);
@@ -252,85 +445,160 @@ public sealed class Mixer
     private static int FramesUntil(float time, float t0, float rate) =>
         time <= t0 ? 0 : Math.Clamp((int)((time - t0) / rate * Rate), 0, Block - 1);
 
+    private int DuckSlot(SoundDef d)
+    {
+        var targets = _data.Duck.Targets;
+        for (var i = 0; i < targets.Length; i++)
+        {
+            var t = targets[i];
+            if (t == "weapons_small" ? d.Category == SoundCategory.Weapons && d.Class >= 2 : string.Equals(t, d.Category.ToString(), StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
     private void Start(int index, float offsetSeconds, int wait, Listener l, float now)
     {
         var c = _cues[index];
-        var (variant, pitch, jitterDb) = VariationOf(c);
+        if (!_bank.Has(c.Def.Near))
+        {
+            Release(index);
+            return;
+        }
+        var (variant, pitch, jitterDb) = VariationOf(index);
         var position = PositionOf(c, MathF.Max(now, c.Time));
         var loudness = Spatial.Gain(c.Def, c.GainDb + jitterDb, Vector3.Distance(position, l.Position), l.Zoom, c.Positional)
             * (c.Control is { } ctl ? ctl(MathF.Max(now, c.Time)).Gain : 1f);
-        // Voice limit for one-shots: per sound group, then the whole mixer. The quietest one-shot (by level left to
-        // play) gives way, if the newcomer is louder; otherwise the newcomer is dropped. Loops (engines, tracks, fire,
+        // Voice limit for one-shots: per sound group, then the whole mixer by priority class. Loops (engines, tracks, fire,
         // wind) are never stolen or dropped: they are limited separately (MaxLoops) by muting the quietest for a while.
-        if (!c.Def.Loop && (!MakeRoom(v => !v.Cue.Def.Loop && v.Cue.Def.Near == c.Def.Near, c.Def.MaxVoices, loudness)
-            || !MakeRoom(v => !v.Cue.Def.Loop, MaxVoices, loudness)))
+        if (!c.Def.Loop && (!MakeRoom(c.Def, true, c.Def.MaxVoices, loudness) || !MakeRoom(c.Def, false, MaxVoices, loudness)))
         {
             Stats.Dropped++;
             Release(index);
             return;
         }
-        var near = _bank.Get(c.Def.Near, variant);
-        var v = new Voice
-        {
-            Cue = c, CueIndex = index, Near = near, Far = c.Def.Far is { } far ? _bank.Get(far, variant) : null,
-            Pitch = pitch, JitterDb = jitterDb, Wait = wait, Loudness = loudness,
-        };
-        v.Pos = offsetSeconds * Rate * pitch;
-        v.Elapsed = offsetSeconds;
-        if (c.Def.Loop)
-            v.Pos %= near.Length;
-        _voices.Add(v);
+        var lead = AddVoice(c, index, _bank.Get(c.Def.Near, variant), c.Def.Far is { } far && _bank.Has(far) ? _bank.Get(far, variant) : null,
+            pitch, _pitchOf[index], jitterDb, wait, loudness, offsetSeconds, 0, null);
+        if (c.Def.Layers is { } layers)
+            for (var k = 0; k < layers.Length; k++)
+                if (_bank.Has(layers[k]))
+                {
+                    if (index >= _scripted) _refs[index]++;
+                    var spread = Semitones(c.Def.PitchSemis * Signed());
+                    AddVoice(c, index, _bank.Get(layers[k], Pick(layers[k])), null, c.Pitch * spread, spread, c.Def.GainJitterDb * Signed(),
+                        wait, loudness, offsetSeconds, k + 1, lead);
+                }
+        if (c.Ducks)
+            DuckNow();
         Stats.Started++;
     }
 
-    private bool MakeRoom(Func<Voice, bool> counts, int max, float loudness)
+    private Voice AddVoice(Cue c, int index, float[] near, float[]? far, float pitch, float spread, float jitterDb, int wait, float loudness, float offsetSeconds, int layer, Voice? lead)
     {
-        var live = _voices.Where(v => !v.Stopping && counts(v)).ToList();
-        if (live.Count < max)
-            return true;
-        Voice? quietest = null;
-        var least = float.MaxValue;
-        foreach (var v in live)
+        var v = _spare.TryPop(out var s) ? s : new Voice();
+        v.Cue = c; v.CueIndex = index; v.Near = near; v.Far = far; v.Pitch = pitch; v.Spread = spread; v.JitterDb = jitterDb; v.Wait = wait; v.Loudness = loudness;
+        v.Pos = offsetSeconds * Rate * pitch; v.Elapsed = offsetSeconds; v.Filter = default; v.GainL = v.GainR = 0; v.Stopping = v.Primed = v.Virtual = false;
+        v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.Far is not null;
+        if (c.Def.Loop)
+            v.Pos %= near.Length;
+        _voices.Add(v);
+        return v;
+    }
+
+    /// <summary>Room for one more one-shot of <paramref name="def"/>: in its own group (<paramref name="group"/>: the quietest
+    /// of the group gives way if quieter than the newcomer) or in the whole mixer (the quietest of the newcomer's priority class
+    /// gives way if quieter; otherwise the quietest of the least important class below it does). Class 0 (alarms, the
+    /// interface) never gives way to another class.</summary>
+    private bool MakeRoom(SoundDef def, bool group, int max, float loudness)
+    {
+        var live = 0;
+        Voice? same = null, lower = null;
+        float sameLeast = float.MaxValue, lowerLeast = float.MaxValue;
+        var lowerClass = -1;
+        foreach (var v in _voices)
         {
-            var left = v.Cue.Def.Loop ? v.Loudness : v.Loudness * MathF.Max(0f, 1f - (float)(v.Pos / Math.Max(v.Length, 1)));
-            if (left < least)
+            if (v.Stopping || v.Layer != 0 || v.Cue.Def.Loop)
+                continue;
+            if (group && v.Cue.Def.Near != def.Near)
+                continue;
+            live++;
+            var left = v.Loudness * MathF.Max(0f, 1f - (float)(v.Pos / Math.Max(v.Length, 1)));
+            var cls = v.Cue.Def.Class;
+            if (group || cls == def.Class)
             {
-                least = left;
-                quietest = v;
+                if (left < sameLeast) { sameLeast = left; same = v; }
+            }
+            else if (cls > def.Class && (cls > lowerClass || (cls == lowerClass && left < lowerLeast)))
+            {
+                lowerClass = cls; lowerLeast = left; lower = v;
             }
         }
-        if (quietest is null || least > loudness)
+        if (live < max)
+            return true;
+        var gives = same is not null && sameLeast <= loudness ? same : lower;
+        if (gives is null)
             return false;
-        quietest.Stopping = true;
+        gives.Stopping = true;
         Stats.Stolen++;
         return true;
     }
+
+    // ---- The ducking bus
+
+    /// <summary>A big blast is heard now: the targets and the music go down (attack), stay (hold) and come back (release).</summary>
+    public void DuckNow()
+    {
+        var d = _data.Duck;
+        for (var i = 0; i < _duckHeld.Length; i++)
+            _duckHeld[i] = (float)_clock + d.Attack + d.Hold;
+        _musicDuckHeld = (float)_clock + d.Attack + d.Hold;
+        Stats.Ducks++;
+    }
+
+    private void StepDucks()
+    {
+        var d = _data.Duck;
+        var dt = Block / (float)Rate;
+        for (var i = 0; i < _duckDb.Length; i++)
+            _duckDb[i] = Envelope(_duckDb[i], _duckHeld[i], d.Db, d.Attack, d.Release * (1f + 0.25f * i), dt);
+        _musicDuckDb = Envelope(_musicDuckDb, _musicDuckHeld, _data.Music.DuckDb, d.Attack, d.Release, dt);
+    }
+
+    /// <summary>One block of a duck's envelope (dB): down to <paramref name="depth"/> over the attack while held, then back to 0 over the release.</summary>
+    private float Envelope(float now, float heldUntil, float depth, float attack, float release, float dt) =>
+        _clock < heldUntil ? MathF.Max(depth, now + depth * dt / attack) : MathF.Min(0f, now - depth * dt / release);
 
     /// <summary>Adds one voice's block to the mix; false when it is finished.</summary>
     private bool RenderVoice(Voice v, float t0, Listener l)
     {
         var c = v.Cue;
+        if (v.Lead is { } lead && (lead.Id != v.LeadId || lead.Stopping))
+            v.Stopping = true; // a layer ends with its sound
         var ctl = c.Control?.Invoke(MathF.Max(t0, c.Time));
         var position = ctl?.Position ?? c.Position;
         var distance = Vector3.Distance(position, l.Position);
+        var positional = c.Positional && SoundTable.Positional(c.Def.Category);
         var envelope = 1f;
         if (c.Def.Loop)
         {
             envelope = Math.Clamp(v.Elapsed / MathF.Max(c.FadeIn, 1e-3f), 0f, 1f);
             if (t0 > c.Until)
             {
-                envelope *= MathF.Max(0f, 1f - (t0 - c.Until) / 0.5f);
+                envelope *= MathF.Max(0f, 1f - (t0 - c.Until) / c.Def.FadeOut);
                 if (envelope <= 0f)
                     return false;
             }
         }
-        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope;
-        v.Loudness = gain / MathF.Max(envelope, 1e-3f);
+        var duck = v.Duck >= 0 ? Db.ToGain(_duckDb[v.Duck]) : 1f;
+        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck;
+        v.Loudness = gain / MathF.Max(envelope * duck, 1e-3f);
         if (v.Virtual)
             gain = 0f;
-        var farWeight = v.Far is not null && c.Positional ? Spatial.FarWeight(distance) : 0f;
-        v.Filter.SetCutoff(c.Positional ? Spatial.CutoffHz(distance) : 20000f, Rate);
-        var (pl, pr) = Spatial.PanGains(c.Positional ? Spatial.Pan(l, position) : c.Pan);
+        var farWeight = v.Far is not null && positional ? Spatial.FarWeight(distance) : 0f;
+        if (v.FadeFar && positional)
+            gain *= 1f - Spatial.FarWeight(distance);
+        v.Filter.SetCutoff(positional ? Spatial.CutoffHz(distance) : 20000f, Rate);
+        var (pl, pr) = Spatial.PanGains(positional ? Spatial.Pan(l, position) : c.Pan);
         float targetL = gain * pl, targetR = gain * pr;
         if (!v.Primed)
         {
@@ -339,7 +607,8 @@ public sealed class Mixer
             if (v.Pos > 0)
                 (v.GainL, v.GainR) = (0f, 0f); // started part-way (a cut): fade in over the block, no click
         }
-        var step = v.Pitch * (ctl?.Pitch ?? 1f);
+        // A live loop's pitch follows its cue (MoveLoop) times its own spread; everything else plays as it started.
+        var step = c.Def.Loop && c.Control is null && v.CueIndex >= _scripted ? v.Spread * c.Pitch : v.Pitch * (ctl?.Pitch ?? 1f);
         var near = v.Near;
         var far = v.Far;
         var loop = c.Def.Loop;

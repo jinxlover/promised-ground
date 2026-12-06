@@ -1,0 +1,240 @@
+using System.Reflection;
+using System.Text.Json;
+using Dirtside.Assets;
+
+namespace Dirtside.Audio;
+
+/// <summary>A category's level (dB), its zoom curve (extra dB zoomed all the way out) and whether its sounds have a place.</summary>
+public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional);
+
+/// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
+public sealed record DuckData(float TriggerKg, float Within, float Db, float Attack, float Hold, float Release, string[] Targets);
+
+/// <summary>The numbers the bug sounds use (data/audio.json "swarm"); the sounds track reads them.</summary>
+public sealed record SwarmData(int Grid, float ChitterPerSecond, float ChitterWithin, float ChitterMaxZoom, int DeathsPerTick, int MassDeathCount);
+
+/// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
+public sealed record Song(string Name, string File, float TrimDb);
+
+/// <summary>The soundtrack's playlist and levels (data/audio.json "music").</summary>
+public sealed record MusicData(Song[] Calm, Song[] Battle, float Fade, float CalmAfter, float MusicDb, float MenuDb, float DuckDb, float SilenceBetween);
+
+/// <summary>The film viewer's sounds (data/audio.json "scene"), as <see cref="SoundTable"/> hands them out.</summary>
+public sealed record SceneSounds(
+    IReadOnlyDictionary<string, WeaponSound> Weapons, IReadOnlyDictionary<string, SoundDef> Launchers, IReadOnlyDictionary<string, SoundDef> Munitions,
+    IReadOnlyDictionary<string, VehicleSound> Vehicles, SoundDef Airburst155, SoundDef Delay155, SoundDef RpgOnHull, SoundDef SnowBurst, SoundDef DebrisEarth,
+    SoundDef DebrisMetal, SoundDef Strike, SoundDef ClipPing, SoundDef RocketFlight, SoundDef Fire, SoundDef CookoffPop, SoundDef CookoffCrackle,
+    SoundDef CookoffSecondary, SoundDef SmokeHiss, SoundDef Wind, SoundDef Step, SoundDef Crawl);
+
+/// <summary>
+/// Every sound number of the game, read from data/audio.json (the copy beside the assets when there is one, otherwise the copy built into
+/// the program). A file that can't be read, or a row with a wrong or missing value, is an <see cref="AssetException"/> that names the
+/// file and the row in plain words.
+/// </summary>
+public sealed class AudioData
+{
+    public float MasterDb { get; private init; }
+    /// <summary>The effects' level while the game menu is open over a battle (0..1).</summary>
+    public float MenuDuck { get; private init; }
+    public float SpeedOfSound { get; private init; }
+    public int OneShots { get; private init; }
+    public int Loops { get; private init; }
+    /// <summary>A group's next take is never one of its last this many (fewer when the group has fewer takes).</summary>
+    public int NoRepeat { get; private init; }
+    public IReadOnlyDictionary<SoundCategory, CategoryLevel> Categories { get; private init; } = new Dictionary<SoundCategory, CategoryLevel>();
+    public required DuckData Duck { get; init; }
+    public required SwarmData Swarm { get; init; }
+    /// <summary>The live game's sounds by name (rifle, blast_155, wind ...).</summary>
+    public IReadOnlyDictionary<string, SoundDef> Sounds { get; private init; } = new Dictionary<string, SoundDef>();
+    public required SceneSounds Scene { get; init; }
+    public required MusicData Music { get; init; }
+    /// <summary>Where it was read from (a path, or "built in").</summary>
+    public string From { get; private init; } = "";
+
+    private static AudioData? _current;
+    private static readonly object Gate = new();
+
+    /// <summary>The game's sound numbers, read once.</summary>
+    public static AudioData Current
+    {
+        get
+        {
+            if (_current is { } c) return c;
+            lock (Gate) return _current ??= LoadUsual();
+        }
+    }
+
+    /// <summary>The live game's sound of this name; an <see cref="AssetException"/> when audio.json has no such row.</summary>
+    public SoundDef Sound(string name) => Sounds.TryGetValue(name, out var d) ? d : throw new AssetException(From, $"there is no sound \"{name}\" in data/audio.json");
+
+    /// <summary>data/audio.json beside the assets (walking up from them), else the copy built into the program.</summary>
+    public static AudioData LoadUsual()
+    {
+        string? path = null;
+        try { for (var d = new DirectoryInfo(AssetFolder.Find()); d is not null; d = d.Parent) if (File.Exists(Path.Combine(d.FullName, "data", "audio.json"))) { path = Path.Combine(d.FullName, "data", "audio.json"); break; } }
+        catch (DirectoryNotFoundException) { }
+        if (path is not null) return Load(path);
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("audio.json") ?? throw new AssetException("data/audio.json", "the sound numbers are missing (neither beside the assets nor built in)");
+        using var r = new StreamReader(s);
+        return Read(r.ReadToEnd(), "data/audio.json (built in)");
+    }
+
+    public static AudioData Load(string path)
+    {
+        string text;
+        try { text = File.ReadAllText(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new AssetException(path, $"the sound numbers could not be read: {e.Message}"); }
+        return Read(text, path);
+    }
+
+    /// <summary>From the text of an audio.json; <paramref name="from"/> names it in messages.</summary>
+    public static AudioData Read(string text, string from)
+    {
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); }
+        catch (JsonException e) { throw new AssetException(from, $"the sound numbers are not valid JSON: {e.Message}"); }
+        using (doc)
+        {
+            var p = new Reader(from);
+            var root = p.Object(doc.RootElement, "the file");
+            var cats = new Dictionary<SoundCategory, CategoryLevel>();
+            var catsJson = p.Child(root, "categories", "the file");
+            foreach (var c in Enum.GetValues<SoundCategory>())
+            {
+                var name = c.ToString().ToLowerInvariant();
+                var row = p.Child(catsJson, name, "categories");
+                cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true));
+            }
+            var voices = p.Child(root, "voices", "the file");
+            var duck = p.Child(root, "duck", "the file");
+            var swarm = p.Child(root, "swarm", "the file");
+            var sounds = new Dictionary<string, SoundDef>();
+            foreach (var s in p.Child(root, "sounds", "the file").EnumerateObject())
+                if (s.Name != "_") sounds[s.Name] = p.Def(s.Value, $"sound {s.Name}", s.Name);
+            var scene = p.Child(root, "scene", "the file");
+            SoundDef One(string name) => p.Def(p.Child(scene, name, "scene"), $"scene {name}", name);
+            Dictionary<string, SoundDef> Table(string name)
+            {
+                var t = new Dictionary<string, SoundDef>();
+                foreach (var row in p.Child(scene, name, "scene").EnumerateObject()) if (row.Name != "_") t[row.Name] = p.Def(row.Value, $"scene {name} {row.Name}", row.Name);
+                return t;
+            }
+            var weapons = new Dictionary<string, WeaponSound>();
+            foreach (var row in p.Child(scene, "weapons", "scene").EnumerateObject())
+                if (row.Name != "_") weapons[row.Name] = new WeaponSound(p.Def(row.Value, $"scene weapons {row.Name}", row.Name), (int)p.Number(row.Value, "clipPingEvery", $"scene weapons {row.Name}", 0));
+            var vehicles = new Dictionary<string, VehicleSound>();
+            foreach (var row in p.Child(scene, "vehicles", "scene").EnumerateObject())
+                if (row.Name != "_")
+                {
+                    var where = $"scene vehicles {row.Name}";
+                    vehicles[row.Name] = new VehicleSound(p.Def(p.Child(row.Value, "engine", where), where + " engine", row.Name + " engine"),
+                        p.Def(p.Child(row.Value, "gear", where), where + " gear", row.Name + " gear"), p.Number(row.Value, "topSpeed", where));
+                }
+            var music = p.Child(root, "music", "the file");
+            Song[] Songs(string list)
+            {
+                if (!music.TryGetProperty(list, out var a) || a.ValueKind != JsonValueKind.Array) throw p.Wrong($"music {list}", "is missing or is not a list of songs");
+                var songs = new List<Song>();
+                foreach (var e in a.EnumerateArray())
+                {
+                    var where = $"music {list} song {songs.Count + 1}";
+                    var file = p.Text(e, "file", where);
+                    songs.Add(new Song(p.Text(e, "name", where, file), file, p.Number(e, "trimDb", where, 0)));
+                }
+                return songs.ToArray();
+            }
+            var data = new AudioData
+            {
+                From = from,
+                MasterDb = p.Number(root, "master", "the file"),
+                MenuDuck = p.Number(root, "menuDuck", "the file", 0.45f, 0, 1),
+                SpeedOfSound = p.Number(root, "speedOfSound", "the file", 343, 1),
+                OneShots = (int)p.Number(voices, "oneShots", "voices", 64, 1, 512),
+                Loops = (int)p.Number(voices, "loops", "voices", 32, 1, 512),
+                NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
+                Categories = cats,
+                Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),
+                    p.Number(duck, "attack", "duck", min: 0.001f), p.Number(duck, "hold", "duck", min: 0), p.Number(duck, "release", "duck", min: 0.01f), p.Targets(duck)),
+                Swarm = new SwarmData((int)p.Number(swarm, "grid", "swarm"), p.Number(swarm, "chitterPerSecond", "swarm"), p.Number(swarm, "chitterWithin", "swarm"),
+                    p.Number(swarm, "chitterMaxZoom", "swarm"), (int)p.Number(swarm, "deathsPerTick", "swarm"), (int)p.Number(swarm, "massDeathCount", "swarm")),
+                Sounds = sounds,
+                Scene = new SceneSounds(weapons, Table("launchers"), Table("munitions"), vehicles, One("airburst155"), One("delay155"), One("rpgOnHull"), One("snowBurst"),
+                    One("debrisEarth"), One("debrisMetal"), One("strike"), One("clipPing"), One("rocketFlight"), One("fire"), One("cookoffPop"), One("cookoffCrackle"),
+                    One("cookoffSecondary"), One("smokeHiss"), One("wind"), One("step"), One("crawl")),
+                Music = new MusicData(Songs("calm"), Songs("battle"), p.Number(music, "fade", "music", 6, 0, 60), p.Number(music, "calmAfter", "music", 30, 0),
+                    p.Number(music, "musicDb", "music", -14, -80, 12), p.Number(music, "menuDb", "music", -18, -80, 12), p.Number(music, "duckDb", "music", -3, -40, 0),
+                    p.Number(music, "silenceBetween", "music", 0, 0, 600)),
+            };
+            return data;
+        }
+    }
+
+    /// <summary>Reads values with messages that say where the mistake is.</summary>
+    private sealed class Reader(string from)
+    {
+        public AssetException Wrong(string where, string what) => new(from, $"{where}: {what}");
+
+        public JsonElement Object(JsonElement e, string where) => e.ValueKind == JsonValueKind.Object ? e : throw Wrong(where, "should be an object { ... }");
+
+        public JsonElement Child(JsonElement e, string name, string where) =>
+            e.TryGetProperty(name, out var c) ? Object(c, $"{where} \"{name}\"") : throw Wrong(where, $"\"{name}\" is missing");
+
+        public float Number(JsonElement e, string name, string where, float? fallback = null, float min = float.MinValue, float max = float.MaxValue)
+        {
+            if (!e.TryGetProperty(name, out var v))
+                return fallback ?? throw Wrong(where, $"\"{name}\" is missing");
+            if (v.ValueKind != JsonValueKind.Number || !v.TryGetSingle(out var x) || !float.IsFinite(x))
+                throw Wrong(where, $"\"{name}\" should be a number, not {v.GetRawText()}");
+            if (x < min || x > max)
+                throw Wrong(where, $"\"{name}\" is {x}, but it must be between {min} and {max}");
+            return x;
+        }
+
+        public bool Bool(JsonElement e, string name, bool fallback) =>
+            !e.TryGetProperty(name, out var v) ? fallback : v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : throw Wrong("", $"\"{name}\" should be true or false");
+
+        public string Text(JsonElement e, string name, string where, string? fallback = null)
+        {
+            if (!e.TryGetProperty(name, out var v))
+                return fallback ?? throw Wrong(where, $"\"{name}\" is missing");
+            return v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : throw Wrong(where, $"\"{name}\" should be a name in quotes");
+        }
+
+        public string? Maybe(JsonElement e, string name, string where) => e.TryGetProperty(name, out _) ? Text(e, name, where) : null;
+
+        public string[] Targets(JsonElement duck)
+        {
+            if (!duck.TryGetProperty("targets"u8, out var a) || a.ValueKind != JsonValueKind.Array) throw Wrong("duck", "\"targets\" should be a list of categories");
+            var list = new List<string>();
+            foreach (var t in a.EnumerateArray())
+            {
+                var name = t.GetString() ?? "";
+                if (name != "weapons_small" && !Enum.TryParse<SoundCategory>(name, true, out _)) throw Wrong("duck", $"target \"{name}\" is not a category (or weapons_small)");
+                list.Add(name);
+            }
+            return list.ToArray();
+        }
+
+        public SoundDef Def(JsonElement e, string where, string name)
+        {
+            Object(e, where);
+            string near; string[]? layers = null;
+            if (e.TryGetProperty("layers"u8, out var l))
+            {
+                if (l.ValueKind != JsonValueKind.Array || l.GetArrayLength() == 0) throw Wrong(where, "\"layers\" should be a list of sound groups");
+                var all = l.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+                if (all.Any(x => x.Length == 0)) throw Wrong(where, "\"layers\" has an empty name");
+                near = all[0]; layers = all.Length > 1 ? all[1..] : null;
+            }
+            else near = Text(e, "takes", where);
+            var catName = Text(e, "cat", where);
+            if (!Enum.TryParse<SoundCategory>(catName, true, out var cat) || !Enum.IsDefined(cat)) throw Wrong(where, $"\"cat\" is \"{catName}\", which is not a category ({string.Join(", ", Enum.GetNames<SoundCategory>()).ToLowerInvariant()})");
+            return new SoundDef(near, Maybe(e, "far", where), cat, Number(e, "db", where, null, -80, 24), Number(e, "ref", where, 10, 0.1f),
+                Number(e, "pitch", where, 0.68f, 0, 12), Number(e, "vol", where, 1.5f, 0, 24), (int)Number(e, "max", where, 8, 1, 256), Bool(e, "loop", false))
+            {
+                Name = name, Layers = layers, Class = (int)Number(e, "class", where, 2, 0, 4), Fallback = Maybe(e, "fallback", where), FarFallback = Maybe(e, "farFallback", where),
+                Before = Number(e, "before", where, 0, 0), After = Number(e, "after", where, 0, 0), PitchBySpeed = Number(e, "pitchBySpeed", where, 0), FadeOut = Number(e, "fadeOut", where, 0.5f, 0.01f),
+            };
+        }
+    }
+}
