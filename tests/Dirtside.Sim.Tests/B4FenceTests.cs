@@ -90,4 +90,23 @@ public class B4FenceTests
         var form = s.GetType().GetMethod("FormFence", Any)!.CreateDelegate<Action>(s); var beat = s.GetType().GetMethod("Thumps", Any)!.CreateDelegate<Action>(s); form(); beat();
         var before = GC.GetAllocatedBytesForCurrentThread(); for (var i = 0; i < 50; i++) { form(); beat(); } var made = GC.GetAllocatedBytesForCurrentThread() - before; Assert.True(made == 0, $"50 fence steps allocated {made} bytes");
     }
+    /// <summary>Review: a fence that bends (an L) across the way, the head just outside its band (as after it felt the thumping). The Hive knows it; the way it plans follows it
+    /// on the head's side round the bend and round the end, no leg through a band. Seen failing without the turning point at the bend (a leg cut the band at the corner).</summary>
+    [Fact]
+    public void AWayRoundABentFenceKeepsOutOfItsBands()
+    {
+        var (s, _, q) = Ready(); using var _s = s; var me = new Vector2(q.X, q.Z); var u = new Vector2(1, 0); var across = new Vector2(0, 1);
+        var mid = me + u * 90; Vector2 a = mid - across * 100, b = mid + across * 60, c = b - u * 60; var plant = Plant(s, a.X + 10, a.Y - 20);
+        Poles(s, plant, a); Poles(s, a, b); Poles(s, b, c); var f1 = Fence(s, a, b); var f2 = Fence(s, b, c);
+        for (var i = 0; i < 40; i++) s.Step(); var f = War(s).Fence; Assert.Equal(6, f.Count); for (var k = 0; k < f.Count; k++) Assert.True(f.Bands[k].Working, $"band {k} doesn't work");
+        Call(s, "Know", f1); Call(s, "Know", f2); var hive = (HiveMind)Field(s, "_hive"); var start = me + u * 120;
+        object?[] args = [new Tunnel { Under = true }, 0, start.X, start.Y, me.X, me.Y]; s.GetType().GetMethod("PlanTunnel", Any)!.Invoke(s, args); var t = (Tunnel)args[0]!;
+        float px = start.X, pz = start.Y, half = s.Data.Fence.BandHalf; Assert.True(t.Ways >= 3, $"only {t.Ways} turning points: it didn't go round");
+        for (var w = 0; w < t.Ways; w++)
+        {
+            float wx = hive.TunnelWayX[w], wz = hive.TunnelWayZ[w];
+            for (var k = 0; k < f.Count; k++) { var gap = BattleSim.SegmentGap(px, pz, wx, wz, f.Bands[k].AX, f.Bands[k].AZ, f.Bands[k].BX, f.Bands[k].BZ); Assert.True(gap >= half - 0.5f, $"leg {w} of {t.Ways} comes {gap:F1} m from band {k}"); }
+            px = wx; pz = wz;
+        }
+    }
 }
