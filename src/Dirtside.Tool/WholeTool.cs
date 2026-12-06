@@ -143,9 +143,9 @@ internal static class WholeTool
             if (starve) { foreach (var x in Ours("gun_works").Concat(Ours("ammo_works"))) if (x.Recipe >= 0) _s.Give(new Order(OrderKind.Switch, x.Number, What: -1)); _lastWhy = $"works stood still: the ship has {shipIron} iron"; Step("works stood still", $"the ship has {shipIron} iron to build with; the player stands every works still"); }
             if (!fed && !starve && Ours("ammo_works").Any(x => x.Recipe < 0)) { } else if (!starve)
             {
-            foreach (var gw in Ours("gun_works")) { var how = _s.Recipes.First(r => r.Makes == Good.Howitzer).Number; var truck = _s.Recipes.First(r => r.Shown == "Gun truck").Number; var want = Groups(GroupKind.Vehicle).Count() < 2 && Stock(Good.Howitzer) >= 2 ? truck : Stock(Good.Howitzer) + Ours("howitzer_pit").Count() < 10 ? how : -1; if (gw.Recipe != want && (want != truck || gw.Busy == 0)) _s.Give(new Order(OrderKind.Switch, gw.Number, What: want)); }
+            foreach (var gw in Ours("gun_works")) { var how = _s.Recipes.First(r => r.Makes == Good.Howitzer).Number; var truck = _s.Recipes.First(r => r.Shown == "Sower").Number; /* Build 5: the gun truck became the Sower */ var want = Groups(GroupKind.Vehicle).Count() < 2 && Stock(Good.Howitzer) >= 2 ? truck : Stock(Good.Howitzer) + Ours("howitzer_pit").Count() < 10 ? how : -1; if (gw.Recipe != want && (want != truck || gw.Busy == 0)) _s.Give(new Order(OrderKind.Switch, gw.Number, What: want)); }
             if (Stock(Good.Howitzer) > 0) Step("howitzer", $"{Stock(Good.Howitzer)} howitzer(s) made and in store");
-            if (Groups(GroupKind.Vehicle).Any()) Step("gun truck", "a gun truck made at the gun works");
+            if (Groups(GroupKind.Vehicle).Any()) Step("sower", "a Sower made at the gun works");
             // Iron is what everything costs: a mine on every free place of the found iron fields within 6 km, up to 8; coal up to 3.
             if (known && MinesOn(Good.Iron) < 8 && Ours("mine").All(x => x.Built >= 1)) MoreMines(Good.Iron);
             if (known && MinesOn(Good.Coal) < 3 && Ours("mine").All(x => x.Built >= 1)) MoreMines(Good.Coal);

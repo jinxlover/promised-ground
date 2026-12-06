@@ -36,4 +36,14 @@ public class B5GapsTests
         Assert.True(Now().Waiting); Assert.NotEqual(Good.None, Now().Short);
         Fill(w); for (var i = 0; i < 40; i++) s.Step(); Assert.True(Now().Waiting, "nobody builds it: it is still not paid"); Assert.Equal(Good.None, Now().Short);
     }
+
+    /// <summary>The whole-war tool (src/Dirtside.Tool/WholeTool.cs) asks the gun works for the Sower by its shown name; it asked for "Gun truck", which is gone, and would throw.</summary>
+    [Fact]
+    public void TheWholeWarToolFindsTheSowerRecipe()
+    {
+        using var s = BattleSim.NewWar(5, Small, With()); Assert.Single(s.Recipes, r => r.Shown == "Sower"); Assert.DoesNotContain(s.Recipes, r => r.Shown == "Gun truck");
+        Assert.Contains("r.Shown == \"Sower\"", File.ReadAllText(Path.Combine(Repo(), "src", "Dirtside.Tool", "WholeTool.cs")));
+    }
+
+    private static string Repo() { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d is not null && !File.Exists(Path.Combine(d.FullName, "Dirtside.sln"))) d = d.Parent; return d!.FullName; }
 }
