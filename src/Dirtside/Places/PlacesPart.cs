@@ -141,7 +141,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
             if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
             if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
-            if (m.Grown) { GrownWork(c, k, m, h, v, eye, night, look); continue; } // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
+            if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look); continue; } // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
             _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) }; Add(k, _kindItem);
@@ -285,10 +285,12 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private void Ask(Vector3 at, float radius, float strength, float seed, float soot, int place) { _asks.Add(new SmokeAsk(at, radius, strength, soot, place)); _smoke.Add(at, radius, strength, seed, soot); }
 
     /// <summary>v0.1.1 (bugwire W1, W4): a grown bug work, standing or growing: drawn by growth order, its vents breathing pale mist and, at night, a faint glow.</summary>
-    private void GrownWork(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v, Vector3 eye, float night, GrownLook.Look look)
+    private void GrownWork(LiveContext c, KindDraw k, PlaceModel m, ref Held h, in PlaceView v, Vector3 eye, float night, GrownLook.Look look)
     {
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
-        Add(k, GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle));
+        // review: its parts move at its idle rate, as ours do (the phase the tick keeps; it was left at 0, so a grown work's moving parts stood still)
+        var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
+        Add(k, GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle, phase, h.DrawnPhase)); h.DrawnPhase = phase;
         if (v.Built < 1 || v.Health <= 0.02f) return; var from = _asks.Count; GrownLook.Vents(m, at, v.Yaw, size, k.Idle, eye, night, look, h.Seed, v.Id, _asks, _glowItems);
         for (var i = from; i < _asks.Count; i++) _smoke.Add(_asks[i].At, _asks[i].Radius, _asks[i].Strength, h.Seed + (i - from) * 0.31f, _asks[i].Soot);
     }
@@ -443,9 +445,9 @@ public static class GrownLook
         var t = Math.Clamp((up - look.DarkAt) / MathF.Max(0.01f, look.LightAt - look.DarkAt), 0, 1); return 1 - t * t * (3 - 2 * t);
     }
 
-    /// <summary>A standing (or growing) grown work. State.Z: its idle rate (theirs are never busy in the picture).</summary>
-    public static PlaceInstance Standing(Vector3 at, float yaw, float built, float health, float seed, float size, float idle) =>
-        new() { Place = new Vector4(at, yaw), State = new Vector4(built, Math.Clamp(health, 0, 1), idle, 0), Move = new Vector4(0, 0, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, Grown) };
+    /// <summary>A standing (or growing) grown work. State.Z: its idle rate (theirs are never busy in the picture); Move.XY: its parts' phase now and as last drawn.</summary>
+    public static PlaceInstance Standing(Vector3 at, float yaw, float built, float health, float seed, float size, float idle, float phase = 0, float before = 0) =>
+        new() { Place = new Vector4(at, yaw), State = new Vector4(built, Math.Clamp(health, 0, 1), idle, 0), Move = new Vector4(phase, before, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, Grown) };
 
     /// <summary>A fallen grown work, <paramref name="age"/> 0 just fallen .. 1 gone (PlaceView.RuinAge). Its own ruin model starts whole and loses its growth in reverse as it fades;
     /// without one, its standing model is drawn stripped toward its frame. It sinks as <see cref="PlaceFiles.Ruin"/> says.</summary>

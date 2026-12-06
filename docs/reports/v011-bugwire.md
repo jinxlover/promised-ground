@@ -71,3 +71,16 @@ The bug art (`art/v011-bugs`) is not merged. Everything here works with today's 
 - **The planet has no night today:** the sun stands fixed at 24 degrees. The vent glow shows only when the planet's sun is at 12 degrees
   or lower (`interface.json` bugWorks `night`), so it will not be seen until there is a dusk or night look. Should night come in an
   update, or should the glow show at today's light?
+
+## Review (wave 2 review, 6 Dec 2026)
+Read the whole diff against v011 (W1-W5, WarYard, shaders, checks). Found and fixed:
+- **A grown work's moving parts stood still.** The tick kept their phase at the `.place` idle rate, but `GrownWork` drew every grown work with
+  phase 0, so W4's idle rate moved nothing. `GrownLook.Standing` now takes the phase and the last drawn phase (motion stays right), as ours do.
+  The 1,200-works check now also asks that the phase reaches the instance; seen failing once with the old line, then passing.
+- **`WarYard.cs`: our mine and farm stand-ins took the bug colours** (paste rim, sap pods, dark pool) whenever they fall back to boxes.
+  Today they have models, so nothing showed, but the boxes are the fallback; the bug colours are now for theirs only, ours as before.
+Checked and fine: no bug ghosts (queue and hand), growth never passes the rules and stops at finished, no orange rails, no scaffold, rubble,
+lamps or hurt smoke on bug works, ruins grown, mist soot 0 and not tied to Busy, glow pale amber and its numbers in `interface.json`
+(`bugWorks.ventGlow`), hole boxes gone with a hole model, no new player text. The glow can be seen now by setting the Sun height setting low.
+Note for the art merge: `layers.json` has 18 layers on this branch; the 7 bug layers (18-24) arrive with `art/v011-bugs`, and a bug `.place`
+refuses to load without them (by design).

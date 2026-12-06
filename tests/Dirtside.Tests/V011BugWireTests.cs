@@ -62,6 +62,7 @@ public class V011BugWireTests
         // Eased: across one step of the rules the drawn growth moves in many small steps, and it stops where the rules stop (builders gone).
         var g = default(GrownLook.Growth); GrownLook.Step(ref g, 0); var seen = new HashSet<float>();
         for (var t = 1; t <= 240; t++) { GrownLook.Step(ref g, t >= 60 && t < 180 ? MathF.Floor(t / 60f) * 0.05f : t >= 180 ? 0.1f : 0); seen.Add(GrownLook.Drawn(g)); }
+        var moving = GrownLook.Standing(Vector3.Zero, 0, 1, 1, 0.3f, 1, m.Idle, 1.5f, 1.25f); Assert.True(moving.Move.X == 1.5f && moving.Move.Y == 1.25f, "a grown work's parts get their phase"); // review: they stood still
         Assert.True(seen.Count > 8, $"growth jumped ({seen.Count} drawn values)"); Assert.Equal(0.1f, GrownLook.Drawn(g), 3);
     }
 
