@@ -91,7 +91,7 @@ public sealed partial class BattleData
             // ---- Build 5 (War/Build5Data.cs)
             Liquid = Or<LiquidData>(r, "war.json", "liquid"), Influence = Or<InfluenceData>(r, "war.json", "influence"), RocketTruck = Or<RocketTruckData>(r, "war.json", "rocketTruck"),
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),
-            Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"),
+            Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
             Poses = Or<PosesData>(t, "tactics.json", "poses"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
         };
     }

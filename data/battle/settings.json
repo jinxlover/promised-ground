@@ -1170,6 +1170,13 @@
       "again": {"name": "A lying body takes this share of the push", "means": "", "range": [0, 1], "unit": "%"},
       "tearNear": {"name": "Limbs come off within this share of a blast's near reach", "means": "", "range": [0, 1], "unit": "%"},
       "tearKg": {"name": "Limbs come off only from blasts of (kg)", "means": "", "range": [0, 50]} } },
+    { "tab": "War", "group": "Truck benches", "at": "bodies.benches", "numbers": {
+      "seats": {"name": "Seats in a truck", "means": "Men on the two benches; a squad fills them.", "range": [1, 24], "more": true},
+      "right": {"name": "Seats on the right bench", "means": "The rest sit on the left.", "range": [0, 24], "more": true},
+      "front": {"name": "Front seat, from the truck's middle (m)", "means": "", "range": [-4, 4], "more": true},
+      "pitch": {"name": "Seat to seat (m)", "means": "", "range": [0.3, 1.5], "more": true},
+      "side": {"name": "Bench out from the middle (m)", "means": "", "range": [0, 2], "more": true},
+      "door": {"name": "Men climb in this far behind the middle (m)", "means": "Over the tailgate.", "range": [0, 8], "more": true} } },
     { "tab": "The Hive", "group": "Tunnels", "at": "hive.hive", "numbers": {
       "tunnel.rise": {"name": "Seconds a bug takes to rise out of a hole", "means": "", "range": [0, 10]},
       "tunnel.heaveSize": {"name": "Ground heaves over a tunnel (m)", "means": "The picture only.", "range": [0, 30], "more": true},

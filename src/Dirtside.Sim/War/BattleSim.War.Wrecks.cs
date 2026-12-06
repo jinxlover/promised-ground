@@ -36,6 +36,36 @@ public sealed partial class BattleSim
         return best;
     }
 
+    /// <summary>What a truck place's body leaves when it is destroyed: a truck, a Sower (its Shell) or a Plough; -1: nothing (the Ox and the howitzer tank lie as the dead do).</summary>
+    private int WreckOf(in Body b) => b.Shell == SowerShell ? (int)WreckKind.Sower : _d.Kinds[b.Kind].Name switch { "truck" => (int)WreckKind.Truck, "plough" => (int)WreckKind.Plough, _ => -1 };
+
+    /// <summary>The iron clearing a wreck of this kind gives back: war.json wrecks.ironBack of the iron it cost (the truck and Plough at the ship, the Sower at the gun works).</summary>
+    private int IronBackOf(WreckKind kind)
+    {
+        var iron = kind switch
+        {
+            WreckKind.Truck => MakeOf(Made.Truck)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
+            WreckKind.Sower => RecipeIron("gun_truck"), _ => 0,
+        };
+        return (int)MathF.Round(iron * Math.Clamp(_d.Wrecks.IronBack, 0, 1));
+    }
+    private int RecipeIron(string name) { foreach (var r in _d.Recipes) if (r.Name == name) return r.Iron; return 0; }
+
+    /// <summary>Build 5 (C11): truck place <paramref name="truck"/> was destroyed (from <see cref="Thrown"/>, after its riders are out). A truck, a Sower or a Plough becomes a wreck where it
+    /// stood, and the body is taken away at once, so its place is free for the next truck (FreeTruck, NextTruck) and nothing rots. One thread.</summary>
+    private void Wrecked(int truck)
+    {
+        ref var b = ref _b[truck]; if (b.Act != Act.Dead || b.Gone || _w is null) return; var kind = WreckOf(b); if (kind < 0) return;
+        AddWreck(b.X, b.Z, b.Yaw, (WreckKind)kind, IronBackOf((WreckKind)kind)); b.Shell = 0; TakeOff(truck);
+    }
+
+    /// <summary>Build 5 (war.json vehicleLooks.wreckAt): a truck, Sower or Plough whose health falls to this share of its full is destroyed (0: when it dies). Twice a second, one thread.</summary>
+    private void WreckWorn()
+    {
+        var at = _d.VehicleLooks.WreckAt; if (at <= 0) return; var first = FirstTruck;
+        for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[first + t]; if (b.Act != Act.Dead && !b.Gone && b.Hp > 0 && b.Hp <= b.Full * at && WreckOf(b) >= 0) Kill(first + t, Vector3.Zero, 0, 0); }
+    }
+
     public int CopyWrecks(Span<WreckView> into)
     {
         if (_w is not { } w) return 0; var n = 0;

@@ -17,10 +17,10 @@ namespace Dirtside.Sim.Battle;
 // fallen man; then the driven body moves in its own Man() on the body threads (Steered, Driven); StepGunTanks turns a howitzer tank's turret and loads it (BattleSim.War.GunTank.cs).
 public sealed partial class BattleSim
 {
-    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank }
+    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough }
 
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "On a truck: get off first",
-        SteerPlough = "Ploughs dig by themselves", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
+        SteerPlough = "Ploughs dig by themselves", SteerPloughDriven = "Arm stowed: it digs only when let go", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
         SteerNoneLeft = "Nobody left to drive", SteerLost = "The vehicle is lost", SteerNoGunner = "Nobody at the gun",
         StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceTube = "Rocket tube";
 
@@ -95,7 +95,8 @@ public sealed partial class BattleSim
     private string Vehicle(int truck, out SteerMode mode, out int at, out int group)
     {
         mode = SteerMode.None; at = group = -1; if (_w is null || truck < FirstTruck || truck >= FirstTruck + TruckSlots) return SteerCargo; ref readonly var r = ref _w.Rides[truck - FirstTruck];
-        if (r.Plough) return SteerPlough; if (r.Lift == Lift.None || !(r.Armed || r.GunTank || r.BattleTank)) return SteerCargo; if (!_b[truck].Able) return SteerLost;
+        if (r.Plough) { if (r.Lift == Lift.None) return SteerPlough; if (!_b[truck].Able) return SteerLost; mode = SteerMode.Plough; at = truck; group = r.Squad; return ""; } // Build 5 (C4): driven by hand, its arm stowed; it digs nothing while driven
+        if (r.Lift == Lift.None || !(r.Armed || r.GunTank || r.BattleTank)) return SteerCargo; if (!_b[truck].Able) return SteerLost;
         mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : SteerMode.Truck; at = truck; group = r.Squad; return "";
     }
 
@@ -166,6 +167,7 @@ public sealed partial class BattleSim
         switch (_steerMode)
         {
             case SteerMode.Truck: SowerHands(i); return; // Build 5: the Sower: aim, legs, held left ripples (BattleSim.War.Armed.cs)
+            case SteerMode.Plough: { ref var r = ref _w!.Rides[i - FirstTruck]; r.AimYaw = r.AimPitch = float.NaN; r.ArmPhase = 0; _steerWord = SteerPloughDriven; return; } // Build 5 (C4): no guns; the arm stays stowed while driven
             case SteerMode.GunTank:
             {
                 ref var r = ref _w!.Rides[i - FirstTruck]; r.Mission = false; r.AimX = _steer.AimX; r.AimZ = _steer.AimZ; _steerWord = GunTankWhy(i, r.AimX, r.AimZ);
@@ -218,7 +220,7 @@ public sealed partial class BattleSim
     {
         if (_steerMode == SteerMode.Truck && SowerLegsHeld(i)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // Build 5: the Sower's legs are down (or moving): it can't drive
         var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode == SteerMode.Truck;
-        if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
+        if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.Plough) { most = k.Run * (1 + _d.March.RoadFaster * road); rate = k.Turn; } /* Build 5: the Plough on its tracks (bodies.json plough run, turn) */ else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
         float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
         var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
         var yawRate = wheels ? rate * turn * Math.Clamp(MathF.Abs(v) / 2, 0, 1) * (1 - (1 - (_d.Steer.Truck?.Steer ?? 0.6f)) * Math.Clamp(MathF.Abs(v) / MathF.Max(0.1f, most), 0, 1)) * (v < -0.1f ? -1 : 1) : rate * turn;
