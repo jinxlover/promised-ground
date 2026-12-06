@@ -182,7 +182,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     // ---- The AI commander's lines on the ground (Build 3, item 21; track aide): dashed while planned or being dug, solid once dug, faint once left; named L0, L1...; an arrow the way it goes.
     private static readonly Vector4 AideInk = new(0.3f, 0.78f, 0.86f, 0.95f);
-    private readonly AideLineNow[] _aide = new AideLineNow[48]; private int _aideN; private long _aideAt = -100;
+    private readonly AideLineNow[] _aide = new AideLineNow[128]; /* Build 5: Advance lines, then the base works (numbered 64 on) */ private int _aideN; private long _aideAt = -100;
 
     private void AideLines(PlayContext c, IUi ui)
     {
@@ -191,10 +191,11 @@ public sealed class WarMarks : IPlayPart, IMarks
         for (var i = 0; i < _aideN; i++)
         {
             ref var l = ref _aide[i]; Vector2 a = new(l.AX, l.AZ), b = new(l.BX, l.BZ); var ink = l.State == 4 ? AideInk with { W = 0.3f } : AideInk;
-            if (l.State >= 2) ui.Line(a, b, ink, l.State == 3 ? w + 1 : w); else { var n = Math.Max(1, (int)(Vector2.Distance(a, b) / 6)); for (var d = 0; d < n; d += 2) ui.Line(Vector2.Lerp(a, b, d / (float)n), Vector2.Lerp(a, b, (d + 1) / (float)n), ink, w); }
-            ui.Word((a + b) / 2, lift, WarMap.LineNames[Math.Min(i, 63)], ink, 15);
+            var lw = l.Part is AideLinePart.Support or AideLinePart.Communication ? w * 0.6f : w; // support and communication trenches thinner
+            if (l.State >= 2) ui.Line(a, b, ink, l.State == 3 ? lw + 1 : lw); else { var n = Math.Max(1, (int)(Vector2.Distance(a, b) / 6)); for (var d = 0; d < n; d += 2) ui.Line(Vector2.Lerp(a, b, d / (float)n), Vector2.Lerp(a, b, (d + 1) / (float)n), ink, lw); }
+            if (l.Number < 64) ui.Word((a + b) / 2, lift, WarMap.LineNames[Math.Min(l.Number, 63)], ink, 15); // the base line's works have no L number
         }
-        ref var last = ref _aide[_aideN - 1]; var along = new Vector2(last.BX - last.AX, last.BZ - last.AZ); if (along.LengthSquared() < 1) return; along = Vector2.Normalize(along); var face = new Vector2(-along.Y, along.X);
+        var lastAt = -1; for (var i = 0; i < _aideN; i++) if (_aide[i].Number < 64) lastAt = i; if (lastAt < 0) return; ref var last = ref _aide[lastAt]; var along = new Vector2(last.BX - last.AX, last.BZ - last.AZ); if (along.LengthSquared() < 1) return; along = Vector2.Normalize(along); var face = new Vector2(-along.Y, along.X);
         var mid = new Vector2((last.AX + last.BX) / 2, (last.AZ + last.BZ) / 2); var arrow = MathF.Max(12, wide / 25); var tip = mid + face * arrow;
         ui.Line(mid, tip, AideInk, w + 1); ui.Line(tip, tip - face * arrow * 0.35f + along * arrow * 0.25f, AideInk, w + 1); ui.Line(tip, tip - face * arrow * 0.35f - along * arrow * 0.25f, AideInk, w + 1);
     }
