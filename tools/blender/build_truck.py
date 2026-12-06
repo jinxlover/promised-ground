@@ -522,6 +522,29 @@ def trough(p, x0, x1, y, zc, r=TROUGH_R):
     p.prism([(x0, a, b) for a, b in prof], [(x1, a, b) for a, b in prof], "iron", "s")
 
 
+def fire_least(spare=1.0):
+    """The lowest rack pitch (whole degrees, with `spare` to spare) at which the lower deck's rockets, flying straight on
+    along their troughs, pass over the plate behind the cab, the louvred shield and its posts (the review, 5 Dec: they do
+    not clear at every pitch from 0; at 6 degrees the lower deck hits the plate)."""
+    pivot_x, pivot_z = MOUNT_AT.x + GUN_AT.x, MOUNT_AT.z + GUN_AT.z
+    under = DECKS[0] + 0.012          # a lower-deck rocket's underside in the rack's frame (it lies in its trough)
+    pts = [(x, CAB_ROOF + 0.47) for x in (CAB_X0 - 0.065, CAB_X0 - 0.015)]                  # the plate behind the cab
+    pts += [(x, CAB_ROOF + 0.35) for x in (CAB_X0 + 0.02, CAB_X1 + 0.08)]                   # the posts
+    def slat(cx, cz, lx, lz, deg):
+        a = math.radians(deg)
+        return [(cx + sx * lx / 2 * math.cos(a) + sz * lz / 2 * math.sin(a), cz - sx * lx / 2 * math.sin(a) + sz * lz / 2 * math.cos(a))
+                for sx in (-1, 1) for sz in (-1, 1)]
+    for k in range(5):
+        pts += slat(CAB_X0 + 0.15 + 0.31 * k, CAB_ROOF + 0.33, 0.32, 0.03, -24)
+    pts += slat(CAB_X0 + 0.15, CAB_ROOF + 0.395, 0.3, 0.025, -24)
+    for tenth in range(0, int(RACK_UP * 10) + 1):
+        a = math.radians(tenth / 10)
+        if all(not ((x - pivot_x) * math.cos(a) + (z - pivot_z) * math.sin(a) > ROCKET_TAIL_X
+                    and -(x - pivot_x) * math.sin(a) + (z - pivot_z) * math.cos(a) > under) for x, z in pts):
+            return float(math.ceil(tenth / 10 + spare))
+    raise ValueError("the rockets never clear the cab: move the rack or lower the shield")
+
+
 def rocket_slots():
     """Where each rocket's tail lies in the rack's frame (Blender axes), in firing order: upper deck first, from the
     outside in, left and right in turn."""
@@ -669,7 +692,8 @@ def sower_spec():
         "pieces": {"Hull": "sower_hull", "Turret": "sower_mount", "Gun": "sower_rack", "Legs": "sower_legs", "Rocket": "sower_rocket"},
         "turret": "Turret", "gun": "Gun",
         "turret_at": game(MOUNT_AT), "gun_at": game(GUN_AT),
-        "gun_pitch": {"down": 0.0, "up": RACK_UP, "rest": RACK_REST, "_": "Degrees, + raises the rack's mouth. rest: travelling (the rockets clear the cab roof and its shield at every pitch from 0)."},
+        "gun_pitch": {"down": 0.0, "up": RACK_UP, "rest": RACK_REST, "fire_least": fire_least(),
+                      "_": "Degrees, + raises the rack's mouth. down..up: the rack's travel; rest: travelling. fire_least: the lowest pitch a salvo may leave at, so the lower deck's rockets fly clear of the plate behind the cab and the shield over it (worked out from the model, with a degree to spare); below it they would pass through the cab."},
         "traverse": "the rules' data (rocketTruck); the model turns freely",
         "muzzle": game((RACK_X1, 0.0, (DECKS[0] + DECKS[1]) / 2 + TROUGH_R)),
         "rockets": {"count": len(slots), "model": "sower_rocket", "slots": [game(s) for s in slots], "dir": [1.0, 0.0, 0.0], "length": ROCKET_LEN,
