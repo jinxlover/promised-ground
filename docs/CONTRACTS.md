@@ -87,12 +87,12 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Rifle squad (`Squad`) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (field list: trench line, earth bank, ammo crate), Join, Split, Commander; formation row Line, Loose, Column, Ring |
 | Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct |
 | Construction Vehicle (`Plough`) | Move, Stop, Hold, Build, Deconstruct |
-| Workers | Move, Stop, Build |
-| Truck (`Vehicle`, a cargo truck) | Move, Stop, Hold, Unload |
-| Sower | Move, Stop, Hold, Fire, Hold fire |
-| Battle tank, the Ox (`Vehicle`) | Move, Attack move, Stop, Hold, Hold fire |
-| Howitzer tank (`Vehicle`) | Move, Stop, Hold, Fire, Hold fire |
-| Guns | Fire, Stop, Hold fire |
+| Workers | Build, Deconstruct (select W2: workers aren't sent anywhere, they go where the work is; the rules take no Move or Stop for them) |
+| Truck (a cargo truck) | none (select W2: cargo trucks are the rules' own; they can't be selected, and there is no Unload order) |
+| Sower | Move, Stop, Hold, Fire (`order.firemission`), Hold fire |
+| Battle tank, the Ox (`Tank`) | Move, Attack move, Stop, Hold, Hold fire |
+| Howitzer tank (`GunTank`) | Move, Stop, Hold, Fire (`order.fire`: a spot, the rules' Fire), Hold fire |
+| Guns | Fire (`order.fire`: draw where the shells fall), Stop, Hold fire (the rules' Hold for guns: they start no shoot by themselves) |
 
 | Button | Name | Key (deed) |
 |---|---|---|
@@ -109,7 +109,7 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Split | `order.part` | `part` |
 | Commander | `order.commander` | none (Ctrl+U) |
 | Deconstruct | `order.deconstruct` | `deconstruct` |
-| Unload | `order.unload` (new) | none |
+| Unload | none (select W2: no truck panel; the rules have no Unload order) | none |
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
