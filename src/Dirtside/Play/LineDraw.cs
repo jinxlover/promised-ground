@@ -59,4 +59,46 @@ public static class LineDraw
     {
         var d = b - a; if (d.LengthSquared() < 1e-6f) return (a, b); d = Vector2.Normalize(d); return (jointA ? a - d * past : a, jointB ? b + d * past : b);
     }
+
+    // ---- Build 4 yards (the yards-look track): the grid of a yard, cells of 1.5 m. Yards lie on the planet's 1.5 m lattice (a yard's corner is a whole number of cells from 0, 0),
+    // so before the first piece founds a yard the lattice from 0, 0 is the grid it will have.
+
+    /// <summary>A yard's cell, in metres (the factory's tile).</summary>
+    public const float Cell = 1.5f;
+
+    /// <summary>The cell holding a place, counted from a corner (a yard's north-west corner, or 0, 0 of the lattice).</summary>
+    public static (int X, int Z) CellOf(Vector2 p, Vector2 corner) => ((int)MathF.Floor((p.X - corner.X) / Cell), (int)MathF.Floor((p.Y - corner.Y) / Cell));
+    /// <summary>The middle of a cell, in metres.</summary>
+    public static Vector2 CellMid(int x, int z, Vector2 corner) => corner + new Vector2((x + 0.5f) * Cell, (z + 0.5f) * Cell);
+    /// <summary>The order's direction (<see cref="Order.Dir"/>: 0 +Z, 1 +X, 2 -Z, 3 -X) of a step on the grid; the direction of a yaw (0 looks along +Z), to the nearest quarter.</summary>
+    public static byte DirOf(int dx, int dz) => Math.Abs(dx) >= Math.Abs(dz) ? dx >= 0 ? (byte)1 : (byte)3 : dz >= 0 ? (byte)0 : (byte)2;
+    public static byte DirOf(float yaw) => (byte)(((int)MathF.Round(yaw / (MathF.PI / 2)) % 4 + 4) % 4);
+    /// <summary>The step on the grid a direction makes.</summary>
+    public static (int X, int Z) Step(int dir) => (dir & 3) switch { 0 => (0, 1), 1 => (1, 0), 2 => (0, -1), _ => (-1, 0) };
+
+    /// <summary>
+    /// A belt dragged from cell a to cell b, Factorio's way: an L that goes first along x (<paramref name="xFirst"/>) or z to the corner, then the other way to b. One or two straight
+    /// pieces (from cell, to cell, the way it runs); the first stops a cell short of the corner, so the corner's tile turns to run the second way. A click (a = b): one tile running
+    /// <paramref name="single"/> (turned with R). Dragging over belts that run another way turns them: the rules replace their direction.
+    /// </summary>
+    public static int BeltPath((int X, int Z) a, (int X, int Z) b, bool xFirst, byte single, Span<(int AX, int AZ, int BX, int BZ, byte Dir)> into)
+    {
+        if (into.Length < 2) return 0; if (a == b) { into[0] = (a.X, a.Z, a.X, a.Z, (byte)(single & 3)); return 1; }
+        var k = xFirst ? (X: b.X, Z: a.Z) : (X: a.X, Z: b.Z); if (k == a || k == b) { into[0] = (a.X, a.Z, b.X, b.Z, DirOf(b.X - a.X, b.Z - a.Z)); return 1; }
+        var first = DirOf(k.X - a.X, k.Z - a.Z); var (sx, sz) = Step(first); into[0] = (a.X, a.Z, k.X - sx, k.Z - sz, first); into[1] = (k.X, k.Z, b.X, b.Z, DirOf(b.X - k.X, b.Z - k.Z)); return 2;
+    }
+
+    /// <summary>The cells a piece covers, one after the other from its start, as many as fit.</summary>
+    public static int PieceCells((int AX, int AZ, int BX, int BZ, byte Dir) p, Span<(int X, int Z)> into)
+    {
+        var n = Math.Abs(p.BX - p.AX) + Math.Abs(p.BZ - p.AZ) + 1; int sx = Math.Sign(p.BX - p.AX), sz = Math.Sign(p.BZ - p.AZ); n = Math.Min(n, into.Length); for (var i = 0; i < n; i++) into[i] = (p.AX + sx * i, p.AZ + sz * i); return n;
+    }
+
+    /// <summary>Where a grid building (yard box, electric mine, electric furnace, arm) put down at p stands: its middle on the cells, as the rules snap it (its cells across and along
+    /// by its turn, the first cell rounded), and its half sizes along x and z.</summary>
+    public static (Vector2 Middle, float Ex, float Ez) Snapped(Vector2 p, Vector2 corner, float halfWide, float halfDeep, int dir)
+    {
+        float ex = (dir & 1) == 0 ? halfWide : halfDeep, ez = (dir & 1) == 0 ? halfDeep : halfWide; int w = Math.Max(1, (int)MathF.Round(2 * ex / Cell)), h = Math.Max(1, (int)MathF.Round(2 * ez / Cell));
+        int cx = (int)MathF.Round((p.X - corner.X) / Cell - w / 2f), cz = (int)MathF.Round((p.Y - corner.Y) / Cell - h / 2f); return (corner + new Vector2((cx + w / 2f) * Cell, (cz + h / 2f) * Cell), w * Cell / 2, h * Cell / 2);
+    }
 }
