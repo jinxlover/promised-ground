@@ -99,16 +99,17 @@ public class B5PanelTests
     public void Every_grid_button_gives_what_its_key_gives()
     {
         using var d = new Desk(); d.Click(d.Man(d.Plough.Number).Id); Assert.Equal(Commands.PanelKind.Plough, d.Hands.Panel);
-        foreach (var (deed, name, kind) in new[] { ("hold", "order.hold", OrderKind.Hold), ("stop", "order.stop", OrderKind.Stop), ("back", "order.back", OrderKind.Back), ("holdfire", "order.holdfire", OrderKind.HoldFire) })
+        foreach (var (deed, name, kind) in new[] { ("hold", "order.hold", OrderKind.Hold), ("stop", "order.stop", OrderKind.Stop) }) // Build 5 (item 35): the Plough's panel is Move, Stop, Hold, Build
         {
             d.Frame(keys: d.C.Map[deed]); d.Frame(); d.Frame(); var byKey = d.Hands.LastOrder; Assert.Equal(kind, byKey.Kind); d.Hands.GetType().GetProperty("LastOrder")!.SetValue(d.Hands, default(Order));
             d.Frame(press: name); d.Frame(); Assert.Equal(byKey.Kind, d.Hands.LastOrder.Kind); Assert.Equal(byKey.Group, d.Hands.LastOrder.Group);
         }
-        foreach (var (deed, name) in new[] { ("move", "order.move"), ("attack", "order.attack"), ("patrol", "order.patrol") })
+        foreach (var (deed, name) in new[] { ("move", "order.move") })
         {
             d.Frame(keys: d.C.Map[deed]); d.Frame(); d.Frame(); Assert.Equal("Move", d.Hands.HandNow); d.Frame(keys: "Escape"); Assert.Equal("Free", d.Hands.HandNow);
             d.Frame(press: name); d.Frame(); Assert.Equal("Move", d.Hands.HandNow); d.Frame(keys: "Escape");
         }
+        d.Frame(press: "order.attack"); d.Frame(); Assert.Equal("Free", d.Hands.HandNow); // Build 5 (item 35): the Plough can't fight, so its panel has no Attack move
     }
 
     /// <summary>Every name the tutorial points at in the hands and the build bar (orders, formations, the build bar, what the ship makes) is still drawn.</summary>

@@ -84,8 +84,10 @@ public sealed partial class Commands
         {
             ui.Text(Header(c), Ui.Bone, 16);
             var guns = _kind == PanelKind.Guns; var hands = _kind == PanelKind.Workers; var noWalk = hands ? "Workers go where the work is" : !walkers ? "Guns stay where they are" : null;
-            Grid(c, ui, CMove, noWalk, false); Grid(c, ui, CAttack, noWalk, true); Grid(c, ui, CStop, hands ? noWalk : null, true); Grid(c, ui, CHoldIt, hands ? noWalk : null, true);
-            if (_kind == PanelKind.Sower) { Grid(c, ui, CFire, null, false); }
+            if (_kind == PanelKind.Plough) { Grid(c, ui, CMove, null, false); Grid(c, ui, CStop, null, true); Grid(c, ui, CHoldIt, null, true); Grid(c, ui, CBuildIt, c.War is null ? "Only in a war" : null, true); } // Build 5 (item 35): it can't fight: Move, Stop, Hold, Build (its menu: trench line and earth bank)
+            else { Grid(c, ui, CMove, noWalk, false); Grid(c, ui, CAttack, noWalk, true); Grid(c, ui, CStop, hands ? noWalk : null, true); Grid(c, ui, CHoldIt, hands ? noWalk : null, true); }
+            if (_kind == PanelKind.Plough) { }
+            else if (_kind == PanelKind.Sower) { Grid(c, ui, CFire, null, false); }
             else
             {
                 if (_kind == PanelKind.Squad) Grid(c, ui, CTrench, _engineerIn ? null : "Nobody of them can dig: a squad's engineer digs it", false);
