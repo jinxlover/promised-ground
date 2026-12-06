@@ -39,10 +39,10 @@ public sealed partial class BattleSim
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out w.Clash);
     }
 
-    /// <summary>One tick of a body far from any enemy, if it needs no more than that. Writes only itself.</summary>
+    /// <summary>One tick of a body far from any enemy, if it needs no more than that. Never the body driven by hand (BattleSim.Steer.cs): it answers the keys every tick. Writes only itself.</summary>
     private bool Coasts(int i, ref Body b)
     {
-        if (b.Hurt > 0 || b.Down || b.Broken || b.Riding || b.InTrench || b.Climb > 0 || b.Stuck > 0 || b.Threat >= 0 || b.Bleed > 0 || !CalmAt(b.X, b.Z, b.Side)) return false;
+        if (i == _steerI || b.Hurt > 0 || b.Down || b.Broken || b.Riding || b.InTrench || b.Climb > 0 || b.Stuck > 0 || b.Threat >= 0 || b.Bleed > 0 || !CalmAt(b.X, b.Z, b.Side)) return false;
         if (b.Act is Act.Walk or Act.Run or Act.Carry)
         {
             if ((_tick + i & 3) == 0 || b.VX * b.VX + b.VZ * b.VZ < 0.5f) return false; float x = b.X + b.VX * Dt, z = b.Z + b.VZ * Dt, edge = _g.Half - 2; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Stuck(x, z)) return false; b.X = x; b.Z = z; b.SinceMoved += Dt; b.Held += Dt;

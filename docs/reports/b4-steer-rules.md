@@ -42,3 +42,9 @@ Also run once: SaveTests.EverythingIsSavedOrMarked, ChangeTests.EveryNumberIsDes
 ## Questions for the owner
 - Should a driven soldier's rounds hit our own men in his line of fire? Built: yes (you aim; the AI holds fire instead).
 - Left alone, the howitzer tank fires on its own at reported crowds, as the pits do. Hold fire (the squad's hold fire) stops it.
+
+## Review (wave 1 review, 5 December 2026)
+Read the whole diff against build4: plan L 1a/3.1/3.3/3.4, critic 2.1, 3.2, 3.13 and the brief's extras (names, TakeBack, band follows, bunker/truck refused, FireAlong per role, gun truck W/S/A/D, man down then next man then end, held state not saved, howitzer tank stopped + settled + on bearing + loaded, least/reach refusals with reasons, gun works after research). All present. Found and fixed:
+1. **The driven body coasted.** Far from the bugs, a calm walker (or a moving truck) skips its own tick 3 times in 4 (`Coasts`, War/BattleSim.War.Quiet.cs), so in a real war the driven man or vehicle ignored the keys most ticks away from a fight. Fixed: `Coasts` never takes the driven body (one condition, outside my file list). New check `SteerTests.TheDrivenBodyNeverCoasts` (seen failing with the fix removed, then passing).
+2. **G for smoke on a howitzer tank** was offered as possible but does nothing (it carries no smoke). `GunTankGuess` now refuses it: "It carries no smoke shells".
+Checked and fine: no allocation per tick (Steer/SteerNow/Order are structs), new numbers in data with settings lines, Ride's new fields saved, steer state marked, commander refuses a driven squad or band, no old/new switch. Ran only SteerTests (6 pass).

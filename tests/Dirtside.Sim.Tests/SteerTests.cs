@@ -122,4 +122,16 @@ public class SteerTests
         for (var t = 0; t < 60; t++) { s.Steer(new Steer(id, new Vector2(-0.3f, 1), yaw - t * 0.01f, 0, keys[t % keys.Length], 0, 0, 1)); s.Step(); _ = s.Steering(); }
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public void TheDrivenBodyNeverCoasts()
+    {
+        // Far from the bugs a calm walker coasts 3 ticks in 4 (BattleSim.War.Quiet.cs) and would not answer the keys; the driven body must never coast.
+        using var s = War(); for (var t = 0; t < 20; t++) s.Step(); var b = (Body[])Field(s, "_b"); var i = Rifleman(s); var id = b[i].Id;
+        var coasts = typeof(BattleSim).GetMethod("Coasts", Any)!;
+        bool Coasts() { b[i].InTrench = false; b[i].Threat = -1; b[i].Hurt = 0; b[i].Climb = 0; b[i].Stuck = 0; b[i].Broken = false; b[i].Act = Act.Walk; b[i].VX = 2; b[i].VZ = 0; return (bool)coasts.Invoke(s, [i, b[i]])!; }
+        var free = false; for (var t = 0; t < 8 && !free; t++) { free = Coasts(); s.Step(); } Assert.True(free, "the calm walker never coasted: this check proves nothing here");
+        s.Steer(new Steer(id, new Vector2(0, 1), 0, 0, SteerKeys.None, 0, 0, 1)); Assert.Equal(id, s.Steering().Body);
+        for (var t = 0; t < 8; t++) { Assert.False(Coasts(), "the driven man coasted"); s.Steer(new Steer(id, new Vector2(0, 1), 0, 0, SteerKeys.None, 0, 0, 1)); s.Step(); }
+    }
 }

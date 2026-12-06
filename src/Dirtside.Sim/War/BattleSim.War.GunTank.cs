@@ -17,7 +17,7 @@ public sealed partial class BattleSim
 {
     private const string TankReady = "Ready", TankSettling = "Settling", TankTurning = "Turning", TankLoading = "Loading", TankNoShells = "No shells", TankTooNear = "Too near: inside its least range",
         TankTooFar = "Too far: beyond its reach", TankMoving = "Moving: it fires only when stopped", TankNoCrew = "Nobody left to fire it", TankLost = "Howitzer tank lost: its crew is gone",
-        TankFiring = "Firing", TankDriving = "Driving", TankHolding = "Holding", TankFetching = "Fetching shells";
+        TankFiring = "Firing", TankNoSmoke = "It carries no smoke shells", TankDriving = "Driving", TankHolding = "Holding", TankFetching = "Fetching shells";
     [Save.Made("words made from numbers when asked")] private string _gunTankWhy = ""; [Save.Made("words made from numbers when asked")] private int _gunTankWhyOf = -1;
 
     private int GunTankCount() { var n = 0; foreach (var r in _w!.Rides) if (r.GunTank && r.Lift != Lift.None) n++; return n; }
@@ -163,6 +163,7 @@ public sealed partial class BattleSim
     /// <summary>What the player would get from a fire order to a howitzer tank now (G): seconds until it lands, how loose, shells, ours near.</summary>
     private FireGuess GunTankGuess(int t, in Told fire)
     {
+        if (fire.Kind == OrderKind.Smoke) return new FireGuess(false, TankNoSmoke, 0, 0, 0, 0, 0, 0, false, 0, 0); // GunTankOrder takes smoke and does nothing: say so before it is given
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var (x, z) = FireSpot(fire); var why = GunTankWhy(truck, x, z); var can = why.Length == 0 || ReferenceEquals(why, TankTurning) || ReferenceEquals(why, TankLoading) || ReferenceEquals(why, TankSettling) || ReferenceEquals(why, TankMoving);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(r, x, z); var wait = MathF.Max(r.Cool, MathF.Max(0, _d.GunTank.Settle - (_tick - r.StillSince) * Dt)) + MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, _d.GunTank.Traverse);
         var p = new FirePlan { Mid = new Vector2(x, z), Along = new Vector2(1, 0), Why = "" }; var shells = Math.Min(r.Shells, Salvos(fire.What));
