@@ -19,7 +19,12 @@ internal enum AideRole : byte { None, Front, Keep, Reserve, Dig, Screen, Work, P
     /// <summary>Build 4: a lone squad sent into a bunker (commander.bunkerReach).</summary>
     Bunker,
     /// <summary>Build 5 (C0; commander W4): left at the base on Advance, a quarter of its squads (commander.garrisonShare, at least garrisonMin), in bunkers first, on the threatened side.</summary>
-    Garrison }
+    Garrison,
+    /// <summary>Build 5 (item 15): on a side of the base line; on a support line behind it; in a communication trench; in the base's reserve.</summary>
+    Ring, Support, Link, BaseReserve }
+
+/// <summary>Build 5 (item 15): where a squad stands in the base defence. Kept as a number in <see cref="AideState.BaseCat"/>.</summary>
+internal enum BaseCat : byte { None, Front, Support, Reserve, Screen, Bunker }
 
 /// <summary>The commander's whole state, plain numbers in fixed arrays, so it is saved with the war (WarState.Aide).</summary>
 internal sealed class AideState
@@ -36,12 +41,47 @@ internal sealed class AideState
     /// <summary>Its seat at the table: every order waits the Hive's delay and passes the hand limit, as the Hive's do.</summary>
     public readonly Seat Seat = new();
 
+    // ---- Build 5 (item 15, plan Y as check-Y corrected it): the base defence. Its works are a table of their own; the Advance lines above are untouched by it.
+    public const int Works = 64, Sides = 16, Bins = 16, NoSide = 255;
+    /// <summary>The base works: from A to B, the men facing left of A to B (outward on the base line); the building dug there (-1 while none); an <see cref="AideLine"/>; when its Build was
+    /// given (-1: it waits its turn, commander.outlinesAhead at a time); what it is for (<see cref="AideLinePart"/>); the side it belongs to (<see cref="NoSide"/>: the reserve's own).</summary>
+    public int WorkN; public readonly float[] WAX = new float[Works], WAZ = new float[Works], WBX = new float[Works], WBZ = new float[Works];
+    public readonly int[] WBuilding = Minus(Works), WPlannedAt = Minus(Works); public readonly byte[] WState = new byte[Works], WPart = new byte[Works], WSide = new byte[Works];
+    /// <summary>The base line: how many sides; the influence version and tick it was planned at; the ship's place then; each corner's distance from the ship (corner k at bearing 2 pi k / SideN).</summary>
+    public int SideN, RingVersion = -1, RingAt = -100000; public float ShipX, ShipZ; public readonly float[] CornerR = new float[Sides];
+    /// <summary>By side: 1 when it broke (its men hold the support line behind it); since when; its able men when it was manned (a break is judged against them: no refills now);
+    /// since when no bugs were on it (-1: some are); a sum of who holds it, so a change of men is manned and counted again.</summary>
+    public readonly byte[] SideLost = new byte[Sides]; public readonly int[] SideLostAt = new int[Sides], SideMen = new int[Sides], SideQuiet = Minus(Sides), SideWho = new int[Sides];
+    /// <summary>Threat in 16 compass bins round the ship (bugs seen there; halves every commander.threatHalfLife), and when it was last faded.</summary>
+    public readonly float[] Threat = new float[Bins]; public int ThreatAt = -1;
+    /// <summary>By squad: its place in the base defence (<see cref="BaseCat"/>) and its side (<see cref="NoSide"/>: none); when sides were last weighed again (commander.reassignEvery).</summary>
+    public readonly byte[] BaseCat = new byte[Squads], BaseSide = Fill(Squads, NoSide); public int AssignedAt = -100000;
+    /// <summary>The side the base's reserve hits back on (-1: none), and since when.</summary>
+    public int CounterSide = -1, CounterAt;
+    /// <summary>The alarm (bugs only, never our own shots): on at once, off only after commander.calmFor quiet. AlarmSeen: the last tick bugs were near.</summary>
+    public bool Alarm; public int AlarmSeen = -100000, BaseAlarmSeen = -100000;
+    /// <summary>By squad: when its Sower was last given a fire mission.</summary>
+    public readonly int[] SowerAt = Minus(Squads);
+    /// <summary>Depth tried once each (a Deconstructed one is never laid again): by side bit, a support line and its communication trench; the reserve trench and its communication trench.</summary>
+    public int SupportTried, LinkTried; public bool ReserveTried, ReserveLinkTried;
+
     private static int[] Minus(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
+    private static byte[] Fill(int n, byte v) { var a = new byte[n]; Array.Fill(a, v); return a; }
+
+    /// <summary>A work of ours was Deconstructed (or cancelled) by the player: whichever of its lines and base works it is, is left and never laid again (item 11).</summary>
+    public void Leave(int number, float x, float z)
+    {
+        for (var i = 0; i < LineN; i++) { var mine = Building[i] == number; if (!mine && Building[i] < 0) { float mx = (AX[i] + BX[i]) / 2 - x, mz = (AZ[i] + BZ[i]) / 2 - z; mine = mx * mx + mz * mz < 25; } if (mine) State[i] = (byte)AideLine.Left; }
+        for (var j = 0; j < WorkN; j++) { var mine = WBuilding[j] == number; if (!mine && WBuilding[j] < 0 && WPlannedAt[j] >= 0) { float mx = (WAX[j] + WBX[j]) / 2 - x, mz = (WAZ[j] + WBZ[j]) / 2 - z; mine = mx * mx + mz * mz < 25; } if (mine) WState[j] = (byte)AideLine.Left; }
+    }
 
     /// <summary>It commands nobody now: everything is forgotten.</summary>
     public void Reset()
     {
         Mode = 0; GoalSet = false; Stage = 0; Front = Next = Lost = -1; LineN = 0; QuietSince = -1; Why = 0; NoGroundAt = -100000; Array.Fill(Building, -1); Array.Clear(State); Array.Clear(Role); Array.Clear(Fire); Array.Clear(Told); Array.Clear(ToldAt); Seat.Clear();
+        WorkN = 0; Array.Fill(WBuilding, -1); Array.Fill(WPlannedAt, -1); Array.Clear(WState); Array.Clear(WPart); Array.Clear(WSide); SideN = 0; RingVersion = -1; RingAt = -100000; Array.Clear(CornerR);
+        Array.Clear(SideLost); Array.Clear(SideLostAt); Array.Clear(SideMen); Array.Fill(SideQuiet, -1); Array.Clear(SideWho); Array.Clear(Threat); ThreatAt = -1; Array.Clear(BaseCat); Array.Fill(BaseSide, (byte)NoSide);
+        AssignedAt = -100000; CounterSide = -1; CounterAt = 0; Alarm = false; AlarmSeen = BaseAlarmSeen = -100000; Array.Fill(SowerAt, -1); SupportTried = LinkTried = 0; ReserveTried = ReserveLinkTried = false;
     }
 }
 
@@ -49,21 +89,23 @@ internal sealed class AideState
 internal delegate void AideHand(int key, in Told order);
 
 /// <summary>The brain. Handed an <see cref="IWar"/> and reads nothing else: our groups, our buildings, the bugs our side knows of, the Hive's guess, depots. Thinks every few seconds.</summary>
-internal sealed class Commander
+internal sealed partial class Commander
 {
     /// <summary>Keys of its orders: one waiting order of each kind for each squad, one Build for each line.</summary>
-    public const int KeyMove = 0, KeyFire = 100000, KeyWork = 200000, KeyBuild = 300000;
+    public const int KeyMove = 0, KeyFire = 100000, KeyWork = 200000, KeyBuild = 300000, KeyBase = 301000, KeySower = 400000;
 
     private readonly IWar _eyes; private readonly AideState _s; private readonly AideHand _hand; private readonly BattleData.CommanderData _d; private readonly int _trench = -1, _bank = -1;
+    /// <summary>Build 5: the Sower's numbers (its reach, its oval, how near our men it may not fall); which squads are Sowers; half the map's width.</summary>
+    private readonly BattleData.RocketTruckData _rocket; private readonly Func<int, bool> _isSower; private readonly float _half, _lineStep, _longest;
     private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly KnownBugs[] _bugs = new KnownBugs[1024]; private readonly BuildingNow[] _bld = new BuildingNow[WarState.Most + 64];
     private readonly int[] _soldiers = new int[AideState.Squads], _engineers = new int[AideState.Squads], _ploughs = new int[AideState.Squads], _rank = new int[AideState.Squads], _perLine = new int[AideState.Lines], _onLine = new int[AideState.Lines];
     private int _gn, _bn, _kn, _sn, _en, _pn, _tick; private WarNow _war; private Vector2 _goal, _mid;
     /// <summary>Build 4 (item 13): which building kinds are bunkers (by kind number, found once); by place in <see cref="_rank"/>: picked for a bunker, and which (its place in _bld); scratch to reorder.</summary>
     private readonly bool[] _isBunker; private readonly bool[] _picked = new bool[AideState.Squads]; private readonly int[] _bunkerAt = new int[AideState.Squads], _sort = new int[AideState.Squads], _sortAt = new int[AideState.Squads];
 
-    public Commander(IWar eyes, AideState state, BattleData.CommanderData data, AideHand hand)
+    public Commander(IWar eyes, AideState state, BattleData.CommanderData data, AideHand hand, BattleData.RocketTruckData? rocket = null, Func<int, bool>? isSower = null, float half = 1e5f, float lineStep = 10, float longest = 300)
     {
-        _eyes = eyes; _s = state; _d = data; _hand = hand;
+        _eyes = eyes; _s = state; _d = data; _hand = hand; _rocket = rocket ?? new BattleData.RocketTruckData(); _isSower = isSower ?? (_ => false); _half = half; _lineStep = lineStep; _longest = MathF.Min(longest, data.LineMost);
         // The two things it may build, found once: a trench line and an earth bank that cost nothing (labour only). If a price is ever put on them, it builds neither.
         var kinds = eyes.BuildingKinds; for (var i = 0; i < kinds.Count; i++) { var k = kinds[i]; if (k.Side != Side.Humans || !k.CanBuild || !Free(k.Cost)) continue; if (k.Does == Purpose.Trench && _trench < 0) _trench = k.Number; else if (k.Does == Purpose.Bank && _bank < 0) _bank = k.Number; }
         // The bunkers the player built: it may put its squads in them (it never builds one).
@@ -79,20 +121,28 @@ internal sealed class Commander
     /// <summary>One look and the orders that follow from it. Allocates nothing.</summary>
     public void Think()
     {
-        _tick = (int)_eyes.Tick; if (_s.Mode == 0) return; Look(); if (_sn + _en + _pn == 0) return; Goal(); Lines();
+        _tick = (int)_eyes.Tick; if (_s.Mode == 0) return; Look(); if (_sn + _en + _pn + _wn == 0) return; Goal(); Lines();
+        // Build 5 (item 15): at the HQ in Defend it entrenches the base all round; on Advance a garrison stays there (owner's answer 8). The rest goes on as in Build 4.
+        _hasShip = _eyes.Building(_war.Ours, out _ship) && !_ship.Ruin; Works(); Threat(); AlarmBase();
+        var atBase = _atBase = _hasShip && _s.Mode == 1 && Vector2.DistanceSquared(_mid, new(_ship.X, _ship.Z)) < _d.HqNear * _d.HqNear; _bq = 0;
+        if (atBase) { for (var k = 0; k < _sn; k++) _baseSq[_bq++] = _soldiers[k]; _sn = 0; } else if (_s.Mode == 2) Garrison(); else ClearBase();
+        if (_hasShip && (atBase || _bq > 0)) { Ring(); Depth(); DigOrder(); AssignBase(atBase ? AideRole.Ring : AideRole.Garrison); }
+        if (atBase) { BaseWorkers(); Fire(); Sowers(); return; }
+        if (_sn + _en + _pn == 0) { Fire(); Sowers(); return; }
         if (_s.LineN == 0) Start();
-        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); return; }
-        Decide(); Assign(); Fire();
+        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); Fire(); Sowers(); return; }
+        Decide(); Assign(); Fire(); Sowers();
     }
 
     // ---- What it sees
 
     private void Look()
     {
-        _gn = _eyes.CopyGroups(_groups); _sn = _en = _pn = 0; float x = 0, z = 0; var n = 0;
+        _gn = _eyes.CopyGroups(_groups); _sn = _en = _pn = _wn = 0; float x = 0, z = 0; var n = 0;
         for (var i = 0; i < _gn; i++)
         {
             ref var g = ref _groups[i]; if (g.Side != Side.Humans || g.Aide == 0 || g.Able == 0 || (uint)g.Number >= AideState.Squads) continue;
+            if (g.Kind == GroupKind.Vehicle && _isSower(g.Number)) { _sowers[_wn++] = i; continue; } // Build 5: its Sowers are never posted on a line; they park behind the reserve
             switch (g.Kind) { case GroupKind.Squad or GroupKind.Vehicle: _soldiers[_sn++] = i; x += g.X; z += g.Z; n++; break; case GroupKind.Engineers: _engineers[_en++] = i; break; case GroupKind.Plough: _ploughs[_pn++] = i; break; }
         }
         if (n == 0) for (var k = 0; k < _en; k++) { x += _groups[_engineers[k]].X; z += _groups[_engineers[k]].Z; n++; }
@@ -118,7 +168,7 @@ internal sealed class Commander
             var state = (AideLine)s.State[i]; if (state == AideLine.Left && s.Building[i] < 0) continue; var mid = Mid(i);
             if (s.Building[i] < 0)
             {
-                for (var b = 0; b < _bn; b++) { ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long <= 0 || x.Kind != _trench && x.Kind != _bank || Taken(x.Number)) continue; if (Vector2.DistanceSquared(new(x.X, x.Z), mid) < 25) { s.Building[i] = x.Number; break; } }
+                for (var b = 0; b < _bn; b++) { ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long <= 0 || x.Kind != _trench && x.Kind != _bank || Taken(x.Number) || MathF.Abs(x.Long - Vector2.Distance(A(i), B(i))) > 3) continue; if (Vector2.DistanceSquared(new(x.X, x.Z), mid) < 25) { s.Building[i] = x.Number; break; } } // the very line it ordered (its length too: never a Plough's spoil bank lying there)
                 if (s.Building[i] < 0 && state <= AideLine.Digging && _tick - s.PlannedAt[i] > (int)((s.Seat.Delay + 20) * ISimView.TicksPerSecond)) Redo(i); // the order came to nothing: give it again
                 continue;
             }
@@ -127,20 +177,21 @@ internal sealed class Commander
         }
     }
 
-    private bool Taken(int number) { for (var i = 0; i < _s.LineN; i++) if (_s.Building[i] == number) return true; return false; }
+    private bool Taken(int number) { for (var i = 0; i < _s.LineN; i++) if (_s.Building[i] == number) return true; for (var j = 0; j < _s.WorkN; j++) if (_s.WBuilding[j] == number) return true; return false; }
     private int Find(int number) { for (var b = 0; b < _bn; b++) if (_bld[b].Number == number) return b; return -1; }
     private Vector2 Mid(int i) => new((_s.AX[i] + _s.BX[i]) / 2, (_s.AZ[i] + _s.BZ[i]) / 2);
     private Vector2 A(int i) => new(_s.AX[i], _s.AZ[i]);
     private Vector2 B(int i) => new(_s.BX[i], _s.BZ[i]);
     private bool Dug(int i) => (uint)i < (uint)_s.LineN && _s.State[i] is (byte)AideLine.Dug or (byte)AideLine.Manned;
 
-    /// <summary>The first line: one of our dug lines near its people that faces the goal, or a free trench planned where they stand.</summary>
+    /// <summary>The first line: one of our dug trench lines near its people that faces the goal (never a bank: a Plough's spoil bank is no line; never a flooded or doomed one), or a free
+    /// trench planned where they stand. From the base this is the side of the base line facing the goal (Y 2.9).</summary>
     private void Start()
     {
         var s = _s; var dir = Dir(_mid); var best = -1; var bd = _d.StartReach * _d.StartReach;
         for (var b = 0; b < _bn; b++)
         {
-            ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long <= 0 || x.Built < 1 || x.Kind != _trench && x.Kind != _bank) continue; var along = new Vector2(MathF.Sin(x.Yaw), MathF.Cos(x.Yaw));
+            ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long <= 0 || x.Built < 1 || x.Kind != _trench || x.Flooded || x.Doomed) continue; var along = new Vector2(MathF.Sin(x.Yaw), MathF.Cos(x.Yaw));
             if (MathF.Abs(Vector2.Dot(along, dir)) > 0.7f) continue; var d = Vector2.DistanceSquared(new(x.X, x.Z), _mid); if (d < bd) { bd = d; best = b; }
         }
         if (best >= 0)
@@ -180,7 +231,13 @@ internal sealed class Commander
 
     // ---- What it does next
 
-    private void Stage(AideStage stage) { if (_s.Stage != (byte)stage) { _s.Stage = (byte)stage; _s.StageAt = _tick; } }
+    /// <summary>A new stage. Item 30: between digging, manning, waiting and holding it changes at most every commander.replanEvery seconds, so posts don't flip-flop; gathering and falling back
+    /// change at once.</summary>
+    private void Stage(AideStage stage)
+    {
+        if (_s.Stage == (byte)stage) return; var calm = stage is AideStage.Dig or AideStage.Man or AideStage.Wait or AideStage.Hold && (AideStage)_s.Stage is AideStage.Dig or AideStage.Man or AideStage.Wait or AideStage.Hold;
+        if (calm && Since(_s.StageAt) < _d.ReplanEvery) return; _s.Stage = (byte)stage; _s.StageAt = _tick;
+    }
     private float Since(int at) => (_tick - at) / (float)ISimView.TicksPerSecond;
 
     /// <summary>Known bugs seen now within so far of a point.</summary>
@@ -196,11 +253,13 @@ internal sealed class Commander
         return false;
     }
 
-    private bool Fighting() { for (var k = 0; k < _sn; k++) { var d = _groups[_soldiers[k]].Doing; if (d.EndsWith("firing", StringComparison.Ordinal) || d == "Firing" || d == "Pinned down" || d.StartsWith("Attacking", StringComparison.Ordinal)) return true; } return false; }
+    /// <summary>The alarm with its hysteresis (item 30): raw bugs near now turn it on at once; it goes off only once none were near for commander.calmFor seconds.</summary>
+    private bool Calm(bool raw) { if (raw) { _s.AlarmSeen = _tick; _s.Alarm = true; } else if (_s.Alarm && Since(_s.AlarmSeen) >= _d.CalmFor) _s.Alarm = false; return _s.Alarm; }
 
     private void Decide()
     {
-        var s = _s; var front = s.Front; var fm = Mid(front); var alarm = Fighting() || BugsNear(fm, _d.Alarm) || s.Next >= 0 && BugsNear(Mid(s.Next), _d.Alarm);
+        // Item 30: the alarm comes from bugs our side sees, never from our own shots (a man driven by hand firing is no alarm); on at once, off only after commander.calmFor quiet.
+        var s = _s; var front = s.Front; var fm = Mid(front); var raw = BugsNear(fm, _d.Alarm) || s.Next >= 0 && BugsNear(Mid(s.Next), _d.Alarm); var alarm = Calm(raw);
         if (alarm) s.QuietSince = -1; else if (s.QuietSince < 0) s.QuietSince = _tick;
         var stage = (AideStage)s.Stage; var n = Math.Min(front, AideState.Lines - 1);
 
@@ -273,7 +332,7 @@ internal sealed class Commander
 
     private void Assign()
     {
-        var s = _s; Rank(); var inBunkers = Bunkers(); /* squads sent into bunkers stand at the end of _rank, out of the lines' count */ var n = _sn - inBunkers; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0; if (n == 0) { Workers(); return; } // only Engineers: nobody to place
+        var s = _s; Rank(); _baseMode = false; var inBunkers = Bunkers(_sn); /* squads sent into bunkers stand at the end of _rank, out of the lines' count */ var n = _sn - inBunkers; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0; if (n == 0) { Workers(); return; } // only Engineers: nobody to place
         // Rear lines kept: keepPerLine squads on each of the keepLines lines behind the front that are dug.
         var keep = 0; Array.Clear(_perLine); if (s.Mode == 2) for (var i = front - 1; i >= 0 && i >= front - _d.KeepLines; i--) if (Dug(i) && s.State[i] != (byte)AideLine.Left) { _perLine[i] = _d.KeepPerLine; keep += _d.KeepPerLine; }
         var reserve = n >= 3 ? n / Math.Max(2, _d.ReserveEvery) : 0; var screen = digging && n >= 3 ? Math.Clamp(_d.Screen, 0, n - 2) : 0; reserve = Math.Min(reserve, n - 1 - screen); /* at least one squad stays for the front, whatever the numbers (else places past the last squad are read) */ if (keep > n - 1 - reserve - screen) { keep = 0; Array.Clear(_perLine); }
@@ -294,14 +353,14 @@ internal sealed class Commander
 
     /// <summary>For each finished bunker of ours within commander.bunkerReach of a line it holds, one lone squad (never a band, never a vehicle) that may go in: the one it sent there before, else
     /// one already inside it, else the nearest. At least one squad always stays for the lines. The chosen go to the end of <see cref="_rank"/> (their bunker in <see cref="_bunkerAt"/>). How many.</summary>
-    private int Bunkers()
+    private int Bunkers(int count)
     {
-        var most = _sn - 1; if (most <= 0 || _d.BunkerReach <= 0) return 0; Array.Clear(_picked, 0, _sn); var taken = 0;
+        var most = count - 1; if (most <= 0 || _d.BunkerReach <= 0) return 0; Array.Clear(_picked, 0, count); var taken = 0;
         for (var b = 0; b < _bn && taken < most; b++)
         {
             ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Built < 1 || (uint)x.Kind >= (uint)_isBunker.Length || !_isBunker[x.Kind] || !NearHeld(new Vector2(x.X, x.Z))) continue;
             var told = BunkerSum(x.Number); var best = -1; var bs = float.MaxValue;
-            for (var k = 0; k < _sn; k++)
+            for (var k = 0; k < count; k++)
             {
                 if (_picked[k]) continue; ref var g = ref _groups[_rank[k]]; if (g.Kind != GroupKind.Squad || g.Squads != 1) continue;
                 var score = Vector2.Distance(new(g.X, g.Z), new(x.X, x.Z)); if (_s.Role[g.Number] == (byte)AideRole.Bunker && _s.Told[g.Number] == told) score -= 1000; else if (score < 15 && g.Doing == "In the bunker") score -= 500;
@@ -309,14 +368,14 @@ internal sealed class Commander
             }
             if (best < 0) continue; _picked[best] = true; _bunkerAt[best] = b; taken++;
         }
-        if (taken == 0) return 0; var n = 0; for (var k = 0; k < _sn; k++) if (!_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = -1; } for (var k = 0; k < _sn; k++) if (_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = _bunkerAt[k]; }
-        Array.Copy(_sort, _rank, _sn); Array.Copy(_sortAt, _bunkerAt, _sn); return taken;
+        if (taken == 0) return 0; var n = 0; for (var k = 0; k < count; k++) if (!_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = -1; } for (var k = 0; k < count; k++) if (_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = _bunkerAt[k]; }
+        Array.Copy(_sort, _rank, count); Array.Copy(_sortAt, _bunkerAt, count); return taken;
     }
 
     /// <summary>Within commander.bunkerReach of a line it holds: the front; in Advance the rear lines it keeps; while fallen back, the line that broke too (a squad in a bunker there stays in while it stands).</summary>
     private bool NearHeld(Vector2 p)
     {
-        var s = _s; if (Near(s.Front, p)) return true; if (s.Stage == (byte)AideStage.Fall && Near(s.Lost, p)) return true;
+        var s = _s; if (_baseMode) return NearBase(p); if (Near(s.Front, p)) return true; if (s.Stage == (byte)AideStage.Fall && Near(s.Lost, p)) return true;
         if (s.Mode == 2) for (var i = s.Front - 1; i >= 0 && i >= s.Front - _d.KeepLines; i--) if (Dug(i) && s.State[i] != (byte)AideLine.Left && Near(i, p)) return true;
         return false;
     }
@@ -362,6 +421,7 @@ internal sealed class Commander
         var park = Mid(rear) - dir * (_d.ReserveBack + 20); var work = -1;
         if (s.Next >= 0 && !Dug(s.Next) && s.Building[s.Next] >= 0) work = s.Next; else if (!Dug(front) && s.Building[front] >= 0) work = front; else for (var i = 0; i < s.LineN && work < 0; i++) if (!Dug(i) && s.State[i] != (byte)AideLine.Left && s.Building[i] >= 0) work = i;
         var rearWork = -1; for (var i = 0; i < s.LineN && rearWork < 0; i++) if (i != front && i != s.Next && !Dug(i) && s.State[i] != (byte)AideLine.Left && s.Building[i] >= 0) rearWork = i;
+        if (work < 0 && rearWork < 0 && _s.WorkN > 0) { BaseWorkers(); return; } // nothing of its own to dig out there: they dig the base line the garrison holds (Build 5)
         for (var k = 0; k < _en; k++) Worker(_engineers[k], work, park, k);
         for (var k = 0; k < _pn; k++) Worker(_ploughs[k], rearWork, park, k);
     }
@@ -376,9 +436,9 @@ internal sealed class Commander
     /// <summary>Before the war has begun its squads hold fire, so it never starts the war for the player. Once it has, they fire at will again.</summary>
     private void Fire()
     {
-        for (var k = 0; k < _sn; k++)
+        for (var k = 0; k < _sn + _bq + _wn; k++)
         {
-            ref var g = ref _groups[_soldiers[k]]; ref var f = ref _s.Fire[g.Number];
+            ref var g = ref _groups[k < _sn ? _soldiers[k] : k < _sn + _bq ? _baseSq[k - _sn] : _sowers[k - _sn - _bq]]; ref var f = ref _s.Fire[g.Number];
             if (!_war.Awake && f == 0) { f = 1; if (!g.HoldsFire) _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 1)); }
             else if (_war.Awake && f == 1) { f = 2; _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 0)); }
         }
@@ -387,6 +447,8 @@ internal sealed class Commander
     // ---- What it says: one sentence, made once for every line number, so a look allocates nothing.
 
     private const int WhyGather = 1, WhyMan = 2, WhyHoldDefend = 3, WhyQuiet = 4, WhyAmmo = 5, WhyDepot = 6, WhyRounds = 7, WhyDig = 8, WhyAttack = 9, WhyFall = 10, WhyStopGoal = 11, WhyStopFew = 12, WhyStopRoom = 13, WhyNoGround = 14;
+    /// <summary>Build 5 (item 15): what it says at the base, a side named by the compass (players read "base line", never "ring": the Ring formation keeps that word).</summary>
+    private const int WhyBaseDig = 15, WhyBaseDigHive = 16, WhyBaseDepth = 17, WhyBaseMan = 18, WhyBaseHold = 19, WhyBaseAttack = 20, WhyBaseBroke = 21, WhyBaseCounter = 22, WhyBaseNoFit = 23, WhyBaseFlood = 24, WhyBaseField = 25, WhyBaseFirst = 15;
     private static int Code(int why, int line) => why * 64 + Math.Clamp(line, 0, AideState.Lines - 1);
 
     private static readonly string[] WhyFormats =
@@ -394,9 +456,14 @@ internal sealed class Commander
         "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for: a quiet while", "Holding {0}. Waiting for: ammunition at the front (half full)",
         "Holding {0}. Waiting for: a supply depot within reach of the next line", "Holding {0}. Waiting for: more rounds in the supply depot near the next line", "Digging {0}", "Under attack: holding {0}",
         "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for: ground that takes a line",
+        "Base: digging the base line, the {0} side first (bugs seen there)", "Base: digging the base line, the {0} side first (the Hive lies that way)", "Base: digging the base line in depth",
+        "Base: manning the base line", "Base: holding the base line", "Base: under attack on the {0} side", "Base: the {0} side broke: holding the support line", "Base: the reserve goes to the {0} side",
+        "Base: the base line won't fit at the {0} side", "Base: the {0} side is flooded: digging a new one a little further out", "Base: one of our buildings stands in the field of fire on the {0} side",
     ];
+    /// <summary>The 16 points of the compass, north (+Z) first, turning east (+X).</summary>
+    internal static readonly string[] Compass = ["north", "north-north-east", "north-east", "east-north-east", "east", "east-south-east", "south-east", "south-south-east", "south", "south-south-west", "south-west", "west-south-west", "west", "west-north-west", "north-west", "north-north-west"];
     private static readonly string[] Whys = MakeWhys();
-    private static string[] MakeWhys() { var a = new string[WhyFormats.Length * 64]; for (var w = 0; w < WhyFormats.Length; w++) for (var l = 0; l < 64; l++) a[w * 64 + l] = string.Format(WhyFormats[w], "L" + l); return a; }
+    private static string[] MakeWhys() { var a = new string[WhyFormats.Length * 64]; for (var w = 0; w < WhyFormats.Length; w++) for (var l = 0; l < 64; l++) a[w * 64 + l] = string.Format(WhyFormats[w], w >= WhyBaseFirst ? Compass[l % Compass.Length] : "L" + l); return a; }
 
     /// <summary>The sentence for a code kept in <see cref="AideState.Why"/>.</summary>
     public static string WhyText(int code) => (uint)code < (uint)Whys.Length ? Whys[code] : "";

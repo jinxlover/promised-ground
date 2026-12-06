@@ -94,7 +94,7 @@ public sealed partial class BattleSim
             var reach = _d.RepairDepot.Reach; if (RocketsNear(b.X, b.Z, reach - 3) is not null) { r.Shells = 0; Stand(truck, ref b); return; } // beside one: StepSowers loads it rocket by rocket
             if (RocketsNear(b.X, b.Z, _d.Supply.Fetch) is { } store) { r.Shells = 2; var k = KindOf(store); var by = MathF.Max(k.HalfWide, k.HalfDeep) + reach * 0.5f; float ex = b.X - store.X, ez = b.Z - store.Z, el = MathF.Max(0.1f, MathF.Sqrt(ex * ex + ez * ez)); Drive(t, ref r, ref b, store.X + ex / el * by, store.Z + ez / el * by); return; }
         }
-        r.Shells = 0; Stand(truck, ref b); if (!q.HoldFire && r.RocketsLeft > 0 && r.Legs != 3 && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // left alone: every two seconds it looks for a crowd
+        r.Shells = 0; Stand(truck, ref b); if (!q.HoldFire && q.Aide == 0 && r.RocketsLeft > 0 && r.Legs != 3 && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // left alone: every two seconds it looks for a crowd
     }
 
     /// <summary>The truck drives to X, Z: first its legs come up (it stands until they are), then it goes, by the ways when it is far.</summary>

@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// <summary>An order from outside takes the squad it is for back from the commander, with its whole band. Its orders still waiting are forgotten.</summary>
     private void TakeBack(in Told o)
     {
-        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part)) return; TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
+        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part or OrderKind.FireMission or OrderKind.Repair)) return; // Build 5: a Sower's fire mission or a repair order is the player's too TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
     }
 
     private void TakeBack(int group)
@@ -52,6 +52,7 @@ public sealed partial class BattleSim
                 if ((uint)o.What >= (uint)_d.Buildings.Length || o.Group != -1 && Own(o.Group) is null) return false; var d = _d.Buildings[o.What];
                 return d.Whose == Side.Humans && Dug(d) && Commander.Free(LineCost(d, LineLength(o))); // trench lines and banks, labour only: never a bunker or anything with a price
             }
+            case OrderKind.FireMission: return Own(o.Group) is { Trade: Trade.Armed }; // Build 5: its Sowers' fire missions (Commander.Base.cs picks only seen bugs well past the base line, none of ours near)
             case OrderKind.Mend: return Own(o.Group) is { Trade: Trade.Engineers or Trade.Plough } && o.What >= 0 && Find(o.What) is { Side: Side.Humans, Ruin: false, Built: < 1f } s && Dug(KindOf(s)); // an unfinished outline: that is digging, not mending
             default: return false; // Make, Unmake, Switch, Rally, Want, First, Remove, Fire, Smoke, Cease, Auto, Patrol, Follow, Join, Part
         }
@@ -79,7 +80,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The brain, made again when missing (after a load) or when the numbers changed.</summary>
-    internal Commander Brain() { if (_commander is null || !ReferenceEquals(_commander.Data, _d.Commander)) _commander = new Commander(this, _w!.Aide, _d.Commander, AideDecide); return _commander; }
+    internal Commander Brain() { if (_commander is null || !ReferenceEquals(_commander.Data, _d.Commander)) _commander = new Commander(this, _w!.Aide, _d.Commander, AideDecide, _d.RocketTruck, g => SowerOf(g) >= 0, _g.Half, _d.Builders.LineStep, _d.Builders.Longest); return _commander; }
 
     /// <summary>Engineers and Ploughs under the commander work only at unfinished outlines of lines (free labour). Whatever else they chose by themselves (mending costs iron) is dropped, and they wait.</summary>
     private void GuardAide()
@@ -94,13 +95,15 @@ public sealed partial class BattleSim
     /// <summary>One of the commander's own lines, or an outline within helpReach of one (the player paid for it already; digging it costs nothing more).</summary>
     private bool NearAide(Structure s)
     {
-        var a = _w!.Aide; var r = _d.Commander.HelpReach; for (var i = 0; i < a.LineN; i++) { if (a.Building[i] == s.Number) return true; float x = (a.AX[i] + a.BX[i]) / 2 - s.X, z = (a.AZ[i] + a.BZ[i]) / 2 - s.Z; if (x * x + z * z < r * r) return true; } return false;
+        var a = _w!.Aide; var r = _d.Commander.HelpReach; for (var i = 0; i < a.LineN; i++) { if (a.Building[i] == s.Number) return true; float x = (a.AX[i] + a.BX[i]) / 2 - s.X, z = (a.AZ[i] + a.BZ[i]) / 2 - s.Z; if (x * x + z * z < r * r) return true; }
+        for (var j = 0; j < a.WorkN; j++) { if (a.WBuilding[j] == s.Number) return true; if (a.WState[j] == (byte)AideLine.Left) continue; float x = (a.WAX[j] + a.WBX[j]) / 2 - s.X, z = (a.WAZ[j] + a.WBZ[j]) / 2 - s.Z; if (x * x + z * z < r * r) return true; } // Build 5: the base works are its own
+        return false;
     }
 
-    /// <summary>The lines the AI commander holds or makes for.</summary>
+    /// <summary>The lines the AI commander holds or makes for: its Advance lines (L0, L1...), then its base works (Build 5, numbered from 64, each with its part).</summary>
     public int CopyAideLines(Span<AideLineNow> into)
     {
-        if (_w is null) return 0; var a = _w.Aide; var n = Math.Min(a.LineN, into.Length); for (var i = 0; i < n; i++) into[i] = new AideLineNow(i, a.AX[i], a.AZ[i], a.BX[i], a.BZ[i], a.State[i]); return n;
+        if (_w is null) return 0; var a = _w.Aide; var n = Math.Min(a.LineN, into.Length); for (var i = 0; i < n; i++) into[i] = new AideLineNow(i, a.AX[i], a.AZ[i], a.BX[i], a.BZ[i], a.State[i]); return Commander.CopyBase(a, into, n); // Build 5: then the base works (numbered 64 on)
     }
 
     // ---- For tests
