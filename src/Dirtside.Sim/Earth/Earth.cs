@@ -87,14 +87,16 @@ public sealed class Earth : ILoaded
     [Made("made from the seed")] private float[]? _low = null;
     /// <summary>The floor map has been made.</summary>
     public bool HasLow => _low is not null;
-    /// <summary>The planet's coarse ground the floor map is made from; null in a battle or on the proving ground (the floor is then ground.maxDepth below the untouched land).</summary>
+    /// <summary>The planet's coarse ground the floor map is made from; null in a battle or on the proving ground, where it is made from the land itself, more coarsely.</summary>
     private readonly Overview? _over;
+    /// <summary>The floor map's squares: how many a side, how wide, and where the first begins.</summary>
+    [Made("made from the seed")] private int _lowN; [Made("made from the seed")] private float _lowStep, _lowHalf;
     [Made("from the data: whoever digs sets it")] private Battle.BattleData.GroundData _rules = new();
     /// <summary>The numbers of war.json "ground". Whoever digs sets them (BattleSim.CraterAt); left alone, they are the files' first numbers.</summary>
     public Battle.BattleData.GroundData Rules { get => _rules; set => _rules = value ?? new(); }
 
     /// <summary>Called before a war is saved: slumps that were waiting are done, so a save never holds half a slump.</summary>
-    public void BeforeSave() { while (_deferN > 0) { var d = _deferred[_deferAt]; _deferAt = (_deferAt + 1) % Waiting; _deferN--; SlumpNow(d.X, d.Y, d.Z); Settled(d); } }
+    public void BeforeSave() { while (_deferN > 0) { var d = _deferred[_deferAt]; _deferAt = (_deferAt + 1) % Waiting; _deferN--; SlumpNow(d.X, d.Y, d.Z, true); Settled(d); } }
 
     public ILand Land { get; }
     /// <summary>Every change so far; see <see cref="EarthChanges"/>. Footprints are gathered by 16 m square until somebody asks, so don't ask while the game steps.</summary>
@@ -167,8 +169,8 @@ public sealed class Earth : ILoaded
     /// <summary>The lowest untouched dry ground near a place (m), from the floor map; the untouched land itself where there is none.</summary>
     public float LowGround(double x, double z)
     {
-        EnsureLow(); if (_low is not { } low || _over is not { } o) return Base(x, z);
-        var gx = (x + o.Half) / Overview.Step - 0.5; var gz = (z + o.Half) / Overview.Step - 0.5; int n = o.N, ix = Math.Clamp((int)Math.Floor(gx), 0, n - 1), iz = Math.Clamp((int)Math.Floor(gz), 0, n - 1), jx = Math.Min(ix + 1, n - 1), jz = Math.Min(iz + 1, n - 1);
+        EnsureLow(); if (_low is not { } low) return Base(x, z);
+        var gx = (x + _lowHalf) / _lowStep - 0.5; var gz = (z + _lowHalf) / _lowStep - 0.5; int n = _lowN, ix = Math.Clamp((int)Math.Floor(gx), 0, n - 1), iz = Math.Clamp((int)Math.Floor(gz), 0, n - 1), jx = Math.Min(ix + 1, n - 1), jz = Math.Min(iz + 1, n - 1);
         float fx = (float)Math.Clamp(gx - ix, 0, 1), fz = (float)Math.Clamp(gz - iz, 0, 1); var p = low[iz * n + ix] + (low[iz * n + jx] - low[iz * n + ix]) * fx; var q = low[jz * n + ix] + (low[jz * n + jx] - low[jz * n + ix]) * fx; return p + (q - p) * fz;
     }
 
@@ -177,18 +179,24 @@ public sealed class Earth : ILoaded
 
     /// <summary>As <see cref="Floor"/>, as a rise from the untouched land (always ground.maxDepth or more below it).</summary>
     public float FloorRise(double x, double z) => FloorRise(Base(x, z), x, z);
-    private float FloorRise(float baseHeight, double x, double z) => _over is null ? -_rules.MaxDepth : MathF.Min(0, LowGround(x, z) - baseHeight) - _rules.MaxDepth;
+    private float FloorRise(float baseHeight, double x, double z) => MathF.Min(0, LowGround(x, z) - baseHeight) - _rules.MaxDepth;
     private float FloorRiseCell(int ix, int iz) { double x = (ix + 0.5) * Cell, z = (iz + 0.5) * Cell; return FloorRise(x, z); }
 
     /// <summary>Makes the floor map: the lowest dry overview square within ground.lowReach of each square (water and fords left out, or every riverside could be dug to the river bed).</summary>
     private void EnsureLow()
     {
-        if (_low is not null || _over is not { } o) return; int n = o.N, r = Math.Max(0, (int)MathF.Ceiling(_rules.LowReach / Overview.Step)); var dry = new float[n * n]; var rows = new float[n * n]; var low = new float[n * n];
-        for (var c = 0; c < dry.Length; c++) dry[c] = o.Ground[c] is GroundKind.Water or GroundKind.Ford ? float.PositiveInfinity : o.Height[c];
+        if (_low is not null) return; int n; float step, half; float[] own;
+        if (_over is { } o) { n = o.N; step = Overview.Step; half = o.Half; own = o.Height; }
+        else { half = (float)Land.HalfSize; step = MathF.Max(Overview.Step, 2 * half / LandSquares); n = Math.Max(1, (int)MathF.Ceiling(2 * half / step)); own = new float[n * n]; }
+        var r = Math.Max(0, (int)MathF.Ceiling(_rules.LowReach / step)); var dry = new float[n * n]; var rows = new float[n * n]; var low = new float[n * n];
+        if (_over is { } over) for (var c = 0; c < dry.Length; c++) dry[c] = over.Ground[c] is GroundKind.Water or GroundKind.Ford ? float.PositiveInfinity : own[c];
+        else Parallel.For(0, n, j => { for (var i = 0; i < n; i++) { var c = j * n + i; own[c] = Land.Sample((i + 0.5) * step - half, (j + 0.5) * step - half, out var kind); dry[c] = kind.Water > 0.5f ? float.PositiveInfinity : own[c]; } });
         Parallel.For(0, n, j => { for (var i = 0; i < n; i++) { var m = float.PositiveInfinity; for (var k = Math.Max(0, i - r); k <= Math.Min(n - 1, i + r); k++) m = MathF.Min(m, dry[j * n + k]); rows[j * n + i] = m; } });
-        Parallel.For(0, n, i => { for (var j = 0; j < n; j++) { var m = float.PositiveInfinity; for (var k = Math.Max(0, j - r); k <= Math.Min(n - 1, j + r); k++) m = MathF.Min(m, rows[k * n + i]); low[j * n + i] = float.IsPositiveInfinity(m) ? o.Height[j * n + i] : m; } });
-        _low = low;
+        Parallel.For(0, n, i => { for (var j = 0; j < n; j++) { var m = float.PositiveInfinity; for (var k = Math.Max(0, j - r); k <= Math.Min(n - 1, j + r); k++) m = MathF.Min(m, rows[k * n + i]); low[j * n + i] = float.IsPositiveInfinity(m) ? own[j * n + i] : m; } });
+        (_lowN, _lowStep, _lowHalf) = (n, step, half); _low = low;
     }
+    /// <summary>Squares a side of a floor map made from the land itself (a battle, the proving ground).</summary>
+    private const int LandSquares = 256;
 
     /// <summary>0 on level ground or in a hollow .. 1 where the middle stands 2 m or more above the ground 12 m round it: a crest, where thrown earth falls away downhill.</summary>
     private float Crest(double x, double z)
@@ -261,7 +269,8 @@ public sealed class Earth : ILoaded
         var crest = g.PeakLoss > 0 && g.Levelling > 0 ? Crest(x, z) : 0; var heap = deep * g.Rim * Math.Clamp(1 - g.PeakLoss * g.Levelling * crest, 0, 1); var sink = MathF.Max(0, g.Levelling - 1) * g.PeakLoss * crest * deep * 0.3f;
         var bare = -lowered > g.WornBare ? Ramp(g.WornBare, g.WornBare * 2 + 0.01f, -lowered) : 0; var reach = radius * 3.2f;
         var seed = (int)(Dice.Mix((ulong)BitConverter.DoubleToInt64Bits(x) ^ (ulong)BitConverter.DoubleToInt64Bits(z) * 31) & 255); EnsureLow();
-        Each(x, z, reach, reach, false, true, new Cratered(reach, radius, deep, heap, seed, age, this, -g.MaxDepth, sink, bare));
+        // The square reported as changed takes in where earth may slide, so one crater is one change.
+        Each(x, z, reach + SlumpMargin, reach + SlumpMargin, false, true, new Cratered(reach, radius, deep, heap, seed, age, this, -g.MaxDepth, sink, bare));
         Slump(x, z, reach + SlumpMargin);
     }
 
@@ -283,7 +292,7 @@ public sealed class Earth : ILoaded
     private void Slump(double x, double z, float reach)
     {
         if (_rules.SlumpRounds <= 0) return; Count();
-        if (_slumpsNow < _rules.SlumpPerTick || _deferN == Waiting) { _slumpsNow++; SlumpNow(x, z, reach); return; } // a full ring: done now, inside the rectangle the caller takes again anyway
+        if (_slumpsNow < _rules.SlumpPerTick || _deferN == Waiting) { _slumpsNow++; SlumpNow(x, z, reach, false); return; } // a full ring: done now, inside the rectangle the caller takes again anyway
         _deferred[(_deferAt + _deferN) % Waiting] = new Vector3((float)x, (float)z, reach); _deferN++;
     }
     private void Count() { if (Now != _slumpTick) { _slumpTick = Now; _slumpsNow = 0; } }
@@ -291,7 +300,7 @@ public sealed class Earth : ILoaded
     /// <summary>Once a tick: slumps that waited, as many as the tick still allows. Each done is kept for <see cref="TakeSettled"/>. Returns how many.</summary>
     public int Settle()
     {
-        Count(); var n = 0; while (_deferN > 0 && _slumpsNow < Math.Max(1, _rules.SlumpPerTick)) { var d = _deferred[_deferAt]; _deferAt = (_deferAt + 1) % Waiting; _deferN--; _slumpsNow++; n++; SlumpNow(d.X, d.Y, d.Z); Settled(d); }
+        Count(); var n = 0; while (_deferN > 0 && _slumpsNow < Math.Max(1, _rules.SlumpPerTick)) { var d = _deferred[_deferAt]; _deferAt = (_deferAt + 1) % Waiting; _deferN--; _slumpsNow++; n++; SlumpNow(d.X, d.Y, d.Z, true); Settled(d); }
         return n;
     }
     private void Settled(Vector3 d) { if (_settledN == _settled.Length) { _settledAt = (_settledAt + 1) % _settled.Length; _settledN--; } _settled[(_settledAt + _settledN) % _settled.Length] = d; _settledN++; }
@@ -304,7 +313,8 @@ public sealed class Earth : ILoaded
 
     /// <summary>Earth slides from each cell to a lower neighbour until no step is steeper than ground.talus, a few rounds, inside a square round the crater.
     /// Earth only moves, so the ground keeps all of it; nothing goes below its floor. Uses only the scratch made with the Earth.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void SlumpNow(double x, double z, float reach)
+    /// <param name="report">Add its own entry to <see cref="Changes"/>: false right after its crater, whose entry already takes in this square.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private void SlumpNow(double x, double z, float reach, bool report)
     {
         var g = _rules; int x0 = (int)Math.Floor((x - reach) / Cell), z0 = (int)Math.Floor((z - reach) / Cell), w = Math.Min(SlumpSide, (int)Math.Floor((x + reach) / Cell) - x0 + 1), h = Math.Min(SlumpSide, (int)Math.Floor((z + reach) / Cell) - z0 + 1);
         if (w == SlumpSide) x0 = (int)Math.Floor(x / Cell) - SlumpSide / 2; if (h == SlumpSide) z0 = (int)Math.Floor(z / Cell) - SlumpSide / 2; if (w < 3 || h < 3) return;
@@ -313,13 +323,20 @@ public sealed class Earth : ILoaded
         int mx0 = (int)Math.Floor(x0 * Cell), mz0 = (int)Math.Floor(z0 * Cell), lw = (int)Math.Floor((x0 + w) * Cell) - mx0 + 2, lh = (int)Math.Floor((z0 + h) * Cell) - mz0 + 2;
         for (var j = 0; j < lh; j++) for (var i = 0; i < lw; i++) lat[j * lw + i] = Base(mx0 + i, mz0 + j);
         for (var j = 0; j < h; j++) { var cz = (z0 + j + 0.5f) * Cell - mz0; int lz = Math.Min((int)cz, lh - 2); var fz = cz - lz; for (var i = 0; i < w; i++) { var cx = (x0 + i + 0.5f) * Cell - mx0; int lx = Math.Min((int)cx, lw - 2); var fx = cx - lx; var k = lz * lw + lx; var p = lat[k] + (lat[k + 1] - lat[k]) * fx; var q = lat[k + lw] + (lat[k + lw + 1] - lat[k + lw]) * fx; b[j * w + i] = p + (q - p) * fz; } }
-        for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) rise[j * w + i] = was[j * w + i] = Rise(ShapeAt(x0 + i, z0 + j));
+        // What has risen or sunk, page by page (most of a crater's square is one or four pages).
+        for (var pz = z0 >> 6; pz <= (z0 + h - 1) >> 6; pz++) for (var px = x0 >> 6; px <= (x0 + w - 1) >> 6; px++)
+        {
+            int ai = Math.Max(x0, px << 6) - x0, bi = Math.Min(x0 + w - 1, (px << 6) + 63) - x0, aj = Math.Max(z0, pz << 6) - z0, bj = Math.Min(z0 + h - 1, (pz << 6) + 63) - z0; var shapes = PageAt(0, px, pz)?.Shape;
+            for (var j = aj; j <= bj; j++) { var row = ((z0 + j) & 63) << 6; for (var i = ai; i <= bi; i++) rise[j * w + i] = was[j * w + i] = shapes is null ? 0 : Rise(shapes[row + ((x0 + i) & 63)]); }
+        }
+        // From here on b holds the height of each cell, the land and what rose or sank together.
+        for (var k = 0; k < w * h; k++) b[k] += rise[k];
         float step = g.Talus * Cell, gate = -g.MaxDepth; var moved = false;
         for (var round = 0; round < g.SlumpRounds; round++)
         {
             var any = false; for (var j = 0; j < h; j++) for (var i = 0; i < w; i++)
             {
-                var a = j * w + i; if (i + 1 < w) any |= Slide(a, a + 1, i, j, i + 1, j); if (j + 1 < h) any |= Slide(a, a + w, i, j, i, j + 1);
+                var a = j * w + i; if (i + 1 < w) { var d = b[a] - b[a + 1]; if (d > step || d < -step) any |= Slide(a, a + 1, d); } if (j + 1 < h) { var d = b[a] - b[a + w]; if (d > step || d < -step) any |= Slide(a, a + w, d); }
             }
             moved |= any; if (!any) break;
         }
@@ -331,14 +348,14 @@ public sealed class Earth : ILoaded
             if (page is null || pageX != cx >> 6 || pageZ != cz >> 6) { pageX = cx >> 6; pageZ = cz >> 6; page = Make(0, pageX, pageZ); page.Feet = false; }
             ref var s = ref page.Shape[(cz & 63) * 64 + (cx & 63)]; s = (s & 0xFFFF0000u) | BitConverter.HalfToUInt16Bits((Half)rise[k]); bx0 = Math.Min(bx0, i); bx1 = Math.Max(bx1, i); bz0 = Math.Min(bz0, j); bz1 = Math.Max(bz1, j);
         }
-        if (bx1 < 0) return; Coarser(x0 + bx0, z0 + bz0, x0 + bx1, z0 + bz1, false); _changes.Add(new EarthChange((x0 + bx0) * Cell, (z0 + bz0) * Cell, (x0 + bx1 + 1) * Cell, (z0 + bz1 + 1) * Cell, true, false));
+        if (bx1 < 0) return; Coarser(x0 + bx0, z0 + bz0, x0 + bx1, z0 + bz1, false); if (report) _changes.Add(new EarthChange((x0 + bx0) * Cell, (z0 + bz0) * Cell, (x0 + bx1 + 1) * Cell, (z0 + bz1 + 1) * Cell, true, false));
 
         // From the higher of two cells to the lower, a quarter of what is too steep (a cell has four neighbours), never taking the giver below its floor.
-        bool Slide(int a, int c, int ai, int aj, int ci, int cj)
+        bool Slide(int a, int c, float d)
         {
-            var d = b[a] + rise[a] - b[c] - rise[c]; if (MathF.Abs(d) <= step) return false; int hi = d > 0 ? a : c, lo = d > 0 ? c : a; var m = (MathF.Abs(d) - step) * 0.25f;
-            if (rise[hi] - m < gate) { var (hx, hz) = hi == a ? (ai, aj) : (ci, cj); var floor = FloorRise(b[hi], (x0 + hx + 0.5) * Cell, (z0 + hz + 0.5) * Cell); m = MathF.Min(m, rise[hi] - floor); if (m <= 1e-4f) return false; }
-            rise[hi] -= m; rise[lo] += m; return true;
+            int hi = d > 0 ? a : c, lo = d > 0 ? c : a; var m = (MathF.Abs(d) - step) * 0.25f;
+            if (rise[hi] - m < gate) { var floor = FloorRise(b[hi] - rise[hi], (x0 + hi % w + 0.5) * Cell, (z0 + hi / w + 0.5) * Cell); m = MathF.Min(m, rise[hi] - floor); if (m <= 1e-4f) return false; }
+            rise[hi] -= m; rise[lo] += m; b[hi] -= m; b[lo] += m; return true;
         }
     }
 
