@@ -158,7 +158,15 @@ public sealed partial class BattleSim
         while (true)
         {
             var band = KnownBandAcross(px, pz, ax, az); if (band < 0) break;
-            if (n >= HiveMind.TunnelWays - 1 || !WayRound(band, ax, az, out var wx, out var wz)) { (ax, az) = ShortOfBand(px, pz, ax, az, band); Think("A fence it knows closes the way: it will come up outside it", ax, az); break; }
+            if (n >= HiveMind.TunnelWays - 1 || !WayRound(band, ax, az, out var wx, out var wz, out var ux, out var uz, out var toward)) { (ax, az) = ShortOfBand(px, pz, ax, az, band); Think("A fence it knows closes the way: it will come up outside it", ax, az); break; }
+            // Fence track (wave 5): the way round an end turns at two corners of a square beyond it, on this side and then on the aim's, so neither leg cuts the end of the band
+            // (a straight leg from here to the point beyond the end clipped the last post's band, and the head gave up there).
+            // Review: where the fence bends (an L, three sides of a box) the way first follows it on the head's side, a turning point outside each bend, and the square is turned by
+            // the END stretch (ux, uz: out of the end), not the stretch crossed (whose sideways pointed back along the end stretch and put the first corner on the end post).
+            float nx = -uz, nz = ux, o = _d.Fence.BandHalf + Td.Clear, ex = wx - ux * o, ez = wz - uz * o; var side = HeadSide(band, toward, px, pz);
+            n = Bends(band, toward, side, o, at, n, HiveMind.TunnelWays - 3);
+            float here = side, there = (ax - ex) * nx + (az - ez) * nz;
+            if (n + 2 <= HiveMind.TunnelWays - 1 && (here < 0) != (there < 0)) { var sp = here < 0 ? -o : o; m.TunnelWayX[at + n] = wx + nx * sp; m.TunnelWayZ[at + n] = wz + nz * sp; n++; wx -= nx * sp; wz -= nz * sp; }
             m.TunnelWayX[at + n] = wx; m.TunnelWayZ[at + n] = wz; n++; px = wx; pz = wz;
         }
         m.TunnelWayX[at + n] = ax; m.TunnelWayZ[at + n] = az; n++; t.Ways = n; t.Way = 0;
@@ -350,15 +358,47 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The way round a band: along the fence it knows to its nearer open end (where no working band it knows goes on), then tunnel.clear beyond the band. False: a closed ring.</summary>
-    private bool WayRound(int band, float ax, float az, out float wx, out float wz)
+    private bool WayRound(int band, float ax, float az, out float wx, out float wz, out float dx, out float dz, out bool toward)
     {
-        wx = ax; wz = az; var best = float.MaxValue; var found = false; var out1 = _d.Fence.BandHalf + Td.Clear;
+        wx = ax; wz = az; dx = 1; dz = 0; toward = true; var best = float.MaxValue; var found = false; var out1 = _d.Fence.BandHalf + Td.Clear;
         foreach (var toB in (ReadOnlySpan<bool>)[true, false])
         {
             if (!AlongFence(band, toB, out var ex, out var ez, out var ux, out var uz, out var len)) continue; float x = ex + ux * out1, z = ez + uz * out1; var cost = len + MathF.Sqrt((x - ax) * (x - ax) + (z - az) * (z - az));
-            if (cost < best) { best = cost; wx = x; wz = z; found = true; }
+            if (cost < best) { best = cost; wx = x; wz = z; dx = ux; dz = uz; toward = toB; found = true; }
         }
         return found;
+    }
+
+    /// <summary>Which side of a band the head is on, walking it towards its B end (toB) or its A end: -1 right, 1 left. The same side all along the fence it follows.</summary>
+    private float HeadSide(int band, bool toB, float px, float pz)
+    {
+        ref readonly var b = ref _w!.Fence.Bands[band]; float ix = toB ? b.AX : b.BX, iz = toB ? b.AZ : b.BZ, dx = (toB ? b.BX : b.AX) - ix, dz = (toB ? b.BZ : b.AZ) - iz;
+        return (px - ix) * -dz + (pz - iz) * dx < 0 ? -1 : 1;
+    }
+
+    /// <summary>Review (fence): turning points outside each bend of the fence it follows from a band to its end, on the head's side, so far from both stretches; written from n,
+    /// at most up to most. Straight joins (the posts of one line) need none. As <see cref="AlongFence"/> walks it. The new n.</summary>
+    private int Bends(int start, bool toB, float side, float o, int at, int n, int most)
+    {
+        var f = _w!.Fence; var m = _hive; var cur = start;
+        for (var guard = 0; guard < 128 && n < most; guard++)
+        {
+            ref readonly var b = ref f.Bands[cur]; float ox = toB ? b.BX : b.AX, oz = toB ? b.BZ : b.AZ, dx = ox - (toB ? b.AX : b.BX), dz = oz - (toB ? b.AZ : b.BZ), l = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); dx /= l; dz /= l;
+            var next = -1; var nextToB = true; for (var j = 0; j < f.Count; j++)
+            {
+                if (j == cur) continue; ref readonly var q = ref f.Bands[j]; if (!q.Working || !KnowsBuilding(q.Building)) continue;
+                if ((q.AX - ox) * (q.AX - ox) + (q.AZ - oz) * (q.AZ - oz) < 4) { next = j; nextToB = true; break; } if ((q.BX - ox) * (q.BX - ox) + (q.BZ - oz) * (q.BZ - oz) < 4) { next = j; nextToB = false; break; }
+            }
+            if (next < 0 || next == start) break;
+            ref readonly var c = ref f.Bands[next]; float ex = (nextToB ? c.BX : c.AX) - ox, ez = (nextToB ? c.BZ : c.AZ) - oz, el = MathF.Max(0.01f, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el;
+            if (dx * ex + dz * ez < 0.985f) // a bend: the point o from both stretches, on the head's side
+            {
+                float n1x = -dz, n1z = dx, n2x = -ez, n2z = ex, k = side * o / MathF.Max(0.3f, 1 + n1x * n2x + n1z * n2z);
+                m.TunnelWayX[at + n] = ox + (n1x + n2x) * k; m.TunnelWayZ[at + n] = oz + (n1z + n2z) * k; n++;
+            }
+            cur = next; toB = nextToB;
+        }
+        return n;
     }
 
     /// <summary>Follows the fence from a band towards one end, band to band where they meet (2 m), to where it ends or has a gap. Out: the end, the way out of it, metres along. False: it came round to where it began.</summary>

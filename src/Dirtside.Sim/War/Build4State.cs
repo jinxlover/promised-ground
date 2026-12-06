@@ -47,15 +47,24 @@ internal sealed class PowerNet
     private static int[] Minus(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
 
-/// <summary>The sonic fence's bands (owned by the fence track): a stretch between two working thump posts that bugs can't tunnel under.</summary>
+/// <summary>The sonic fence (owned by the fence track, War/BattleSim.War.Fence.cs): its thump posts, and the bands between two working posts that bugs can't tunnel under.
+/// Formed again from the fence buildings every half second (after the power step); what a post keeps (its beat, its hurt) is carried over by building and post.</summary>
 internal sealed class FenceBook
 {
-    public const int Most = 1024;
-    /// <summary>By stretch: the fence building, the two posts' places, and whether both posts work now.</summary>
+    public const int Most = 1024, MostPosts = 2048;
+    /// <summary>By stretch: the fence building (its Number), the two posts' places, and whether both posts work now.</summary>
     public readonly FenceBand[] Bands = new FenceBand[Most]; public int Count; public int Version;
+    /// <summary>Every post of every fence of ours that isn't a ruin, in the order of the buildings, post by post along each line.</summary>
+    public readonly FencePost[] Posts = new FencePost[MostPosts]; public int PostN;
+    /// <summary>Scratch while the posts are formed again: the posts as they were.</summary>
+    [Save.Made("scratch, filled before each use")] public readonly FencePost[] Was = new FencePost[MostPosts];
 }
 
 internal struct FenceBand { public int Building; public float AX, AZ, BX, BZ; public bool Working; }
+
+/// <summary>A thump post. Building: the fence's Number; Slot: its place in WarState.Buildings; K: which post along the line (0 at its start). Share: the power it gets (0..1).
+/// Beat: 0..1 towards its next thump. Hurt: what enemy blasts did to it since the fence was last mended whole. Up: the fence stands. Broken: hurt past fence.postHp. Works: up, not broken, powered.</summary>
+internal struct FencePost { public int Building, Slot, K; public float X, Z, Share, Beat, Hurt; public bool Up, Broken, Works; }
 
 /// <summary>A tunnel the Hive digs (owned by the tunnels track; hive.json "tunnel"; War/BattleSim.War.HiveDig.cs). State: 0 none, 1 digging, 2 waiting (the ground heaves), 3 open (pouring),
 /// 4 spent (its bugs fight on top), 5 fallen in, 6 going (its nests walk to where they go down).

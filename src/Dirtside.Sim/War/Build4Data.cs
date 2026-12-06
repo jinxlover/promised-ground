@@ -39,7 +39,7 @@ public sealed partial class BattleData
 
     /// <summary>The sonic fence (war.json "fence"; its building row is sonic_fence): a thump post every PoleEvery metres, a band BandHalf metres either side bugs can't tunnel under,
     /// a thump every ThumpEvery seconds with a ring of RingReach metres, Kw of power a post.</summary>
-    public sealed record FenceData(float PoleEvery = 40, float BandHalf = 25, float ThumpEvery = 3, float RingReach = 25, float Kw = 50);
+    public sealed record FenceData(float PoleEvery = 40, float BandHalf = 25, float ThumpEvery = 3, float RingReach = 25, float Kw = 50, float PostHp = 300);
 
     /// <summary>Bodies thrown by blasts (bodies.json "thrown"; O-gore.md 4). Least: push under which a body just falls. PerStrength: m/s for each unit of push. MostMan, MostBug: m/s at most.
     /// ElevationLeast/Most: degrees off the ground. Heaviest: bodies wider than this (m) stay. Bounce, Slide: on landing. Aloft: most in the air at once. Again: share of the push a lying corpse takes.

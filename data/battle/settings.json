@@ -913,7 +913,8 @@
       "bandHalf": {"name": "No tunnel within (m) of the fence", "means": "Each side.", "range": [0, 200]},
       "thumpEvery": {"name": "Seconds between thumps", "means": "", "range": [0.5, 30]},
       "ringReach": {"name": "The thump's ring reaches (m)", "means": "", "range": [0, 200]},
-      "kw": {"name": "Power a thump post needs (kW)", "means": "", "range": [0, 1000]} } },
+      "kw": {"name": "Power a thump post needs (kW)", "means": "", "range": [0, 1000]},
+      "postHp": {"name": "Enemy blast damage that breaks a thump post", "means": "Broken until Engineers mend the fence whole.", "range": [1, 10000]} } },
     { "tab": "Soldiers", "group": "Thrown by blasts", "at": "bodies.thrown", "numbers": {
       "least": {"name": "A blast throws a body from a push of", "means": "Below it he just falls.", "range": [0, 100]},
       "perStrength": {"name": "Metres a second for each unit of push", "means": "", "range": [0, 5]},
