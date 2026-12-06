@@ -213,7 +213,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
 
     public void Fill(in FrameInfo frame, VolumePass pass, Span<VolumePass.VolumeGpu> table, Span<Matrix4x4> toUnit, out uint inUse, out uint relight, ref FrameConstants constants)
     {
-        _frame++; _eye = frame.CameraPosition; _pixels = frame.ScreenHeight * 0.5f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        _frame++; _eye = frame.CameraPosition; _pixels = frame.PixelsPerRadian;
         inUse = relight = 0; int glares = 0, used = 0, budget = 9; float covered = 0;
         for (var i = 0; i < _slots.Length; i++)
         {

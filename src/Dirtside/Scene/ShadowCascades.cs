@@ -53,14 +53,17 @@ public static class ShadowCascades
         var forward = -cam.Backward;
         var right = cam.Right;
         var up = Vector3.Cross(right, forward);
-        var tanH = MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        var tanH = MathF.Tan(cam.FovDeg * MathF.PI / 360f);
         var tanW = tanH * aspect;
         var k = tanW * tanW + tanH * tanH;
 
         // View depth range in which the frustum meets the receiver slab (heights relative to the focus, so a
         // sideways move of the camera changes nothing here).
-        var eyeHeight = eye.Y - cam.Focus.Y;
-        float dNear = float.MaxValue, dFar = OrbitCamera.NearPlane;
+        // A driven eye stands on the ground under it, not over the orbit's focus. Cascades never start nearer than the commander's
+        // near plane (a 0.08 m lens would spend a whole cascade on the first metre) and never reach past the lens's far limit.
+        var eyeHeight = eye.Y - (cam.HasEye && cam.Ground is { } under ? under(eye.X, eye.Z) : cam.Focus.Y);
+        var lensNear = MathF.Max(cam.Near, OrbitCamera.NearPlane);
+        float dNear = float.MaxValue, dFar = lensNear;
         foreach (var sx in new[] { -1f, 1f })
         foreach (var sy in new[] { -1f, 1f })
         {
@@ -68,7 +71,7 @@ public static class ShadowCascades
             if (dy >= -1e-4f)
             {
                 // A corner ray at or above the horizon never reaches the ground: cover a long way out.
-                dNear = MathF.Min(dNear, OrbitCamera.NearPlane);
+                dNear = MathF.Min(dNear, lensNear);
                 dFar = MathF.Max(dFar, 2000f);
                 continue;
             }
@@ -77,7 +80,8 @@ public static class ShadowCascades
         }
         if (seen is { } s)
             (dNear, dFar) = s;
-        dNear = MathF.Max(dNear, OrbitCamera.NearPlane);
+        dNear = MathF.Max(dNear, lensNear);
+        if (float.IsFinite(cam.Far)) { dFar = MathF.Min(dFar, cam.Far); dNear = MathF.Min(dNear, cam.Far * 0.5f); }
         dFar = MathF.Max(dFar, dNear + 1f);
 
         var lightView = LightRotation(sun.Direction);

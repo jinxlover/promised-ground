@@ -405,7 +405,7 @@ public sealed class LookTestWorld : IDisposable
         var skeleton = _skeleton!;
         var joints = skeleton.Names.Length;
         var eye = camera.Position(Aspect);
-        var pixelsPerRadian = Height / 2f / MathF.Tan(OrbitCamera.VerticalFovDeg * MathF.PI / 360f);
+        var pixelsPerRadian = Height / 2f / MathF.Tan(camera.FovDeg * MathF.PI / 360f);
         foreach (var g in _groups)
             g.Clear();
         foreach (var p in _palettes)
