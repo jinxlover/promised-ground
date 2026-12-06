@@ -1,0 +1,388 @@
+{
+ "_": "The Plough, remade (Build 5 item 35; tools/blender/build_plough.py). Six pieces, each its own crowd kind, exported in its own frame with its pivot at the origin and at rest (angle 0: the boom and stick along +X, the scoop hanging on from the stick's end, the blade down). chain: each piece rides its parent at 'at' (the parent's frame, game axes X front, Y up, Z right) and turns about 'axis' by an angle in degrees within min..max; + raises a tip (pitch about Z) or turns left (yaw about Y). The picture poses the arm; the rules only say what phase it is in.",
+ "kind": "tracked",
+ "sink": 0.03,
+ "pieces": {
+  "Hull": "plough_hull",
+  "Turret": "plough_cab",
+  "Gun": "plough_boom",
+  "Stick": "plough_stick",
+  "Bucket": "plough_bucket",
+  "Blade": "plough_blade"
+ },
+ "turret": "Turret",
+ "gun": "Gun",
+ "turret_at": [
+  0.0,
+  1.15,
+  -0.0
+ ],
+ "gun_at": [
+  0.75,
+  0.55,
+  0.25
+ ],
+ "gun_pitch": {
+  "down": 45.0,
+  "up": 60.0
+ },
+ "chain": [
+  {
+   "piece": "plough_cab",
+   "parent": "plough_hull",
+   "at": [
+    0.0,
+    1.15,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -180,
+   "max": 180,
+   "_": "the slew (yaw)"
+  },
+  {
+   "piece": "plough_boom",
+   "parent": "plough_cab",
+   "at": [
+    0.75,
+    0.55,
+    0.25
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": -45,
+   "max": 60
+  },
+  {
+   "piece": "plough_stick",
+   "parent": "plough_boom",
+   "at": [
+    5.8,
+    0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": -150,
+   "max": -35,
+   "_": "from the boom"
+  },
+  {
+   "piece": "plough_bucket",
+   "parent": "plough_stick",
+   "at": [
+    3.0,
+    0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": -100,
+   "max": 60,
+   "_": "the curl"
+  },
+  {
+   "piece": "plough_blade",
+   "parent": "plough_hull",
+   "at": [
+    -1.95,
+    0.55,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 15,
+   "_": "down (0) while digging, up when driving"
+  }
+ ],
+ "lengths": {
+  "boom": 5.8,
+  "stick": 3.0,
+  "_": "pin to pin (m)"
+ },
+ "tip": [
+  1.1868,
+  -1.2607,
+  -0.0
+ ],
+ "tip_": "The teeth's tip in the scoop's frame (from the scoop's pin).",
+ "bucket_width": 1.24,
+ "stowed": {
+  "slew": 0.0,
+  "boom": 0.0,
+  "stick": -150.0,
+  "bucket": 40.0,
+  "blade": 12.0,
+  "_": "Driving: the stick tucked under the boom, the scoop just ahead of the front idler."
+ },
+ "dig_cycle": {
+  "keys": [
+   {
+    "phase": "reach",
+    "reach": 8.2,
+    "height": 0.6,
+    "curl": -70,
+    "slew": 0,
+    "boom": 12.06,
+    "stick": -30.5
+   },
+   {
+    "phase": "bite",
+    "reach": 6.4,
+    "height": -1.55,
+    "curl": -15,
+    "slew": 0,
+    "boom": 8.59,
+    "stick": -78.09
+   },
+   {
+    "phase": "scoop",
+    "reach": 5.3,
+    "height": -1.25,
+    "curl": 50,
+    "slew": 0,
+    "boom": 16.76,
+    "stick": -120.11
+   },
+   {
+    "phase": "lift",
+    "reach": 5.6,
+    "height": 2.0,
+    "curl": 70,
+    "slew": 0,
+    "boom": 54.3,
+    "stick": -134.1
+   },
+   {
+    "phase": "swing",
+    "reach": 5.4,
+    "height": 2.4,
+    "curl": 70,
+    "slew": -45,
+    "boom": 59.83,
+    "stick": -135.96
+   },
+   {
+    "phase": "dump",
+    "reach": 5.2,
+    "height": 2.2,
+    "curl": -95,
+    "slew": -90,
+    "boom": 22.63,
+    "stick": -107.08
+   }
+  ],
+  "_": "reach and height: where the teeth's TIP stands in the cab's frame (m out from the slew ring, m above the ground; tip as above); curl, slew in degrees; boom and stick: the two-link answer for that tip at that curl (lengths above), for reference. At the bite the picture moves the tip target to the real trench end (its distance and depth, ground - 1.7 m). Spoil is dumped at slew -90 (the Plough's right): the picture turns the cab so the dump is on the base side (the owner: spoil at the back, toward base), and the scoop opens (curl -95)."
+ },
+ "variants": {
+  "repaired": "plough_hull",
+  "wreck": "plough_wreck",
+  "_": "No damaged model (the owner): damage shows as scorch, drawn by the picture. The wreck is one file (burnt, links gone, the arm slumped)."
+ },
+ "bands": {
+  "wreck": "data/battle/war.json vehicleLooks.wreckAt"
+ },
+ "contacts": [
+  [
+   -1.95,
+   0.0,
+   -1.4
+  ],
+  [
+   -1.3,
+   0.0,
+   -1.4
+  ],
+  [
+   -0.65,
+   0.0,
+   -1.4
+  ],
+  [
+   0.0,
+   0.0,
+   -1.4
+  ],
+  [
+   0.65,
+   0.0,
+   -1.4
+  ],
+  [
+   1.3,
+   0.0,
+   -1.4
+  ],
+  [
+   1.95,
+   0.0,
+   -1.4
+  ],
+  [
+   -1.95,
+   0.0,
+   1.4
+  ],
+  [
+   -1.3,
+   0.0,
+   1.4
+  ],
+  [
+   -0.65,
+   0.0,
+   1.4
+  ],
+  [
+   0.0,
+   0.0,
+   1.4
+  ],
+  [
+   0.65,
+   0.0,
+   1.4
+  ],
+  [
+   1.3,
+   0.0,
+   1.4
+  ],
+  [
+   1.95,
+   0.0,
+   1.4
+  ]
+ ],
+ "wheels": {},
+ "tracks": [],
+ "track_y": 1.4,
+ "track_width": 0.6,
+ "exhaust": [
+  [
+   -0.95,
+   3.3,
+   0.55
+  ]
+ ],
+ "exhaust_dir": [
+  0.0,
+  1.0,
+  0.0
+ ],
+ "crew": {
+  "driver": [
+   0.8,
+   2.15,
+   -0.85
+  ],
+  "mate": [
+   0.4,
+   2.15,
+   -0.85
+  ]
+ },
+ "size": {
+  "long": 9.0,
+  "wide": 3.4,
+  "high": 3.4,
+  "reach": 9.55
+ },
+ "paint": {
+  "zones": "machine",
+  "boom and the counterweight's number": "panel (green): white in the default scheme",
+  "stick": "plates (black in the default scheme)",
+  "band on the stick": "band (alpha)",
+  "cab roof plate": "accent (blue)",
+  "blade face and counterweight": "coat (red)",
+  "unpainted": "iron, rubber, the pale teeth",
+  "wreck": "no paint at all"
+ },
+ "triangles": {
+  "plough_hull": [
+   4340,
+   2564
+  ],
+  "plough_cab": [
+   944,
+   716
+  ],
+  "plough_boom": [
+   412,
+   316
+  ],
+  "plough_stick": [
+   192,
+   192
+  ],
+  "plough_bucket": [
+   368,
+   260
+  ],
+  "plough_blade": [
+   192,
+   192
+  ],
+  "plough_wreck": [
+   5992,
+   4000
+  ]
+ },
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    0,
+    0.6,
+    0
+   ],
+   "half": [
+    2.35,
+    0.6,
+    1.7
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Turret",
+   "centre": [
+    -0.3,
+    1.9,
+    0
+   ],
+   "half": [
+    2.0,
+    0.9,
+    1.5
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ]
+}

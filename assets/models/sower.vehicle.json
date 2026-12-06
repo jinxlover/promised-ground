@@ -1,0 +1,424 @@
+{
+ "_": "The Sower, the rocket truck (Build 5 item 20; tools/blender/build_truck.py). The Mule's chassis. pieces: the hull (one file per state), the mount (Turret: it turns on the bed, turret_at in the hull's frame), the rack (Gun: it pitches about its trunnion, gun_at in the mount's frame; +X along the rockets, toward the cab: it FIRES OVER THE CAB), the legs (fold about legs.at), and one rocket model drawn once per loaded slot. The wreck is one file with everything slumped in it. Axes as every vehicle: X front, Y up, Z right.",
+ "kind": "wheeled",
+ "sink": 0.02,
+ "variants": {
+  "repaired": "sower_hull",
+  "damaged": "sower_hull_damaged",
+  "wreck": "sower_wreck"
+ },
+ "bands": {
+  "_": "Health shares that pick the variant (rules data, not here): below damaged -> the damaged model, at wreck (dead) -> the wreck. Trucks never mend themselves.",
+  "damaged": "data/battle/war.json vehicleLooks.damagedBelow",
+  "wreck": "data/battle/war.json vehicleLooks.wreckAt"
+ },
+ "contacts": [
+  [
+   2.35,
+   0.0,
+   -1.0
+  ],
+  [
+   2.35,
+   0.0,
+   1.0
+  ],
+  [
+   -1.25,
+   0.0,
+   -1.0
+  ],
+  [
+   -1.25,
+   0.0,
+   1.0
+  ],
+  [
+   -2.65,
+   0.0,
+   -1.0
+  ],
+  [
+   -2.65,
+   0.0,
+   1.0
+  ]
+ ],
+ "wheels": {
+  "Wheel_L1": 0.55,
+  "Wheel_R1": 0.55,
+  "Wheel_L2": 0.55,
+  "Wheel_R2": 0.55,
+  "Wheel_L3": 0.55,
+  "Wheel_R3": 0.55
+ },
+ "wheel_side": {
+  "Wheel_L1": "left",
+  "Wheel_R1": "right",
+  "Wheel_L2": "left",
+  "Wheel_R2": "right",
+  "Wheel_L3": "left",
+  "Wheel_R3": "right"
+ },
+ "steer": {
+  "Wheel_L1": 1.0,
+  "Wheel_R1": 1.0
+ },
+ "wheelbase": 4.3,
+ "variant_wheels": {
+  "damaged": {
+   "Wheel_R1": 0.46
+  },
+  "wreck": {
+   "Wheel_L1": 0.32,
+   "Wheel_R1": 0.32,
+   "Wheel_L2": 0.32,
+   "Wheel_R2": 0.32,
+   "Wheel_L3": 0.32,
+   "Wheel_R3": 0.32
+  }
+ },
+ "wreck_drop": 0.23,
+ "driver": {
+  "at": [
+   1.25,
+   1.51,
+   -0.5
+  ],
+  "face": [
+   1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "mate": {
+  "at": [
+   1.25,
+   1.51,
+   0.5
+  ],
+  "face": [
+   1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "exits": [
+  [
+   1.55,
+   0.0,
+   -1.7
+  ],
+  [
+   1.55,
+   0.0,
+   1.7
+  ],
+  [
+   -4.35,
+   0.0,
+   -0.0
+  ]
+ ],
+ "exhaust": [
+  [
+   0.95,
+   2.9,
+   1.24
+  ]
+ ],
+ "exhaust_dir": [
+  0.0,
+  1.0,
+  0.0
+ ],
+ "smoke": {
+  "at": [
+   2.9,
+   1.8,
+   -0.0
+  ],
+  "variants": [
+   "damaged",
+   "wreck"
+  ],
+  "_": "Thin grey over the engine when damaged (thicker lower down the band), black for the wreck's first minute: the numbers are rules data."
+ },
+ "size": {
+  "long": 7.2,
+  "wide": 2.5,
+  "high": 2.95,
+  "cab_roof": 2.63
+ },
+ "collision": [
+  {
+   "node": "Cab",
+   "centre": [
+    1.55,
+    1.85,
+    0
+   ],
+   "half": [
+    0.72,
+    0.72,
+    1.18
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Hood",
+   "centre": [
+    2.9,
+    1.25,
+    0
+   ],
+   "half": [
+    0.7,
+    0.5,
+    0.9
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Bed",
+   "centre": [
+    -1.65,
+    1.6,
+    0
+   ],
+   "half": [
+    1.9,
+    0.5,
+    1.25
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Bed",
+   "centre": [
+    0,
+    0.6,
+    0
+   ],
+   "half": [
+    3.5,
+    0.5,
+    1.2
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": {
+  "Hull": "sower_hull",
+  "Turret": "sower_mount",
+  "Gun": "sower_rack",
+  "Legs": "sower_legs",
+  "Rocket": "sower_rocket"
+ },
+ "turret": "Turret",
+ "gun": "Gun",
+ "turret_at": [
+  -1.85,
+  1.4,
+  -0.0
+ ],
+ "gun_at": [
+  -0.55,
+  1.15,
+  -0.0
+ ],
+ "gun_pitch": {
+  "down": 0.0,
+  "up": 50.0,
+  "rest": 6.0,
+  "fire_least": 8.0,
+  "_": "Degrees, + raises the rack's mouth. down..up: the rack's travel; rest: travelling. fire_least: the lowest pitch a salvo may leave at, so the lower deck's rockets fly clear of the plate behind the cab and the shield over it (worked out from the model, with a degree to spare); below it they would pass through the cab."
+ },
+ "traverse": "the rules' data (rocketTruck); the model turns freely",
+ "muzzle": [
+  2.35,
+  0.33,
+  -0.0
+ ],
+ "rockets": {
+  "count": 16,
+  "model": "sower_rocket",
+  "slots": [
+   [
+    0.3,
+    0.462,
+    0.875
+   ],
+   [
+    0.3,
+    0.462,
+    -0.875
+   ],
+   [
+    0.3,
+    0.462,
+    0.625
+   ],
+   [
+    0.3,
+    0.462,
+    -0.625
+   ],
+   [
+    0.3,
+    0.462,
+    0.375
+   ],
+   [
+    0.3,
+    0.462,
+    -0.375
+   ],
+   [
+    0.3,
+    0.462,
+    0.125
+   ],
+   [
+    0.3,
+    0.462,
+    -0.125
+   ],
+   [
+    0.3,
+    0.172,
+    0.875
+   ],
+   [
+    0.3,
+    0.172,
+    -0.875
+   ],
+   [
+    0.3,
+    0.172,
+    0.625
+   ],
+   [
+    0.3,
+    0.172,
+    -0.625
+   ],
+   [
+    0.3,
+    0.172,
+    0.375
+   ],
+   [
+    0.3,
+    0.172,
+    -0.375
+   ],
+   [
+    0.3,
+    0.172,
+    0.125
+   ],
+   [
+    0.3,
+    0.172,
+    -0.125
+   ]
+  ],
+  "dir": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "length": 1.85,
+  "_": "Tail of each rocket in the rack's frame, in firing order (upper deck first, outside in, left and right in turn). Draw sower_rocket at a slot for every rocket still loaded."
+ },
+ "back_blast": {
+  "from": [
+   -0.25,
+   0.25,
+   -0.0
+  ],
+  "dir": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "_": "In the rack's frame: out behind the rack over the bed and its blast floor. Cone and harm are rules data (weapons.json salvo)."
+ },
+ "legs": {
+  "piece": "sower_legs",
+  "at": [
+   -3.3,
+   0.95,
+   -0.0
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "down": 0.0,
+  "up": 88.0,
+  "feet": [
+   [
+    -3.3,
+    0.0,
+    -0.68
+   ],
+   [
+    -3.3,
+    0.0,
+    0.68
+   ]
+  ],
+  "_": "Exported down (feet on the ground). Degrees about the hull's Z (+ swings the feet forward): up folds them under the bed."
+ },
+ "shield": "fixed: a slatted iron blast shield over the cab roof and a plate behind the cab (no piece)",
+ "crew": {
+  "driver": [
+   1.25,
+   1.51,
+   -0.5
+  ],
+  "layer": [
+   1.25,
+   1.51,
+   0.5
+  ],
+  "loader": [
+   -0.35,
+   1.64,
+   -0.8
+  ]
+ },
+ "paint": {
+  "zones": "machine",
+  "rack's mouth band": "band (alpha): the scheme's band, never fixed orange",
+  "nose number plate": "panel (green)",
+  "shield's orange plate": "accent (blue)",
+  "everything else painted": "plates",
+  "rockets": "unpainted",
+  "wreck": "no paint at all"
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "_": "Written by tools/blender (vehicle_kit). Faces +X, origin on the ground under the middle.",
+ "height": 0.7,
+ "radius": 1.8,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "machine",
+  "bare": [
+   0.2,
+   0.2,
+   0.21
+  ],
+  "rim": [
+   0.42,
+   0.4,
+   0.38
+  ],
+  "number": [
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}
