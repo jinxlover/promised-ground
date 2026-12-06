@@ -26,6 +26,12 @@ public static class KeysPage
     /// <summary>A function key pressed this frame (they type nothing, so the typed letters never show them), or null.</summary>
     public static string? FunctionKey(IReadOnlyList<string> pressed) { for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Functions, pressed[i]) >= 0) return pressed[i]; return null; }
 
+    /// <summary>Review (keys W1): keys that type nothing but a deed may still want: direct control's Shift and Space can be given back after a change, and Ctrl, Tab, Home and the
+    /// like can be chosen. The commander's deeds refuse the modifiers and the arrows (<see cref="KeyMap.Reserved"/>).</summary>
+    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right"];
+    /// <summary>A function key or one of <see cref="Named"/> pressed this frame, or null.</summary>
+    public static string? PressedKey(IReadOnlyList<string> pressed) { if (FunctionKey(pressed) is { } f) return f; for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Named, pressed[i]) >= 0) return pressed[i]; return null; }
+
     /// <summary>Why this key can't be given to this commander's deed, or null if it can (taken by another deed is a swap, asked separately). Refused for every deed: the keys the game
     /// keeps for itself (<see cref="KeyMap.Reserved"/>: Esc, Space, F1, F2, F9, F11, F12, - and +, the camera's). Hiding the interface takes only a function key (F3 to F8, F10): it comes
     /// first of all the keys, so a letter there would be eaten from the build bar and the orders.</summary>
@@ -88,7 +94,7 @@ public static class KeysPage
         ui.Space(6);
         if (_listening is { } deed)
         {
-            ui.Text($"Press a key for: {KeyMap.Says(deed)}", Ui.Glow, 15); var key = FunctionKey(pressed) ?? KeyMap.FromTyped(typed.Length > 0 ? typed[^1..] : "");
+            ui.Text($"Press a key for: {KeyMap.Says(deed)}", Ui.Glow, 15); var key = PressedKey(pressed) ?? KeyMap.FromTyped(typed.Length > 0 ? typed[^1..] : ""); if (pressed.Contains("Escape")) { _listening = null; _why = null; key = null; }
             if (key is not null)
             {
                 if (Refused(map, deed, key) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening

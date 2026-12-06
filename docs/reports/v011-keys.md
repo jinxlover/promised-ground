@@ -29,3 +29,9 @@ Each broken once and seen failing: page draws in both layouts and after a reset 
 ## Questions for the owner
 1. Direct control keys may share a key with a commander key (they act only while driving), but not with Esc, P, F9, F11, F12, the hide key or the Direct control key. Fine?
 2. The page has a small "Direct control" heading over its keys; the commander keys have none. Say if you want one.
+
+## Review
+- Found: the page learnt only letters, digits, signs and function keys. Direct control's Sprint (Shift) and Vault (Space) could never be given back after a change (only by "Reset to default keys"), and Ctrl, Tab, Home and the like could never be chosen, so "rebindable" was half done. Fixed: `KeysPage.PressedKey` also takes Space, Shift, Ctrl, Alt, Tab, Backspace, Home, End, Insert, Delete, PageUp, PageDown and the arrows. The commander's deeds refuse Shift, Ctrl, Alt and the arrows (added to `KeyMap.Reserved`: modifiers are gestures, arrows move the view). Esc while listening now cancels, as the old page said it did.
+- Check added to `Every_direct_control_deed_is_on_the_page` (Sprint given back to Shift through the page; "move" refuses Shift and Up); seen failing once with the old key reading. V011KeysTests and KeyMapTests pass.
+- Read and found sound: camera pictures and lit state, reset (keeps the layout, clears every key incl. direct), reference lists gone, Direct control group in the same key file, PanSpeed clamp/NaN/missing, pan scaling of arrows, W A S D and edge alike, no other game named, labels at most 4 words.
+- Not this track's, for the lead: `PlayApp.Keys` still takes Home for `GoHome()` while C0 put "Headquarters" (ship) on Home; in a war the ship deed takes it first, in a battle Home still goes to the fighting.

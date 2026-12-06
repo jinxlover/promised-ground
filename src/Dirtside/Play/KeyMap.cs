@@ -31,8 +31,8 @@ public sealed class KeyMap
     ];
     /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.</summary>
     public static IEnumerable<string> Reserved(bool wasd) => wasd
-        ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "W", "A", "S", "D"]
-        : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q"];
+        ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right", "W", "A", "S", "D"]
+        : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right"];
     /// <summary>Inside direct control its own keys win over every deed (CONTROLS.md): the defaults of <see cref="Direct"/> and Esc, which always leaves. Precedence: direct control first,
     /// then hide mode, the build bar, the hands, the menu. v0.1.1 (item 10): 1-9 no longer switch men.</summary>
     public static readonly string[] DirectKeys = [.. Direct.Select(d => d.Classic), "Escape"];
