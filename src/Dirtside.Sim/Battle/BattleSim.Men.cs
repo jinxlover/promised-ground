@@ -29,6 +29,7 @@ public sealed partial class BattleSim
         }
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)
+        if (forced && t.Duty == Duty.Hold) { t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Duty = Duty.Fast; t.Way = q.Way; } // the squad's own thinking hasn't reached him yet this order: he goes at once
         if (b.Role == Role.Medic && _w is not null && !forced && MedicDuty(i, ref b, q)) return; // medics: gassed sleepers and the badly wounded to the hospital (BattleSim.War.Medics.cs)
         if (b.Kit != 0 && _w is not null && KitDeeds(i, ref b, q, think, fx)) return; // kit: a smoke tin as they fall back, a charge on a burrow (BattleSim.War.Kit.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
@@ -54,7 +55,7 @@ public sealed partial class BattleSim
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait > _d.Launcher.Reload - RocketNumbers.ReloadShown && !(b.Act == Act.Fire && b.ActTime < 0.4f)) { b.Up = false; Do(ref b, Act.Reload); return; } // the tube's reload, shown
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
         var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && q.Near == 0 && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill * (Step(b.Level)?.Reload ?? 1); fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
-        if (b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
+        if (!forced && b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { /* forced: nobody goes to ground until the squad is there */ if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
         b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt; if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } if (b.Role == Role.Flamer) Flames(i, ref b, w, fx); else Shooting(i, ref b, w, q, fx); return; } // the flamer: BattleSim.Flame.cs
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
         // He stays at his sights a moment after a target is gone.
