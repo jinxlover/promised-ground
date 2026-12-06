@@ -54,7 +54,7 @@ public sealed class LiveAudio : IDisposable
     public static LiveAudio Start(SoundBank bank, IReadOnlyList<Cue> cues, Listener listener, float sceneTime, bool silent,
         float volume, bool muted, bool live = false, MusicPlayer? music = null)
     {
-        var audio = new LiveAudio(new Mixer(bank, cues, Environment.TickCount) { Volume = volume, Muted = muted, Live = live, Music = music }, silent);
+        var audio = new LiveAudio(new Mixer(bank, cues, Environment.TickCount) { Volume = volume, Muted = muted, Live = live, Music = music, Interface = live ? new UiVoices(bank) : null }, silent);
         audio._posted = (sceneTime, 0f, 0, listener, Stopwatch.GetTimestamp());
         audio._thread.Start();
         return audio;
@@ -73,6 +73,13 @@ public sealed class LiveAudio : IDisposable
         lock (_gate)
             foreach (var c in cues)
                 _mixer.Add(c);
+    }
+
+    /// <summary>An interface sound (a click, an order's answer) now, heard even while the battle is paused (<see cref="UiVoices"/>).</summary>
+    public bool Ui(SoundDef def, float extraDb = 0f)
+    {
+        lock (_gate)
+            return _mixer.Interface?.Play(def, extraDb) ?? false;
     }
 
     /// <summary>A live loop (engine, fire, swarm bed) starts now; see <see cref="Mixer.StartLoop"/>.</summary>

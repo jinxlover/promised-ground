@@ -111,12 +111,12 @@ public static class SoundTable
             .Concat([RocketFlight, Airburst155, Delay155, RpgOnHull, SnowBurst, DebrisEarth, DebrisMetal, Strike, ClipPing, Fire,
                 CookoffPop, CookoffCrackle, CookoffSecondary, SmokeHiss, Wind, Step, Crawl]);
 
-    /// <summary>Every bank group the bank must have: the scene's groups and every fallback of the live game's sounds
-    /// (a live sound's own takes may be missing: its fallback plays until they come).</summary>
+    /// <summary>Every bank group the bank must have: the scene's groups, the live game's own takes (Build 4: every live sound has real
+    /// takes, so a missing one is a broken bank) and any fallback still named.</summary>
     public static IEnumerable<string> Groups()
     {
         var scene = SceneDefs().SelectMany(d => d.Far is null ? [d.Near] : new[] { d.Near, d.Far });
-        var fallbacks = AudioData.Current.Sounds.Values.SelectMany(d => new[] { d.Fallback, d.FarFallback }).OfType<string>();
-        return scene.Concat(fallbacks).Distinct();
+        var live = AudioData.Current.Sounds.Values.SelectMany(d => new[] { d.Near, d.Far, d.Fallback, d.FarFallback }.Concat(d.Layers ?? [])).OfType<string>();
+        return scene.Concat(live).Distinct();
     }
 }
