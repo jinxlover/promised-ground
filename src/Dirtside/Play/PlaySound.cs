@@ -62,7 +62,7 @@ public sealed class PlaySound : IDisposable
 /// <item>Bodies, in one pass: the swarm and its chitter and links (<see cref="PlayBugSound"/>), engines of the nearest vehicles by speed,
 /// the shovels of the nearest diggers.</item>
 /// <item>Shells in flight (<see cref="BattleSim.CopyShells"/>): the incoming sound before they land. Rockets: a flight loop from ignition to end.</item>
-/// <item>The war's buildings: furnaces, boilers, steam engines, pumps, electric mines (buildings and yard things) and running belts hum while they work.</item>
+/// <item>The war's buildings: furnaces, boilers, and steam engines (buildings and yard things) hum while they work. Pumps, electric mines and belts are silent (the owner, Build 5: "Have no pump or belt sounds please").</item>
 /// <item>Far fighting: the distant battle bed. The interface: a click per press, an answer per order (read from the battle's recording).</item>
 /// </list>
 /// Only the loudest few of each kind per tick are passed on (data/audio.json "hooks"). Its cues and lists are its own, filled again each tick:
@@ -79,7 +79,7 @@ public sealed class Hearing
     private readonly Cue[] _send;
     private readonly SoundDef _rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar, _blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter,
         _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research,
-        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant, _smoke, _gas;
+        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _furnace, _boiler, _steamEngine, _uiClick, _uiOrder, _distant, _smoke, _gas;
     private readonly PlayBugSound _bugs;
     private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops;
     private int _seed;
@@ -106,7 +106,7 @@ public sealed class Hearing
     private readonly ShellView[] _shellsNow = new ShellView[512];
     private readonly BuildingNow[] _buildings = new BuildingNow[2048];
     private readonly SteamPiece[] _steam = new SteamPiece[512];
-    private readonly YardView[] _yards = new YardView[16]; private readonly YardThing[] _things = new YardThing[2048]; private readonly LaneStrip[] _lanes = new LaneStrip[1024];
+    private readonly YardView[] _yards = new YardView[16]; private readonly YardThing[] _things = new YardThing[2048];
     private readonly float[] _machD; private readonly Vector3[] _machAt; private readonly SoundDef?[] _machDef; private readonly long[] _machKey; private int _machN;
     private double _farHeat, _lastTick = double.NegativeInfinity; private long _tick;
     // The interface.
@@ -127,8 +127,8 @@ public sealed class Hearing
         (_blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter, _shellFlight) = (S("blast_155"), S("blast_81"), S("blast_grenade"), S("hit_body"), S("hit_bug"), S("debris_after"), S("shell_flight"));
         (_humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire) = (S("human_death"), S("bug_death"), S("bug_death_mass"), S("glue_spray"), S("glue_splash"), S("fuel_burst"), S("fire_loop"));
         (_builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research, _thump, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("alarm"), S("horn"), S("research"), S("thump"), S("heave"));
-        (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"), S("belt"));
-        (_furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("pump"), S("ui_click"), S("ui_order"), S("distant_battle"));
+        (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"));
+        (_furnace, _boiler, _steamEngine, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("ui_click"), S("ui_order"), S("distant_battle"));
         (_smoke, _gas) = (S("smoke_burst"), S("bug_gas"));
         _bugs = new PlayBugSound(output);
         _engines = new LoopSet(Math.Max(1, _k.Engines), _truck); _machines = new LoopSet(Math.Max(1, _k.Machines), _furnace); _fires = new LoopSet(Math.Max(1, _k.Fires), _fire);
@@ -408,7 +408,7 @@ public sealed class Hearing
 
     private SoundDef? MachineSound(Purpose p) => p switch
     {
-        Purpose.HandFurnace or Purpose.ElectricFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, Purpose.Pump or Purpose.ElectricMine => _pump, _ => null,
+        Purpose.HandFurnace or Purpose.ElectricFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, _ => null, // pumps and electric mines (which had the pump's hum) are silent, as belts
     };
 
     private void KeepMachine(long key, SoundDef def, Vector3 at)
@@ -420,7 +420,7 @@ public sealed class Hearing
         (_machD[n], _machAt[n], _machDef[n], _machKey[n]) = (d, at, def, key);
     }
 
-    /// <summary>The war's machines that work now hum: furnaces, boilers, steam engines, pumps, electric mines (buildings and things in yards), and running belts.</summary>
+    /// <summary>The war's machines that work now hum: furnaces, boilers, and steam engines (buildings and things in yards). Pumps, electric mines and belts play nothing (the owner, Build 5).</summary>
     private void Machines(IWar war, ISimView sim)
     {
         _machN = 0; var kinds = war.BuildingKinds;
@@ -446,9 +446,6 @@ public sealed class Hearing
                 float x = ox + (t.CellX + 0.5f) * cell, z = oz + (t.CellZ + 0.5f) * cell;
                 KeepMachine((long)(yard.Number + 1) << 40 | (long)(t.CellX & 0xFFFFF) << 20 | (uint)(t.CellZ & 0xFFFFF), def, new Vector3(x, sim.Ground(x, z) + 1f, z));
             }
-            var lanes = war.CopyLanes(yard.Number, _lanes); double sx = 0, sz = 0; var moving = 0;
-            for (var i = 0; i < lanes; i++) if (_lanes[i].Speed > 0) { sx += (_lanes[i].FromX + _lanes[i].ToX) * 0.5 + 0.5; sz += (_lanes[i].FromZ + _lanes[i].ToZ) * 0.5 + 0.5; moving++; }
-            if (moving > 0) { float x = ox + (float)(sx / moving) * cell, z = oz + (float)(sz / moving) * cell; KeepMachine(-1L - yard.Number, _belt, new Vector3(x, sim.Ground(x, z) + 0.5f, z)); }
         }
         _machines.Begin();
         for (var i = 0; i < _machN; i++) _machines.Want(_out, _machKey[i], _machDef[i]!, _machAt[i], seed: (int)_machKey[i]);

@@ -90,6 +90,9 @@ public sealed class AudioData
     public required SwarmData Swarm { get; init; }
     /// <summary>The live game's sounds by name (rifle, blast_155, wind ...).</summary>
     public IReadOnlyDictionary<string, SoundDef> Sounds { get; private init; } = new Dictionary<string, SoundDef>();
+    /// <summary>Sounds whose new takes wait for the owner's yes on the listening board (data/audio.json "waiting"): their groups may be
+    /// missing from the bank, and then they play nothing. Every other sound must have its takes.</summary>
+    public IReadOnlySet<string> Waiting { get; private init; } = new HashSet<string>();
     public required SceneSounds Scene { get; init; }
     public required MusicData Music { get; init; }
     /// <summary>How happenings become sounds in the live game (optional block "hooks").</summary>
@@ -161,6 +164,14 @@ public sealed class AudioData
             var sounds = new Dictionary<string, SoundDef>();
             foreach (var s in p.Child(root, "sounds", "the file").EnumerateObject())
                 if (s.Name != "_") sounds[s.Name] = p.Def(s.Value, $"sound {s.Name}", s.Name);
+            var waiting = new HashSet<string>();
+            if (root.TryGetProperty("waiting"u8, out var wl))
+            {
+                if (wl.ValueKind != JsonValueKind.Array) throw p.Wrong("waiting", "should be a list of sound names");
+                foreach (var w in wl.EnumerateArray())
+                    if (w.ValueKind != JsonValueKind.String || w.GetString() is not { } name || !sounds.ContainsKey(name)) throw p.Wrong("waiting", $"\"{w}\" is not a sound in \"sounds\"");
+                    else waiting.Add(name);
+            }
             var scene = p.Child(root, "scene", "the file");
             SoundDef One(string name) => p.Def(p.Child(scene, name, "scene"), $"scene {name}", name);
             Dictionary<string, SoundDef> Table(string name)
@@ -224,6 +235,7 @@ public sealed class AudioData
                 Swarm = new SwarmData((int)p.Number(swarm, "grid", "swarm"), p.Number(swarm, "chitterPerSecond", "swarm"), p.Number(swarm, "chitterWithin", "swarm"),
                     p.Number(swarm, "chitterMaxZoom", "swarm"), (int)p.Number(swarm, "deathsPerTick", "swarm"), (int)p.Number(swarm, "massDeathCount", "swarm")),
                 Sounds = sounds,
+                Waiting = waiting,
                 Scene = new SceneSounds(weapons, Table("launchers"), Table("munitions"), vehicles, One("airburst155"), One("delay155"), One("rpgOnHull"), One("snowBurst"),
                     One("debrisEarth"), One("debrisMetal"), One("strike"), One("clipPing"), One("rocketFlight"), One("fire"), One("cookoffPop"), One("cookoffCrackle"),
                     One("cookoffSecondary"), One("smokeHiss"), One("wind"), One("step"), One("crawl")),

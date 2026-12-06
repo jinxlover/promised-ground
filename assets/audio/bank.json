@@ -1280,38 +1280,6 @@
     "Seconds": 0.63
   },
   {
-    "Group": "gun_howitzer_near",
-    "File": "gun_howitzer_near__0.wav",
-    "Source": "Free Firearm Sound Library: Savage 10 .300 Blackout/T_17P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.76
-  },
-  {
-    "Group": "gun_howitzer_near",
-    "File": "gun_howitzer_near__1.wav",
-    "Source": "Free Firearm Sound Library: 1917/B_16P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.89
-  },
-  {
-    "Group": "gun_howitzer_near",
-    "File": "gun_howitzer_near__2.wav",
-    "Source": "Free Firearm Sound Library: Mosin Nagant/M_26P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.96
-  },
-  {
-    "Group": "gun_howitzer_near",
-    "File": "gun_howitzer_near__3.wav",
-    "Source": "Free Firearm Sound Library: Tikka/W_24P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.83
-  },
-  {
     "Group": "gun_howitzer_far",
     "File": "gun_howitzer_far__0.wav",
     "Source": "Free Firearm Sound Library: 1917/B_16P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -1488,38 +1456,6 @@
     "Seconds": 4.0
   },
   {
-    "Group": "shell_incoming",
-    "File": "shell_incoming__0.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.7
-  },
-  {
-    "Group": "shell_incoming",
-    "File": "shell_incoming__1.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.7
-  },
-  {
-    "Group": "shell_incoming",
-    "File": "shell_incoming__2.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.7
-  },
-  {
-    "Group": "shell_incoming",
-    "File": "shell_incoming__3.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.7
-  },
-  {
     "Group": "exp_crack",
     "File": "exp_crack__0.wav",
     "Source": "Free Firearm Sound Library: Mossberg/N_26P.wav; Kenney Sci-fi Sounds: explosionCrunch_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -1566,38 +1502,6 @@
     "Recorded": true,
     "Loop": false,
     "Seconds": 0.43
-  },
-  {
-    "Group": "exp_155_body",
-    "File": "exp_155_body__0.wav",
-    "Source": "Kenney Sci-fi Sounds: explosionCrunch_002.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 3.78
-  },
-  {
-    "Group": "exp_155_body",
-    "File": "exp_155_body__1.wav",
-    "Source": "Kenney Sci-fi Sounds: explosionCrunch_003.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 4.12
-  },
-  {
-    "Group": "exp_155_body",
-    "File": "exp_155_body__2.wav",
-    "Source": "Kenney Sci-fi Sounds: explosionCrunch_004.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 5.2
-  },
-  {
-    "Group": "exp_155_body",
-    "File": "exp_155_body__3.wav",
-    "Source": "Kenney Sci-fi Sounds: explosionCrunch_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 3.36
   },
   {
     "Group": "exp_81_body",
@@ -1760,238 +1664,6 @@
     "Seconds": 1.46
   },
   {
-    "Group": "body_thud",
-    "File": "body_thud__0.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.3545
-  },
-  {
-    "Group": "body_thud",
-    "File": "body_thud__1.wav",
-    "Source": "80 CC0 creature SFX: eat_02.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.37
-  },
-  {
-    "Group": "body_thud",
-    "File": "body_thud__2.wav",
-    "Source": "80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.34
-  },
-  {
-    "Group": "body_thud",
-    "File": "body_thud__3.wav",
-    "Source": "80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.39
-  },
-  {
-    "Group": "body_thud",
-    "File": "body_thud__4.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.36
-  },
-  {
-    "Group": "collapse",
-    "File": "collapse__0.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: spit_01.ogg; 80 CC0 creature SFX: spit_02.ogg; 80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: explosionCrunch_002.ogg; Kenney Sci-fi Sounds: impactMetal_000.ogg; Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_003.ogg; Kenney Sci-fi Sounds: impactMetal_004.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.67
-  },
-  {
-    "Group": "collapse",
-    "File": "collapse__1.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: spit_01.ogg; 80 CC0 creature SFX: spit_02.ogg; 80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: explosionCrunch_003.ogg; Kenney Sci-fi Sounds: impactMetal_000.ogg; Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_002.ogg; Kenney Sci-fi Sounds: impactMetal_003.ogg; Kenney Sci-fi Sounds: impactMetal_004.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 3.46
-  },
-  {
-    "Group": "collapse",
-    "File": "collapse__2.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: spit_01.ogg; 80 CC0 creature SFX: spit_02.ogg; 80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: explosionCrunch_004.ogg; Kenney Sci-fi Sounds: impactMetal_000.ogg; Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_002.ogg; Kenney Sci-fi Sounds: impactMetal_003.ogg; Kenney Sci-fi Sounds: impactMetal_004.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 3.88
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__0.wav",
-    "Source": "80 CC0 creature SFX: bug_01.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.41
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__1.wav",
-    "Source": "80 CC0 creature SFX: bug_02.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.27
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__2.wav",
-    "Source": "80 CC0 creature SFX: bug_03.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.4
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__3.wav",
-    "Source": "80 CC0 creature SFX: bug_04.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.47
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__4.wav",
-    "Source": "80 CC0 creature SFX: alien_01.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.3273
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__5.wav",
-    "Source": "80 CC0 creature SFX: alien_04.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.4554
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__6.wav",
-    "Source": "80 CC0 creature SFX: alien_05.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.41
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__7.wav",
-    "Source": "80 CC0 creature SFX: alien_06.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.4
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__8.wav",
-    "Source": "80 CC0 creature SFX: misc_06.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.37
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__9.wav",
-    "Source": "80 CC0 creature SFX: misc_07.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.31
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__10.wav",
-    "Source": "80 CC0 creature SFX: eat_03.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.23
-  },
-  {
-    "Group": "bug_chitter",
-    "File": "bug_chitter__11.wav",
-    "Source": "80 CC0 creature SFX: monster_05.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.34
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__0.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: hurt_01.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.83
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__1.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: hurt_02.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.8
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__2.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: hurt_03.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.72
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__3.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: hurt_04.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.75
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__4.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: hurt_05.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.8
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__5.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: hurt_01.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.83
-  },
-  {
-    "Group": "bug_death",
-    "File": "bug_death__6.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: hurt_02.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.8
-  },
-  {
-    "Group": "bug_death_mass",
-    "File": "bug_death_mass__0.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: hurt_01.ogg; 80 CC0 creature SFX: hurt_02.ogg; 80 CC0 creature SFX: hurt_03.ogg; 80 CC0 creature SFX: hurt_04.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.41
-  },
-  {
-    "Group": "bug_death_mass",
-    "File": "bug_death_mass__1.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; 80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; 80 CC0 creature SFX: hurt_01.ogg; 80 CC0 creature SFX: hurt_02.ogg; 80 CC0 creature SFX: hurt_04.ogg; 80 CC0 creature SFX: hurt_05.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.26
-  },
-  {
     "Group": "bug_swarm_bed",
     "File": "bug_swarm_bed__0.wav",
     "Source": "80 CC0 creature SFX: alien_01.ogg; 80 CC0 creature SFX: alien_04.ogg; 80 CC0 creature SFX: alien_05.ogg; 80 CC0 creature SFX: alien_06.ogg; 80 CC0 creature SFX: bug_01.ogg; 80 CC0 creature SFX: bug_02.ogg; 80 CC0 creature SFX: bug_03.ogg; 80 CC0 creature SFX: bug_04.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: misc_06.ogg; 80 CC0 creature SFX: misc_07.ogg; 80 CC0 creature SFX: monster_05.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Sci-fi Sounds: spaceEngineLow_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -2024,118 +1696,6 @@
     "Seconds": 10.0
   },
   {
-    "Group": "glue_spray",
-    "File": "glue_spray__0.wav",
-    "Source": "80 CC0 creature SFX: spit_01.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.53
-  },
-  {
-    "Group": "glue_spray",
-    "File": "glue_spray__1.wav",
-    "Source": "80 CC0 creature SFX: spit_02.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.84
-  },
-  {
-    "Group": "glue_spray",
-    "File": "glue_spray__2.wav",
-    "Source": "80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.6
-  },
-  {
-    "Group": "glue_spray",
-    "File": "glue_spray__3.wav",
-    "Source": "80 CC0 creature SFX: spit_01.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.6
-  },
-  {
-    "Group": "glue_spray",
-    "File": "glue_spray__4.wav",
-    "Source": "80 CC0 creature SFX: spit_02.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.75
-  },
-  {
-    "Group": "glue_splash",
-    "File": "glue_splash__0.wav",
-    "Source": "80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.34
-  },
-  {
-    "Group": "glue_splash",
-    "File": "glue_splash__1.wav",
-    "Source": "80 CC0 creature SFX: burble_02.ogg; 80 CC0 creature SFX: eat_02.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.1
-  },
-  {
-    "Group": "glue_splash",
-    "File": "glue_splash__2.wav",
-    "Source": "80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.35
-  },
-  {
-    "Group": "glue_splash",
-    "File": "glue_splash__3.wav",
-    "Source": "80 CC0 creature SFX: burble_02.ogg; 80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.1
-  },
-  {
-    "Group": "glue_splash",
-    "File": "glue_splash__4.wav",
-    "Source": "80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.35
-  },
-  {
-    "Group": "fuel_whoomp",
-    "File": "fuel_whoomp__0.wav",
-    "Source": "Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.13
-  },
-  {
-    "Group": "fuel_whoomp",
-    "File": "fuel_whoomp__1.wav",
-    "Source": "Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.09
-  },
-  {
-    "Group": "fuel_whoomp",
-    "File": "fuel_whoomp__2.wav",
-    "Source": "Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.09
-  },
-  {
-    "Group": "fuel_whoomp",
-    "File": "fuel_whoomp__3.wav",
-    "Source": "Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.1
-  },
-  {
     "Group": "heave",
     "File": "heave__0.wav",
     "Source": "80 CC0 creature SFX: monster_04.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -2166,38 +1726,6 @@
     "Recorded": true,
     "Loop": false,
     "Seconds": 2.03
-  },
-  {
-    "Group": "soil_pour",
-    "File": "soil_pour__0.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.88
-  },
-  {
-    "Group": "soil_pour",
-    "File": "soil_pour__1.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.91
-  },
-  {
-    "Group": "soil_pour",
-    "File": "soil_pour__2.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.96
-  },
-  {
-    "Group": "soil_pour",
-    "File": "soil_pour__3.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; 80 CC0 creature SFX: eat_02.ogg; 80 CC0 creature SFX: eat_03.ogg; 80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: slime_001.ogg; Kenney Interface Sounds: scratch_001.ogg; Kenney Interface Sounds: scratch_002.ogg; Kenney Interface Sounds: scratch_003.ogg; Kenney Interface Sounds: scratch_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.96
   },
   {
     "Group": "hit_shell",
@@ -2248,54 +1776,6 @@
     "Seconds": 0.16
   },
   {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__0.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.27
-  },
-  {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__1.wav",
-    "Source": "80 CC0 creature SFX: eat_02.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.2796
-  },
-  {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__2.wav",
-    "Source": "80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.22
-  },
-  {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__3.wav",
-    "Source": "80 CC0 creature SFX: eat_04.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.26
-  },
-  {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__4.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.26
-  },
-  {
-    "Group": "hit_flesh",
-    "File": "hit_flesh__5.wav",
-    "Source": "80 CC0 creature SFX: eat_02.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.2459
-  },
-  {
     "Group": "kit_fall",
     "File": "kit_fall__0.wav",
     "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: impactMetal_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg; Kenney Interface Sounds: drop_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -2336,94 +1816,6 @@
     "Seconds": 0.24
   },
   {
-    "Group": "build_clank",
-    "File": "build_clank__0.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.26
-  },
-  {
-    "Group": "build_clank",
-    "File": "build_clank__1.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_002.ogg; Kenney Sci-fi Sounds: impactMetal_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.17
-  },
-  {
-    "Group": "build_clank",
-    "File": "build_clank__2.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.2
-  },
-  {
-    "Group": "build_clank",
-    "File": "build_clank__3.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_000.ogg; Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: impactMetal_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.99
-  },
-  {
-    "Group": "build_clank",
-    "File": "build_clank__4.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 1.0
-  },
-  {
-    "Group": "dig",
-    "File": "dig__0.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.74
-  },
-  {
-    "Group": "dig",
-    "File": "dig__1.wav",
-    "Source": "80 CC0 creature SFX: eat_02.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: scratch_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.73
-  },
-  {
-    "Group": "dig",
-    "File": "dig__2.wav",
-    "Source": "80 CC0 creature SFX: eat_03.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.61
-  },
-  {
-    "Group": "dig",
-    "File": "dig__3.wav",
-    "Source": "80 CC0 creature SFX: eat_04.ogg; Kenney Interface Sounds: drop_001.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.72
-  },
-  {
-    "Group": "dig",
-    "File": "dig__4.wav",
-    "Source": "80 CC0 creature SFX: eat_01.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_005.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.74
-  },
-  {
-    "Group": "dig",
-    "File": "dig__5.wav",
-    "Source": "80 CC0 creature SFX: eat_02.ogg; Kenney Interface Sounds: drop_002.ogg; Kenney Interface Sounds: drop_003.ogg; Kenney Interface Sounds: drop_004.ogg; Kenney Interface Sounds: scratch_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.72
-  },
-  {
     "Group": "thump",
     "File": "thump__0.wav",
     "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -2454,214 +1846,6 @@
     "Recorded": true,
     "Loop": false,
     "Seconds": 0.93
-  },
-  {
-    "Group": "truck_idle",
-    "File": "truck_idle__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_002.ogg; Kenney Sci-fi Sounds: spaceEngineSmall_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "truck_idle",
-    "File": "truck_idle__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_002.ogg; Kenney Sci-fi Sounds: spaceEngineSmall_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "plough_run",
-    "File": "plough_run__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: spaceEngineLow_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "plough_run",
-    "File": "plough_run__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: spaceEngineLow_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "tank_engine",
-    "File": "tank_engine__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_001.ogg; Kenney Sci-fi Sounds: spaceEngineLow_000.ogg; Kenney Sci-fi Sounds: spaceEngine_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "tank_engine",
-    "File": "tank_engine__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_001.ogg; Kenney Sci-fi Sounds: spaceEngineLow_004.ogg; Kenney Sci-fi Sounds: spaceEngine_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "belt_run",
-    "File": "belt_run__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "belt_run",
-    "File": "belt_run__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "furnace_roar",
-    "File": "furnace_roar__0.wav",
-    "Source": "Kenney Sci-fi Sounds: spaceEngineLow_002.ogg; Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "furnace_roar",
-    "File": "furnace_roar__1.wav",
-    "Source": "Kenney Sci-fi Sounds: spaceEngineLow_002.ogg; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "boiler_hiss",
-    "File": "boiler_hiss__0.wav",
-    "Source": "Kenney Sci-fi Sounds: spaceEngineSmall_003.ogg; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "boiler_hiss",
-    "File": "boiler_hiss__1.wav",
-    "Source": "Kenney Sci-fi Sounds: spaceEngineSmall_003.ogg; Kenney Sci-fi Sounds: thrusterFire_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "steam_engine",
-    "File": "steam_engine__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "steam_engine",
-    "File": "steam_engine__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "pump_run",
-    "File": "pump_run__0.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_002.ogg; Kenney Sci-fi Sounds: spaceEngineSmall_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "pump_run",
-    "File": "pump_run__1.wav",
-    "Source": "Kenney Sci-fi Sounds: engineCircular_002.ogg; Kenney Sci-fi Sounds: spaceEngineSmall_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "fire_burn",
-    "File": "fire_burn__0.wav",
-    "Source": "Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Free Firearm Sound Library: SKS/U_14P.wav; Free Firearm Sound Library: Tikka/W_29P.wav; Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "fire_burn",
-    "File": "fire_burn__1.wav",
-    "Source": "Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Free Firearm Sound Library: SKS/U_14P.wav; Free Firearm Sound Library: Tikka/W_29P.wav; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "wind_field",
-    "File": "wind_field__0.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 16.0
-  },
-  {
-    "Group": "wind_field",
-    "File": "wind_field__1.wav",
-    "Source": "Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 16.0
-  },
-  {
-    "Group": "war_far",
-    "File": "war_far__0.wav",
-    "Source": "Free Firearm Sound Library: 1917/B_24P.wav; Free Firearm Sound Library: AK-47/C_28P.wav; Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 20.0
-  },
-  {
-    "Group": "war_far",
-    "File": "war_far__1.wav",
-    "Source": "Free Firearm Sound Library: 1917/B_24P.wav; Free Firearm Sound Library: AK-47/C_28P.wav; Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 20.0
-  },
-  {
-    "Group": "siren",
-    "File": "siren__0.wav",
-    "Source": "Kenney Sci-fi Sounds: forceField_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 4.35
-  },
-  {
-    "Group": "siren",
-    "File": "siren__1.wav",
-    "Source": "Kenney Sci-fi Sounds: forceField_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 4.35
-  },
-  {
-    "Group": "horn",
-    "File": "horn__0.wav",
-    "Source": "Kenney Sci-fi Sounds: forceField_002.ogg; Kenney Interface Sounds: bong_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.01
-  },
-  {
-    "Group": "horn",
-    "File": "horn__1.wav",
-    "Source": "Kenney Sci-fi Sounds: forceField_003.ogg; Kenney Interface Sounds: bong_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 2.0
   },
   {
     "Group": "ui_click",
@@ -2792,59 +1976,843 @@
     "Seconds": 0.47
   },
   {
-    "Group": "smoke_burst",
-    "File": "smoke_burst__0.wav",
-    "Source": "Free Firearm Sound Library: Nova/O_21P.wav; Kenney Sci-fi Sounds: thrusterFire_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__0.wav",
+    "Source": "game take bug_chitter__1.wav (80 CC0 creature SFX: bug_02.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 1.35
+    "Seconds": 0.26
   },
   {
-    "Group": "smoke_burst",
-    "File": "smoke_burst__1.wav",
-    "Source": "Free Firearm Sound Library: Mossberg/N_30P.wav; Kenney Sci-fi Sounds: thrusterFire_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__1.wav",
+    "Source": "Freesound 459476 \"Hissing Cockroach\" by Spoxe (CC0, https://freesound.org/people/Spoxe/sounds/459476/), from 7.20 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 1.35
+    "Seconds": 0.7
   },
   {
-    "Group": "smoke_burst",
-    "File": "smoke_burst__2.wav",
-    "Source": "Free Firearm Sound Library: Model 12/K_22P.wav; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__2.wav",
+    "Source": "Freesound 761559 \"crab walking\" by stuniverso (CC0, https://freesound.org/people/stuniverso/sounds/761559/), from 0.27 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 1.35
+    "Seconds": 0.66
   },
   {
-    "Group": "smoke_burst",
-    "File": "smoke_burst__3.wav",
-    "Source": "Free Firearm Sound Library: Nova/O_21P.wav; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__3.wav",
+    "Source": "Freesound 761559 \"crab walking\" by stuniverso (CC0, https://freesound.org/people/stuniverso/sounds/761559/), from 0.65 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__4.wav",
+    "Source": "Freesound 761559 \"crab walking\" by stuniverso (CC0, https://freesound.org/people/stuniverso/sounds/761559/), from 1.05 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.69
+  },
+  {
+    "Group": "bug_chitter_pick",
+    "File": "bug_chitter_pick__5.wav",
+    "Source": "game take bug_chitter__1.wav (80 CC0 creature SFX: bug_02.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.29
+  },
+  {
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__0.wav",
+    "Source": "Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/), from 0.03 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
     "Seconds": 1.28
   },
   {
-    "Group": "bug_gas",
-    "File": "bug_gas__0.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_002.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__1.wav",
+    "Source": "Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/), from 1.05 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 5.0
+    "Seconds": 1.22
   },
   {
-    "Group": "bug_gas",
-    "File": "bug_gas__1.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__2.wav",
+    "Source": "Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/), from 0.10 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 4.61
+    "Seconds": 0.56
   },
   {
-    "Group": "bug_gas",
-    "File": "bug_gas__2.wav",
-    "Source": "80 CC0 creature SFX: breath.ogg; Kenney Sci-fi Sounds: thrusterFire_004.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__3.wav",
+    "Source": "Freesound 453769 \"blood squirt gob splash sponge.flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/453769/), from 0.10 s (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": false,
-    "Seconds": 4.57
+    "Seconds": 0.97
+  },
+  {
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__4.wav",
+    "Source": "Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/), from 0.03 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "bug_death_pick",
+    "File": "bug_death_pick__5.wav",
+    "Source": "Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/), from 1.05 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.33
+  },
+  {
+    "Group": "bug_death_mass_pick",
+    "File": "bug_death_mass_pick__0.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.32
+  },
+  {
+    "Group": "bug_death_mass_pick",
+    "File": "bug_death_mass_pick__1.wav",
+    "Source": "Freesound 453769 \"blood squirt gob splash sponge.flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/453769/), from 0.10 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.97
+  },
+  {
+    "Group": "bug_death_mass_pick",
+    "File": "bug_death_mass_pick__2.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.35
+  },
+  {
+    "Group": "bug_gas_pick",
+    "File": "bug_gas_pick__0.wav",
+    "Source": "Freesound 88461 \"FuiteDeGaz.wav\" by davidou (CC0, https://freesound.org/people/davidou/sounds/88461/), from 1.39 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.25
+  },
+  {
+    "Group": "bug_gas_pick",
+    "File": "bug_gas_pick__1.wav",
+    "Source": "Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/), from 0.70 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.56
+  },
+  {
+    "Group": "bug_gas_pick",
+    "File": "bug_gas_pick__2.wav",
+    "Source": "Freesound 88461 \"FuiteDeGaz.wav\" by davidou (CC0, https://freesound.org/people/davidou/sounds/88461/), from 1.39 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.45
+  },
+  {
+    "Group": "glue_spray_pick",
+    "File": "glue_spray_pick__0.wav",
+    "Source": "game take glue_spray__2.wav (80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.53
+  },
+  {
+    "Group": "glue_spray_pick",
+    "File": "glue_spray_pick__1.wav",
+    "Source": "game take glue_spray__2.wav (80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.57
+  },
+  {
+    "Group": "glue_spray_pick",
+    "File": "glue_spray_pick__2.wav",
+    "Source": "game take glue_spray__2.wav (80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.49
+  },
+  {
+    "Group": "glue_spray_pick",
+    "File": "glue_spray_pick__3.wav",
+    "Source": "game take glue_spray__2.wav (80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.62
+  },
+  {
+    "Group": "glue_spray_pick",
+    "File": "glue_spray_pick__4.wav",
+    "Source": "game take glue_spray__2.wav (80 CC0 creature SFX: spit_03.ogg; Kenney Sci-fi Sounds: slime_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "glue_splash_pick",
+    "File": "glue_splash_pick__0.wav",
+    "Source": "game take glue_splash__2.wav (80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.34
+  },
+  {
+    "Group": "glue_splash_pick",
+    "File": "glue_splash_pick__1.wav",
+    "Source": "game take glue_splash__2.wav (80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.46
+  },
+  {
+    "Group": "glue_splash_pick",
+    "File": "glue_splash_pick__2.wav",
+    "Source": "game take glue_splash__2.wav (80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.23
+  },
+  {
+    "Group": "glue_splash_pick",
+    "File": "glue_splash_pick__3.wav",
+    "Source": "game take glue_splash__2.wav (80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.59
+  },
+  {
+    "Group": "glue_splash_pick",
+    "File": "glue_splash_pick__4.wav",
+    "Source": "game take glue_splash__2.wav (80 CC0 creature SFX: burble_01.ogg; 80 CC0 creature SFX: eat_03.ogg; Kenney Sci-fi Sounds: slime_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.13
+  },
+  {
+    "Group": "shell_flight_pick",
+    "File": "shell_flight_pick__0.wav",
+    "Source": "Freesound 241840 \"Incoming mortar 1\" by Zagge28 (CC0, https://freesound.org/people/Zagge28/sounds/241840/), from 0.07 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.53
+  },
+  {
+    "Group": "shell_flight_pick",
+    "File": "shell_flight_pick__1.wav",
+    "Source": "Freesound 241840 \"Incoming mortar 1\" by Zagge28 (CC0, https://freesound.org/people/Zagge28/sounds/241840/), from 0.07 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.67
+  },
+  {
+    "Group": "shell_flight_pick",
+    "File": "shell_flight_pick__2.wav",
+    "Source": "Freesound 241840 \"Incoming mortar 1\" by Zagge28 (CC0, https://freesound.org/people/Zagge28/sounds/241840/), from 0.07 s, tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "shell_flight_pick",
+    "File": "shell_flight_pick__3.wav",
+    "Source": "Freesound 241840 \"Incoming mortar 1\" by Zagge28 (CC0, https://freesound.org/people/Zagge28/sounds/241840/), from 0.07 s, tape speed -3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.82
+  },
+  {
+    "Group": "howitzer_fire_pick",
+    "File": "howitzer_fire_pick__0.wav",
+    "Source": "game take gun_howitzer_near__0.wav (Free Firearm Sound Library: Savage 10 .300 Blackout/T_17P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.69
+  },
+  {
+    "Group": "howitzer_fire_pick",
+    "File": "howitzer_fire_pick__1.wav",
+    "Source": "game take gun_howitzer_near__1.wav (Free Firearm Sound Library: 1917/B_16P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.86
+  },
+  {
+    "Group": "howitzer_fire_pick",
+    "File": "howitzer_fire_pick__2.wav",
+    "Source": "game take gun_howitzer_near__2.wav (Free Firearm Sound Library: Mosin Nagant/M_26P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.91
+  },
+  {
+    "Group": "howitzer_fire_pick",
+    "File": "howitzer_fire_pick__3.wav",
+    "Source": "game take gun_howitzer_near__3.wav (Free Firearm Sound Library: Tikka/W_24P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.78
+  },
+  {
+    "Group": "howitzer_fire_pick",
+    "File": "howitzer_fire_pick__4.wav",
+    "Source": "Freesound 486026 \"R12-28-Cannon Shot and Whistling.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/486026/), from 0.19 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.72
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__0.wav",
+    "Source": "Freesound 209769 \"Explosion Distant\" by Johnnyfarmer (CC0, https://freesound.org/people/Johnnyfarmer/sounds/209769/), from 0.33 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.92
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__1.wav",
+    "Source": "Freesound 209769 \"Explosion Distant\" by Johnnyfarmer (CC0, https://freesound.org/people/Johnnyfarmer/sounds/209769/), from 4.82 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.63
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__2.wav",
+    "Source": "Freesound 320788 \"distant explosions\" by Kostrava (CC0, https://freesound.org/people/Kostrava/sounds/320788/), from 30.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.98
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__3.wav",
+    "Source": "Freesound 320788 \"distant explosions\" by Kostrava (CC0, https://freesound.org/people/Kostrava/sounds/320788/), from 34.67 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.93
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__4.wav",
+    "Source": "Freesound 320788 \"distant explosions\" by Kostrava (CC0, https://freesound.org/people/Kostrava/sounds/320788/), from 42.10 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.94
+  },
+  {
+    "Group": "blast_155_pick",
+    "File": "blast_155_pick__5.wav",
+    "Source": "Freesound 209769 \"Explosion Distant\" by Johnnyfarmer (CC0, https://freesound.org/people/Johnnyfarmer/sounds/209769/), from 0.33 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.54
+  },
+  {
+    "Group": "distant_battle_pick",
+    "File": "distant_battle_pick__0.wav",
+    "Source": "game take war_far__0.wav (Free Firearm Sound Library: 1917/B_24P.wav; Free Firearm Sound Library: AK-47/C_28P.wav; Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "distant_battle_pick",
+    "File": "distant_battle_pick__1.wav",
+    "Source": "game take war_far__1.wav (Free Firearm Sound Library: 1917/B_24P.wav; Free Firearm Sound Library: AK-47/C_28P.wav; Free Firearm Sound Library: Mosin Nagant/M_21P.wav; Kenney Sci-fi Sounds: lowFrequency_explosion_000.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "distant_battle_pick",
+    "File": "distant_battle_pick__2.wav",
+    "Source": "Freesound 320788 \"distant explosions\" by Kostrava (CC0, https://freesound.org/people/Kostrava/sounds/320788/), loop from 25.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "distant_battle_pick",
+    "File": "distant_battle_pick__3.wav",
+    "Source": "Freesound 209769 \"Explosion Distant\" by Johnnyfarmer (CC0, https://freesound.org/people/Johnnyfarmer/sounds/209769/), loop from 0.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "debris_after_pick",
+    "File": "debris_after_pick__0.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 0.02 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.81
+  },
+  {
+    "Group": "debris_after_pick",
+    "File": "debris_after_pick__1.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 10.24 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.92
+  },
+  {
+    "Group": "debris_after_pick",
+    "File": "debris_after_pick__2.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 15.25 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.99
+  },
+  {
+    "Group": "debris_after_pick",
+    "File": "debris_after_pick__3.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 17.46 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "fuel_burst_pick",
+    "File": "fuel_burst_pick__0.wav",
+    "Source": "Freesound 244926 \"fire-whoosh.wav\" by hnhnh (CC0, https://freesound.org/people/hnhnh/sounds/244926/), from 0.18 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.8
+  },
+  {
+    "Group": "fuel_burst_pick",
+    "File": "fuel_burst_pick__1.wav",
+    "Source": "Freesound 244926 \"fire-whoosh.wav\" by hnhnh (CC0, https://freesound.org/people/hnhnh/sounds/244926/), from 2.21 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.58
+  },
+  {
+    "Group": "fuel_burst_pick",
+    "File": "fuel_burst_pick__2.wav",
+    "Source": "Freesound 260555 \"Basic Fire Whoosh 2\" by LookIMadeAThing (CC0, https://freesound.org/people/LookIMadeAThing/sounds/260555/), from 0.29 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.73
+  },
+  {
+    "Group": "fuel_burst_pick",
+    "File": "fuel_burst_pick__3.wav",
+    "Source": "Freesound 244926 \"fire-whoosh.wav\" by hnhnh (CC0, https://freesound.org/people/hnhnh/sounds/244926/), from 0.18 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.96
+  },
+  {
+    "Group": "smoke_burst_pick",
+    "File": "smoke_burst_pick__0.wav",
+    "Source": "Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/), from 0.70 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.56
+  },
+  {
+    "Group": "smoke_burst_pick",
+    "File": "smoke_burst_pick__1.wav",
+    "Source": "Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/), from 0.54 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "smoke_burst_pick",
+    "File": "smoke_burst_pick__2.wav",
+    "Source": "Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/), from 0.70 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.7
+  },
+  {
+    "Group": "smoke_burst_pick",
+    "File": "smoke_burst_pick__3.wav",
+    "Source": "Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/), from 0.54 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.92
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__0.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.27
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__1.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.29
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__2.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.24
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__3.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.31
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__4.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed +3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.227
+  },
+  {
+    "Group": "hit_body_pick",
+    "File": "hit_body_pick__5.wav",
+    "Source": "game take hit_flesh__0.wav (80 CC0 creature SFX: eat_01.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)), tape speed -0.75 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.28
+  },
+  {
+    "Group": "body_thud_pick",
+    "File": "body_thud_pick__0.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.32
+  },
+  {
+    "Group": "body_thud_pick",
+    "File": "body_thud_pick__1.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.35
+  },
+  {
+    "Group": "body_thud_pick",
+    "File": "body_thud_pick__2.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s, tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.29
+  },
+  {
+    "Group": "body_thud_pick",
+    "File": "body_thud_pick__3.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s, tape speed -3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.38
+  },
+  {
+    "Group": "body_thud_pick",
+    "File": "body_thud_pick__4.wav",
+    "Source": "Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/), from 0.16 s, tape speed +3.00 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.27
+  },
+  {
+    "Group": "wrecked_pick",
+    "File": "wrecked_pick__0.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 0.02 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.15
+  },
+  {
+    "Group": "wrecked_pick",
+    "File": "wrecked_pick__1.wav",
+    "Source": "Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/), from 15.25 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.15
+  },
+  {
+    "Group": "wrecked_pick",
+    "File": "wrecked_pick__2.wav",
+    "Source": "Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/), from 0.02 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.67
+  },
+  {
+    "Group": "alarm_pick",
+    "File": "alarm_pick__0.wav",
+    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.95
+  },
+  {
+    "Group": "alarm_pick",
+    "File": "alarm_pick__1.wav",
+    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.58
+  },
+  {
+    "Group": "alarm_pick",
+    "File": "alarm_pick__2.wav",
+    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s, tape speed +1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.38
+  },
+  {
+    "Group": "horn_pick",
+    "File": "horn_pick__0.wav",
+    "Source": "Freesound 463593 \"1920 Klaxon\" by groupe1bts (CC0, https://freesound.org/people/groupe1bts/sounds/463593/), from 13.86 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.12
+  },
+  {
+    "Group": "horn_pick",
+    "File": "horn_pick__1.wav",
+    "Source": "Freesound 463593 \"1920 Klaxon\" by groupe1bts (CC0, https://freesound.org/people/groupe1bts/sounds/463593/), from 16.69 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.97
+  },
+  {
+    "Group": "horn_pick",
+    "File": "horn_pick__2.wav",
+    "Source": "Freesound 463593 \"1920 Klaxon\" by groupe1bts (CC0, https://freesound.org/people/groupe1bts/sounds/463593/), from 18.37 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.04
+  },
+  {
+    "Group": "tank_engine_pick",
+    "File": "tank_engine_pick__0.wav",
+    "Source": "Freesound 329800 \"t26_moving_01.wav\" by greatmganga (CC0, https://freesound.org/people/greatmganga/sounds/329800/), loop from 3.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "tank_engine_pick",
+    "File": "tank_engine_pick__1.wav",
+    "Source": "Freesound 405086 \"truck large diesel or military tank APC armored personnel carrier accelerate big rev and pull away (Saravena, Colombia 2016).flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/405086/), loop from 11.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "tank_engine_pick",
+    "File": "tank_engine_pick__2.wav",
+    "Source": "Freesound 88422 \"construction equipment tracked.wav\" by cognito perceptu (CC0, https://freesound.org/people/cognito%20perceptu/sounds/88422/), loop from 19.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "truck_pick",
+    "File": "truck_pick__0.wav",
+    "Source": "Freesound 128160 \"Diesel Truck Idling Front.wav\" by ibirdfilm (CC0, https://freesound.org/people/ibirdfilm/sounds/128160/), loop from 27.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "truck_pick",
+    "File": "truck_pick__1.wav",
+    "Source": "Freesound 406885 \"truck diesel start idle nearby and pull away slow Gaza 2016.wav\" by kyles (CC0, https://freesound.org/people/kyles/sounds/406885/), loop from 7.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "truck_pick",
+    "File": "truck_pick__2.wav",
+    "Source": "Freesound 405086 \"truck large diesel or military tank APC armored personnel carrier accelerate big rev and pull away (Saravena, Colombia 2016).flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/405086/), loop from 11.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "plough_pick",
+    "File": "plough_pick__0.wav",
+    "Source": "Freesound 165199 \"Construction_Bulldozer_Diesel.wav\" by Rincewind87 (CC0, https://freesound.org/people/Rincewind87/sounds/165199/), loop from 41.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "plough_pick",
+    "File": "plough_pick__1.wav",
+    "Source": "Freesound 68471 \"Excavator work.wav\" by Ohrwurm (CC0, https://freesound.org/people/Ohrwurm/sounds/68471/), loop from 53.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "plough_pick",
+    "File": "plough_pick__2.wav",
+    "Source": "Freesound 88422 \"construction equipment tracked.wav\" by cognito perceptu (CC0, https://freesound.org/people/cognito%20perceptu/sounds/88422/), loop from 19.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "fire_loop_pick",
+    "File": "fire_loop_pick__0.wav",
+    "Source": "Freesound 363092 \"Fire Crackle and Flames 002\" by TheWoodlandNomad (CC0, https://freesound.org/people/TheWoodlandNomad/sounds/363092/), loop from 12.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "furnace_pick",
+    "File": "furnace_pick__0.wav",
+    "Source": "Freesound 483323 \"R30-09-Fires Burns Wood and Metal Crackling.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/483323/), loop from 50.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "boiler_pick",
+    "File": "boiler_pick__0.wav",
+    "Source": "Freesound 182359 \"MrM_Gas_Steam_Escape.wav\" by mrmccormack (CC0, https://freesound.org/people/mrmccormack/sounds/182359/), loop from 7.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "steam_engine_pick",
+    "File": "steam_engine_pick__0.wav",
+    "Source": "game take steam_engine__0.wav (Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "built_ours_pick",
+    "File": "built_ours_pick__0.wav",
+    "Source": "Freesound 675982 \"S31-18 Riveting gun.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675982/), from 0.99 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.99
+  },
+  {
+    "Group": "built_ours_pick",
+    "File": "built_ours_pick__1.wav",
+    "Source": "Freesound 675982 \"S31-18 Riveting gun.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675982/), from 2.38 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.01
+  },
+  {
+    "Group": "built_ours_pick",
+    "File": "built_ours_pick__2.wav",
+    "Source": "Freesound 675982 \"S31-18 Riveting gun.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675982/), from 21.54 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.94
+  },
+  {
+    "Group": "built_ours_pick",
+    "File": "built_ours_pick__3.wav",
+    "Source": "Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/), from 0.02 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.67
+  },
+  {
+    "Group": "built_ours_pick",
+    "File": "built_ours_pick__4.wav",
+    "Source": "Freesound 675982 \"S31-18 Riveting gun.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675982/), from 0.99 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.17
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__0.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 0.10 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.17
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__1.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 0.71 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.17
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__2.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 1.31 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.17
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__3.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 2.15 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.17
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__4.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 2.83 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.16
+  },
+  {
+    "Group": "dig_pick",
+    "File": "dig_pick__5.wav",
+    "Source": "Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/), from 3.91 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.14
+  },
+  {
+    "Group": "wind_pick",
+    "File": "wind_pick__0.wav",
+    "Source": "Freesound 697217 \"Looping Gentle Wind Ambience on an Open Desert Plain.wav\" by dhallcomposer (CC0, https://freesound.org/people/dhallcomposer/sounds/697217/), loop from 0.00 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 16.0
+  },
+  {
+    "Group": "wind_pick",
+    "File": "wind_pick__1.wav",
+    "Source": "Freesound 240914 \"Wheat in the Wind\" by bdvictor (CC0, https://freesound.org/people/bdvictor/sounds/240914/), loop from 47.50 s (tools/audio/apply_votes.py)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 16.0
   }
 ]
