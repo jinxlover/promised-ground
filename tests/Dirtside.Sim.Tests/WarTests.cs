@@ -69,7 +69,7 @@ public class WarTests
     public void ANewPlaceHasItsOwnBurrow()
     {
         using var s = BattleSim.NewWar(5, Small); s.Building(s.War.Theirs, out var hive); float x = hive.X + 300, z = hive.Z - 200; var burrow = (int)Call(s, "DigBurrow", x, z, 0f)!; Assert.True(burrow > 0);
-        var at = (int)Call(s, "RaiseHouse", 60, 0, x + 30, z, burrow)!; Assert.True(at >= 0); var h = ((Household[])Field(s, "_houses"))[at]; Assert.Equal(burrow, h.Burrow); Assert.True(MathF.Abs(h.HomeX - x) < 10 && MathF.Abs(h.HomeZ - z) < 10, $"home at {h.HomeX}, {h.HomeZ}");
+        var at = (int)Call(s, "RaiseHouse", 60, 0, x + 30, z, burrow, false)!; /* the fire nest flag (Build 3) */ Assert.True(at >= 0); var h = ((Household[])Field(s, "_houses"))[at]; Assert.Equal(burrow, h.Burrow); Assert.True(MathF.Abs(h.HomeX - x) < 10 && MathF.Abs(h.HomeZ - z) < 10, $"home at {h.HomeX}, {h.HomeZ}");
     }
 
     /// <summary>When a map of the way is given to another place, whoever still holds its old number is told no, and isn't sent to somebody else's goal.</summary>

@@ -345,11 +345,13 @@ public readonly record struct DeconstructGuess(int Count, string What, bool Unma
 /// <param name="Squads">Rifle squads that land with the ship.</param>
 /// <param name="Bugs">Bugs of the Hive's fighting nests at the start.</param>
 /// <param name="Stock">Times the ordinary starting stock.</param>
-/// <param name="Works">A small base is unpacked already: a mine, a coal pit, a farm, an ammunition works, a depot. False: only the ship and its crates.</param>
+/// <param name="Works">v0.1.1 (item 14): the starter kit (war.json starterKit) stands finished beside the ship, as in every war a player begins. False (tests only): only the ship and its crates.</param>
 public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads = 10, int Bugs = 4000, float Stock = 1, bool Works = true)
 {
     /// <summary>Times the ordinary number of wild fields; times what is in each; times what lies beside each headquarters at the start.</summary>
     public float Common { get; init; } = 1; public float Rich { get; init; } = 1; public float Pool { get; init; } = 1;
-    /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, and nothing unpacked yet: only the ship, its people and its crates.</summary>
-    public static WarSetup Standard => new(16000, 0, Works: false);
+    /// <summary>v0.1.1 (A6.2, opening W1; tests only): bug colonies at the landing. -1: as the map's rules give them; 0: none; more: at most that many (on the small proving ground: on its far fields).</summary>
+    public int Colonies { get; init; } = -1;
+    /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, the ship with its people, its crates and the starter kit (v0.1.1, item 14).</summary>
+    public static WarSetup Standard => new(16000, 0);
 }

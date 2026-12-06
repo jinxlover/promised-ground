@@ -60,6 +60,7 @@ internal static class WholeTool
         {
             _s = s; _lose = lose; _early = early; s.Building(s.War.Ours, out var a); s.Building(s.War.Theirs, out var h); _ship = new(a.X, a.Z); _hive = new(h.X, h.Z); _apart = Vector2.Distance(_ship, _hive); _out = Vector2.Normalize(_hive - _ship); _side = new(-_out.Y, _out.X);
             // A war loaded from an earlier leg: what the player had decided shows in the war itself (depots far out are built only after an attack was held).
+            // v0.1.1 (A6): War.Awake reads "the Hive has turned to war" (colonies may fight before it); the landing's colonies are in s.Hive().Landed.
             _bn = _s.CopyBuildings(_b); if (s.War.Awake && Ours("depot").Any(d => Along(new(d.X, d.Z)) > 2000)) { _steps["attack held"] = "earlier leg"; _steps["attack comes"] = "earlier leg"; }
             if (s.War.Awake && Ours("howitzer_pit").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) _steps["assault"] = "earlier leg";
             if (Ours("trench_line").Any(d => Vector2.Distance(new(d.X, d.Z), _hive) < 1000)) _steps["front trench"] = "earlier leg";
