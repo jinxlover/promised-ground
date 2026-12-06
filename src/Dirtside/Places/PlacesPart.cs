@@ -73,7 +73,12 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _files[file] = k;
     }
     /// <summary>Build 5 (buildings-wire W4), for WarYard: the kind's own model shows its goods itself (stacks or heaps that fill), so no piles beside it.</summary>
-    public bool ShowsGoods(string kind) => Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
+    public bool ShowsGoods(string kind)
+    {
+        if (_goodsShown.TryGetValue(kind, out var shown)) return shown; // asked each time a site is rebuilt: worked out once a kind (no LINQ per building)
+        return _goodsShown[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
+    }
+    private readonly Dictionary<string, bool> _goodsShown = [];
     /// <summary>Build 5 (buildings-wire W4), for WarYard: the top of the kind's own roof (its roof piece's, else its model's), or null when it has no model of its own.</summary>
     public float? TopOf(string kind)
     {
@@ -234,12 +239,12 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         {
             _piecesAt = tick; var before = _pieces.Count; var was = _piecesHash; _wasKinds.Clear(); foreach (var (k, _) in _pieces) if (!_wasKinds.Contains(k)) _wasKinds.Add(k); _pieces.Clear(); var war = _war!;
             var n = war.CopyPoles(_poles); for (var i = 0; i < n; i++) { ref var p = ref _poles[i]; if (_poleOf[Math.Min(2, (int)p.Size)] is { } k && p.Built > 0) Piece(c, k, p.X, p.Z, 0, p.Built, 1, 0, p.Number); }
-            _ageOf.Clear(); for (var i = 0; i < _count; i++) if (_view[i].RuinAge > 0) _ageOf[_view[i].Id] = _view[i].RuinAge;
+            _ageOf.Clear(); for (var i = 0; i < _count; i++) if (_view[i].Health <= 0.001f && _view[i].Built >= 1) _ageOf[_view[i].Id] = _view[i].RuinAge; // every ruin still in the picture; a faded one has left it (review: it was drawn again as fresh)
             var b = war.CopyBuildings(_all);
             if (_pipe is not null) for (var i = 0; i < b; i++)
             {
                 ref var x = ref _all[i]; if (x.Long <= 0 || (uint)x.Kind >= (uint)_buildings.Length || _buildings[x.Kind].Does != Purpose.Pipe || x.Side != Side.Humans) continue;
-                var look = x.Ruin ? PlaceFiles.Ruin(_ageOf.GetValueOrDefault(x.Number), _pipeRuin is not null, (_pipeRuin ?? _pipe).Model!.Max.Y) : default; if (look.Gone) continue;
+                if (x.Ruin && !_ageOf.ContainsKey(x.Number)) continue; var look = x.Ruin ? PlaceFiles.Ruin(_ageOf.GetValueOrDefault(x.Number), _pipeRuin is not null, (_pipeRuin ?? _pipe).Model!.Max.Y) : default; if (look.Gone) continue;
                 var dir = new Vector2(MathF.Sin(x.Yaw), MathF.Cos(x.Yaw)); var a = new Vector2(x.X, x.Z) - dir * (x.Long / 2); var pieces = Math.Clamp((int)MathF.Ceiling(x.Long / _pipeLength), 1, 400); var step = x.Long / pieces;
                 for (var q = 0; q < pieces; q++)
                 {
@@ -247,14 +252,15 @@ public sealed class PlacesPart : ILivePart, IFrameLights
                     if (x.Ruin) Piece(c, _pipeRuin ?? _pipe, mid.X, mid.Y, x.Yaw, 1, look.Health, look.Sink, x.Number * 64 + q); else Piece(c, _pipe, mid.X, mid.Y, x.Yaw, 1, 1, 0, x.Number * 64 + q);
                 }
             }
-            if (_post is not null) { var f = war.CopyFence(_posts); for (var i = 0; i < f; i++) { ref var p = ref _posts[i]; if (!FenceStands(p.Building, b)) continue; var yaw = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ); if (p.Broken) Piece(c, _postRuin ?? _post, p.X, p.Z, yaw, 1, _postRuin is null ? 0 : 0.5f, 0, p.Building * 97 + i); else Piece(c, _post, p.X, p.Z, yaw, 1, 1, 0, p.Building * 97 + i, p.Working ? 1 : 0); } }
+            if (_post is not null) { _standsOf = int.MinValue; var f = war.CopyFence(_posts); for (var i = 0; i < f; i++) { ref var p = ref _posts[i]; if (!FenceStands(p.Building, b)) continue; var yaw = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ); if (p.Broken) Piece(c, _postRuin ?? _post, p.X, p.Z, yaw, 1, _postRuin is null ? 0 : 0.5f, 0, p.Building * 97 + i); else Piece(c, _post, p.X, p.Z, yaw, 1, 1, 0, p.Building * 97 + i, p.Working ? 1 : 0); } }
             var hash = _pieces.Count; foreach (var (_, it) in _pieces) hash = hash * 31 + (int)(it.Place.X * 8) * 7 + (int)(it.Place.Z * 8) + (int)(it.Place.Y * 16) * 3 + (int)(it.State.X * 32) + (int)(it.State.Y * 64) * 5 + (int)it.State.Z;
             _piecesHash = hash; if (hash != was || _pieces.Count != before) { foreach (var (k, _) in _pieces) k.StillChanged = true; foreach (var k in _wasKinds) k.StillChanged = true; } // unchanged: the shadows keep what they drew
         }
         foreach (var (k, item) in _pieces) Add(k, item with { Place = item.Place - new Vector4((float)c.OriginX, 0, (float)c.OriginZ, 0) });
     }
     /// <summary>A fence's posts are models once the whole fence is finished; while it is built FenceDraw shows its stubs post by post.</summary>
-    private bool FenceStands(int number, int n) { for (var i = 0; i < n; i++) if (_all[i].Number == number) return _all[i].Built >= 1 && !_all[i].Ruin; return false; }
+    private bool FenceStands(int number, int n) { if (number == _standsOf) return _fenceUp; _standsOf = number; for (var i = 0; i < n; i++) if (_all[i].Number == number) return _fenceUp = _all[i].Built >= 1 && !_all[i].Ruin; return _fenceUp = false; }
+    private int _standsOf = int.MinValue; private bool _fenceUp; // a fence's posts come together: asked once a fence, not once a post
     /// <summary>One piece in world metres (the origin is taken off as it is drawn, so a moved origin needs no rebuild).</summary>
     private void Piece(LiveContext c, KindDraw k, double x, double z, float yaw, float built, float health, float sink, int id, float busy = 0)
     {

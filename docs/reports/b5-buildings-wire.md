@@ -56,3 +56,11 @@ Branch `track/b5-buildings-wire` from build5 9bbb6a0 (after the wave 3 join). Th
 ## Questions for the owner
 1. A building taken down by Deconstruct, or an outline you gave up, now vanishes at once instead of leaving a ruin. That is my reading of "ruins fade": only destroyed buildings leave ruins. Right?
 2. The ship's and the Hive's ruins stay (the war is over when either falls). Should they fade too?
+
+## Review (wave 4 review)
+Read the whole diff against build5 and plan X 8.7 / check5-X. Fixed:
+1. **A faded pipe came back.** Once a ruin has faded it leaves the picture, but the pipe lengths still read every ruined pipe and took a missing age as 0, so a faded pipe was drawn again as a fresh ruin until its place was reused. Now only ruins still in the picture are drawn; a faded pipe stays gone.
+2. **Fog leak.** A bug building that fell out of sight and faded vanished from the picture though the player last saw it standing. Now theirs leave only once seen fallen.
+3. **No allocation per building.** `ShowsGoods` (asked each time WarYard rebuilds a site) ran a LINQ query each time; now worked out once a kind.
+4. Fence posts asked for their fence's state by searching every building, post by post; now once a fence.
+Checked and fine: Deconstruct and unfinished outlines go at once; headquarters' ruins stay; RuinAt saved; Find order; ruin fallback; roof lift; names.json lines deleted; "Supply depot" label. Builds clean; PlaceTests (7) and B5RuinsTests pass.
