@@ -74,7 +74,7 @@ public struct HeldFeel
 /// <summary>
 /// Build 5 (fp W1; V 5c as the owner widened it: the AAA feel, arms AND legs). The driven man's arms and rifle in first person, drawn in the renderer's held-view slot
 /// (<see cref="IHeldPass"/>, C0's hook) through their own lens (steer.json held.viewFov, held.near) with the depth squeezed into the nearest sliver, so they never cut into a trench wall.
-/// The model is our own: assets/models/fp_arms.glb when it is there (the first-person art, owner-approved), else his own crowd body's arms and rifle alone (the stand-in: every triangle
+/// The model is our own: assets/models/&lt;kind&gt;.fp.glb when it is there (the first-person art, owner-approved), else his own crowd body's arms and rifle alone (the stand-in: every triangle
 /// of a man belongs to one part, CrowdLod.Pack). It plays his own clips: aim (hip and sights), fire, reload, run (the sprint pose of the arms). Feel, picture only: the sights ease in
 /// over held.adsTime, a walking bob tied to his real speed, breath when still, the arms trailing the mouse (held.lag), each shot kicking the rifle back and up and settling
 /// (held.settle), the sprint drop and tilt. The aim the rules fire along is moved by the recoil in the rules themselves (BattleSim.Steer.cs), never here.
@@ -84,7 +84,7 @@ public sealed class HeldView : IHeldPass
     /// <summary>What the hands are doing this frame (Play/DirectPart.cs writes it; <see cref="HeldHands.On"/> false: nothing held).</summary>
     public static HeldHands Hands;
 
-    private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int _fpKind; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
+    private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int[] _fpOf; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
     private readonly Func<BattleData.HeldData> _numbers; private HeldFeel _feel; private int _body = -1; private float _lastTime = float.NaN;
     /// <summary>The held view's depth is squeezed into this much of the nearest end (reversed depth: 1 is the near plane), in front of the whole world.</summary>
     private const float Sliver = 0.995f;
@@ -92,19 +92,19 @@ public sealed class HeldView : IHeldPass
     /// <summary>Whether the arms were held last frame (the crowd hides the arms of his body only then).</summary>
     public bool Holding { get; private set; }
 
-    /// <param name="fpKind">The first-person model's kind (fp_arms), or -1.</param>
+    /// <param name="fpOf">By kind: its first-person arms' kind (assets/models/&lt;kind&gt;.fp.glb), or -1.</param>
     /// <param name="driven">The driven body's kind, look and lost parts, as the crowd draws it.</param>
-    public HeldView(CrowdPass pass, CrowdKind[] kinds, int fpKind, Func<int, (bool, int, uint, ushort)> driven, Func<BattleData.HeldData> numbers)
+    public HeldView(CrowdPass pass, CrowdKind[] kinds, int[] fpOf, Func<int, (bool, int, uint, ushort)> driven, Func<BattleData.HeldData> numbers)
     {
-        _pass = pass; _kinds = kinds; _fpKind = fpKind; _driven = driven; _numbers = numbers; _rigs = new HeldRig?[kinds.Length];
-        for (var k = 0; k < kinds.Length; k++) if (kinds[k].Human && (k == fpKind || CrowdPass.HeldParts(kinds[k]) != 0)) { var r = HeldRig.Of(kinds[k]); if (r.Ok) _rigs[k] = r; }
+        _pass = pass; _kinds = kinds; _fpOf = fpOf; _driven = driven; _numbers = numbers; _rigs = new HeldRig?[kinds.Length];
+        for (var k = 0; k < kinds.Length; k++) if (kinds[k].Human && (Array.IndexOf(fpOf, k) >= 0 || CrowdPass.HeldParts(kinds[k]) != 0)) { var r = HeldRig.Of(kinds[k]); if (r.Ok) _rigs[k] = r; }
     }
 
     /// <summary>The kind drawn in the held view for a man of this kind, and whether all of it is drawn (the first-person model) or its arms and rifle alone; -1 none.</summary>
     public int HeldKind(int kind, out bool whole)
     {
         whole = false; if ((uint)kind >= (uint)_kinds.Length) return -1;
-        if (_fpKind >= 0 && _rigs[_fpKind] is not null && _kinds[kind].Name == "soldier_rifle") { whole = true; return _fpKind; } // the first-person model is the rifleman's own (V 5c)
+        if (kind < _fpOf.Length && _fpOf[kind] is var fp and >= 0 && _rigs[fp] is not null) { whole = true; return fp; } // his first-person arms (V 5c: the rifleman's, from his own model)
         return _rigs[kind] is not null && _pass.CanHold(kind, false) ? kind : -1;
     }
 

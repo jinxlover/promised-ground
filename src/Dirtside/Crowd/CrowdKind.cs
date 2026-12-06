@@ -143,6 +143,10 @@ public sealed class CrowdKind
 
     // ---- Files ------------------------------------------------------------------------------------------------------------
 
+    /// <summary>Build 5 (fp W1): a man's first-person models, "x.fp" (his arms and rifle as the eye sees them) and "x.legs" (his body below the eye), play x's clips and wear x's
+    /// textures; every other name is itself.</summary>
+    public static string ViewOf(string name) => name.EndsWith(".fp", StringComparison.Ordinal) ? name[..^3] : name.EndsWith(".legs", StringComparison.Ordinal) ? name[..^5] : name;
+
     private static CrowdSource FromFiles(KindInfo info, string assets, string glb)
     {
         var json = Path.Combine(assets, "models", info.Name + ".body.json"); var model = GlbLoader.Load(glb);
@@ -160,7 +164,7 @@ public sealed class CrowdKind
                 {
                     if (!byName.TryGetValue(clip, out var n))
                     {
-                        var path = Path.Combine(assets, "anim", $"{info.Name}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
+                        var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
                         (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
                     }
                     acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
@@ -171,7 +175,7 @@ public sealed class CrowdKind
             if (info.Side == Side.Humans && model.Skeleton is { } skin)
                 foreach (var name in IdleTable.ExtraClips.Concat(Dirtside.Anim.ThrownClips.Names)) // Build 4 (gore-look): the baked thrown falls (CrowdPart picks one)
                 {
-                    var path = Path.Combine(assets, "anim", $"{info.Name}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
+                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
                     try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
                 }
             var parts = new List<(string, string[])>();
@@ -187,7 +191,7 @@ public sealed class CrowdKind
             // Build 4: "machine" (the Ox) is the soldier's channels, but its accent (the roof plate) is coloured on both sides.
             if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() is "soldier" or "machine")
             {
-                var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
+                var set = Path.Combine(assets, "textures", "models", ViewOf(Path.GetFileNameWithoutExtension(glb)), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
                 coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default)
                 { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default, Machine = pa.GetProperty("zones"u8).GetString() == "machine" }; // Build 4: the worker's smock, its own zone (default pale)
             }

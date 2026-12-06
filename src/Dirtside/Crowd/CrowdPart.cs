@@ -88,9 +88,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
     /// By kind: the clip of its own Dig act, or -1; the joint each kit piece rides, -1 when it has none.</summary>
     private readonly int _haft, _toolBlade; private readonly int[] _kit; private int[][] _kitJoint = []; private readonly int[] _digClip; private readonly WorkLooks _work;
-    /// <summary>Build 5 (fp W1): the driven man's arms and rifle in their own lens (Crowd/HeldView.cs); the first-person model's kind (assets/models/fp_arms.glb), -1 none.
-    /// By kind: the head's part bit and the arms' and rifle's (hidden on his own body in first person: his head, and his arms while the held view shows them).</summary>
-    private readonly HeldView _heldView; private readonly int _fpKind = -1; private int[] _headBits = [], _armBits = [];
+    /// <summary>Build 5 (fp W1): the driven man's arms and rifle in their own lens (Crowd/HeldView.cs). By kind: its first-person arms (assets/models/&lt;kind&gt;.fp.glb) and its body below
+    /// the eye (&lt;kind&gt;.legs.glb), -1 none (then his own crowd body stands in); the head's part bit and the arms' and rifle's (hidden on his own body in first person: his head, and
+    /// his arms while the held view shows them).</summary>
+    private readonly HeldView _heldView; private int[] _fpOf = [], _legsOf = [], _headBits = [], _armBits = [];
     private static readonly Dirtside.Sim.Battle.BattleData.HeldData HeldNone = new();
     /// <summary>By kind: the head, left upper arm (the orange shoulder), upper back and rifle joints, -1 when it has none.</summary>
     private readonly int[] _jHead, _jArm, _jBack, _jGun; private int[] _loadKind = new int[4096]; private Vector3 _eye;
@@ -139,15 +140,26 @@ public sealed unsafe partial class CrowdPart : ILivePart
         (_tube, _warhead, _band) = (first, first + 1, first + 2);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
-        // Build 5 (fp W1): the first-person model, when its (owner-approved) file is there; without it the held view shows the man's own arms and rifle.
-        if (File.Exists(Path.Combine(AssetFolder.Find(), "models", "fp_arms.glb")))
-            try { var fp = CrowdKind.Load(new KindInfo("fp_arms", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), Say); _fpKind = kinds.Count; kinds.Add(fp); }
-            catch (Exception e) when (e is AssetException or IOException or System.Text.Json.JsonException or InvalidOperationException) { Say($"BROKEN FILE fp_arms: first person shows the man's own arms ({e.Message})"); }
+        // Build 5 (fp W1): a man's first-person models, when their (owner-approved) files are there: his arms and rifle as the eye sees them, his body below the eye. They play his clips
+        // (the same body.json, the same clips in the same order). Without them his own crowd body stands in: its arms and rifle alone in the held view, the rest with its head hidden.
+        int[] View(string ending)
+        {
+            var of = new int[kinds.Count]; Array.Fill(of, -1);
+            for (var k = 0; k < _infos.Length; k++)
+            {
+                if (_kindOf[k] < 0 || !kinds[_kindOf[k]].Human || !File.Exists(Path.Combine(AssetFolder.Find(), "models", _infos[k].Name + ending + ".glb"))) continue;
+                try { var made = CrowdKind.Load(_infos[k] with { Name = _infos[k].Name + ending }, Say); if (made.Clips.Length == kinds[_kindOf[k]].Clips.Length) { of[_kindOf[k]] = kinds.Count; kinds.Add(made); } else Say($"BROKEN FILE {_infos[k].Name}{ending}: its clips are not its man's, so his own body stands in"); }
+                catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {_infos[k].Name}{ending}: his own body stands in ({e.Message})"); }
+            }
+            return of;
+        }
+        var fpOf = View(".fp"); var legsOf = View(".legs");
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
+        _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
         _kitJoint = new int[_kinds.Length][]; _headBits = new int[_kinds.Length]; _armBits = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++)
         {
@@ -155,7 +167,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
-        _heldView = new HeldView(_pass, _kinds, _fpKind, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
+        _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
 
@@ -401,7 +413,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             if (!Passed(s.T0, s.T1, (throwing == 1 ? _work.Throw : _work.Drive) / loop * length, length)) continue;
             // In his own frame (+X ahead, -Z his left): the blade comes up ahead and to his left and the earth flies on that way; at the drive it is in the ground before his feet.
-            var blade = Vector3.Transform((throwing == 1 ? new Vector3(1.05f, 0.65f, -0.45f) : new Vector3(0.45f, 0, 0.1f)) * s.Size, turn); // the folding tool's blade (make_clips.py DIG) var way = Vector3.Normalize(Vector3.Transform(throwing == 1 ? new Vector3(0.35f, 0.75f, -0.75f) : new Vector3(0.2f, 1, 0), turn));
+            var blade = Vector3.Transform((throwing == 1 ? new Vector3(1.05f, 0.65f, -0.45f) : new Vector3(0.45f, 0, 0.1f)) * s.Size, turn); /* the folding tool's blade (make_clips.py DIG) */ var way = Vector3.Normalize(Vector3.Transform(throwing == 1 ? new Vector3(0.35f, 0.75f, -0.75f) : new Vector3(0.2f, 1, 0), turn));
             var n = Interlocked.Increment(ref _strokeCount) - 1; if (n < _strokes.Length) _strokes[n] = new DigStroke(s.X1 + blade.X, s.Z1 + blade.Z, blade.Y, way, throwing == 1);
         }
     }
@@ -630,7 +642,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
-        s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
+        s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
