@@ -19,7 +19,7 @@ public sealed class Picture : IDisposable
 
     public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null)
     {
-        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality); try
+        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
         {
         step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
         Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height, Working = step };
@@ -46,13 +46,13 @@ public sealed class Picture : IDisposable
     /// <summary>The shadows of clouds and the haze belong to somebody standing under them: from far up they would only hide the land.</summary>
     private void Air(Scene.OrbitCamera camera)
     {
-        var up = Math.Clamp(MathF.Log(camera.ViewWidthMetres / 900) / MathF.Log(6), 0, 1); up = up * up * (3 - 2 * up); var a = OpenAir.Clear; _renderer.Air = up == 0 ? _clear : a with { Clouds = a.Clouds * (1 - up), Haze = a.Haze * (1 - 0.65f * up) };
+        var up = Math.Clamp(MathF.Log(camera.ViewWidthMetres / 900) / MathF.Log(6), 0, 1); up = up * up * (3 - 2 * up); var a = _clear; _renderer.Air = up == 0 ? _clear : a with { Clouds = a.Clouds * (1 - up), Haze = a.Haze * (1 - 0.65f * up) };
     }
-    private readonly OpenAir _clear = OpenAir.Clear;
+    private OpenAir _clear = OpenAir.Clear;
 
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {
-        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = _renderer.Look.Exposure, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 

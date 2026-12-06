@@ -21,7 +21,7 @@ public class B5ContractsTests
     {
         text = Hole.Replace(text, " "); // interpolation holes are code, not words
         foreach (Match m in Arm.Matches(text)) { var before = text[..m.Index].ToLowerInvariant(); if (!before.EndsWith("call to ") && !before.EndsWith("small ") && !before.EndsWith("small-")) return $"\"{m.Value}\" (say inserter)"; }
-        foreach (Match m in Depot.Matches(text)) if (!text[..m.Index].EndsWith("supply ", StringComparison.OrdinalIgnoreCase)) return $"\"{m.Value}\" without \"Supply\"";
+        foreach (Match m in Depot.Matches(text)) if (!text[..m.Index].EndsWith("supply ", StringComparison.OrdinalIgnoreCase) && !text[..m.Index].EndsWith("repair ", StringComparison.OrdinalIgnoreCase) && !text[..m.Index].EndsWith("supply or repair ", StringComparison.OrdinalIgnoreCase)) return $"\"{m.Value}\" without \"Supply\""; // the repair depot (Build 5) is its own building
         return null;
     }
 
@@ -71,6 +71,15 @@ public class B5ContractsTests
         Assert.Contains("<Version>0.1.0</Version>", File.ReadAllText(Path.Combine(Repo(), "Directory.Build.props")));
     }
 
+    /// <summary>The frame block every shader shares gained the planet's look (critic C10): every shader still compiles (no graphics card needed), and the look's defaults are today's.</summary>
+    [Fact]
+    public void Every_shader_compiles_with_the_look_block()
+    {
+        var to = Path.Combine(Path.GetTempPath(), "dirtside-b5-shaders-" + Environment.ProcessId); try { Assert.True(Dirtside.Gfx.ShaderLoader.CompileAll(to) > 50); } finally { if (Directory.Exists(to)) Directory.Delete(to, true); }
+        var look = Dirtside.Sim.Battle.BattleData.Load().Look; Assert.Equal(Dirtside.Scene.SunLight.Dirtside, Dirtside.Scene.SunLight.From(look)); Assert.Equal(Dirtside.Scene.OpenAir.Clear, Dirtside.Scene.OpenAir.From(look));
+        Assert.Equal(0, System.Runtime.CompilerServices.Unsafe.SizeOf<Dirtside.Render.FrameConstants>() % 16);
+    }
+
     [Fact]
     public void Players_read_inserter_and_supply_depot()
     {
@@ -78,6 +87,6 @@ public class B5ContractsTests
         Assert.True(bad.Count == 0, string.Join("\n", bad.Take(20)));
         // The check itself can fail: these are faults, those are not.
         Assert.NotNull(Fault("Take up belts and arms")); Assert.NotNull(Fault("Build a depot here")); Assert.NotNull(Fault("Depot")); Assert.NotNull(Fault("An Arm"));
-        Assert.Null(Fault("Build a supply depot")); Assert.Null(Fault("Supply depots")); Assert.Null(Fault("Call to Arms style")); Assert.Null(Fault("Most inserters: {arms}")); Assert.Null(Fault("an inserter"));
+        Assert.Null(Fault("Build a supply depot")); Assert.Null(Fault("Supply depots")); Assert.Null(Fault("Call to Arms style")); Assert.Null(Fault("Most inserters: {arms}")); Assert.Null(Fault("an inserter")); Assert.Null(Fault("Research: repair depot"));
     }
 }

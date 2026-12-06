@@ -48,6 +48,15 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 horizon;             // rgb sky just above the horizon, w haze density at height 0 (1/m)
     vec4 zenith;              // rgb sky overhead, w height (m) in which the haze thins to a third
     vec4 world;               // xy map position of the picture's origin, z how dark cloud shadows are (0..1), w snow lying on things (0..1)
+    // The planet's look (Build 5, planet.json "look"; FrameConstants.Look*). Today's values; look-wire reads them.
+    vec4 lookSun;             // rgb sun, w elevation (degrees)
+    vec4 lookSky;             // rgb sky fill, w cloud shadows
+    vec4 lookFog;             // x haze a metre, y haze height (m), z exposure
+    vec4 lookAmbient;         // rgb ground bounce tint, w AO the ground keeps
+    vec4 lookWater;           // rgb deep water, w mirror
+    vec4 lookGrade;           // x saturation, y contrast, z shadow coolness, w highlight warmth
+    vec4 lookBlood;           // rgb human blood
+    vec4 lookJuice;           // rgb bug juice, w metal
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

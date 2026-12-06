@@ -73,5 +73,11 @@ public sealed partial class BattleData
     /// Colours are linear rgb arrays [r, g, b] (not numbers the settings panel moves); the single numbers each have a settings line.</summary>
     public sealed record PlanetLook(float SunElevation = 24, float[]? SunToward = null, float[]? Sun = null, float[]? Sky = null, float[]? Horizon = null, float[]? Zenith = null,
         float Haze = 0.00007f, float HazeHeight = 420, float Clouds = 0.5f, float[]? Bounce = null, float BounceAo = 0.85f, float[]? Water = null, float WaterMirror = 0.012f,
-        float Saturation = 0.86f, float Contrast = 0.3f, float ShadowCool = 0.8f, float HighlightWarm = 0.2f, float[]? Blood = null, float[]? Juice = null, float JuiceMetal = 0.8f);
+        float Saturation = 0.92f, float Contrast = 0.42f, float ShadowCool = 0.45f, float HighlightWarm = 0.2f, float Exposure = 0.68f, float[]? Blood = null, float[]? Juice = null, float JuiceMetal = 0.8f)
+    {
+        // Today's values (Scene/SunLight.cs Dirtside, OpenAir.Clear, the ground's bounce in FrameRenderer, the deep water in ground.frag, the grade in Play/Picture.cs) when planet.json leaves one out.
+        public float[] SunTowardOr => SunToward ?? [-0.55f, -0.83f]; public float[] SunOr => Sun ?? [15.2f, 12.1f, 8.1f]; public float[] SkyOr => Sky ?? [2.20f, 2.46f, 2.92f];
+        public float[] HorizonOr => Horizon ?? [1.45f, 1.60f, 1.78f]; public float[] ZenithOr => Zenith ?? [0.46f, 0.72f, 1.20f]; public float[] BounceOr => Bounce ?? [0.17f, 0.145f, 0.095f];
+        public float[] WaterOr => Water ?? [0.046f, 0.036f, 0.025f]; public float[] BloodOr => Blood ?? [0.30f, 0.02f, 0.015f]; public float[] JuiceOr => Juice ?? [0.22f, 0.05f, 0.30f];
+    }
 }

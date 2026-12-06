@@ -71,6 +71,23 @@ public struct FrameConstants
     public Vector4 Zenith;
     /// <summary>xy map position of the picture's origin, z how dark cloud shadows are, w snow lying on things (0..1).</summary>
     public Vector4 World;
+    // ---- The planet's look (Build 5, C0 critic C10; planet.json "look", look-sheet W1 and look-wire W4 make the shaders read it). Filled with today's values, so nothing changes on screen.
+    /// <summary>rgb the look's sun colour, w its elevation (degrees).</summary>
+    public Vector4 LookSun;
+    /// <summary>rgb the sky fill, w cloud shadows (0..1).</summary>
+    public Vector4 LookSky;
+    /// <summary>x haze a metre at height 0, y haze height (m), z exposure, w 0.</summary>
+    public Vector4 LookFog;
+    /// <summary>rgb the ground's bounce tint, w how much AO the ground keeps.</summary>
+    public Vector4 LookAmbient;
+    /// <summary>rgb deep water, w its mirror (metal share).</summary>
+    public Vector4 LookWater;
+    /// <summary>x saturation, y contrast, z shadow coolness, w highlight warmth.</summary>
+    public Vector4 LookGrade;
+    /// <summary>rgb human blood (red), w 0.</summary>
+    public Vector4 LookBlood;
+    /// <summary>rgb bug juice (purple), w how metallic it is.</summary>
+    public Vector4 LookJuice;
 }
 
 /// <summary>

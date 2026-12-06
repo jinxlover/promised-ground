@@ -99,6 +99,14 @@ public interface IVolumeEffect
 /// scope (scene colour readable, VolumeDepth written); <see cref="Draw"/> inside the reopened scene scope (colour
 /// loaded, depth attached read-only: test, no writes; set 0 = FrameLighting).
 /// </summary>
+/// <summary>Build 5 (C0; fp W1): the held view, drawn inside the scene scope after every opaque pass. It uses its own lens (field of view) and near plane, so the arms and the rifle
+/// never cut into walls; <see cref="Prepare"/> runs on the CPU before the frame is recorded.</summary>
+public interface IHeldPass
+{
+    void Prepare(in FrameInfo frame);
+    void Draw(CommandBuffer commands, in FrameInfo frame);
+}
+
 public interface IParticleEffect
 {
     void Prepare(in FrameInfo frame);
@@ -156,6 +164,16 @@ public sealed class FrameRenderer : IDisposable
     public List<IFrameLights> Lights { get; } = [];
     /// <summary>Recorded after the shadows, outside any rendering scope: passes that draw into their own images (gore stains).</summary>
     public List<Action<CommandBuffer, FrameInfo>> Before { get; } = [];
+    // ---- Build 5 hooks (C0, critic C10). Empty until their tracks fill them; an empty hook records nothing.
+    /// <summary>Compute recorded after SSAO and BEFORE the ground is drawn, outside any rendering scope: the liquid (liquid-look W3) writes what the ground then reads.
+    /// Not <see cref="IParticleEffect.RecordCompute"/>, which runs after the volumes' composite.</summary>
+    public List<Action<CommandBuffer, FrameInfo>> BeforeGround { get; } = [];
+    /// <summary>The held view (first-person arms, legs and rifle; fp W1): drawn after every opaque pass (the crowd included), with its own lens and near plane.</summary>
+    public IHeldPass? Held { get; set; }
+    /// <summary>Recorded after TAA and the grade, into <see cref="Output"/>, before the window's own drawing (the UI): ghosts, the influence edge (place-rules W3).</summary>
+    public List<Action<CommandBuffer, FrameInfo>> Overlay { get; } = [];
+    /// <summary>The planet's look (planet.json "look"); its defaults are today's values, so nothing changes on screen until the owner approves a new look.</summary>
+    public Dirtside.Sim.Battle.BattleData.PlanetLook Look { get; set; } = new();
     public FrameLighting Lighting => _frame;
     public CascadeSet? LastCascades { get; private set; }
     /// <summary>The last frame's velocity target (SceneTargets.Velocity index) and its jittered and unjittered
@@ -188,8 +206,8 @@ public sealed class FrameRenderer : IDisposable
             if (earth is not null)
             {
                 Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth);
-                Sun = SunLight.Dirtside;
-                Air = OpenAir.Clear;
+                Sun = SunLight.From(Look);
+                Air = OpenAir.From(Look);
             }
             else
                 Terrain = new TerrainPass(gpu, _frame, terrain!);
@@ -291,6 +309,7 @@ public sealed class FrameRenderer : IDisposable
             Screen = new Vector4(width, height, 1f / width, 1f / height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
         };
+        LookConstants(ref constants, Look);
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {
             constants.Cascades[c] = cascades.ViewProj[c];
@@ -310,6 +329,7 @@ public sealed class FrameRenderer : IDisposable
         foreach (var pass in Opaque)
             pass.Prepare(info);
         Particles?.Prepare(info);
+        Held?.Prepare(info);
         var settings = reset ? post with { TaaReset = true } : post;
         _gpu.SubmitAndWait(commands =>
         {
@@ -343,12 +363,18 @@ public sealed class FrameRenderer : IDisposable
             _ssao.Record(commands, enabled: true);
             _timer.Mark(commands, "ssao");
 
+            foreach (var before in BeforeGround)
+                before(commands, info);
+            if (BeforeGround.Count > 0)
+                _timer.Mark(commands, "before the ground");
+
             Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
             Terrain?.Draw(commands, jittered);
             Ground?.Draw(commands, jittered);
             _timer.Mark(commands, "terrain");
             foreach (var pass in Opaque)
                 pass.Draw(commands, info);
+            Held?.Draw(commands, info);
             Scene.End(commands);
             _timer.Mark(commands, "meshes");
             if (Volumes is not null)
@@ -367,9 +393,22 @@ public sealed class FrameRenderer : IDisposable
 
             _post.Record(commands, Output, settings);
             _timer.Mark(commands, "post (TAA, DoF, bloom, grade)");
+            foreach (var over in Overlay)
+                over(commands, info);
+            if (Overlay.Count > 0)
+                _timer.Mark(commands, "overlay");
             afterPost?.Invoke(commands);
         }, sync);
         LastTimings = _timer.Read();
+    }
+
+    /// <summary>The look block of the frame constants, from planet.json "look" (today's values by default).</summary>
+    private static void LookConstants(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook k)
+    {
+        static Vector3 V(float[] a) => new(a[0], a[1], a[2]);
+        c.LookSun = new Vector4(V(k.SunOr), k.SunElevation); c.LookSky = new Vector4(V(k.SkyOr), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, k.Exposure, 0f);
+        c.LookAmbient = new Vector4(V(k.BounceOr), k.BounceAo); c.LookWater = new Vector4(V(k.WaterOr), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
+        c.LookBlood = new Vector4(V(k.BloodOr), 0f); c.LookJuice = new Vector4(V(k.JuiceOr), k.JuiceMetal);
     }
 
     /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>
