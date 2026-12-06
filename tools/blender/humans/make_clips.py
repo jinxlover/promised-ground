@@ -5,8 +5,9 @@
 Every kind gets its own files assets/anim/<kind>_<clip>.wlanim. Travelling clips are put in place (root forward motion taken
 out, speed printed). New here, built from the library's poses: stand_aim (standing legs of idle_ready under the aiming upper body
 of kneel_aim), stand_fire and burst (recoil on top of it), reload, flinch, die_back and die_side (keyed falls, kept on the ground).
-Build 4 (items 11, 12): dig (a long shovel, 1.6 s: set, drive, lever, throw to his left; the Rifle joint carries the shovel prop), and the worker's own clips: arms that
-hang and swing free, nothing in his hands but the shovel when he digs. Build 5 (item 7): ride, seated on a truck's bench (every soldier and the worker). Then writes assets/models/<kind>.body.json and worker.body.json.
+Build 4 (items 11, 12): the worker's own clips: arms that hang and swing free, nothing in his hands but the tool when he digs. Build 5 (item 12): dig is a stroke of the short
+folding entrenching tool everybody digs with (1.6 s, on bent knees: set, chop and drive, lever, flick the earth to his left; the Rifle joint carries the tool prop).
+Build 5 (item 7): ride, seated on a truck's bench (every soldier and the worker). Build 5 (gaps): slide, feet first, for the driven man. Then writes assets/models/<kind>.body.json and worker.body.json.
 """
 import json, math, os, struct
 import numpy as np
@@ -163,17 +164,25 @@ def curve(keys, u):
     return list(keys[-1][1:])
 
 
-# Build 4: one stroke of a long shovel, 1.6 s (S-workers-digging.md 4): blade set in front, drive and push, lever and lift, a twist of the chest to throw the earth to his
-# left at 0.95 s (assets/anim/work.json "throw"), recover. Keys: (share of the stroke, arms down from the aim in degrees, lean forward, twist to his left).
-DIG = [(0, 40, 12, 0), (.19, 74, 30, 0), (.28, 80, 33, 0), (.44, 55, 20, 0), (.59, 26, 8, 40), (.81, 36, 11, 10), (1, 40, 12, 0)]
+# Build 5 (item 12, the owner: everybody digs with the folding entrenching tool from the pack): one stroke of a short tool, 1.6 s. He is down on bent knees, bent well over: the
+# blade is set close before his feet, chopped in and pushed (the drive at 0.30 s, assets/anim/work.json "drive"), levered up, and a short twist of the chest flicks the earth to his
+# left at 0.95 s ("throw"), then back. Keys: (share of the stroke, arms down from the aim in degrees, lean forward, twist to his left, knees bent).
+# (Build 4's long trench shovel stroke was [(0, 40, 12, 0), (.19, 74, 30, 0), (.28, 80, 33, 0), (.44, 55, 20, 0), (.59, 26, 8, 40), (.81, 36, 11, 10), (1, 40, 12, 0)]; the long shovel is gone.)
+DIG = [(0, 25, 28, 0, 30), (.17, 40, 46, 0, 38), (.28, 44, 50, 0, 40), (.42, 25, 40, 6, 36), (.58, 0, 26, 38, 30), (.80, 12, 30, 12, 30), (1, 25, 28, 0, 30)]
+# Checked: the blade is in the ground 0.45-0.55 m before his feet at the drive, and up at his left (1.06, 0.68, -0.46 m) at the throw.
 WORK = [(0, 40, 12, 0), (.25, 66, 26, 0), (.5, 48, 18, 0), (.75, 62, 24, 0), (1, 40, 12, 0)]  # the worker's work at a building: the stroke without the throw
 
 
 def stroke(aim, off, keys, seconds=1.6):
-    """Both hands keep their grip on the long handle (the aim's hold on the rifle) while the arms turn about the shoulders, the back bends and the chest twists."""
+    """Both hands keep their grip on the handle (the aim's hold on the rifle) while the arms turn about the shoulders, the back bends and the chest twists. Keys with a fifth
+    value bend the knees that much too (Build 5, the short folding tool), and his feet are kept on the ground."""
     n = int(round(seconds * aim["fps"])) + 1; c = dict(aim); c["q"] = np.repeat(aim["q"][:1], n, 0).copy(); c["root"] = np.repeat(aim["root"][:1], n, 0).copy(); c["loops"] = 1
+    feet = {"LeftFoot": .067, "RightFoot": .067, "LeftToeBase": .035, "RightToeBase": .035}; _, P0 = world(c, 0, off); floor = min(P0[j][1] - r for j, r in feet.items())
     for t in range(n):
-        down, lean, twist = curve(keys, t / (n - 1))
+        down, lean, twist, *knee = curve(keys, t / (n - 1))
+        if knee:
+            for side in ("Left", "Right"): local_turn(c, t, side + "UpLeg", turn([0, 0, 1], knee[0]), off); local_turn(c, t, side + "Leg", turn([0, 0, 1], -2 * knee[0]), off)
+            _, P = world(c, t, off); c["root"][t, 1] -= min(P[j][1] - r for j, r in feet.items()) - floor
         for j, share in (("Spine", .45), ("Spine1", .55)): local_turn(c, t, j, turn([0, 0, 1], -lean * share), off)
         local_turn(c, t, "Spine2", turn([0, 1, 0], twist), off); local_turn(c, t, "Head", turn([0, 0, 1], -down * .18 + lean * .4), off)
         _, P = world(c, t, off); axis = P["RightArm"] - P["LeftArm"]
@@ -215,6 +224,24 @@ def ride(base, off, lap=-26, seconds=3.0):
     c["q"][-1], c["root"][-1] = c["q"][0], c["root"][0]; return c
 
 
+def slide(aim, off, seconds=1.0, drop=0.18):
+    """Build 5 (gaps; item 5, the owner: AAA feel, his legs moving with every move): the slide (crouch while sprinting). Feet first, as in a baseball slide: the left leg thrown out
+    straight ahead, toes up; the right folded under it, knee out to his right; the back leaning back with the chest brought forward again so the rifle stays near level. He drops
+    into it over `drop` seconds from the standing aim, then holds it (not looped: the rules end the slide). Grounded on the hips and the folded leg."""
+    fps = aim["fps"]; n = int(round(seconds * fps)) + 1; into = max(2, int(round(drop * fps)))
+    end = dict(aim); end["q"] = aim["q"][:1].copy(); end["root"] = aim["root"][:1].copy()
+    aim_bone(end, 0, "LeftUpLeg", "LeftLeg", (1, -0.30, -0.10), off); aim_bone(end, 0, "LeftLeg", "LeftFoot", (1, -0.22, -0.04), off); aim_bone(end, 0, "LeftFoot", "LeftToeBase", (0.35, 1, 0), off)
+    aim_bone(end, 0, "RightUpLeg", "RightLeg", (0.65, -0.30, 0.60), off); aim_bone(end, 0, "RightLeg", "RightFoot", (-0.85, -0.20, 0.20), off); aim_bone(end, 0, "RightFoot", "RightToeBase", (-1, -0.15, 0), off)
+    Z = [0, 0, 1]; local_turn(end, 0, "Spine", turn(Z, 24), off); local_turn(end, 0, "Spine1", turn(Z, 10), off); local_turn(end, 0, "Spine2", turn(Z, -18), off); local_turn(end, 0, "Head", turn(Z, -10), off)
+    size = {"Hips": .15, "LeftFoot": .067, "RightFoot": .067, "LeftToeBase": .035, "RightToeBase": .035, "LeftLeg": .09, "RightLeg": .09}
+    _, P = world(end, 0, off); end["root"][0, 1] -= min(P[j][1] - r for j, r in size.items())
+    c = dict(aim); c["q"] = np.zeros((n,) + aim["q"].shape[1:]); c["root"] = np.zeros((n, 3)); c["loops"] = 0
+    for t in range(n):
+        u = min(1.0, t / into); u = u * u * (3 - 2 * u); c["q"][t] = slerp(aim["q"][0], end["q"][0], u); c["root"][t] = aim["root"][0] * (1 - u) + end["root"][0] * u
+        _, P = world(c, t, off); c["root"][t, 1] -= min(0.0, min(P[j][1] - r for j, r in size.items()))  # never through the ground on the way down
+    return c
+
+
 def main():
     lib = {n: read(n) for n in ("idle_ready", "kneel_aim", "kneel_fire", "run", "crouch_walk", "prone_crawl", "prone_aim", "throw_grenade", "to_prone", "from_prone")}
     off = rest_offsets(lib["run"]["names"], lib["run"]["parents"]); made, speed = {}, {}
@@ -244,6 +271,7 @@ def main():
              {"name": "head", "joints": ["Head"]}]
     made["dig"] = stroke(aim, off, DIG)
     made["ride"] = ride(made["idle"], off)  # Build 5 (item 7): seated on the truck's bench
+    made["slide"] = slide(aim, off)  # Build 5 (gaps): the slide, for the driven man (the picture plays it while the rules say he slides; loaded as an extra clip)
     for kind in KINDS:
         names = [n for n in made if not (n == "burst" and kind == "soldier_rifle") and not (n == "fire" and kind == "soldier_gunner")]
         for n in names: write(os.path.join(ANIM, f"{kind}_{n}.wlanim"), made[n])
@@ -253,7 +281,7 @@ def main():
         json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
                    "looks": {"standard": {}}, "glow": [0, 0, 0],
                    "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
-    # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the long shovel only while he digs.
+    # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the folding tool (Build 5) only while he digs.
     widle = free_arms(made["idle"], off); w = {"idle": widle, "run": free_arms(made["run"], off, swing=-step_phase(made["run"], off)), "cover": free_arms(made["cover"], off, hold=(.55, -1, .8, -.7)),
          "prone": made["prone"], "prone_crawl": made["prone_crawl"], "emerge": made["emerge"], "dig": made["dig"], "work": stroke(aim, off, WORK, 1.4)}
     w["ride"] = free_arms(ride(widle, off, lap=None), off, hold=(.35, -1, 1, -.25))  # Build 5: seated on a bench, hands on his knees

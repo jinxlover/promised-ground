@@ -39,6 +39,9 @@ public sealed class DirectPart : IPlayPart
     /// <summary>Build 5 (the Sower): how much the camera trembles (1 just after a rocket left, easing to 0), the shake last put on the commander's camera (taken off again next frame),
     /// whether ours stand near where the salvo falls or in the back-blast (worked out each tick), and a small hash for the tremble.</summary>
     private float _tremble, _shakeYaw, _shakePitch; private bool _oursNear, _behind; private uint _wobble = 1;
+    // Build 5 (fp W1, the AAA feel): the recoil the rules put on his aim as the picture shows it (eased), the view's shake on a shot, the eye's height (eased between stances),
+    // his shots so far (each kicks the held rifle), the kill mark, the bugs his rounds struck this tick (a kill mark when one of them died), Shift as it was, the keys sent last.
+    private Vector2 _kick, _shake; private float _eyeH = float.NaN, _kill; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
 
     public DirectPart(PlayContext c) { }
     public string Name => "Direct control";
@@ -64,7 +67,7 @@ public sealed class DirectPart : IPlayPart
     /// <summary>Once a frame, between steps, before every other part: T, Esc, the look and the keys, sent to the rules as one <see cref="Sim.Steer"/>.</summary>
     public void Steer(PlayContext c, PlayInput input)
     {
-        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_tremble > 0) _tremble = MathF.Max(0, _tremble - dt * 3); if (_hit > 0) _hit -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
+        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_tremble > 0) _tremble = MathF.Max(0, _tremble - dt * 3); if (_hit > 0) _hit -= dt; if (_kill > 0) _kill -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
         if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
         if (_view == DirectView.None)
         {
@@ -88,8 +91,14 @@ public sealed class DirectPart : IPlayPart
         SteerKeys keys = SteerKeys.None;
         if (_ride == Ride.Man)
         {
-            if (p.Contains("C")) { _crouch = !_crouch; _prone = false; } if (p.Contains("Z")) { _prone = !_prone; _crouch = false; }
-            if (input.Shift && move.Y > 0) { keys |= SteerKeys.Sprint; if (p.Contains("C")) _edge |= SteerKeys.Slide; _crouch = _prone = false; } // sprinting stands him up; crouch while sprinting slides (Build 5; the rules' slide is fp W1's)
+            // Build 5 (fp W1): crouch while sprinting slides (the rules: held.slide) and leaves him crouched; Shift held on doesn't stand him up again, a new press of it does.
+            var sprintHeld = input.Shift && move.Y > 0; var shiftNew = input.Shift && !_shiftWas; _shiftWas = input.Shift;
+            if (sprintHeld && !_crouch && !_prone && p.Contains("C")) { _edge |= SteerKeys.Slide; keys |= SteerKeys.Sprint; _crouch = true; _prone = false; }
+            else
+            {
+                if (p.Contains("C")) { _crouch = !_crouch; _prone = false; } if (p.Contains("Z")) { _prone = !_prone; _crouch = false; }
+                if (sprintHeld && (!_crouch && !_prone || shiftNew)) { keys |= SteerKeys.Sprint; _crouch = _prone = false; } // sprinting stands him up
+            }
             if (_crouch) keys |= SteerKeys.Crouch; if (_prone) keys |= SteerKeys.Prone;
             if (p.Contains("G")) _edge |= SteerKeys.Grenade; if (p.Contains("Space")) _edge |= SteerKeys.Vault; if (p.Contains("Q") || input.Wheel != 0) _edge |= SteerKeys.NextWeapon;
             for (var k = 1; k <= 9; k++) if (p.Contains(KeyNames[k]) && k - 1 < _menN && _men[k - 1] != _body) { Jump(c, _men[k - 1]); break; }
@@ -113,14 +122,14 @@ public sealed class DirectPart : IPlayPart
         input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the body, never the commander's view
         // Every key but the game's own is direct control's while driving.
         var hide = c.Map["hide"]; for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0 && p[i] != hide) p.RemoveAt(i); // the hide key as the player set it (b4-gaps)
-        c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None;
+        c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None; _sent = keys;
         _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go");
     }
 
     /// <summary>After the rules have stepped this frame: the camera at the body (predicted, eased), the lens, his own body hidden in first person. Blend: how far the picture is between the last two ticks.</summary>
     public void Place(PlayContext c, float blend, float dt)
     {
-        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; if (hand is null) return;
+        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; if (hand is null) return;
         if (_view == DirectView.None || _body < 0) { if (_placed) { hand.LetGo(); _placed = false; } return; }
         var st = Data(c); dt = Math.Clamp(dt, 0, 0.1f);
         if (_thrown >= 0)
@@ -143,16 +152,26 @@ public sealed class DirectPart : IPlayPart
         }
         else _eye = at;
         var eyeY = c.Battle.Ground(_eye.X, _eye.Y) + b.Lift; var scope = (_now.Body >= 0) && Scoped; var fwd = Ahead3(_yaw, _pitch);
+        if (_ride == Ride.Man)
+        {
+            // Build 5 (fp W1): the look as the picture shows it: the hands' aim, plus the recoil the rules put on it (eased), plus a shake on each shot that settles (picture only).
+            var h = st.Held ?? Held0; var k = 1 - MathF.Exp(-dt * 30); _kick += (new Vector2(_now.KickPitch, _now.KickYaw) - _kick) * k; _shake *= MathF.Exp(-dt / MathF.Max(0.01f, h.Settle));
+            if (!float.IsFinite(_kick.X + _kick.Y)) _kick = default; if (!float.IsFinite(_shake.X + _shake.Y)) _shake = default;
+            fwd = Ahead3(_yaw + _kick.Y + _shake.Y, Math.Clamp(_pitch + _kick.X + _shake.X, -1.45f, 1.45f));
+        }
         switch (_ride, _view)
         {
             case (Ride.Man, DirectView.First):
             {
-                Ease(scope ? st.AdsFov : st.Fov, dt); var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; Crowd.CrowdPart.HiddenBody = _body;
-                Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, Lens.Direct(_fov, st.FarClamp)); break;
+                // Build 5 (fp W1): not hidden: his body is drawn below the eye (head hidden) and his arms and rifle in the held view (Crowd/HeldView.cs). The eye eases between stances.
+                Ease(scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
+                Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = _eye.X, EyeY = eyeY + e, EyeZ = _eye.Y, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
+                    Ads = scope, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots };
+                Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, LensOf(st)); break;
             }
             case (Ride.Man, _):
             {
-                Ease(scope ? st.AdsFov : st.Fov, dt); var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; var head = new Vector3(_eye.X, eyeY + e, _eye.Y);
+                Ease(scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt); var head = new Vector3(_eye.X, eyeY + e, _eye.Y);
                 var right = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw)); var want = head + right * st.ShoulderRight - fwd * st.ShoulderBack + Vector3.UnitY * st.ShoulderUp;
                 Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
@@ -179,6 +198,18 @@ public sealed class DirectPart : IPlayPart
         }
     }
 
+    private static readonly BattleData.HeldData Held0 = new();
+
+    /// <summary>Build 5 (fp W1): the eye's height for his stance (a slide is crouched), eased so crouching, lying and sliding move the eye down smoothly.</summary>
+    private float EyeHeight(BattleData.SteerData st, float dt)
+    {
+        var want = _now.Word == "Prone" ? st.ProneEye : _now.Word is "Crouching" or "Sliding" ? st.CrouchEye : st.Eye;
+        if (!float.IsFinite(_eyeH)) _eyeH = want; _eyeH += (want - _eyeH) * (1 - MathF.Exp(-dt * 12)); return _eyeH;
+    }
+
+    /// <summary>Build 5 (fp W1): a man's lens: the world's near plane from steer.json held.worldNear (the held view has its own, held.near).</summary>
+    private Lens LensOf(BattleData.SteerData st) => new(Lens.Direct(_fov, st.FarClamp).FovDeg, Math.Clamp((st.Held ?? Held0).WorldNear, 0.01f, 1f), Lens.Direct(_fov, st.FarClamp).Far);
+
     /// <summary>The Ox's gunner's eye: above the muzzle's height on the turret, a little ahead of the turret ring along the gun (the ring is 0.3 m behind the hull's middle).</summary>
     private static Vector3 OxSight(PlayContext c, in BodyView b, Vector2 at)
     {
@@ -198,7 +229,7 @@ public sealed class DirectPart : IPlayPart
                 for (var k = 0; k < _ghostN; k++) ui.Figure(new Vector2(_ghosts[k].X, _ghosts[k].Z), _ghosts[k].Yaw, 1.75f, new Vector4(0.9f, 0.9f, 0.9f, 0.45f));
                 if (_ordering) ui.Ring(_order, 1.5f, new Vector4(1, 1, 1, 0.8f), 2);
                 Span<float> men = stackalloc float[9]; men.Fill(float.NaN); for (var k = 0; k < _menN; k++) men[k] = _health[k];
-                _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit); break;
+                _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit, _kill); break;
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
             case Ride.Truck: // Build 5: the Sower
             {
@@ -217,16 +248,38 @@ public sealed class DirectPart : IPlayPart
         DirectHud.Said(ui, _said, _saidFor);
     }
 
+    /// <summary>Build 5 (gaps; item 5, hit feedback): whether happening <paramref name="h"/> is a hit of his (<paramref name="by"/>: who fires, <paramref name="body"/>: the man or vehicle driven).
+    /// A round's hit names him; a blast's hits name nobody (Other -1) but follow the Blast that names its shooter, so the bugs his rocket (or the Sower's) struck count too (<paramref name="his"/>
+    /// carries that along the list). Hits on men (What 255) never count.</summary>
+    public static bool Struck(in Happening h, int by, int body, ref bool his)
+    {
+        if (h.Kind == HappeningKind.Blast) his = h.Body >= 0 && (h.Body == by || h.Body == body);
+        return h.Kind == HappeningKind.Hit && h.Body != by && (h.Other == by && by >= 0 || his && h.Other < 0 && h.What != 255);
+    }
+
     /// <summary>After each step: a hit mark when his rounds struck a bug; his squad's men (every half second).</summary>
     public void OnTick(PlayContext c)
     {
-        if (_view == DirectView.None) return; var by = _body;
-        foreach (ref readonly var h in c.Battle.Happenings) { if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) _hit = 0.25f; else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1; else if (h.Kind == HappeningKind.Shot && h.What == 11 && h.Body == _body) _tremble = MathF.Min(1, _tremble + 0.45f); } // Build 5: a rocket left the Sower's rack
+        if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body; var held = Data(c).Held ?? Held0; _struckN = 0; var his = false;
+        foreach (ref readonly var h in c.Battle.Happenings)
+        {
+            if (Struck(in h, by, _body, ref his)) { _hit = MathF.Max(_hit, held.HitMark); if (_struckN < _struck.Length) _struck[_struckN++] = h.Body; }
+            else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1;
+            else if (h.Kind == HappeningKind.Shot && h.What == 11 && h.Body == _body) _tremble = MathF.Min(1, _tremble + 0.45f); // Build 5: a rocket left the Sower's rack
+            else if (h.Kind == HappeningKind.Shot && h.Body == by && _ride == Ride.Man && h.What != 6)
+            {
+                // Build 5 (fp W1): each of his rounds kicks the held rifle and shakes the view a little (picture only; the rules move the aim themselves). Never the flamer's gouts
+                // (What 6): the rules give the flame no kick, so the picture doesn't either.
+                _shots++; var a = _dice.Range(0, MathF.Tau); _shake += new Vector2(MathF.Abs(MathF.Cos(a)) * 0.6f + 0.4f, MathF.Sin(a) * 0.5f) * held.ViewShake * MathF.PI / 180;
+            }
+        }
+        // A kill mark (and its sound, Play/PlaySound.cs) when a body his rounds struck this tick died in it.
+        if (_struckN > 0) foreach (ref readonly var h in c.Battle.Happenings) if (h.Kind == HappeningKind.Death && Array.IndexOf(_struck, h.Body, 0, _struckN) >= 0) { _kill = held.KillMark; DirectHud.Kills++; break; }
         if (_ride == Ride.Truck) Near(c);
         if (++_refresh >= 10) { _refresh = 0; Roster(c); }
     }
 
-    public void Dispose() => Crowd.CrowdPart.HiddenBody = -1;
+    public void Dispose() { Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; }
 
     /// <summary>Build 5 (the Sower), once a tick: whether any of ours (on foot) stand inside the landing oval or within rocketTruck.dangerClose of it, and whether any stand in the
     /// back-blast behind the truck (weapons.json salvo backCone, backHurt). For the marks only: the rules decide who is hurt.</summary>
@@ -250,6 +303,7 @@ public sealed class DirectPart : IPlayPart
     private void Enter(PlayContext c, PlayInput input)
     {
         var id = -1; var picked = c.Pick(input.Mouse, 18); if (picked >= 0 && Find(c, picked, out var pb) && pb.Side == Side.Humans) id = picked;
+        if (id < 0 && c.ChosenMan >= 0 && Find(c, c.ChosenMan, out var man) && man.Side == Side.Humans) id = c.ChosenMan; // Build 5 (gaps; item 24): loose men in hand: T takes one of them
         if (id < 0) foreach (var g in c.Chosen) { id = Member(c, g); if (id >= 0) break; }
         if (id < 0) { Say("Select a squad or a vehicle first, or point at one of our men"); return; }
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
@@ -270,14 +324,14 @@ public sealed class DirectPart : IPlayPart
     {
         Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
         _view = DirectView.None; _body = _index = _group = _gunner = _thrown = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
-        c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; if (why.Length > 0) Say(why);
+        c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
     }
 
     /// <summary>The hand is on this body now (taken, jumped to, or moved on by the rules). A man thrown into the air is followed first.</summary>
     private void Adopt(PlayContext c, int id, bool movedOn)
     {
         if (movedOn && _body >= 0 && Find(c, _body, out var old) && (_flung > 0 || old.Lift > 0.3f)) { _thrown = _body; _thrownFor = Thrown; } _flung = 0;
-        _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id;
+        _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
         _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
         if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points

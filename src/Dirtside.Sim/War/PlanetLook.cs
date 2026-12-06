@@ -73,7 +73,7 @@ public sealed partial class BattleData
         float? TuftCurl = null, float? CrackWidth = null, float? CrackEvery = null, float? CrackDark = null, int? Districts = null, float? DistrictRadius = null, float? DistrictFar = null,
         float? StartClear = null, int? Spores = null, int? Embers = null, float? MoteReach = null, int? Vents = null);
 
-    private static PlanetLook? _gameLook;
+    [Save.Made("the built-in planet.json, read once for pictures made without a battle; a war carries its own look in its data")] private static PlanetLook? _gameLook;
     /// <summary>The game's own look (the built-in planet.json), read once: for pictures made without a battle's data (the minimap, the renderer before a battle hands it its own).</summary>
     public static PlanetLook GameLook => _gameLook ??= ReadLook(Read("planet.json"));
     /// <summary>The "look" block of a planet file. A missing key fails here, by name.</summary>

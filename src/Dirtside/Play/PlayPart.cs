@@ -50,6 +50,8 @@ public sealed class PlayContext
     public required Action Quit { get; init; }
     /// <summary>The groups the player has in hand, kept by the part that selects them.</summary>
     public IReadOnlyCollection<int> Chosen { get; set; } = [];
+    /// <summary>Build 5 (gaps; item 24): a loose man in hand (a body Id), or -1. T takes him (not some other man of his squad).</summary>
+    public int ChosenMan { get; set; } = -1;
     /// <summary>The building the player has in hand (<see cref="BuildingNow.Number"/>), or -1. Choosing groups lets go of it, choosing it lets go of the groups. Whoever selects keeps it.</summary>
     public int ChosenBuilding { get; set; } = -1;
     /// <summary>What the player is about to build (<see cref="BuildingInfo.Number"/>), or -1. The build bar sets it; while it is set, the mouse on the ground belongs to the build bar.</summary>

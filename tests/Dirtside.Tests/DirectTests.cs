@@ -53,6 +53,27 @@ public class DirectTests
         d.C.Chosen = []; d.Frame(T); Assert.Equal(DirectView.None, d.C.Direct); // nobody in hand: T takes nobody and says why
     }
 
+    /// <summary>Build 5 (gaps; item 5, hit feedback): the bugs his rocket's blast struck count as his hits (so a kill mark comes), a blast of someone else's doesn't, nor men his blast struck.</summary>
+    [Fact]
+    public void HisRocketsBlastHitsCountAsHis()
+    {
+        const int me = 40; var up = Vector3.UnitY; var his = false;
+        Happening Blast(int by) => new(HappeningKind.Blast, 0, by, -1, 3, 0, 0, 0, up, 2); Happening Hit(int body, int other, ushort part) => new(HappeningKind.Hit, 0, body, other, part, 0, 0, 1, up, 0.5f);
+        Assert.True(DirectPart.Struck(Hit(7, me, 3), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(7, 99, 3), me, me, ref his));
+        Assert.False(DirectPart.Struck(Blast(me), me, me, ref his)); Assert.True(DirectPart.Struck(Hit(8, -1, 2), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(9, -1, 255), me, me, ref his));
+        Assert.False(DirectPart.Struck(Blast(77), me, me, ref his)); Assert.False(DirectPart.Struck(Hit(10, -1, 2), me, me, ref his));
+    }
+
+    /// <summary>Build 5 (gaps; item 24): with a loose man in hand, T takes him, not the first able man of his squad.</summary>
+    [Fact]
+    public void TTakesTheLooseManInHand()
+    {
+        using var d = new Desk(); d.Frame(); d.Frame(T); var first = d.Sim.Steering().Body; Assert.True(first >= 0); d.Frame(Esc); Assert.Equal(-1, d.Sim.Steering().Body);
+        var kinds = d.Sim.Kinds; var other = -1;
+        foreach (var b in d.Sim.Bodies) if (b.Id != first && b.Side == Side.Humans && b.Act != Act.Dead && b.Carrier < 0 && b.Within < 0 && kinds[b.Kind].Name.StartsWith("soldier", StringComparison.Ordinal)) { other = b.Id; break; }
+        Assert.True(other >= 0, "no other soldier"); d.C.ChosenMan = other; d.Frame(T); Assert.Equal(other, d.Sim.Steering().Body); Assert.Equal(other, d.C.DirectBody);
+    }
+
     [Fact]
     public void DMovesHimToTheRightOfThePicture()
     {
@@ -99,5 +120,24 @@ public class DirectTests
         Assert.Equal(Planet.Gravity * 100 / 8, DirectAim.Apex(10), 3); Assert.Equal(DirectAim.Muzzle, DirectAim.Lift(0, 10), 3); Assert.Equal(0, DirectAim.Lift(1, 10), 3);
         Assert.Equal(DirectAim.Muzzle / 2 + DirectAim.Apex(10), DirectAim.Lift(0.5f, 10), 2); Assert.Equal(0, DirectAim.Apex(float.NaN));
         Assert.Equal(new Vector2(3, 4), DirectAim.AimAt(null, new Vector2(3, 4))); Assert.Equal(new Vector2(5, 6), DirectAim.AimAt(new Vector2(5, 6), new Vector2(3, 4)));
+    }
+
+    /// <summary>Build 5 (fp W1): crouch while sprinting slides him (the rules say "Sliding"), and the slide ends by itself; the recoil of held fire lifts the rules' aim and it comes back
+    /// to rest once he stops. Every number stays a number.</summary>
+    [Fact]
+    public void SlideAndRecoilComeBackToRest()
+    {
+        using var d = new Desk(); var id = -1; foreach (ref readonly var b in d.Sim.Bodies) if (b.Side == Side.Humans && b.Role == 0 && b.Where == 0 && b.Act != Act.Dead && b.Within < 0) { id = b.Id; break; }
+        d.Pointed = id; d.Frame(T); Assert.Equal(DirectView.First, d.C.Direct);
+        if (d.Sim.Steering().Word == "In a trench") { d.Frame(["Space"]); for (var f = 0; f < 60; f++) d.Frame(); }
+        d.In.Shift = true; for (var f = 0; f < 20; f++) d.Frame(held: ["W"]);
+        var slid = false; d.Frame(["C"], ["W"]); for (var f = 0; f < 6 && !slid; f++) { slid = d.Sim.Steering().Word == "Sliding"; d.Frame(held: ["W"]); }
+        Assert.True(slid, $"crouch while sprinting gave '{d.Sim.Steering().Word}', not a slide");
+        for (var f = 0; f < 40; f++) d.Frame(held: ["W"]); Assert.NotEqual("Sliding", d.Sim.Steering().Word); Assert.Equal(0, d.Sim.SteerKick.Slide);
+        d.In.Shift = false;
+        var most = 0f; var rounds = d.Sim.Steering().Rounds; for (var f = 0; f < 40; f++) { d.Frame(fire: f % 2 == 0); var k = d.Sim.SteerKick; Assert.True(float.IsFinite(k.Pitch) && float.IsFinite(k.Yaw), "the kick is not a number"); most = MathF.Max(most, k.Pitch); }
+        Assert.True(most > 0 || rounds == 0, $"firing never lifted the aim (rounds {rounds})");
+        for (var f = 0; f < 120; f++) d.Frame(); var rest = d.Sim.SteerKick; Assert.Equal(0, rest.Pitch, 4); Assert.Equal(0, rest.Yaw, 4);
+        foreach (ref readonly var b in d.Sim.Bodies) if (b.Id == d.C.DirectBody) Assert.True(float.IsFinite(b.AimPitch) && float.IsFinite(b.AimYaw) && float.IsFinite((float)b.X), "his aim or place is not a number");
     }
 }

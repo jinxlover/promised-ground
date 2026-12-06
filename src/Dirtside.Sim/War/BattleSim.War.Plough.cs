@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone", BugsHeld = "Bugs near: holding, arm stowed";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone", BugsHeld = "Bugs near: holding, scoop stowed";
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }

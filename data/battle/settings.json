@@ -171,12 +171,11 @@
       "seconds": { "name": "Seconds for a Plough", "means": "At the ship.", "range": [0.5, 900] } } },
     { "tab": "War", "group": "Ploughs", "at": "war.plough", "numbers": {
       "standOff": {"name": "Plough stands off its work (m)", "means": "Coming in to a trench, it stops about this far from the cut, on the side still to dig.", "range": [1, 20]},
-      "reachMost": {"name": "Plough reaches (m)", "means": "How far its arm digs from the machine. When the cut has come close it moves on, every two or three scoops.", "range": [2, 30]},
+      "reachMost": {"name": "Plough reaches (m)", "means": "How far its scoop digs from the machine. When the cut has come close it moves on, every two or three scoops.", "range": [2, 30]},
       "slew": {"name": "Plough deck turns (rad/s)", "means": "Swinging round to its work or to drive. Within a scoop the swing keeps the scoop's time.", "range": [0.1, 5], "more": true},
       "scoop": {"name": "Seconds a scoop", "means": "Each scoop digs as much as the Plough's teams do in that time (2 m of trench at first). Longer: slower digging.", "range": [0.5, 30]},
       "spoilBank": {"name": "Spoil heaps pile up to (m)", "means": "The spoil a Plough dumps at the back of a trench is a low bank (cover); heaps dumped on the same place pile up to this height.", "range": [0, 3], "more": true},
       "most": { "name": "Most Ploughs at once", "means": "", "range": [0, 20] },
-      "crew": { "name": "People on a Plough", "means": "Not read since Build 5: a Plough's crew is Crews, \"Workers who crew a Plough\" (taken from idle workers).", "range": [1, 6] },
       "health": { "name": "Health of a Plough", "means": "", "range": [100, 20000] },
       "lineTeams": { "name": "A Plough digs trench lines as fast as", "means": "So many teams of Engineers.", "range": [0, 20] },
       "buildTeams": { "name": "A Plough builds the rest as fast as", "means": "So many teams of Engineers.", "range": [0, 20] },
@@ -346,7 +345,6 @@
       "bankSeconds": {"name": "Seconds for one man's bank", "means": "By the squad's own engineer.", "range": [0.5, 60]},
       "bankHeight": {"name": "Height of a bank (m)", "means": "", "range": [0.3, 2]},
       "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
-      "refillReach": {"name": "Squads are filled up to this far from a supply depot (m)", "means": "", "range": [0, 2000]},
       "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]},
       "smallArms": {"name": "Rifles and machine guns against buildings", "means": "Share of their damage that counts, before the building's armour. Howitzers count in full.", "range": [0, 2], "unit": "%"},
       "kit": {"name": "Banks a squad's engineer heaps by himself", "means": "In one place, 5 m in front of his squad, when it has stood still a while. 0: he leaves his place only to build a bank or trench line you drew near his squad, so the ghosts stay true.", "range": [0, 40]},
@@ -552,7 +550,10 @@
     } },
     { "tab": "War", "group": "Vehicles by health", "at": "war.vehicleLooks", "numbers": {
       "damagedBelow": {"name": "Looks damaged below", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true},
-      "wreckAt": {"name": "Becomes a wreck at", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true}
+      "wreckAt": {"name": "Becomes a wreck at", "means": "Share of its health.", "range": [0, 1], "unit": "%", "more": true},
+      "thickBelow": {"name": "Smokes thickly below", "means": "Share of its health. Above it, a thin grey smoke while it looks damaged.", "range": [0, 1], "unit": "%", "more": true},
+      "wreckSmoke": {"name": "A wreck smokes for (s)", "means": "Black smoke over a new wreck.", "range": [0, 600], "more": true},
+      "smokeSeen": {"name": "Vehicle smoke drawn within (m)", "means": "Of the camera. Picture only.", "range": [50, 3000], "more": true}
     } },
     { "tab": "Soldiers", "group": "Poses", "at": "tactics.poses", "numbers": {
       "calm.stand": {"name": "Calm: share who stand", "means": "Picked at each order, out of cover.", "range": [0, 1], "unit": "%"},

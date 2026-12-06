@@ -1,6 +1,14 @@
 {
-  "_": "Build 4 (items 11, 12; looks only, read by the picture: CrowdKind.cs WorkLooks). dig: one stroke of the long shovel (s): the blade driven at 'drive', the earth thrown to his left at 'throw' (make_clips.py DIG keys); puffs of earth at the throw and the drive, their size (m) and life (s), made within puffFar m of the camera. shovel: shaft [thick, long], T-grip [wide, thick], blade [wide, long, thick] in metres, drawn within 'far' m. bundle: long handles on an Engineer's back (one comes out while he digs) and their length (m).",
+  "_": "Build 4 (items 11, 12), Build 5 (item 12: the folding tool and the Engineers' kit); looks only, read by the picture: CrowdKind.cs WorkLooks and KitPiece. dig: one stroke of the folding entrenching tool (s): the blade driven at 'drive', the earth thrown to his left at 'throw' (make_clips.py DIG); puffs of earth at the throw and the drive, their size (m) and life (s), made within puffFar m of the camera. tool: the folding entrenching tool everybody digs with (it comes out of the pack into his hands): haft [thick, long], blade [wide, long, thick] in metres, drawn in a digger's hands within 'far' m. kit: the Engineers' load strapped to the pack, plain stand-in boxes: size [ahead, up, right] in metres, at [ahead, up, right] in the bind pose (+X ahead, -Z his left) on the named joint, tilt in degrees about X, Y, Z, colour, rough, metal. Every piece's top stays at least 0.05 m below the head (HeldViewTests). The tool_haft and tool_blade leave the pack while he digs.",
   "dig": { "loop": 1.6, "drive": 0.30, "throw": 0.95, "puffs": 3, "drivePuffs": 1, "puffSize": 0.6, "puffLife": 1.2, "puffFar": 250 },
-  "shovel": { "shaft": [0.035, 1.05], "grip": [0.14, 0.03], "blade": [0.16, 0.26, 0.012], "far": 160 },
-  "bundle": { "handles": 3, "length": 1.2 }
+  "tool": { "haft": [0.03, 0.45], "blade": [0.16, 0.20, 0.012], "far": 160 },
+  "kit": { "pieces": [
+    { "name": "tool_haft",  "joint": "Spine2", "size": [0.03, 0.45, 0.03],   "at": [-0.27, 1.13, 0],     "tilt": [-50, 0, 0], "colour": [0.42, 0.32, 0.20],  "rough": 0.8,  "metal": 0 },
+    { "name": "tool_blade", "joint": "Spine2", "size": [0.012, 0.20, 0.16],  "at": [-0.28, 0.95, 0.2],   "tilt": [-50, 0, 0], "colour": [0.05, 0.05, 0.055], "rough": 0.45, "metal": 0.7 },
+    { "name": "pick_haft",  "joint": "Spine2", "size": [0.03, 0.50, 0.03],   "at": [-0.24, 1.08, -0.19], "tilt": [0, 0, 0],   "colour": [0.42, 0.32, 0.20],  "rough": 0.8,  "metal": 0 },
+    { "name": "pick_head",  "joint": "Spine2", "size": [0.04, 0.04, 0.36],   "at": [-0.24, 1.35, -0.19], "tilt": [0, 0, 0],   "colour": [0.05, 0.05, 0.055], "rough": 0.45, "metal": 0.7 },
+    { "name": "cutters",    "joint": "Hips",   "size": [0.02, 0.25, 0.06],   "at": [0.0, 0.90, 0.21],    "tilt": [0, 0, 0],   "colour": [0.02, 0.02, 0.022], "rough": 0.5,  "metal": 0.4 },
+    { "name": "sandbags",   "joint": "Spine2", "size": [0.12, 0.12, 0.32],   "at": [-0.22, 0.93, -0.04], "tilt": [0, 0, 0],   "colour": [0.62, 0.55, 0.40],  "rough": 0.95, "metal": 0 },
+    { "name": "sandbags",   "joint": "Spine2", "size": [0.12, 0.12, 0.32],   "at": [-0.22, 1.05, -0.04], "tilt": [0, 0, 0],   "colour": [0.58, 0.51, 0.37],  "rough": 0.95, "metal": 0 }
+  ] }
 }

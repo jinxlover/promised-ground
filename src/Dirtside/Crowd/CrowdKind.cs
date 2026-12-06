@@ -124,6 +124,10 @@ public sealed partial class CrowdKind
 
     // ---- Files ------------------------------------------------------------------------------------------------------------
 
+    /// <summary>Build 5 (fp W1): a man's first-person models, "x.fp" (his arms and rifle as the eye sees them) and "x.legs" (his body below the eye), play x's clips and wear x's
+    /// textures; every other name is itself.</summary>
+    public static string ViewOf(string name) => name.EndsWith(".fp", StringComparison.Ordinal) ? name[..^3] : name.EndsWith(".legs", StringComparison.Ordinal) ? name[..^5] : name;
+
     private static CrowdSource FromFiles(KindInfo info, string assets, string glb)
     {
         var json = Path.Combine(assets, "models", info.Name + ".body.json"); var model = GlbLoader.Load(glb);
@@ -141,7 +145,7 @@ public sealed partial class CrowdKind
                 {
                     if (!byName.TryGetValue(clip, out var n))
                     {
-                        var path = Path.Combine(assets, "anim", $"{info.Name}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
+                        var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
                         (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
                     }
                     acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
@@ -152,7 +156,7 @@ public sealed partial class CrowdKind
             if (info.Side == Side.Humans && model.Skeleton is { } skin)
                 foreach (var name in IdleTable.ExtraClips.Concat(Dirtside.Anim.ThrownClips.Names)) // Build 4 (gore-look): the baked thrown falls (CrowdPart picks one)
                 {
-                    var path = Path.Combine(assets, "anim", $"{info.Name}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
+                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
                     try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
                 }
             var parts = new List<(string, string[])>();
@@ -168,7 +172,7 @@ public sealed partial class CrowdKind
             // Build 4: "machine" (the Ox) is the soldier's channels, but its accent (the roof plate) is coloured on both sides.
             if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() is "soldier" or "machine")
             {
-                var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
+                var set = Path.Combine(assets, "textures", "models", ViewOf(Path.GetFileNameWithoutExtension(glb)), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
                 coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default)
                 { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default, Machine = pa.GetProperty("zones"u8).GetString() == "machine" }; // Build 4: the worker's smock, its own zone (default pale)
             }
@@ -409,7 +413,7 @@ public sealed class IdleTable
     public static readonly string[] WhereNames = ["open", "trench", "bank", "bunker", "truck", "building"];
     public static readonly string[] PoseNames = ["idle", "aim", "cover", "prone", "kneel_aim", "crouch", "reload"];
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
-    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim"];
+    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide"]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides)
     private static readonly int Purposes = Enum.GetValues<Purpose>().Length;
     private const int Poses = 7;
 
@@ -554,14 +558,17 @@ public static class IdleLooks
 }
 
 /// <summary>
-/// Build 4 (items 11, 12; looks only): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is driven and when the earth is thrown (s),
-/// how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m). Shovel: shaft (thick, long), T-grip (wide, thick),
-/// blade (wide, long, thick) in metres, and how far it is drawn (m). Bundle: the long handles an Engineer carries on his back, and their length.
+/// Build 4 (items 11, 12; looks only), Build 5 (item 12, the folding tool): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is
+/// driven and when the earth is thrown (s), how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m).
+/// Tool: the folding entrenching tool everybody digs with, out of his pack and in his hands while he digs: its haft (thick, long) and blade (wide, long, thick) in metres, and how
+/// far a digger's tool is drawn (m, so diggers read from afar). Kit: the Engineers' load strapped to the pack, every piece a plain stand-in box (<see cref="KitPiece"/>).
 /// </summary>
 public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Throw = 0.95f, int Puffs = 3, int DrivePuffs = 1, float PuffSize = 0.6f, float PuffLife = 1.2f, float PuffFar = 250,
-    float ShaftThick = 0.035f, float ShaftLong = 1.05f, float GripWide = 0.14f, float GripThick = 0.03f, float BladeWide = 0.16f, float BladeLong = 0.26f, float BladeThick = 0.012f, float ShovelFar = 160,
-    int Handles = 3, float HandleLong = 1.2f)
+    float HaftThick = 0.03f, float HaftLong = 0.45f, float BladeWide = 0.16f, float BladeLong = 0.20f, float BladeThick = 0.012f, float ToolFar = 160)
 {
+    /// <summary>The Engineers' kit (work.json "kit"), every piece on the joint it names, in the bind pose; the folding tool is the piece called "tool_haft" and "tool_blade".</summary>
+    public KitPiece[] Kit { get; init; } = KitPiece.Usual;
+
     /// <summary>The file, or these numbers when it is missing or broken (said once).</summary>
     public static WorkLooks Load(string path, Action<string>? say = null)
     {
@@ -571,14 +578,55 @@ public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Thr
             using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement; var w = new WorkLooks();
             static float F(JsonElement e, string n, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) ? v.GetSingle() : d;
             static float A(JsonElement e, string n, int i, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.GetArrayLength() > i ? v[i].GetSingle() : d;
-            var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var sh = r.TryGetProperty("shovel"u8, out var b) ? b : default; var bu = r.TryGetProperty("bundle"u8, out var c) ? c : default;
+            static Vector3 V(JsonElement e, string n, Vector3 d) => e.TryGetProperty(n, out var v) && v.GetArrayLength() >= 3 ? new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle()) : d;
+            var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var t = r.TryGetProperty("tool"u8, out var b) ? b : default;
+            var kit = w.Kit; if (r.TryGetProperty("kit"u8, out var k) && k.TryGetProperty("pieces"u8, out var pieces))
+                kit = [.. pieces.EnumerateArray().Select(p => new KitPiece(p.GetProperty("name"u8).GetString()!, p.TryGetProperty("joint"u8, out var j) ? j.GetString()! : "Spine2", V(p, "size", new Vector3(0.05f)), V(p, "at", default), V(p, "tilt", default),
+                    V(p, "colour", new Vector3(0.4f)), F(p, "rough", 0.8f), F(p, "metal", 0)))];
             return new WorkLooks(F(dig, "loop", w.Loop), F(dig, "drive", w.Drive), F(dig, "throw", w.Throw), (int)F(dig, "puffs", w.Puffs), (int)F(dig, "drivePuffs", w.DrivePuffs), F(dig, "puffSize", w.PuffSize),
-                F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(sh, "shaft", 0, w.ShaftThick), A(sh, "shaft", 1, w.ShaftLong), A(sh, "grip", 0, w.GripWide), A(sh, "grip", 1, w.GripThick),
-                A(sh, "blade", 0, w.BladeWide), A(sh, "blade", 1, w.BladeLong), A(sh, "blade", 2, w.BladeThick), F(sh, "far", w.ShovelFar), (int)F(bu, "handles", w.Handles), F(bu, "length", w.HandleLong));
+                F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(t, "haft", 0, w.HaftThick), A(t, "haft", 1, w.HaftLong), A(t, "blade", 0, w.BladeWide), A(t, "blade", 1, w.BladeLong), A(t, "blade", 2, w.BladeThick),
+                F(t, "far", w.ToolFar)) { Kit = kit };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or IndexOutOfRangeException)
         {
             say?.Invoke($"BROKEN FILE {path}, digging uses the built-in numbers: {e.Message}"); return new WorkLooks();
         }
     }
+}
+
+/// <summary>
+/// Build 5 (item 12; V 5h): one piece of the Engineers' kit, a plain stand-in box strapped to the pack (the owner: a readable load, compact, never above the shoulders; gear is
+/// never hidden). <paramref name="Size"/>: the box's full width (X, ahead), length (Y, up) and depth (Z, his right) in metres before it is tilted; <paramref name="At"/>: its middle in the
+/// bind pose (+X ahead, +Y up, -Z his left), carried by <paramref name="Joint"/>; <paramref name="Tilt"/>: degrees about X, Y and Z, in that order.
+/// </summary>
+public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 At, Vector3 Tilt, Vector3 Colour, float Rough, float Metal)
+{
+    /// <summary>The turn of the box (its tilt).</summary>
+    public Quaternion Turn
+    {
+        get { const float D = MathF.PI / 180; return Quaternion.CreateFromAxisAngle(Vector3.UnitX, Tilt.X * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, Tilt.Y * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Tilt.Z * D); }
+    }
+
+    /// <summary>The highest point of the tilted box in the bind pose (m): what must stay below the head.</summary>
+    public float Top
+    {
+        get
+        {
+            var q = Turn; var h = Size / 2; var top = float.MinValue;
+            for (var c = 0; c < 8; c++) top = MathF.Max(top, Vector3.Transform(new Vector3((c & 1) == 0 ? -h.X : h.X, (c & 2) == 0 ? -h.Y : h.Y, (c & 4) == 0 ? -h.Z : h.Z), q).Y);
+            return At.Y + top;
+        }
+    }
+
+    /// <summary>The kit when work.json has none: as the file ships.</summary>
+    public static readonly KitPiece[] Usual =
+    [
+        new("tool_haft", "Spine2", new(0.03f, 0.45f, 0.03f), new(-0.27f, 1.13f, 0), new(-50, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
+        new("tool_blade", "Spine2", new(0.012f, 0.20f, 0.16f), new(-0.28f, 0.95f, 0.2f), new(-50, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
+        new("pick_haft", "Spine2", new(0.03f, 0.50f, 0.03f), new(-0.24f, 1.08f, -0.19f), new(0, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
+        new("pick_head", "Spine2", new(0.04f, 0.04f, 0.36f), new(-0.24f, 1.35f, -0.19f), new(0, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
+        new("cutters", "Hips", new(0.02f, 0.25f, 0.06f), new(0.0f, 0.90f, 0.21f), new(0, 0, 0), new(0.02f, 0.02f, 0.022f), 0.5f, 0.4f),
+        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 0.93f, -0.04f), new(0, 0, 0), new(0.62f, 0.55f, 0.40f), 0.95f, 0),
+        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 1.05f, -0.04f), new(0, 0, 0), new(0.58f, 0.51f, 0.37f), 0.95f, 0),
+    ];
 }

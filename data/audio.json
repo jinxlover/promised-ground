@@ -424,6 +424,15 @@
       "max": 2,
       "class": 0
     },
+    "kill_mark": {
+      "takes": "ui_click",
+      "cat": "ui",
+      "db": -10,
+      "pitch": 0.1,
+      "vol": 1.0,
+      "max": 1,
+      "class": 0
+    },
     "ui_order": {
       "takes": "ui_order",
       "cat": "ui",

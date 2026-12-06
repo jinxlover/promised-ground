@@ -48,7 +48,7 @@ public sealed partial class BattleData
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>
-    public sealed record VehicleLooksData(float DamagedBelow = 0.5f, float WreckAt = 0);
+    public sealed record VehicleLooksData(float DamagedBelow = 0.5f, float WreckAt = 0, float ThickBelow = 0.3f, float WreckSmoke = 60, float SmokeSeen = 450);
 
     /// <summary>Poses (item 2, AE item 2, the owner's Q11; men W2). Out of cover a man picks one pose at each new order and keeps it: Calm when nothing presses, Pressed under fire or with bugs
     /// near; the gunner, the launcher and the sergeant have their own. Aim: times the spread in each pose; Hide: the share of ranged hits that still land on him in each pose.</summary>

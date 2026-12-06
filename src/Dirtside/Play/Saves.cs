@@ -49,10 +49,11 @@ public static class Saves
         if (l.Where(x => x.War == war).OrderBy(x => x.Date).ToArray() is { Length: > 2 } own) return own[0].File; var only = l.GroupBy(x => x.War).Select(g => g.MaxBy(x => x.Date).File).ToHashSet(); return l.Where(x => !only.Contains(x.File)).OrderBy(x => x.Date).Select(x => x.File).FirstOrDefault() ?? l.MinBy(x => x.Date).File;
     }
 
-    /// <summary>How the war stands, in a few words.</summary>
+    /// <summary>How the war stands, in a few words. Build 5 (gaps; item 14, fog): only what our side knows: the Hive's health once it is found, and no count of the bugs (most are unseen).</summary>
     public static string Line(BattleSim s)
     {
-        var w = s.War; var end = s.End switch { BattleEnd.None => "", BattleEnd.Won => "Won. ", BattleEnd.Lost => "Lost. ", _ => "Over. " }; return string.Create(CultureInfo.InvariantCulture, $"{end}Ship {w.OursHealth * 100:0} %, Hive {w.TheirsHealth * 100:0} %. {w.Soldiers:N0} soldiers, {w.Bugs:N0} bugs{(w.Awake ? "" : ", asleep")}.");
+        var w = s.War; var end = s.End switch { BattleEnd.None => "", BattleEnd.Won => "Won. ", BattleEnd.Lost => "Lost. ", _ => "Over. " };
+        return string.Create(CultureInfo.InvariantCulture, $"{end}Ship {w.OursHealth * 100:0} %, {(w.HiveFound || s.End != BattleEnd.None ? $"Hive {w.TheirsHealth * 100:0} %" : "Hive not found")}. {w.Soldiers:N0} soldiers{(w.Awake ? "" : ", the bugs asleep")}.");
     }
 
     public static string Hours(double seconds) => seconds < 60 ? "less than a minute" : seconds < 3600 ? $"{(int)seconds / 60} min" : $"{(int)seconds / 3600} h {(int)seconds / 60 % 60:00} min";

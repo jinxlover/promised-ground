@@ -369,13 +369,16 @@ public sealed partial class BattleSim
     public int CopyYardThings(int yard, Span<YardThing> into)
     {
         if (_w is null || Grid(yard) is not { } g) return 0; var belt = BuildingKind("belt"); var arm = BuildingKind("arm"); var w = g.Works; var n = 0; var (x0, z0) = Corner(yard);
+        // Build 5 (gaps; item 9, the owner: a flashing icon while goods are short): what our stores hold, once, for the ghosts not yet paid.
+        Span<int> stock = stackalloc int[WarState.Goods]; if (g.Unpaid.Count > 0) for (var k = 1; k < WarState.Goods; k++) stock[k] = Stored(Side.Humans, (Good)k);
         for (var id = 0; id < w.Count && n < into.Length; id++)
         {
             ref var t = ref w.Things[id]; if (t.Gone) continue; var name = w.Cat.Buildings[t.Building].Name; if (name == Catalog.WarStore) continue; var isBelt = name == Catalog.Belt;
             float busy = 0, power = 0, built = t.Live ? 1 : MathF.Min(0.99f, t.Work / GhostSeconds(g, id));
             if (t.Live && isBelt) { ref var p = ref _w.Yards.World!.Places.Of(t.Place); busy = p.Busy; var run = w.RunOf(t.Slot); power = run >= 0 ? Math.Clamp(w.RunPower(run) / MathF.Max(0.01f, _d.Works.Belt.Speed), 0, 1) : 0; }
             else if (t.Live) { ref var a = ref w.Arms[t.Slot]; busy = a.Idle ? 0 : 1; power = a.Power; }
-            into[n++] = new YardThing(yard, isBelt ? belt : arm, t.X, t.Z, (byte)Turned(t.Dir), busy, power, built, x0 + (t.X + 0.5f) * YardCell, z0 + (t.Z + 0.5f) * YardCell);
+            var lacks = Good.None; if (!t.Live && g.Unpaid.Count > 0 && g.Unpaid.Contains(id)) { var price = GhostCost(g, id); for (var k = 1; k < WarState.Goods && lacks == Good.None; k++) if (price[(Good)k] > stock[k]) lacks = (Good)k; }
+            into[n++] = new YardThing(yard, isBelt ? belt : arm, t.X, t.Z, (byte)Turned(t.Dir), busy, power, built, x0 + (t.X + 0.5f) * YardCell, z0 + (t.Z + 0.5f) * YardCell, lacks);
         }
         return n;
     }
