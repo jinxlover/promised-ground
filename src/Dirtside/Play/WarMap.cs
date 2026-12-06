@@ -23,7 +23,6 @@ public sealed class WarMap : IPlayPart
 
     public string Name => "Map";
     public int Order => 20;
-    public IReadOnlyList<(string Key, string What)> Keys => !_war ? [] : [("L", "the whole map. Wheel and drag to move about in it"), ("Minimap, left click", "look there"), ("Minimap, right click", "send there who is chosen"), ("Minimap, wheel", "a smaller piece of the land, larger")];
 
     private readonly bool _war;
     public WarMap(PlayContext c) => _war = c.War is not null;

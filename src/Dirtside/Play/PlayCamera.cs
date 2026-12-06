@@ -18,6 +18,9 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     public required Func<Vector2, Vector2?> Under { get; init; }
     /// <summary>W A S D move the view too. The other layout of CONTROLS.md gives those letters to the orders.</summary>
     public bool Letters { get; set; } = true;
+    /// <summary>v0.1.1 (A3 note 20): the player's panning speed, 1 = interface.json's camera speeds. Arrows, W A S D and the screen's edge alike (PlayApp sets it from the settings).</summary>
+    public float PanSpeed { get; set; } = 1;
+    private readonly float _pan = InterfaceData.Now.Camera.PanWidthsPerSecond, _panFast = InterfaceData.Now.Camera.PanFastWidthsPerSecond;
     /// <summary>The map point that is (0, 0) in the picture.</summary>
     public double OriginX { get; private set; }
     public double OriginZ { get; private set; }
@@ -82,7 +85,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
             if (Math.Abs(to.X - X) + Math.Abs(to.Y - Z) < _width * 0.003f && MathF.Abs(MathF.Log(_goWidth / _width)) < 0.004f) _go = null;
         }
         camera.YawDeg = (camera.YawDeg + turn * 75 * dt + 360) % 360;
-        if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? 1.3f : 0.65f) * dt); _hold = null; }
+        if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? _panFast : _pan) * PanSpeed * dt); _hold = null; }
         // The middle button turns and tilts; with Alt the ground comes along.
         if (drag) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
         else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f, -34, 34); } }

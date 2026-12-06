@@ -1,7 +1,7 @@
 # The squads' strip with 50 squads of soldiers and more (docs/CONTROLS.md, the brief of loop/hands). Look at strip50.png.
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/strip.smoke.txt
 wait 30
-click Arrows move the view
+click Arrows
 click New war
 wait 60
 pic newwar

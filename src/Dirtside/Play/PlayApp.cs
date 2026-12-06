@@ -20,7 +20,7 @@ namespace Dirtside.Play;
 /// --play: the real battle in a window. Each frame: the rules, if they were stepping, are done; hands; parts and orders; as many ticks as the chosen speed asks for and the PC
 /// can do; the picture between the last two ticks, with the interface over it. The next tick is worked out on other threads while the card draws: nothing reads the battle then.
 /// </summary>
-public sealed partial class PlayApp
+public sealed partial class PlayApp : IKeysHost
 {
     public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
@@ -37,6 +37,7 @@ public sealed partial class PlayApp
     public PlayMenu Menu => _menu;
     public Ui Ui => _ui;
     public PlayContext? Context => _c;
+    KeyMap? IKeysHost.Map => _c?.Map;
     public Hands Hands => _hands;
     public Swapchain Window => _swapchain;
     public PlaySound? Sound => _sound;
@@ -230,14 +231,6 @@ public sealed partial class PlayApp
         m.GetMonitorWorkArea(out var at, out var room); _window.SetWindowed(new int2(at.X + room.X / 10, at.Y + room.Y / 10), new int2(room.X * 8 / 10, room.Y * 8 / 10)); _window.Maximize();
     }
 
-    /// <summary>The keys of the window itself, then of every part that says what it takes.</summary>
-    public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
-    {
-        foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), (HideKey, "hide the interface for pictures; " + HideKey + " or Esc brings it back"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
-        foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-    }
-
     // ---- A battle's beginning and end
 
     private (int W, int H) RenderSize() => (Math.Max(320, (int)(_swapchain.Width * Settings.RenderScale) & ~1), Math.Max(180, (int)(_swapchain.Height * Settings.RenderScale) & ~1));
@@ -302,7 +295,7 @@ public sealed partial class PlayApp
         var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { if (ReferenceEquals(p, _direct)) continue; p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
         if (c.SlowDown) { c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; } // v0.1.1 (A3 note 22): the tutorial asked for 1x
-        _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
+        _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");

@@ -58,10 +58,6 @@ public sealed class WarBar : IPlayPart
     public string Name => "Building";
     /// <summary>Before the commands (60): while the bar is open its letters are its own.</summary>
     public int Order => 50;
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("B", "the build bar; B or Esc closes it"), ("R T F G H J Z X C V N M", "with the bar open: pick a building up"), ("Left click", "put it down there. Shift: put down more. It may go down before you can pay: it waits for the goods"), ("R, Shift+R", "turn it a quarter, either way"), ("Hold left and drag", "a row of them; only the green ones are ordered"), ("Right click", "put it back"),
-        ("Trench line, bank: clicks", "each click a piece; the next starts at its end. Ends snap onto lines of the same kind"), ("Shift, drawing a line", "straight on, or in steps of 15 degrees from the piece before"), ("Ctrl, drawing a line", "no snapping"), ("Right click or Esc, drawing a line", "end the line; again: put the tool away"),
-        ("Pole: click, or hold left and drag", "one pole, or a line of them a wire's reach apart"), ("Alt", "the power view: supply squares and grids"),
-        ("Belt: click, or hold left and drag", "one tile, or an L of belt on the grid; over a belt it turns it"), ("R, a belt or inserter in hand", "turn it a quarter"), ("Deconstruct: drag, or click", "marks what goes: where the drag starts decides (a belt: only belts; empty ground: everything of ours). Workers take it down")];
     /// <summary>The bar is open.</summary>
     public bool Open => _open;
     /// <summary>What the rules said about the place under the mouse, for the tests.</summary>

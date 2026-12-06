@@ -18,7 +18,6 @@ public sealed class WarPanels : IPlayPart
 
     public string Name => "Panels";
     public int Order => 55;
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Click a building", "its panel: what it makes, what it holds, what is wrong"), ("I", "the research tree")];
     /// <summary>The meeting point is being chosen: the next click on the ground sets it.</summary>
     public bool Rallying => _rally;
 

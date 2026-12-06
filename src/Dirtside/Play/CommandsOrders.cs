@@ -234,21 +234,4 @@ public sealed partial class Commands
     private bool Warned(Vector2 at, float opens, int known) { if (_begun) return false; for (var k = 0; k < known; k++) if (Vector2.Distance(at, new(_known[k].X, _known[k].Z)) < opens + 25) return true; return false; }
 
     // ---- The order buttons and the formations row moved to the command panel at the bottom right (CommandPanel.cs, Build 5 item 4).
-
-    /// <summary>Every key of the hands, for the menu's keys page. Always in the layout in use.</summary>
-    public static IReadOnlyList<(string Key, string What)> KeyList(KeyMap m)
-    {
-        string K(string d) => KeyMap.Shown(m[d]);
-        return
-        [
-            ("Left click, or drag a box", "select single riflemen and Engineers (guns, trucks, workers, Construction Vehicles and tanks whole). Shift adds. A squad's card or sign: the whole squad"), ("Ctrl+click / Shift+Ctrl+click", "every man of that job on screen / add them"), ("Double click", "select it and the camera follows it; moving the camera or Esc stops"), ("Ctrl+1 to 9 on loose men", "they become a new squad on that number; any order splits loose men off as a new squad"), ("Double right click", "the same order, forced: no stopping for cover until they arrive"), ("Right click", "go there (a faint shield by the pointer: green high cover, red low, hollow none). On a bug: attack it. On a squad of ours: go with it. A door by the pointer: they go in (bunker or truck). A building selected: its meeting point"),
-            ("Right-drag", "ghosts show where each man will stand: draw the line they stand on, then let go. From a selected squad: they turn that way. One squad, a short drag: where they look"),
-            ($"{K("move")}, then click", "move there"), ($"{K("attack")}, then click or drag", "attack-move: fight whatever they meet. On a bug: attack it"), (K("stop"), "stop: drop every order"), (K("hold"), "hold here, never give ground"),
-            (K("holdfire"), "hold fire, on or off. An attack order lifts it until the attack is over"), ($"{K("patrol")}, then click", "patrol to and fro"), (K("back"), "fall back to cover, away from the bugs. Again: one further"),
-            ("Shift with an order", "do this next, after what they do now (up to 8)"), ($"{K("line")} {K("loose")} {K("column")} {K("ring")}", "formation: line, loose, column, ring. The lit one again: Auto"),
-            ($"{K("artillery")}, then drag", "shells along that line. Again: more of them. Shift+" + K("artillery") + ": smoke"), ("Ctrl+1 to 9 / 1 to 9 / Shift+1 to 9", "save a group / pick it, twice goes there / add the selection to it"),
-            ("Ctrl+A", "the whole army, guns too, not Engineers"), ($"{K("idle.squad")}  {K("idle.engineers")}", "next idle squad / next idle Engineers"), (K("next"), "of a mixed selection: only the next kind"), (K("join"), "join the selected squads into one (one kind only: rifles with rifles, Engineers with Engineers)"), (K("part"), "split a joined squad again"), ("Hold Shift", "ghosts of where squads on their way will stand"), ("Ctrl+U", "in a war: hand them to the AI commander, Advance or Defend (any order takes a squad back). In a battle: back to the computer"),
-            ("Near sleeping bugs", "Red: here they open fire by themselves. Yellow: about to"),
-        ];
-    }
 }

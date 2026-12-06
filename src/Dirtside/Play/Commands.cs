@@ -24,8 +24,6 @@ public sealed partial class Commands : IPlayPart
 
     public string Name => "Commanding";
     public int Order => 60;
-    /// <summary>For the page of keys in the menu.</summary>
-    public IReadOnlyList<(string Key, string What)> Keys => KeyList(_map);
     private KeyMap _map = new();
 
     /// <summary>The numbers of the groups in hand.</summary>

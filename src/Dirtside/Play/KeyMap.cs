@@ -33,9 +33,14 @@ public sealed class KeyMap
     public static IEnumerable<string> Reserved(bool wasd) => wasd
         ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "W", "A", "S", "D"]
         : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q"];
-    /// <summary>Inside direct control its own keys win over every deed (CONTROLS.md): W A S D, mouse, Shift sprint, C crouch, Z prone, R reload, G grenade, Space vault,
-    /// 1-9 men, middle click orders the squad, Esc or the third T leaves. Precedence: direct control first, then hide mode, the build bar, the hands, the menu.</summary>
-    public static readonly string[] DirectKeys = ["W", "A", "S", "D", "C", "Z", "R", "G", "Space", "1", "2", "3", "4", "5", "6", "7", "8", "9", "Escape"];
+    /// <summary>Inside direct control its own keys win over every deed (CONTROLS.md): the defaults of <see cref="Direct"/> and Esc, which always leaves. Precedence: direct control first,
+    /// then hide mode, the build bar, the hands, the menu. v0.1.1 (item 10): 1-9 no longer switch men.</summary>
+    public static readonly string[] DirectKeys = [.. Direct.Select(d => d.Classic), "Escape"];
+    /// <summary>v0.1.1 (keys W1): keys direct control keeps for itself, which none of its deeds may take: Esc leaves; pause, saving, full screen and the developer's keys still reach the game.</summary>
+    public static readonly string[] DirectFixed = ["Escape", "P", "Pause", "F9", "F11", "F12"];
+    /// <summary>The words for a deed in the menu, either list.</summary>
+    public static string Says(string deed) { foreach (var a in All) if (a.Deed == deed) return a.Says; foreach (var a in Direct) if (a.Deed == deed) return a.Says; return deed; }
+    public static bool IsDirect(string deed) => deed.StartsWith("direct.", StringComparison.Ordinal);
     private readonly Dictionary<string, string> _now = [];
     public bool Wasd { get; private set; }
     /// <summary>The deeds the player has given another key.</summary>
