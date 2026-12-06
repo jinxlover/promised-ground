@@ -85,7 +85,8 @@ mat3x4 crowdPose(vec3 pose)
 vec3 crowdTurn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 CrowdBody crowdBody() { return crowdBodies[crowdVisible[gl_InstanceIndex]]; }
 bool crowdLost(CrowdBody b) { return inPart < 16u && (b.bits.x >> inPart & 1u) != 0u; }
-// A lost part's triangles all collapse to one point behind the far side of the screen.
+// A lost part's triangles all collapse to one point behind the far side of the screen. Every triangle belongs wholly to one part (Build 5, CrowdLod.Pack copies
+// seam corners to the limb), so a lost limb's triangles vanish whole instead of stretching from the body to this point (the long dark streaks).
 const vec4 CROWD_GONE = vec4(2.0, 2.0, 2.0, 1.0);
 
 // The dead sink together: what stands up of them comes down towards the ground they lie on, so a heap is low and lies.

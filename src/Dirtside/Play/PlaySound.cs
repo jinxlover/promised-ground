@@ -79,7 +79,7 @@ public sealed class Hearing
     private readonly Cue[] _send;
     private readonly SoundDef _rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar, _blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter,
         _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research,
-        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant, _smoke, _gas;
+        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt, _furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant, _smoke, _gas, _killMark;
     private readonly PlayBugSound _bugs;
     private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops;
     private int _seed;
@@ -110,7 +110,7 @@ public sealed class Hearing
     private readonly float[] _machD; private readonly Vector3[] _machAt; private readonly SoundDef?[] _machDef; private readonly long[] _machKey; private int _machN;
     private double _farHeat, _lastTick = double.NegativeInfinity; private long _tick;
     // The interface.
-    private long _clicksSeen = -1; private BattleTape? _tape; private int _eventsSeen; private double _orderAt = double.NegativeInfinity;
+    private long _clicksSeen = -1, _killsSeen = -1; private BattleTape? _tape; private int _eventsSeen; private double _orderAt = double.NegativeInfinity;
     // Many deaths together: one mass take.
     private double _massFrom = double.NegativeInfinity, _massPlayed = double.NegativeInfinity; private int _massCount;
 
@@ -129,7 +129,7 @@ public sealed class Hearing
         (_builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research, _thump, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("alarm"), S("horn"), S("research"), S("thump"), S("heave"));
         (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _belt) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"), S("belt"));
         (_furnace, _boiler, _steamEngine, _pump, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("pump"), S("ui_click"), S("ui_order"), S("distant_battle"));
-        (_smoke, _gas) = (S("smoke_burst"), S("bug_gas"));
+        (_smoke, _gas, _killMark) = (S("smoke_burst"), S("bug_gas"), S("kill_mark"));
         _bugs = new PlayBugSound(output);
         _engines = new LoopSet(Math.Max(1, _k.Engines), _truck); _machines = new LoopSet(Math.Max(1, _k.Machines), _furnace); _fires = new LoopSet(Math.Max(1, _k.Fires), _fire);
         _far = new LoopSet(1, _distant); _rocketLoops = new LoopSet(_rocketOn.Length, _rocketFlight);
@@ -145,6 +145,7 @@ public sealed class Hearing
     public void Frame(double now)
     {
         var clicks = Ui.Clicks; if (_clicksSeen >= 0 && clicks != _clicksSeen) _out.Ui(_uiClick); _clicksSeen = clicks;
+        var kills = DirectHud.Kills; if (_killsSeen >= 0 && kills != _killsSeen) _out.Ui(_killMark); _killsSeen = kills; // Build 5 (fp W1): the kill mark's sound
         var tape = BattleTape.Current; if (!ReferenceEquals(tape, _tape)) { _tape = tape; _eventsSeen = tape?.Events.Count ?? 0; return; }
         if (tape is null) return; var events = tape.Events; var ordered = false;
         for (; _eventsSeen < events.Count; _eventsSeen++) if (events[_eventsSeen].What == "order") ordered = true;

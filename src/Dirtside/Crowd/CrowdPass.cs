@@ -63,6 +63,10 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
     private ushort[] _seen = []; private int _room, _count; private readonly int[,] _first, _many; private readonly Vector4[] _planes = new Vector4[6 * Views]; private Vector3 _eye; private float _pixelsPerRadian; private readonly float[] _texel = new float[ShadowPass.CascadeCount];
     private readonly float[] _cameraMost, _shadowMost; private readonly Action<int> _list; private CascadeSet? _cascades; private Matrix4x4 _viewProj;
+    // Build 5 (fp W1): the held view. By kind: the runs of its best level that are only arms and rifle (null: none); this frame's held body, if any (Crowd/HeldView.cs).
+    private readonly Run[]?[] _heldRuns; private int _heldKind = -1; private bool _heldWhole; private Matrix4x4 _heldViewProj; private float _heldDepth = 0.995f; private uint _heldAt;
+    /// <summary>The material bit (crowd.frag, crowd_velocity.vert) of the held view: no ambient occlusion, and it moves with the camera.</summary>
+    public const int HeldBit = 32;
 
     public long ShadowVersion { get; set; }
     public bool HasContent { get; private set; }
@@ -77,7 +81,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
         _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
-        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _levels = new Level[kinds.Length][];
+        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
@@ -92,6 +96,17 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
                     // Level d is enough for circles up to this many pixels across; the best one has no upper limit.
                     _cameraMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / (Detail * (kind.Source.Parts.Count == 0 ? 2 : 1))); _shadowMost[k * MaxLods + d] = d == 0 ? float.MaxValue : MathF.Sqrt(lod.Triangles / 0.07f);
                 }
+            }
+            // Build 5 (fp W1): a man's arms and rifle alone, from his best level (every triangle belongs to one part: CrowdLod.Pack), for the held view.
+            for (var k = 0; k < kinds.Length; k++) if (HeldParts(kinds[k]) is var parts && parts != 0)
+            {
+                var lod = kinds[k].Lods[0]; var runs = new List<Run>();
+                foreach (var r in lod.Runs)
+                {
+                    var first = indices.Count; for (var t = r.First; t + 2 < r.First + r.Count; t += 3) { var part = lod.Points[lod.Indices[t]].Part; if (part < 16 && (parts >> (int)part & 1) != 0) { indices.Add(lod.Indices[t]); indices.Add(lod.Indices[t + 1]); indices.Add(lod.Indices[t + 2]); } }
+                    if (indices.Count > first) { var m = Material(kinds[k], r, 0); runs.Add(m with { First = first, Count = indices.Count - first }); }
+                }
+                _heldRuns[k] = runs.Count > 0 ? [.. runs] : null;
             }
             for (var i = 0; i < 1024; i++) rows.Add(default); // the frame after the last one is read with weight 0
             _points = GpuBuffer.CreateStatic<CrowdPoint>(gpu, points.ToArray(), VkBufferUsageFlags.VertexBufferBit); _skins = GpuBuffer.CreateStatic<CrowdSkin>(gpu, skins.ToArray(), VkBufferUsageFlags.VertexBufferBit); _indices = GpuBuffer.CreateStatic<uint>(gpu, indices.ToArray(), VkBufferUsageFlags.IndexBufferBit);
@@ -192,7 +207,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             if (v == 0) frame.ClampFar(planes); // a driven view draws only so far
             if (v > 0) _texel[v - 1] = frame.Cascades.TexelSize(v - 1);
         }
-        _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian;
+        _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian; _heldKind = -1;
         Fill?.Invoke(frame);
         *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight) }; _uniform.Flush(sizeof(FrameData));
     }
@@ -225,7 +240,64 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         Depth(commands, v, viewProj, _shadow, _shadow);
     }
 
-    public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame) { if (Drawn[0].Bodies > 0) Depth(commands, 0, frame.ViewProj, _velocity, _velocityTwoSided); }
+    public void DrawVelocityPrepass(CommandBuffer commands, in FrameInfo frame)
+    {
+        if (Drawn[0].Bodies > 0) Depth(commands, 0, frame.ViewProj, _velocity, _velocityTwoSided);
+        if (_heldKind < 0) return;
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _depthLayout, 0, [_set![0]], []); commands.BindVertexBuffers(0, [_points!.Buffer], [new ByteSize64(0)]); commands.BindIndexBuffer(_indices!.Buffer, new ByteSize64(0), VkIndexType.UInt32);
+        Squeeze(commands, frame); var level = _levels[_heldKind][0]; var push = PushFor(_heldKind, 0, _heldViewProj, false); push.Material = new Vector4(HeldBit, 0, 0, 0); var bound = 0;
+        foreach (var run in HeldRunsNow())
+        {
+            var which = run.DoubleSided ? 2 : 1; if (bound != which) { commands.BindPipeline(VkPipelineBindPoint.Graphics, which == 1 ? _velocity : _velocityTwoSided); bound = which; }
+            commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, push); commands.DrawIndexed(run.Count, 1, run.First, level.Vertex, (int)_heldAt);
+        }
+        Unsqueeze(commands, frame);
+    }
+
+    // ---- Build 5 (fp W1): the held view ---------------------------------------------------------------------------------
+
+    /// <summary>The breakable parts (bits) that are a man's arms and rifle, or 0 when the kind has none (not a man, or no arms).</summary>
+    public static int HeldParts(CrowdKind kind)
+    {
+        if (!kind.Human || kind.Source.Parts.Count == 0) return 0; var bits = 0;
+        for (var p = 0; p < Math.Min(16, kind.PartNames.Length); p++) if (kind.PartNames[p] is "arm_l" or "arm_r" or "rifle") bits |= 1 << p;
+        return (bits & ~(1 << Math.Max(0, kind.RifleBit))) != 0 ? bits : 0;
+    }
+
+    /// <summary>Whether this kind can be held (its arms alone, or the whole of a first-person model).</summary>
+    public bool CanHold(int kind, bool whole) => (uint)kind < (uint)_kinds.Length && (whole || _heldRuns[kind] is not null);
+
+    /// <summary>Draws one body of <paramref name="kind"/> this frame in the held view, after <see cref="Finish"/>: through its own <paramref name="viewProj"/> (the held lens, jittered as the
+    /// frame is), its depth squeezed into the nearest sliver from <paramref name="depthLeast"/> to 1 so nothing of the world cuts it. <paramref name="whole"/>: every triangle of its best level
+    /// (a first-person model), else the arms and rifle alone. Not seen in the shadows; it moves with the camera.</summary>
+    public bool Hold(int kind, bool whole, in Body body, Matrix4x4 viewProj, float depthLeast)
+    {
+        _heldKind = -1; if (!CanHold(kind, whole) || _count >= _room || _room < 2) return false;
+        _heldAt = (uint)(_room - 1); ((Body*)_bodies.Data)[_count] = body; ((uint*)_visible.Data)[_heldAt] = (uint)_count; // view 0's list never reaches its last place: it holds at most count < room
+        _bodies.Flush((long)(_count + 1) * sizeof(Body)); _visible.Flush((long)_room * Views * 4);
+        _heldKind = kind; _heldWhole = whole; _heldViewProj = viewProj; _heldDepth = Math.Clamp(float.IsFinite(depthLeast) ? depthLeast : 0.995f, 0.5f, 0.9999f); return true;
+    }
+
+    /// <summary>The held body's colour (IHeldPass.Draw, inside the scene scope after every opaque pass).</summary>
+    public void DrawHeld(CommandBuffer commands, in FrameInfo frame)
+    {
+        if (_heldKind < 0) return;
+        commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 0, [_frame.Set], []); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 2, [_set![0]], []);
+        commands.BindVertexBuffers(0, [_points!.Buffer, _skins!.Buffer], [new ByteSize64(0), new ByteSize64(0)]); commands.BindIndexBuffer(_indices!.Buffer, new ByteSize64(0), VkIndexType.UInt32);
+        Squeeze(commands, frame); var level = _levels[_heldKind][0]; var push = PushFor(_heldKind, 0, _heldViewProj, false); var bound = 0;
+        foreach (var run in HeldRunsNow())
+        {
+            var which = run.DoubleSided ? 2 : 1; if (bound != which) { commands.BindPipeline(VkPipelineBindPoint.Graphics, which == 1 ? _colour : _colourTwoSided); bound = which; }
+            push.Material = run.Material with { X = run.Material.X + HeldBit }; push.Tint = run.Tint; commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 1, [_materials.MaterialSets[run.Set]], []); commands.PushConstants(_colourLayout, Stages, ByteSize.Zero, push);
+            commands.DrawIndexed(run.Count, 1, run.First, level.Vertex, (int)_heldAt);
+        }
+        Unsqueeze(commands, frame);
+    }
+
+    private Run[] HeldRunsNow() => _heldWhole ? _levels[_heldKind][0].Runs : _heldRuns[_heldKind] ?? [];
+
+    private void Squeeze(CommandBuffer commands, in FrameInfo frame) => commands.SetViewport(0, [new VkViewport { Width = frame.ScreenWidth, Height = frame.ScreenHeight, MinDepth = _heldDepth, MaxDepth = 1f }]);
+    private static void Unsqueeze(CommandBuffer commands, in FrameInfo frame) => commands.SetViewport(0, [new VkViewport { Width = frame.ScreenWidth, Height = frame.ScreenHeight, MinDepth = 0f, MaxDepth = 1f }]);
 
     private void Depth(CommandBuffer commands, int v, Matrix4x4 viewProj, VkPipeline one, VkPipeline two)
     {

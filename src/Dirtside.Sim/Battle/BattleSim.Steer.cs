@@ -324,10 +324,10 @@ public sealed partial class BattleSim
         return false;
     }
 
-    /// <summary>Build 5 (fp W1): crouch pressed while sprinting starts a slide the way he is going, if he is on his feet in the open and not sliding already.</summary>
+    /// <summary>Build 5 (fp W1): crouch pressed while sprinting (Sprint held, or he was running last tick) starts a slide the way he is going, if he is on his feet in the open and not sliding already.</summary>
     private void StartSlide(ref Body b, SteerKeys keys)
     {
-        if ((keys & SteerKeys.Sprint) == 0 || b.InTrench || b.Climb > 0 || _steerSlide > 0 || _steer.Move.Y <= 0) return;
+        if ((keys & SteerKeys.Sprint) == 0 && b.Act != Act.Run || b.InTrench || b.Climb > 0 || _steerSlide > 0 || _steer.Move.Y <= 0) return;
         var move = _steer.Move; if (move.LengthSquared() > 1) move = Vector2.Normalize(move); float s = MathF.Sin(_steer.Yaw), c = MathF.Cos(_steer.Yaw);
         float x = s * move.Y - c * move.X, z = c * move.Y + s * move.X, l = MathF.Sqrt(x * x + z * z); if (l < 0.01f) return;
         _steerSlideX = x / l; _steerSlideZ = z / l; _steerSlide = MathF.Max(0.05f, HeldNumbers.Slide);

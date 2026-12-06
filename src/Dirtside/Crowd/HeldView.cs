@@ -1,0 +1,217 @@
+using System.Numerics;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+using Dirtside.Render;
+using Dirtside.Scene;
+using Dirtside.Sim;
+using Dirtside.Sim.Battle;
+
+namespace Dirtside.Crowd;
+
+/// <summary>
+/// Build 5 (fp W1, items 5 and answer 9): what the driven man's hands are doing this frame. Play/DirectPart.cs fills <see cref="HeldView.Hands"/> once a frame, after the rules
+/// have stepped; the crowd reads it (his own body below the eye, the legs view) and so does <see cref="HeldView"/> (his arms and rifle in their own lens). Picture only.
+/// </summary>
+public struct HeldHands
+{
+    /// <summary>First person on foot: his arms and rifle are held, his body is drawn below the eye without its head.</summary>
+    public bool On;
+    /// <summary>The driven body (its Id).</summary>
+    public int Body;
+    /// <summary>The eye, in battle metres (the camera is held there), and the look: yaw 0 along +Z growing towards +X, pitch up +, recoil and shake included.</summary>
+    public double EyeX, EyeZ; public float EyeY, Yaw, Pitch;
+    /// <summary>Right held: aiming down the sights. Sprint: Shift held while moving forward.</summary>
+    public bool Ads, Sprint;
+    /// <summary>His speed over the ground (m/s), the share of a slide still to go, of a reload done (0: not reloading).</summary>
+    public float Speed, Slide, Reload;
+    /// <summary>Rounds he has fired since the hand was taken (the picture counts the rules' shots): each new one kicks the rifle.</summary>
+    public int Shots;
+}
+
+/// <summary>Where a held kind's rifle is in its reference pose (the first frame of its aim clip): what the held view lines up with the eye. Made once a kind, never a frame.</summary>
+public sealed class HeldRig
+{
+    /// <summary>The joint the rifle rides (Rifle, else the right hand).</summary>
+    public int Joint { get; private init; } = -1;
+    /// <summary>The reference frame, the grip (the joint's place), the barrel's way, its up and its right (the body's own frame), and how far the muzzle is ahead of the grip.</summary>
+    public float Frame { get; private init; }
+    public Vector3 Grip { get; private init; }
+    public Vector3 Forward { get; private init; }
+    public Vector3 Up { get; private init; }
+    public Vector3 Right { get; private init; }
+    public float Muzzle { get; private init; }
+    /// <summary>The clips it plays: aim (the hip and the sights), fire, reload, run (sprint), as the kind's acts give them.</summary>
+    public CrowdKind.Play Aim, Fire, Reload, Run;
+
+    public bool Ok => Joint >= 0;
+
+    /// <summary>The rig of a kind, or one that is not <see cref="Ok"/> (no rifle joint and no right hand: nothing to hold).</summary>
+    public static HeldRig Of(CrowdKind kind)
+    {
+        var names = kind.Source.Model.Skeleton?.Names ?? []; var joint = Array.IndexOf(names, "Rifle"); if (joint < 0) joint = Array.IndexOf(names, "RightHand");
+        if (joint < 0 || !kind.Human) return new HeldRig();
+        CrowdKind.Play First(Act a, CrowdKind.Play or) => kind.Acts[(int)a] is { Length: > 0 } p ? p[0] : or;
+        var aim = First(Act.Aim, First(Act.Idle, default)); var frame = (float)kind.Clips[aim.Clip].First;
+        var grip = kind.At(frame, joint, kind.JointAt[joint]);
+        // The barrel runs along the joint's own Y (the muzzle socket, when there is one, is further along it).
+        var bind = kind.Bind[joint]; var along = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, bind)); var muzzleAt = kind.JointAt[joint] + along * 0.66f;
+        if (kind.Source.Points.TryGetValue("muzzle", out var m)) muzzleAt = Vector3.Transform(m, bind);
+        var muzzle = kind.At(frame, joint, muzzleAt); var forward = muzzle - grip; var length = forward.Length();
+        if (!(length > 0.05f) || !float.IsFinite(length)) { forward = Vector3.Transform(along, kind.TurnOf(frame, joint)); length = 0.66f; } else forward /= length;
+        var right = Vector3.Cross(forward, Vector3.UnitY); right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : Vector3.UnitZ; var up = Vector3.Cross(right, forward);
+        return new HeldRig { Joint = joint, Frame = frame, Grip = grip, Forward = forward, Up = up, Right = right, Muzzle = length, Aim = aim, Fire = First(Act.Fire, aim), Reload = First(Act.Reload, aim), Run = First(Act.Run, aim) };
+    }
+}
+
+/// <summary>The held view's own easing between frames (one per view; no garbage).</summary>
+public struct HeldFeel
+{
+    public float Ads, Sprint, Kick, Bob, Time, LagYaw, LagPitch, LastYaw, LastPitch, ClipT, OldT, Mix, FireFor;
+    public int Shots, Clip, OldClip;
+    public bool Started;
+}
+
+/// <summary>
+/// Build 5 (fp W1; V 5c as the owner widened it: the AAA feel, arms AND legs). The driven man's arms and rifle in first person, drawn in the renderer's held-view slot
+/// (<see cref="IHeldPass"/>, C0's hook) through their own lens (steer.json held.viewFov, held.near) with the depth squeezed into the nearest sliver, so they never cut into a trench wall.
+/// The model is our own: assets/models/fp_arms.glb when it is there (the first-person art, owner-approved), else his own crowd body's arms and rifle alone (the stand-in: every triangle
+/// of a man belongs to one part, CrowdLod.Pack). It plays his own clips: aim (hip and sights), fire, reload, run (the sprint pose of the arms). Feel, picture only: the sights ease in
+/// over held.adsTime, a walking bob tied to his real speed, breath when still, the arms trailing the mouse (held.lag), each shot kicking the rifle back and up and settling
+/// (held.settle), the sprint drop and tilt. The aim the rules fire along is moved by the recoil in the rules themselves (BattleSim.Steer.cs), never here.
+/// </summary>
+public sealed class HeldView : IHeldPass
+{
+    /// <summary>What the hands are doing this frame (Play/DirectPart.cs writes it; <see cref="HeldHands.On"/> false: nothing held).</summary>
+    public static HeldHands Hands;
+
+    private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int _fpKind; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
+    private readonly Func<BattleData.HeldData> _numbers; private HeldFeel _feel; private int _body = -1; private float _lastTime = float.NaN;
+    /// <summary>The held view's depth is squeezed into this much of the nearest end (reversed depth: 1 is the near plane), in front of the whole world.</summary>
+    private const float Sliver = 0.995f;
+
+    /// <summary>Whether the arms were held last frame (the crowd hides the arms of his body only then).</summary>
+    public bool Holding { get; private set; }
+
+    /// <param name="fpKind">The first-person model's kind (fp_arms), or -1.</param>
+    /// <param name="driven">The driven body's kind, look and lost parts, as the crowd draws it.</param>
+    public HeldView(CrowdPass pass, CrowdKind[] kinds, int fpKind, Func<int, (bool, int, uint, ushort)> driven, Func<BattleData.HeldData> numbers)
+    {
+        _pass = pass; _kinds = kinds; _fpKind = fpKind; _driven = driven; _numbers = numbers; _rigs = new HeldRig?[kinds.Length];
+        for (var k = 0; k < kinds.Length; k++) if (kinds[k].Human && (k == fpKind || CrowdPass.HeldParts(kinds[k]) != 0)) { var r = HeldRig.Of(kinds[k]); if (r.Ok) _rigs[k] = r; }
+    }
+
+    /// <summary>The kind drawn in the held view for a man of this kind, and whether all of it is drawn (the first-person model) or its arms and rifle alone; -1 none.</summary>
+    public int HeldKind(int kind, out bool whole)
+    {
+        whole = false; if ((uint)kind >= (uint)_kinds.Length) return -1;
+        if (_fpKind >= 0 && _rigs[_fpKind] is not null && _kinds[kind].Name == "soldier_rifle") { whole = true; return _fpKind; } // the first-person model is the rifleman's own (V 5c)
+        return _rigs[kind] is not null && _pass.CanHold(kind, false) ? kind : -1;
+    }
+
+    public void Prepare(in FrameInfo frame)
+    {
+        Holding = false; var hands = Hands; if (!hands.On) { _body = -1; return; }
+        var (ok, kind, look, lost) = _driven(hands.Body); if (!ok) return; var held = HeldKind(kind, out var whole); if (held < 0) return;
+        if (hands.Body != _body) { _feel = default; _body = hands.Body; }
+        var h = _numbers(); var forward = frame.Forward.LengthSquared() > 0.5f ? Vector3.Normalize(frame.Forward) : DirectForward(hands.Yaw, hands.Pitch);
+        var dt = float.IsFinite(_lastTime) && _feel.Started ? Math.Clamp(frame.Time - _lastTime, 0, 0.1f) : 0; _lastTime = frame.Time;
+        if (!Pose(_kinds[held], _rigs[held]!, h, hands, ref _feel, frame.CameraPosition, forward, dt, out var body, out _)) return;
+        body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = lost; body.OldPlace.W = 0.5f;
+        var aspect = frame.ScreenWidth / (float)Math.Max(1, frame.ScreenHeight); var vp = Lens(frame.CameraPosition, forward, aspect, h);
+        Holding = _pass.Hold(held, whole, body, Jittered(vp, frame), Sliver);
+    }
+
+    public void Draw(CommandBuffer commands, in FrameInfo frame) { if (Holding) _pass.DrawHeld(commands, frame); }
+
+    /// <summary>The held lens: the eye looking along <paramref name="forward"/> through held.viewFov, near held.near, reversed depth with no far plane (as every lens).</summary>
+    public static Matrix4x4 Lens(Vector3 eye, Vector3 forward, float aspect, BattleData.HeldData h)
+    {
+        var up = MathF.Abs(forward.Y) > 0.999f ? Vector3.UnitZ : Vector3.UnitY;
+        return Matrix4x4.CreateLookAt(eye, eye + forward, up) * OrbitCamera.Projection(MathF.Max(0.1f, aspect), new Dirtside.Scene.Lens(Math.Clamp(h.ViewFov, 10, 150), Math.Clamp(h.Near, 0.001f, 0.5f), float.PositiveInfinity));
+    }
+
+    /// <summary>The frame's sub-pixel jitter (TAA) put on the held lens too, so the hands are smoothed as the world is.</summary>
+    private static Matrix4x4 Jittered(Matrix4x4 vp, in FrameInfo frame)
+    {
+        if (frame.ViewProjNoJitter == default) return vp;
+        var p = new Vector4(frame.CameraPosition + frame.Forward * 10, 1); var a = Vector4.Transform(p, frame.ViewProj); var b = Vector4.Transform(p, frame.ViewProjNoJitter);
+        if (MathF.Abs(a.W) < 1e-6f || MathF.Abs(b.W) < 1e-6f) return vp; var j = Matrix4x4.Identity; j.M41 = a.X / a.W - b.X / b.W; j.M42 = a.Y / a.W - b.Y / b.W;
+        return float.IsFinite(j.M41) && float.IsFinite(j.M42) ? vp * j : vp;
+    }
+
+    /// <summary>Direct control's look as a direction (yaw 0 along +Z, growing towards +X; pitch up +).</summary>
+    public static Vector3 DirectForward(float yaw, float pitch) => new(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+
+    /// <summary>
+    /// The held body this frame: which clip it plays and where it stands so its rifle sits at the hip or on the sights in front of <paramref name="eye"/>, looking along
+    /// <paramref name="forward"/>, with the bob, breath, lag, kick and sprint of the feel on top. <paramref name="frontSight"/>: where the front sight is (world), for the checks.
+    /// No garbage. False when the numbers give nothing finite (nothing is drawn then).
+    /// </summary>
+    public static bool Pose(CrowdKind kind, HeldRig rig, BattleData.HeldData h, in HeldHands hands, ref HeldFeel feel, Vector3 eye, Vector3 forward, float dt, out CrowdPass.Body body, out Vector3 frontSight)
+    {
+        body = default; frontSight = default; if (!rig.Ok || !float.IsFinite(dt)) return false;
+        var f = forward; if (!(f.LengthSquared() > 1e-6f) || !float.IsFinite(f.X + f.Y + f.Z)) f = DirectForward(hands.Yaw, 0); f = Vector3.Normalize(f);
+        var right = Vector3.Cross(f, Vector3.UnitY); right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : new Vector3(-MathF.Cos(hands.Yaw), 0, MathF.Sin(hands.Yaw)); var up = Vector3.Cross(right, f);
+        var yaw = MathF.Atan2(f.X, f.Z); var pitch = MathF.Asin(Math.Clamp(f.Y, -1, 1));
+        if (!feel.Started) { feel.Started = true; feel.LastYaw = yaw; feel.LastPitch = pitch; feel.Shots = hands.Shots; feel.Clip = rig.Aim.Clip; feel.OldClip = rig.Aim.Clip; }
+
+        // The easing: the sights (held.adsTime, never while sprinting or sliding), the sprint, the kick of new shots settling over held.settle.
+        var sprinting = hands.Sprint && hands.Speed > 0.5f && hands.Slide <= 0 && hands.Reload <= 0; var adsWant = hands.Ads && !sprinting && hands.Slide <= 0 ? 1f : 0f;
+        feel.Ads = Toward(feel.Ads, adsWant, dt / MathF.Max(0.01f, h.AdsTime)); feel.Sprint = Toward(feel.Sprint, sprinting ? 1 : 0, dt / 0.2f);
+        if (hands.Shots != feel.Shots) { if (hands.Shots > feel.Shots) { feel.Kick = 1; feel.FireFor = 0.3f; } feel.Shots = hands.Shots; }
+        feel.Kick *= MathF.Exp(-dt / MathF.Max(0.01f, h.Settle)); feel.FireFor = MathF.Max(0, feel.FireFor - dt);
+        var ads = feel.Ads * feel.Ads * (3 - 2 * feel.Ads); var sprint = feel.Sprint * feel.Sprint * (3 - 2 * feel.Sprint);
+
+        // The arms trail the mouse: turned by how fast the look turns times held.lag, eased, never more than 7 degrees.
+        var dy = MathF.IEEERemainder(yaw - feel.LastYaw, MathF.Tau); var dp = pitch - feel.LastPitch; feel.LastYaw = yaw; feel.LastPitch = pitch;
+        if (dt > 1e-4f) { const float Most = 0.12f; var k = 1 - MathF.Exp(-dt * 20); feel.LagYaw += (Math.Clamp(dy / dt * h.Lag, -Most, Most) - feel.LagYaw) * k; feel.LagPitch += (Math.Clamp(-dp / dt * h.Lag, -Most, Most) - feel.LagPitch) * k; }
+        var still = 1 - ads * 0.6f;
+
+        // The clip: reload (its progress), a shot, the run while sprinting, else the aim held.
+        var play = hands.Reload > 0 ? rig.Reload : feel.FireFor > 0 ? rig.Fire : sprint > 0.5f ? rig.Run : rig.Aim;
+        if (play.Clip != feel.Clip) { feel.OldClip = feel.Clip; feel.OldT = feel.ClipT; feel.Mix = 1; feel.Clip = play.Clip; feel.ClipT = 0; }
+        ref readonly var clip = ref kind.Clips[Math.Min(play.Clip, kind.Clips.Length - 1)];
+        feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (play.Clip == rig.Run.Clip && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
+        feel.Mix = MathF.Max(0, feel.Mix - dt / 0.15f); var oldClip = kind.Clips[Math.Min(feel.OldClip, kind.Clips.Length - 1)];
+        var now = FrameOf(clip, feel.ClipT, play.Hold || hands.Reload > 0 || play.Clip == rig.Fire.Clip && play.Clip != rig.Aim.Clip); var old = FrameOf(oldClip, feel.OldT, false);
+
+        // The offset from the eye (right, up, ahead): the hip or the sights, the bob and breath, the kick back, the sprint's drop.
+        var hip = V(h.Hip, new Vector3(0.18f, -0.2f, 0.35f)); var sights = V(h.Sights, new Vector3(0, -0.08f, 0.25f)); var o = Vector3.Lerp(hip, sights, ads);
+        var pace = Math.Clamp(hands.Speed / 1.7f, 0, 1.6f); feel.Bob += dt * MathF.Tau * hands.Speed / 1.6f; feel.Bob = MathF.IEEERemainder(feel.Bob, MathF.Tau * 64);
+        o.X += h.BobSide * MathF.Sin(feel.Bob) * pace * still * (1 - ads * 0.5f); o.Y += h.BobHeight * MathF.Cos(feel.Bob * 2) * pace * still * (1 - ads * 0.5f);
+        feel.Time += dt; var breath = h.Breath * (1 - Math.Clamp(pace, 0, 1)) * (1 - ads * 0.5f); o.Y += breath * MathF.Sin(feel.Time * 1.4f); o.X += breath * 0.5f * MathF.Sin(feel.Time * 0.9f + 1);
+        o.Z -= (ads > 0.5f ? h.KickBackSights : h.KickBack) * feel.Kick; o.Y -= h.SprintDrop * sprint;
+        var slide = Math.Clamp(hands.Slide, 0, 1); o.Y -= 0.4f * h.SprintDrop * slide;
+
+        // The turn: the rig's reference rifle onto the look, then (in the look's own axes: ahead, up, right) the kick up, the lag, the sprint's and the slide's tilt.
+        var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch - 0.25f * sprint; var aside = feel.LagYaw; var roll = (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg;
+        var local = Turn(lift, aside, roll);
+        var a = new Matrix4x4(rig.Forward.X, rig.Up.X, rig.Right.X, 0, rig.Forward.Y, rig.Up.Y, rig.Right.Y, 0, rig.Forward.Z, rig.Up.Z, rig.Right.Z, 0, 0, 0, 0, 1); // body -> (ahead, up, right)
+        var v = new Matrix4x4(f.X, f.Y, f.Z, 0, up.X, up.Y, up.Z, 0, right.X, right.Y, right.Z, 0, 0, 0, 0, 1); // (ahead, up, right) -> world
+        var r = a * local * v; var turn = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(r));
+        var at = eye + f * o.Z + up * o.Y + right * o.X - Vector3.Transform(rig.Grip, turn);
+        frontSight = eye + f * (o.Z + rig.Muzzle) + up * (o.Y - sights.Y * ads) + right * o.X; // on the sights, the front sight is on the eye's line (sights.Y below it is the barrel)
+        if (!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.X + turn.Y + turn.Z + turn.W)) return false;
+        var pose = new Vector3(now, feel.Mix > 0.002f ? old : 0, feel.Mix > 0.002f ? feel.Mix * feel.Mix * (3 - 2 * feel.Mix) : 0);
+        body = new CrowdPass.Body { Place = new Vector4(at, 1), Turn = turn, OldPlace = new Vector4(at, 0.5f), OldTurn = turn, Pose = new Vector4(pose, 0), OldPose = new Vector4(pose, 0) };
+        return true;
+    }
+
+    private static Vector3 V(float[]? a, Vector3 or) => a is { Length: >= 3 } && float.IsFinite(a[0] + a[1] + a[2]) ? new Vector3(a[0], a[1], a[2]) : or;
+    private static float Toward(float x, float want, float step) => !float.IsFinite(x) ? want : x < want ? MathF.Min(want, x + step) : MathF.Max(want, x - step);
+
+    /// <summary>A turn in the look's own axes (ahead, up, right; row vectors): <paramref name="lift"/> raises the muzzle, <paramref name="aside"/> swings it right, <paramref name="roll"/> cants it.</summary>
+    private static Matrix4x4 Turn(float lift, float aside, float roll)
+    {
+        float c = MathF.Cos(lift), s = MathF.Sin(lift); var m = new Matrix4x4(c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        c = MathF.Cos(aside); s = MathF.Sin(aside); m *= new Matrix4x4(c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1);
+        c = MathF.Cos(roll); s = MathF.Sin(roll); return m * new Matrix4x4(1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1);
+    }
+
+    /// <summary>The baked frame at <paramref name="t"/> seconds into a clip: held at its end, or looped.</summary>
+    public static float FrameOf(in CrowdKind.Baked c, float t, bool hold)
+    {
+        if (c.Frames < 2 || !float.IsFinite(t)) return c.First; var x = t * c.Fps; var last = c.Frames - 1; if (hold) return c.First + Math.Clamp(x, 0, last);
+        x -= MathF.Floor(x / last) * last; return c.First + Math.Clamp(x, 0, last - 0.001f);
+    }
+}

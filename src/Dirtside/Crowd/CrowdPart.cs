@@ -85,8 +85,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
     /// <summary>The prop kinds: binoculars, rank bar, flamer's bottle, marksman's sleeve, short gun.</summary>
     private readonly int _glasses, _bar, _bottle, _sleeve, _stub;
-    /// <summary>Build 4: the trench shovel's shaft, T-grip and blade (in hands only while he digs), and a long handle of the Engineers' bundle. By kind: the clip of its own Dig act, or -1.</summary>
-    private readonly int _shaft, _grip, _blade, _handle; private readonly int[] _digClip; private readonly WorkLooks _work;
+    /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
+    /// By kind: the clip of its own Dig act, or -1; the joint each kit piece rides, -1 when it has none.</summary>
+    private readonly int _haft, _toolBlade; private readonly int[] _kit; private int[][] _kitJoint = []; private readonly int[] _digClip; private readonly WorkLooks _work;
+    /// <summary>Build 5 (fp W1): the driven man's arms and rifle in their own lens (Crowd/HeldView.cs); the first-person model's kind (assets/models/fp_arms.glb), -1 none.
+    /// By kind: the head's part bit and the arms' and rifle's (hidden on his own body in first person: his head, and his arms while the held view shows them).</summary>
+    private readonly HeldView _heldView; private readonly int _fpKind = -1; private int[] _headBits = [], _armBits = [];
+    private static readonly Dirtside.Sim.Battle.BattleData.HeldData HeldNone = new();
     /// <summary>By kind: the head, left upper arm (the orange shoulder), upper back and rifle joints, -1 when it has none.</summary>
     private readonly int[] _jHead, _jArm, _jBack, _jGun; private int[] _loadKind = new int[4096]; private Vector3 _eye;
     // ---- Build 4 (item 6, gore-look): bodies thrown by blasts, and the dead lifted by carriers ----
@@ -121,12 +126,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
             ("prop_bottle", new(0.075f, 0.2f, 0.075f), Paint(new(0.8f, 0.25f, 0.03f), 0.5f, 0.2f)), ("prop_sleeve", new(0.04f, 0.2f, 0.04f), Paint(new(0.45f, 0.36f, 0.22f), 0.9f, 0)), ("prop_stub", new(0.065f, 0.15f, 0.065f), Paint(new(0.05f, 0.05f, 0.055f), 0.4f, 0.7f))];
         var first = kinds.Count; foreach (var (name, half, look) in props) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_glasses, _bar, _bottle, _sleeve, _stub) = (first, first + 1, first + 2, first + 3, first + 4);
-        // Build 4 (item 12): the long trench shovel, boxes (pale wood, dark iron), and the bundle's handles. A tool, never a badge: it shows only in the hands of a man who digs.
+        // Build 5 (item 12): the folding entrenching tool, boxes (pale wood, dark iron): out of the pack and in the hands of everybody who digs. The Engineers' kit on the pack, a box a piece.
         _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; var wood = Paint(new(0.42f, 0.32f, 0.20f), 0.8f, 0); var iron = Paint(new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f);
-        (string Name, Vector3 Half, CrowdLook Look)[] tools = [("prop_shaft", new(w.ShaftThick / 2, w.ShaftLong / 2, w.ShaftThick / 2), wood), ("prop_grip", new(w.GripWide / 2, w.GripThick / 2, w.GripThick / 2), wood),
-            ("prop_blade", new(w.BladeWide / 2, w.BladeLong / 2, w.BladeThick / 2), iron), ("prop_handle", new(0.015f, w.HandleLong / 2, 0.015f), wood)];
+        (string Name, Vector3 Half, CrowdLook Look)[] tools = [("prop_haft", new(w.HaftThick / 2, w.HaftLong / 2, w.HaftThick / 2), wood), ("prop_tool_blade", new(w.BladeWide / 2, w.BladeLong / 2, w.BladeThick / 2), iron)];
         first = kinds.Count; foreach (var (name, half, look) in tools) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
-        (_shaft, _grip, _blade, _handle) = (first, first + 1, first + 2, first + 3);
+        (_haft, _toolBlade) = (first, first + 1); _kit = new int[w.Kit.Length];
+        for (var p = 0; p < w.Kit.Length; p++) { var piece = w.Kit[p]; var name = $"kit_{p}_{piece.Name}"; _kit[p] = kinds.Count; kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, piece.Size / 2, Paint(piece.Colour, piece.Rough, piece.Metal)), Say)); }
         // Build 4 (item 5): the launcher's tube, STAND-IN boxes: a dark tube, a fatter warhead at the front, an orange band at the back so front and back read.
         (string Name, Vector3 Half, CrowdLook Look)[] tube = [("prop_tube", new(0.045f, TubeLong / 2, 0.045f), Paint(new(0.07f, 0.075f, 0.065f), 0.6f, 0.3f)), ("prop_warhead", new(0.065f, 0.11f, 0.065f), Paint(new(0.11f, 0.12f, 0.09f), 0.6f, 0.2f)),
             ("prop_band", new(0.05f, 0.04f, 0.05f), Paint(new(0.8f, 0.3f, 0.04f), 0.5f, 0.1f))];
@@ -134,18 +139,29 @@ public sealed unsafe partial class CrowdPart : ILivePart
         (_tube, _warhead, _band) = (first, first + 1, first + 2);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
+        // Build 5 (fp W1): the first-person model, when its (owner-approved) file is there; without it the held view shows the man's own arms and rifle.
+        if (File.Exists(Path.Combine(AssetFolder.Find(), "models", "fp_arms.glb")))
+            try { var fp = CrowdKind.Load(new KindInfo("fp_arms", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), Say); _fpKind = kinds.Count; kinds.Add(fp); }
+            catch (Exception e) when (e is AssetException or IOException or System.Text.Json.JsonException or InvalidOperationException) { Say($"BROKEN FILE fp_arms: first person shows the man's own arms ({e.Message})"); }
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
+        _kitJoint = new int[_kinds.Length][]; _headBits = new int[_kinds.Length]; _armBits = new int[_kinds.Length];
+        for (var k = 0; k < _kinds.Length; k++)
+        {
+            var names = _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _kitJoint[k] = [.. w.Kit.Select(p => Array.IndexOf(names, p.Joint))];
+            var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
+        }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
-        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); Current = this;
+        _heldView = new HeldView(_pass, _kinds, _fpKind, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
+        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
 
     public void Dispose()
     {
-        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); if (Current == this) Current = null;
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); if (Current == this) Current = null;
     }
 
     /// <summary>Bodies the camera saw in the last frame.</summary>
@@ -552,24 +568,46 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Fill(FrameInfo frame)
     {
         // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
-        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView)
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
-    /// <summary>Build 4, direct control (Play/DirectPart.cs): the body the player looks out of in first person is not drawn, or -1.</summary>
+    /// <summary>Build 4, direct control (Play/DirectPart.cs): a body not drawn (a vehicle's gunner whose sight the player looks through), or -1. Build 5: a man driven in first person
+    /// is drawn (his legs and body below the eye, head hidden: <see cref="HeldView.Hands"/>), never hidden.</summary>
     public static int HiddenBody { get; set; } = -1;
+
+    /// <summary>Build 5 (fp W1): the driven man's kind, look and lost parts as the crowd draws him, for the held view.</summary>
+    private (bool, int, uint, ushort) Driven(int id)
+    {
+        var i = Find(id); if (i < 0) return (false, -1, 0, 0); ref var s = ref _slots[i]; if (s.Kind == ushort.MaxValue || s.Seen == 0 || s.Act == Act.Dead) return (false, -1, 0, 0); var kind = _kinds[s.Kind];
+        return (true, s.Kind, (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), (ushort)(s.Lost | s.Stowed));
+    }
+
+    /// <summary>Build 5 (fp W1; the owner: arms AND legs): the driven man's own body as the eye sees it. Turned with the look, and set so his head is held.eyeForward behind and
+    /// below the eye (the camera never sits inside him), lowered by at most held.bodyDown when a pose holds his head higher than the eye.</summary>
+    private (Vector3, Quaternion) Legs(ref Slot s, CrowdKind kind, Vector3 pose, Vector3 at)
+    {
+        var hands = HeldView.Hands; var h = _c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } held } ? held : HeldNone; var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, _blend));
+        var turn = Tilt(float.IsFinite(up.X + up.Y + up.Z) ? up : Vector3.UnitY) * Facing(hands.Yaw); var eye = new Vector3((float)(hands.EyeX - _c.OriginX), hands.EyeY, (float)(hands.EyeZ - _c.OriginZ));
+        var j = _jHead[s.Kind]; if (j < 0 || !float.IsFinite(eye.X + eye.Y + eye.Z)) return (at, turn);
+        var head = Vector3.Transform(kind.At(pose.X, j, kind.JointAt[j]) * s.Size, turn); var flat = new Vector3(MathF.Sin(hands.Yaw), 0, MathF.Cos(hands.Yaw)); var back = Math.Clamp(h.EyeForward, 0, 0.5f);
+        var want = eye - flat * back - Vector3.UnitY * back; var y = MathF.Max(MathF.Min(at.Y, want.Y - head.Y), at.Y - Math.Clamp(h.BodyDown, 0, 2));
+        return (new Vector3(want.X - head.X, y, want.Z - head.Z), turn);
+    }
 
     private void Place(int chunk) { var end = Math.Min(_used, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) PlaceOne(i, false); }
 
     private void PlaceOne(int i, bool riders)
     {
-        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)) { _pass.Skip(i); return; }
+        ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
+        if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)) { _pass.Skip(i); return; }
         if (s.Carrier >= 0 && !riders) return; // after those they ride
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
+        if (legs && s.Carrier < 0) (at, turn) = Legs(ref s, kind, pose, at);
         if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0)
         {
             // No death clip: it rolls over and lies on its back or face.
@@ -580,7 +618,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
@@ -589,7 +627,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
             var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
-            if (s.Act == Act.Dig && far < _work.ShovelFar * _work.ShovelFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun or RoleLauncher)) Props(in s, in body, near);
+            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun or RoleLauncher)) Props(in s, in body, near, legs);
         }
         s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
@@ -674,18 +712,23 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>STAND-INS on a man (item 9, plan K): binoculars at the head, 0-3 white bars on the orange (left) shoulder for his level, and his kit: the flamer's
     /// orange bottle on the back, the marksman's tan sleeve on the rifle, the short gun's fat box. Points are in the bind pose (+X forward, -Z left).</summary>
-    private void Props(in Slot s, in CrowdPass.Body on, bool near)
+    private void Props(in Slot s, in CrowdPass.Body on, bool near, bool driven = false)
     {
         var k = s.Kind; var kind = _kinds[k];
-        // Build 4 (item 12): the long trench shovel along the Rifle joint, which the dig clip keys as the tool (its Y runs from the grip to the blade); the rifle is stowed meanwhile.
+        // Build 5 (item 12): the folding entrenching tool out of his pack, along the Rifle joint, which the dig clip keys as the tool (its Y runs from his grip to the blade); the rifle is
+        // stowed meanwhile. Everybody who digs uses it: Engineers, workers, riflemen.
         if (s.Act == Act.Dig && _jGun[k] >= 0)
         {
-            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var w = _work; var grip = -0.3f; var end = grip + w.ShaftLong;
-            Prop(_shaft, kind, j, Vector3.Transform(new Vector3(0, grip + w.ShaftLong / 2, 0.018f), bind), along, in on, s); Prop(_grip, kind, j, Vector3.Transform(new Vector3(0, grip, 0.018f), bind), along, in on, s);
-            Prop(_blade, kind, j, Vector3.Transform(new Vector3(0, end + w.BladeLong / 2 - 0.03f, 0.018f), bind), along, in on, s);
+            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var w = _work; const float Grip = -0.08f;
+            Prop(_haft, kind, j, Vector3.Transform(new Vector3(0, Grip + w.HaftLong / 2, 0.018f), bind), along, in on, s);
+            Prop(_toolBlade, kind, j, Vector3.Transform(new Vector3(0, Grip + w.HaftLong + w.BladeLong / 2 - 0.02f, 0.018f), bind), along, in on, s);
         }
-        // The Engineers' bundle of long handles, upright behind the shoulders; one is out while he digs. Never a badge, never on show in his hands.
-        if (s.Team && near && _jBack[k] >= 0) for (var h = 0; h < _work.Handles - (s.Act == Act.Dig ? 1 : 0); h++) Prop(_handle, kind, _jBack[k], new Vector3(-0.21f, 1.30f + 0.04f * h, (h - (_work.Handles - 1) / 2f) * 0.05f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, (h - 1) * 0.08f), in on, s);
+        // Build 5 (item 12, V 5h): the Engineers' kit strapped to the pack, never above the shoulders; the folding tool is in his hands while he digs. Never hidden, his own in first person too.
+        if (s.Team && near) for (var p = 0; p < _kit.Length; p++)
+        {
+            var piece = _work.Kit[p]; var j = _kitJoint[k][p]; if (j < 0 || s.Act == Act.Dig && piece.Name.StartsWith("tool", StringComparison.Ordinal)) continue;
+            Prop(_kit[p], kind, j, piece.At, piece.Turn, in on, s);
+        }
         // Build 4 (item 5): the launcher's tube. Fired from the shoulder: along the aim where the rifle was, lifted onto the shoulder and set back so its end is behind him
         // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
         if (s.Role == RoleLauncher && s.Act != Act.Dig)
@@ -703,10 +746,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
             }
         }
         if (!near) return;
-        if (s.Glasses && _jHead[k] >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
-        if (_jArm[k] >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
+        // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.
+        if (s.Glasses && _jHead[k] >= 0 && !driven) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
+        if (_jArm[k] >= 0 && !driven) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
         if (s.Role == RoleFlamer && _jBack[k] >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);
-        else if (s.Role is RoleMarksman or RoleShortgun && _jGun[k] >= 0)
+        else if (s.Role is RoleMarksman or RoleShortgun && _jGun[k] >= 0 && !driven)
         {
             // Along the rifle: its barrel runs up the Rifle joint's own Y (the muzzle is at 0.66 m).
             var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind);

@@ -548,14 +548,17 @@ public static class IdleLooks
 }
 
 /// <summary>
-/// Build 4 (items 11, 12; looks only): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is driven and when the earth is thrown (s),
-/// how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m). Shovel: shaft (thick, long), T-grip (wide, thick),
-/// blade (wide, long, thick) in metres, and how far it is drawn (m). Bundle: the long handles an Engineer carries on his back, and their length.
+/// Build 4 (items 11, 12; looks only), Build 5 (item 12, the folding tool): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is
+/// driven and when the earth is thrown (s), how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m).
+/// Tool: the folding entrenching tool everybody digs with, out of his pack and in his hands while he digs: its haft (thick, long) and blade (wide, long, thick) in metres, and how
+/// far a digger's tool is drawn (m, so diggers read from afar). Kit: the Engineers' load strapped to the pack, every piece a plain stand-in box (<see cref="KitPiece"/>).
 /// </summary>
 public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Throw = 0.95f, int Puffs = 3, int DrivePuffs = 1, float PuffSize = 0.6f, float PuffLife = 1.2f, float PuffFar = 250,
-    float ShaftThick = 0.035f, float ShaftLong = 1.05f, float GripWide = 0.14f, float GripThick = 0.03f, float BladeWide = 0.16f, float BladeLong = 0.26f, float BladeThick = 0.012f, float ShovelFar = 160,
-    int Handles = 3, float HandleLong = 1.2f)
+    float HaftThick = 0.03f, float HaftLong = 0.45f, float BladeWide = 0.16f, float BladeLong = 0.20f, float BladeThick = 0.012f, float ToolFar = 160)
 {
+    /// <summary>The Engineers' kit (work.json "kit"), every piece on the joint it names, in the bind pose; the folding tool is the piece called "tool_haft" and "tool_blade".</summary>
+    public KitPiece[] Kit { get; init; } = KitPiece.Usual;
+
     /// <summary>The file, or these numbers when it is missing or broken (said once).</summary>
     public static WorkLooks Load(string path, Action<string>? say = null)
     {
@@ -565,14 +568,55 @@ public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Thr
             using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement; var w = new WorkLooks();
             static float F(JsonElement e, string n, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) ? v.GetSingle() : d;
             static float A(JsonElement e, string n, int i, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.GetArrayLength() > i ? v[i].GetSingle() : d;
-            var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var sh = r.TryGetProperty("shovel"u8, out var b) ? b : default; var bu = r.TryGetProperty("bundle"u8, out var c) ? c : default;
+            static Vector3 V(JsonElement e, string n, Vector3 d) => e.TryGetProperty(n, out var v) && v.GetArrayLength() >= 3 ? new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle()) : d;
+            var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var t = r.TryGetProperty("tool"u8, out var b) ? b : default;
+            var kit = w.Kit; if (r.TryGetProperty("kit"u8, out var k) && k.TryGetProperty("pieces"u8, out var pieces))
+                kit = [.. pieces.EnumerateArray().Select(p => new KitPiece(p.GetProperty("name"u8).GetString()!, p.TryGetProperty("joint"u8, out var j) ? j.GetString()! : "Spine2", V(p, "size", new Vector3(0.05f)), V(p, "at", default), V(p, "tilt", default),
+                    V(p, "colour", new Vector3(0.4f)), F(p, "rough", 0.8f), F(p, "metal", 0)))];
             return new WorkLooks(F(dig, "loop", w.Loop), F(dig, "drive", w.Drive), F(dig, "throw", w.Throw), (int)F(dig, "puffs", w.Puffs), (int)F(dig, "drivePuffs", w.DrivePuffs), F(dig, "puffSize", w.PuffSize),
-                F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(sh, "shaft", 0, w.ShaftThick), A(sh, "shaft", 1, w.ShaftLong), A(sh, "grip", 0, w.GripWide), A(sh, "grip", 1, w.GripThick),
-                A(sh, "blade", 0, w.BladeWide), A(sh, "blade", 1, w.BladeLong), A(sh, "blade", 2, w.BladeThick), F(sh, "far", w.ShovelFar), (int)F(bu, "handles", w.Handles), F(bu, "length", w.HandleLong));
+                F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(t, "haft", 0, w.HaftThick), A(t, "haft", 1, w.HaftLong), A(t, "blade", 0, w.BladeWide), A(t, "blade", 1, w.BladeLong), A(t, "blade", 2, w.BladeThick),
+                F(t, "far", w.ToolFar)) { Kit = kit };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or IndexOutOfRangeException)
         {
             say?.Invoke($"BROKEN FILE {path}, digging uses the built-in numbers: {e.Message}"); return new WorkLooks();
         }
     }
+}
+
+/// <summary>
+/// Build 5 (item 12; V 5h): one piece of the Engineers' kit, a plain stand-in box strapped to the pack (the owner: a readable load, compact, never above the shoulders; gear is
+/// never hidden). <paramref name="Size"/>: the box's full width (X, ahead), length (Y, up) and depth (Z, his right) in metres before it is tilted; <paramref name="At"/>: its middle in the
+/// bind pose (+X ahead, +Y up, -Z his left), carried by <paramref name="Joint"/>; <paramref name="Tilt"/>: degrees about X, Y and Z, in that order.
+/// </summary>
+public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 At, Vector3 Tilt, Vector3 Colour, float Rough, float Metal)
+{
+    /// <summary>The turn of the box (its tilt).</summary>
+    public Quaternion Turn
+    {
+        get { const float D = MathF.PI / 180; return Quaternion.CreateFromAxisAngle(Vector3.UnitX, Tilt.X * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, Tilt.Y * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Tilt.Z * D); }
+    }
+
+    /// <summary>The highest point of the tilted box in the bind pose (m): what must stay below the head.</summary>
+    public float Top
+    {
+        get
+        {
+            var q = Turn; var h = Size / 2; var top = float.MinValue;
+            for (var c = 0; c < 8; c++) top = MathF.Max(top, Vector3.Transform(new Vector3((c & 1) == 0 ? -h.X : h.X, (c & 2) == 0 ? -h.Y : h.Y, (c & 4) == 0 ? -h.Z : h.Z), q).Y);
+            return At.Y + top;
+        }
+    }
+
+    /// <summary>The kit when work.json has none: as the file ships.</summary>
+    public static readonly KitPiece[] Usual =
+    [
+        new("tool_haft", "Spine2", new(0.03f, 0.45f, 0.03f), new(-0.27f, 1.13f, 0), new(-50, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
+        new("tool_blade", "Spine2", new(0.012f, 0.20f, 0.16f), new(-0.28f, 0.95f, 0.2f), new(-50, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
+        new("pick_haft", "Spine2", new(0.03f, 0.50f, 0.03f), new(-0.24f, 1.08f, -0.19f), new(0, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
+        new("pick_head", "Spine2", new(0.04f, 0.04f, 0.36f), new(-0.24f, 1.35f, -0.19f), new(0, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
+        new("cutters", "Hips", new(0.02f, 0.25f, 0.06f), new(0.0f, 0.90f, 0.21f), new(0, 0, 0), new(0.02f, 0.02f, 0.022f), 0.5f, 0.4f),
+        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 0.93f, -0.04f), new(0, 0, 0), new(0.62f, 0.55f, 0.40f), 0.95f, 0),
+        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 1.05f, -0.04f), new(0, 0, 0), new(0.58f, 0.51f, 0.37f), 0.95f, 0),
+    ];
 }
