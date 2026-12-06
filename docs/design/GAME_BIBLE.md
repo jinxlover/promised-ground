@@ -771,6 +771,8 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Belt** *(the painted ground tiles with arrows, Factorio's style in our own drawing; the knee-high Belt of 8.6 is the model later)* | A dark strip on the ground with bright arrows that move the way it runs | Goods must move between machines without trucks or workers | Each tile is built by Engineers; bugs lift what rides it; a blast breaks it |
 | **Arm** *(stand-in)* | A short iron arm on a turning foot beside a belt | Takes one thing at a time from a belt or box into a machine and out again | Needs power; slow; one item a swing |
 | **Yard box** *(stand-in)* | A low iron box with a lid, 3 m square | Where belts and arms leave goods for trucks, and take them from trucks | Holds only so much; trucks still have to come |
+| **Rocket in flight** *(the launcher's, built Build 4)* | A dark half-metre body with a red tracer tail and a white flame, a drifting grey trail while the motor burns | The man must see where his shot goes, and so must the bugs: a rocket that only teleports teaches nothing | The trail shows where it came from |
+| **Belt wreck** *(stand-in, Build 4)* | For now the belt's grey ghost where tiles stood, what rode on them lying there (a scrap mark on the tile later) | Blasts break belts; the wreck shows where to mend, and is worth something to whoever takes it | Bugs carry wrecks home: leave one and you feed them |
 
 *The worker row above also answers "the clothes of everybody who isn't a soldier" for workers; the rest of that line in 8.12 stands.*
 

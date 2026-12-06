@@ -1,6 +1,6 @@
 # Build 4: what to try
 
-One line per item of your Build 4 list, by its number, then one per answer you gave before Build 4. **Start a new war: Build 3 saves may not open.** F12 is the developer panel (cheats, the bugs' thoughts). The keys are in `docs/CONTROLS.md` sections 1b and 1c.
+One line per item of your Build 4 list, by its number, then one per answer you gave before Build 4. **Start a new war: Build 3 saves won't open** (the game says they are from another version; it doesn't crash). **Fall back is now O** (T is direct control). F12 is the developer panel (cheats, the bugs' thoughts). The keys are in `docs/CONTROLS.md` sections 1b and 1c. The last pass built the game clean and its crash checks pass; no agent has played it.
 
 ## Your list
 1. **Direct control, Call to Arms style.** Select a squad, T: you are its first man. Look, walk (D goes right), Shift, C, Z, Space out of the trench, shoot bugs, R, G. Hold the middle button: ghosts at the crosshair; let go: the squad goes there and stays. Press 3: you are the third man. Let your man die: you go into the next one. Gun truck and Ox: T, drive with W A S D, aim with the mouse, right for the scope, left to fire.
