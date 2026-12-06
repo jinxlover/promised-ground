@@ -67,3 +67,13 @@ Run with `python tools/run.py --max 3 -- dotnet test ... --no-build --filter ...
 ## Not done / for the lead
 - The art is not joined: it waits for the owner's yes (then merge `art/b5-fp`; the code picks the files up by name, nothing else to change).
 - The one hidden capture (above) is the lead's. Agents never ran the game.
+
+## Review (wave 1 review, 5 December 2026)
+Read the whole diff against build5 (sim slide and recoil, HeldView, legs view, seam split, kit, folding tool, HUD, sound, capture script) and the art branch. Items 1-7, the AAA feel and arms AND legs are all there in full; no owner rule broken found. Fixed:
+- **Docs never moved off the long shovel** (check5-V asked for it; CLAUDE.md: nothing is modelled without a register row): GAME_BIBLE 8.14 gains rows for the folding entrenching tool and the Engineers' kit, the 8.13 trench shovel row says it was replaced, the Engineers row reads the new load; PLAN.md section 1 digging line and ENGINEERS.md say the folding tool. Stale comments in CrowdPart.cs and make_clips.py.
+- **The flamer kicked the held view on every gout** while the rules give the flame no kick: the picture now skips the flamer's shots (What 6).
+Build passes; DirectTests run once (7 pass).
+Left for the lead / owner (not defects in this track's code):
+- A rocket kill gives no hit or kill mark (blast hits name no shooter in the rules' Hit happening).
+- Only the rifleman has first-person art (round 1); gunner, flamer, sergeant and Engineers use their own bodies' arms until art for them is asked for.
+- Sliding plays the crouched take-cover pose on the legs (no slide clip; no Kimodo motion was made). Looking down mid-slide shows crouched legs, not legs thrown forward. Owner question: want a proper slide pose?

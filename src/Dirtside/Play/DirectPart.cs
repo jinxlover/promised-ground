@@ -246,9 +246,10 @@ public sealed class DirectPart : IPlayPart
         {
             if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) { _hit = MathF.Max(_hit, held.HitMark); if (_struckN < _struck.Length) _struck[_struckN++] = h.Body; }
             else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1;
-            else if (h.Kind == HappeningKind.Shot && h.Body == by && _ride == Ride.Man)
+            else if (h.Kind == HappeningKind.Shot && h.Body == by && _ride == Ride.Man && h.What != 6)
             {
-                // Build 5 (fp W1): each of his rounds kicks the held rifle and shakes the view a little (picture only; the rules move the aim themselves).
+                // Build 5 (fp W1): each of his rounds kicks the held rifle and shakes the view a little (picture only; the rules move the aim themselves). Never the flamer's gouts
+                // (What 6): the rules give the flame no kick, so the picture doesn't either.
                 _shots++; var a = _dice.Range(0, MathF.Tau); _shake += new Vector2(MathF.Abs(MathF.Cos(a)) * 0.6f + 0.4f, MathF.Sin(a) * 0.5f) * held.ViewShake * MathF.PI / 180;
             }
         }

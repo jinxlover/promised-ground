@@ -243,7 +243,7 @@ def main():
         json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
                    "looks": {"standard": {}}, "glow": [0, 0, 0],
                    "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
-    # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the long shovel only while he digs.
+    # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the folding tool (Build 5) only while he digs.
     widle = free_arms(made["idle"], off); w = {"idle": widle, "run": free_arms(made["run"], off, swing=-step_phase(made["run"], off)), "cover": free_arms(made["cover"], off, hold=(.55, -1, .8, -.7)),
          "prone": made["prone"], "prone_crawl": made["prone_crawl"], "emerge": made["emerge"], "dig": made["dig"], "work": stroke(aim, off, WORK, 1.4)}
     w["flinch"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16), (Y, 10)], "Head": [(Z, -10)], "LeftUpLeg": [(Z, 10)], "RightUpLeg": [(Z, 12)], "LeftLeg": [(Z, -18)], "RightLeg": [(Z, -20)]}, (-.03, -.06, 0)), (15, {}, (0, 0, 0))], 16)

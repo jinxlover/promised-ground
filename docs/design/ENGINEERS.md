@@ -60,10 +60,10 @@ In the army's style (`art/concept/73_infantry.jpg`). Player paint applies.
 
 | | Shape from above | Reason | Price |
 |---|---|---|---|
-| **Engineers** | A broad tool frame on the back with long handles standing up, big gloves, an apron of pockets. In fours, round a handcart | Both hands stay free. Tools are found by feel. The cart carries what four can't | Slow. No heavy chest slab, because they bend all day |
+| **Engineers** | A compact load on the pack (Build 5: folding entrenching tool, pick, wire cutters, rolled sandbags; never above the shoulders), big gloves, an apron of pockets. In fours, round a handcart | Both hands stay free. Tools are found by feel. The cart carries what four can't | Slow. No heavy chest slab, because they bend all day |
 | **Squad engineer** | A rifleman with **a big coil of wire on his back and a bundle of stakes across it** | Wire and stakes are what he puts up most, and a coil is how wire is carried. You can see his job from the sky. *(It was a board. The user had already turned down a board on a back)* | Snags on everything. The coil is empty after one position |
 
-*Never a shovel as a badge or on show: the user rejected that look. Tools are a mixed bundle. Build 4 (the owner, 5 December 2026): the trench shovel is in a man's hands only while he digs (GAME_BIBLE 8.13), and everybody digs: Engineers, the riflemen beside their squad's engineer, and workers on the lines given to them.*
+*Never a shovel as a badge or on show: the user rejected that look. Tools are a mixed bundle. Build 4 (the owner, 5 December 2026): the trench shovel is in a man's hands only while he digs (GAME_BIBLE 8.13); Build 5: it is the folding entrenching tool from the pack (GAME_BIBLE 8.14), and everybody digs: Engineers, the riflemen beside their squad's engineer, and workers on the lines given to them.*
 
 ## 6. The bugs do the same, their way
 | | Mason (Cement bug) | Shovellers (Shield bugs) in the household |

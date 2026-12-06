@@ -40,7 +40,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
         /// Level and Role as the rules give them, for the rank bars and the kit.</summary>
         public float Drift; public bool Scout, Glasses; public byte Level, Role;
-        /// <summary>Build 4: one of a team of Engineers (who carry the bundle of long handles), not a squad's own engineer.</summary>
+        /// <summary>Build 4: one of a team of Engineers (who carry the kit on the pack, Build 5: work.json "kit"), not a squad's own engineer.</summary>
         public bool Team;
         /// <summary>Build 4 (item 5): when his last rocket left the tube (the Shot with What 2), and whether the tube is on his shoulder now (rifle stowed) or slung on his back.</summary>
         public double RocketAt; public bool TubeUp;
