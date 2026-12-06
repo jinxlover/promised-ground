@@ -15,6 +15,7 @@ public sealed partial class Commands
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed)[] Rows = [("auto", "Auto", null, ""), ("line", "Line", Formation.Line, "line"), ("loose", "Loose", Formation.Loose, "loose"), ("column", "Column", Formation.Column, "column"), ("ring", "Ring", Formation.Ring, "ring")];
+    private static readonly string[] Lit = Rows.Select(r => "[" + r.Says + "]").ToArray();
     /// <summary>One grid button: its tutorial name, its words, the deed of its key (for the corner), or a fixed key.</summary>
     private readonly record struct Cell(string Name, string Says, string Key);
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
@@ -101,7 +102,7 @@ public sealed partial class Commands
             {
                 ui.Space(2); for (var i = 0; i < Rows.Length; i++)
                 {
-                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; var says = Rows[i].Says; if (ui.Button(lit ? "[" + says + "]" : says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? Lit[i] : Rows[i].Says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
                 }
             }
         }
@@ -126,11 +127,11 @@ public sealed partial class Commands
     /// <summary>Each grid button's key, small in its top right corner.</summary>
     private void Corners(PlayContext c, IUi ui, Ui u)
     {
-        var m = c.Map; foreach (var cell in (ReadOnlySpan<Cell>)[CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo])
-        {
-            if (!u.Where(cell.Name, out var p)) continue; var key = cell.Key == "" ? "Ctrl+U" : KeyMap.Shown(m[cell.Key]); ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11);
-        }
+        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu
+        for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
+
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo]; private readonly string[] _keys = new string[14]; private float _keysAt = -9;
 
     /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
     private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; c.Deeds.Did("order firemission"); }
@@ -179,10 +180,11 @@ public sealed partial class Commands
             Bar(p + new Vector2(3, s.Y - 10), s.X - 6, man.Health, man.Health < 0.35f ? Red : Green); Bar(p + new Vector2(3, s.Y - 5), s.X - 6, man.Ammo, man.Ammo < 0.25f ? Red : White with { W = 0.55f });
             if (k == _cardOver) ui.Hint(p, s, CardWords(c, man));
         }
-        if (_cardAll > _cardN) { var p = CardAt(_cardN); ui.TextAt(p + new Vector2(_cardSize.X / 2, _cardSize.Y / 2 - 8), "+" + Num(_cardAll - _cardN), White, 14, true); }
+        if (_cardAll > _cardN) { var p = CardAt(_cardN); if (_moreN != _cardAll - _cardN) { _moreN = _cardAll - _cardN; _more = "+" + Num(_moreN); } ui.TextAt(p + new Vector2(_cardSize.X / 2, _cardSize.Y / 2 - 8), _more, White, 14, true); }
         void Bar(Vector2 p, float wide, float part, Vector4 ink) { ui.Box(p, new Vector2(wide, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.85f)); ui.Box(p, new Vector2(wide * Math.Clamp(part, 0.02f, 1), 3), ink); }
     }
 
+    private string _more = ""; private int _moreN = -1;
     private string _cardWords = ""; private (int Id, int Hp, int Rounds, int Mags, int Level) _cardWordsOf = (-1, 0, 0, 0, 0);
     /// <summary>The hover words for the card under the mouse: made again only when he changes.</summary>
     private string CardWords(PlayContext c, in ManInfo m)
