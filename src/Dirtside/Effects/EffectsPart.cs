@@ -15,7 +15,7 @@ namespace Dirtside.Effects;
 /// <item>Fire: Size = metres across (0 = 2.6), What = seconds it lasts (0 = 25). Smoke: the same (0 = 6 m, 20 s), white;
 /// black with a Lift below 0 (its height is then -Lift). Told again with the same Body, or at the same spot, it goes on.</item>
 /// </list>
-/// Spray, PartOff and Death are the gore's; Ground is the ground's.
+/// Heave (Build 4): dust jumping off ground that heaves over a tunnel; From up: the bug hole breaks open. Spray, PartOff and Death are the gore's; Ground is the ground's.
 /// </summary>
 public sealed class EffectsPart : ILivePart, IFrameLights
 {
@@ -80,6 +80,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 }
                 case HappeningKind.Gas: // Size = radius: a low pale haze, no neon (DOCTRINE 3d)
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
+                case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
             }
         }
     }
@@ -89,6 +90,15 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
         var puffs = !_volumes.Blast(place, h.Size, h.From, h.Lift, at, ref _d, Earth); var lean = new Vector3(way.X, 0, way.Z) * 0.8f + new Vector3(_d.Range(-0.25f, 0.25f), 0, _d.Range(-0.25f, 0.25f));
         _particles.Blast(place, k * 1.12f, lean, Earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground);
+    }
+
+    /// <summary>Build 4 (tunnels track): once a second while the ground heaves over a bug hole, dust and clods jump from the rising ground (Size = the hole's radius); when it
+    /// breaks open (From up) earth bursts out of it and a cloud of dust hangs over it. Only where somebody of ours watches.</summary>
+    private void Heave(LiveContext c, in Happening h, double at)
+    {
+        if (c.Sim is IWar war && !war.WatchedAt((float)h.X, (float)h.Z)) return; var r = MathF.Max(0.5f, h.Size); var opening = h.From.Y > 0.5f;
+        if (opening) { _particles.Blast(c.Place(h.X, h.Z), MathF.Min(1, r / 7), Vector3.UnitY * 0.3f, Earth * _d.Range(0.9f, 1.15f), at, ref _d, true, _ground); _volumes.Smoke(c.Place(h.X, h.Z, 0.5f), r * 2.2f, 12, false, at, -1, ref _d); return; }
+        for (var i = 0; i < 6; i++) { var a = _d.Range(0, MathF.Tau); var o = r * MathF.Sqrt(_d.Unit()) * 1.3f; _particles.Small(2, c.Place(h.X + MathF.Sin(a) * o, h.Z + MathF.Cos(a) * o), Vector3.UnitY, 0.8f + 0.25f * r, 1.2f, 0, Earth * _d.Range(0.85f, 1.2f), at + _d.Range(0, 0.9f), ref _d); }
     }
 
     private void Shot(LiveContext c, in Happening h, double at, bool struck, ReadOnlySpan<BodyView> bodies)

@@ -32,7 +32,7 @@ public sealed class WarYard : ILivePart
         if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
-            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does.IsLine()) continue; var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does.IsLine() || k.Does == Purpose.BugHole) continue; /* bug holes: HoleDraw */ var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
             // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
             var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
             if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;
@@ -170,5 +170,5 @@ public sealed class WarYard : ILivePart
         for (var i = 0; i < 6; i++) { var a = i * MathF.Tau / 6 + 0.5f; Put(MathF.Cos(a) * w * 0.88f, 0, MathF.Sin(a) * d * 0.88f, w * 0.13f, h * 0.13f, d * 0.13f, new Vector3(0.30f, 0.17f, 0.06f), 0, 1, a); } Put(0, h * 0.68f, 0, w * 0.12f, h * 0.08f, d * 0.12f, team, 0.3f, 0); Put(0, 0, d * 0.80f, w * 0.16f, h * 0.11f, 0.3f, new Vector3(0.008f, 0.006f, 0.008f), 0, 0);
     }
 
-    public void Dispose() => _pass?.Dispose();
+    public void Dispose() { _holes?.Dispose(); _pass?.Dispose(); }
 }

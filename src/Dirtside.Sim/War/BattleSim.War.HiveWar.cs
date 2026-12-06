@@ -124,9 +124,10 @@ public sealed partial class BattleSim
         if (sum < bneed) { if (_tick % (600 * ISimView.TicksPerSecond) < hd.Think * ISimView.TicksPerSecond) Think($"Wants the {bwhat} here, but can't spare enough ({sum} of {bneed}): waiting and growing", bx, bz); return; }
         // Where they gather: out of sight of what it knows, on the side they come from; by two ways when there are two or more nests.
         cx /= sum; cz /= sum; var back = MathF.Atan2(cx - bx, cz - bz); var two = a.Nests.Count >= 2; (a.GX, a.GZ) = Gather(bx, bz, back + (two ? 0.45f : 0)); (a.GX2, a.GZ2) = two ? Gather(bx, bz, back - 0.45f) : (a.GX, a.GZ);
+        var all = a.Nests.Count; TunnelRaid(a); var dug = all - a.Nests.Count; // Build 4: some nests go round underneath (BattleSim.War.HiveDig.cs)
         for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; SetDoing(h.I, HiveMind.Attacking); Decide(h, n % 2 == 0 ? new Told(OrderKind.Move, 0, a.GX, a.GZ) : new Told(OrderKind.Move, 0, a.GX2, a.GZ2)); }
         a.Most = sum; m.Now = a; m.Attacks++;
-        Think($"Attack {m.Attacks}: {sum} bugs in {a.Nests.Count} nests gather {_d.Hive.Gather:F0} m from the {bwhat}{(two ? ", to come by two ways" : "")}. It pays: {(bmen == 0 ? "nobody seen there" : $"{bmen} of theirs seen there")}, {GunsNear(bx, bz, 900)} guns", bx, bz);
+        Think($"Attack {m.Attacks}: {sum} bugs in {a.Nests.Count} nests gather {_d.Hive.Gather:F0} m from the {bwhat}{(two ? ", to come by two ways" : "")}{(dug > 0 ? $"; {dug} more go by tunnel" : "")}. It pays: {(bmen == 0 ? "nobody seen there" : $"{bmen} of theirs seen there")}, {GunsNear(bx, bz, 900)} guns", bx, bz);
     }
 
     /// <summary>A place to gather, hive.gather metres from the aim in that direction, pushed further back while somebody of ours was seen near it.</summary>
@@ -204,7 +205,7 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w || _hive.PlaceOf.Length == 0) return default; var m = _hive; int standing = 0, going = 0, lost = 0, nests = 0, bugs = 0, wild = 0, carrying = 0, defending = 0;
         foreach (var p in m.Places) { if (p.State == HivePlace.Standing) standing++; else if (p.State == HivePlace.Going) going++; else lost++; }
-        foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; nests++; bugs += h.Able; if (m.Wild[h.I]) wild++; if (m.Doing[h.I] == HiveMind.Defending) defending++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Load != 0 && _b[i].Act != Act.Dead) carrying++; }
+        foreach (var h in _houses) { var held = h.Used > 0 && Held(h.I); if (h.Used == 0 || h.Able == 0 && !held) continue; nests++; bugs += h.Able + (held ? BelowIn(h.I) : 0); /* a nest in a tunnel is away, not dead */ if (m.Wild[h.I]) wild++; if (m.Doing[h.I] == HiveMind.Defending) defending++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Load != 0 && _b[i].Act != Act.Dead) carrying++; }
         var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Coal], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0), m.Delivered);
     }
 }

@@ -41,7 +41,8 @@ public sealed partial class BattleSim
         var m = _hive; foreach (var p in m.Places) { p.Bugs = 0; p.Nests = 0; }
         foreach (var h in _houses)
         {
-            var i = h.I; m.Deep[i] = false; if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; } continue; }
+            var i = h.I; m.Deep[i] = false; if (h.Able == 0 && h.Used > 0 && Held(i)) { if (m.PlaceOf[i] >= 0) { var hp = m.Places[m.PlaceOf[i]]; hp.Bugs += BelowIn(i); hp.Nests++; } continue; } // Build 4: underground in a tunnel, away, not dead
+            if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; } continue; }
             // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
             if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !On(CheatKind.CommandBugs)) GoHome(h); }
             if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; p.Nests++; }

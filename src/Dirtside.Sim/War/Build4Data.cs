@@ -70,11 +70,13 @@ public sealed partial class BattleData
     public sealed record BoilerData(float Kw = 1800, float Steam = 60, int Iron = 10, int Copper = 0, float Build = 30);
     public sealed record EngineData(float Kw = 900, float Steam = 30, int Iron = 25, int Copper = 5, float Build = 45);
 
-    /// <summary>Tunnels (hive.json "tunnel"; R-tunnels-probes.md 7). Most at once; head speed (m/s); food for each 100 m; the reach it assumes before any hit (m); how far outside the known reach it
+    /// <summary>Tunnels (hive.json "tunnel"; R-tunnels-probes.md 7). Most at once; head speed (m/s); food for each 100 m (before any hit it assumes our reach is the longest small-arms reach in weapons.json); how far outside the known reach it
     /// comes up; the chance a hole comes up under troops once it knows "beneath"; how far underground it feels footsteps; it opens within (m); seconds of heave before; bugs a second out;
-    /// nests a tunnel; share crushed when it falls in; tremor reach and blur (m); a listening post hears tunnels within, blur; metres round a fence; a working post is heard within.</summary>
-    public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float FirstReach = 200, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
-        float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5, float Clear = 30, float Heard = 1500);
+    /// nests a tunnel; share crushed when it falls in; tremor reach and blur (m); a listening post hears tunnels within, blur; metres round a fence; a working post is heard within;
+    /// the share of an attack's nests that go by tunnel; the hole's radius (m); seconds a tunnel raid fights before it goes home.</summary>
+    public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
+        float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5, float Clear = 30, float Heard = 1500,
+        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180);
     /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
     /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
     /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence.</summary>
