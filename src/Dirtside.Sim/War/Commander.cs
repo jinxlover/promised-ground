@@ -56,12 +56,16 @@ internal sealed class Commander
     private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly KnownBugs[] _bugs = new KnownBugs[1024]; private readonly BuildingNow[] _bld = new BuildingNow[WarState.Most + 64];
     private readonly int[] _soldiers = new int[AideState.Squads], _engineers = new int[AideState.Squads], _ploughs = new int[AideState.Squads], _rank = new int[AideState.Squads], _perLine = new int[AideState.Lines], _onLine = new int[AideState.Lines];
     private int _gn, _bn, _kn, _sn, _en, _pn, _tick; private WarNow _war; private Vector2 _goal, _mid;
+    /// <summary>Build 4 (item 13): which building kinds are bunkers (by kind number, found once); by place in <see cref="_rank"/>: picked for a bunker, and which (its place in _bld); scratch to reorder.</summary>
+    private readonly bool[] _isBunker; private readonly bool[] _picked = new bool[AideState.Squads]; private readonly int[] _bunkerAt = new int[AideState.Squads], _sort = new int[AideState.Squads], _sortAt = new int[AideState.Squads];
 
     public Commander(IWar eyes, AideState state, BattleData.CommanderData data, AideHand hand)
     {
         _eyes = eyes; _s = state; _d = data; _hand = hand;
         // The two things it may build, found once: a trench line and an earth bank that cost nothing (labour only). If a price is ever put on them, it builds neither.
         var kinds = eyes.BuildingKinds; for (var i = 0; i < kinds.Count; i++) { var k = kinds[i]; if (k.Side != Side.Humans || !k.CanBuild || !Free(k.Cost)) continue; if (k.Does == Purpose.Trench && _trench < 0) _trench = k.Number; else if (k.Does == Purpose.Bank && _bank < 0) _bank = k.Number; }
+        // The bunkers the player built: it may put its squads in them (it never builds one).
+        var most = 0; for (var i = 0; i < kinds.Count; i++) most = Math.Max(most, kinds[i].Number + 1); _isBunker = new bool[most]; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Does == Purpose.Bunker && kinds[i].Number >= 0) _isBunker[kinds[i].Number] = true;
     }
 
     /// <summary>Nothing to pay at all.</summary>
@@ -267,7 +271,7 @@ internal sealed class Commander
 
     private void Assign()
     {
-        var s = _s; Rank(); var n = _sn; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0; if (n == 0) { Workers(); return; } // only Engineers: nobody to place
+        var s = _s; Rank(); var inBunkers = Bunkers(); /* squads sent into bunkers stand at the end of _rank, out of the lines' count */ var n = _sn - inBunkers; var front = s.Front; var dir = Dir(Mid(front)); var digging = s.Stage == (byte)AideStage.Dig && s.Next >= 0; if (n == 0) { Workers(); return; } // only Engineers: nobody to place
         // Rear lines kept: keepPerLine squads on each of the keepLines lines behind the front that are dug.
         var keep = 0; Array.Clear(_perLine); if (s.Mode == 2) for (var i = front - 1; i >= 0 && i >= front - _d.KeepLines; i--) if (Dug(i) && s.State[i] != (byte)AideLine.Left) { _perLine[i] = _d.KeepPerLine; keep += _d.KeepPerLine; }
         var reserve = n >= 3 ? n / Math.Max(2, _d.ReserveEvery) : 0; var screen = digging && n >= 3 ? Math.Clamp(_d.Screen, 0, n - 2) : 0; reserve = Math.Min(reserve, n - 1 - screen); /* at least one squad stays for the front, whatever the numbers (else places past the last squad are read) */ if (keep > n - 1 - reserve - screen) { keep = 0; Array.Clear(_perLine); }
@@ -280,7 +284,53 @@ internal sealed class Commander
         for (var j = 0; j < reserve; j++, k++) Point(_rank[k], AideRole.Reserve, Mid(front) - dir * _d.ReserveBack, front, j);
         for (var i = front - 1; i >= 0 && k < n; i--) for (var j = 0; j < _perLine[i] && k < n; j++, k++) Line(_rank[k], AideRole.Keep, i, j, _perLine[i]);
         for (; k < n; k++) Line(_rank[k], AideRole.Front, front, 0, 1);
+        for (k = n; k < _sn; k++) InBunker(_rank[k], _bunkerAt[k]);
         Workers();
+    }
+
+    // ---- Bunkers (Build 4, item 13): it fills the bunkers the player built near the lines it holds, one lone squad each
+
+    /// <summary>For each finished bunker of ours within commander.bunkerReach of a line it holds, one lone squad (never a band, never a vehicle) that may go in: the one it sent there before, else
+    /// one already inside it, else the nearest. At least one squad always stays for the lines. The chosen go to the end of <see cref="_rank"/> (their bunker in <see cref="_bunkerAt"/>). How many.</summary>
+    private int Bunkers()
+    {
+        var most = _sn - 1; if (most <= 0 || _d.BunkerReach <= 0) return 0; Array.Clear(_picked, 0, _sn); var taken = 0;
+        for (var b = 0; b < _bn && taken < most; b++)
+        {
+            ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Built < 1 || (uint)x.Kind >= (uint)_isBunker.Length || !_isBunker[x.Kind] || !NearHeld(new Vector2(x.X, x.Z))) continue;
+            var told = BunkerSum(x.Number); var best = -1; var bs = float.MaxValue;
+            for (var k = 0; k < _sn; k++)
+            {
+                if (_picked[k]) continue; ref var g = ref _groups[_rank[k]]; if (g.Kind != GroupKind.Squad || g.Squads != 1) continue;
+                var score = Vector2.Distance(new(g.X, g.Z), new(x.X, x.Z)); if (_s.Role[g.Number] == (byte)AideRole.Bunker && _s.Told[g.Number] == told) score -= 1000; else if (score < 15 && g.Doing == "In the bunker") score -= 500;
+                if (score < bs && _eyes.CanEnter(g.Number, x.X, x.Z).Can) { bs = score; best = k; }
+            }
+            if (best < 0) continue; _picked[best] = true; _bunkerAt[best] = b; taken++;
+        }
+        if (taken == 0) return 0; var n = 0; for (var k = 0; k < _sn; k++) if (!_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = -1; } for (var k = 0; k < _sn; k++) if (_picked[k]) { _sort[n] = _rank[k]; _sortAt[n++] = _bunkerAt[k]; }
+        Array.Copy(_sort, _rank, _sn); Array.Copy(_sortAt, _bunkerAt, _sn); return taken;
+    }
+
+    /// <summary>Within commander.bunkerReach of a line it holds: the front; in Advance the rear lines it keeps; while fallen back, the line that broke too (a squad in a bunker there stays in while it stands).</summary>
+    private bool NearHeld(Vector2 p)
+    {
+        var s = _s; if (Near(s.Front, p)) return true; if (s.Stage == (byte)AideStage.Fall && Near(s.Lost, p)) return true;
+        if (s.Mode == 2) for (var i = s.Front - 1; i >= 0 && i >= s.Front - _d.KeepLines; i--) if (Dug(i) && s.State[i] != (byte)AideLine.Left && Near(i, p)) return true;
+        return false;
+    }
+
+    private bool Near(int i, Vector2 p)
+    {
+        if ((uint)i >= (uint)_s.LineN) return false; var a = A(i); var ab = B(i) - a; var t = Math.Clamp(Vector2.Dot(p - a, ab) / MathF.Max(1, ab.LengthSquared()), 0, 1); return Vector2.DistanceSquared(p, a + ab * t) <= _d.BunkerReach * _d.BunkerReach;
+    }
+
+    private static int BunkerSum(int number) => Sum(AideRole.Bunker, 0, 0, 0, 0) ^ s_building(number);
+
+    /// <summary>The squad goes into bunker b (its place in _bld) by the very order a player gives (Move, What 2), told only when that changes or it has strayed.</summary>
+    private void InBunker(int gi, int b)
+    {
+        if (b < 0) return; ref var g = ref _groups[gi]; ref var x = ref _bld[b]; var told = BunkerSum(x.Number); if (!Due(g, told, new(x.X, x.Z))) return;
+        Tell(g.Number, AideRole.Bunker, told, new Told(OrderKind.Move, g.Number, x.X, x.Z, What: 2));
     }
 
     /// <summary>A squad on its share of line i (place j of many), told only when that changes or it has strayed.</summary>

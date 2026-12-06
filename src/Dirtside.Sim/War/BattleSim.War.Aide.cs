@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 
 // The AI troop commander's hand (Build 3, item 21). TRACK "aide" OWNS THIS FILE. The brain is Commander.cs; its state is WarState.Aide, saved with the war.
 // Handing over: in a war OrderKind.Auto gives a squad to the commander (What 1 Defend, 2 Advance, 0 Defend; X, Z its goal, 0, 0 its own choice). Any other order the player gives a squad takes it back.
-// Its orders go through its own Seat at the Hive's delay and hand limit, then through a gate that refuses everything that costs: it may move, hold, fall back, face, hold fire,
+// Its orders go through its own Seat at the Hive's delay and hand limit, then through a gate that refuses everything that costs: it may move (lone squads also into a bunker of ours), hold, fall back, face, hold fire,
 // build trench lines and banks that are free, and send Engineers to unfinished outlines of those. Never Make, Unmake, Switch, Rally, Want, First, Remove, a priced Build, or mending.
 // Its orders skip the Door and the battle's order number (a recording replays the player's orders; the commander thinks again). One thread.
 public sealed partial class BattleSim
@@ -45,7 +45,8 @@ public sealed partial class BattleSim
         Squad? Own(int g) => (uint)g < (uint)Infantry && _squads[g] is { Aide: > 0 } q ? q : null;
         switch (o.Kind)
         {
-            case OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Stop or OrderKind.Post: return Own(o.Group) is not null && o.What != 2; // never into a truck or a bunker it would have to fill: it goes into what stands by walking there
+            case OrderKind.Move when o.What == 2: return Own(o.Group) is { Band: < 0 } q && q.I != SteeredSquad && EnterTarget(o.X, o.Z, out var bunker, out _) && bunker >= 0 && CanEnter(o.Group, o.X, o.Z).Can; // Build 4: a lone squad into a finished bunker of ours with room; never a truck, never a band, never the squad driven by hand
+            case OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Stop or OrderKind.Post: return Own(o.Group) is not null && o.What != 2; // never into a truck, nor attacking into anything
             case OrderKind.Build:
             {
                 if ((uint)o.What >= (uint)_d.Buildings.Length || o.Group != -1 && Own(o.Group) is null) return false; var d = _d.Buildings[o.What];
