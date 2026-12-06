@@ -22,3 +22,14 @@ Job: the owner approved art round 1 (6 Dec 2026). Make sure the game now shows t
 - Only the rifleman has first-person art. Other soldiers use their own body: none was made.
 - Sounds: not merged, by instruction.
 - Nobody has seen it on screen: agents don't run the game.
+
+## Check after the art merge
+**Build:** whole solution, Release, `--no-incremental`: 0 errors, 51 warnings, the same old ones b5-final lists (BRUTALCORE0011, CS0649, CS0169, CS0414, CS8602 PlayApp:394). None new.
+
+**Crash checks** (each class alone through `tools/run.py --max 3`, nothing ran the game):
+- Named: B5CrashTests, RocketTruckTests, SaveTests (7), TruckModelTests (Sim 3, front end 4), VehicleModelsTests, LookSheetTests, PlaceTests (7), HeldViewTests (10), HeldWeaponTests (15), SettingsTests, KeyMapTests, B5ContractsTests (6), B5TutorialTests, PloughDrawTests: **all pass**.
+- Found by grep (they load planet.json's look or the asset folders): AudioTests, B3IdleTests, B3LabelsOreTests, B4ResearchTreeTests, B4WorkerLookTests, B4GoreLookTests, B4RocketLookTests, B4YardsLookTests, B4GroundShaderTests, B5LiquidLookTests, GlbLoaderTests, GroundMaterialTests, GroundMarksTests, LensTests, LocomotionTests, LookTestSceneTests, LookWireTests, OwnSetTests, OxDrawTests, OxModelTests, ReleaseTests, ShippedClipTests, SkinnedLoadTests, TankDriveTests, TimelineTests, UnitsTests, VolumeFileTests: **pass**.
+- **PlanetViewTests failed** (`A_river_on_the_map_never_breaks`: river seen in 0 rows): the check looked for *blue* water, and the approved palette's map water is dark (`mapWater` 0.14, 0.09, 0.09). The map was fine; the check was colour-blind to it. It now looks for the look's own `mapWater` colour. Seen failing once with the map's water taken out of LandMap; restored, all 11 pass. **591f732**.
+- **SoldierTests failed** (`Nothing_rejected_is_left_to_place`): expected the colonist on the rifleman's body; he has worn `worker.glb` since Build 4 (b1dc31b), which B4WorkerLookTests already checks. Stale since Build 4, not the art. Test updated; all 6 pass. **f5a30cc**.
+
+**Left broken:** nothing found. Still only seen in tests: the owner's run is what shows the art on screen.
