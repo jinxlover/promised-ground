@@ -57,7 +57,7 @@ public class B5PlaceRulesTests
         var o = new Order(OrderKind.Build, -1, at.X, at.Y, at.X + 10, at.Y, kind); Assert.True(s.CanBuild(o).Can, s.CanBuild(o).Why); s.Give(o);
         var ghost = w.Buildings.Last(b => b.Kind == kind && !b.Ruin); Assert.True(ghost.Waiting); Assert.Equal(0, w.Ship.Has[iron]);
         for (var i = 0; i < 20 * 40; i++) s.Step(); Assert.Equal(0f, ghost.Built); Assert.True(ghost.Waiting); Assert.Equal(Good.Iron, ghost.Short); Assert.Equal("Waiting for iron", ghost.Why);
-        w.Ship.Has[iron] = 100; s.Step(); Assert.Equal(100, w.Ship.Has[iron]); // goods are there, but nobody has started on it yet
+        w.Ship.Has[iron] = 100; for (var i = 0; i < 40; i++) s.Step(); Assert.Equal(0f, ghost.Built); Assert.Equal(100, w.Ship.Has[iron]); // goods are there, but the Engineers are still on their way: not paid yet
         for (var i = 0; i < 20 * 120 && ghost.Built <= 0; i++) s.Step(); Assert.True(ghost.Built > 0, $"never built ({ghost.Why})"); Assert.False(ghost.Waiting); Assert.Equal(100 - price, w.Ship.Has[iron]);
         for (var i = 0; i < 20 * 5; i++) s.Step(); Assert.Equal(100 - price, w.Ship.Has[iron]);
         w.Ship.Has[iron] = 0; s.Give(o with { X = at.X + 30, ToX = at.X + 40 }); var second = w.Buildings.Last(b => b.Kind == kind && !b.Ruin); Assert.True(second.Waiting && second != ghost);
