@@ -51,7 +51,7 @@ public sealed class LookSheetTests
             var said = run.StandardOutput.ReadToEnd() + run.StandardError.ReadToEnd(); Assert.True(run.WaitForExit(120_000)); Assert.True(run.ExitCode == 0, said);
             const int n = 31; Assert.Equal(64 + n * n * 10, new FileInfo(to + ".bin").Length);
             using var head = File.OpenRead(to + ".bin"); var magic = new byte[8]; head.ReadExactly(magic); Assert.Equal("DSLAND1\0", System.Text.Encoding.ASCII.GetString(magic));
-            var json = JsonDocument.Parse(File.ReadAllText(to + ".json")).RootElement; Assert.Equal(n, json.GetProperty("n").GetInt32());
+            var json = JsonDocument.Parse(File.ReadAllText(to + ".json")).RootElement; Assert.Equal(n, json.GetProperty("n"u8).GetInt32());
         }
         finally { foreach (var f in new[] { to + ".bin", to + ".json" }) if (File.Exists(f)) File.Delete(f); }
     }

@@ -63,8 +63,8 @@ public class PlaceTests
             Assert.Null(PlaceFiles.Choose("nothing", null, In(dir))); Assert.Equal("machine_works", PlaceFiles.Choose("works", null, In(dir))); // the old prefixes still work
         }
         finally { Directory.Delete(dir, true); }
-        using var names = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, "names.json"))); var stands = names.RootElement.GetProperty("stands");
-        Assert.False(stands.TryGetProperty("steam_engine", out _)); Assert.False(stands.TryGetProperty("pump", out _));
+        using var names = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, "names.json"))); var stands = names.RootElement.GetProperty("stands"u8);
+        Assert.False(stands.TryGetProperty("steam_engine"u8, out _)); Assert.False(stands.TryGetProperty("pump"u8, out _));
     }
 
     /// <summary>A kind drawn with its own model finds its own ruin; the ruin loads, starts whole, crumbles (health falls to 0) and sinks until its top is under the ground, then is gone.</summary>
@@ -108,7 +108,7 @@ public class PlaceTests
     {
         var dir = Environment.GetEnvironmentVariable("DIRTSIDE_PLACES") is { Length: > 0 } d ? d : Folder; var exists = In(dir);
         using var war = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(AssetFolder.Find())!, "data", "battle", "war.json")));
-        var kinds = war.RootElement.GetProperty("buildings").EnumerateArray().Where(b => b.GetProperty("side").GetString() == "humans" && b.GetProperty("does").GetString() is not ("bank" or "trench" or "belt" or "arm")).Select(b => b.GetProperty("name").GetString()!).ToArray();
+        var kinds = war.RootElement.GetProperty("buildings"u8).EnumerateArray().Where(b => b.GetProperty("side"u8).GetString() == "humans" && b.GetProperty("does"u8).GetString() is not ("bank" or "trench" or "belt" or "arm")).Select(b => b.GetProperty("name"u8).GetString()!).ToArray();
         Assert.True(kinds.Length >= 20); var have = kinds.Count(k => exists(k));
         if (have == 0 && dir == Folder) return; // the art is not merged yet (art/b5-buildings waits for the owner's yes)
         foreach (var k in kinds)

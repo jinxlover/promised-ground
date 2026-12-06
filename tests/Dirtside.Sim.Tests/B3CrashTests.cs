@@ -18,7 +18,7 @@ public class B3CrashTests
     public void AWarWithEveryNewThingRunsThreeMinutes()
     {
         using var s = BattleSim.NewWar(9, new WarSetup(Half: 1500, Apart: 2400, Squads: 10, Bugs: 200, Stock: 20),
-            BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = 4, ["war.start.iron"] = 3000, ["war.makes.plough.seconds"] = 1, ["war.makes.squad.seconds"] = 5, ["war.medics.calm"] = 2, ["hive.hive.fireNests"] = 1 }));
+            BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = 4, ["war.start.workers"] = 12, ["war.start.iron"] = 3000, ["war.makes.plough.seconds"] = 1, ["war.makes.squad.seconds"] = 5, ["war.medics.calm"] = 2, ["hive.hive.fireNests"] = 1 }));
         for (var t = 0; t < 20; t++) s.Step();
 
         // The Hive knows every lesson (smoke, soak, flame, gas, HE); the player knows every research.

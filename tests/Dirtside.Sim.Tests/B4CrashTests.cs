@@ -155,7 +155,7 @@ public class B4CrashTests(ITestOutputHelper log) : IDisposable
         Assert.True(s.Building(s.War.Ours, out var ship)); var o = new Order(OrderKind.Build, s.WorkersGroup, ship.X - 60, ship.Z + 70, ship.X - 50, ship.Z + 70, Kind(s, "trench_line"));
         Assert.True(s.WorkersGroup >= 0 && s.CanBuild(o).Can, s.CanBuild(o).Why); s.Give(o);
         bool worker = false, rifleman = false, gone = false;
-        for (var t = 0; t < 20 * 150 && !(worker && rifleman && gone); t++)
+        for (var t = 0; t < 20 * 240 && !(worker && rifleman && gone); t++) // Build 5: four workers to a line (builders.handsPerLine), so the line takes about 150 s
         {
             s.Step(); if (t % 5 != 0) continue;
             for (var i = 0; i < b.Length; i++) { if (b[i].Act == Act.Dig) { worker |= b[i].Role == Role.Hand; rifleman |= b[i].Role == Role.Rifleman; } gone |= b[i].Role == Role.Hand && b[i].Act == Act.Dead && b[i].Gone; }
