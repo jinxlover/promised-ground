@@ -189,7 +189,7 @@ public sealed partial class BattleSim
         var c = _d.Commands; var edge = _g.Half - 5; var best = p; var bs = -1e9f;
         for (var k = 0; k < 17; k++)
         {
-            var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y)) continue;
+            var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
             var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs), as PostsInCover
             for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f;
             for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
@@ -207,7 +207,7 @@ public sealed partial class BattleSim
             var r = ring * 1.6f; var many = ring == 0 ? 1 : Math.Clamp((int)(r * MathF.Tau / 1.6f), 6, 40); var best = p; var bs = float.MinValue;
             for (var k = 0; k < many; k++)
             {
-                var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y)) continue;
+                var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var score = Score(t.X, t.Y, face); if (score < low || IsFlooded(t.X, t.Y)) continue; var held = false;
                 for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.44f) held = true;
                 for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.44f) held = true;

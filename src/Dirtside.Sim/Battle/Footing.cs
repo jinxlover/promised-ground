@@ -153,6 +153,11 @@ internal sealed partial class Footing : Save.ILoaded
     /// Build 5: a flooded trench is no cover, so hits, flame and blasts, posts, cover scores and the bugs' choices all treat it as open ground.</summary>
     public bool DugIn(float x, float z) => Dug(x, z) && !_f.Land!.Liquid.Flooded(x, z);
 
+    /// <summary>v0.1.1 (item 18): how far from a trench's middle its lip and heaped earth reach (Earth's parapet ends there).</summary>
+    public const float LipOut = 3.1f;
+    /// <summary>In a war: true on a trench's lip: off its floor but within <see cref="LipOut"/> of it, on the edge and the heaped earth. Nobody is posted here (v0.1.1, item 18). Any thread.</summary>
+    public bool Lip(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t >= Earth.FloorHalf + 0.25f && t < LipOut;
+
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
     public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
