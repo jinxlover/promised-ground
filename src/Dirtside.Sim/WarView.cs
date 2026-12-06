@@ -105,7 +105,11 @@ public readonly record struct BuildingInfo(int Number, string Name, string Shown
 }
 
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
-public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);
+public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked)
+{
+    /// <summary>v0.1.1 (cards): its war.json name (the card picture "card.recipe.ox"), and the idle workers it takes as a crew when made (0: none).</summary>
+    public string Name { get; init; } = ""; public int Crew { get; init; }
+}
 
 public enum Made : byte { Squad, Engineers, Worker, Truck, Research, Nest, Officer,
     /// <summary>A Plough, the Engineers' digging machine.</summary>
@@ -125,6 +129,8 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 {
     public IReadOnlyList<string> Needs { get; init; } = [];
     public string Icon { get; init; } = "";
+    /// <summary>v0.1.1 (cards): the idle workers it takes as a crew (0: none), for its cost card.</summary>
+    public int Crew { get; init; }
 }
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
