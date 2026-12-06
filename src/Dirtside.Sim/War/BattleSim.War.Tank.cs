@@ -82,6 +82,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < q.SeenN; n++)
         {
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < o.Least || d > o.Reach) continue;
+            if (MathF.Atan2((s.Foot + s.Head) * 0.5f - eye, MathF.Max(0.5f, d - o.MuzzleOut)) < -o.PitchDown * MathF.PI / 180) continue; // the gun can't dip onto it (in a hole below): it would be laid on for ever and never fired at
             var score = d + (s.Kind is Shoveller or BierKind ? -250 : s.Kind == BeadleKind ? -60 : 0) + (t == was ? -20 : 0);
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
@@ -136,6 +137,7 @@ public sealed partial class BattleSim
         float mx = b.X + dir.X * o.MuzzleOut, mz = b.Z + dir.Z * o.MuzzleOut, my = _g.Walk(b.X, b.Z) + o.MuzzleUp + dir.Y * o.MuzzleOut;
         var most = _g.Strike(mx, my, mz, dir, o.Reach); var far = most; var hit = Meets(i, mx, my, mz, dir, most, ref far, -1, 0); var at = hit >= 0 ? far : most;
         if (careful && hit >= 0 && _s[hit].Side == Side.Humans) return false; // one of ours in the way: the crew wait
+        if (careful && at + o.MuzzleOut < o.Least) return false; // something nearer than least got in the way: its burst would reach the crew on the deck, so the crew wait
         var edge = _g.Half - 2; float x = Math.Clamp(mx + dir.X * at, -edge, edge), z = Math.Clamp(mz + dir.Z * at, -edge, edge);
         r.Shells--; r.Cool = o.Reload; Tally.Shots++;
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, hit >= 0 ? _b[hit].Id : -1, 3, mx, mz, o.MuzzleUp, dir, o.Calibre));

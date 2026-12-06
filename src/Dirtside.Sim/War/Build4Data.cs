@@ -28,7 +28,7 @@ public sealed partial class BattleData
     /// (degrees); Elevate, how fast it does (rad/s); MuzzleUp, MuzzleOut, the muzzle above the ground and ahead of the turret ring (m); Speed, the round's speed (m/s); Calibre (mm);
     /// CrateEvery, seconds between shells taken at a store.</summary>
     public sealed record BattleTankData(int Most = 8, float Health = 4000, float Armour = 6, float Road = 9, float Ground = 5, float Turn = 0.6f, float Traverse = 0.6f, int Crew = 4, float Reach = 600,
-        float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12, float Least = 6, float PitchDown = 22, float PitchUp = 12, float Elevate = 0.5f, float MuzzleUp = 2.15f,
+        float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12, float Least = 14, float PitchDown = 22, float PitchUp = 12, float Elevate = 0.5f, float MuzzleUp = 2.15f,
         float MuzzleOut = 4.7f, float Speed = 900, float Calibre = 110, float CrateEvery = 10);
 
     /// <summary>The ground under shelling (war.json "ground"; P-terrain.md 6). MaxDepth: deepest a hole goes below the floor's ground (m). LowReach: how far the floor looks for low ground.

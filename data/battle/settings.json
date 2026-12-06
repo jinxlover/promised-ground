@@ -871,7 +871,7 @@
       "shells": {"name": "Rounds a battle tank carries", "means": "", "range": [1, 200]},
       "roundKg": {"name": "Battle tank round burst size (kg)", "means": "", "range": [0.1, 20]},
       "scopeFov": {"name": "Battle tank scope (degrees)", "means": "", "range": [3, 60]},
-      "least": {"name": "Battle tank can't hit nearer than (m)", "means": "Its gun can't dip onto anything closer.", "range": [0, 50]},
+      "least": {"name": "Battle tank can't hit nearer than (m)", "means": "Its crew won't fire at anything closer: its own burst reaches about 10 m and the crew ride on the deck.", "range": [0, 50]},
       "pitchDown": {"name": "Battle tank gun dips (degrees)", "means": "", "range": [0, 45]},
       "pitchUp": {"name": "Battle tank gun rises (degrees)", "means": "", "range": [0, 45]},
       "elevate": {"name": "Battle tank gun raises and lowers (rad/s)", "means": "", "range": [0.05, 3]},

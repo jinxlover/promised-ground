@@ -40,3 +40,10 @@ Branch `track/b4-ox`, worktree `E:/Dirtside-data/wt/b4-ox`, cut from `build4` af
 - The turret turns at 0.6 rad/s (about 34 degrees a second) when you drive it; faster? (`battleTank.traverse` in settings.)
 - Should the crew sit inside (unseen) rather than on the deck?
 - In the gunner's sight the view follows the gun, not the mouse, so you feel the turret's weight. Fine, or should the view follow the mouse and the gun catch up?
+
+## Review (wave 3 review, by reading)
+- **Fixed: the Ox shot its own crew.** Its round bursts through Blast at 3 kg (splinters out to about 10 m) and the crew ride in the open on the deck, but the AI fired at bugs from 6 m. `battleTank.least` is now 14 (war.json, the default in Build4Data, the settings line says why), and the crew also hold fire when something nearer than that gets into the line first. By hand the player may still fire close.
+- **Fixed: an Ox could stare at one bug for ever.** A bug in a hole below the gun's 22 degree dip was picked, kept (the kept target scores better) and never fired at. Such bugs are no longer picked.
+- Checked and fine: crew get out when it dies (Thrown, OxBailOut), shells at stores, save marks (Ride.Target Starts(-1), _oxWhy Made), no per-tick allocation, every new number in data with a settings line, no old/new switch, the rail gunner keeps his own mind while the Ox is driven, the made-after-research check.
+- Left as they are (noted above): the turret is not a second rules body (reading under "Not done"); riders don't lock the turret.
+- Checks run once after the fix: OxTests (3) and ChangeTests.EveryNumberIsDescribed: pass.
