@@ -46,7 +46,7 @@ public class B5LiquidLookTests
         foreach (var tiles in new[] { 0, 1024 })
         {
             var rules = new Sim.Liquid(earth); rules.Rules = new BattleData.LiquidData();
-            for (var t = 0; t < tiles; t++) rules.Pour((t % 32 - 16) * 32 + 16.5f, (t / 32 - 16) * 32 + 16.5f, 400, (byte)(t & 1));
+            for (var t = 0; t < tiles; t++) for (var q = 0; q < 4; q++) rules.Pour((t % 32 - 16) * 32 + 8.5f + (q & 1) * 16, (t / 32 - 16) * 32 + 8.5f + (q >> 1) * 16, 100, (byte)(t + q & 1)); // every block of every tile
             typeof(Sim.Liquid).GetMethod("Step", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rules, [0.2f, null]);
             Assert.True(tiles == 0 ? rules.Wet.Count == 0 : rules.Wet.Count >= 1000, $"{rules.Wet.Count} wet tiles");
             var seen = new LiquidSeen(); seen.Update(rules, null, 30); liquid.PlaceCoarse(-512, -512); seen.Write(liquid, true);
@@ -59,7 +59,7 @@ public class B5LiquidLookTests
                 gpu.SubmitAndWait(commands => { var a = GC.GetAllocatedBytesForCurrentThread(); liquid.RecordFlow(commands, default); if (f >= 36) allocated += GC.GetAllocatedBytesForCurrentThread() - a; });
             }
             Assert.Equal(0, allocated);
-            if (tiles > 0) { Assert.True(liquid.Running > 200, $"{liquid.Running} blocks flowing"); Assert.True(liquid.Drawn > 200, $"{liquid.Drawn} blocks drawn"); }
+            if (tiles > 0) { Assert.True(liquid.Running == LiquidGpu.Slots, $"{liquid.Running} blocks flowing"); Assert.True(liquid.Drawn > 200, $"{liquid.Drawn} blocks drawn"); }
             else Assert.Equal(0, liquid.Drawn);
         }
     }
