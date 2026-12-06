@@ -21,6 +21,9 @@ public struct PointLightArray { private Vector4 _e; }
 [InlineArray(FrameLighting.MaxVolumes)]
 public struct VolumeMatrixArray { private Matrix4x4 _e; }
 
+[InlineArray(Dirtside.Sim.Battle.BattleData.PlanetLook.Slots)]
+public struct LookColourArray { private Vector4 _e; }
+
 [InlineArray(FrameLighting.SunTiles * FrameLighting.SunTiles)]
 public struct SunTileArray { private uint _e; }
 
@@ -107,6 +110,8 @@ public struct FrameConstants
     public Vector4 LookSoakJuice;
     /// <summary>x shimmer, y share of it left once set, z shimmer bands, w unused.</summary>
     public Vector4 LookFilm;
+    /// <summary>The look's colours, slot by slot (PlanetLook.ColourNames; LOOK_* in lighting.glsl): rgb, w 0. The shaders' colours live in planet.json, not in code.</summary>
+    public LookColourArray LookColours;
 }
 
 /// <summary>

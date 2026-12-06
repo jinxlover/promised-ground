@@ -48,7 +48,7 @@ public sealed class Picture : IDisposable
     {
         var up = Math.Clamp(MathF.Log(camera.ViewWidthMetres / 900) / MathF.Log(6), 0, 1); up = up * up * (3 - 2 * up); var a = _clear; _renderer.Air = up == 0 ? _clear : a with { Clouds = a.Clouds * (1 - up), Haze = a.Haze * (1 - 0.65f * up) };
     }
-    private OpenAir _clear = OpenAir.Clear;
+    private OpenAir _clear = OpenAir.From(Dirtside.Sim.Battle.BattleData.GameLook);
 
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {

@@ -36,6 +36,9 @@ public sealed class LandMap
 
     private void Make(ILand land, int step, int threads)
     {
+        // The colours are the planet's look (planet.json "look", map*): damp valleys, dry ground, high stony ground, wet, bare, roads, water.
+        var look = Dirtside.Sim.Battle.BattleData.GameLook; static Vector3 V(float[] a) => new(a[0], a[1], a[2]);
+        Vector3 low = V(look.MapLow), highC = V(look.MapHigh), stone = V(look.MapStone), wet = V(look.MapWet), bare = V(look.MapBare), road = V(look.MapRoad), waterC = V(look.MapWater);
         var n = Side / step; var h = new float[(n + 2) * (n + 2)]; var kinds = new LandKind[(n + 2) * (n + 2)]; var metre = 2 * Half / n; var o = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = _stop.Token };
         Parallel.For(0, n + 2, o, j => { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; try { for (var i = 0; i < n + 2; i++) h[j * (n + 2) + i] = land.Sample((i - 0.5) * metre - Half, (j - 0.5) * metre - Half, out kinds[j * (n + 2) + i]); } finally { Thread.CurrentThread.Priority = ThreadPriority.Normal; } });
         Parallel.For(0, n, o, j =>
@@ -44,11 +47,11 @@ public sealed class LandMap
             {
                 var at = (j + 1) * (n + 2) + i + 1; ref readonly var k = ref kinds[at]; float dx = (h[at + 1] - h[at - 1]) / (float)(2 * metre), dz = (h[at + n + 2] - h[at - n - 2]) / (float)(2 * metre);
                 // Damp valleys dark olive, dry ground straw, high ground pale and stony. Light from the north-west, steeper than it is: from up here real slopes hardly show.
-                var high = Math.Clamp((h[at] + 20) / 190, 0, 1); var c = Vector3.Lerp(new Vector3(0.250f, 0.262f, 0.165f), new Vector3(0.430f, 0.392f, 0.270f), MathF.Sqrt(high)); c = Vector3.Lerp(c, new Vector3(0.560f, 0.530f, 0.455f), Smooth(0.55f, 1, high));
-                c = Vector3.Lerp(c, new Vector3(0.215f, 0.225f, 0.140f), Math.Clamp(k.Wet, 0, 1) * 0.32f); c = Vector3.Lerp(c, new Vector3(0.455f, 0.395f, 0.300f), k.Bare * 0.35f); if (k.Road > 0.1f) c = Vector3.Lerp(c, new Vector3(0.50f, 0.43f, 0.33f), 0.6f);
+                var high = Math.Clamp((h[at] + 20) / 190, 0, 1); var c = Vector3.Lerp(low, highC, MathF.Sqrt(high)); c = Vector3.Lerp(c, stone, Smooth(0.55f, 1, high));
+                c = Vector3.Lerp(c, wet, Math.Clamp(k.Wet, 0, 1) * 0.32f); c = Vector3.Lerp(c, bare, k.Bare * 0.35f); if (k.Road > 0.1f) c = Vector3.Lerp(c, road, 0.6f);
                 var light = Math.Clamp(1 + (dx * 0.75f + dz * 0.95f) * 4.2f, 0.45f, 1.55f); c *= light;
                 // A river is hardly wider than a point: it is drawn a point wider on both sides, and half a point from its middle the point still has it, so it never breaks.
-                var water = 0f; for (var y = -1; y <= 1; y++) for (var x = -1; x <= 1; x++) water = MathF.Max(water, Wet(kinds[at + y * (n + 2) + x]) * (x == 0 && y == 0 ? 1 : 0.75f)); c = Vector3.Lerp(c, new Vector3(0.30f, 0.47f, 0.56f), water);
+                var water = 0f; for (var y = -1; y <= 1; y++) for (var x = -1; x <= 1; x++) water = MathF.Max(water, Wet(kinds[at + y * (n + 2) + x]) * (x == 0 && y == 0 ? 1 : 0.75f)); c = Vector3.Lerp(c, waterC, water);
                 var p = B(c.X) | B(c.Y) << 8 | B(c.Z) << 16 | 255u << 24; for (var y = 0; y < step; y++) for (var x = 0; x < step; x++) Pixels[(j * step + y) * Side + i * step + x] = p;
             }
         });
