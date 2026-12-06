@@ -41,7 +41,7 @@ public class B4YardsTests : IDisposable
     {
         var w = War(s); var at = new Vector2(w.Ship.X - 150, w.Ship.Z + 150); var k = (int)Call(s, "FoundYard", at)!; Assert.Equal(0, k); var g = w.Yards.Grids[0]!; var c = g.Map.N / 2;
         var m = Cell(s, c + 1, c + 1); var mine = Place(s, "electric_mine", m.X, m.Y, MathF.PI / 2); mine.Patch = Array.FindIndex(w.Planet.Patches, p => p.Good == Good.Iron && p.Left > 1000); mine.Has[(int)Good.IronOre] = ore;
-        var f = Cell(s, c + 9, c + 1); var furnace = Place(s, "electric_furnace", f.X, f.Y, MathF.PI / 2);
+        var f = Cell(s, c + 9, c + 1); var furnace = Place(s, "electric_furnace", f.X, f.Y, MathF.PI / 2); Call(s, "TakeIn", mine); Call(s, "TakeIn", furnace); // as the Build order does
         Vector2 a = Cell(s, c + 3, c + 1), b = Cell(s, c + 6, c + 1), arm = Cell(s, c + 7, c + 1);
         Assert.True(s.CanBuild(new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt"))).Can, s.CanBuild(new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt"))).Why);
         s.Give(new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt"))); s.Give(new Order(OrderKind.Build, -1, arm.X, arm.Y, arm.X, arm.Y, What: Kind(s, "arm"), Dir: 1));
@@ -95,6 +95,16 @@ public class B4YardsTests : IDisposable
         Vector2 a = Cell(s, c, c), b = Cell(s, c + 5, c); s.Give(new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt"))); s.Step(); Assert.Equal(6, g.Pending.Count);
         Call(s, "RaiseSquad", Battle.Trade.Engineers, 4, at.X + 20, at.Y); for (var i = 0; i < 20 * 90 && g.Pending.Count > 0; i++) s.Step();
         Assert.True(g.Pending.Count == 0, $"Engineers left {g.Pending.Count} of 6 belt ghosts unbuilt in 90 s"); Assert.Equal(6, g.Works.BeltTiles);
+    }
+
+    /// <summary>Review: a belt can't be laid through something that is not on the yard's grid (here a Hive building standing in the yard; trench lines are the same).</summary>
+    [Fact]
+    public void BeltsDoNotGoThroughBuildingsOffTheGrid()
+    {
+        using var s = NewWar(); var w = War(s); var at = new Vector2(w.Ship.X - 150, w.Ship.Z + 150); Call(s, "FoundYard", at); var g = w.Yards.Grids[0]!; var c = g.Map.N / 2;
+        Vector2 a = Cell(s, c - 10, c), b = Cell(s, c + 10, c); var o = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt"));
+        Assert.True(s.CanBuild(o).Can, s.CanBuild(o).Why); var mid = Cell(s, c, c); Place(s, "psy_tower", mid.X, mid.Y);
+        Assert.False(s.CanBuild(o).Can, "a belt was allowed through a building standing in the yard");
     }
 
     /// <summary>50,000 items on belts (about 200 rows of 32 tiles), on power: a thousand yard steps allocate nothing.</summary>

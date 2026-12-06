@@ -46,3 +46,13 @@ Also run once: `EverythingIsSavedOrMarked`, `EveryNumberIsDescribed...`, `Settin
 3. Belt power by run: a pole touching the box round a run that turns a corner powers all of it, even where the box has no belt. Taken as fine.
 4. Arms draw their full kW whenever they stand, like the power track's machines.
 5. Turning a belt by dragging over it charges the new tile; the old one's iron is not given back.
+
+## Review (wave 4 reviewer)
+Read the whole diff against build4. The owner's asks for this track are all there (yards 512 x 512 of 1.5 m, grid kinds N/E/S/W, war buildings as stores over their own `Has[]`, Works belts and arms on the war's power by run and by arm, Engineers build each ghost, run boxes, `Riders` culled, `Works.Remove` from `Replace`, `[Made]` marks, Blueprint.cs reason). No old/new switches, no per-tick allocation found, numbers in data/ with settings lines. Fixed:
+1. **Belts and arms could be laid through things not on the yard's grid** (trench and bank lines, Hive buildings): inside a yard only the grid was asked. Now the ground's walls are asked too; a store of the yard (whose walls reach a little past its cells) still lets a belt or arm stand right beside it. New check `BeltsDoNotGoThroughBuildingsOffTheGrid`, seen failing with the old code.
+2. **`CopyRidersIn` wrote into the buffer that `CopyLanes`/`CopyRiders` cache for the same tick**, so the picture could draw wrong riders. It now marks that cache stale.
+3. **`CopyYards` walked every rider of every yard each time it was asked** (only to count strips). It now counts strips only.
+4. **The take-up tool did nothing, silently, on a drag over 129 cells.** It now takes up the first 129 x 129.
+Test helper: the chain's mine and furnace are taken into the yard as the Build order does. All 6 `B4YardsTests` pass (run once).
+Left as is (noted): a yard's things list never shrinks (a ghost's code fits about a million placements in one yard); free buildings (hand furnace, boiler, depot) keep their free angle in a yard, as reported, while the plan's 3.2 listed them as snapped: question 6 below.
+6. (review) Should hand furnaces, boilers and depots also snap to the grid inside a yard, as the plan's 3.2 said? Kept free for now (steam pieces join side by side).

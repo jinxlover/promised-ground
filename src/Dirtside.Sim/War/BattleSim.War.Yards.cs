@@ -223,7 +223,9 @@ public sealed partial class BattleSim
                     fresh++; continue;
                 }
             }
-            if (g is null && _g.OwnerAt(x, z) != 0) return "A building stands there"; fresh++; // in a yard its buildings are on its grid already
+            // The ground's walls (slot + 1): a store of this yard is on its grid already (its walls reach a little past its cells, so a belt or arm may stand right beside it);
+            // anything else stands in the way, also inside a yard: trench and bank lines, the Hive's buildings.
+            var own = _g.OwnerAt(x, z) - 1; if (own >= 0 && !(g is not null && (uint)own < (uint)_w!.Buildings.Count && InYard(_w.Buildings[own], yard))) return "A building stands there"; fresh++;
         }
         return fresh == 0 ? d.Does == Purpose.Belt ? "That belt is there already" : "Something of the yard stands there" : "";
     }
@@ -264,7 +266,8 @@ public sealed partial class BattleSim
     {
         var k = YardAt(o.X, o.Z); if (Grid(k) is not { } g) return; var (x0, z0) = Corner(k); int ax = (int)MathF.Floor((o.X - x0) / YardCell), az = (int)MathF.Floor((o.Z - z0) / YardCell);
         int bx = (int)MathF.Floor((o.ToX - x0) / YardCell), bz = (int)MathF.Floor((o.ToZ - z0) / YardCell); if (!float.IsFinite(o.ToX + o.ToZ) || o.ToX == 0 && o.ToZ == 0) { bx = ax; bz = az; }
-        int lx = Math.Max(0, Math.Min(ax, bx)), hx = Math.Min(g.Map.N - 1, Math.Max(ax, bx)), lz = Math.Max(0, Math.Min(az, bz)), hz = Math.Min(g.Map.N - 1, Math.Max(az, bz)); if (hx - lx > 128 || hz - lz > 128) return;
+        int lx = Math.Max(0, Math.Min(ax, bx)), hx = Math.Min(g.Map.N - 1, Math.Max(ax, bx)), lz = Math.Max(0, Math.Min(az, bz)), hz = Math.Min(g.Map.N - 1, Math.Max(az, bz));
+        hx = Math.Min(hx, lx + 128); hz = Math.Min(hz, lz + 128); // a bigger drag takes up its first 129 x 129 cells (it used to take up nothing, without a word)
         var belt = BuildingKind("belt"); var arm = BuildingKind("arm");
         for (var z = lz; z <= hz; z++) for (var x = lx; x <= hx; x++)
         {
@@ -343,13 +346,19 @@ public sealed partial class BattleSim
         _stripYard = yard; _stripTick = _tick; return true;
     }
 
+    /// <summary>How many strips a yard has, without placing its riders (the yard list is asked every frame; only the yard drawn needs its riders walked).</summary>
+    private int StripCount(int yard, YardGrid g)
+    {
+        if (_stripYard == yard && _stripTick == _tick) return _stripN; _strips ??= new BeltStrip[16384]; _stripYard = -1; return g.Works.Strips(_strips);
+    }
+
     public int CopyYards(Span<YardView> into)
     {
         if (_w is null) return 0; var y = Y; var n = 0;
         for (var k = 0; k < y.Count && n < into.Length; k++)
         {
             ref var r = ref y.Yards[k]; if (!r.Used || y.Grids[k] is not { } g) continue; var things = 0; foreach (ref var t in g.Works.Things) if (!t.Gone && g.Works.Cat.Buildings[t.Building].Name != Catalog.WarStore) things++;
-            var lanes = Strips(k) ? _stripN : 0; into[n++] = new YardView(k, r.X, r.Z, r.Half, things, g.Works.BeltItems, lanes);
+            var lanes = StripCount(k, g); into[n++] = new YardView(k, r.X, r.Z, r.Half, things, g.Works.BeltItems, lanes);
         }
         return n;
     }
@@ -384,7 +393,7 @@ public sealed partial class BattleSim
 
     public int CopyRidersIn(int yard, float x0, float z0, float x1, float z1, Span<Rider> into)
     {
-        if (_w is null || Grid(yard) is not { } g) return 0; ref var r = ref Y.Yards[yard]; _riding ??= new Riding[1 << 17]; var n = g.Works.Riders(x0 - r.X, z0 - r.Z, x1 - r.X, z1 - r.Z, _riding.AsSpan(0, Math.Min(into.Length, _riding.Length)));
+        if (_w is null || Grid(yard) is not { } g) return 0; ref var r = ref Y.Yards[yard]; _riding ??= new Riding[1 << 17]; _stripYard = -1; /* the strips' riders share this buffer: worked out again when next asked */ var n = g.Works.Riders(x0 - r.X, z0 - r.Z, x1 - r.X, z1 - r.Z, _riding.AsSpan(0, Math.Min(into.Length, _riding.Length)));
         for (var i = 0; i < n; i++) { var q = _riding[i]; into[i] = new Rider(r.X + q.X, r.Z + q.Z, (Good)q.Item); }
         return n;
     }
