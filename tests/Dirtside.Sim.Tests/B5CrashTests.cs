@@ -46,7 +46,7 @@ public class B5CrashTests(ITestOutputHelper log) : IDisposable
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (var t = 0; t < 20; t++) s.Step();
         var w = (WarState)Field(s, "_w"); var b = (Body[])Field(s, "_b"); var all = (Squad[])Field(s, "_squads"); var hive = (HiveMind)Field(s, "_hive"); var ship = w.Ship; var iron = (int)Good.Iron;
-        foreach (var r in new[] { "steam_power", "rocketry", "ploughs" }) w.Known.Add(r);
+        foreach (var r in new[] { "steam_power", "rocketry", "steelmaking", "ploughs" }) w.Known.Add(r); w.Ship.Has[(int)Good.Steel] += 30; // v0.1.1 (A5): the Construction Vehicle costs steel
         var squads = all.Where(q => q is not null && q.Trade == Trade.Soldiers && q.Able > 5).OrderBy(q => q.I).ToArray(); Assert.True(squads.Length >= 7, $"only {squads.Length} squads");
         int Workers() => b.Count(x => x.Side == Side.Humans && x.Role == Role.Hand && x.Alive && !x.Gone);
 

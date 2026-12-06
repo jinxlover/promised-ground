@@ -114,6 +114,7 @@ public sealed class HudStrip
         if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick; var n = war.CopyStocks(Side.Humans, _stock); _cellsN = 0;
         foreach (var g in UiStyle.Goods) Put(war, Find(n, g));
         if (Array.IndexOf(UiStyle.Goods, Good.Rockets) < 0 && Find(n, Good.Rockets) is { } r && (r.Most > 0 || r.Has > 0)) Put(war, r); // Build 5: rockets, once Rocketry gives them room (or some are held)
+        if (Array.IndexOf(UiStyle.Goods, Good.Steel) < 0 && Find(n, Good.Steel) is { Has: > 0 } st) Put(war, st); // v0.1.1 (A5): steel, once some is held
         foreach (var g in (ReadOnlySpan<Good>)[Good.Howitzer, Good.Mortar]) if (Array.IndexOf(UiStyle.Goods, g) < 0 && Find(n, g) is { Ready: > 0 } s) Put(war, s); // only while there are some
     }
     private StockNow Find(int n, Good g) { for (var i = 0; i < n; i++) if (_stock[i].Good == g) return _stock[i]; return new StockNow(g, 0, 0, 0); }
