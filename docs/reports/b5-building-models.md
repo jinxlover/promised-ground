@@ -63,3 +63,17 @@ Nothing here is approved: the lead shows round 1 to the owner.
    standing on its engine as one line of the bible suggests. Lengthways is the reading closest to the game's size. Keep it?
 3. The farm's long sheds are 2.4 m to the ridge where the game says 2 m tall; the ship's mast rises to 26 m. Fine as thin parts?
 4. Poles, the pipe length and the fence post each got their own small ruin too (snapped and fallen). Keep?
+
+## Review (5 Dec 2026, adversarial pass by reading)
+- **Round 1's pictures were mostly missing.** OWNER_LOOP.md listed the anchor's five views, every building's front34 and stages,
+  the ship's rtscam and the base shots, but the folder held only the kit pictures and `ammo_works_r1_rtscam.png` (the run was
+  stopped after its first picture). Re-rendered: anchor, all 24 kinds (four runs, each under `tools/run.py --max 20`), and base.
+- **Repair depot: the truck could not get in.** The crane's orange hook block hung at 2.1 m in the middle of the bay; the truck is
+  3.05 m tall over the tarp (3.05 is its height, not its width: plan W). Hook raised to clear 3.2 m. `repair_depot.place`
+  rebuilt on `art/b5-buildings` (0dcb11a); the bay's clear width beside the rocket racks is about 3.6 m for the 2.5 m truck.
+- **Stages picture scaled back:** plan X 8.4 asks for the rise at 1/4, 1/2 and 3/4; it showed only 1/2. Now 1/4, 1/2, 3/4, built,
+  damaged, ruin.
+- Checked and fine: every human war kind except lines (bank, trench line, belt, inserter) has a model and its own ruin; yard box
+  absent; no turrets, emblems, lettering or borrowed symbols; hospital uses the orange hand; Supply depot shows rockets;
+  `check_assets.py --places-only` passes on all files after the rebuild (run once, 2 s).
+- Still for the lead: the `names.json` `steam_engine` line must go when the art merges, or the new model is never drawn.
