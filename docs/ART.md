@@ -38,6 +38,8 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 - **41:** iron arches, rivets, chains, pipes, barrels and candles are *ours,* not theirs. Bug works are grown, packed and resin-set, with no metal parts but what is in a body.
 - **51:** the Crucible and all others: six small eyes, no more. **50:** the Bier's pipes breathe pale mist. They don't smoke.
 
+**Icons and pictures (v0.1.1):** everything the player can make, build, fit, hold or order has an icon or a card picture on the one sheet (`tools/icons/make_icons.py`; pictures from `tools/blender/render_cards.py` and `build_war.py card`). Add it in the same change: the tool and `V011IconTests` stop on anything missing.
+
 ---
 
 ## 0. Whose ground is it?
