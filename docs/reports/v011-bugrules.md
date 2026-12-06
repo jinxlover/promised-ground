@@ -61,3 +61,13 @@ All three pass (`--max 3`). SettingsTests pass too (new keys). Solution builds, 
 1. The bugs' Flame bug now also burns our buildings (read "every enemy damages buildings, flamers included" both ways). Fine?
 2. A filled bug hole is simply gone (only turned earth left). Fine?
 3. Dragging Deconstruct over empty ground now also marks any bug holes in the square. Fine?
+
+## Review
+- **Fixed: every fallen bug work was still charred in the picture.** `Ground/WarGround.cs` scorched the ground on every `Wrecked`
+  happening, and in a war it draws on the rules' own Earth, so a shelled garden (and a filled or blown-in bug hole) got char anyway,
+  undoing W7. Now it skips bug works (kind sides read once, no allocation per happening); the rules' `Wreck` chars a burnt one.
+  Ours unchanged. Smallest change in a file outside this track.
+- Fixed: settings line `digCut.under` said "The picture only.", but the cut lowers the rules' ground; the line is now empty.
+- Read and found sound: vsBuildings on rounds, bursts and blasts; flame never closes a hole; Burnt only under flame; holes open until a
+  blast or an Engineer team; Engineer assignment and crowd counts; tunnel fall-in without a second crater; the dig cut; no wear at Finish.
+- Builds; the three bugrules checks pass (`--max 3`).

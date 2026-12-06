@@ -109,7 +109,7 @@ public sealed class WarGround : ILivePart
             else if (h.Kind == HappeningKind.Death) Tread(h.X, h.Z, 1.5f);
             // Build 5 (item 32): char stays under a lasting fire, and under what fell (a building's ruin fades, a wreck is cleared, the burnt ground stays). Nothing grows back.
             else if (h.Kind == HappeningKind.Fire) _earth.Scorch(h.X, h.Z, (h.Size > 0 ? h.Size : 2.6f) * 0.6f);
-            else if (h.Kind == HappeningKind.Wrecked) _earth.Scorch(h.X, h.Z, MathF.Max(1.5f, h.Size) * 0.8f);
+            else if (h.Kind == HappeningKind.Wrecked && !BugWork(c, h.What)) _earth.Scorch(h.X, h.Z, MathF.Max(1.5f, h.Size) * 0.8f); // v0.1.1 (A1 W7, track bugrules): a fallen bug work is charred by the rules only when flame killed it
         }
         // Feet: every body leaves a little wherever it goes; where many go the grass gives way in stages.
         var b = c.Sim.Bodies;
@@ -120,6 +120,14 @@ public sealed class WarGround : ILivePart
         for (var n = 0; n < 10 && _wear.TryDequeue(out var w); n++) _earth.Wear(w.X, w.Z, w.R, w.Amount);
         // Build 5 (item 32): a vehicle's wreck burns the ground under it once; clearing it later leaves the char.
         if (c.Sim.Tick % 20 == 0 && c.Sim is IWar { AtWar: true } war) { var n = war.CopyWrecks(_wrecks); for (var i = 0; i < n; i++) if (_wrecks[i].Number > _burntWreck) { _earth.Scorch(_wrecks[i].X, _wrecks[i].Z, 3.2f); _lastBurnt = Math.Max(_lastBurnt, _wrecks[i].Number); } _burntWreck = _lastBurnt; }
+    }
+
+    /// <summary>v0.1.1 (track bugrules): the side of each building kind, read once.</summary>
+    private Side[]? _kindSide;
+    private bool BugWork(LiveContext c, int kind)
+    {
+        if (c.Sim is not IWar { AtWar: true } war) return false; if (_kindSide is null) { var k = war.BuildingKinds; _kindSide = new Side[k.Count]; for (var i = 0; i < k.Count; i++) _kindSide[i] = k[i].Side; }
+        return (uint)kind < (uint)_kindSide.Length && _kindSide[kind] == Side.Bugs;
     }
 
     private void Tread(double x, double z, float much)
