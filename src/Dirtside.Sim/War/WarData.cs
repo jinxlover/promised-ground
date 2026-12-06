@@ -43,7 +43,9 @@ public sealed partial class BattleData
     /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
     /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
-    public sealed record SupplyData(float Fetch, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100);
+    public sealed record SupplyData(float Fetch, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100,
+        int CrateRounds = 24, int CrateShells = 40, int CrateRockets = 12, float CrateLow = 0.5f, float CrateReach = 60, int RunnerRounds = 1, int RunnerShells = 4, int RunnerRockets = 2,
+        int HandRounds = 1, int HandShells = 4, int HandRockets = 2, float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250); // v0.1.1 (A2, supply W1): ammo crates, runners, hands, gun stacks
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
@@ -151,7 +153,8 @@ public sealed partial class BattleData
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
-        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null);
+        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
+        OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null); // v0.1.1 (V011Data.cs)
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0);

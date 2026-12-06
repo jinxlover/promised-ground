@@ -4,6 +4,7 @@
     "handFurnace":     { "_": "Smelting only: the furnace itself (size, price, workers, build time) is war.json hand_furnace", "ore": 5, "coal": 1, "makes": 5, "seconds": 16 },
     "electricMine":    { "_": "Power only: its size, price, rate a minute, room and build time are war.json electric_mine", "kw": 90 },
     "electricFurnace": { "_": "Power and smelting: its size, price, room and build time are war.json electric_furnace", "kw": 180, "ore": 5, "makes": 5, "seconds": 8 },
+    "advancedFurnace": { "_": "v0.1.1: steel by power. ore: iron in each time; coal; makes: steel out. Its size, price, room and build time are war.json advanced_furnace", "kw": 360, "ore": 5, "coal": 1, "makes": 1, "seconds": 16 },
     "belt":            { "_": "Power a tile (by run) and speed in tiles a second; 4 items a lane on a tile (Factorio's). Price and build time a tile are war.json belt", "kw": 0.5, "speed": 1 },
     "arm":             { "_": "Power and the steps of a swing (out and back; 20 a second). Price and build time are war.json arm", "kw": 4, "swing": 24 },
     "yards": { "_": "Cells across (1.5 m each, as the factory's tiles): 512 is 768 m", "cells": 512, "most": 8 },

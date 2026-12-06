@@ -13,7 +13,7 @@ public sealed partial class BattleData
 
     /// <summary>How an ore field looks (picture only; Build 3). LumpsPer100m2: lumps on each 100 square metres; LumpSmall, LumpBig: their size (m); Steps: how many stages it empties in;
     /// Rim: share of the field's radius that thins out at its edge; EmptyLumps: lumps left on a field dug out.</summary>
-    public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6);
+    public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6, string RingColour = "#d8cfa8", float RingWidth = 0.6f); // v0.1.1 (A3 note 19): the faint ring round a found field (the picture only)
 
     /// <param name="Near">The two headquarters stand at least this far apart; Far: at most.</param>
     /// <param name="Scale">Times every distance of fields and fairness: a small planet is a small copy.</param>
@@ -22,7 +22,7 @@ public sealed partial class BattleData
 
     /// <summary>One thing in the ground. Coal, stone, crude and heavy ore are there already, unused: give them a <see cref="Good"/> and set "used".</summary>
     /// <param name="FromUs">Clear and Within are measured from our ship alone: the advanced things, so that nobody needs them early.</param>
-    public sealed record OreData(string Name, string Shown, Good Good, bool Used, bool FromUs, string Colour, float Chance, int Amount, float Clear, float Within, int Pool, float PoolFrom, float PoolTo, int First);
+    public sealed record OreData(string Name, string Shown, Good Good, bool Used, bool FromUs, string Colour, float Chance, int Amount, float Clear, float Within, int Pool, float PoolFrom, float PoolTo, int First, string? Glint = null); // v0.1.1 (A3 note 19): Glint: the colour of the top of each lump (null: its own colour)
 
     /// <param name="Richer">A field this far from both starts is 2 to the power Power times as rich as one beside them.</param>
     /// <param name="Finds">Our people find ore this near to them.</param>

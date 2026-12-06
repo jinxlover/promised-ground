@@ -64,7 +64,7 @@ public sealed partial class BattleData
         float Overrun = 2.5f, float Spent = 0.4f, float Rest = 30, float RescueSafe = 15, int Dangers = 128);
 
     /// <summary>The Sower's rocket (Z5 9; sower W3): explosive kg, damage, armour it goes through; the fire each burst leaves (radius m, seconds, heat); and its motor and back-blast.</summary>
-    public sealed record SalvoData(float Kg = 3, float Damage = 600, float Pen = 4, float FireR = 3, float FireSeconds = 8, float FireHot = 40, SalvoRocket? Rocket = null);
+    public sealed record SalvoData(float Kg = 3, float Damage = 600, float Pen = 4, float FireR = 3, float FireSeconds = 8, float FireHot = 40, SalvoRocket? Rocket = null, float VsBuildings = 1);
     /// <summary>The motor (as RocketMotor): speed off the rack and top speed (m/s), metres before it lights, seconds it burns, most seconds aloft; the back-blast cone (degrees), hurt within (m), its damage, and fear to 25 m.</summary>
     public sealed record SalvoRocket(float Boost = 60, float Coast = 2, float Sustain = 320, float Burn = 1.2f, float MaxSeconds = 14, float BackCone = 50, float BackHurt = 12, float BackDamage = 60, float BackFear = 15);
     // PlanetLook (planet.json "look") lives in War/PlanetLook.cs (look-sheet W1).

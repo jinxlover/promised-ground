@@ -13,10 +13,10 @@ public sealed partial class BattleData
     public required Weapon Flamer, Shortgun, Marksman; public required GasData Gas; public required FlameData Flame; public required FireHouseholdData FireHousehold;
 
     /// <param name="Rocket">The launcher only (Build 4): the rocket in flight and the back-blast.</param>
-    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null);
-    public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage);
+    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1); // v0.1.1 (A1.5): VsBuildings: times its damage against buildings
+    public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage, float VsBuildings = 1);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
-        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach);
+        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1);
     public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply);
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
@@ -35,7 +35,7 @@ public sealed partial class BattleData
     public sealed record FlameData(float Reach = 25, float Least = 4, float Pause = 3, float Spread = 1.5f, float Wide = 2.5f, float Damage = 45, float Press = 0.8f, float Nerve = 6, float DugIn = 1.2f, float Burn = 6, float Hot = 8);
     /// <summary>A fire nest's mix (the Hive's lesson "flame"): shares of each kind; the rest are Blade bugs.</summary>
     public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0);
-    public sealed record BayonetData(float Damage, float Pause, float Reach);
+    public sealed record BayonetData(float Damage, float Pause, float Reach, float VsBuildings = 1);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
         float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders, float Litres = 0, string Juice = "none")
     {
@@ -91,7 +91,7 @@ public sealed partial class BattleData
             // ---- Build 5 (War/Build5Data.cs)
             Liquid = Or<LiquidData>(r, "war.json", "liquid"), Influence = Or<InfluenceData>(r, "war.json", "influence"), RocketTruck = Or<RocketTruckData>(r, "war.json", "rocketTruck"),
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),
-            Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
+            Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), StarterKit = Or<StarterKitData>(r, "war.json", "starterKit"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
             Poses = Or<PosesData>(t, "tactics.json", "poses"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
         };
     }
