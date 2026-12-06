@@ -158,8 +158,8 @@ public sealed partial class BattleSim
     // and his place is free for a new one. ADDITION to the owner's words: nobody leaves, and the clock stands, while an outline of a building that wants workers waits to be built,
     // so workers bought ahead of building stay. News: "N workers went back to the ship" once the last of a group is gone.
 
-    /// <summary>How near the ship a worker going home is there.</summary>
-    private float HomeNear() { var d = KindOf(_w!.Ship); return MathF.Max(d.HalfWide, d.HalfDeep) + 4; }
+    /// <summary>How near the ship a worker going home is there: past its corners, so one coming in at a slant is never stopped by the hull short of it (review fix).</summary>
+    private float HomeNear() { var d = KindOf(_w!.Ship); return MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + 4; }
 
     /// <summary>An outline of ours that will want workers when it stands: then nobody goes home.</summary>
     private bool CrewWaits() { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && Crewed(KindOf(s).Does) && KindOf(s).Crew > 0) return true; return false; }

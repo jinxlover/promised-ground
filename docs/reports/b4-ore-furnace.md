@@ -36,3 +36,9 @@ Mine: `War/BattleSim.War.Supply.cs`, `War/BattleSim.War.Haul.cs`, `War/BattleSim
 1. Should workers who are **replaced** leave at once, or after the same 180 s as any idle worker? Taken: the same 180 s (your words read "replaced after idle long enough").
 2. The pause while a crewed outline waits is my addition. Keep it?
 3. Start workers went from 16 to 20 so the start base (now with a furnace) is fully crewed. Fine?
+
+## Review (wave 2 reviewer)
+Read the whole diff against build4: iron ore from our iron fields, the hand furnace (crew-only smelting, trucks with an explicit goods list), 40 ore at the start, idle workers going home (Duty.Leave in Hand(), vanish in Workers() with Dead + Gone, slot reused, news, no food back), the named outline addition, numbers in data with settings lines, saved state. No switches, no per-tick allocation, no joint files.
+- **Fixed:** a worker walking home was "there" within the ship's longer half-side + 4 m (28 m). The hull's corners reach 27.8 m, so one coming in at a slant near a corner could meet the hull before 27 m and stand there forever, never vanishing, and holding back the "went back to the ship" news for everyone after him. Now "there" is past the corners (hull diagonal + 4 m). Built; the three checks here pass.
+- Left as noted above (other tracks' files): the mine label "Digs iron", the plain box look, the tutorial step for a furnace, iron ore missing from the resource strip.
+- A worker the player has walked somewhere himself (Duty.Go) never counts as idle, so never goes home. Small; left.
