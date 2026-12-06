@@ -1,6 +1,6 @@
 #version 450
 
-// Clods of thrown earth, lumps of chalk and field stones: one broken lump, turned, squashed and sunk by its number, where the ground
+// Clods of thrown earth, lumps of chalk (Build 5: pumice and tephra) and field stones (on dead ground basalt): one broken lump, turned, squashed and sunk by its number, where the ground
 // was torn up or is stony. The largest come first, so the far view simply draws fewer.
 #include "lighting.glsl"
 #include "ground_common.glsl"
@@ -38,6 +38,8 @@ void main()
     vec3 q = vec3(p.place.x + m.x, y + size * mix(-0.40, 0.15, hash(me + 6u)), p.place.y + m.y) + v * size;
     float chalk = step(hash(me + 7u), clod ? soil.a * 0.45 + 0.02 : 0.10);
     vec3 c = clod ? mix(LOOK(LOOK_CLOD_DARK), LOOK(LOOK_CLOD_LIGHT), hash(me + 8u)) : mix(LOOK(LOOK_STONE_DARK), LOOK(LOOK_STONE_LIGHT), hash(me + 8u));
-    c = mix(c, LOOK(LOOK_STONE_CHALK), chalk * 0.85); c *= 1.0 - 0.75 * soil.b * step(0.35, soil.b);
+    c = mix(c, LOOK(LOOK_STONE_CHALK) * lookRatio(LOOK(LOOK_TEPHRA), LOOK(LOOK_STONE_CHALK)), chalk * 0.85); // pale lumps are pumice and dug tephra (Build 5)
+    if (!clod) c *= mix(lookRatio(LOOK(LOOK_BASALT), LOOK(LOOK_CLOD_DARK)), vec3(1.0), clamp(living(p.place.xy + m + pc.origin.zw, y, kind.b, kind.g) + chalk, 0.0, 1.0)); // field stones on dead ground are basalt
+    c *= 1.0 - 0.75 * soil.b * step(0.35, soil.b);
     colour = vec4(c, v.y); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

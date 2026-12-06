@@ -57,4 +57,24 @@ vec3 grassTone(vec2 whole, vec2 wrapped, float wet, float seenFrom)
     // Ash olive, between a darker damp green and last year's straw.
     return mix(mix(LOOK(LOOK_GRASS_DAMP), LOOK(LOOK_GRASS_MID), smoothstep(0.05, 0.55, dry)), LOOK(LOOK_GRASS_STRAW), smoothstep(0.55, 1.05, dry));
 }
+
+// ---- Build 5 (item 32, look-wire W4): where the planet is alive at landing. The same sum as Ground/GroundNumbers.cs Living.At, so the near ground, the far land map,
+// the motes and the volcanic districts agree. From the land only: wet valleys, river banks and lakes alive (fungus), high dry ground dead (ash, basalt).
+float lifeHash(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return float(n >> 8) / 16777216.0; }
+float lifeNoise(vec2 p, float size, uint salt)
+{
+    p /= size; vec2 f = floor(p), t = p - f; ivec2 i = ivec2(f); t = t * t * (3.0 - 2.0 * t);
+    float a = lifeHash(uint(i.x) * 73856093u ^ uint(i.y) * 19349663u ^ salt), b = lifeHash(uint(i.x + 1) * 73856093u ^ uint(i.y) * 19349663u ^ salt);
+    float c = lifeHash(uint(i.x) * 73856093u ^ uint(i.y + 1) * 19349663u ^ salt), d = lifeHash(uint(i.x + 1) * 73856093u ^ uint(i.y + 1) * 19349663u ^ salt);
+    return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+}
+// 0 dead, 1 alive. whole: the land's own place (m); height (m); wet and water from the land's kinds.
+float living(vec2 whole, float height, float wet, float water)
+{
+    float wide = lifeNoise(whole, 1900.0, 0x51u), mid = lifeNoise(whole, 420.0, 0xA3u), high = clamp((height + 20.0) / 190.0, 0.0, 1.0), shore = (water - 0.5) * 32.0;
+    float life = 0.5 + (wide - 0.5) * 1.1 + (mid - 0.5) * 0.45 + wet * 0.45 + 0.35 * smoothstep(-14.0, -4.0, shore) - (high - 0.35) * 0.7 + (frame.lookGround.x - 0.5) * 1.6;
+    return smoothstep(0.42, 0.58, life);
+}
+// Ratio of two look colours, so a colour equal to the one it replaces changes nothing.
+vec3 lookRatio(vec3 a, vec3 b) { return a / max(b, vec3(1e-4)); }
 #endif

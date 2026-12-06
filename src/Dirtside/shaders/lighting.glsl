@@ -23,7 +23,7 @@
 #define PI 3.14159265
 
 // The planet's look colours (planet.json "look", PlanetLook.ColourNames: the names and order must match, tested). LOOK(LOOK_ASH) is the rgb.
-#define LOOK_SLOTS 48
+#define LOOK_SLOTS 50
 #define LOOK_SKY_GLOW 0
 #define LOOK_CLOUDS_SEEN 1
 #define LOOK_HAZE_TINT 2
@@ -72,6 +72,8 @@
 #define LOOK_WILD_ASH 45
 #define LOOK_ASH_DRIFT 46
 #define LOOK_SKY_SMOKE 47
+#define LOOK_DUST 48
+#define LOOK_DUST_PALE 49
 #define LOOK(i) frame.lookColour[i].rgb
 
 layout(set = 0, binding = 0) uniform FrameUniforms
@@ -120,6 +122,10 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookSoakJuice;       // rgb soil soaked with juice, w plume strength
     vec4 lookFilm;            // x shimmer, y shimmer left once set, z bands
     vec4 lookColour[LOOK_SLOTS]; // the look's colours, slot by slot (LOOK_* below), rgb
+    // How the ground varies over the planet (look-wire W4, planet.json "look" "ground"; Ground/GroundNumbers.cs fills them).
+    vec4 lookGround;          // x share alive, y fleshy patches, z pale caps, w pale ash drifts
+    vec4 lookTufts;           // x basalt from this steepness, y tufts left on ash, z tuft height, w tuft curl
+    vec4 lookCracks;          // x crack width (m), y crack spacing (m), z fissure darkness, w 1 when cracks glow at all
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

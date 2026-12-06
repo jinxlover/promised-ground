@@ -169,6 +169,11 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 
     public double Now { get; set; }
     public Vector3 Wind { get; set; }
+    /// <summary>Build 5 (item 32, look-wire W4): the live particles of the picture now, for the ground's drifting motes (Ground/GroundMotes.cs).</summary>
+    public static FxParticles? Current { get; private set; }
+    /// <summary>Build 5: the earth a burst or a hit throws on open ground (planet.json look "dust"): dust comes from the data, not the code.</summary>
+    public Vector3 Dust { get; set; } = LookDust();
+    private static Vector3 LookDust() { var d = Sim.Battle.BattleData.GameLook.Dust; return new Vector3(d[0], d[1], d[2]); }
     public int LastBlocks => _count;
     public int MostBlocks { get; private set; }
     public int Skipped { get; private set; }
@@ -205,6 +210,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             _layout = device.CreatePipelineLayout([frame.Layout, _sets.Layout], [push], null);
             _compute = Pipelines.CreateCompute(gpu, _layout, "fx.comp");
             _draw = Pipelines.CreateGraphics(gpu, _layout, "fx.vert", "fx.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.Particles);
+            Current = this;
         }
         catch { Dispose(); throw; }
     }
@@ -219,16 +225,17 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     /// colour is the wall's; in the air (<see cref="InAir"/>) no earth at all, only fire, sparks and smoke.</summary>
     public void Blast(Vector3 at, float k, Vector3 lean, Vector3 earth, double start, ref Sim.Dice d, bool asPuffs, Func<float, float, float> ground, byte surface = OnGround)
     {
-        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface;
+        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface; if (surface == OnGround) earth = Dust; // Build 5: the planet's own dust
         var half = 3f + 13f * k; var g = _ground.AsSpan(i * Patch, Patch);
         for (var n = 0; n < GroundN * GroundN; n++) g[n / 4][n % 4] = ground(at.X + (n % GroundN / (GroundN - 1f) * 2 - 1) * half, at.Z + (n / GroundN / (GroundN - 1f) * 2 - 1) * half);
         g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch));
         Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(lean, k), More = new Vector4(i, d.Range(1, 900), (asPuffs ? 14f : 18f) * Math.Clamp(MathF.Sqrt(k), 0.75f, 1.5f), 0), Tint = new Vector4(earth, 1) });
     }
 
-    /// <summary><paramref name="what"/>: 0 shot, 1 shot with a tracer, 2 earth struck, 3 metal struck, 4 shell struck.</summary>
+    /// <summary><paramref name="what"/>: 0 shot, 1 shot with a tracer, 2 earth struck, 3 metal struck, 4 shell struck (5 back-blast wedge, 6 motes: <see cref="Motes"/>).</summary>
     public void Small(int what, Vector3 at, Vector3 dir, float size, float life, float far, Vector3 tint, double start, ref Sim.Dice d)
     {
+        if (what == 2) tint = Dust * d.Range(0.9f, 1.2f); // Build 5: earth struck throws the planet's own dust
         var i = MaxBlasts + MaxFires + _nextSmall; _nextSmall = (_nextSmall + 1) % MaxSmall;
         Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(dir, size), More = new Vector4(what, d.Range(1, 900), life, far), Tint = new Vector4(tint, 1) });
     }
@@ -245,6 +252,12 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         ref var r = ref Rockets[i]; var m = r.Motor; var end = double.IsPositiveInfinity(r.End) ? 1e7f : (float)(r.End - _epoch);
         Store(FirstRocket + i, r.Start, new Event { At = new Vector4(r.From, 0), Dir = new Vector4(r.Dir, end), More = new Vector4(m.Boost, m.Coast, m.Sustain, m.Burn), Tint = new Vector4(r.Fix, r.Seed) });
     }
+
+    /// <summary>Build 5 (item 32): eight motes drifting low over the ground round <paramref name="at"/> (picture place), across <paramref name="wide"/> metres, for
+    /// <paramref name="life"/> seconds: spores over living ground, or (<paramref name="ember"/>) embers over burnt ground and glowing cracks. Colour from the look.</summary>
+    public void Motes(Vector3 at, float wide, float life, bool ember, Vector3 colour, double start, ref Sim.Dice d) => Small(6, at, new Vector3(ember ? 1 : 0, 0, 0), wide, life, 0, colour, start, ref d);
+    /// <summary>Build 5 (item 32): a breath of a volcanic vent's smoke column at <paramref name="at"/>: eight puffs climbing for <paramref name="life"/> seconds.</summary>
+    public void Vent(Vector3 at, float wide, float life, Vector3 colour, double start, ref Sim.Dice d) => Small(6, at, new Vector3(2, 0, 0), wide, life, 0, colour, start, ref d);
 
     /// <summary>Embers over a lasting fire; with <paramref name="whole"/> also its flames and smoke (no volume was free).</summary>
     public void Fire(Vector3 at, float size, float seconds, bool whole, double start, int owner, ref Sim.Dice d)
@@ -377,7 +390,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 
     public void Dispose()
     {
-        var device = _gpu.Device;
+        if (Current == this) Current = null; var device = _gpu.Device;
         foreach (var p in new[] { _compute, _draw }) if (!p.IsNull()) device.DestroyPipeline(p, null);
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();

@@ -30,23 +30,27 @@ public sealed partial class BattleData
         [property: JsonRequired] float[] FungusMat, [property: JsonRequired] float[] FungusFlesh, [property: JsonRequired] float[] FungusCap, [property: JsonRequired] float[] Spores, [property: JsonRequired] float[] Spire, [property: JsonRequired] float[] SpireRib, [property: JsonRequired] float[] Basalt, [property: JsonRequired] float[] GlowCrack, [property: JsonRequired] float[] Trodden, [property: JsonRequired] float[] Tephra, [property: JsonRequired] float[] WildAsh, [property: JsonRequired] float[] AshDrift,
         // ---- far smoke columns painted into the sky (AC step 2): [how many round the horizon (0 none, at most 8), how high they climb (sky height 0..1), how dark]
         [property: JsonRequired] float[] SkySmoke,
+        // ---- the earth a burst or a hit throws on open ground (look-wire W4; Effects/FxParticles): its colour, and the pale dust puff it rises as
+        [property: JsonRequired] float[] Dust, [property: JsonRequired] float[] DustPale,
         // ---- the minimap and far land (Ground/LandMap.cs)
         [property: JsonRequired] float[] MapLow, [property: JsonRequired] float[] MapHigh, [property: JsonRequired] float[] MapStone, [property: JsonRequired] float[] MapWet, [property: JsonRequired] float[] MapBare,
         [property: JsonRequired] float[] MapRoad, [property: JsonRequired] float[] MapWater,
         // ---- blood and bug juice (liquid-look W3): LiquidLook in War/Build5Data.cs; Dirtside.Liquid.LiquidColours checks every key by name
-        LiquidLook? Liquid = null)
+        LiquidLook? Liquid = null,
+        // ---- how the ground varies over the planet (look-wire W4): GroundLook below; Dirtside.Ground.GroundNumbers checks every key by name
+        GroundLook? Ground = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
             "farGrassLight", "pressedGrass", "earthTint", "mudTint", "chalkTint", "earthUnderSky", "scorch", "char", "ash", "dug", "farLand", "shallowWater", "unseen", "bladeDamp", "bladeGreen", "bladeStraw",
-            "bladeBurnt", "bladeFar", "clodDark", "clodLight", "stoneDark", "stoneLight", "stoneChalk", "fungusMat", "fungusFlesh", "fungusCap", "spores", "spire", "spireRib", "basalt", "glowCrack", "trodden", "tephra", "wildAsh", "ashDrift", "skySmoke"];
+            "bladeBurnt", "bladeFar", "clodDark", "clodLight", "stoneDark", "stoneLight", "stoneChalk", "fungusMat", "fungusFlesh", "fungusCap", "spores", "spire", "spireRib", "basalt", "glowCrack", "trodden", "tephra", "wildAsh", "ashDrift", "skySmoke", "dust", "dustPale"];
         /// <summary>Colour slots in the frame block (FrameLighting.LookColours, LOOK_SLOTS in lighting.glsl).</summary>
-        public const int Slots = 48;
+        public const int Slots = 50;
 
         /// <summary>The colour slots as the frame block takes them, made once.</summary>
         [JsonIgnore] public float[][] Colours { get; } = Checked(SunToward, Sun, Sky, Horizon, Zenith, Bounce, Water, Blood, Juice, [SkyGlow, CloudsSeen, HazeTint, GradeCool, GradeWarm, GradeToe, CloudShade, WallLight, GrassDamp,
             GrassMid, GrassStraw, FarGrassDark, FarGrassLight, PressedGrass, EarthTint, MudTint, ChalkTint, EarthUnderSky, Scorch, Char, Ash, Dug, FarLand, ShallowWater, Unseen, BladeDamp, BladeGreen, BladeStraw,
-            BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk, FungusMat, FungusFlesh, FungusCap, Spores, Spire, SpireRib, Basalt, GlowCrack, Trodden, Tephra, WildAsh, AshDrift, SkySmoke], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
+            BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk, FungusMat, FungusFlesh, FungusCap, Spores, Spire, SpireRib, Basalt, GlowCrack, Trodden, Tephra, WildAsh, AshDrift, SkySmoke, Dust, DustPale], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
 
         private static float[][] Checked(float[] toward, float[] sun, float[] sky, float[] horizon, float[] zenith, float[] bounce, float[] water, float[] blood, float[] juice, float[][] slots, float[][] map)
         {
@@ -57,6 +61,17 @@ public sealed partial class BattleData
             return slots;
         }
     }
+
+    /// <summary>How the ground varies over the planet (planet.json "look" "ground"; item 32, look-wire W4). The picture only: the rules never read it. Every key is needed:
+    /// Dirtside.Ground.GroundNumbers checks them and stops with the missing one's name. Colours stay in the colour slots; these are amounts.
+    /// Alive: share of the land alive (fungus) at landing; the rest is ash and basalt. Flesh, Caps: share of living ground in fleshy patches and pale caps. Drifts: share of ash in pale drifts.
+    /// BasaltSteep: slope (rise a metre) from which bare dead ground is basalt. AshTufts: share of tufts left on ash. TuftHeight: tufts' height (1 as made); TuftCurl: how much they curl.
+    /// CrackWidth, CrackEvery (m): the glowing cracks' width and spacing in the volcanic districts; CrackDark: how dark the cracks' fissures are (0 none).
+    /// Districts: how many volcanic districts; DistrictRadius (m); DistrictFar (m): at least this far from any start; StartClear (m): never a glowing crack this near a start.
+    /// Spores, Embers: drifting motes near the camera (0 none, at most 600 together); MoteReach (m): how far from the camera; Vents: smoke columns over vents near the camera (at most 2).</summary>
+    public sealed record GroundLook(float? Alive = null, float? Flesh = null, float? Caps = null, float? Drifts = null, float? BasaltSteep = null, float? AshTufts = null, float? TuftHeight = null,
+        float? TuftCurl = null, float? CrackWidth = null, float? CrackEvery = null, float? CrackDark = null, int? Districts = null, float? DistrictRadius = null, float? DistrictFar = null,
+        float? StartClear = null, int? Spores = null, int? Embers = null, float? MoteReach = null, int? Vents = null);
 
     private static PlanetLook? _gameLook;
     /// <summary>The game's own look (the built-in planet.json), read once: for pictures made without a battle's data (the minimap, the renderer before a battle hands it its own).</summary>

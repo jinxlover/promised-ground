@@ -54,10 +54,12 @@ void main()
     float grows = (1.0 - smoothstep(0.15, 0.75, soil.r)) * smoothstep(1.3, 3.0, road + (mid.b - 0.5) * 2.0 + 1.2 * smoothstep(0.4, 0.0, road)) * (1.0 - smoothstep(-4.0, -1.0, shore)) * (1.0 - 0.6 * soil.b);
     grows *= 1.0 - 0.85 * smoothstep(0.3, 0.9, kind.a + (mid.g - 0.5) * 0.9); grows *= 1.0 - 0.8 * smoothstep(0.55, 1.0, kind.b + (mid.r - 0.5) * 0.7);
     grows *= 0.35 + 0.95 * smoothstep(0.25, 0.65, mid.b);                                            // it stands in tussocks
+    // Build 5 (item 32): fungal tufts where the planet lives; on dead ash only a few (look "ground" ashTufts), grey with ash.
+    float alive = living(whole, y, kind.b, kind.g); grows *= mix(frame.lookTufts.y, 1.0, alive);
     if (hash(me) > grows) return;
 
     vec3 root = vec3(p.place.x + m.x, y, p.place.y + m.y); float far = distance(root, frame.camera.xyz), pixel = far * pc.misc.z;
-    float size = mix(0.22, 0.56, hash(me + 1u)) * (0.75 + 0.6 * kind.b + 0.35 * mid.g) * clamp((want - float(i)) / (0.22 * want), 0.0, 1.0);
+    float size = mix(0.22, 0.56, hash(me + 1u)) * (0.75 + 0.6 * kind.b + 0.35 * mid.g) * clamp((want - float(i)) / (0.22 * want), 0.0, 1.0) * frame.lookTufts.z;
     float laid = max(soil.g, soil.b * 0.8); float burnt = smoothstep(0.1, 0.6, soil.b);
     size *= (1.0 - 0.35 * laid) * (1.0 - 0.45 * burnt); if (size < 0.02) return;
 
@@ -70,19 +72,22 @@ void main()
     vec2 wind = vec2(0.89, 0.45) * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
     float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.1 * laid;
     vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
-    vec2 bendAt = over * t * t; vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t), bendAt.y);
+    vec2 bendAt = over * t * t * (1.0 + 1.6 * frame.lookTufts.w); vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t) * (1.0 - 0.45 * frame.lookTufts.w * t * t), bendAt.y); // curl: fungal fronds fold over at the tip
     vec3 view = normalize(frame.camera.xyz - root); vec3 along = normalize(vec3(over.x * 2.0 * t, high * drop, over.y * 2.0 * t) + 1e-4);
     // Blades thinner than a pixel would glitter: they widen with distance and there are fewer of them.
     vec3 across = normalize(cross(along, mix(vec3(-out_.y, 0.15, out_.x), view, 0.5)) + 1e-5);
-    float width = max(mix(0.006, 0.012, hash(b + 7u)), pixel * 0.62) * (1.0 - 0.35 * t);
+    float width = max(mix(0.006, 0.012, hash(b + 7u)) * (1.0 + 2.5 * frame.lookTufts.w), pixel * 0.62) * (1.0 - 0.35 * t); // curled fronds are fat
     q += across * side * width;
 
     vec3 face = normalize(cross(across, along)); if (dot(face, view) < 0.0) face = -face;
     vec3 normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.75));
     float straw = smoothstep(0.62, 0.95, hash(b + 8u) * 0.75 + mid.g * 0.45 - kind.b * 0.2);
     vec3 c = mix(mix(LOOK(LOOK_BLADE_DAMP), LOOK(LOOK_BLADE_GREEN), hash(b + 9u)), LOOK(LOOK_BLADE_STRAW), straw);
-    c *= grassTone(whole, wrapped, kind.b, 0.0) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, LOOK(LOOK_BLADE_BURNT), burnt * 0.93);
+    c *= grassTone(whole, wrapped, kind.b, 0.0) * (0.86 + 0.3 * hash(me + 3u));
+    vec3 tint = mix(lookRatio(LOOK(LOOK_WILD_ASH), LOOK(LOOK_FUNGUS_MAT)), mix(vec3(1.0), lookRatio(LOOK(LOOK_FUNGUS_FLESH), LOOK(LOOK_FUNGUS_MAT)), step(0.8, hash(me + 11u)) * t), alive);
+    tint = mix(tint, lookRatio(LOOK(LOOK_TRODDEN), LOOK(LOOK_FUNGUS_MAT)), clamp(soil.g * 0.85, 0.0, 1.0)); c = mix(c, LOOK(LOOK_BLADE_BURNT), burnt * 0.93);
     // Far tufts lose their own colour: single pale blades would sparkle.
     c = mix(c, LOOK(LOOK_BLADE_FAR) * grassTone(whole, wrapped, kind.b, 0.0), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
+    c *= mix(tint, vec3(1.0), burnt * 0.93);
     c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.70) * 0.92; light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

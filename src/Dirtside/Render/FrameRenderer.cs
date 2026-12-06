@@ -411,6 +411,7 @@ public sealed class FrameRenderer : IDisposable
         c.LookBlood = new Vector4(V(k.Blood), 0f); c.LookJuice = new Vector4(V(k.Juice), k.JuiceMetal);
         var colours = k.Colours; for (var i = 0; i < colours.Length; i++) c.LookColours[i] = new Vector4(V(colours[i]), 0f);
         Dirtside.Liquid.LiquidColours.Fill(ref c, k); // liquid-look W3: blood and bug juice from planet.json "look" "liquid"
+        Dirtside.Ground.GroundNumbers.Fill(ref c, k); // look-wire W4: how the ground varies, from planet.json "look" "ground"
     }
 
     /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>

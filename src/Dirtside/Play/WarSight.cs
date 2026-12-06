@@ -72,7 +72,7 @@ public sealed class WarSight : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
-        if (_war is null) return; var g = c.Live.Renderer.Ground!; g.Map.Set(Map); if (_fresh) { _fresh = false; g.Map.SetSeen(Seen); } ui.SetLand(Map, _freshUi ? Seen : null); _freshUi = false;
+        if (_war is null) return; var g = c.Live.Renderer.Ground!; Map.Keep(_war); /* Build 5 (look-wire W4): where cracks glow, kept out of our influence */ g.Map.Set(Map); if (_fresh) { _fresh = false; g.Map.SetSeen(Seen); } ui.SetLand(Map, _freshUi ? Seen : null); _freshUi = false;
         // Near the ground nothing is dark: one sees what one looks at. The further out, the more the view is the map.
         var w = c.Camera.ViewWidthMetres; g.Unseen = Math.Clamp(MathF.Log(w / 1500) / MathF.Log(5), 0, 1) * 0.72f;
     }

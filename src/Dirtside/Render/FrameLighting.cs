@@ -112,6 +112,13 @@ public struct FrameConstants
     public Vector4 LookFilm;
     /// <summary>The look's colours, slot by slot (PlanetLook.ColourNames; LOOK_* in lighting.glsl): rgb, w 0. The shaders' colours live in planet.json, not in code.</summary>
     public LookColourArray LookColours;
+    // ---- How the ground varies (look-wire W4; planet.json "look" "ground", filled by Ground/GroundNumbers.cs).
+    /// <summary>x share alive at landing, y fleshy patches, z pale caps, w pale ash drifts.</summary>
+    public Vector4 LookGround;
+    /// <summary>x basalt from this steepness, y tufts left on ash, z tuft height, w tuft curl.</summary>
+    public Vector4 LookTufts;
+    /// <summary>x crack width (m), y spacing (m), z fissure darkness, w 1 when the cracks glow at all.</summary>
+    public Vector4 LookCracks;
 }
 
 /// <summary>
