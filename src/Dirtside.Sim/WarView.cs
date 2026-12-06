@@ -7,8 +7,9 @@ namespace Dirtside.Sim;
 
 /// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.
 /// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay. Rockets (Build 5, item 20): the Sower's own good, made at the ammunition works after
-/// Rocketry and carried like shells to supply depots and the repair depot; at the end too. Arrays with a place for each good are marked [Grows].</summary>
-public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets }
+/// Rocketry and carried like shells to supply depots and the repair depot; at the end too. Arrays with a place for each good are marked [Grows].
+/// Steel (v0.1.1, A5): iron smelted again with a little coal at the advanced furnace; the Construction Vehicle and the tanks cost it. At the end.</summary>
+public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets, Steel }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -71,6 +72,12 @@ public enum Purpose : byte
     // ---- Build 5
     /// <summary>The repair depot (C0; supply W2 and vehicles-wire W4 fill it): mends vehicles parked in its reach, two at once, for iron, no Engineers; stores rockets. Until then a plain building.</summary>
     RepairDepot,
+
+    // ---- v0.1.1 (C0). Until the tracks named fill them in, each is a plain building.
+    /// <summary>An ammo crate (supply W1): a small store near the front holding rounds, shells and rockets; a squad's runner refills it from a supply depot. May stand outside the border.</summary>
+    Crate,
+    /// <summary>The advanced furnace (steel W2): on power, smelts iron and a little coal into steel (works.json advancedFurnace).</summary>
+    AdvancedFurnace,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -83,16 +90,18 @@ public static class Purposes
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
-public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0)
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0, int Steel = 0)
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, Good.Steel => Steel, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
 public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null)
 {
-    /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.</summary>
-    public bool By(string builder) => BuiltBy is null ? builder == "engineers" : Array.IndexOf(BuiltBy, builder) >= 0;
+    /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.
+    /// v0.1.1 (A5): the Construction Vehicle ("plough") builds everything Engineers may build, as well as the lines it already digs.</summary>
+    public bool By(string builder) => builder == "plough" ? Listed("engineers") || Listed("plough") : Listed(builder);
+    private bool Listed(string builder) => BuiltBy is null ? builder == "engineers" : Array.IndexOf(BuiltBy, builder) >= 0;
 }
 
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
@@ -163,7 +172,10 @@ public readonly record struct News(int Tick, NewsKind Kind, string Words, float 
 /// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.
 /// AideMode, AideState, AideWhy: the AI commander: what it was told (0 nothing), what it is doing, and why, in a few words.</summary>
 public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link,
-    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "");
+    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "", int Heard = 0); // v0.1.1: Heard: red dots the Listening Posts hear now (CopyHeard)
+
+/// <summary>v0.1.1 (A6.5, opening W1): one red dot on the small map that a standing Listening Post of ours hears: bugs (Kind 0, one per group) or a colony (Kind 1, larger). Nothing without a post.</summary>
+public readonly record struct HeardDot(float X, float Z, byte Kind);
 
 /// <summary>Build 5 (C0; commander W4): what a line of the commander's defence in depth is for.</summary>
 public enum AideLinePart : byte { Main, Screen, Reserve, Support, Communication }

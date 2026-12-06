@@ -216,7 +216,7 @@ public sealed class WarBar : IPlayPart
 
     private string Price(Cost cost, string head = "")
     {
-        var s = head; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar]) if (cost[g] > 0) s += $"{(s == head ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == head ? head + "nothing" : s;
+        var s = head; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar, Good.Steel]) if (cost[g] > 0) s += $"{(s == head ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == head ? head + "nothing" : s;
     }
 
     public void Draw(PlayContext c, IUi ui)

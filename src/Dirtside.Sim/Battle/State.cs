@@ -31,7 +31,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>The Flame bug: burns what is in trenches and bunkers.</summary>
     Taper,
     /// <summary>Kit (plan K): a soldier with a flamer, a short gun, a marksman's rifle.</summary>
-    Flamer, Shortgun, Marksman }
+    Flamer, Shortgun, Marksman,
+    /// <summary>v0.1.1 (A6.7, opening W1): the Builder bug (code name Mason): bug works raised in the war grow only while builders work at them.</summary>
+    Mason }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>

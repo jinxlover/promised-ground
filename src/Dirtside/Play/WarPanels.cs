@@ -43,7 +43,7 @@ public sealed class WarPanels : IPlayPart
     private BuildingInfo? KindOf(in BuildingNow b) => b.Kind >= 0 && b.Kind < _kinds.Count ? _kinds[b.Kind] : null;
     private string Price(Cost cost)
     {
-        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "free" : s;
+        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar, Good.Steel]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {_war!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "free" : s;
     }
 
     public void Draw(PlayContext c, IUi ui)
@@ -103,10 +103,10 @@ public sealed class WarPanels : IPlayPart
         if (k.Does != Purpose.Headquarters && k.Does != Purpose.Depot) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
-            if (k.Does != Purpose.Depot) { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
+            if (k.Does is not (Purpose.Depot or Purpose.Crate)) { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
             if (b.Doomed) ui.Text("Marked to take down: workers come for it. Keep it takes the mark off.", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Deconstruct: not built yet, so it is given up at once and its price comes back.", Ui.Dim, 13);
-            if (k.Does != Purpose.Depot) ui.Text("First: Engineers and trucks see to it before all others.", Ui.Dim, 13);
+            if (k.Does is not (Purpose.Depot or Purpose.Crate)) ui.Text("First: Engineers and trucks see to it before all others.", Ui.Dim, 13);
             if (k.Does == Purpose.Gun) ui.Text("To move this gun: build a new pit where you want it, then Deconstruct this one. The gun goes to the nearest store, and trucks bring it to the new pit.", Ui.Dim, 13);
         }
         ui.EndPanel();

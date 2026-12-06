@@ -36,7 +36,7 @@ public sealed partial class BattleSim
                 if (o.Group < 0 && o.What == TakeUpGrid) { TakeUpGridAt(o); return; } // Build 4: belts and arms of a yard, by their cells
                 if (ours is null || ours == w.Ship || ours.Ruin) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
             }
-            case OrderKind.First: { if (ours is null || KindOf(ours).Does is Purpose.Depot) return; /* v0.1.1 (A2): never on a supply depot */ foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
+            case OrderKind.First: { if (ours is null || KindOf(ours).Does is Purpose.Depot or Purpose.Crate) return; /* v0.1.1 (A2): never on a supply depot or an ammo crate */ foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
             case OrderKind.Make:
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
@@ -517,7 +517,7 @@ public sealed partial class BattleSim
 
     // ---- People, trucks, research: two lines at the ship
 
-    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore", "Not enough rockets"];
+    private static readonly string[] NotEnough = ["", "Not enough ammunition", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore", "Not enough rockets", "Not enough steel"];
     private static readonly string MostWorkers = $"Most workers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 

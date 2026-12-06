@@ -253,7 +253,7 @@ public sealed class ResearchTree
 
     private static string Price(PlayContext c, Cost cost)
     {
-        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {c.War!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "nothing" : s;
+        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Steel]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {c.War!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "nothing" : s;
     }
 }
 

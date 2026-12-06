@@ -37,6 +37,8 @@ public sealed class PlayContext
     public required OrbitCamera Camera { get; init; }
     /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
     public float Speed { get; set; } = 1;
+    /// <summary>v0.1.1 (A3 note 22): asks for 1x (the tutorial, when a step ends). PlayApp clears it: above 1x the speed and the speed a pause returns to become 1x.</summary>
+    public bool SlowDown { get; set; }
     /// <summary>Seconds of battle so far.</summary>
     public double Time { get; set; }
     // Places on the window are in points everywhere: PlayInput.Mouse, Ground, Pick and IUi all mean the same by (x, y).
@@ -85,6 +87,8 @@ public sealed class PlayContext
     public Action<Vector2[], float> Corners { get; init; } = (_, _) => { };
     /// <summary>The camera glides to a place; width 0: as far off as now.</summary>
     public Action<Vector2, float> Go { get; init; } = (_, _) => { };
+    /// <summary>v0.1.1 (A3 note 17): the camera is there at once (the small map's click); width 0: as far off as now. It ends following, a glide and a hold, as Home does.</summary>
+    public Action<Vector2, float> Jump { get; init; } = (_, _) => { };
     /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
     public PlayWatch Watch { get; init; } = new();
 }
@@ -167,4 +171,31 @@ public interface IUi
     void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14);
     /// <summary>A plain stand-in of a man standing there: a see-through upright block this tall (metres), with a nose the way he faces. For the ghosts.</summary>
     void Figure(Vector2 at, float yaw, float tall, Vector4 colour) { }
+
+    // ---- v0.1.1 (A4, C0; the icons track draws them in Ui.cs). Each has a word fallback here, so a stand-in UI, or a missing sheet, shows words.
+    /// <summary>A picture from the icon sheet ("good.iron", "order.move", "card.make.squad") anywhere on the window, size points square. False: no picture, the short word was written instead.</summary>
+    bool Icon(string name, Vector2 at, float size, Vector4? tint = null) { TextAt(at, Fallback.Word(name), tint ?? new Vector4(0.86f, 0.82f, 0.72f, 1), MathF.Max(10, size * 0.6f)); return false; }
+    /// <summary>A price in the open panel: each good above 0 with its icon and number; a number is red while fewer than that are in store (have: what is in store, null: not asked).</summary>
+    void Price(Cost cost, float size = 14, Func<Good, int>? have = null) => Text(Fallback.Price(cost), null, size);
+    /// <summary>A clickable tile in the open panel: the card picture small, the name under it. Off: why it can't be pressed now (grey). True when clicked.</summary>
+    bool Tile(string picture, string label, float width, string? off = null) => Button(label, width, off);
+    /// <summary>A cost card in the open panel: its picture, name, price and seconds, and a line of what it is.</summary>
+    void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have = null)
+    {
+        Text(title, null, 16); if (means != "") Text(means, new Vector4(0.62f, 0.60f, 0.55f, 1), 13); Price(cost, 14, have); if (seconds > 0) Text($"{seconds:0} s", new Vector4(0.62f, 0.60f, 0.55f, 1), 13);
+    }
+}
+
+/// <summary>v0.1.1: the words <see cref="IUi"/> falls back to where it has no picture.</summary>
+public static class Fallback
+{
+    /// <summary>"good.iron_ore" is "iron ore", "order.move" is "move": the last part of a picture's name, in words.</summary>
+    public static string Word(string name) { var dot = name.LastIndexOf('.'); return (dot >= 0 ? name[(dot + 1)..] : name).Replace('_', ' '); }
+    /// <summary>"20 iron, 5 copper"; "free" when nothing is above 0.</summary>
+    public static string Price(Cost cost)
+    {
+        var s = ""; for (var g = Good.Rounds; g <= Good.Steel; g++) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {GoodWord(g)}"; return s == "" ? "free" : s;
+    }
+    /// <summary>A good in words, as in prices.</summary>
+    public static string GoodWord(Good g) => g switch { Good.IronOre => "iron ore", Good.Howitzer => "howitzers", Good.Mortar => "mortars", Good.Rounds => "ammunition", _ => g.ToString().ToLowerInvariant() };
 }

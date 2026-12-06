@@ -16,12 +16,12 @@ public sealed partial class BattleData
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     /// <param name="Room">Men it takes inside (bunker, hospital). Ports: where they stand inside a bunker, in its own metres (+Z its front).</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null)
-    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0)
+    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar, Steel: Steel); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
     /// <param name="Needs">Build 4: research that must be known before the works may make it ("" or null: none).</param>
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null, string? Needs = null) { public Cost Cost => new(Iron, Copper, Coal, 0); }
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null, string? Needs = null, int Steel = 0) { public Cost Cost => new(Iron, Copper, Coal, 0, Steel: Steel); }
 
     /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
     /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
@@ -33,7 +33,7 @@ public sealed partial class BattleData
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
     /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null) { public Cost Cost => new(Iron, Copper, Coal, Food); }
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>

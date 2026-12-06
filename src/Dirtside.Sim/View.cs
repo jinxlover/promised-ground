@@ -177,6 +177,8 @@ public interface ISimView
     /// <summary>Half the width of the square map, in metres.</summary>
     double HalfSize { get; }
     ulong Seed { get; }
+    /// <summary>v0.1.1 (A6.5): the red dots our Listening Posts hear now (<see cref="HeardDot"/>), for the small map. Default: none (opening W1 fills it, War/BattleSim.War.Listen.cs).</summary>
+    int CopyHeard(Span<HeardDot> into) => 0;
 }
 
 /// <summary>A game that can be stepped: the real one, and small stand-ins that the picture is built against.</summary>

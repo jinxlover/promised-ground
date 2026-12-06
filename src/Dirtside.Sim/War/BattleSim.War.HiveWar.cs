@@ -104,6 +104,7 @@ public sealed partial class BattleSim
             case Purpose.Depot: { var lone = true; foreach (var o in _hive.Buildings) if (!o.Gone && o.Number != k.Number && (o.X - k.X) * (o.X - k.X) + (o.Z - k.Z) * (o.Z - k.Z) < 400 * 400) { lone = false; break; } return lone ? 6 : 3; }
             case Purpose.Mine: return 2.5f; case Purpose.Works: return 2; case Purpose.Farm: return 1.5f; case Purpose.Gun: return 2;
             case Purpose.Headquarters: return strength >= _d.Hive.Strong ? 7 : 0;
+            case Purpose.Crate: return 0.5f; // v0.1.1: an ammo crate is a small building of low worth
             default: return 0;
         }
     }

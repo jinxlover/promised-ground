@@ -25,7 +25,7 @@ internal sealed class Structure
     public int RallyOn = -1, Held, Teams; public float Machine, GainNow; public int[]? Men;
     // ---- Build 5 (C0). Doomed: marked for Deconstruct; workers take it down (place-rules W3). Edge: finished within influence.edgeBand of the edge, so its circle is the larger
     // (place-rules W3). Waiting: an ordered ghost not yet paid, waiting for goods; Short: what it waits for (ghosts W3). RuinAt: the tick it fell (ruins fade; buildings-wire W4).
-    public bool Doomed, Edge, Waiting; public Good Short; /** v0.1.1: every good it is short of, a bit each (1 << good) */ public int ShortAll; public int RuinAt = -1;
+    public bool Doomed, Edge, Waiting; public Good Short; /* v0.1.1: every good it is short of, a bit each (1 << good) */ public int ShortAll; public int RuinAt = -1;
     /// <summary>Build 5 (C0; builders W2): pieces of a line (builders.lineStep metres; a foxhole is one piece): Claims holds the group number + 1 of the team digging each stretch (0: free),
     /// Dug a bit for each piece dug, in any order. Fixed, so nothing is made while the war runs.</summary>
     public readonly int[] Claims = new int[Stretches]; public ulong Dug; public const int Stretches = 64;
@@ -44,7 +44,7 @@ internal sealed class Structure
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 11, Most = 1200; /* Build 5: Good.Rockets */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
+    public const int Goods = 12, Most = 1200; /* Build 5: Good.Rockets; v0.1.1: Good.Steel */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);
