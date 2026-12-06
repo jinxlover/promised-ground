@@ -120,6 +120,7 @@ public class B5PanelTests
         var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n != "order").ToHashSet(); // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
         using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(press: "build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); seen.UnionWith(d.Paper.Called);
+        d.Click(d.Man(d.Engineers.Number).Id); seen.UnionWith(d.Paper.Called); d.Frame(press: "order.build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape"); // Build 5 (tutorial): it points at the Engineers' panel and their menu
         foreach (var n in names) Assert.True(seen.Contains(n), $"the tutorial points at \"{n}\", which nothing draws now");
     }
 
