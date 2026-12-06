@@ -30,7 +30,7 @@ public sealed partial class BattleData
     /// <summary>The ground under shelling (war.json "ground"; P-terrain.md 6). MaxDepth: deepest a hole goes below the floor's ground (m). LowReach: how far the floor looks for low ground.
     /// Talus, SlumpRounds, SlumpPerTick: how holes slump. PeakLoss, Levelling: how shelling wears high ground down (Levelling 1: today's rate). CraterFrom: kg from which a blast digs;
     /// HolePerRoot, HoleAdd, HoleMost: the hole's radius from the cube root of the kg. DeepPer, DeepPow, Rim: its depth and lip. WornBare: wear from which ground is bare.</summary>
-    public sealed record GroundData(float MaxDepth = 2.5f, float LowReach = 512, float Talus = 1.4f, int SlumpRounds = 4, int SlumpPerTick = 32, float PeakLoss = 0.8f, float Levelling = 1,
+    public sealed record GroundData(float MaxDepth = 2.5f, float LowReach = 512, float Talus = 2.5f, int SlumpRounds = 4, int SlumpPerTick = 16, float PeakLoss = 0.8f, float Levelling = 1,
         float CraterFrom = 0.8f, float HolePerRoot = 1.25f, float HoleAdd = 0.25f, float HoleMost = 3.4f, float DeepPer = 0.46f, float DeepPow = 0.92f, float Rim = 0.42f, float WornBare = 0.5f);
 
     /// <summary>The sonic fence (war.json "fence"; its building row is sonic_fence): a thump post every PoleEvery metres, a band BandHalf metres either side bugs can't tunnel under,

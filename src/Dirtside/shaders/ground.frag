@@ -16,7 +16,7 @@ void main()
     vec3 dfdx = dFdx(worldPosition), dfdy = dFdy(worldPosition); gradX = dfdx.xz; gradY = dfdy.xz;
     float footprint = max(length(gradX), length(gradY));
     vec4 kind = texture(baseKinds, kindAt);
-    vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0; vec2 bend = vec2(0.0);
+    vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0, sunk = 0.0; vec2 bend = vec2(0.0);
     if (changeAt.z >= 0.0)
     {
         vec2 shape = textureLod(changeShape, changeAt, 0.0).rg; rise = shape.r; trench = shape.g;
@@ -27,6 +27,11 @@ void main()
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
                     textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
+        // A hole is a hole against the ground round it, 6 m out: a hill shelled lower as a whole is ground, not one great puddle. Heaped rims round it don't count.
+        float a = 6.0 * changeScale / CHANGE_TEXELS;
+        float around = 0.25 * (textureLod(changeShape, changeAt + vec3(a, 0.0, 0.0), 0.0).r + textureLod(changeShape, changeAt - vec3(a, 0.0, 0.0), 0.0).r
+                             + textureLod(changeShape, changeAt + vec3(0.0, a, 0.0), 0.0).r + textureLod(changeShape, changeAt - vec3(0.0, a, 0.0), 0.0).r);
+        sunk = rise - min(around, 0.0);
     }
     vec2 lie = slope + bend; float steep = length(lie);
     vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
@@ -86,7 +91,7 @@ void main()
     float puddle = 0.0, deep = 0.0;
     if (bare > 0.02)
     {
-        float low = smoothstep(-0.15, -0.75, rise), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
+        float low = smoothstep(-0.15, -0.75, sunk), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
         float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
         Stuff e = fetch(CLODS, wrapped, TURN_B, TILE), m = fetch(MUD, wrapped, STRAIGHT, TILE);
         if (steep > 0.6)
@@ -106,7 +111,7 @@ void main()
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
         float level = mix(0.42, 1.60, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
-        float hole = (-rise - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
+        float hole = (-sunk - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
         float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); stand += (fine.g - 0.5) * 0.22 + (mid.b - 0.5) * 0.25; deep = max(stand, shore * 1.2); puddle = smoothstep(-0.02 - blurred * 0.35, 0.34 + blurred * 0.8, deep);
         float rim = smoothstep(-0.95, 0.02, stand); e.albedo *= 1.0 - 0.60 * rim; e.rough = max(e.rough, 0.60); e.bend *= 1.0 - 0.5 * rim; // a wide soft border of wet mud
         leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
@@ -122,7 +127,7 @@ void main()
         s.albedo = mix(s.albedo, ash, char_ * mix(0.78, 0.92, leaf)); s.rough = mix(s.rough, 0.95, char_); s.bend *= 1.0 - 0.4 * char_ * leaf;
     }
 
-    if (rise < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, rise)); // dug earth is umber, not rust
+    if (sunk < 0.0) s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.33, 0.55, 0.12)) * vec3(1.10, 0.98, 0.84), 0.6 * (1.0 - leaf) * smoothstep(-0.02, -0.25, sunk)); // dug earth is umber, not rust
 
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
@@ -132,7 +137,7 @@ void main()
     Surface lit;
     vec2 full = lie + s.bend; lit.normal = normalize(vec3(-full.x, 1.0, -full.y)); lit.geometricNormal = normalize(vec3(-lie.x, 1.0, -lie.y));
     lit.albedo = s.albedo; lit.roughness = s.rough; lit.metallic = 0.0; lit.translucency = 0.35 * leaf;
-    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, rise));
+    lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
@@ -151,7 +156,7 @@ void main()
     }
     vec3 colour = shade(lit, worldPosition);
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
-    float down = smoothstep(-0.05, -0.9, rise); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
+    float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * vec3(0.80, 0.94, 1.15) * 0.085 * down;
     if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.25, 0.27, 0.31) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));
     outColour = vec4(colour, 1.0);
 }

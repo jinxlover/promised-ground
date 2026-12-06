@@ -128,7 +128,22 @@ internal sealed partial class Footing : Save.ILoaded
     public float PathLength(int a, int b) => _far[b * Nodes + a] == Nowhere ? 1e6f : _far[b * Nodes + a] * NodeStep;
 
     /// <summary>Digs a shell hole: a bowl 0.3 r deep with a raised rim. Holes deepen each other, to a limit.</summary>
-    public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f); } else Stamp(x, z, r * 1.7f, r, 0); }
+    public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f + Earth.SlumpMargin + 0.5f); Lowered(x, z); } else Stamp(x, z, r * 1.7f, r, 0); }
+
+    /// <summary>The shared Earth, or null in the old battle.</summary>
+    public Earth? Earth => _f.Land;
+
+    /// <summary>Once a tick (and before a crater): slumps that had to wait are done, and the heights round each are taken again. One thread.</summary>
+    public void Settle()
+    {
+        if (_f.Land is not { } e) return; e.Settle(); while (e.TakeSettled(out var x, out var z, out var reach)) { Resample(x, z, reach + 0.5f); Lowered(x, z); }
+    }
+
+    /// <summary>Where the ground was dug or slid since the long ways last asked (<see cref="TakeLowered"/>), so they can cost lowered ground again.</summary>
+    private readonly Vector2[] _lowered = new Vector2[256]; private int _loweredN;
+    private void Lowered(float x, float z) { if (_war && _loweredN < _lowered.Length) _lowered[_loweredN++] = new Vector2(x, z); }
+    /// <summary>The places noted since the last call, at most into.Length; the rest are dropped. Returns how many. One thread.</summary>
+    public int TakeLowered(Span<Vector2> into) { var n = Math.Min(_loweredN, into.Length); _lowered.AsSpan(0, n).CopyTo(into); _loweredN = 0; return n; }
 
     /// <summary>In a war: true where a trench line has been dug (on its floor). The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs). Read from one thread only.</summary>
     public bool DugIn(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t < Earth.FloorHalf + 0.25f;

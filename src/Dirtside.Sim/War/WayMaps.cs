@@ -20,7 +20,7 @@ internal sealed class WayMaps : ILoaded
     private sealed class Map : ILoaded
     {
         /// <summary>Goal: its 64 m square, or -1. Reach: the cost up to which the map is right; None: everywhere. Needs: the squares it was asked from.</summary>
-        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn; public bool Queued, Whole; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); /* there once Made */ public Costs? Cost; public Fine?[] At = []; [Made("scratch of one step")] public int[] Asked = []; void ILoaded.Loaded() => Asked = new int[At.Length];
+        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn, Low; public bool Queued, Whole; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); /* there once Made */ public Costs? Cost; public Fine?[] At = []; [Made("scratch of one step")] public int[] Asked = []; void ILoaded.Loaded() => Asked = new int[At.Length];
         public bool Made => Reach >= 0;
     }
     private struct Job { public int Map, Tile, Born; public Fine Fine; public bool Done; }
@@ -33,27 +33,50 @@ internal sealed class WayMaps : ILoaded
     private int _now = -1, _v, _left, _free, _used, _stop; private Costs? _work; private readonly int[] _head = new int[Ring]; private int[] _entryCell = new int[1 << 16], _entryNext = new int[1 << 16];
 
     public int PiecesLive { get; private set; } public int PiecesMade { get; private set; } public int MapsMade { get; private set; }
+    // Ground worn down by shelling (Build 4, P-terrain.md step 9): what crossing a 64 m square costs now, where that is no longer what the land says. Put back into _step after loading.
+    private readonly Dictionary<int, ushort> _lowStep = new(4096); private readonly Queue<int> _lowDue = new(LowMost); private readonly byte[] _lowIn; [Made("scratch of one step")] private readonly Vector2[] _lowSpots = new Vector2[256];
+    private const int LowMost = 4096, LowEach = 8;
+    /// <summary>One number for all the squares whose cost the shelling changed; a map made before it changed is made again (as for roads, at most every few minutes).</summary>
+    public ulong Low { get; private set; }
 
     public WayMaps(Footing g, ILand land, Overview? overview = null)
     {
-        _o = overview; _planet = land as PlanetLand; _g = g; _land = land; _half = g.Half; _c = (int)MathF.Ceiling(2 * g.Half / Big); _t = (int)MathF.Ceiling(2 * g.Half / Tile); _step = new ushort[_c * _c]; _paved = new byte[_c * _c]; _road = new byte[]?[_t * _t]; _soil = new byte[]?[_t * _t]; _soilUsed = new int[_t * _t]; for (var i = 0; i < Maps; i++) _map[i] = new Map(); for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); Parallel.For(0, _c, Ground);
+        _o = overview; _planet = land as PlanetLand; _g = g; _land = land; _half = g.Half; _c = (int)MathF.Ceiling(2 * g.Half / Big); _t = (int)MathF.Ceiling(2 * g.Half / Tile); _step = new ushort[_c * _c]; _paved = new byte[_c * _c]; _road = new byte[]?[_t * _t]; _soil = new byte[]?[_t * _t]; _soilUsed = new int[_t * _t]; for (var i = 0; i < Maps; i++) _map[i] = new Map(); for (var i = 0; i < _gate.Length; i++) _gate[i] = new object(); _lowIn = new byte[_c * _c]; Parallel.For(0, _c, Ground);
     }
 
     // ---- The ground. Only from the land, what stands and what trucks have worn, so it can be forgotten and worked out again.
 
     /// <summary>What crossing one row of 64 m squares costs: 80 on level ground, more where it is steep or wet, 0 where nobody gets through.</summary>
-    private void Ground(int cz)
+    private void Ground(int cz) { for (var c = cz * _c; c < (cz + 1) * _c; c++) _step[c] = Untouched(c); }
+
+    /// <summary>What crossing a 64 m square costs by the untouched land.</summary>
+    private ushort Untouched(int c)
     {
         // A river is narrower than a square: nine looks can miss it, the planet's own overview never does.
-        if (_o is { } o) { for (var c = cz * _c; c < (cz + 1) * _c; c++) _step[c] = o.Cost[c] <= 0 ? (ushort)0 : (ushort)Math.Clamp(8 * Flat * o.Cost[c], 8 * Flat, 2800); return; }
-        Span<float> h = stackalloc float[9]; for (var cx = 0; cx < _c; cx++)
-        {
-            int wet = 0, deep = 0; for (var k = 0; k < 9; k++) { h[k] = _land.Sample(cx * Big - _half + 10.7 + k % 3 * 21.3, cz * Big - _half + 10.7 + k / 3 * 21.3, out var kind); var d = Footing.Depth(kind); if (d == 255) deep++; else if (d > 0) wet++; }
-            var slope = 0f; for (var k = 0; k < 9; k++) { if (k % 3 < 2) slope += MathF.Abs(h[k + 1] - h[k]); if (k < 6) slope += MathF.Abs(h[k + 3] - h[k]); } slope /= 12 * 21.3f * 0.7f;
-            _step[cz * _c + cx] = deep >= 4 ? (ushort)0 : (ushort)(8 * Flat * Steep(slope) + 60 * Math.Min(1, wet / 3f) + 40 * deep);
-        }
+        if (_o is { } o) return o.Cost[c] <= 0 ? (ushort)0 : (ushort)Math.Clamp(8 * Flat * o.Cost[c], 8 * Flat, 2800);
+        Span<float> h = stackalloc float[9]; int cx = c % _c, cz = c / _c, wet = 0, deep = 0; for (var k = 0; k < 9; k++) { h[k] = _land.Sample(cx * Big - _half + 10.7 + k % 3 * 21.3, cz * Big - _half + 10.7 + k / 3 * 21.3, out var kind); var d = Footing.Depth(kind); if (d == 255) deep++; else if (d > 0) wet++; }
+        return deep >= 4 ? (ushort)0 : (ushort)(8 * Flat * Steep(Slope(h)) + 60 * Math.Min(1, wet / 3f) + 40 * deep);
     }
+    /// <summary>Metres a metre, from nine heights 21.3 m apart.</summary>
+    private static float Slope(ReadOnlySpan<float> h) { var slope = 0f; for (var k = 0; k < 9; k++) { if (k % 3 < 2) slope += MathF.Abs(h[k + 1] - h[k]); if (k < 6) slope += MathF.Abs(h[k + 3] - h[k]); } return slope / (12 * 21.3f * 0.7f); }
     private static float Steep(float slope) => 1 + 1.2f * MathF.Min(2, slope);
+
+    /// <summary>A 64 m square where shells fell: what crossing it costs now that its ground has been worn down (or heaped up), by the slope of the ground as the Earth has it.
+    /// A change of less than a sixteenth is left; otherwise the fine pieces there are made again, and maps when they are next looked at. One thread.</summary>
+    private void Relower(int c)
+    {
+        if (_g.Earth is not { } e) return; var was = Untouched(c); if (was == 0) return; Span<float> a = stackalloc float[9], b = stackalloc float[9]; int cx = c % _c, cz = c / _c;
+        for (var k = 0; k < 9; k++) { double x = cx * Big - _half + 10.7 + k % 3 * 21.3, z = cz * Big - _half + 10.7 + k / 3 * 21.3; a[k] = e.Base(x, z); b[k] = a[k] + e.Broad(x, z); }
+        var now = (ushort)Math.Clamp(MathF.Round(was * Steep(Slope(b)) / Steep(Slope(a))), Flat, 2800); if (Math.Abs(now - _step[c]) * 16 < _step[c]) return;
+        _step[c] = now; if (now == was) _lowStep.Remove(c); else _lowStep[c] = now; Low = Dice.Mix(Low ^ (ulong)(uint)c ^ (ulong)now << 32); var m = Middle(c); Changed(m.X, m.Y, Big / 2);
+    }
+
+    /// <summary>Takes where the ground was dug or slid (from the footing) and, once a second, costs a few of those squares again. One thread.</summary>
+    private void Lowering(int tick)
+    {
+        _g.Settle(); var n = _g.TakeLowered(_lowSpots); for (var i = 0; i < n; i++) { var c = BigAt(_lowSpots[i].X, _lowSpots[i].Y); if (_lowIn[c] != 0 || _lowDue.Count >= LowMost) continue; _lowIn[c] = 1; _lowDue.Enqueue(c); }
+        if (tick % 20 != 10) return; for (var k = 0; k < LowEach && _lowDue.Count > 0; k++) { var c = _lowDue.Dequeue(); _lowIn[c] = 0; Relower(c); }
+    }
     private int StepOf(int c) => _paved[c] >= 6 ? _step[c] * 5 / 8 : _step[c];
 
     /// <summary>What crossing each 8 m square of a piece costs: 10 on level ground; 250: something stands there.</summary>
@@ -61,7 +84,7 @@ internal sealed class WayMaps : ILoaded
     {
         if (_soilUsed[tile] != _tick) _soilUsed[tile] = _tick; ref var r = ref _soil[tile]; if (Volatile.Read(ref r) is { } there) return there; lock (_gate[tile & 15])
         {
-            if (r is { } now) return now; byte[] s; lock (_spareSoil) s = _spareSoil.Count > 0 ? _spareSoil.Pop() : new byte[In * In]; float x0 = tile % _t * Tile - _half, z0 = tile / _t * Tile - _half; Span<float> h = stackalloc float[(In + 1) * (In + 1)]; for (var z = 0; z <= In; z++) for (var x = 0; x <= In; x++) h[z * (In + 1) + x] = _land.Height(x0 + x * Cell, z0 + z * Cell);
+            if (r is { } now) return now; byte[] s; lock (_spareSoil) s = _spareSoil.Count > 0 ? _spareSoil.Pop() : new byte[In * In]; float x0 = tile % _t * Tile - _half, z0 = tile / _t * Tile - _half; Span<float> h = stackalloc float[(In + 1) * (In + 1)]; for (var z = 0; z <= In; z++) for (var x = 0; x <= In; x++) h[z * (In + 1) + x] = _land.Height(x0 + x * Cell, z0 + z * Cell) + (_g.Earth is { } e ? e.Broad(x0 + x * Cell, z0 + z * Cell) : 0);
             for (var z = 0; z < In; z++) for (var x = 0; x < In; x++)
             {
                 var i = z * (In + 1) + x; float a = h[i], b = h[i + 1], c = h[i + In + 1], d = h[i + In + 2], gx = (b + d - a - c) / 16, gz = (c + d - a - b) / 16; _land.Sample(x0 + x * Cell + 4, z0 + z * Cell + 4, out var kind); var w = Footing.Depth(kind); s[z * In + x] = w == 255 ? Deep : (byte)MathF.Min(200, Flat * Steep(MathF.Sqrt(gx * gx + gz * gz)) / (1 - 0.65f * w / 255));
@@ -158,6 +181,7 @@ internal sealed class WayMaps : ILoaded
 
     public void Turn(int tick)
     {
+        Lowering(tick);
         for (var i = 0; i < _batchN; i++) { var j = _batch[i]; var m = _map[j.Map]; _waiting.Remove((long)j.Map << 32 | (uint)j.Tile); if (!j.Done || m.Goal < 0 || m.Born != j.Born) { _spareFine.Push(j.Fine); continue; } if (m.At[j.Tile] is { } was) _spareFine.Push(was); else { PiecesLive++; m.Tiles.Add(j.Tile); } PiecesMade++; j.Fine.Used = _tick; m.At[j.Tile] = j.Fine; } _batchN = 0;
         // What walkers asked for came from many threads: in order, and each once.
         Gather();
@@ -166,7 +190,7 @@ internal sealed class WayMaps : ILoaded
         var k = tick / 20 % Maps; var old = _map[k]; if (old.Goal >= 0 && tick - old.Used > KeepMap) LetGo(k); else if (old.Goal >= 0)
         {
             for (var i = old.Tiles.Count - 1; i >= 0; i--) { var tile = old.Tiles[i]; var f = old.At[tile]!; if (tick - f.Used <= KeepPiece) continue; old.Tiles[i] = old.Tiles[^1]; old.Tiles.RemoveAt(old.Tiles.Count - 1); old.At[tile] = null; _spareFine.Push(f); PiecesLive--; }
-            if (old.Made && old.Worn != Worn && tick - old.MadeAt > Again2) { old.Worn = Worn; Solve(k); foreach (var tile in old.Tiles) Enqueue(k, tile); } // the roads have changed
+            if (old.Made && (old.Worn != Worn || old.Low != Low) && tick - old.MadeAt > Again2) { old.Worn = Worn; old.Low = Low; Solve(k); foreach (var tile in old.Tiles) Enqueue(k, tile); } // the roads, or the ground, have changed
         }
         for (var i = tick / 20 % 64; i < _soil.Length; i += 64) if (_soil[i] is { } s && tick - _soilUsed[i] > KeepPiece) { _spareSoil.Push(s); _soil[i] = null; }
     }
@@ -175,7 +199,7 @@ internal sealed class WayMaps : ILoaded
     public void Gather() { var n = Math.Min(_wantN, _want.Length); if (n == 0) return; var w = _want.AsSpan(0, n); w.Sort(); for (var i = 0; i < n; i++) if (i == 0 || w[i] != w[i - 1]) Enqueue(w[i] >> 16, w[i] & 0xFFFF); _wantN = 0; }
 
     /// <summary>After loading: the ground of the war as it began is forgotten.</summary>
-    void ILoaded.Loaded() => Array.Clear(_soil);
+    void ILoaded.Loaded() { Array.Clear(_soil); foreach (var (c, v) in _lowStep) _step[c] = v; }
 
     private void Enqueue(int map, int tile) { if (_waiting.Add((long)map << 32 | (uint)tile)) _pieces.Enqueue((map, tile)); }
 
@@ -202,7 +226,7 @@ internal sealed class WayMaps : ILoaded
 
     private void Finished()
     {
-        var m = _map[_now]; var was = _now; if (m.Cost is { } c) _spareCost.Push(c); m.Cost = _work; _work = null; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; if (m.Again != 0) { m.Again = 0; Solve(was); }
+        var m = _map[_now]; var was = _now; if (m.Cost is { } c) _spareCost.Push(c); m.Cost = _work; _work = null; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; m.Low = Low; if (m.Again != 0) { m.Again = 0; Solve(was); }
     }
 
     /// <summary>One fine piece: from its rim, where the coarse map says how far it is, inwards. Any thread, each its own.</summary>

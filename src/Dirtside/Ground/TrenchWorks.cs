@@ -39,8 +39,9 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         var all = earth.Changes;
         for (; _seen < all.Count; _seen++)
         {
+            // A floor follows the ground worn down round it (Earth.TrenchBase, from the 16 m copies), so trenches up to a square and a half further off change too (a 16 m copy reaches 24 m past the change).
             var c = all[_seen]; if (!c.Height) continue; var any = false;
-            for (var z = (int)Math.Floor((c.Z0 - 1) / 16); z <= (int)Math.Floor((c.Z1 + 1) / 16); z++) for (var x = (int)Math.Floor((c.X0 - 1) / 16); x <= (int)Math.Floor((c.X1 + 1) / 16); x++)
+            for (var z = (int)Math.Floor((c.Z0 - 25) / 16); z <= (int)Math.Floor((c.Z1 + 25) / 16); z++) for (var x = (int)Math.Floor((c.X0 - 25) / 16); x <= (int)Math.Floor((c.X1 + 25) / 16); x++)
                 if (earth.PageAt(0, x, z) is { Trench: true }) { Due((x, z)); any = true; }
             if (any) TimberVersion++;
         }
@@ -104,7 +105,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         var along = new Vector2(-down.Y, down.X); Span<Vertex> v = stackalloc Vertex[p.Length];
         for (var i = 0; i < p.Length; i++)
         {
-            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = Earth.TrenchHeight(low, top, p[i].Z) - Math.Clamp((p[i].Z - Earth.TopHalf) * 0.5f, 0, 0.1f); var depth = Math.Max(0, top - Math.Min(top, low - Earth.TrenchDepth));
+            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); var cut = earth.TrenchBase(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = Earth.TrenchHeight(cut, top, p[i].Z) - Math.Clamp((p[i].Z - Earth.TopHalf) * 0.5f, 0, 0.1f); var depth = Math.Max(0, top - Math.Min(top, cut - Earth.TrenchDepth));
             v[i] = new Vertex { Position = new Vector3((float)(x - _ox), y, (float)(z - _oz)), Normal = Vector3.UnitY, Along = new Vector4(wall ? (float)(x * along.X % 512 + z * along.Y % 512) : 0, top - y, depth, wall ? 1 : 0) };
         }
         if (wall) { var lean = Vector3.Normalize(new Vector3(down.X, (Earth.TopHalf - Earth.FloorHalf) / Earth.TrenchDepth, down.Y)); for (var i = 0; i < v.Length; i++) v[i].Normal = lean; }
@@ -138,7 +139,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
                     double lx = mx + right.X * Earth.TopHalf, lz = mz + right.Y * Earth.TopHalf; var whole = true;
                     for (var e = -1; e <= 1 && whole; e++) { earth.Look(lx + d.X * e * each * 0.45, lz + d.Y * e * each * 0.45, out _, out var q); whole = MathF.Abs(q - Earth.TopHalf) < 0.07f; }
                     if (!whole) continue;
-                    earth.Look(lx, lz, out var rise, out _); var low = earth.Base(mx, mz); var floor = low - Earth.TrenchDepth; var high = earth.Base(lx, lz) + rise - floor; if (high < 0.9f) continue;
+                    earth.Look(lx, lz, out var rise, out _); var floor = earth.TrenchBase(mx, mz) - Earth.TrenchDepth; var high = earth.Base(lx, lz) + rise - floor; if (high < 0.9f) continue;
                     // Module: x along the wall, y up from the floor (1.7 = lip), z from the earth into the trench.
                     var walk = d * side; var scale = Math.Min(high, 1.95f) / 1.7f; var foot = new Vector3((float)(mx - _ox) + right.X * Earth.FloorHalf - walk.X * each / 2, floor, (float)(mz - _oz) + right.Y * Earth.FloorHalf - walk.Y * each / 2); var lean = (Earth.TopHalf - Earth.FloorHalf) / 1.7f;
                     walls[(int)(pick >> 20 & 0xFFFF) % walls.Length].Add(new Matrix4x4(walk.X * each, 0, walk.Y * each, 0, right.X * lean, scale, right.Y * lean, 0, -right.X, 0, -right.Y, 0, foot.X - right.X * 0.006f, foot.Y, foot.Z - right.Y * 0.006f, 1));
@@ -156,6 +157,8 @@ public sealed class GroundDressing
 {
     private readonly MeshPass _meshes; private readonly GroundPass _ground; private readonly Model[] _walls, _trees; private readonly Model _board; private readonly List<Matrix4x4>[] _wallAt; private readonly List<Matrix4x4> _boardAt = [];
     private long _timber = -1; private (int, int, int) _wood = (int.MinValue, 0, 0);
+    /// <summary>The wood last planted, by the origin it was planted at; and the ground's height version it stands on.</summary>
+    private (List<Matrix4x4>[] At, double X, double Z)? _planted; private long _stoodOn = -1; private int _sinceGround;
 
     public GroundDressing(MeshPass meshes, GroundPass ground)
     {
@@ -183,7 +186,10 @@ public sealed class GroundDressing
             _meshes.Draw(_board, CollectionsMarshal.AsSpan(_boardAt)); WorstMs = Math.Max(WorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
         if (_trees.Length == 0) return;
-        if (_planting is { IsCompleted: true } done) { _planting = null; Plant(done.GetAwaiter().GetResult()); } if (_planting is not null) return;
+        // Wood looked up aside stands on the untouched land (the Earth can't be read there): here it is put on the ground as it is now.
+        if (_planting is { IsCompleted: true } done) { _planting = null; Plant(Stand(done.GetAwaiter().GetResult())); } if (_planting is not null) return;
+        // Shelling lowered or heaped the ground: what stands is put on it again, at most every two seconds.
+        _sinceGround++; if (_planted is { } was && tiles.HeightVersion != _stoodOn && _sinceGround > 120) { _sinceGround = 0; _stoodOn = tiles.HeightVersion; Plant(Stand(was)); }
         var eighths = (int)MathF.Ceiling(Math.Clamp(keep, 0, 1) * 8); var ring = eighths == 0 ? 0 : (int)MathF.Ceiling(Math.Clamp(reach, 200, 2600) / (float)ILand.TreeCell / 4) * 4; var at = ((int)Math.Floor((focus.X + tiles.OriginX) / ILand.TreeCell / 4) * 4, (int)Math.Floor((focus.Z + tiles.OriginZ) / ILand.TreeCell / 4) * 4, ring * 16 + eighths); if (ring == 0) at = (0, 0, 0); if (at == _wood) return;
         _wood = at; double ox = tiles.OriginX, oz = tiles.OriginZ; if (aside) _planting = Task.Run(() => Wood(at.Item1, at.Item2, ring, eighths, ox, oz, false)); else Plant(Wood(at.Item1, at.Item2, ring, eighths, ox, oz, true));
     }
@@ -193,6 +199,15 @@ public sealed class GroundDressing
     {
         // The origin may have moved on while they were looked up.
         var by = new Vector3((float)(wood.X - _ground.Tiles.OriginX), 0, (float)(wood.Z - _ground.Tiles.OriginZ)); for (var i = 0; i < _trees.Length; i++) { var l = CollectionsMarshal.AsSpan(wood.At[i]); if (by != default) foreach (ref var m in l) m.Translation += by; _meshes.Draw(_trees[i], l, fadeNearCamera: true); } Trees = wood.At.Sum(t => t.Count);
+        _planted = (wood.At, _ground.Tiles.OriginX, _ground.Tiles.OriginZ);
+    }
+
+    /// <summary>Each tree's foot on the ground as it is now, where anything was done to the ground there. The main thread.</summary>
+    private (List<Matrix4x4>[] At, double X, double Z) Stand((List<Matrix4x4>[] At, double X, double Z) wood)
+    {
+        var earth = _ground.Earth; if (earth.PageCount == 0) return wood;
+        foreach (var list in wood.At) foreach (ref var m in CollectionsMarshal.AsSpan(list)) { double x = m.M41 + wood.X, z = m.M43 + wood.Z; if (earth.Look(x, z, out _, out _)) m.M42 = earth.Roofed(x, z) - 0.1f; }
+        return wood;
     }
 
     /// <param name="now">The ground may be asked as it is now; otherwise, beside the rules, only the untouched land.</param>
