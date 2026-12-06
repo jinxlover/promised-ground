@@ -1,5 +1,6 @@
 #version 450
 // Iron, soot, concrete, brass, timber and fire (layers: tools/blender/humans/make_materials.py), weathered by place, height and damage.
+// v0.1.1 (bugwire W2, W3): grown bug works (Light.W 1) show by growth order and wear none of that: turf, paste, shell, copper rib, resin, sap, black glass.
 #define PLACE_SET 1
 #include "lighting.glsl"
 #include "place_common.glsl"
@@ -14,6 +15,7 @@ layout(location = 5) in vec3 local;
 layout(location = 6) flat in vec4 state;
 layout(location = 7) flat in vec4 tint;
 layout(location = 8) flat in vec4 light;
+layout(location = 9) flat in uvec2 grown; // x 0 ours, 1 grown, 2 a vent's glow; y the face's code (place_common.glsl grownOf)
 layout(location = 0) out vec4 outColour;
 
 const vec3 LAMP = vec3(1.0, 0.52, 0.17);  // about 2000 K
@@ -21,7 +23,14 @@ const vec3 FIRE = vec3(1.0, 0.33, 0.06);  // about 1700 K
 
 void main()
 {
-    bool broken = state.x < 0.999 || state.y < 0.5; float under = broken ? placeThere(local, state, tint.w, light.z) : 1000.0;
+    // v0.1.1 (bugwire W4): the faint glow in a bug work's vent at night (GrownLook.Vents): pale amber, breathing slowly. light.x its strength (night already in it),
+    // light.y breaths a second, light.z its seed. Never green.
+    if (grown.x == 2u)
+    {
+        float breath = 0.6 + 0.4 * sin(6.2831853 * (pc.misc.x * light.y + light.z)); float lump = 0.75 + 0.25 * placeNoise(local * 2.5 + vec3(0.0, pc.misc.x * 0.15, light.z * 9.0));
+        outColour = vec4(tint.rgb * light.x * breath * lump * 1.6, 1.0); return;
+    }
+    bool isGrown = grown.x == 1u; float under = placeOrGrown(local, state, tint.w, light.z, grown);
     if (under < 0.0) discard;
     int layer = int(uvLayer.z + 0.5); vec4 c = texture(colourMap, vec3(uvLayer.xy, layer)), d = texture(detailMap, vec3(uvLayer.xy, layer));
     vec3 n0 = normalize(worldNormal); bool inside = !gl_FrontFacing; if (inside) n0 = -n0;
@@ -34,7 +43,20 @@ void main()
     if (layer == 10) albedo *= tint.rgb * 1.7;
     if (layer == 11) albedo *= vec3(0.80, 0.74, 0.72);
 
-    if (!glass && !fire)
+    float through = 0.0;
+    if (isGrown)
+    {
+        // v0.1.1 (bugwire W3): grown, packed and resin-set. Layers after our 18 (make_materials.py): 18 turf, 19 paste, 20 shell, 21 copper rib, 22 resin, 23 sap,
+        // 24 black glass. No bright worn edges, no rust, no soot, no scorch (hurt shows by growth taken away, the inside showing). A layer with no branch is plain.
+        albedo *= 0.92 + 0.22 * big;
+        if (layer == 19) rough = max(rough, 0.82);                                                         // paste: dries pale and matt
+        if (layer == 20) through = 0.45;                                                                   // shell: light through its thin edges
+        if (layer == 22 || layer == 23) { rough = min(rough, 0.14); metal = 0.0; through = 0.8; }         // resin and sap: glossy, lit through
+        if (layer == 24) { albedo = c.rgb * 0.16; rough = 0.05; metal = 0.0; }                             // black glass: still dark water, dark throats
+        // New growth is wet and dark (glossy paste), drying as it ends: the last eighth of growth below `built`.
+        if (state.x < 0.999) { float wet = smoothstep(state.x - 0.13, state.x - 0.11, grownGrowth(grown.y)); albedo = mix(albedo, vec3(0.045, 0.040, 0.035), wet * 0.9); rough = mix(rough, 0.12, wet); metal *= 1.0 - wet; }
+    }
+    else if (!glass && !fire)
     {
         albedo *= 1.02 + 0.42 * big;
         // Worn edges: bright iron, pale broken concrete.
@@ -59,7 +81,7 @@ void main()
     }
     if (inside) { albedo *= 0.5; occlusion *= 0.45; metal = 0.0; rough = 0.95; }
 
-    Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = clamp(rough, 0.05, 1.0); s.metallic = clamp(metal, 0.0, 1.0); s.occlusion = occlusion; s.translucency = 0.0;
+    Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = clamp(rough, 0.05, 1.0); s.metallic = clamp(metal, 0.0, 1.0); s.occlusion = occlusion; s.translucency = through;
     float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y), fireOn = light.y * step(0.25, state.y);
     if (glass) { s.albedo = c.rgb * 0.16; s.roughness = 0.12; s.metallic = 0.0; }
     if (fire) { s.albedo = vec3(0.03) * c.a; s.metallic = 0.0; s.roughness = 0.9; }

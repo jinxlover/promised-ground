@@ -15,12 +15,14 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
 
     private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
-    private struct Held { public int Id, Version, Seen, Age; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; }
+    private struct Held { public int Id, Version, Seen, Age; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; public GrownLook.Growth Grow; }
 
     private static readonly (string Word, Vector3 Colour)[] Looks = [("coal", new(0.20f, 0.20f, 0.23f)), ("copper", new(0.75f, 0.85f, 0.70f)), ("iron", new(0.95f, 0.46f, 0.28f)), ("stone", new(1.6f, 1.55f, 1.45f)), ("slag", new(0.5f, 0.45f, 0.42f)), ("sulph", new(1.9f, 1.6f, 0.5f)), ("salt", new(2.4f, 2.4f, 2.4f)), ("clay", new(1.3f, 0.8f, 0.5f)), ("sand", new(1.9f, 1.6f, 1.2f))];
     private readonly PlacePass _pass; private readonly PlaceSmokePass _smoke; private readonly List<KindDraw> _kinds = []; private readonly Dictionary<string, KindDraw?> _byName = []; private readonly List<KindDraw?> _ofSim = []; private readonly List<string> _missing = []; private readonly List<float> _sizes = []; private readonly Dictionary<string, (string Model, float Across)> _stands = [];
     private readonly Dictionary<int, int> _at = []; private Held[] _held = new Held[64]; private PlaceView[] _view = new PlaceView[64]; private int _count, _round; private bool _ordered; private (string[] Kinds, string[] Items, PlaceView[] Places)? _test; private bool _extrasChanged = true;
-    private readonly List<(KindDraw Kind, PlaceInstance Item)> _extras = []; private readonly KindDraw? _scaffold, _rubble; private readonly List<(Vector3 At, float Strength, float Radius)> _lights = []; private readonly List<SmokeAsk> _asks = [];
+    private readonly List<(KindDraw Kind, PlaceInstance Item)> _extras = []; private readonly KindDraw? _scaffold, _rubble;
+    // v0.1.1 (bugwire W4): the glow pieces in the bug works' vents at night, kept from frame to frame.
+    private readonly KindDraw _glow; private readonly List<PlaceInstance> _glowItems = []; private int _glowHash; private readonly List<(Vector3 At, float Strength, float Radius)> _lights = []; private readonly List<SmokeAsk> _asks = [];
 
     /// <summary>The live part of this run, so other parts can ask it (smoke, fires).</summary>
     public static PlacesPart? Current { get; private set; }
@@ -37,6 +39,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         using (var names = JsonDocument.Parse(File.ReadAllText(PlaceModel.PathOf("x").Replace("x.place", "names.json")))) foreach (var n in names.RootElement.GetProperty("stands").EnumerateObject()) _stands[n.Name] = (n.Value[0].GetString()!, n.Value[1].GetSingle());
         var r = c.Renderer; _pass = new PlacePass(c.Gpu, r.Lighting, new LayerTextures(c.Gpu)) { NearPixels = c.Quality.LodPixels * 0.85f }; _smoke = new PlaceSmokePass(c.Gpu, r.Lighting);
         r.Casters.Add(_pass); r.Casters.Add(_pass.Moving); r.Moving.Add(_pass.Moving); r.Opaque.Add(_pass); r.Opaque.Add(_smoke); r.Lights.Add(this); _scaffold = Find("bastion_scaffold"); _rubble = Find("bastion_rubble"); Current = this;
+        var glow = GrownLook.GlowModel(); _glow = new KindDraw { Model = glow, Index = _pass.Add(glow) }; _kinds.Add(_glow);
         // Build 5 (item 9, b5-ghosts): the ghosts of what is in hand and what is ordered, drawn over the finished picture.
         if (c.Sim is IWar { AtWar: true } war)
         {
@@ -70,7 +73,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private KindDraw Load(string file)
     {
         if (_files.TryGetValue(file, out var k)) return k;
-        var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = file == "bastion_tower" ? 0.35f : 0 }; _kinds.Add(k); return _files[file] = k;
+        var m = PlaceModel.Load(PlaceModel.PathOf(file), _pass.Textures.Tiles); k = new KindDraw { Model = m, Index = _pass.Add(m), Idle = m.Idle }; /* v0.1.1 (bugwire W4): its idle rate from its own head */ _kinds.Add(k); return _files[file] = k;
     }
     /// <summary>Build 5 (buildings-wire W4), for WarYard: the kind's own model shows its goods itself (stacks or heaps that fill), so no piles beside it.</summary>
     public bool ShowsGoods(string kind)
@@ -121,6 +124,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
             if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; }
+            if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
         }
     }
@@ -130,25 +134,29 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         // Smoke goes over everything solid, whoever was made last.
         var opaque = c.Renderer.Opaque; if (opaque[^1] != _smoke) { opaque.Remove(_smoke); opaque.Add(_smoke); }
         foreach (var k in _kinds) k.Count = 0;
-        _lights.Clear(); _asks.Clear(); _smoke.Clear(); var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
+        _lights.Clear(); _asks.Clear(); _smoke.Clear(); _glowItems.Clear(); var look = GrownLook.Now; var night = GrownLook.Night(c.Renderer.Sun.Direction, look); var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
         var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom; var roofs = 0;
         for (var i = 0; i < _count; i++)
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
             if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
             if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
+            if (m.Grown) { GrownWork(c, k, m, h, v, eye, night, look); continue; } // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
             _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) }; Add(k, _kindItem);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
-            if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
+            if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
             if (works > 0) foreach (var q in m.Lights) if (q.Always < 0.05f && q.Strength > 1) _lights.Add((World(q.At), q.Strength * busy, q.Radius));
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
             if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
         }
         if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
+        // v0.1.1 (bugwire W4): the vents' glow pieces; the kept shadows are redrawn only when they change (they come and go with the night and the works).
+        var glowHash = _glowItems.Count; foreach (var g in _glowItems) { Add(_glow, g); glowHash = glowHash * 31 + (int)(g.Place.X * 8) * 7 + (int)(g.Place.Z * 8) + (int)(g.Light.X * 64) * 3; }
+        if (glowHash != _glowHash) { _glowHash = glowHash; _glow.StillChanged = true; }
         if (_war is not null) LinePieces(c);
         foreach (var (k, item) in _extras) Add(k, item);
         if (_extrasChanged) { if (_scaffold is not null) _scaffold.StillChanged = true; if (_rubble is not null) _rubble.StillChanged = true; _extrasChanged = false; }
@@ -167,7 +175,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused);
         for (var i = 0; i < GhostHand.Count; i++)
         {
-            ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
+            ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
             if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
             var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
             Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
@@ -182,7 +190,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private void Model(LiveContext c, int simKind, double x, double z, float yaw, Vector4 tint, float built, float seed)
     {
         if ((uint)simKind >= (uint)_ofSim.Count || _ofSim[simKind] is not { Model: { } m } k) return; if (k.Ghost < 0) k.Ghost = _ghosts!.Add(m);
-        var size = simKind < _sizes.Count ? _sizes[simKind] : 1; _ghosts!.Batch.Add(k.Ghost, new GhostModelItem { Place = new Vector4((float)(x - c.OriginX), c.Sim.Ground(x, z), (float)(z - c.OriginZ), yaw), Tint = tint, Info = new Vector4(built, m.Max.Y, seed, size) });
+        var size = simKind < _sizes.Count ? _sizes[simKind] : 1; _ghosts!.Batch.Add(k.Ghost, new GhostModelItem { Place = new Vector4((float)(x - c.OriginX), c.Sim.Ground(x, z), (float)(z - c.OriginZ), yaw), Tint = tint, Info = new Vector4(built, m.Grown ? -m.Max.Y : m.Max.Y, seed, size) }); // v0.1.1 (bugwire W2): a negative height tells ghost.frag it is grown
     }
 
     /// <summary>Ours ordered and not yet built (or waiting for goods): their boxes or models, and lines' stretches not yet dug. Where our base is, for the spoil.</summary>
@@ -193,7 +201,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         {
             ref var v = ref _view[i]; if (v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k || v.Side != Side.Humans) continue;
             if (k.Does == Purpose.Headquarters) { GhostHand.Base = new Vector2((float)v.X, (float)v.Z); continue; }
-            if (v.Built >= 1 && !v.Waiting || v.Health <= 0.001f && v.Built >= 1 || k.Does.IsLine() && k.Does != Purpose.PowerPole) continue; var seed = _held[i].Seed;
+            if (!Ghosted(v, k)) continue; var seed = _held[i].Seed;
             if (k.Does == Purpose.PowerPole) { var pole = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2((float)v.X, (float)v.Z), new Vector2((float)v.X, (float)v.Z), GhostHand.Base, _ground, _lineLook, pole); _queued.Add((pole, v.Id, v.Built, seed, v.Waiting)); continue; }
             if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
@@ -212,6 +220,10 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             }
         }
     }
+    /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line (poles aside); not the headquarters.
+    /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>
+    public static bool Ghosted(in PlaceView v, in BuildingInfo k) =>
+        v.Side == Side.Humans && k.Side != Side.Bugs && k.Does != Purpose.Headquarters && !(v.Built >= 1 && !v.Waiting) && !(v.Health <= 0.001f && v.Built >= 1) && (!k.Does.IsLine() || k.Does == Purpose.PowerPole);
     private BoxLot Spare() { if (_spareUsed == _spare.Count) _spare.Add(new BoxLot()); return _spare[_spareUsed++]; }
 
     private PlaceInstance _kindItem; private int _roofs;
@@ -223,6 +235,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     {
         var own = v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
+        if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
         Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
         if (_extrasChanged) Extras(m, v, new Vector3(at.X, h.Y, at.Z));
     }
@@ -271,9 +284,19 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }
     private void Ask(Vector3 at, float radius, float strength, float seed, float soot, int place) { _asks.Add(new SmokeAsk(at, radius, strength, soot, place)); _smoke.Add(at, radius, strength, seed, soot); }
 
-    /// <summary>Scaffolding round what is being built, as high as the work is; rubble at the foot of what is falling down.</summary>
+    /// <summary>v0.1.1 (bugwire W1, W4): a grown bug work, standing or growing: drawn by growth order, its vents breathing pale mist and, at night, a faint glow.</summary>
+    private void GrownWork(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v, Vector3 eye, float night, GrownLook.Look look)
+    {
+        var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
+        Add(k, GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle));
+        if (v.Built < 1 || v.Health <= 0.02f) return; var from = _asks.Count; GrownLook.Vents(m, at, v.Yaw, size, k.Idle, eye, night, look, h.Seed, v.Id, _asks, _glowItems);
+        for (var i = from; i < _asks.Count; i++) _smoke.Add(_asks[i].At, _asks[i].Radius, _asks[i].Strength, h.Seed + (i - from) * 0.31f, _asks[i].Soot);
+    }
+
+    /// <summary>Scaffolding round what is being built, as high as the work is; rubble at the foot of what is falling down. v0.1.1 (bugwire W1): none round a bug work (grown, never gothic).</summary>
     private void Extras(PlaceModel m, in PlaceView v, Vector3 at)
     {
+        if (v.Side == Side.Bugs || m.Grown) return;
         var yaw = v.Yaw; Vector3 World(Vector3 p) { var (s, c) = MathF.SinCos(yaw); return at + new Vector3(p.X * c + p.Z * s, p.Y, -p.X * s + p.Z * c); }
         if (v.Built is > 0 and < 1 && m.Max.Y > 2.5f && _scaffold is not null)
         {
@@ -339,5 +362,124 @@ public static class PlaceFiles
     public static RuinLook Ruin(float age, bool own, float height)
     {
         age = float.IsFinite(age) ? Math.Clamp(age, 0, 1) : 1; return new(own ? 0.5f * (1 - age) : 0, age * (MathF.Max(0, height) + 0.5f), age >= 1);
+    }
+}
+
+/// <summary>
+/// v0.1.1 (bugwire W1, W4; the owner's answers 3 and 9): how a grown bug work is drawn. Its growth eases between the rules' twentieths (View sends Built in steps so
+/// shadows are not redrawn each tick), only while the rules say it is being built: it never runs ahead of them, so it stops when the builders stop and at finished.
+/// Its instance is marked grown (Light.W 1: the shaders show it by growth order). Its vents breathe pale mist (soot 0) whenever it stands, busy or not (the fog keeps
+/// theirs at Busy 0), near the camera; at night a faint slow glow sits in each vent, pale amber. Numbers: data/interface.json "bugWorks".
+/// Plain rules, no graphics card: <see cref="PlacesPart"/> draws with them and the checks (V011BugWireTests) call them. Nothing here allocates.
+/// </summary>
+public static class GrownLook
+{
+    /// <summary>Light.W of a place instance: ours (the old look), a grown bug work, the glow in a vent.</summary>
+    public const float Ours = 0, Grown = 1, Glow = 2;
+    /// <summary>Drawn growth moves in steps this fine (a two-hundredth), so the kept shadows are redrawn a few times a second while something grows, not every frame.</summary>
+    public const int Fine = 200;
+    /// <summary>Ticks a twentieth is first taken to need, before the rules' own pace is seen (3 s: a 60 s work).</summary>
+    public const float FirstStepTicks = 60;
+
+    /// <param name="Mist">How thick the vents' pale mist is.</param><param name="MistNear">Camera metres past which no mist is drawn.</param>
+    /// <param name="GlowStrength">The night glow's strength.</param><param name="BreathsPerMinute">How slowly it breathes.</param>
+    /// <param name="DarkAt">Sun height (degrees) at or below which it is fully night.</param><param name="LightAt">Sun height at or above which there is no glow.</param>
+    public sealed record Look(float Mist = 0.45f, float MistNear = 320, float GlowStrength = 0.6f, float BreathsPerMinute = 7, float DarkAt = 3, float LightAt = 12);
+
+    /// <summary>The one copy, read from data/interface.json at first use (a missing file or key keeps the numbers above).</summary>
+    public static Look Now => Loaded.Value;
+    private static readonly Lazy<Look> Loaded = new(() =>
+    {
+        try
+        {
+            var path = ""; for (var d = new DirectoryInfo(Dirtside.Assets.AssetFolder.Find()); d is not null && !File.Exists(path); d = d.Parent) path = Path.Combine(d.FullName, "data", "interface.json");
+            return File.Exists(path) ? Read(File.ReadAllText(path)) : new Look();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Dirtside.Assets.AssetException) { return new Look(); }
+    });
+
+    /// <summary>The "bugWorks" part of an interface.json's text; the numbers above where it says nothing or can't be read.</summary>
+    public static Look Read(string text)
+    {
+        var l = new Look();
+        try
+        {
+            using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (!doc.RootElement.TryGetProperty("bugWorks"u8, out var b) || b.ValueKind != JsonValueKind.Object) return l;
+            float One(string key, float was, float least, float most) => b.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Number && float.IsFinite(e.GetSingle()) ? Math.Clamp(e.GetSingle(), least, most) : was;
+            float Two(string key, int i, float was, float least, float most) => b.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > i && e[i].ValueKind == JsonValueKind.Number && float.IsFinite(e[i].GetSingle()) ? Math.Clamp(e[i].GetSingle(), least, most) : was;
+            l = new Look(One("mist", l.Mist, 0, 4), One("mistNear", l.MistNear, 0, 5000), Two("ventGlow", 0, l.GlowStrength, 0, 10), Two("ventGlow", 1, l.BreathsPerMinute, 0, 120), Two("night", 0, l.DarkAt, -90, 90), Two("night", 1, l.LightAt, -90, 90));
+            return l.LightAt <= l.DarkAt ? l with { LightAt = l.DarkAt + 0.01f } : l;
+        }
+        catch (JsonException) { return l; }
+    }
+
+    /// <summary>One work's growth as drawn. Shown never passes Seen (what the rules last said); PerTick is the pace the rules were seen to go.</summary>
+    public struct Growth { public float Shown, Seen, PerTick; public int Ticks; public bool Started; }
+
+    /// <summary>Once a rules tick, with the rules' Built (in twentieths). True when the drawn growth (<see cref="Drawn"/>) changed.</summary>
+    public static bool Step(ref Growth g, float built)
+    {
+        built = float.IsFinite(built) ? Math.Clamp(built, 0, 1) : 1; var was = Drawn(g);
+        if (!g.Started) { g = new Growth { Shown = built, Seen = built, PerTick = 0.05f / FirstStepTicks, Started = true }; return true; } // first seen: as it is, no easing from nothing
+        g.Ticks++;
+        if (built != g.Seen)
+        {
+            if (built > g.Seen) g.PerTick = Math.Clamp((built - g.Seen) / g.Ticks, 0.05f / 2400, 0.05f); // the pace it was seen to go, from one step to the next
+            if (built < g.Seen || built - g.Shown > 0.1f) g.Shown = MathF.Max(0, built - 0.05f); // went back, or jumped (a save, a lost step): one step behind, no long chase
+            g.Seen = built; g.Ticks = 0;
+        }
+        g.Shown = MathF.Min(g.Seen, g.Shown + g.PerTick); // grows only while the rules say it is being built: never past them, so it stops when they stop
+        return Drawn(g) != was;
+    }
+
+    /// <summary>The growth the instance is drawn with: whole at 1, else in steps of <see cref="Fine"/>.</summary>
+    public static float Drawn(in Growth g) => g.Shown >= 1 ? 1 : MathF.Floor(g.Shown * Fine) / Fine;
+
+    /// <summary>How dark it is, 0 day .. 1 night, from the direction toward the sun.</summary>
+    public static float Night(Vector3 towardSun, Look look)
+    {
+        var l = towardSun.Length(); if (!(l > 1e-6f) || !float.IsFinite(l)) return 0; var up = MathF.Asin(Math.Clamp(towardSun.Y / l, -1, 1)) * (180 / MathF.PI);
+        var t = Math.Clamp((up - look.DarkAt) / MathF.Max(0.01f, look.LightAt - look.DarkAt), 0, 1); return 1 - t * t * (3 - 2 * t);
+    }
+
+    /// <summary>A standing (or growing) grown work. State.Z: its idle rate (theirs are never busy in the picture).</summary>
+    public static PlaceInstance Standing(Vector3 at, float yaw, float built, float health, float seed, float size, float idle) =>
+        new() { Place = new Vector4(at, yaw), State = new Vector4(built, Math.Clamp(health, 0, 1), idle, 0), Move = new Vector4(0, 0, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, Grown) };
+
+    /// <summary>A fallen grown work, <paramref name="age"/> 0 just fallen .. 1 gone (PlaceView.RuinAge). Its own ruin model starts whole and loses its growth in reverse as it fades;
+    /// without one, its standing model is drawn stripped toward its frame. It sinks as <see cref="PlaceFiles.Ruin"/> says.</summary>
+    public static PlaceInstance Fallen(Vector3 at, float yaw, float age, bool own, float seed, float size)
+    {
+        age = float.IsFinite(age) ? Math.Clamp(age, 0, 1) : 1; var health = own ? 1 - age : 0.5f * (1 - age);
+        return new() { Place = new Vector4(at, yaw), State = new Vector4(1, health, 0, 0), Move = new Vector4(0, 0, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, Grown) };
+    }
+
+    /// <summary>The vents (the model's smokes) of a work that stands finished: pale mist (soot 0) near the camera, busy or not, at least its idle rate; at night a glow piece
+    /// in each (a sphere 0.8 of the vent across, set 0.9 of it down, as the renders show it). Both lists are kept by the caller and only appended to.</summary>
+    public static void Vents(PlaceModel m, Vector3 at, float yaw, float size, float idle, Vector3 eye, float night, Look look, float seed, int id, List<PlacesPart.SmokeAsk> mist, List<PlaceInstance> glow)
+    {
+        var (s, co) = MathF.SinCos(yaw); var near = look.MistNear * look.MistNear; var thick = MathF.Max(look.Mist, idle); var lit = look.GlowStrength * night;
+        for (var j = 0; j < m.Smokes.Count; j++)
+        {
+            var q = m.Smokes[j]; var p = q.At * size; var w = at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); var r = q.Radius * size;
+            if (thick > 0 && Vector3.DistanceSquared(eye, w) <= near) mist.Add(new PlacesPart.SmokeAsk(w, r, q.Strength * thick, 0, id));
+            if (lit > 0.001f) glow.Add(new PlaceInstance { Place = new Vector4(w - Vector3.UnitY * (r * 0.9f), 0), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, (seed + j * 0.173f) % 1, 0), Tint = new Vector4(1, 0.74f, 0.46f, 0), Light = new Vector4(lit, look.BreathsPerMinute / 60, MathF.Max(0.05f, r * 0.8f), Glow) });
+        }
+    }
+
+    /// <summary>The glow piece: a small round ball (radius 1, scaled by Light.Z) on the fire layer, which the place shader lights pale amber, breathing, when Light.W is <see cref="Glow"/>.</summary>
+    public static PlaceModel GlowModel()
+    {
+        const int around = 8, rings = 5; var v = new List<PlaceVertex>(); var ix = new List<uint>();
+        for (var r = 0; r <= rings; r++)
+            for (var a = 0; a <= around; a++)
+            {
+                var (st, ct) = MathF.SinCos(MathF.PI * r / rings); var (sp, cp) = MathF.SinCos(MathF.Tau * a / around); var n = new Vector3(st * cp, ct, st * sp);
+                v.Add(new PlaceVertex { Position = n, U = (Half)0, V = (Half)0, Nx = (sbyte)(n.X * 127), Ny = (sbyte)(n.Y * 127), Nz = (sbyte)(n.Z * 127), Tx = (sbyte)(-sp * 127), Tz = (sbyte)(cp * 127), Hand = 127, Light = 255, Open = 255, Whole = 255, Layer = 16 });
+            }
+        for (var r = 0; r < rings; r++) for (var a = 0; a < around; a++) { uint i = (uint)(r * (around + 1) + a), j = i + around + 1; ix.AddRange([i, j, i + 1, i + 1, j, j + 1]); }
+        var level = new PlaceLevel([.. v], [.. ix], ix.Count);
+        return new PlaceModel("vent_glow", -Vector3.One, Vector3.One, [level, level, level], [], [], []) { Grown = true };
     }
 }

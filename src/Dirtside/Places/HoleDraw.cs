@@ -13,11 +13,13 @@ namespace Dirtside.Places;
 /// Build 5 (item 36, fog W2): where our side watches a tunnel on the move (<see cref="IWar.CopyHeaves"/>), a travelling bulge of earth lumps rides over it, rising ahead and settling behind,
 /// rippling, with short cracks at its front, and a faint line of cracks stays behind where it was seen. Look only, plain earth that never glows; drawn every frame, carried on between the
 /// rules' once-a-second places at the speed it was seen to go, so it moves smoothly. Unwatched it is only ever a tremor mark.
+/// v0.1.1 (bugwire W5): once the hole has a model (assets/places/bug_hole.place) the place pass draws the hole, its ruin and its kept shape, and no hole boxes are made here;
+/// the tremors and the heave stay.
 /// Made by <see cref="WarYard"/> in a war and called once a frame from its <see cref="WarYard.Frame"/>. It decides nothing. Nothing is allocated per frame: lots and lists are kept.
 /// </summary>
 public sealed class HoleDraw : IDisposable
 {
-    private readonly IWar _war; private readonly BoxPass _pass; private readonly int _holeKind = -1;
+    private readonly IWar _war; private readonly BoxPass _pass; private readonly int _holeKind = -1; private readonly bool _modelled; private ISimView? _sim; private readonly Func<double, double, float, BoxLot> _holeLot;
     private readonly List<BoxLot> _spare = []; private int _used; private long _drawnTick = -100; private int _drawnHash = -1;
     private readonly TremorView[] _tremors = new TremorView[64];
     // Build 5 (item 36): the heaves as last told and the ones before, how fast each was seen to go, when they were told; the crack line left behind (a ring), and the pass drawn anew each frame.
@@ -28,7 +30,7 @@ public sealed class HoleDraw : IDisposable
 
     public HoleDraw(LiveContext c, IWar war)
     {
-        _war = war; for (var k = 0; k < c.Sim.Kinds.Count; k++) if (c.Sim.Kinds[k].IsPlace && c.Sim.Kinds[k].Name == "bug_hole") { _holeKind = k; break; }
+        _war = war; _modelled = Modelled(WarYard.Modelled); _holeLot = (x, z, radius) => Lot(x, z, _sim!.Ground(x, z), radius); for (var k = 0; k < c.Sim.Kinds.Count; k++) if (c.Sim.Kinds[k].IsPlace && c.Sim.Kinds[k].Name == "bug_hole") { _holeKind = k; break; }
         _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
         _heavePass = new BoxPass(c.Gpu, c.Renderer.Lighting); _heavePass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_heavePass); // moves every frame: no kept shadows
     }
@@ -38,9 +40,9 @@ public sealed class HoleDraw : IDisposable
     {
         Heaves(c); _pass.SetOrigin(c.OriginX, c.OriginZ); var tick = c.Sim.Tick; if (tick - _drawnTick < 10 && tick >= _drawnTick) return; _drawnTick = tick;
         var n = _war.CopyTremors(_tremors); var hash = n; for (var i = 0; i < n; i++) hash = hash * 31 + (int)_tremors[i].X * 7 + (int)_tremors[i].Z;
-        foreach (ref readonly var p in c.Sim.Places) if (p.Kind == _holeKind) hash = hash * 31 + p.Id * 13 + (p.Health > 0.001f ? 1 : 0);
+        if (!_modelled) foreach (ref readonly var p in c.Sim.Places) if (p.Kind == _holeKind) hash = hash * 31 + p.Id * 13 + (p.Health > 0.001f ? 1 : 0);
         if (hash == _drawnHash) return; _drawnHash = hash; _used = 0;
-        foreach (ref readonly var p in c.Sim.Places) if (p.Kind == _holeKind) Hole(c, p);
+        if (!_modelled && _holeKind >= 0) { var r = c.Sim is IChanging { Data.Hive.Tunnel: { } td } ? MathF.Max(0.5f, td.Hole) : MathF.Max(1.5f, c.Sim.Kinds[_holeKind].Radius); _sim = c.Sim; Holes(c.Sim.Places, _holeKind, r, false, _holeLot); }
         for (var i = 0; i < n; i++) Tremor(c, _tremors[i]);
         _pass.Lots.Clear(); for (var i = 0; i < _used; i++) _pass.Lots.Add(_spare[i]); _pass.Changed();
     }
@@ -53,10 +55,21 @@ public sealed class HoleDraw : IDisposable
     /// <summary>One box: its foot's middle at (x, y, z) from the lot, half width, height, half depth, turned so far.</summary>
     private static void Put(BoxLot l, float x, float y, float z, float hx, float h, float hz, Vector3 colour, float turn = 0) { l.Boxes.Add(new Box { At = new Vector4(x, y, z, turn), Half = new Vector4(hx, h, hz, 0), Colour = new Vector4(colour, 1) }); l.Big = l.Boxes.Count; }
 
-    /// <summary>A bug hole: as wide as hive.json tunnel.hole, dark in the middle, earth heaped round, a ruddy lip towards where they go. Fallen: a low dark scar.</summary>
-    private void Hole(LiveContext c, in PlaceView p)
+    /// <summary>v0.1.1 (bugwire W5): whether the bug hole has a model of its own (then the place pass draws it and no hole boxes are made). exists: does assets/places/&lt;name&gt;.place exist.</summary>
+    public static bool Modelled(Func<string, bool> exists) => exists("bug_hole");
+
+    /// <summary>The boxes of every bug hole among the places, into lots <paramref name="lot"/> gives (x, z, radius), none when the hole has a model. The checks call it with no graphics card.</summary>
+    public static int Holes(ReadOnlySpan<PlaceView> places, int holeKind, float r, bool modelled, Func<double, double, float, BoxLot> lot)
     {
-        var r = c.Sim is IChanging { Data.Hive.Tunnel: { } td } ? MathF.Max(0.5f, td.Hole) : MathF.Max(1.5f, c.Sim.Kinds[p.Kind].Radius); var y = c.Sim.Ground(p.X, p.Z); var l = Lot(p.X, p.Z, y, r * 2.2f); var d = new Dice((ulong)(uint)p.Id * 7919);
+        var boxes = 0; if (modelled) return 0;
+        foreach (ref readonly var p in places) if (p.Kind == holeKind) { var l = lot(p.X, p.Z, r * 2.2f); Shape(l, p, r); boxes += l.Boxes.Count; }
+        return boxes;
+    }
+
+    /// <summary>A bug hole as boxes, until it has a model: as wide as hive.json tunnel.hole, dark in the middle, earth heaped round, a ruddy lip towards where they go. Fallen: a low dark scar.</summary>
+    private static void Shape(BoxLot l, in PlaceView p, float r)
+    {
+        var d = new Dice((ulong)(uint)p.Id * 7919);
         if (p.Health <= 0.001f) { Put(l, 0, -0.3f, 0, r * 1.1f, 0.34f, r * 1.1f, Earth * 0.55f, 0.4f); for (var i = 0; i < 6; i++) { var a = i * MathF.Tau / 6; Put(l, MathF.Sin(a) * r * 1.2f, -0.1f, MathF.Cos(a) * r * 1.2f, 0.5f, 0.2f, 0.4f, Earth * 0.7f, a); } return; }
         Put(l, 0, -0.5f, 0, r * 0.62f, 0.55f, r * 0.62f, Dark, 0.4f); Put(l, 0, -0.5f, 0, r * 0.62f, 0.55f, r * 0.62f, Dark, 1.185f); // the mouth: two turned squares make a rough round
         for (var i = 0; i < 10; i++) { var a = i * MathF.Tau / 10 + d.Range(-0.15f, 0.15f); var s = d.Range(0.45f, 0.8f); Put(l, MathF.Sin(a) * r * 0.95f, -0.15f, MathF.Cos(a) * r * 0.95f, r * 0.26f * s, d.Range(0.35f, 0.7f), r * 0.18f, Earth * d.Range(0.8f, 1.15f), a); }
