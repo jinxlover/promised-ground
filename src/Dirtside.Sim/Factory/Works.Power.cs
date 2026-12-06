@@ -4,6 +4,22 @@ namespace Dirtside.Sim.Factory;
 
 // Power: posts within reach of each other are one grid; whatever stands near a post is on it. Every half second each grid weighs what its engines can give
 // against what was asked, and everything on it runs at that share. Pipes: everything joined holds one liquid in common, as a level; long nets flow slower.
+// The grid and share rules live in PowerGrid (below) and are shared with the war's map-wide power net (War/BattleSim.War.Power.cs, Build 4): one set of rules, two nets.
+
+/// <summary>The rules of a power grid, shared by the factory's posts (<see cref="Works"/>) and the war's poles (Build 4): poles joined by reach are one grid (a union of roots),
+/// each grid runs at its supply share (brownout), and its engines work as hard as the grid asks of them. No allocation.</summary>
+public static class PowerGrid
+{
+    /// <summary>The root of a pole's grid while grids are being joined (halves the way as it goes).</summary>
+    public static int Root(Span<int> up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+    /// <summary>Joins two poles' grids.</summary>
+    public static void Join(Span<int> up, int a, int b) { a = Root(up, a); b = Root(up, b); if (a != b) up[Math.Max(a, b)] = Math.Min(a, b); }
+    /// <summary>The share everything on a grid runs at: what its engines give against what was asked (1 when nothing was asked; 0 when nothing is given).</summary>
+    public static float Share(float supply, float asked) => asked <= 0.01f ? 1 : Math.Min(1, supply / asked);
+    /// <summary>How hard the engines of a grid work, 0..1: what was asked of them against what they could give.</summary>
+    public static float Load(float asked, float made) => made <= 0 ? 0 : Math.Clamp(asked / made, 0, 1);
+}
+
 public sealed partial class Works
 {
     private struct Grid { public float Supply, Asked, Share, Lander; }
@@ -17,7 +33,7 @@ public sealed partial class Works
     // ---- power ----
     private void SettlePosts()
     {
-        Array.Clear(_cover); var n = _posts.Count; var up = new int[n]; for (var i = 0; i < n; i++) up[i] = i; int Root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+        Array.Clear(_cover); var n = _posts.Count; var up = new int[n]; for (var i = 0; i < n; i++) up[i] = i; int Root(int i) => PowerGrid.Root(up, i);
         for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++)
         {
             Thing a = _things[_posts[i]], b = _things[_posts[j]]; int dx = Math.Max(0, Math.Max(a.X - (b.X + b.W - 1), b.X - (a.X + a.W - 1))), dz = Math.Max(0, Math.Max(a.Z - (b.Z + b.H - 1), b.Z - (a.Z + a.H - 1)));
@@ -51,12 +67,12 @@ public sealed partial class Works
             if (e.Grid >= 0 && e.FuelKj > 0 && e.Water >= 10) grids[e.Grid].Supply += Of(e.Thing).Supply;
         }
         PowerSupply = PowerAsked = 0; var worst = 1f;
-        foreach (ref var g in grids) { g.Share = g.Asked <= 0.01f ? 1 : Math.Min(1, g.Supply / g.Asked); PowerSupply += g.Supply; PowerAsked += g.Asked; if (g.Asked > 1) worst = Math.Min(worst, g.Share); }
+        foreach (ref var g in grids) { g.Share = PowerGrid.Share(g.Supply, g.Asked); PowerSupply += g.Supply; PowerAsked += g.Asked; if (g.Asked > 1) worst = Math.Min(worst, g.Share); }
         PowerShare = worst;
         foreach (ref var e in Engines)
         {
             e.Load = 0; if (e.Grid < 0 || e.FuelKj <= 0 || e.Water < 10) continue; ref var g = ref grids[e.Grid]; var made = g.Supply - g.Lander; if (made <= 0) continue;
-            e.Load = Math.Clamp((g.Asked - g.Lander) / made, 0, 1); e.FuelKj -= (int)(Of(e.Thing).Supply * e.Load * Slice * World.Dt) + 1; var w = (int)(8 * e.Load); e.Water -= w; Ledger.Used[_water] += w;
+            e.Load = PowerGrid.Load(g.Asked - g.Lander, made); e.FuelKj -= (int)(Of(e.Thing).Supply * e.Load * Slice * World.Dt) + 1; var w = (int)(8 * e.Load); e.Water -= w; Ledger.Used[_water] += w;
         }
         foreach (ref var g in grids) g.Asked = 0;
     }

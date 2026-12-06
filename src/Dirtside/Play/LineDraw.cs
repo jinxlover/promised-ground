@@ -50,6 +50,10 @@ public static class LineDraw
         var (s, c) = MathF.SinCos(a); return from + new Vector2(b.X * c - b.Y * s, b.X * s + b.Y * c) * len;
     }
 
+    /// <summary>Build 4 power: where a click (one pole) or a drag from a to b (a line) puts poles, spaced at most so far apart (a little under the wire reach), both ends included.
+    /// The same places the rules use (<see cref="Dirtside.Sim.Battle.BattleSim.PolesAlong"/>). Pipes are drawn like the other lines.</summary>
+    public static int Poles(Vector2 a, Vector2 b, float spacing, Span<Vector2> into) => Dirtside.Sim.Battle.BattleSim.PolesAlong(a, b, spacing, into);
+
     /// <summary>The piece from a to b lengthened by "past" metres at each end that is a joint, so dug floors overlap with no step of earth at the corner.</summary>
     public static (Vector2 A, Vector2 B) Joined(Vector2 a, Vector2 b, bool jointA, bool jointB, float past)
     {

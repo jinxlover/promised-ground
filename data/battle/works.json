@@ -12,13 +12,14 @@
     "coalKj": 4000, "farLod": 150, "idleLeave": 180, "startIronOre": 40, "mateShare": 0.25
   },
   "power": {
-    "smallPole":  { "wire": 11.25, "supply": 7.5,  "iron": 2,  "copper": 1, "build": 6 },
-    "mediumPole": { "wire": 13.5,  "supply": 10.5, "iron": 4,  "copper": 2, "build": 8 },
-    "bigPole":    { "wire": 45,    "supply": 6,    "iron": 10, "copper": 5, "build": 15 },
-    "poles": 2000,
-    "offshorePump": { "water": 1200, "iron": 5, "copper": 2, "build": 20 },
-    "pipe": { "iron": 1, "build": 1 },
-    "boiler": { "kw": 1800, "steam": 60, "iron": 10, "copper": 0, "build": 30 },
-    "steamEngine": { "kw": 900, "steam": 30, "iron": 25, "copper": 5, "build": 45 }
+    "_": "Like Factorio's. Poles' wire reach and supply square (whole side) in metres; their prices and build seconds are their war.json rows (small_pole, medium_pole, big_pole), as are the pump's, pipe's, boiler's and engine's. Water and steam are units a second. A boiler turns water to steam with heat (kW) from coal (works.coalKj a piece); an engine turns steam into kW for the grid of a pole whose supply square touches it",
+    "smallPole":  { "wire": 11.25, "supply": 7.5 },
+    "mediumPole": { "wire": 13.5,  "supply": 10.5 },
+    "bigPole":    { "wire": 45,    "supply": 6 },
+    "poles": 2000, "wiresAPole": 5,
+    "offshorePump": { "water": 1200 },
+    "boiler": { "kw": 1800, "steam": 60 },
+    "steamEngine": { "kw": 900, "steam": 30 },
+    "joins": 3
   }
 }

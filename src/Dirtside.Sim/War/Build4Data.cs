@@ -62,14 +62,14 @@ public sealed partial class BattleData
     public sealed record YardsData(int Cells = 512, int Most = 8, float Cell = 1.5f);
     public sealed record WorksLimits(int BeltTiles = 20000, int Arms = 2000);
 
-    /// <summary>Power like Factorio's (works.json "power"; EXEC4.md section 0). Poles: wire reach and supply square (m), price; most poles. Offshore pump: water a second; pipe: iron a cell;
-    /// boiler: kW of heat, water to steam a second, coal by its energy; steam engine: kW and steam a second. Machines' kW are in their own rows.</summary>
-    public sealed record PowerData(PoleData SmallPole, PoleData MediumPole, PoleData BigPole, int Poles = 2000, PumpData? OffshorePump = null, PipeData? Pipe = null, BoilerData? Boiler = null, EngineData? SteamEngine = null);
-    public sealed record PoleData(float Wire, float Supply, int Iron, int Copper, float Build = 6);
-    public sealed record PumpData(float Water = 1200, int Iron = 5, int Copper = 2, float Build = 20);
-    public sealed record PipeData(int Iron = 1, float Build = 1);
-    public sealed record BoilerData(float Kw = 1800, float Steam = 60, int Iron = 10, int Copper = 0, float Build = 30);
-    public sealed record EngineData(float Kw = 900, float Steam = 30, int Iron = 25, int Copper = 5, float Build = 45);
+    /// <summary>Power like Factorio's (works.json "power"; EXEC4.md section 0). Poles: wire reach and supply square (whole side, m); most poles; most wires drawn from a pole.
+    /// Offshore pump: water a second; boiler: kW of heat, water to steam a second (coal by its energy, works.coalKj); steam engine: kW and steam a second. Joins: how near (m) steam pieces' footprints, or a pipe, must come to be one steam net.
+    /// Prices and build seconds are the war.json rows (small_pole, medium_pole, big_pole, offshore_pump, pipe, boiler, steam_engine). Machines' kW are in their own rows.</summary>
+    public sealed record PowerData(PoleData SmallPole, PoleData MediumPole, PoleData BigPole, int Poles = 2000, int WiresAPole = 5, PumpData? OffshorePump = null, BoilerData? Boiler = null, EngineData? SteamEngine = null, float Joins = 3);
+    public sealed record PoleData(float Wire = 11.25f, float Supply = 7.5f);
+    public sealed record PumpData(float Water = 1200);
+    public sealed record BoilerData(float Kw = 1800, float Steam = 60);
+    public sealed record EngineData(float Kw = 900, float Steam = 30);
 
     /// <summary>Tunnels (hive.json "tunnel"; R-tunnels-probes.md 7). Most at once; head speed (m/s); food for each 100 m (before any hit it assumes our reach is the longest small-arms reach in weapons.json); how far outside the known reach it
     /// comes up; the chance a hole comes up under troops once it knows "beneath"; how far underground it feels footsteps; it opens within (m); seconds of heave before; bugs a second out;
