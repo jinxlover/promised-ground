@@ -4,7 +4,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>
-/// Build 4 (the owner: "research tree redone to look and work like Factorio's"): the research tree. Tech cards with their icons (assets/ui/tech, drawn by tools/icons/make_tech_icons.py),
+/// Build 4 (the owner: "research tree redone to look and work like Factorio's"): the research tree. Tech cards with their icons (assets/ui/icons, drawn by tools/icons/make_icons.py),
 /// lines to their prerequisites, green when known, amber when it can be researched now, red when something must be known first. Columns by prerequisite depth, rows packed.
 /// Drag to move it, the wheel zooms where the mouse is. Click a card: its details beside the tree (cost, time, what it opens, what it needs), and the queue's buttons.
 /// The queue runs along the top: the first is researched, with its progress bar. Everything is asked of <see cref="IWar"/>; every button gives an <see cref="OrderKind.Research"/> order.
@@ -16,8 +16,8 @@ namespace Dirtside.Play;
 public sealed class ResearchTree
 {
     private static readonly Vector4 Known = new(0.42f, 0.66f, 0.26f, 1), KnownFill = new(0.09f, 0.14f, 0.07f, 0.96f), Can = new(0.95f, 0.62f, 0.12f, 1), CanFill = new(0.16f, 0.11f, 0.05f, 0.96f),
-        Locked = new(0.62f, 0.18f, 0.12f, 1), LockedFill = new(0.09f, 0.065f, 0.06f, 0.96f), Line = new(0.40f, 0.38f, 0.34f, 0.9f), Bar = new(0.95f, 0.52f, 0.07f, 1), Iron = new(0.62f, 0.64f, 0.66f, 1),
-        Copper = new(0.85f, 0.48f, 0.24f, 1), Coal = new(0.20f, 0.20f, 0.22f, 1), Food = new(0.50f, 0.70f, 0.30f, 1), Time = new(0.62f, 0.59f, 0.52f, 1);
+        Locked = new(0.62f, 0.18f, 0.12f, 1), LockedFill = new(0.09f, 0.065f, 0.06f, 0.96f), Line = new(0.40f, 0.38f, 0.34f, 0.9f), Bar = new(0.95f, 0.52f, 0.07f, 1),
+        Time = new(0.62f, 0.59f, 0.52f, 1);
     private const float Details = 300, QueueTall = 70, Margin = 12, FitLeast = 0.45f, FitMost = 1f;
     private static readonly Vector4 Dimmed = new(0.02f, 0.02f, 0.02f, 0.72f);
 
@@ -27,6 +27,8 @@ public sealed class ResearchTree
     /// <summary>What is typed in the Find box ("" nothing: no card is dimmed).</summary>
     public string Find => _find;
     private string _find = "", _found = "\0"; private string?[] _hay = []; private bool[] _hit = []; private int _hits, _nextHit; private Vector2 _areaSize = new(800, 600);
+    /// <summary>v0.1.1 (A4): what is in store, for the red numbers; the window's letters and sheet for the price rows.</summary>
+    private readonly CostCard.Stock _stock = new(); private Ui? _ui; private Func<string, float, float>? _measure; private Func<string, bool>? _has;
     private MakeInfo[] _techs = []; private string[][] _names = []; private int[][] _needs = []; private (int Col, int Row)[] _at = []; private readonly Dictionary<int, int> _byMake = [];
     private readonly Dictionary<int, string> _unlocks = []; private readonly QueueNow[] _q = new QueueNow[64]; private readonly int[] _queue = new int[64]; private int _queueN;
     private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1;
@@ -108,6 +110,7 @@ public sealed class ResearchTree
     public void Draw(PlayContext c, IUi ui, IWar w)
     {
         if (!Open || _techs.Length == 0) return; var u = ui as Ui; float Measure(string s, float size) => u?.Measure(s, size) ?? s.Length * size * 0.5f;
+        _stock.Refresh(w); if (!ReferenceEquals(_ui, u)) { _ui = u; _measure = u is null ? null : u.Measure; _has = u is null ? null : u.HasIcon; } // made once per window, not each frame
         _shipNumber = w.War.Ours; _queueN = 0; var head = new QueueNow(-1, 0, false, ""); var qn = w.CopyQueue(_shipNumber, _q);
         for (var i = 0; i < qn && _queueN < _queue.Length; i++) if (_byMake.ContainsKey(_q[i].Make)) { if (_queueN == 0) head = _q[i]; _queue[_queueN++] = _q[i].Make; }
         var top = UiStyle.PanelsY; var wide = MathF.Max(400, ui.Size.X - 12 - 172); var tall = MathF.Max(300, ui.Size.Y - top - 130); var at = new Vector2(12, top);
@@ -192,13 +195,8 @@ public sealed class ResearchTree
         if (z < 0.45f) return; // small: the icon alone says it
         var names = _names[t]; var y = ip.Y + icon + 4 * z; foreach (var line in names) { ui.TextAt(new Vector2(p.X + cw / 2, y + 8 * z), line, known ? Ui.Bone : ready ? Ui.Bone : Ui.Bone with { W = 0.6f }, 13 * z, middle: true); y += 15 * z; }
         if (z < 0.7f || known) return;
-        // the price on the card: a dot of each good's colour and its number, then the time
-        var cost = _techs[t].Cost; var x = p.X + 8 * z; var cy = p.Y + ch - 17 * z;
-        foreach (var (good, ink) in (ReadOnlySpan<(Good, Vector4)>)[(Good.Iron, Iron), (Good.Copper, Copper), (Good.Coal, Coal), (Good.Food, Food)])
-        {
-            if (cost[good] <= 0) continue; ui.Box(new Vector2(x, cy + 3 * z), new Vector2(9, 9) * z, ink, 4.5f * z); var n = cost[good].ToString(); ui.TextAt(new Vector2(x + 11 * z, cy - 1 * z), n, Ui.Bone, 11 * z); x += (17 + n.Length * 7) * z;
-        }
-        ui.TextAt(new Vector2(MathF.Max(x, p.X + cw - 38 * z), cy - 1 * z), $"{_techs[t].Seconds:0}s", Time, 11 * z);
+        // the price on the card (v0.1.1, A4): an icon and a number for every good in it, then the time; red where the stores hold less
+        var cy = p.Y + ch - 17 * z; CostCard.Row(ui, new Vector2(p.X + 8 * z, cy), _techs[t].Cost, 13 * z, _stock.Have, _techs[t].Seconds, 0, _measure, _has);
     }
 
     // ---- The chosen card's details and the queue's buttons
@@ -227,7 +225,7 @@ public sealed class ResearchTree
             var queued = Place(t); var state = IsKnown(t) ? "Known." : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". Waiting: " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Can be researched now." : "Needs research first.";
             ui.Text(state, IsKnown(t) ? Known : Ready(t) || queued >= 0 ? Can : Locked, 14);
             ui.Text(m.Means, Ui.Bone, 14);
-            if (!IsKnown(t)) ui.Text($"Costs {Price(c, m.Cost)}, and {m.Seconds / 60:0.#} minutes at the ship.", Ui.Bone, 14);
+            if (!IsKnown(t)) { if (u is not null) u.Price(m.Cost, 16, _stock.Have, m.Seconds, 0); else ui.Price(m.Cost, 16, _stock.Have); }
             var needs = ""; foreach (var p in _needs[t]) needs += (needs == "" ? "" : ", ") + Plain(_techs[p].Shown) + (IsKnown(p) ? " (known)" : ""); ui.Text(needs == "" ? "Needs nothing first." : "Needs: " + needs, needs == "" || Ready(t) ? Ui.Dim : Locked, 13);
             if (!_unlocks.TryGetValue(m.Number, out var opens)) _unlocks[m.Number] = opens = c.War?.Unlocks(m.Number) ?? ""; if (opens != "") ui.Text("Opens: " + opens, Ui.Bone, 13);
             var leads = ""; for (var k = 0; k < _techs.Length; k++) if (Array.IndexOf(_needs[k], t) >= 0) leads += (leads == "" ? "" : ", ") + Plain(_techs[k].Shown); if (leads != "") ui.Text("Leads to: " + leads, Ui.Dim, 13);
@@ -251,10 +249,6 @@ public sealed class ResearchTree
         ui.EndPanel();
     }
 
-    private static string Price(PlayContext c, Cost cost)
-    {
-        var s = ""; foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Steel]) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {c.War!.NameOf(g).ToLowerInvariant()}"; return s == "" ? "nothing" : s;
-    }
 }
 
 /// <summary>Where the research cards lie: the column is the prerequisite depth (nothing needed: 0), and in each column the cards are packed in rows, each near the middle of the

@@ -41,7 +41,7 @@ public class B4ResearchTreeTests
     public void EveryResearchHasItsIconAndRealNeeds()
     {
         var rows = Research(); var names = rows.Select(r => r.GetProperty("name"u8).GetString()).ToHashSet(); Assert.NotEmpty(rows);
-        var folder = Path.Combine(Root(), "assets", "ui", "tech"); Assert.True(File.Exists(Path.Combine(folder, "atlas.png")));
+        var folder = Path.Combine(Root(), "assets", "ui", "icons"); Assert.True(File.Exists(Path.Combine(folder, "atlas.png")));
         var places = UiPass.ReadIconPlaces(File.ReadAllText(Path.Combine(folder, "atlas.json")));
         foreach (var r in rows)
         {

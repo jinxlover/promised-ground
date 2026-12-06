@@ -34,6 +34,12 @@ public static class UiStyle
     /// <summary>The goods in the resource strip, in order. Howitzers and mortars join at the end while there are some.</summary>
     public static readonly Good[] Goods = S.Goods is { Length: > 0 } g ? g : new StyleData().Goods;
 
+    /// <summary>v0.1.1 (A4, data/interface.json "cards"): a tile's size, its picture, the card's picture, the card's width, an icon in a price row, a good's icon on the top bar (points),
+    /// and the colour of a number in a price you can't pay now.</summary>
+    public static readonly float Tile = MathF.Max(24, InterfaceData.Now.Cards.Tile), TilePicture = MathF.Max(8, InterfaceData.Now.Cards.TilePicture), CardPicture = MathF.Max(16, InterfaceData.Now.Cards.CardPicture),
+        CardWide = MathF.Max(120, InterfaceData.Now.Cards.CardWide), RowIcon = MathF.Max(6, InterfaceData.Now.Cards.RowIcon), TopIcon = MathF.Max(6, InterfaceData.Now.Cards.TopIcon);
+    public static readonly Vector4 Short = Colour(InterfaceData.Now.Cards.Short, new CardsLook().Short);
+
     /// <summary>A colour from data: [r, g, b, a]; the default if it isn't four numbers.</summary>
     public static Vector4 Colour(float[]? v, float[] fallback) => v is { Length: 4 } ? new Vector4(v[0], v[1], v[2], v[3]) : new Vector4(fallback[0], fallback[1], fallback[2], fallback[3]);
 }
