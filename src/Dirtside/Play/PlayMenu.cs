@@ -39,7 +39,7 @@ public sealed class PlayMenu(PlayApp app)
         ui.EndPanel();
         var offer = Front && Shown == Page.None && !KeysPage.Ask(ui, app, new Vector2(left + 252, top)) && !app.Settings.TutorialAsked; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
         {
-            ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
+            ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
             finally { ui.Friendly = false; }
         }
         if (offer) ui.EndPanel();
@@ -56,9 +56,9 @@ public sealed class PlayMenu(PlayApp app)
                 case Page.Graphics:
                     ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); var full = app.Settings.FullScreen; if (ui.Toggle("Full screen (F11)", ref full)) app.SetFullScreen(full); ui.Space();
                     ui.Text("Gore"); var gore = app.Settings.Gore; if (ui.Tabs("gore", ref gore, "Off", "Less", "Full")) app.SetGore(gore); ui.Space();
-                    ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "The share of the window's own resolution the battle is drawn at. Lower is faster and softer. Panels stay sharp."); ui.Space();
+                    ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "Lower is faster and softer"); ui.Space();
                     if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); break; }
-                    if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("The picture is made again, which takes a few seconds. Blood and scattered pieces on the ground are lost, the battle is not.", Ui.Dim, 14); break;
+                    if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("Blood and pieces on the ground are lost", Ui.Dim, 14); break;
                 case Page.Sound:
                     ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100); ui.Space(); ui.Text("Effects: the battle, the bugs, the machines and the buttons. Music: the soundtrack.", Ui.Dim, 14); break;
                 case Page.Credits:

@@ -58,7 +58,7 @@ public sealed class Tutorial : IPlayPart
             new("engineers", "These are your Engineers. They build. Click them.", "Click one of the Engineers.", _ => "land:engineers", c => Has(c, GroupKind.Engineers)),
             new("bar", $"Click Build in their panel at the bottom right, or press {K("build")}.", "With the Engineers selected, click Build in the panel at the bottom right.", Open, Bar),
             // Note 17: "near the ship" moves the view to the ship first. Note 29: a yellow outline waits for goods.
-            new("hospital", "Build a hospital: click Hospital, then open ground near the ship. Yellow outline: waiting for goods.", "Click Hospital, then where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital"), Home: true),
+            new("hospital", "Build a hospital: click Hospital, then open ground near the ship. Yellow outline: short of goods.", "Click Hospital, then where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital"), Home: true),
             // Note 21, the owner's words.
             new("influence", "Your border runs round your buildings. Build inside it. When you attempt to build outside of the build zone, you will be alerted. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
             new("wait", "The Engineers build it. Click 16x at the top to speed up time.", "Wait for the hospital. 16x at the top is quicker.", _ => "time.16x", c => Finished(c, "hospital")),

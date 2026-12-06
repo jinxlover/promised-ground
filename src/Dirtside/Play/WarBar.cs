@@ -516,7 +516,7 @@ public sealed class WarBar : IPlayPart
     {
         int supply = -1, demand = -1, share = -1; if ((uint)g < (uint)_gridsN) { supply = (int)MathF.Round(_grids[g].SupplyKw); demand = (int)MathF.Round(_grids[g].DemandKw); share = (int)(_grids[g].Share * 100); }
         var had = _engineWords.TryGetValue(engine, out var w); if (had && w.Supply == supply && w.Demand == demand && w.Share == share) return (w.Words, w.Key);
-        var words = g < 0 ? "Not on a grid: put a pole beside it" : $"Grid: {demand} of {supply} kW{(share < 100 ? $", everything at {share}%" : "")}"; var key = had ? w.Key : "power " + engine;
+        var words = g < 0 ? "No pole near" : $"Grid: {demand} of {supply} kW{(share < 100 ? $", everything at {share}%" : "")}"; var key = had ? w.Key : "power " + engine;
         _engineWords[engine] = (supply, demand, share, words, key); return (words, key);
     }
 

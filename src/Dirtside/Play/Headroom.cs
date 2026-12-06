@@ -26,7 +26,7 @@ public static class Headroom
 
     /// <summary>What the player is told when memory ran out anyway.</summary>
     public static string Words(Exception? e) => e?.GetBaseException() is OutOfMemoryException
-        ? "This PC ran out of memory. There were more soldiers and bugs than it can hold. The game has stopped; start it again with fewer, or close other programs first."
+        ? "Out of memory. Start again with fewer soldiers and bugs, or close other programs."
         : e?.GetBaseException().Message ?? "Something went wrong.";
 
     /// <summary>Share of main memory in use (0 to 100, or -1 when Windows doesn't say) and the bytes still free.</summary>

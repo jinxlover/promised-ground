@@ -49,7 +49,7 @@ public sealed class SettingsTests : IDisposable
         // A handle moves many on top of it, and its list says how.
         ui.Drag["handle guns"] = 200; Frame(); Assert.Equal(108, data.Data.Rifle.Damage); Assert.Equal(own.Gun.Damage * 2, data.Data.Gun.Damage); Frame("+"); Frame(); Assert.Contains("    Rifle damage: 27 -> 108", ui.Drawn); ui.Drag["handle guns"] = 100; Frame(); Assert.Equal(54, data.Data.Rifle.Damage);
         // What needs a new battle waits and says so.
-        Frame("Battle size"); ui.Drag["tactics.squads.size"] = 8; Frame(); Frame(); Assert.Equal(own.Squads.Size, data.Data.Squads.Size); Assert.Equal(1, p.Waiting); Assert.Contains("1 change waits for this.", ui.Drawn);
+        Frame("Battle size"); ui.Drag["tactics.squads.size"] = 8; Frame(); Frame(); Assert.Equal(own.Squads.Size, data.Data.Squads.Size); Assert.Equal(1, p.Waiting); Assert.Contains("1 change needs a restart.", ui.Drawn);
         // Search finds it in any tab. Copy says it in words.
         ui.Type["find"] = "rifle dam"; Frame(); Frame(); Assert.Equal("weapons.rifle.damage", ui.Sliders.Keys.First(k => !k.StartsWith("handle"))); Assert.DoesNotContain("weapons.gun.damage", ui.Sliders.Keys); Frame("Clear"); Frame("Copy my changes"); Assert.Contains("Rifle damage: 27 -> 54", _copied); Assert.Contains("Soldiers in a squad: 11 -> 8", _copied);
 

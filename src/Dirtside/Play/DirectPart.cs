@@ -75,7 +75,7 @@ public sealed class DirectPart : IPlayPart
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();
-        if (_now.Body < 0) { Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go"); return; }
+        if (_now.Body < 0) { Leave(c, _now.Why.Length > 0 ? _now.Why : "Left direct control"); return; }
         if (_now.Body != _body) Adopt(c, _now.Body, true);
         if (input.Take(key)) { Cycle(c); if (_view == DirectView.None) return; }
         if (input.Take("Escape")) { Leave(c, ""); return; }
@@ -122,7 +122,7 @@ public sealed class DirectPart : IPlayPart
         // Every key but the game's own is direct control's while driving.
         var hide = c.Map["hide"]; for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0 && p[i] != hide) p.RemoveAt(i); // the hide key as the player set it (b4-gaps)
         c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None; _sent = keys;
-        _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go");
+        _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "Left direct control");
     }
 
     /// <summary>v0.1.1 (item 10): direct control's keys from the player's map (the Keys page), and the HUD's key hints with them. No garbage: the map hands back its own strings.</summary>

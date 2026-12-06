@@ -17,9 +17,9 @@ public sealed class SavesPage(PlayApp app)
             ui.Text(save ? "Save" : "Load", null, 22); ui.Space(); if (save)
             {
                 ui.Text("Name"); if (ui.TextBox("name", ref _name, 280)) _sure = false; ui.SameLine(); var file = Saves.FileFor(_name); var there = file is not null && _list.Any(e => e.File.Equals(file, StringComparison.OrdinalIgnoreCase)); if (ui.Button(there && _sure ? "Yes, replace it" : "Save", 118)) if (there && !_sure) _sure = true; else if (file is not null) { app.Save(file, _name.Trim()); _sure = false; }
-                ui.Text(file is null ? "Give it a name first." : app.Saving ? "Saving..." : there && _sure ? "There is one with this name already." : "Ctrl+S saves quickly at any time, F9 goes back to that.", there && _sure ? Ui.Glow : Ui.Dim, 14); var every = app.Settings.Autosave; if (ui.Slider("every", "By itself every (min)", ref every, 0, 30, "0", "Into five places that take turns, and when you leave. 0: only when you leave.")) app.Remember(app.Settings with { Autosave = MathF.Round(every) }); ui.Space();
+                ui.Text(file is null ? "Give it a name first." : app.Saving ? "Saving..." : there && _sure ? "That name is taken" : "Ctrl+S: quick save. F9: quick load.", there && _sure ? Ui.Glow : Ui.Dim, 14); var every = app.Settings.Autosave; if (ui.Slider("every", "By itself every (min)", ref every, 0, 30, "0", "0: only when you leave")) app.Remember(app.Settings with { Autosave = MathF.Round(every) }); ui.Space();
             }
-            if (_list.Count == 0) ui.Text("There are no saves yet.", Ui.Dim); foreach (var e in _list)
+            if (_list.Count == 0) ui.Text("No saves yet", Ui.Dim); foreach (var e in _list)
             {
                 if (save && e.Look?.Info.Kind != "own") continue; if (ui.Button($"{Short(e.Name)}   {Day(e.Date)}", wide - 34, e.File == _chosen)) { _chosen = e.File; _sure = false; if (save) _name = e.Name; }
             }

@@ -33,7 +33,7 @@ public sealed class SettingsPart : IPlayPart
         // The size of this battle is what was asked for, wherever that was. The other numbers it began with are in its folder.
         var begun = State.Version; if (State[Bugs] != c.Setup.Bugs) { State.Set(Bugs, Bugs.Own); if (n.Handles.FirstOrDefault(h => h.Id == "bugs") is { } h) State.Set(h, c.Setup.Bugs / Bugs.Own); if (State[Bugs] != c.Setup.Bugs) State.Set(Bugs, c.Setup.Bugs); } if (State[Men] != c.Setup.Men) State.Set(Men, c.Setup.Men); _kept = State.Version; if (begun != _kept) Remember();
         if (c.Setup.Data is { } folder) try { foreach (var (k, v) in n.Read(folder)) _begun[k] = v; } catch (Exception e) when (e is IOException or JsonException) { } _begun[Bugs.Key] = State[Bugs]; _begun[Men.Key] = State[Men];
-        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* Needs a new battle.", Acts.Next => "\n+ Felt when he next loads.", _ => "\nFelt at once." }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
+        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* New war only", Acts.Next => "\n+ On next load", _ => "\nAt once" }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
     }
 
     private BattleNumber Bugs => State.Numbers.Find("battle.bugs")!;
@@ -51,7 +51,7 @@ public sealed class SettingsPart : IPlayPart
     private void Act()
     {
         _acted = State.Version; _actedOwn = Comparing; Waiting = 0; var use = new Dictionary<string, float>(); foreach (var n in State.Numbers.All) { var fresh = n.Acts == Acts.New; var v = fresh ? Begun(n) : Comparing ? n.Own : State[n]; if (v != n.Own) use[n.Key] = v; if (fresh && State[n] != Begun(n)) Waiting++; }
-        _battle?.Change(State.Numbers.Make(use)); _moves.Clear(); var many = _mine = State.Changed.Keys.Count(k => !k.StartsWith("battle.")); _summary = many == 0 ? "Everything is the game's own." : many == 1 ? "1 number is yours. Hold F2 to see the game's own." : $"{many} numbers are yours. Hold F2 to see the game's own.";
+        _battle?.Change(State.Numbers.Make(use)); _moves.Clear(); var many = _mine = State.Changed.Keys.Count(k => !k.StartsWith("battle.")); _summary = many == 0 ? "No changes" : many == 1 ? "1 number is yours. Hold F2 to see the game's own." : $"{many} numbers are yours. Hold F2 to see the game's own.";
     }
 
     private void Remember() { _sinceChange = 0; if (State.SaveLast() is { } e) Say(e, true); }
@@ -73,9 +73,9 @@ public sealed class SettingsPart : IPlayPart
     private void Body(PlayContext c, IUi ui)
     {
         var s = State; ui.Text(_summary, _mine == 0 ? Dim : Orange, 14);
-        if (ui.Button("Start again with these")) Again(c); ui.SameLine(); ui.Text(Waiting == 0 ? "The same battle from the beginning." : Waiting == 1 ? "1 change waits for this." : $"{Waiting} changes wait for this.", Waiting == 0 ? Dim : Orange, 14);
+        if (ui.Button("Start again with these")) Again(c); ui.SameLine(); ui.Text(Waiting == 0 ? "The same battle from the beginning." : Waiting == 1 ? "1 change needs a restart." : $"{Waiting} changes need a restart.", Waiting == 0 ? Dim : Orange, 14);
         if (ui.Button("Save as...")) _asking = _asking == Asking.Save ? Asking.Nothing : Asking.Save; ui.SameLine(); if (ui.Button("Load")) { _asking = _asking == Asking.Load ? Asking.Nothing : Asking.Load; _files = s.List(); } ui.SameLine();
-        if (ui.Button("Copy my changes")) { if (SettingsClipboard.Copy(s.Readable())) Say("Copied. Paste it wherever you like."); else Say("Windows wouldn't give up the clipboard. Try again.", true); } ui.SameLine(); if (ui.Button("Reset all")) _asking = Asking.ResetAll;
+        if (ui.Button("Copy my changes")) { if (SettingsClipboard.Copy(s.Readable())) Say("Copied"); else Say("Copy failed. Try again.", true); } ui.SameLine(); if (ui.Button("Reset all")) _asking = Asking.ResetAll;
         switch (_asking)
         {
             case Asking.Save:
@@ -85,7 +85,7 @@ public sealed class SettingsPart : IPlayPart
                 if (_files.Count == 0) ui.Text("Nothing is saved yet.", Dim, 14); foreach (var (path, name, date, note) in _files) { if (ui.Button(name)) { if (s.Load(path) is { } e) Say(e, true); else { (_name, _note) = (name, note); Say($"{name} is in use."); _asking = Asking.Nothing; } } ui.SameLine(); ui.Text(note == "" ? date : $"{date}  {note}", Dim, 14); }
                 if (ui.Button("Not now")) _asking = Asking.Nothing; break;
             case Asking.ResetAll:
-                ui.Text("Everything back to the game's own? What you saved stays saved.", Orange, 14); if (ui.Button("Yes, reset all")) { s.Reset(); _asking = Asking.Nothing; } ui.SameLine(); if (ui.Button("No")) _asking = Asking.Nothing; break;
+                ui.Text("Reset everything? Saved files stay.", Orange, 14); if (ui.Button("Yes, reset all")) { s.Reset(); _asking = Asking.Nothing; } ui.SameLine(); if (ui.Button("No")) _asking = Asking.Nothing; break;
         }
         ui.Text(_saidFor > 0 ? _said : " ", _bad ? Orange : Bone, 14); ui.Toggle("Quick changes", ref _quick); ui.SameLine(); ui.Toggle("More", ref _more); ui.SameLine(); ui.Toggle("Counts", ref _counting);
         if (_quick) foreach (var h in s.Numbers.Handles)

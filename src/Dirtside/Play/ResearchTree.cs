@@ -173,7 +173,7 @@ public sealed class ResearchTree
             ui.TextAt(box + new Vector2(3, 1), (i + 1).ToString(), Ui.Bone, 11);
             if (i == 0) { ui.Box(box + new Vector2(0, 51), new Vector2(48, 6), Line, 2); ui.Box(box + new Vector2(0, 51), new Vector2(48 * Math.Clamp(head.Part, 0, 1), 6), Bar, 2); }
         }
-        if (head.Make >= 0 && head.Why != "") ui.TextAt(qa + new Vector2(70 + MathF.Min(_queueN, 12) * 56 + 8, 22), "Waiting: " + head.Why, Can, 13);
+        if (head.Make >= 0 && head.Why != "") ui.TextAt(qa + new Vector2(70 + MathF.Min(_queueN, 12) * 56 + 8, 22), head.Why, Can, 13);
         ui.EndPanel();
     }
 

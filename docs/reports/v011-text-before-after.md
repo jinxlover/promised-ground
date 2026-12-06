@@ -35,6 +35,7 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | Your goal: destroy the Hive and keep your ship standing. The Hive is inside the red circle on the small map ({K("map")}: the whole map). The tutorial ends here. | Goal: destroy the Hive and keep your ship. The Hive is in the red circle on the small map ({K("map")}: whole map). |
 | "Skip this step", 150 | "Skip step", 150 |
 | "End the tutorial", 170 | "End tutorial", 170 |
+| Yellow outline: waiting for goods. | Yellow outline: short of goods. |
 
 ## src/Dirtside.Sim/War/BattleSim.War.Build.cs
 
@@ -55,30 +56,6 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 |---|---|
 | "Something of the yard stands there" | "Something is in the way" |
 | "A yard is marked out: belts and inserters go on its grid" | "Yard marked out" |
-
-## src/Dirtside.Sim/War/Commander.Base.cs
-
-| Before | After |
-|---|---|
-| "Out of rockets: no supply depot or repair depot with rockets near" | "Out of rockets, none near" |
-
-## tests/Dirtside.Tests/V011BuildBarTests.cs
-
-| Before | After |
-|---|---|
-| "There is no ore here" | "No ore here" |
-
-## tests/Dirtside.Sim.Tests/WarBuildTests.cs
-
-| Before | After |
-|---|---|
-| "No Engineers left: the ship makes more" | "No Engineers left" |
-
-## tests/Dirtside.Sim.Tests/B5DetachTests.cs
-
-| Before | After |
-|---|---|
-| "He is running: wait until he steadies" | "He is running" |
 
 ## src/Dirtside/Play/Commands.cs
 
@@ -258,6 +235,7 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | " (the ship keeps back what building needs: F1, The ship keeps for building)" | " (kept for building)" |
 | {w.TrucksIdle} with nothing to do.    Workers | {w.TrucksIdle} idle.    Workers |
 | "Nothing is First. Choose a building and press First." | "Nothing is First" |
+| LineState.Waiting when !empty => "waits" | LineState.Waiting when !empty => "held up" |
 
 ## src/Dirtside/Play/WarLabels.cs
 
@@ -304,6 +282,7 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | "Putting it first stops what is being researched now; its price is paid back, and it starts again later." | "Stops the current research; its price comes back" |
 | "Queue (the first is researched):" | "Queue:" |
 | "Nothing waits." | "Nothing queued" |
+| "Waiting: " + head.Why | head.Why |
 
 ## src/Dirtside/Play/CommandsDraw.cs
 
@@ -379,3 +358,139 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | "Nothing in hand is joined" | "No merged squad selected" |
 | $"{why}. {KeyMap.Shown(_map["join"])} joins squads of one kind" | why |
 | "Split: each squad stands on its own again" | "Split" |
+
+## src/Dirtside/Play/NewWar.cs
+
+| Before | After |
+|---|---|
+| "Wild fields of ore, all over the planet." | "Ore fields across the planet" |
+| "What lies in each wild field. Those far from both headquarters are always richer." | "Ore in each field" |
+| "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1." | "How often and how hard it attacks" |
+| $"It takes {QuickDelay[_quick]:0.#} s to decide each order. It plays by our rules: what it sees, what it pays, at most {Orders(state)} orders in {Per(state)} s. Also under F1." | $"{QuickDelay[_quick]:0.#} s to decide each order, at most {Orders(state)} orders in {Per(state)} s" |
+| "Hive's stock (%), a scenario setting" | "Hive's stock (%)" |
+| "Not the difficulty: the bugs were here first. Iron, copper, coal and sap at the Great Comb when the war begins." | "Iron, copper, coal and sap at the Hive at the start" |
+| "How far the Hive's link reaches. Inside it no bug goes wild." | "How far the Hive's link reaches" |
+| "How fast the Hive spreads: new digs and towers come oftener." | "How fast the Hive spreads" |
+| "How fast they change: new nests lean towards the shell that does best against what kills them. 0: they never change." | "How fast the bugs adapt. 0: never" |
+
+## src/Dirtside/Play/PlayApp.cs
+
+| Before | After |
+|---|---|
+| "The graphics card gave up last time, so the graphics are on Low now. You can change that under Graphics." | "Graphics on Low: the card failed last time" |
+| "The game did not finish starting last time, so the graphics are on Low now. You can change that under Graphics." | "Graphics on Low: the last start failed" |
+| The game sends nothing by itself. If you want to tell us, send a message to whoever gave you the game.\n\nCopy a short description that you can paste there? | Copy a short description to send us? |
+
+## src/Dirtside/Play/WarBar.cs
+
+| Before | After |
+|---|---|
+| "Not on a grid: put a pole beside it" | "No pole near" |
+
+## src/Dirtside/Play/PlayMenu.cs
+
+| Before | After |
+|---|---|
+| ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); | (removed) |
+| "The share of the window's own resolution the battle is drawn at. Lower is faster and softer. Panels stay sharp." | "Lower is faster and softer" |
+| "The picture is made again, which takes a few seconds. Blood and scattered pieces on the ground are lost, the battle is not." | "Blood and pieces on the ground are lost" |
+
+## src/Dirtside/Play/SettingsPart.cs
+
+| Before | After |
+|---|---|
+| "Everything is the game's own." | "No changes" |
+| "Copied. Paste it wherever you like." | "Copied" |
+| "Windows wouldn't give up the clipboard. Try again." | "Copy failed. Try again." |
+| "Everything back to the game's own? What you saved stays saved." | "Reset everything? Saved files stay." |
+| * Needs a new battle. | * New war only |
+| + Felt when he next loads. | + On next load |
+| Felt at once. | At once |
+| "1 change waits for this." | "1 change needs a restart." |
+| $"{Waiting} changes wait for this." | $"{Waiting} changes need a restart." |
+
+## src/Dirtside/Play/SavesPage.cs
+
+| Before | After |
+|---|---|
+| "There is one with this name already." | "That name is taken" |
+| "Ctrl+S saves quickly at any time, F9 goes back to that." | "Ctrl+S: quick save. F9: quick load." |
+| "Into five places that take turns, and when you leave. 0: only when you leave." | "0: only when you leave" |
+| "There are no saves yet." | "No saves yet" |
+
+## src/Dirtside/Play/SavesApp.cs
+
+| Before | After |
+|---|---|
+| + " The saves from before are still whole." | (removed) |
+
+## src/Dirtside/Play/DirectPart.cs
+
+| Before | After |
+|---|---|
+| "The hand let go" | "Left direct control" |
+
+## src/Dirtside/Play/Headroom.cs
+
+| Before | After |
+|---|---|
+| "This PC ran out of memory. There were more soldiers and bugs than it can hold. The game has stopped; start it again with fewer, or close other programs first." | "Out of memory. Start again with fewer soldiers and bugs, or close other programs." |
+
+## src/Dirtside/Play/Fit.cs
+
+| Before | After |
+|---|---|
+| \n\nOther games, and browsers playing video, take much of it. Closing them first is best. | \n\nClose other games and videos first. |
+
+## data/battle/war.json
+
+| Before | After |
+|---|---|
+| "Our headquarters. It makes everybody. If it falls, the war is lost." | "Headquarters. If it falls, the war is lost." |
+| "Turns iron and coal into rounds, shells and, after Rocketry, rockets." | "Makes rounds, shells and rockets." |
+| "Makes howitzers and mortars, which then need a pit, and Sowers, rocket trucks." | "Makes howitzers, mortars and Sowers." |
+| "Cover along a line you draw. Free, but somebody has to heap it: Engineers, or a squad's own engineer." | "Cover along a line you draw." |
+| "A trench along a line you draw. Who stands in it is hard to hit: bugs' blows and splinters hurt less. Fall back (O) goes to it. Dug by hand or machine: labour only. Time is for each metre." | "A trench along a line you draw. Time is for each metre." |
+| "A buried concrete box: one squad inside fires out of slits and two machine gun nests; a steel door at the back. Bugs must break it to reach them. Engineers or a Construction Vehicle build it." | "Holds one squad, firing out of slits." |
+| "A mast that sees far: land and bugs within its reach." | "Sees far." |
+| "Medics bring gassed and badly wounded men here; they sleep it off and heal." | "Heals the wounded and gassed." |
+| "Mends vehicles parked beside it, for iron, two at a time. Keeps rockets for the Sower. Damaged trucks drive here by themselves." | "Mends vehicles beside it, for iron. Keeps rockets." |
+| "Workers feed it iron ore and coal by hand; iron comes out. Trucks bring the ore and coal and take the iron away. Without workers it stands cold." | "Smelts iron ore and coal into iron. Needs workers." |
+| "Fits a squad with kit. The squad must come to it." | "Fits squads with kit." |
+| "Stands on the shore of a lake or river and pumps water. Join it to boilers by pipe or by touching." | "Pumps water. Build it on a shore." |
+| "Carries water and steam between pumps, boilers and steam engines. Drawn as a line. Time is for each metre." | "Carries water and steam. Time is for each metre." |
+| "Burns coal to turn water into steam. Trucks bring the coal." | "Burns coal to make steam." |
+| "Turns steam into power for the grid of a pole whose supply square touches it." | "Turns steam into power." |
+| "Carries power a short way. Click for one, drag for a line. It stands by itself in its build time." | "Carries power a short way." |
+| "A 14 m mast that carries power far, to the front. It feeds only a small square." | "Carries power far. Feeds a small square." |
+| "Thump posts along a line you draw. Each post needs power: put it inside a pole's square. Bugs can't tunnel under a stretch between two working posts; they must go round. A closed ring keeps tunnels out. The bugs hear it from far off. Price for each 10 m, time for each metre." | "Thump posts along a line you draw. Bugs can't tunnel under it. Needs power. Price for each 10 m, time for each metre." |
+| "Digs the ore under it by power, without workers. In a yard it puts what it digs on the belt in front of it; otherwise trucks take it." | "Digs ore by power, without workers." |
+| "Smelts iron ore into iron by power: no coal, no workers. Inserters or trucks bring the ore and take the iron." | "Smelts iron ore into iron by power." |
+| "Belt on a yard's grid: drag a straight piece. Goods ride it on two lanes while a pole's square touches its run. Price and time are for each tile." | "Carries goods. Needs power. Price and time are for each tile." |
+| "Moves goods from the tile behind it to the tile ahead: belts and buildings. Needs power." | "Moves goods from behind it to ahead. Needs power." |
+| "Eleven soldiers, armed. One of them is the squad's engineer." | "Eleven soldiers, one an engineer." |
+| "The Sower, a truck that fires unguided rockets in ripples over its cab, and rockets made at the ammunition works." | "The Sower rocket truck, and rockets." |
+| "Joins a squad. It and those near it hold their fire and hit more." | "Joins a squad: steadier, better aim." |
+| "Unlocks the listening post, which sees far." | "Unlocks the listening post." |
+| "Unlocks the fitting hall, where squads are fitted with kit." | "Unlocks the fitting hall." |
+| "Kit: the engineer carries charges for burrows and trenches given up." | "Kit: the engineer carries charges." |
+| "A howitzer on tracks that goes where it is needed, stops and fires." | "A howitzer on tracks." |
+| "The Ox: a tracked tank with a gun, driven by hand or by its crew." | "The Ox: a tracked tank with a gun." |
+| "The repair depot: vehicles parked by it are mended for iron." | "Unlocks the repair depot." |
+| "Furnaces that smelt by power, without coal. They draw much power: the bigger poles come first." | "Furnaces that smelt by power." |
+| "Belts. They end at a supply depot, the works or the ship." | "Belts." |
+| "One rifleman carries a flamer. It burns bug dead so they never go home." | "One rifleman carries a flamer." |
+| "The squad engineer carries charges for burrows, and for our own trenches when given up." | "The squad engineer carries charges." |
+
+## data/battle/settings.json
+
+| Before | After |
+|---|---|
+| "In one place, 5 m in front of his squad, when it has stood still a while. 0: he leaves his place only to build a bank or trench line you drew near his squad, so the ghosts stay true." | "In one place, 5 m in front of his squad, when it has stood still a while. 0: only lines you drew near his squad." |
+| "Work within this many metres of bugs your squads see counts this much nearer, so Engineers drift to the front." | "Work within this many metres of bugs your squads see counts this much nearer." |
+| "The size of the fire. For the eye only: fire hurts nobody yet." | "The size of the fire. The picture only." |
+| "At the landing the map shows a circle this wide in which the Hive stands. Scouts find the place itself. 0: no circle." | "The Hive's circle on the map at the landing. 0: none." |
+| "Its crew won't fire at anything closer: its own burst reaches about 10 m and the crew ride on the deck." | "Its crew won't fire at anything closer." |
+| "The spoil a Construction Vehicle dumps at the back of a trench is a low bank (cover); heaps dumped on the same place pile up to this height." | "Spoil heaps pile up to this height." |
+| "Seconds a truck waits for them" | "Seconds a truck stays for them" |
+| "Seconds a launcher waits for a man behind him" | "Seconds a launcher holds fire for a man behind him" |

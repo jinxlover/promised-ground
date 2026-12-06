@@ -219,7 +219,7 @@ public sealed class WarPanels : IPlayPart
     private void Line(IUi ui, in LineNow l)
     {
         var ship = _war!.Building(l.From, out var f) && KindOf(f) is { Does: Purpose.Headquarters }; var from = KindOf(f) is { } k && l.From == f.Number ? k.Shown : "a store"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "a store";
-        var empty = l.State == LineState.Quiet || l.Why == "Nothing there to bring"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting when !empty => "waits", LineState.Cut => "CUT", _ => "nothing to bring" };
+        var empty = l.State == LineState.Quiet || l.Why == "Nothing there to bring"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting when !empty => "held up", LineState.Cut => "CUT", _ => "nothing to bring" };
         var why = empty ? ship && !l.Men ? " (kept for building)" : "" : l.Why != "" ? ". " + l.Why : "";
         var who = l.Men ? $"{l.Trucks} carrying" : $"{l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}"; // v0.1.1 (A2): ammunition goes on foot
         ui.Text($"{from} to {to.ToLowerInvariant()}: {state}, {who}{why}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting && !empty ? Amber : Ui.Bone, 14);

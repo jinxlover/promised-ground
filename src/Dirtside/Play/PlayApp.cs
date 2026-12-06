@@ -117,7 +117,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
         var words = PlainTrouble.For(e) is { } plain ? $"{Homes.Name} had to stop.\n\n{plain}" : $"{Homes.Name} had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
-        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, send a message to whoever gave you the game.\n\nCopy a short description that you can paste there?";
+        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nCopy a short description to send us?";
         var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
     }
 
@@ -132,7 +132,7 @@ public sealed partial class PlayApp : IKeysHost
     private static string? Before(ref PlaySettings s)
     {
         string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Mark("start"); if (why is null) return null; s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false };
-        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "The graphics card gave up last time, so the graphics are on Low now. You can change that under Graphics." : "The game did not finish starting last time, so the graphics are on Low now. You can change that under Graphics.";
+        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "Graphics on Low: the card failed last time" : "Graphics on Low: the last start failed";
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
