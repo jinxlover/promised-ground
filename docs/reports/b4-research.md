@@ -51,3 +51,9 @@ Job: the research tree redone to look and work like Factorio's (tech cards with 
 ## Questions for the owner
 - When you put another research first, should the one going on keep its progress (as in Factorio) instead of starting over with its price back?
 - Electric smelting now needs power lines as well as electric mining. Keep?
+
+## Review (wave 3 reviewer)
+- Read the whole track against the owner's ask (cards with icons, several prerequisites, done/can/locked colours, details, queue add/front/remove with progress bar, depth layout, drag and wheel zoom, I and the buttons, our own icons for every row). All there; icons checked by eye (26 + spare, our own look).
+- Fixed: a card scrolled up under the queue strip took the press first, so clicking a queue icon over it did nothing (and dragged the tree). Cards now take the mouse only for their part inside the tree area (`Play/ResearchTree.cs`). Built; the tree checks pass (3/3).
+- Looked at and fine: no new saved state (the queue is the ship's saved queue); no per-tick allocation (orders and the panel only); no old/new switch; I key in KeyMap, no clash; Esc closes the tree before the menu sees it; old Make path for research still works and is refused for unmet needs.
+- Left as noted: putting another research first loses the progress of the one going on (price paid back). Keeping it like Factorio needs per-research saved progress and a line in Build.cs (power track's file); question for the owner stands.

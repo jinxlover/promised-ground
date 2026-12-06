@@ -91,7 +91,10 @@ public sealed class ResearchTree
         for (var t = 0; t < _techs.Length; t++)
         {
             var p = Corner(t); if (p.X > area.X + areaSize.X || p.Y > area.Y + areaSize.Y || p.X + cw < area.X || p.Y + ch < area.Y) continue;
-            u?.Call("research." + _techs[t].Name); /* the tutorial and the panels script find a card by this name */ var (hover, held, clicked) = u?.Area("card." + _techs[t].Name, p, new Vector2(cw, ch)) ?? default; anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
+            // only the part of the card inside the tree takes the mouse: a card under the queue strip must not steal the strip's clicks
+            var lo = Vector2.Max(p, area); var hi = Vector2.Min(p + new Vector2(cw, ch), area + areaSize); var (hover, held, clicked) = (false, false, false);
+            if (u is not null && hi.X > lo.X && hi.Y > lo.Y) { u.Call("research." + _techs[t].Name); /* the tutorial and the panels script find a card by this name */ (hover, held, clicked) = u.Area("card." + _techs[t].Name, lo, hi - lo); }
+            anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
             DrawCard(ui, u, t, p, cw, ch, hover, head);
         }
         if (u is not null)
