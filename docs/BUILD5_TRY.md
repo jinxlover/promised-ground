@@ -4,6 +4,8 @@ One short line per thing to try, by the number of your Build 5 list. **Start a n
 
 **Waiting on your yes (art):** the planet look, the truck, the Sower, the Plough, the gothic buildings and their ruins, the first-person arms and legs, and the new sounds. Until the lead merges each one after your yes, the game shows stand-ins: in first person, the man's own body stands in for the new arms and legs. Lines marked *(after the art)* need that. The first-person code (no streaks, no grey boxes, sights, recoil, slide, legs), the Engineers' new back kit in plain boxes, the short folding shovel and your kept sounds are in the game now.
 
+**Not in yet (still owed):** men in a formation stop beside a bunker but don't go in by themselves (right-click its door still puts a squad in); first-person arms and legs exist for the rifleman only, and the launcher's tube isn't in your hands; the far volcano smoke isn't a standing column; the Sower fires silently until its new sounds get your yes.
+
 ## 1. Blood and bug juice
 1. A big fight on open ground: red and purple pools form, run downhill, stop, and leave a dark soaked patch and a stain that dries over the next minutes.
 2. Look close at bug juice: purple, metallic, shimmering, running and still. Where red and purple meet: streaks, not mud.

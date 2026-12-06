@@ -177,7 +177,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **T** on a Sower or a Plough | Section 1b |
 | A truck, Sower or Plough hurt | Thin grey smoke over it, thicker when nearly dead; a new wreck smokes black for about a minute |
 
-**First person:** the commander's side panels, build bar and map hide; **T** back to commanding brings them back. **C while sprinting** slides.
+**First person:** the commander's side panels, build bar and map hide; **T** back to commanding brings them back. **C while sprinting** slides. (Not in yet: the launcher's tube in your hands, and first-person arms for anyone but the rifleman: the others use their own body's arms.)
 
 ## 2. Two layouts, and no clashes
 **The first start asks, with two big buttons:** *Arrows move the view* or *WASD moves the view*. The game doesn't choose for you.
