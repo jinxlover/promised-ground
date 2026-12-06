@@ -36,22 +36,53 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
 {
     public int Triangles => Indices.Length / 3;
 
-    /// <summary>Packs a model level. <paramref name="partOfJoint"/>: breakable part of each joint, 255 none.</summary>
+    /// <summary>Packs a model level. <paramref name="partOfJoint"/>: breakable part of each joint, 255 none.
+    /// Build 5 (the long dark streaks): every triangle belongs wholly to one part. A seam triangle (shoulder, hip, neck) whose corners
+    /// hang on a limb and on the body gets copies of its body-side corners that carry the limb's part, so a lost limb takes the whole
+    /// triangle with it instead of stretching a sliver from the body to the point the shader throws lost corners to.</summary>
     public static CrowdLod Pack(Model model, IReadOnlyList<ModelPart> parts, byte[] partOfJoint)
     {
         var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var runs = new List<CrowdRun>();
         foreach (var part in parts.OrderBy(p => model.Materials[p.Material].DoubleSided))
         {
             var start = (uint)points.Count; runs.Add(new CrowdRun(part.Material, indices.Count, part.Indices.Length));
-            indices.AddRange(Reorder(part.Indices, part.Vertices.Length).Select(i => i + start));
+            var local = Reorder(part.Indices, part.Vertices.Length); var partOf = new uint[part.Vertices.Length];
             for (var i = 0; i < part.Vertices.Length; i++)
             {
                 ref var v = ref part.Vertices[i]; var s = part.Skin is { } skin ? skin[i] : new SkinVertex { Weights = Vector4.UnitX };
-                var (joints, weights) = PackWeights(s); points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOfJoint[MainJoint(s)] });
+                var (joints, weights) = PackWeights(s); partOf[i] = partOfJoint[MainJoint(s)]; points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOf[i] });
                 skins.Add(new CrowdSkin { Normal = Signed(new Vector4(v.Normal, 0)), Tangent = Signed(v.Tangent), Uv = v.Uv, Colour = Unsigned(v.Color) });
             }
+            var copies = new Dictionary<(uint Vertex, uint Part), uint>();
+            for (var t = 0; t + 2 < local.Length; t += 3)
+            {
+                uint a = partOf[local[t]], b = partOf[local[t + 1]], c = partOf[local[t + 2]];
+                if (a == b && b == c) continue;
+                var limb = SeamPart(a, b, c);
+                for (var k = t; k < t + 3; k++)
+                {
+                    var vi = local[k]; if (partOf[vi] == limb) continue;
+                    if (!copies.TryGetValue((vi, limb), out var copy))
+                    {
+                        copy = (uint)(points.Count - start); copies[(vi, limb)] = copy;
+                        points.Add(points[(int)(start + vi)] with { Part = limb }); skins.Add(skins[(int)(start + vi)]);
+                    }
+                    local[k] = copy;
+                }
+            }
+            indices.AddRange(local.Select(i => i + start));
         }
         return new CrowdLod([.. points], [.. skins], [.. indices], [.. runs]);
+    }
+
+    /// <summary>The part a seam triangle goes with: a limb before the body (255); between two limbs, the one most of its corners hang
+    /// on, the lower bit on a tie.</summary>
+    public static uint SeamPart(uint a, uint b, uint c)
+    {
+        if (a != 255 && (a == b || a == c)) return a;
+        if (b != 255 && b == c) return b;
+        var best = 255u; foreach (var p in (ReadOnlySpan<uint>)[a, b, c]) if (p != 255 && p < best) best = p;
+        return best;
     }
 
     public static int MainJoint(in SkinVertex s)
