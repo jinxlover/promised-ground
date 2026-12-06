@@ -2,6 +2,13 @@
 
 **What the user asked for** ✔: *"get a demo of the real game loop in to my hands next"* · *"the next demo needs to feature the full map and map generation, resources and resource generation on top of the other requirements pre established"* · *"2 hours would be considered short, think about how long it takes to beat vanilla factorio"*. This page says how it plays. ✔ is the user's; everything else is a first choice, and every number is on F1. Where longer designs say otherwise, this page wins for this demo.
 
+**v0.1.1 (6 December 2026): what changed in the loop. Wins over the lines below.**
+- **Landing:** a starter kit stands near the ship (farm, coal mine, iron mine, hand furnace, supply depot, ammunition works), crewed.
+- **The opening:** the bugs defend and watch. Colonies sit on rich ore fields, sized by the field; each wakes alone when attacked and fights alone. Three watcher groups look at the base from about 320 m. Clearing a colony frees its field and weakens the Hive. **The Hive turns to war** when you go for it, when half its colonies are lost, or after two hours. A Listening Post shows bugs and colonies as red dots on the small map.
+- **Supply:** trucks carry no ammunition. Belts or workers bring it from the works to the supply depot; runners carry it to ammo crates near the line; gun crews stack 10 shells by each gun. No "minutes of fighting" number.
+- **Late game:** steel from the advanced furnace (on power, after the research Steel) pays for the Construction Vehicle, the Ox and the howitzer tank.
+- Bug buildings grow only while Builder bugs work at them; bug holes stay open until blown in or filled by Engineers.
+
 ## The loop
 **Dig, make, carry, reach out, fight, run short, build the road, push, win or lose.** You destroy their headquarters or they destroy yours ✔. Nothing else ends a war.
 
@@ -30,7 +37,7 @@ Made from a name or number: 32 km as standard, headquarters 15 to 22 km apart �
 - **Roads** are what wheels have worn. On them trucks are up to 80% faster. The shortest way over a ford becomes the road, and the place to guard.
 - **Trucks are real:** kill one, and its load and driver are gone, and the line shows red where it happened. No trucks go into a cut line for two minutes, then they try again. A squad beside the road keeps it open.
 - **Squads ride** in an empty truck when told to move far. Squads and guns draw from a depot within 250 m by themselves. Whoever is short has one sign and one plain sentence why.
-- One line of supply answers one question: **how many minutes of fighting lie at the front?** The panel says that number.
+- *(Gone in v0.1.1: the "minutes of fighting" number.)* The Supply panel lists who carries what, and where a line is cut.
 
 ## Building, people, research
 Engineers build everything; you draw outlines and choose what is first ✔. They ride, build and mend by themselves and can be sent by hand. **Defences too:** a trench line drawn like a line of banks, and a bunker, both plain stand-ins with the same outline rules ✔ (*"build defences and works"*). Every squad has one engineer of its own who heaps banks where it stands and builds nothing else ✔.
@@ -42,7 +49,7 @@ The ship has **two lines**: one makes squads, new men for thin ones, Engineers, 
 Green ones open fire early, far and badly. Veterans, and squads with an officer in them or near, let them come closer and hit more ✔. Experience comes from living through fights. They take cover, help each other, fetch ammunition and shoot by themselves ✔. Classic orders, ghosts that tell the truth, formations ✔: `CONTROLS.md`.
 
 ## The Hive
-- **Passive until your side attacks** ✔. It digs, carries, grows and walks past. Its carriers cross your ground; that is how wars begin. **Not too soon:** for the first while (`hive.grace`, on F1) its carriers and new places keep away from your buildings, and the tutorial keeps your squads on hold fire until the step that explains it.
+- **Passive until your side attacks** ✔ *(v0.1.1: each colony wakes on its own; the Hive turns to war when attacked, when half its colonies fall, or after two hours)*. It digs, carries, grows and walks past. Its carriers cross your ground; that is how wars begin. **Not too soon:** for the first while (`hive.grace`, on F1) its carriers and new places keep away from your buildings, and the tutorial keeps your squads on hold fire until the step that explains it.
 - **It spreads over the planet.** Each nest place is a whole: tower, pit on a field, gardens, burrows, its own fighters. When one is full and food is left, its workers walk out, mostly towards the richest field that the link can reach, and raise the next. First numbers: 4,000 bugs at landing, a new place about every 40 minutes, a place feeds 1,500 bugs, **so the 20,000 that fit are alive after some ten hours if you leave it alone.**
 - **The link** ✔: 2 km round the Hive, 500 m round a tower, a Psybug carries a little of it. Outside every circle bugs lose heart and run wild. So it reaches you by towers, and a fallen tower is a hole in its reach.
 - **Awake, it makes war like somebody,** not in waves: it keeps a share at home, knows only what its bodies have seen, and sends force where it pays: roads, lone depots, mines, then camps, the ship when it is strong. It gathers out of sight, comes by more than one way when there is one, calls attacks back, carries its dead home and lives from them. Between great attacks it needs time, and you get it. Every body was grown from what it dug: **no free waves.**
