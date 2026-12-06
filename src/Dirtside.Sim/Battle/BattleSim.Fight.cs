@@ -30,7 +30,7 @@ public sealed partial class BattleSim
                 case FxKind.Goods: if (_w is not null) Handled(f); break;
                 case FxKind.Labour: if (_w is not null) Laboured(f); break;
                 case FxKind.Toil: if (_w is not null) Toiled(f); break;
-                case FxKind.Wall: if (_w is not null) HurtWall((int)f.P, f.Q, f.X, f.Z, f.Y, f.A, f.At); break;
+                case FxKind.Wall: if (_w is not null) WallStruck(f); break; // v0.1.1: each weapon by its vsBuildings, a flamer burns, a hole falls only to explosives (BattleSim.War.BugRules.cs)
                 case FxKind.Die: if (_b[f.A].Act != Act.Dead && !Spared(ref _b[f.A])) { if (_b[f.A].Side == Side.Bugs) Tally.ByRounds++; else Tally.Bled++; Kill(f.A, default, 0, f.At); } break;
                 case FxKind.Rocket: FireRocket(f); break; // Build 4: a rocket leaves the tube (BattleSim.Rockets.cs)
                 case FxKind.Decide: Log(f.P > 0 ? f.A : _b[f.A].Id, f.P > 0, f.P > 0 ? f.Q > 0 ? Side.Bugs : Side.Humans : _b[f.A].Side, (Choice)f.W, (Why)f.V, f.X, f.Z, f.B); break;
@@ -153,7 +153,7 @@ public sealed partial class BattleSim
                 var dmg = fl.Damage * hot * (DugIn(b) || b.InTrench ? fl.DugIn : 1) * (1 - 0.4f * d / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
                 _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f);
             } }
-        if (_w is not null) BurnInside(x, z, r, hot, at); // a port's man burns (BattleSim.War.Garrison.cs)
+        if (_w is not null) { BurnInside(x, z, r, hot, at); FlameWorks(x, z, r, fl.Damage * hot * MathF.Max(0, _d.Flamer.VsBuildings), by, at); } // a port's man burns (BattleSim.War.Garrison.cs); v0.1.1: our buildings in it burn (BattleSim.War.BugRules.cs)
         Air(now); if (_fireN < _fires.Length) _fires[_fireN++] = new Blaze { X = x, Z = z, R = r, Until = now + fl.Burn, Hot = fl.Hot * hot };
     }
 
@@ -217,6 +217,6 @@ public sealed partial class BattleSim
         CraterAt(x, z, kg, root, inside, at);         // the ground track (Battle/BattleSim.Crater.cs): obeys the floor
         ThrowNear(u, r);                              // the blast-rules track (Battle/BattleSim.Thrown.cs): lying corpses thrown again
         if (_w is not null) BreakWorks(x, z, near, far, at);  // the belt-bugs track (War/BattleSim.War.BreakWorks.cs): belts, arms, boxes
-        if (_w is not null) BlastWalls(x, z, damage, pen, near, by, at);
+        if (_w is not null) BlastWalls(x, z, damage * BlastVs(what), pen, near, by, at); // v0.1.1: times what burst's vsBuildings (BattleSim.War.BugRules.cs)
     }
 }

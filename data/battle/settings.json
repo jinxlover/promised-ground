@@ -1367,6 +1367,12 @@
     { "tab": "The Hive", "group": "Bug holes", "at": "hive.hive", "numbers": {
       "hole.fillSeconds": {"name": "Seconds for one Engineer team to fill a bug hole", "means": "", "range": [1, 600]},
       "hole.blast": {"name": "Blast damage that closes a bug hole", "means": "", "range": [1, 10000]} } },
+    { "tab": "The Hive", "group": "Digs", "at": "hive.hive", "numbers": {
+      "digCut.depth": {"name": "Dig: how deep it is cut (m)", "means": "", "range": [0, 6]},
+      "digCut.edge": {"name": "Dig: cut out to this share of its width", "means": "", "range": [0.2, 1], "more": true},
+      "digCut.turns": {"name": "Dig: turns of its spiral", "means": "", "range": [0.5, 6], "more": true},
+      "digCut.steps": {"name": "Dig: steps a turn", "means": "", "range": [1, 12], "step": 1, "more": true},
+      "digCut.under": {"name": "Dig: ground below its model (m)", "means": "The picture only.", "range": [0, 1], "more": true} } },
     { "tab": "Planet", "group": "Burrow heaps", "at": "hive.hive", "numbers": {
       "burrowHeap.wearAhead": {"name": "Burrow: worn ground ahead of it (m)", "means": "The picture only.", "range": [-20, 20], "more": true},
       "burrowHeap.wear": {"name": "Burrow: worn ground round it (m)", "means": "The picture only.", "range": [0, 60], "more": true},

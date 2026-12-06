@@ -194,19 +194,15 @@ public static class LiveRun
     /// <summary>Does to the picture's ground what the battle says happened to it, and presses the grass where bodies walk.</summary>
     private static void Dig(ISim sim, Earth earth)
     {
-        foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h); else if (h.Kind == HappeningKind.Built) Settle(h.What, h.X, h.Z);
-        if (sim.Tick <= 1 || sim.Tick == 20) foreach (ref readonly var p in sim.Places) if (p.Built >= 1 && (sim.Tick <= 1) == (p.Side == Side.Humans)) Settle(p.Kind, p.X, p.Z);
-        // Ground round what is built is worn; a chamber of the bugs, which has no model yet, is a mound with its mouth trodden in.
-        void Settle(int kind, double x, double z)
-        {
-            var k = sim.Kinds[kind]; if (k.Side == Side.Humans) { earth.Wear(x, z, 4.5f, 0.7f); return; }
-            if (k.Side != Side.Bugs || k.Radius < 3) return; earth.Look(x, z, out var rise, out _); earth.Wear(x, z, k.Radius * 1.5f, 0.9f); if (rise > 1) return;
-            var turn = x * 1.7 + z; earth.Mound(x, z, k.Radius * 0.95f, k.Height * 0.40f); for (var i = 0; i < 5; i++) { var a = turn + i * 1.1; earth.Mound(x + Math.Cos(a) * k.Radius * 0.55, z + Math.Sin(a) * k.Radius * 0.55, k.Radius * 0.42f, k.Height * 0.13f); }
-            earth.Crater(x + Math.Cos(turn + 5.2) * k.Radius * 0.75, z + Math.Sin(turn + 5.2) * k.Radius * 0.75, Math.Min(3.2f, k.Radius * 0.3f), 0.2f);
-        }
+        foreach (ref readonly var h in sim.Happenings) if (h.Kind == HappeningKind.Ground) earth.Apply(h); else if (h.Kind == HappeningKind.Built) Settle(sim.Kinds[h.What], earth, h.X, h.Z);
+        if (sim.Tick <= 1 || sim.Tick == 20) foreach (ref readonly var p in sim.Places) if (p.Built >= 1 && (sim.Tick <= 1) == (p.Side == Side.Humans)) Settle(sim.Kinds[p.Kind], earth, p.X, p.Z);
         var b = sim.Bodies; for (var i = (int)(sim.Tick % 32); i < b.Length; i += 32)
             if (b[i].Lift < 0.1f && b[i].Velocity.LengthSquared() > 0.1f) earth.Trample(b[i].X, b[i].Z, Math.Clamp(sim.Kinds[b[i].Kind].Radius, 0.35f, 1.6f), 0.4f);
     }
+
+    /// <summary>The ground round what is built is worn. v0.1.1 (A1 W6, track bugrules): nothing under a bug work: no mound (it jumped when the work finished) and no grey wear; each
+    /// work stands on the rules' own ground (a burrow's heap, a dig's cut, a hole's crater).</summary>
+    internal static void Settle(KindInfo k, Earth earth, double x, double z) { if (k.Side == Side.Humans) earth.Wear(x, z, 4.5f, 0.7f); }
 
     private static Options Parse(string[] args)
     {

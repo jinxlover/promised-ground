@@ -30,6 +30,10 @@ public sealed partial class BattleData
     /// <summary>A1.10 (bugrules W2): an open bug hole stays open until closed. FillSeconds: one Engineer team's seconds to fill it with shovels; Blast: explosive damage that closes it.</summary>
     public sealed record HoleData(float FillSeconds = 30, float Blast = 400);
 
+    /// <summary>A1.7 (bugrules W2): a dig (hive_pit) is cut into the ground as it is raised: shelves on a spiral of Turns turns, Steps steps a turn, from its rim (Edge: share of its half
+    /// width) down to Depth m at its middle; Under: m the shelves lie below its model (Earth.Spiral).</summary>
+    public sealed record DigCutData(float Depth = 2, float Edge = 0.84f, float Turns = 2.2f, int Steps = 3, float Under = 0.15f);
+
     /// <summary>The heap round a burrow's mouth (was written in BattleSim.Muster.cs HeapBurrow). Ground worn Wear m round a point WearAhead m ahead, by Worn; mounds; a crater Mouth m
     /// at the mouth and one BehindCrater m, Behind m behind it.</summary>
     public sealed record BurrowHeapData(float WearAhead = 3, float Wear = 13, float Worn = 0.95f, float Mouth = 3.2f, float Behind = 1.2f, float BehindCrater = 2.2f, MoundData[]? Mounds = null)
