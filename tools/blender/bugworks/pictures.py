@@ -105,20 +105,20 @@ def vents_of(place, at=(0, 0, 0), yaw=0.0):
 
 def glow(place, at=(0, 0, 0), yaw=0.0, strength=1.0):
     """Night: a slow, faint breathing glow in the vents, pale amber (never neon green)."""
-    m = flat("ventglow", (1.0, .74, .46), emit=6.0 * strength)
+    m = flat("ventglow", (1.0, .78, .55), emit=1.6 * strength)
     for x, y, z, r in vents_of(place, at, yaw):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=r * .9, location=(x, y, z - r * .4), segments=10, ring_count=6); bpy.context.active_object.data.materials.append(m)
-        l = bpy.data.objects.new("vent", bpy.data.lights.new("vent", "POINT")); l.data.energy = 40 * strength * max(.4, r * 2); l.data.color = (1.0, .74, .46); l.data.shadow_soft_size = r; l.location = (x, y, z + .3); bpy.context.scene.collection.objects.link(l)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r * .8, location=(x, y, z - r * .9), segments=10, ring_count=6); bpy.context.active_object.data.materials.append(m)
+        l = bpy.data.objects.new("vent", bpy.data.lights.new("vent", "POINT")); l.data.energy = 14 * strength * max(.4, r * 2); l.data.color = (1.0, .74, .46); l.data.shadow_soft_size = r; l.location = (x, y, z + .3); bpy.context.scene.collection.objects.link(l)
 
 
-FIGURES = {"soldier_rifle": (.24, .21, .17)}   # a plain coat for scale (its own team colours are the game's)
+FIGURES = {"soldier_rifle": (.24, .21, .17), "bug_biter": (.16, .11, .08), "bug_porter": (.2, .15, .1)}   # a plain coat for scale (its own team colours are the game's)
 
 
 def glb(name, at=(0, 0, 0), yaw=0.0, colour=None):
     """A model of the game (bug bodies, a soldier, the spires) for size and company."""
     before = set(bpy.context.scene.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, name + ".glb")); new = [o for o in bpy.context.scene.objects if o not in before]
     roots = [o for o in new if o.parent is None]
-    for o in roots: o.location = (at[0], -at[2], at[1]); o.rotation_euler = (0, 0, yaw)
+    for o in roots: o.location = (at[0], -at[2], at[1] + ground_height(at[0], at[2])); o.rotation_euler = (0, 0, yaw)
     colour = colour or FIGURES.get(name)
     if colour:
         m = flat("standin_" + name, colour, rough=.6)
@@ -135,19 +135,22 @@ def box(hw, hd, h, at, colour=(.20, .14, .17), band=(.10, .32, .16)):
 
 # ------------------------------------------------------------------------------------------------ the stage
 
-def stage(light="day", ground=True, res=(1600, 900), samples=14):
+SAMPLES = 14
+
+
+def stage(light="day", ground=True, res=(1600, 900), samples=None):
     """The approved planet look: ember sky, low warm sun (look.sun, sunElevation 24), living fungus ground. dusk: low red sun; night: the vents."""
-    bpy.ops.wm.read_factory_settings(use_empty=True); _FUNGUS.clear(); HOLES.clear(); GROUNDS.clear(); sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4
+    bpy.ops.wm.read_factory_settings(use_empty=True); _FUNGUS.clear(); HOLES.clear(); GROUNDS.clear(); sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = samples or SAMPLES; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4
     sc.render.threads_mode = "FIXED"; sc.render.threads = 8; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.render.resolution_x, sc.render.resolution_y = res
     w = bpy.data.worlds.new("sky"); w.use_nodes = True; bg = w.node_tree.nodes["Background"]; hz = LOOK["horizon"]; sky = LOOK["sky"]; m = max(sky)
     if light == "day": bg.inputs[0].default_value = (.5 + sky[0] / m * .3, .5 + sky[1] / m * .3, .5 + sky[2] / m * .3, 1); bg.inputs[1].default_value = .55
     elif light == "dusk": bg.inputs[0].default_value = (hz[0] * .5, hz[1] * .45, hz[2] * .55, 1); bg.inputs[1].default_value = .45
-    elif light == "night": bg.inputs[0].default_value = (.012, .012, .02, 1); bg.inputs[1].default_value = 1.0
+    elif light == "night": bg.inputs[0].default_value = (.03, .03, .045, 1); bg.inputs[1].default_value = 1.0
     else: bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1.0   # "white": silhouettes
     sc.world = w
     if light in ("day", "dusk", "night"):
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); su = LOOK["sun"]; ms = max(su); t = LOOK["sunToward"]; el = {"day": LOOK["sunElevation"], "dusk": 5, "night": 40}[light]
-        sun.data.color = (1, .75, .6) if light == "dusk" else (.55, .62, .8) if light == "night" else (su[0] / ms, su[1] / ms, su[2] / ms); sun.data.energy = {"day": 4.4, "dusk": 2.0, "night": .05}[light]; sun.data.angle = .03
+        sun.data.color = (1, .75, .6) if light == "dusk" else (.55, .62, .8) if light == "night" else (su[0] / ms, su[1] / ms, su[2] / ms); sun.data.energy = {"day": 4.4, "dusk": 2.0, "night": .16}[light]; sun.data.angle = .03
         az = math.atan2(-t[1], t[0]); sun.rotation_euler = (math.radians(90 - el), 0, az + math.pi / 2); sc.collection.objects.link(sun)
     if ground and light != "white":
         bpy.ops.mesh.primitive_plane_add(size=8000, location=(0, 0, -.02)); g = bpy.context.active_object; g.data.materials.append(fungus()); g.name = "ground"
@@ -227,6 +230,16 @@ def shoot(cam, target, az, el, width, res):
     sc.render.resolution_x, sc.render.resolution_y = res
 
 
+def ground_height(x, z):
+    """The rules' ground of this scene at a point (for figures standing on a heap)."""
+    y = 0.0
+    for h, a, yaw, r in GROUNDS:
+        dx, dz = x - a[0], z - a[2]
+        if abs(dx) > r or abs(dz) > r: continue
+        c, s_ = math.cos(yaw), math.sin(yaw); y += h(dx * c - dz * s_, dx * s_ + dz * c)
+    return y
+
+
 def finish_land(cell=None):
     """One mesh of the rules' ground under every work of the scene (heaps and craters summed, digs cut out), and the far ground
     plane opened round it, so nothing below the plain land is hidden."""
@@ -235,13 +248,7 @@ def finish_land(cell=None):
     pts = [(a[0], a[2], r) for h, a, y, r in GROUNDS] + [(x, z, r + 2) for x, z, r in HOLES]
     x0 = min(x - r for x, z, r in pts) - 2; x1 = max(x + r for x, z, r in pts) + 2; z0 = min(z - r for x, z, r in pts) - 2; z1 = max(z + r for x, z, r in pts) + 2
     cell = cell or max(.35, max(x1 - x0, z1 - z0) / 320); nx, nz = int((x1 - x0) / cell) + 1, int((z1 - z0) / cell) + 1; x1, z1 = x0 + nx * cell, z0 + nz * cell
-    def height(x, z):
-        y = 0.0
-        for h, a, yaw, r in GROUNDS:
-            dx, dz = x - a[0], z - a[2]
-            if abs(dx) > r or abs(dz) > r: continue
-            c, s_ = math.cos(yaw), math.sin(yaw); lx, lz = dx * c - dz * s_, dx * s_ + dz * c; y += h(lx, lz)
-        return y
+    height = ground_height
     vs = [(x0 + i * cell, -(z0 + j * cell), height(x0 + i * cell, z0 + j * cell) - .01) for j in range(nz + 1) for i in range(nx + 1)]; fs = []
     for j in range(nz):
         for i in range(nx):

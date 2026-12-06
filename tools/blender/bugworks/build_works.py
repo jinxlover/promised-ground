@@ -131,7 +131,7 @@ def throat(k, H0, open_=1.0, plug_broken=False, seed=5):
     n = det(k, 12, 5); pts = [(math.cos(a) * R * 1.05, gy(math.cos(a) * R * 1.05, mz + math.sin(a) * R * 1.05) + .15 + 1.0 * math.sin((a - math.pi) / math.pi * math.pi) ** .6 * (1 if open_ >= 1 else .5), mz + math.sin(a) * R * 1.05) for a in [math.pi + i * math.pi / n for i in range(n + 1)]]
     sweep(k, pts, .55, .55, "paste", n=6, g0=.08, g1=.22, flat=1.4)
     # the packed apron on the crater's slopes
-    polar(k, lambda r, a: gy(math.cos(a) * r, mz + math.sin(a) * r) + .09, R * 1.25, M * 1.3, det(k, 4, 1), det(k, 32, 10), lambda r, a, y, s: ("paste", .3, 0), c=(0, 0, mz))
+    polar(k, lambda r, a: gy(math.cos(a) * r, mz + math.sin(a) * r) + .09, R * 1.25, M * 1.02, det(k, 3, 1), det(k, 32, 10), lambda r, a, y, s: ("paste", .3, 0), c=(0, 0, mz))
     # the collar: shell plates round the throat, set in resin, copper stubs between them
     n = det(k, 9, 5)
     for i in range(n):
@@ -158,7 +158,7 @@ def burrow_skin(k, H0, slump=0.0, torn=0.0):
         base = gr.burrow_ground(x, z); e = min(1.0, base / .5); return base - H0 + (.16 - .12 * slump) * e - .35 * (1 - e)   # fallen: the skin sags onto the heap
     def pick(x, z, y):
         base = gr.burrow_ground(x, z)
-        if base < .02 or mouth_s(x, z) < 1.25 or max(abs(x), abs(z)) > reach: return None
+        if base < .02 or mouth_s(x, z) < 1.0 or max(abs(x), abs(z)) > reach: return None
         if torn and wob(17, x * .5, z * .5) > 1 - torn * 2: return None
         return ("turf", .55 + .2 * min(1, base / 2.3), 0)
     field(k, h, -R, R, -R, R, cell, pick)
@@ -478,13 +478,13 @@ def put(P, name, folder, mats, at=(0, 0, 0), yaw=0.0, level=0, built=1.0, health
 def builders(P, at, r, n=2, seed=1):
     """Builder bugs at a growing work (owner answers 3, A6.7): an existing bug body as the stand-in, splashed grey (the Mason)."""
     out = []
-    for i in range(n): a = 2.2 + i * 1.3 + gr.rnd(seed, i); out += P.glb("bug_shoveller", (at[0] + math.cos(a) * r, at[1], at[2] + math.sin(a) * r), yaw=-a + math.pi / 2, colour=(.42, .40, .36))
+    for i in range(n): a = 2.2 + i * 1.3 + gr.rnd(seed, i); out += P.glb("bug_porter", (at[0] + math.cos(a) * r, at[1], at[2] + math.sin(a) * r), yaw=-a + math.pi / 2, colour=(.46, .44, .40))
     return out
 
 
 def size_marks(P, at, r):
-    """A rifleman and a Porter beside it, for size."""
-    P.glb("soldier_rifle", (at[0] + r + 1.5, at[1], at[2] + 2), yaw=.6); P.glb("bug_porter", (at[0] + r + 3.5, at[1], at[2] - 1.5), yaw=2.0)
+    """A rifleman and a Biter beside it, for size."""
+    P.glb("soldier_rifle", (at[0] + r + 1.5, at[1], at[2] + 2), yaw=.6); P.glb("bug_biter", (at[0] + r + 3.5, at[1], at[2] - 1.5), yaw=2.0)
 
 
 def views(P, name, folder, pics, tag, focus_y=None):
@@ -608,7 +608,7 @@ def main():
     if what == "build":
         write_all(names, folder); ok = check(folder); sys.stdout.flush(); os._exit(0 if ok else 1)
     import pictures as P  # noqa: E402 (needs bpy)
-    os.makedirs(pics, exist_ok=True); tag = lambda n: f"r{rnd_}_{n}"
+    P.SAMPLES = int(opt("--samples", "14")); os.makedirs(pics, exist_ok=True); tag = lambda n: f"r{rnd_}_{n}"
     if what == "render":
         for n in names:
             views(P, n, folder, pics, tag(n))

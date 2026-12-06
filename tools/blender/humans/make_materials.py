@@ -230,8 +230,8 @@ def shell(s):
 @layer("copperrib", 1.0)
 def copperrib(s):
     """Copper grown into a rib: dark brown, fine ribs along it, and green only down in the seams between them."""
-    t = (X * 18 + (noise(171, 2.6, 1, 8) - .5) * .4) % 1; seam = step(np.minimum(t, 1 - t), .12, .03); n1, n2 = noise(172, 2.0, 2), noise(173, 1.3, 30)
-    base = mix(rgb(70, 46, 30), rgb(104, 70, 44), step(n1, .3, .7)); base = mix(base, rgb(132, 92, 58), step(n2, .7, .8) * .4); base = mix(base, rgb(58, 132, 98), seam * .85)
+    t = (X * 12 + (noise(171, 2.6, 1, 8) - .5) * .4) % 1; seam = step(np.minimum(t, 1 - t), .2, .07); n1, n2 = noise(172, 2.0, 2), noise(173, 1.3, 30)
+    base = mix(rgb(70, 46, 30), rgb(104, 70, 44), step(n1, .3, .7)); base = mix(base, rgb(132, 92, 58), step(n2, .7, .8) * .4); base = mix(base, rgb(64, 150, 108), seam * .9)
     return base, .42 + .3 * seam, .75 - .5 * seam, np.sin(t * np.pi) * .004 - seam * .003 + n2 * .0006
 
 
