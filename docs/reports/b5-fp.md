@@ -12,12 +12,17 @@ The task text's setup line said `-b art/b5-fp` for the code worktree; EXEC5 says
 - [x] 5 AAA feel (numbers in steer.json "held", all already given settings lines by C0): recoil MOVES the rules' aim (kickPitch 0.6 deg, kickYaw 0.25 deg a shot, recover 6 deg/s, BattleSim.Steer.cs), the picture shows it eased plus a small view shake; ADS eases in over adsTime 0.18 s; walking bob tied to his real speed, breath when still, arms lag the mouse (lag 0.06 s), kick back and up settling over 0.12 s; sprint pose (his run clip's arms, sprintDrop, sprintTilt); the SLIDE (crouch while sprinting, 0.8 s, 1.3x his run easing to a crouched walk, ends crouched; a new Shift press stands him up); hit marks (hitMark 0.15 s) and a red kill mark (killMark 0.5 s) with a sound (`kill_mark` in audio.json, the existing ui_click takes, no new sound); the crosshair hides down the sights; the eye eases between stances.
 - [x] 6 Engineers' kit (work.json "kit", `KitPiece`): folding entrenching tool slanted on the pack, pick upright on the left with its head at shoulder height, wire cutters on the right hip, two rolled sandbags under the pack. Plain boxes in clear colours. Handles/HandleLong gone.
 - [x] 7 Folding entrenching tool for EVERYONE who digs (Engineers, workers, riflemen): in his hands while digging, off the pack meanwhile; the long trench shovel gone; drawn to work.json tool.far 160 m. New dig clips (make_clips.py DIG: on bent knees, set, chop, lever, flick left; same 1.6 s and drive/throw times). Dirt puffs moved to where the short blade is.
-- [ ] 8 Art (art branch): see "Art" below.
+- [x] 8 Art (art branch, round 1, NOT approved): see "Art" below.
 - [x] 9 Checks: see below.
 - [x] 10 The capture command for the lead: below.
 
 ## How the first-person models are found
 A man's own first-person art goes in by name, per kind, and plays his clips and wears his textures: `assets/models/<kind>.fp.glb` (arms and rifle) and `<kind>.legs.glb` (body below the eye, no head), each with a `.body.json` that is his own (same acts, same parts). Until those files land (owner's yes), his own crowd body stands in: its arms and rifle alone in the held view (every triangle of a man is one part now, so they cut out cleanly), the rest with its head hidden. The brief named the file `fp_arms.glb`; I used `soldier_rifle.fp.glb` so the same rule serves every kind of man.
+
+## Art (round 1; never called approved)
+`tools/blender/humans/build_fp.py` (track) cuts, from our own rifleman on the shipped skeleton: `soldier_rifle.fp.glb` (forearms, hands and rifle, cut at the elbows and closed, plain iron sights added: a taller front post and two rear ears) and `soldier_rifle.legs.glb` (his body without its head, collar closed), each with a copy of his body.json. Committed on `art/b5-fp` (c48e54f) only. With them present the game's load check passes (HeldViewTests.First_person_models_load_when_they_are_there, seen failing once on a broken file).
+Stills from the eye, placed by the game's own rules, in `E:/Dirtside-data/build5-prep/fp-renders/round1/`: fp_1_hip, fp_2_sights, fp_3_reload, fp_4_sprint, fp_5_legs_standing, fp_6_legs_walking, fp_7_models_outside (`OWNER_LOOP.md` beside them, with three questions). Blender CPU, shape renders on grey ground (the planet look is not approved). No new motion was needed, so Kimodo was not used: the hands play his own aim, fire, reload and run clips; the dig strokes were keyed in make_clips.py.
+What the renders taught the code: the sprint lifts the run clip's carry to the hip spot (else the rifle hangs out of sight), sprintDrop is 0 and no extra muzzle dip; down the sights the eye is held.sights 0.093 m above the grip, on the new front post (the old stand-in rifle shows its own block there).
 
 ## Files outside my list (one line each)
 - `Orders.cs` (joint): `SteerNow` gains `KickPitch, KickYaw, Slide` at the end (defaults 0).
@@ -25,7 +30,7 @@ A man's own first-person art goes in by name, per kind, and plays his clips and 
 - `shaders/crowd_velocity.vert`: material bit 32 (held) = moves with the camera (zero velocity).
 - `Render/MeshPass.cs`: `BodyName` also maps `x.fp` / `x.legs` to x's textures.
 - `Play/PlaySound.cs`: plays `kill_mark` once per new `DirectHud.Kills`. `data/audio.json`: `kill_mark` (ui_click takes, -10 dB).
-- `Play/PlaySmoke.Script.cs`: script words `rightdown`, `rightup`. `tests/.../B4WorkerLookTests.cs`: `ShovelFar` is now `ToolFar`.
+- `Play/PlaySmoke.Script.cs`: script words `rightdown`, `rightup`. `data/battle/steer.json`: held.sights [0, -0.093, 0.25], held.sprintDrop 0 (both already had settings lines). `tests/.../B4WorkerLookTests.cs`: `ShovelFar` is now `ToolFar`.
 
 ## Checks (each broken once on purpose, seen failing for the right reason, put back, seen passing)
 Run with `python tools/run.py --max 3 -- dotnet test ... --no-build --filter ...`:
@@ -56,3 +61,9 @@ Run with `python tools/run.py --max 3 -- dotnet test ... --no-build --filter ...
 1. The kill sound is the interface click, louder (no new sound without your yes). Want a new one on the listening board?
 2. While a man fires a rocket in first person, the tube is still drawn on his shoulder from his own body (gear stays); it may pass close to the eye. Fine, or should the tube be held in the hands' own view too?
 3. Recoil returns fully to where you aimed (6 degrees a second). Call of Duty returns only part of the way; say if you want that.
+4. Looking down you mostly see his chest plates and belt (the soldier is bulky); his legs show past them as he walks. Keep, or set his body further back (held.eyeForward)?
+5. The art round 1 questions are in `E:/Dirtside-data/build5-prep/fp-renders/OWNER_LOOP.md`.
+
+## Not done / for the lead
+- The art is not joined: it waits for the owner's yes (then merge `art/b5-fp`; the code picks the files up by name, nothing else to change).
+- The one hidden capture (above) is the lead's. Agents never ran the game.
