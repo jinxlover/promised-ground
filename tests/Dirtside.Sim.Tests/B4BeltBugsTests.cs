@@ -23,7 +23,7 @@ public class B4BeltBugsTests
     {
         var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 50, Works: false), With(changed)); var w = War(s);
         foreach (var r in new[] { "logistics" }) w.Known.Add(r); w.Ship.Has[(int)Good.Iron] += 500; w.Ship.Has[(int)Good.Copper] += 200;
-        var at = new Vector2(w.Ship.X - 150, w.Ship.Z + 150); Assert.Equal(0, (int)Call(s, "FoundYard", at)!); var g = w.Yards.Grids[0]!; var c = g.Map.N / 2;
+        var at = new Vector2(w.Ship.X - 100, w.Ship.Z + 100); Assert.Equal(0, (int)Call(s, "FoundYard", at)!); /* Build 5: inside the ship's influence (200 m) */ var g = w.Yards.Grids[0]!; var c = g.Map.N / 2;
         Vector2 a = Cell(s, c, c), b = Cell(s, c + 7, c); var o = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: Kind(s, "belt")); Assert.True(s.CanBuild(o).Can, s.CanBuild(o).Why);
         s.Give(o); s.Step(); Assert.Equal(8, g.Pending.Count); foreach (var id in g.Pending) g.Works.Finish(id); g.Pending.Clear(); s.Step(); // the run is made
         for (var x = 0; x < 8; x++) { var slot = g.Works.Things[g.Map.Top[g.Map.At(c + x, c)] - 1].Slot; g.Works.Load(slot, 0, (int)Good.IronOre); g.Works.Load(slot, 1, (int)Good.IronOre); }
