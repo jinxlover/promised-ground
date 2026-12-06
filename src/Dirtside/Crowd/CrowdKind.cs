@@ -218,6 +218,43 @@ public sealed class CrowdKind
         (new Vector3(-r * 0.55f, h * 0.45f, r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 0.55f, h * 0.45f, -r * 0.64f), new Vector3(r * 1.1f, h * 0.12f, 0.05f)), (new Vector3(-r * 1.65f, h * 0.45f, 0), new Vector3(0.05f, h * 0.12f, r * 0.66f)),
         .. new[] { 1.1f, -0.7f, -1.3f }.SelectMany(x => new[] { -1, 1 }.Select(s => (new Vector3(x * r, h * 0.17f, s * r * 0.60f), new Vector3(r * 0.24f, h * 0.17f, r * 0.12f))))]));
 
+    /// <summary>Build 5 (item 20, the sower track): the Sower, drawn for a truck body the rules mark as one (BodyView.Look 1). STAND-IN until the model art is approved (vehicles-wire W4
+    /// wires it): the truck's boxes with a slatted blast plate behind the cab, a turntable post on the bed and, riding it as the Ox's turret and gun ride its hull (CrowdPieces.cs), a box
+    /// rack of 4 x 4 open rails that faces forward over the cab and tilts with the rack's elevation. Its 16 rods (one a rocket) and its two legs are drawn by the crowd (CrowdPart.cs).
+    /// Readable: cab in front, rack up or down, how many rockets are left, legs down or up. Each colour is its own tinted material; the band at the rack's mouth is orange here (the
+    /// model's band wears the scheme's band zone, CrowdPaint.SowerBand).</summary>
+    public static CrowdKind Sower(KindInfo truck, Action<string> say)
+    {
+        float h = truck.Height, r = truck.Radius; var info = truck with { Name = "sower" };
+        (string Material, Vector4 Tint)[] paints = [("metal", new(0.10f, 0.10f, 0.105f, 1)), ("metal", new(0.05f, 0.05f, 0.055f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.24f, 0.24f, 0.25f, 1))];
+        var body = new List<(Vector3, Vector3)> { (new(r * 1.05f, h * 0.58f, 0), new(r * 0.45f, h * 0.40f, r * 0.62f)), (new(r * 1.62f, h * 0.36f, 0), new(r * 0.16f, h * 0.16f, r * 0.55f)), (new(-r * 0.35f, h * 0.31f, 0), new(r * 1.35f, h * 0.06f, r * 0.66f)) };
+        var dark = new List<(Vector3, Vector3)>(); foreach (var x in new[] { 1.1f, -0.7f, -1.3f }) foreach (var s in new[] { -1, 1 }) dark.Add((new(x * r, h * 0.17f, s * r * 0.60f), new(r * 0.24f, h * 0.17f, r * 0.12f)));
+        for (var k = 0; k < 5; k++) dark.Add((new(r * 0.52f, h * 0.62f + k * h * 0.075f, 0), new(0.04f, h * 0.025f, r * 0.6f))); // the blast plate's slats behind the cab
+        foreach (var s in new[] { -1, 1 }) dark.Add((new(-r * 1.55f, h * 0.42f, s * r * 0.62f), new(0.14f, h * 0.06f, 0.14f))); // the legs' sockets at the back corners
+        var hull = Generated("sower", [body, dark], paints, new Vector3(-r * 1.7f, 0, -r * 0.7f), new Vector3(r * 1.8f, h, r * 0.7f));
+        var post = Generated("sower_turntable", [[(new(0, 0.42f, 0), new(0.28f, 0.42f, 0.28f))], [(new(0, 0.86f, 0), new(0.55f, 0.04f, 0.55f))]], paints, new Vector3(-0.6f, 0, -0.6f), new Vector3(0.6f, 0.9f, 0.6f));
+        var rack = new List<(Vector3, Vector3)> { (new(0.4f, 0, 0.47f), new(1.1f, 0.33f, 0.03f)), (new(0.4f, 0, -0.47f), new(1.1f, 0.33f, 0.03f)), (new(0.4f, 0.33f, 0), new(1.1f, 0.03f, 0.47f)), (new(0.4f, -0.33f, 0), new(1.1f, 0.03f, 0.47f)) };
+        foreach (var y in new[] { -0.16f, 0f, 0.16f }) rack.Add((new(0.4f, y, 0), new(1.05f, 0.012f, 0.46f))); foreach (var z in new[] { -0.24f, 0f, 0.24f }) rack.Add((new(0.4f, 0, z), new(1.05f, 0.32f, 0.012f))); // the rails
+        var band = new List<(Vector3, Vector3)> { (new(1.46f, 0, 0.48f), new(0.05f, 0.35f, 0.02f)), (new(1.46f, 0, -0.48f), new(0.05f, 0.35f, 0.02f)), (new(1.46f, 0.35f, 0), new(0.05f, 0.02f, 0.48f)), (new(1.46f, -0.35f, 0), new(0.05f, 0.02f, 0.48f)) };
+        var frame = Generated("sower_rack", [[], rack, band], paints, new Vector3(-0.7f, -0.4f, -0.5f), new Vector3(1.6f, 0.4f, 0.5f));
+        var kind = Bake(info, hull, say); kind.Pieces = [Bake(info with { Name = "sower_turntable" }, post, say), Bake(info with { Name = "sower_rack" }, frame, say)];
+        kind.TurretAt = new Vector3(-0.8f, h * 0.37f, 0); kind.GunAt = new Vector3(0, 2.9f - h * 0.37f, 0); return kind; // the rack's pivot 2.9 m up and 0.8 m behind the middle (BattleSim RackUp, RackBack)
+    }
+
+    /// <summary>The Sower's rods in its rack (BattleSim.War.Armed.cs): where rod <paramref name="k"/> of 16 lies in the rack's frame (+X along the rails).</summary>
+    public static Vector3 SowerRod(int k) => new(0.35f, -0.24f + 0.16f * (k / 4 % 4), -0.36f + 0.24f * (k % 4));
+
+    /// <summary>A model of tinted boxes: each list wears its own of <paramref name="paints"/>.</summary>
+    private static CrowdSource Generated(string name, List<(Vector3, Vector3)>[] parts, (string Material, Vector4 Tint)[] paints, Vector3 min, Vector3 max)
+    {
+        var model = new Model
+        {
+            Path = "generated:" + name, Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
+            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => (b, i)).Where(p => p.b.Count > 0).Select(p => Boxes(p.b) with { Material = p.i })])], BoundsMin = min, BoundsMax = max, Radius = MathF.Max(max.Length(), min.Length()),
+        };
+        return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
+    }
+
     /// <summary>STAND-IN for the Plough (plan J section 5; metres, +X the front): a white blade in front, a big toothed digging wheel behind, a low black cab with our one orange roof plate.
     /// 9 m long, 3.4 wide and high. Each colour is its own tinted material, so the parts read apart (one painted look would make it all one colour).</summary>
     private static CrowdSource Plough()

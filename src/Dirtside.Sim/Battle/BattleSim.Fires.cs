@@ -7,8 +7,13 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const byte SmokeShell = 6, BugHe = 9; /* BugHe: the Glue bug's HE grenade, a blast of its own number so that counts can tell it */ private readonly Battery[] _batteries; private readonly Cloud[] _clouds = new Cloud[128]; private int _cloudN;
-    /// <summary>Fires a Flame bug left: where, how far they reach, until when, and how hot (a second).</summary>
-    private readonly Blaze[] _fires = new Blaze[128]; private int _fireN;
+    /// <summary>Fires a Flame bug left, and (Build 5) the fires each of the Sower's rockets leaves: where, how far they reach, until when, and how hot (a second). Six Sowers
+    /// rippling together leave 96 at once; past the end a new fire takes the place of the one that goes out first (counted in <see cref="FiresLost"/>).</summary>
+    private readonly Blaze[] _fires = new Blaze[256]; private int _fireN;
+    /// <summary>Fires that found the list full and took the place of the one nearest its end (for checks).</summary>
+    public int FiresLost { get; private set; }
+    /// <summary>Fires burning now (for checks).</summary>
+    public int FiresBurning => _fireN;
 
     private Battery[] MakeBatteries()
     {
@@ -74,6 +79,7 @@ public sealed partial class BattleSim
     public FireGuess Guess(in Told fire)
     {
         if (GunTankOf(fire.Group) is >= 0 and var tank) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? GunTankGuess(tank, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // a howitzer tank (BattleSim.War.GunTank.cs)
+        if (SowerOf(fire.Group) is >= 0 and var sower) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? SowerGuess(sower, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // the Sower (BattleSim.War.Armed.cs)
         if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length) return new FireGuess(false, "Only guns can do that", 0, 0, 0, 0, 0, 0, false, 0, 0); if (!float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0);
         var y = _batteries[fire.Group - Infantry]; var d = KindOf(y); Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); var left = 0; var shells = 0; var salvos = Salvos(fire.What); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; left += t.Rounds; if (Crewed(t, out _) >= 2) shells += Math.Min(salvos, t.Rounds); }
         var seen = p.Guns > 0 && Watched(p.Mid.X, p.Mid.Y); var smoke = fire.Kind == OrderKind.Smoke; var spread = smoke ? d.Settled : seen ? d.First : d.Blind; return new FireGuess(p.Can, p.Why, p.Wait + p.Flight, spread, shells, left, p.Guns == 0 ? 0 : Inside(p, spread * 0.5f, Side.Bugs), smoke || p.Guns == 0 ? 0 : Inside(p, d.Danger + spread, Side.Humans), seen, p.Deep, p.Wide);
@@ -81,7 +87,8 @@ public sealed partial class BattleSim
 
     public int CopyStakes(in Told fire, Span<Vector2> into, out FireNow block)
     {
-        block = default; if (GunTankOf(fire.Group) is >= 0 && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { var (x, z) = FireSpot(fire); into[0] = new Vector2(x, z); block = new FireNow(true, false, Watched(x, z), x, z, x, z, 0, 0, 1, Salvos(fire.What) == int.MaxValue ? -1 : Salvos(fire.What)); return 1; }
+        block = default; if (SowerOf(fire.Group) is >= 0 && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { into[0] = new Vector2((fire.X + fire.ToX) / 2, (fire.Z + fire.ToZ) / 2); block = new FireNow(true, false, Watched(into[0].X, into[0].Y), fire.X, fire.Z, fire.ToX, fire.ToZ, 0, 0, 1, -1); return 1; } // the Sower: its spot or the line it walks
+        if (GunTankOf(fire.Group) is >= 0 && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { var (x, z) = FireSpot(fire); into[0] = new Vector2(x, z); block = new FireNow(true, false, Watched(x, z), x, z, x, z, 0, 0, 1, Salvos(fire.What) == int.MaxValue ? -1 : Salvos(fire.What)); return 1; }
         if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(_batteries[fire.Group - Infantry], fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
         block = Block(p, fire.Kind == OrderKind.Smoke, Watched(p.Mid.X, p.Mid.Y), p.Wait + p.Flight, p.Wait + p.Flight, Salvos(fire.What)); return n;
     }
@@ -91,6 +98,7 @@ public sealed partial class BattleSim
     public FireNow Firing(int group)
     {
         if (GunTankOf(group) is >= 0 and var tank) return GunTankFiring(tank);
+        if (SowerOf(group) is >= 0 and var sower) return SowerFiring(sower);
         if (group < Infantry || group >= Infantry + _batteries.Length || !_batteries[group - Infantry].Firing) return default; var y = _batteries[group - Infantry]; var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
         return Block(y.Plan, y.Smoke, y.Seen, land - now, land - from, y.Salvos == int.MaxValue ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0));
     }
@@ -163,12 +171,23 @@ public sealed partial class BattleSim
         b.Asleep = b.Down = b.Stable = true; b.Bleed = 0; b.Broken = b.Up = false; b.VX = b.VZ = 0; b.Work = 0; b.Target = -1; if (b.Hp <= 0) b.Hp = 1; if (b.Carries >= 0) Put(i); b.Load = 0; Do(ref b, Act.Wounded);
     }
 
-    /// <summary>Men standing in a fire a Flame bug left burn, and want out.</summary>
+    /// <summary>Build 5: the fire one of the Sower's rockets leaves where it burst (weapons.json salvo fireR, fireSeconds, fireHot). It burns bugs and our men alike, and the dead bugs
+    /// lying in it are ashed: nothing is left for the carriers (BattleSim.Flame.cs Ash). The picture's fire is the Fire happening. One thread.</summary>
+    private void SalvoFire(float x, float z, int by, float at)
+    {
+        var sv = _d.Salvo; if (sv is null || sv.FireR <= 0 || sv.FireSeconds <= 0) return; var now = _tick * Dt; Air(now);
+        var fire = new Blaze { X = x, Z = z, R = sv.FireR, Until = now + sv.FireSeconds, Hot = sv.FireHot, All = true, By = by };
+        if (_fireN < _fires.Length) _fires[_fireN++] = fire; else { var soonest = 0; for (var i = 1; i < _fireN; i++) if (_fires[i].Until < _fires[soonest].Until) soonest = i; _fires[soonest] = fire; FiresLost++; }
+        _h.Add(new Happening(HappeningKind.Fire, at, -1, (uint)by < (uint)_b.Length ? _b[by].Id : -1, (ushort)Math.Clamp(sv.FireSeconds, 1, 600), x, z, 0, default, sv.FireR * 2));
+    }
+
+    /// <summary>Men standing in a fire burn, and want out; so do our wounded lying in it. Build 5: a Sower's fire (All) burns bugs too, and ashes the dead bugs lying in it.</summary>
     private void Burning()
     {
-        var f = _d.Flame; var half = _g.Half; for (var c = 0; c < _fireN; c++)
+        var f = _d.Flame; var half = _g.Half; var all = false; for (var c = 0; c < _fireN; c++) all |= _fires[c].All; if (all && _w is not null) Lying();
+        for (var c = 0; c < _fireN; c++)
         {
-            var k = _fires[c]; var r = k.R; int x1 = HashAxis(k.X + r, half);
+            var k = _fires[c]; var r = k.R; int x1 = HashAxis(k.X + r, half); if (k.All) BurnBugs(k, x1, half);
             for (var cz = HashAxis(k.Z - r, half); cz <= HashAxis(k.Z + r, half); cz++)
                 for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
                 {
@@ -176,6 +195,28 @@ public sealed partial class BattleSim
                     var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Nerve -= f.Nerve * 0.5f; HurtPerson(i, hot, new Vector3(0, 1, 0), 0, 0.5f, 0.6f);
                 } }
         }
+    }
+
+    /// <summary>Build 5: the bugs in a Sower's fire burn (its heat, once a second), and those that die in it, or lie dead in it, are ashed. One thread.</summary>
+    private void BurnBugs(in Blaze k, int x1, float half)
+    {
+        var r = k.R; var by = (uint)k.By < (uint)_b.Length && _b[k.By].Side == Side.Humans ? k.By : -1;
+        for (var cz = HashAxis(k.Z - r, half); cz <= HashAxis(k.Z + r, half); cz++)
+            for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
+            {
+                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
+                var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && by >= 0) Stung(_houses[b.Group], by);
+                _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Hp -= Mighty(hot, b.Hp);
+                if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }
+            } }
+        if (_w is null) return; var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
+        for (var cz = z0; cz <= z1; cz++)
+            for (var cx = x0; cx <= x2; cx++)
+                for (var j = _lieHead[(cz & m) * HashSide + (cx & m)]; j >= 0;)
+                {
+                    var next = _lieNext[j]; ref var b = ref _b[j]; if (b.Side == Side.Bugs && !b.Gone && b.Act == Act.Dead && b.Carrier < 0) { float dx = b.X - k.X, dz = b.Z - k.Z; if (dx * dx + dz * dz <= r * r) Ash(j); }
+                    j = next;
+                }
     }
 
     /// <summary>Whether too much smoke lies between two places.</summary>
@@ -191,5 +232,5 @@ public sealed partial class BattleSim
     }
 }
 
-/// <summary>A fire on the ground left by a Flame bug.</summary>
-internal struct Blaze { public float X, Z, R, Until, Hot; }
+/// <summary>A fire on the ground left by a Flame bug, or (Build 5) by one of the Sower's rockets: All, it burns bugs as well as men; By, the truck whose rocket lit it.</summary>
+internal struct Blaze { public float X, Z, R, Until, Hot; public bool All; public int By; }

@@ -4,7 +4,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Track hands, second run: the orders of CONTROLS.md in the rules. The queue, Stop, Face, Post and the ghosts that tell the truth, for squads and the gun truck.</summary>
+/// <summary>Track hands, second run: the orders of CONTROLS.md in the rules. The queue, Stop, Face, Post and the ghosts that tell the truth, for squads and the Sower.</summary>
 public class WarOrdersTests
 {
     private static BattleData With(params (string, float)[] changed) => BattleNumbers.Own(0, 0).Make(changed.ToDictionary(c => c.Item1, c => c.Item2));
@@ -92,22 +92,17 @@ public class WarOrdersTests
         Console.WriteLine($"{n} men, each at most {worst:0.00} m from his ghost");
     }
 
-    /// <summary>The gun truck takes the same orders: a queue, then Stop. Its gunner looks and shoots from up on the truck.</summary>
+    /// <summary>The Sower (Build 5: the gun truck became it) takes the same orders: a queue, then Stop.</summary>
     [Fact]
-    public void TheGunTruckTakesEveryOrderAndShootsFromUpOnIt()
+    public void TheSowerTakesTheSameMoveOrdersAndStops()
     {
-        using var s = BattleSim.NewWar(7, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 600), With(("war.start.iron", 400), ("war.start.copper", 200), ("war.armed.most", 2), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.start.engineers", 0)));
+        using var s = BattleSim.NewWar(7, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 600), With(("war.start.iron", 400), ("war.start.copper", 200), ("war.rocketTruck.most", 2), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.start.engineers", 0)));
         s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); var works = (Structure)typeof(BattleSim).GetMethod("Place", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [WarTests.Kind(s, "gun_works"), ship.X - 60, ship.Z - 85, 0f, 1f])!;
-        s.Give(new Order(OrderKind.Switch, works.Number, What: s.Recipes.First(r => r.Shown == "Gun truck").Number)); typeof(BattleSim).GetMethod("RaiseArmed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [works]); Steps(s, 40);
+        works.Recipe = s.Recipes.First(r => r.Shown == "Sower").Number; typeof(BattleSim).GetMethod("RaiseArmed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [works]); Steps(s, 40);
         var g = new GroupInfo[512]; var n0 = s.CopyGroups(g); var v = g[..n0].First(x => x.Kind == GroupKind.Vehicle); var from = At(v);
         float dx = hive.X - ship.X, dz = hive.Z - ship.Z, l = MathF.Sqrt(dx * dx + dz * dz); var side = new Vector2(-dz / l, dx / l); Vector2 a = from + side * 60, b = a + new Vector2(dx / l, dz / l) * 40;
         s.Give(new Order(OrderKind.Move, v.Number, a.X, a.Y)); s.Give(new Order(OrderKind.Move, v.Number, b.X, b.Y, Then: true)); var reachedA = false; for (var i = 0; i < 3000; i++) { s.Step(); var at = At(Group(s, v.Number)); reachedA |= Vector2.Distance(at, a) < 12; if (reachedA && Vector2.Distance(at, b) < 12) break; }
         Assert.True(reachedA, "it never went to the first place"); Assert.True(Vector2.Distance(At(Group(s, v.Number)), b) < 12, $"it never went on to the second: {At(Group(s, v.Number))}, wanted {b}");
         var far = b + side * 300; s.Give(new Order(OrderKind.Move, v.Number, far.X, far.Y)); Steps(s, 60); s.Give(new Order(OrderKind.Stop, v.Number)); var stopped = At(Group(s, v.Number)); Steps(s, 200); Assert.True(Vector2.Distance(At(Group(s, v.Number)), stopped) < 8, "it drove on after Stop");
-        // Bugs walk at it: the gunner's rounds leave from up on the truck, not from a man's height on the ground.
-        var kind = Enumerable.Range(0, s.Puttable.Count).First(k => s.Puttable[k].Side == Side.Bugs); var here = At(Group(s, v.Number)); s.Do(new Cheat(CheatKind.Put, kind, 8, here.X + 90, here.Y)); s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Step();
-        var all = new GroupInfo[512]; var n = s.CopyGroups(all); var house = all[..n].Where(x => x.Kind == GroupKind.Household && x.Able > 0).OrderBy(x => Vector2.Distance(At(x), here + new Vector2(90, 0))).First(); s.Give(new Order(OrderKind.Move, house.Number, here.X, here.Y));
-        var crew = Men(s, v.Number).Select(m => m.Id).ToHashSet(); float lift = -1; for (var t = 0; t < 3000 && lift < 0; t++) { s.Step(); foreach (ref readonly var h in s.Happenings) if (h.Kind == HappeningKind.Shot && crew.Contains(h.Body)) { lift = h.Lift; break; } }
-        Assert.True(lift > 0, "the gunner never fired"); Console.WriteLine($"The gunner fires from {lift:0.00} m"); Assert.True(lift > 2.0f, $"he fires from {lift:0.00} m, as if on the ground");
     }
 }

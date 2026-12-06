@@ -170,7 +170,7 @@ public sealed class Hearing
                     _foughtAt = tickTime; if (Far2(h, earsX, earsZ) > farFrom2) farNow++;
                     if (h.What == 5) Offer(_misc, sim, tickTime, h, _glueSpray); // a bug's glue
                     else if (h.What == 6) Offer(_misc, sim, tickTime, h, _fuelBurst, -6); // the flamer
-                    else if (h.What == 2) { Offer(_shots, sim, tickTime, h, _rocketLaunch); Rocket(sim, tickTime, h); }
+                    else if (h.What is 2 or 11) { Offer(_shots, sim, tickTime, h, _rocketLaunch); Rocket(sim, tickTime, h); } // 11: the Sower's rocket off its rack (until the sowerRipple sound is approved)
                     else if (h.Size is >= 5 and < 10) Offer(_shots, sim, tickTime, h, _rifle);
                     else if (h.Size is >= 10 and < 25) Offer(_shots, sim, tickTime, h, _gun);
                     else if (h.Size is > 85 and < 100) { Offer(_shots, sim, tickTime, h, _launcher); Rocket(sim, tickTime, h); }

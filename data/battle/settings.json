@@ -490,7 +490,9 @@
       "reload": {"name": "Seconds to reload", "means": "From a supply or repair depot.", "range": [1, 600]},
       "aiCrowd": {"name": "Bugs that make a target worth a ripple", "means": "", "range": [1, 500], "step": 1, "more": true},
       "dangerClose": {"name": "Ours kept this far from the strike (m)", "means": "", "range": [0, 500]},
-      "scoot": {"name": "It moves after firing (m)", "means": "", "range": [0, 500]}
+      "scoot": {"name": "It moves after firing (m)", "means": "Shoot and scoot. Not under Hold.", "range": [0, 500]},
+      "fireLeast": {"name": "Rack's lowest firing angle (rad)", "means": "Lower, the rockets would strike the plate behind the cab.", "range": [0, 0.8], "more": true},
+      "turnAhead": {"name": "It drives this far at a time to face a target (m)", "means": "It fires over the cab, so it turns the whole truck.", "range": [3, 60], "more": true}
     } },
     { "tab": "War", "group": "Repair depot", "at": "war.repairDepot", "numbers": {
       "reach": {"name": "Mends vehicles within (m)", "means": "", "range": [1, 200]},
@@ -567,15 +569,15 @@
       "fireR": {"name": "Fire it leaves (m)", "means": "", "range": [0, 20]},
       "fireSeconds": {"name": "Seconds the fire burns", "means": "", "range": [0, 120]},
       "fireHot": {"name": "Heat of the fire", "means": "", "range": [0, 200], "more": true},
-      "rocket.boost": {"name": "Motor boost (m/s2)", "means": "", "range": [1, 500], "more": true},
-      "rocket.coast": {"name": "Seconds before the motor lights", "means": "", "range": [0, 10], "more": true},
-      "rocket.sustain": {"name": "Motor push (m/s2)", "means": "", "range": [1, 2000], "more": true},
+      "rocket.boost": {"name": "Rocket speed leaving the rack (m/s)", "means": "", "range": [1, 500], "more": true},
+      "rocket.coast": {"name": "Metres before the motor lights", "means": "", "range": [0, 10], "more": true},
+      "rocket.sustain": {"name": "Rocket top speed (m/s)", "means": "", "range": [1, 2000], "more": true},
       "rocket.burn": {"name": "Seconds the motor burns", "means": "", "range": [0.1, 10], "more": true},
       "rocket.maxSeconds": {"name": "Most seconds aloft", "means": "", "range": [1, 60], "more": true},
       "rocket.backCone": {"name": "Back-blast cone (degrees)", "means": "", "range": [0, 180], "more": true},
       "rocket.backHurt": {"name": "Back-blast hurts within (m)", "means": "", "range": [0, 60]},
       "rocket.backDamage": {"name": "Back-blast damage", "means": "", "range": [0, 1000]},
-      "rocket.backFear": {"name": "Back-blast fear", "means": "", "range": [0, 100], "more": true}
+      "rocket.backFear": {"name": "Back-blast frightens within (m)", "means": "Behind the truck.", "range": [0, 100], "more": true}
     } },
     { "tab": "War", "group": "Green soldiers and veterans", "at": "war.steady", "numbers": {
       "far": {"name": "Green soldiers open fire at", "means": "Times \"open fire from\" under How they behave.", "range": [0.3, 2.5]},
@@ -589,7 +591,7 @@
       "tight": {"name": "Between men, tightest (m)", "means": "On a short line drawn with the right button. Shorter: more rows.", "range": [1, 4]},
       "wide": {"name": "Between men, widest (m)", "means": "On a long line drawn with the right button. The rest of the line stays empty.", "range": [4, 20]},
       "ring": {"name": "Smallest ring (m)", "means": "The ring formation (V).", "range": [2, 30]},
-      "eye": {"name": "Gun truck gunner's height (m)", "means": "How high he looks and shoots from, up on the truck.", "range": [1, 4]}
+      "eye": {"name": "Gunner's height on a vehicle (m)", "means": "How high a man riding a vehicle looks and shoots from.", "range": [1, 4]}
     } },
     { "tab": "War", "group": "Long ways", "at": "war.march", "numbers": {
       "rideFrom": {"name": "Squads ride when it is further than (m)", "means": "Told to move, not to attack, and with no bugs near.", "range": [50, 5000]},
@@ -598,12 +600,6 @@
       "getOut": {"name": "They get out before the place (m)", "means": "At once when bugs are near.", "range": [10, 300]},
       "roadFaster": {"name": "Trucks are faster on a road by", "means": "Roads come from trucks driving the same way often.", "range": [0, 3], "unit": "%"},
       "wading": {"name": "Deep water slows everybody by", "means": "Nobody gets through a lake.", "range": [0, 0.95], "unit": "%"}
-    } },
-    { "tab": "War", "group": "Gun trucks", "at": "war.armed", "numbers": {
-      "most": {"name": "Most gun trucks at once", "means": "Each is also one of the trucks and one of the squads.", "range": [0, 80]},
-      "crew": {"name": "People on a gun truck", "means": "A sergeant, the gunner, a loader.", "range": [1, 6]},
-      "health": {"name": "Health of a gun truck", "means": "An ordinary truck has the health under Bodies.", "range": [100, 20000]},
-      "crateEvery": {"name": "Seconds between two crates for a gun truck", "means": "It takes them from a store within the runner's reach.", "range": [1, 120]}
     } },
     { "tab": "War", "group": "What we see", "at": "war.sight", "numbers": {
       "far": {"name": "People see the land as far as (m)", "means": "The map stays dark where nobody has been near.", "range": [50, 3000]},
@@ -1077,9 +1073,9 @@
       "farClamp": {"name": "Farthest drawn while driving by hand (m)", "means": "", "range": [200, 5000], "more": true},
       "chaseBack": {"name": "Vehicle chase camera: behind the hull (m)", "means": "", "range": [3, 30]},
       "chaseUp": {"name": "Vehicle chase camera: above the ground (m)", "means": "", "range": [1, 15]},
-      "truck.traverse": {"name": "Gun truck by hand: gun turns (rad/s)", "means": "", "range": [0.1, 10]},
-      "truck.scopeFov": {"name": "Gun truck by hand: the gunner's sight (degrees)", "means": "", "range": [5, 60]},
-      "truck.steer": {"name": "Gun truck by hand: steering at speed", "means": "Share left at full speed.", "range": [0.1, 1], "unit": "%"} } },
+      "truck.traverse": {"name": "Trucks by hand: a gun turns (rad/s)", "means": "", "range": [0.1, 10]},
+      "truck.scopeFov": {"name": "Trucks by hand: the sight (degrees)", "means": "", "range": [5, 60]},
+      "truck.steer": {"name": "Trucks by hand: steering at speed", "means": "Share left at full speed.", "range": [0.1, 1], "unit": "%"} } },
     { "tab": "War", "group": "Howitzer tanks", "at": "war.gunTank", "numbers": {
       "most": {"name": "Most howitzer tanks at once", "means": "", "range": [0, 40]},
       "crew": {"name": "People in a howitzer tank", "means": "", "range": [1, 8]},

@@ -66,6 +66,9 @@ public struct BodyView
     public BodyPose Pose;
     /// <summary>Build 5 (C0): broken, running in panic: no selection circle under him, and he can't be selected, split off or ordered until he steadies.</summary>
     public bool Broken;
+    /// <summary>Build 5 (the Sower; sower W3): on a Sower's truck (<see cref="Look"/> 1), the rockets in its rack and how far its legs are down (0 up .. 255 down, as they move).
+    /// The rack's turn and elevation are <see cref="AimYaw"/> and <see cref="AimPitch"/>. 0 on every other body.</summary>
+    public byte Rockets, Legs;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>

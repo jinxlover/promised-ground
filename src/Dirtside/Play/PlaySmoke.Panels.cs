@@ -95,7 +95,7 @@ public sealed partial class PlaySmoke
             var s = Ship(); var k = KindNo("gun_works"); for (var r = 60f; r < 400 && gw is null; r += 8) for (var a = 0f; a < MathF.Tau && gw is null; a += 8 / r) { float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); if (W.CanBuild(new Order(OrderKind.Build, -1, x, z, x, z + 10, k)).Can) gw = typeof(BattleSim).GetMethod("Place", F)!.Invoke(sim, [k, x, z, 0f, 1f]); }
             Check(gw is not null, "no place for a gun works");
         });
-        ClickBuilding(() => gw is null ? null : Mine("gun_works")); ClickName("recipe.gun_truck"); Do(10, () => Check(Mine("gun_works") is { Recipe: >= 0 } m && W.Recipes.First(r => r.Number == m.Recipe).Shown == "Gun truck", "the gun works wasn't switched to the gun truck")); Picture("gun_works_panel.png", 10);
+        ClickBuilding(() => gw is null ? null : Mine("gun_works")); ClickName("recipe.gun_truck"); Do(10, () => Check(Mine("gun_works") is { Recipe: >= 0 } m && W.Recipes.First(r => r.Number == m.Recipe).Shown == "Sower", "the gun works wasn't switched to the Sower")); Picture("gun_works_panel.png", 10);
         Do(2, () => { if (gw is not null) typeof(BattleSim).GetMethod("RaiseArmed", F)!.Invoke(C.Battle, [gw]); }); Do(60, () => { });
         Do(2, () => { var v = Nearest(GroupKind.Vehicle); Check(v is { Able: 3 }, $"no gun truck with its crew of three: {v?.Able}"); if (v is { } g) { made = new(g.X, g.Z); Console.WriteLine($"  gun truck: {g.Doing}, {g.Able} of {g.Full}"); } });
         Do(2, () => C.ChosenBuilding = -1); ClickGroup(GroupKind.Vehicle); Do(2, () => Check(Hand.Chosen.Count == 1 && Group(Hand.Chosen.First()).Kind == GroupKind.Vehicle, $"a click on the gun truck chose {Hand.Chosen.Count} groups")); Picture("gun_truck.png", 20);

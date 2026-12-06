@@ -63,6 +63,37 @@ public static class RocketPath
         if (metres <= 0) return 0; var t = m.TimeTo(metres); return MathF.Asin(Math.Clamp(0.5f * global::Dirtside.Sim.Planet.Gravity * t * t / metres, 0, 0.9f));
     }
 
+    /// <summary>Build 5 (the Sower): the height above the rack (m) at which a rocket raised by <paramref name="pitch"/> passes <paramref name="metres"/> away along the ground; NaN past its time aloft.</summary>
+    public static float HeightAt(in RocketMotor m, float pitch, float metres)
+    {
+        var c = MathF.Cos(pitch); if (c < 1e-3f) return float.NaN; var along = metres / c; var t = m.TimeTo(along); if (t > m.MaxSeconds) return float.NaN;
+        return MathF.Sin(pitch) * along - 0.5f * global::Dirtside.Sim.Planet.Gravity * t * t;
+    }
+
+    /// <summary>Build 5 (the Sower): the rack's elevation (radians, between <paramref name="least"/> and <paramref name="most"/>) that brings the rocket down <paramref name="metres"/> away
+    /// along the ground and <paramref name="rise"/> metres above the rack (the low arc). Below least it lands further (least is returned); out of reach, most. Bisection, nothing allocated.</summary>
+    public static float Elevation(in RocketMotor m, float metres, float rise, float least, float most)
+    {
+        if (metres <= 0.5f) return least; static bool Over(in RocketMotor m, float p, float metres, float rise) { var h = HeightAt(m, p, metres); return float.IsFinite(h) && h >= rise; }
+        if (Over(m, least, metres, rise)) return least; float a = least, b = float.NaN; const int Steps = 24; // up from least: the first elevation that carries it there is just past the low arc
+        for (var k = 1; k <= Steps && float.IsNaN(b); k++) { var p = least + (most - least) * k / Steps; if (Over(m, p, metres, rise)) b = p; else a = p; }
+        if (float.IsNaN(b)) return most;
+        for (var k = 0; k < 18; k++) { var mid = (a + b) / 2; if (Over(m, mid, metres, rise)) b = mid; else a = mid; }
+        return (a + b) / 2;
+    }
+
+    /// <summary>Build 5 (the Sower): how far along the ground (m) a rocket raised by <paramref name="pitch"/> comes down to <paramref name="rise"/> metres above the rack, on its way down;
+    /// at most <paramref name="most"/>. Bisection, nothing allocated.</summary>
+    public static float Range(in RocketMotor m, float pitch, float rise, float most)
+    {
+        static bool Above(in RocketMotor m, float p, float d, float rise) { var h = HeightAt(m, p, d); return float.IsFinite(h) && h >= rise; }
+        if (Above(m, pitch, most, rise)) return most; float a = -1, b = most; const int Steps = 32; // from far to near: the first place it is still above is just before it comes down
+        for (var k = Steps - 1; k >= 1 && a < 0; k--) { var d = most * k / Steps; if (Above(m, pitch, d, rise)) { a = d; b = most * (k + 1) / Steps; } }
+        if (a < 0) return 1;
+        for (var k = 0; k < 20; k++) { var mid = (a + b) / 2; if (Above(m, pitch, mid, rise)) a = mid; else b = mid; }
+        return (a + b) / 2;
+    }
+
     /// <summary>The unit direction for yaw and pitch (radians; yaw 0 is +Z).</summary>
     public static Vector3 Along(float yaw, float pitch) => new(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
 }

@@ -48,6 +48,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// tumbled (radians, at the tick's two ends) about SpinAxis (world), at SpinRate; on the ground it eases back to a whole turn, so it lies in its death pose.
         /// Moved: seconds it flew or slid (the sinking and the roll of the dead start when it stops). ThrownClip: the baked fall it plays (255 none).
         /// Extra: limbs it lost when it landed (the picture's, like Shed). LastLift: Lift a tick ago. Landings: how many hard landings so far.</summary>
+        /// <summary>Build 5 (the Sower): rockets in its rack, and how far its legs are down (0..1) at the tick's two ends.</summary>
+        public byte Rods; public float Legs0, Legs1;
         public bool Aloft, Thrown; public float TornBy; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
     }
 
@@ -64,6 +66,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public static CrowdPart? Current { get; private set; }
 
     private readonly LiveContext _c; private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly KindInfo[] _infos; private readonly int[] _kindOf; private readonly int _heap;
+    /// <summary>Build 5 (the Sower): its crowd kind, the rules' truck kind it is drawn for, and its rod and leg props; -1 when there is no truck kind.</summary>
+    private readonly int _sower = -1, _sowerOf = -1, _rod = -1, _leg = -1;
     private Slot[] _slots = new Slot[4096]; private int _used; private int[] _free = new int[4096]; private int _freeCount; private int[] _slotOfBody = new int[4096]; private ulong[] _seats = new ulong[4096];
     private int[] _table = new int[16384]; private int _tableMask = 16383; private int[] _riders = new int[256]; private CrowdPass.Body[] _loads = new CrowdPass.Body[4096]; private readonly Vector3[]?[] _seatAt; private int _riderCount, _loadCount; private readonly (double X, double Z, float R)[] _stirred = new (double, double, float)[256]; private int _stirredCount;
     /// <summary>The gore part is running: it throws the whole of a torn body about, so the crowd takes that body away at once. Without it a shredded trunk stays.</summary>
@@ -114,6 +118,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _c = c; _infos = [.. c.Sim.Kinds]; _kindOf = new int[_infos.Length]; var kinds = new List<CrowdKind>(); static void Say(string s) => Console.WriteLine($"crowd: {s}"); var made = new CrowdKind?[_infos.Length];
         Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
         for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) kinds.Add(k); }
+        // Build 5 (item 20): the Sower, a truck the rules mark (BodyView.Look 1), drawn as its own kind with its rack riding it (CrowdPieces.cs), its rods and legs (SowerParts).
+        _sowerOf = Array.FindIndex(_infos, k => k.Name == "truck" && !k.IsPlace); if (_sowerOf >= 0) { _sower = kinds.Count; kinds.Add(CrowdKind.Sower(_infos[_sowerOf], Say)); }
         _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
         // STAND-IN props, plain boxes (gameplay before looks): binoculars, a rank bar, the flamer's bottle, the marksman's sleeve, the short gun.
         static CrowdLook Paint(Vector3 c, float rough, float metal) => new(c, rough, metal, c * 1.4f);
@@ -132,6 +138,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
             ("prop_band", new(0.05f, 0.04f, 0.05f), Paint(new(0.8f, 0.3f, 0.04f), 0.5f, 0.1f))];
         first = kinds.Count; foreach (var (name, half, look) in tube) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_tube, _warhead, _band) = (first, first + 1, first + 2);
+        // Build 5 (item 20): the Sower's rods (a dark rocket each, an orange-tipped nose would be the model's) and its two legs, STAND-IN boxes.
+        (string Name, Vector3 Half, CrowdLook Look)[] sower = [("prop_rod", new(1.0f, 0.065f, 0.065f), Paint(new(0.09f, 0.095f, 0.08f), 0.6f, 0.3f)), ("prop_leg", new(0.11f, 0.55f, 0.11f), Paint(new(0.2f, 0.2f, 0.21f), 0.5f, 0.6f))];
+        first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
+        (_rod, _leg) = (first, first + 1);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
@@ -309,6 +319,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Step(ref Slot s, in BodyView b)
     {
         var info = _infos[b.Kind]; var k = _kindOf[b.Kind]; if (k < 0) { s.Kind = ushort.MaxValue; return; }
+        if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
@@ -568,6 +579,18 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
+    /// <summary>Build 5 (item 20): a Sower's rods, one for each rocket left in its rack (they go as it fires), laid in the rack as the rack lies now, and its two legs, lowered as the rules
+    /// say they are. Drawn like the Ox's pieces: one more body each, riding the hull.</summary>
+    private void SowerParts(in Slot s, in CrowdPass.Body body)
+    {
+        var hull = _kinds[s.Kind]; var size = body.Place.W; var b = _blend; var rel = s.Rel0 + (s.Rel1 - s.Rel0) * b; var pitch = s.Pitch0 + (s.Pitch1 - s.Pitch0) * b;
+        var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var old = new Vector3(body.OldPlace.X, body.OldPlace.Y, body.OldPlace.Z);
+        var (_, _, gunAt, gunTurn) = Lay(hull, at, body.Turn, rel, pitch, size); var (_, _, oldGunAt, oldGunTurn) = Lay(hull, old, body.OldTurn, rel, pitch, size);
+        for (var k = 0; k < Math.Min(16, (int)s.Rods); k++) { var off = CrowdKind.SowerRod(k) * size; Piece(_rod, gunAt + Vector3.Transform(off, gunTurn), gunTurn, oldGunAt + Vector3.Transform(off, oldGunTurn), oldGunTurn, size, in body, s.Own); }
+        var info = _infos[_sowerOf]; var down = Math.Clamp(s.Legs0 + (s.Legs1 - s.Legs0) * b, 0, 1); var y = 0.55f + (info.Height * 0.42f + 0.25f - 0.55f) * (1 - down);
+        foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) { var leg = new Vector3(-info.Radius * 1.55f, y, side * info.Radius * 0.62f) * size; Piece(_leg, at + Vector3.Transform(leg, body.Turn), body.Turn, old + Vector3.Transform(leg, body.OldTurn), body.OldTurn, size, in body, s.Own); }
+    }
+
     /// <summary>Build 4, direct control (Play/DirectPart.cs): the body the player looks out of in first person is not drawn, or -1.</summary>
     public static int HiddenBody { get; set; } = -1;
 
@@ -593,6 +616,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
+        if (s.Kind == _sower && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {

@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Battle;
 /// <summary>The numbers of the war (data/battle/war.json, hive.json). They are part of the battle's numbers, so F1, the recording and live changes work for them too.</summary>
 public sealed partial class BattleData
 {
-    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive; public required ArmedData Armed;
+    public required BuildingData[] Buildings; public required RecipeData[] Recipes; public required MakeData[] Makes; public required SupplyData Supply; public required BuilderData Builders; public required StartData Start; public required SteadyData Steady; public required MarchData March; public required SightData Sight; public required HiveData Hive;
     // ---- Build 3 (EXEC.md section 3 H): read in BattleData.Load, from the game's own when a folder lacks them.
     public required BunkerData Bunker; public required BoardData Board; public required RallyData Rally; public required PloughData Plough; public required MedicsData Medics; public required KitData[] Kits; public required KitSlots Kit;
     public required VeterancyData Veterancy; public required DrawingData Drawing; public required CommanderData Commander;
@@ -28,7 +28,6 @@ public sealed partial class BattleData
     /// <param name="Crew">People on it: the sergeant, the gunner, a loader.</param>
     /// <param name="Health">Its health (an ordinary truck's is in bodies.json).</param>
     /// <param name="CrateEvery">Seconds between two crates it takes from a store in reach.</param>
-    public sealed record ArmedData(int Most, int Crew, float Health, float CrateEvery);
 
     /// <summary>What a headquarters makes. A research entry unlocks what "needs" its name, or raises one number by a share.</summary>
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>

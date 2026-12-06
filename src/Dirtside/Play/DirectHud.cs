@@ -18,6 +18,9 @@ public sealed class DirectHud
     private const string CarHint = "WASD drive  mouse aims  left fire  right scope  R reload  T view  Esc leave";
     private const string OxHint = "WASD drive  mouse turns the turret  left fire  right scope  T view  Esc leave";
     private const string TankHint = "WASD drive  the gun follows the cursor  left fire  right-drag the view  T chase view  Esc leave";
+    private const string SowerAimHint = "Hold left: ripple  Space: legs down / up  WASD drive with the legs up  the rack follows the cursor  right-drag the view  T chase view  Esc leave";
+    private const string SowerChaseHint = "Hold left: ripple at the crosshair  Space: legs  WASD drive with the legs up  mouse looks  T back to command  Esc leave";
+    private static readonly string[] LegWords = ["Legs up", "Legs going down", "Legs down", "Legs coming up"];
     private static readonly string[] Numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     private int _r = -1, _m = -1, _speed = -1, _shells = -1, _elevation = int.MinValue; private string _rounds = "", _speedWords = "", _shellWords = "", _elevationWords = "";
 
@@ -90,6 +93,21 @@ public sealed class DirectHud
         var size = ui.Size; var at = new Vector2(24, size.Y - 92); ui.Box(at, new Vector2(250, 72), Back, 4);
         ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), Bone, 16);
         Hint(ui, size, TankHint);
+    }
+
+    /// <summary>Build 5 (item 20): the Sower driven by hand. Bottom left: 16 rocket marks (lit while in the rack, dark once gone), the reload bar (filling as rockets come aboard at a
+    /// supply or repair depot), the legs, the word, the speed. In the chase view also a crosshair (where the ripple goes). <paramref name="most"/>: rockets in a full rack.</summary>
+    public void Sower(IUi ui, in SteerNow now, int most, bool chase, float hit)
+    {
+        var size = ui.Size; if (chase) Cross(ui, size / 2, 6, hit);
+        var at = new Vector2(24, size.Y - 150); ui.Box(at, new Vector2(270, 130), Back, 4);
+        ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, now.Word is "" or "Ready" or "Reloading" ? Bone : Red, 17);
+        most = Math.Clamp(most, 1, 32); var each = MathF.Min(14, 246f / most);
+        for (var k = 0; k < most; k++) { var lit = k < now.Rockets; var box = at + new Vector2(12 + k * each, 36); ui.Box(box, new Vector2(each - 3, 22), lit ? Orange with { W = 0.95f } : Dim with { W = 0.25f }, 2); }
+        if (now.Reload > 0 && now.Rockets < most) { ui.Box(at + new Vector2(12, 66), new Vector2(246, 7), Dim); ui.Box(at + new Vector2(12, 66), new Vector2(246 * Math.Clamp(now.Reload, 0, 1), 7), Orange); ui.TextAt(at + new Vector2(12, 75), "Reloading", Bone, 13); }
+        ui.TextAt(at + new Vector2(12, 96), LegWords[Math.Min(now.Legs, (byte)3)], now.Legs == 2 ? Bone : Dim with { W = 0.9f }, 15);
+        var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); } ui.TextAt(at + new Vector2(170, 96), _speedWords, Dim with { W = 0.9f }, 15);
+        Hint(ui, size, chase ? SowerChaseHint : SowerAimHint);
     }
 
     /// <summary>A short line in the middle of the screen (why the hand stopped, who was taken), fading.</summary>

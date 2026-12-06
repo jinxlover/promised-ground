@@ -7,8 +7,9 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// Build 4, items 1 and 2 (the owner: direct control the same as Call to Arms; the howitzer tank aimed its way). The picture and the hands; the rules are BattleSim.Steer.cs.
-/// <para>T cycles three views. A man: first person, over the shoulder, back to commanding. A gun truck and the Ox: the gunner's sight (the Ox's looks along its gun), a chase camera,
-/// back. The howitzer tank: its top-down aim view, a chase camera, back. Esc also leaves. T takes the man under the cursor if he is ours, else a man of the first squad in hand.</para>
+/// <para>T cycles three views. A man: first person, over the shoulder, back to commanding. The Ox: the gunner's sight (it looks along its gun), a chase camera,
+/// back. The howitzer tank and (Build 5) the Sower: the top-down aim view, a chase camera, back. The Sower's aim view: rings, the landing oval (red when ours are near it), held left
+/// ripples, Space puts the legs down or up, right-drag moves the view; the camera trembles a little with each rocket. Esc also leaves. T takes the man under the cursor if he is ours, else a man of the first squad in hand.</para>
 /// <para>A man: mouse look, W A S D, left fire, right aims down the sights, Shift sprint, C crouch, Z prone (each a toggle), R reload, G grenade, Space vault, the wheel or Q the
 /// launcher's tube, 1-9 jump into that man of the squad, the middle button held shows where the squad would stand at the crosshair and sends it there on release. A vehicle: W A S D
 /// drive, the mouse aims, left fire, right the scope. The howitzer tank's aim view: the cursor on the ground is the aim point, right-drag moves the view while the gun keeps
@@ -35,6 +36,9 @@ public sealed class DirectPart : IPlayPart
     private DirectView _view; private Ride _ride; private int _body = -1, _index = -1, _group = -1, _gunner = -1, _menN, _lit = -1, _ghostN, _thrown = -1, _refresh;
     private float _yaw, _pitch, _walk = 1.7f, _run = 4.6f, _saidFor, _thrownFor, _flung, _hit, _fov = 70, _health1 = 1; private bool _crouch, _prone, _ordering, _middle, _placed; private SteerKeys _edge;
     private Vector2 _eye, _aim, _order, _mouse; private Vector2? _cursor; private Vector3 _at, _forward; private string _said = ""; private SteerNow _now = SteerNow.Nobody;
+    /// <summary>Build 5 (the Sower): how much the camera trembles (1 just after a rocket left, easing to 0), the shake last put on the commander's camera (taken off again next frame),
+    /// whether ours stand near where the salvo falls or in the back-blast (worked out each tick), and a small hash for the tremble.</summary>
+    private float _tremble, _shakeYaw, _shakePitch; private bool _oursNear, _behind; private uint _wobble = 1;
 
     public DirectPart(PlayContext c) { }
     public string Name => "Direct control";
@@ -60,7 +64,7 @@ public sealed class DirectPart : IPlayPart
     /// <summary>Once a frame, between steps, before every other part: T, Esc, the look and the keys, sent to the rules as one <see cref="Sim.Steer"/>.</summary>
     public void Steer(PlayContext c, PlayInput input)
     {
-        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_hit > 0) _hit -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
+        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_tremble > 0) _tremble = MathF.Max(0, _tremble - dt * 3); if (_hit > 0) _hit -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
         if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
         if (_view == DirectView.None)
         {
@@ -103,7 +107,7 @@ public sealed class DirectPart : IPlayPart
         else
         {
             Scoped = input.RightDown && _ride != Ride.GunTank; /* the howitzer tank has no scope: its chase camera stays */ if (input.LeftDown) keys |= SteerKeys.Fire; if (Scoped) keys |= SteerKeys.Scope;
-            if (_ride is Ride.GunTank or Ride.Tank || _ride == Ride.Truck) _aim = Ahead(c, 400); // the chase camera's aim: the ground at the crosshair
+            if (_ride is Ride.GunTank or Ride.Tank) _aim = Ahead(c, 400); else if (_ride == Ride.Truck) _aim = Ahead(c, MathF.Max(400, _now.Reach + 100)); // the chase camera's aim: the ground at the crosshair
             input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false; input.Wheel = 0; input.MiddleDown = false; input.OverPanel = true; // nothing else answers the mouse
         }
         input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the body, never the commander's view
@@ -153,8 +157,8 @@ public sealed class DirectPart : IPlayPart
                 Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             case (_, DirectView.Aim):
-                // The howitzer tank: the commander's own top-down picture; the marks are drawn on the ground.
-                if (_placed && hand.Held) hand.LetGo(); _placed = false; _fov = OrbitCamera.VerticalFovDeg; return;
+                // The howitzer tank and the Sower: the commander's own top-down picture; the marks are drawn on the ground. The Sower's launches shake it a little.
+                if (_placed && hand.Held) hand.LetGo(); _placed = false; _fov = OrbitCamera.VerticalFovDeg; Shake(hand.Camera, dt); return;
             case (Ride.Tank, DirectView.First):
                 // The Ox's gunner's sight: at the turret, looking where the gun points now (it follows the mouse at its own traverse); right is the scope. The tank itself isn't drawn here.
                 Ease(scope ? Ox(c).ScopeFov : st.Fov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp)); break;
@@ -196,6 +200,12 @@ public sealed class DirectPart : IPlayPart
                 Span<float> men = stackalloc float[9]; men.Fill(float.NaN); for (var k = 0; k < _menN; k++) men[k] = _health[k];
                 _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit); break;
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
+            case Ride.Truck: // Build 5: the Sower
+            {
+                var (most, hurt, cone) = c.Battle is IChanging { Data: { } d } ? (d.RocketTruck.Rockets, d.Salvo.Rocket?.BackHurt ?? 12, d.Salvo.Rocket?.BackCone ?? 50) : (16, 12f, 50f);
+                if (_view == DirectView.Aim) DirectAim.DrawSower(ui, _now, _eye, _cursor, _mouse, _words, _oursNear, _behind, hurt, cone);
+                _hud.Sower(ui, _now, most, _view != DirectView.Aim, _hit); break;
+            }
             case Ride.Tank:
             {
                 // The gun's line (the crosshair: where the round goes) and the look (a ring: where the turret is turning to), as seen from the camera: the gunner's sight looks along the gun, the chase camera along the look.
@@ -210,12 +220,30 @@ public sealed class DirectPart : IPlayPart
     /// <summary>After each step: a hit mark when his rounds struck a bug; his squad's men (every half second).</summary>
     public void OnTick(PlayContext c)
     {
-        if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body;
-        foreach (ref readonly var h in c.Battle.Happenings) { if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) _hit = 0.25f; else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1; }
+        if (_view == DirectView.None) return; var by = _body;
+        foreach (ref readonly var h in c.Battle.Happenings) { if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) _hit = 0.25f; else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1; else if (h.Kind == HappeningKind.Shot && h.What == 11 && h.Body == _body) _tremble = MathF.Min(1, _tremble + 0.45f); } // Build 5: a rocket left the Sower's rack
+        if (_ride == Ride.Truck) Near(c);
         if (++_refresh >= 10) { _refresh = 0; Roster(c); }
     }
 
     public void Dispose() => Crowd.CrowdPart.HiddenBody = -1;
+
+    /// <summary>Build 5 (the Sower), once a tick: whether any of ours (on foot) stand inside the landing oval or within rocketTruck.dangerClose of it, and whether any stand in the
+    /// back-blast behind the truck (weapons.json salvo backCone, backHurt). For the marks only: the rules decide who is hurt.</summary>
+    private void Near(PlayContext c)
+    {
+        _oursNear = _behind = false; if (_now.Body < 0 || !Find(c, _body, out var me)) return;
+        var (danger, hurt, cone) = c.Battle is IChanging { Data: { } d } ? (d.RocketTruck.DangerClose, d.Salvo.Rocket?.BackHurt ?? 12, d.Salvo.Rocket?.BackCone ?? 50) : (60f, 12f, 50f);
+        var land = new Vector2(_now.LandX, _now.LandZ); var truck = new Vector2((float)me.X, (float)me.Z); var way = land - truck; if (way.LengthSquared() < 1) return; way = Vector2.Normalize(way);
+        var back = -new Vector2(MathF.Sin(_now.HullYaw), MathF.Cos(_now.HullYaw)); var cos = MathF.Cos(cone * 0.5f * MathF.PI / 180);
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act == Act.Dead || b.Carrier >= 0 || b.Within >= 0 || b.Id == _body) continue; var p = new Vector2((float)b.X, (float)b.Z);
+            if (!_oursNear && DirectAim.InOval(p, land, way, MathF.Max(2, _now.SpreadLong), MathF.Max(1.5f, _now.SpreadWide), danger)) _oursNear = true;
+            var off = p - truck; var dist = off.Length(); if (!_behind && dist <= hurt && dist > 0.5f && Vector2.Dot(off / dist, back) >= cos) _behind = true;
+            if (_oursNear && _behind) return;
+        }
+    }
 
     // ---- taking and letting go
 
@@ -226,21 +254,21 @@ public sealed class DirectPart : IPlayPart
         if (id < 0) { Say("Select a squad or a vehicle first, or point at one of our men"); return; }
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
         if (now.Body < 0) { Say(now.Why.Length > 0 ? now.Why : "He can't be driven"); return; }
-        _now = now; Adopt(c, now.Body, false); _view = _ride == Ride.GunTank ? DirectView.Aim : DirectView.First; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
+        _now = now; Adopt(c, now.Body, false); _view = _ride is Ride.GunTank or Ride.Truck ? DirectView.Aim : DirectView.First; _tremble = 0; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
         if (_view == DirectView.Aim) { _aim = _eye + new Vector2(MathF.Sin(_yaw), MathF.Cos(_yaw)) * MathF.Max(now.Least * 1.5f, 200); c.Go(_eye, Math.Clamp(now.Reach * 2.4f, 300, 2200)); }
     }
 
     /// <summary>T again: first (or the aim view) to over the shoulder (the chase camera), then back to commanding.</summary>
     private void Cycle(PlayContext c)
     {
-        if (_view == DirectView.Shoulder) { Leave(c, ""); return; }
+        Unshake(); if (_view == DirectView.Shoulder) { Leave(c, ""); return; }
         _view = DirectView.Shoulder; c.Direct = _view; if (Hand is { } h) h.Camera.MarkCut();
     }
 
     /// <summary>Back to commanding: the rules let go, the camera goes back to the commander's view looking at where the body was.</summary>
     private void Leave(PlayContext c, string why)
     {
-        if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
+        Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
         _view = DirectView.None; _body = _index = _group = _gunner = _thrown = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
         c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; if (why.Length > 0) Say(why);
     }
@@ -347,8 +375,18 @@ public sealed class DirectPart : IPlayPart
 
     private void Hold(PlayContext c, PlayCamera hand, Vector3 eye, Vector3 forward, Lens lens)
     {
-        _at = eye; _forward = forward; hand.Hold(eye.X, eye.Y, eye.Z, forward, lens); _placed = true;
+        _at = eye; _forward = forward; if (_tremble > 0.01f) eye += new Vector3(Wobble(), Wobble() * 0.6f, Wobble()) * 0.09f * _tremble; // Build 5: the Sower's launches shake the view
+        hand.Hold(eye.X, eye.Y, eye.Z, forward, lens); _placed = true;
     }
+
+    /// <summary>Build 5 (the Sower): a small shake on the commander's camera in the aim view, taken off again the next frame; it eases out as the tremble does.</summary>
+    private void Shake(OrbitCamera camera, float dt)
+    {
+        Unshake(); if (_tremble <= 0.01f) return;
+        _shakeYaw = Wobble() * 0.35f * _tremble; _shakePitch = Wobble() * 0.25f * _tremble; camera.YawDeg += _shakeYaw; camera.PitchDeg += _shakePitch;
+    }
+    private void Unshake() { if (Hand is { } h && (_shakeYaw != 0 || _shakePitch != 0)) { h.Camera.YawDeg -= _shakeYaw; h.Camera.PitchDeg -= _shakePitch; } _shakeYaw = _shakePitch = 0; }
+    private float Wobble() { _wobble ^= _wobble << 13; _wobble ^= _wobble >> 17; _wobble ^= _wobble << 5; return (_wobble & 0xffff) / 32768f - 1; }
 
     /// <summary>The lens widens and narrows smoothly (aiming down the sights, the scope), so a small step is no cut for the picture's smoothing.</summary>
     private void Ease(float want, float dt) { if (!float.IsFinite(_fov) || _fov <= 0) _fov = want; _fov += (want - _fov) * (1 - MathF.Exp(-dt * 18)); if (MathF.Abs(want - _fov) < 0.05f) _fov = want; }
