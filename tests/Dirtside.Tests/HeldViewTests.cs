@@ -72,15 +72,15 @@ public class HeldViewTests
         Assert.InRange(w.HaftLong + w.BladeLong, 0.4f, 0.9f); // a short folding tool, not the long trench shovel
     }
 
-    /// <summary>A man's first-person models (the art branch, once the owner says yes: tools/blender/humans/build_fp.py) load, play his clips and keep his parts; the arms can be held.
-    /// Without the files there is nothing to check (his own body stands in).</summary>
+    /// <summary>A man's first-person models (approved by the owner 6 Dec 2026: tools/blender/humans/build_fp.py) are there, load, play his clips and keep his parts; the arms can be held.
+    /// A clip count that differs from his (an act added to his body.json and not to theirs) would make the game fall back to his own body, so it fails here.</summary>
     [Theory, InlineData("soldier_rifle")]
     public void First_person_models_load_when_they_are_there(string name)
     {
         var man = Load(name);
         foreach (var ending in new[] { ".fp", ".legs" })
         {
-            if (!File.Exists(Path.Combine(Dirtside.Assets.AssetFolder.Find(), "models", name + ending + ".glb"))) continue;
+            Assert.True(File.Exists(Path.Combine(Dirtside.Assets.AssetFolder.Find(), "models", name + ending + ".glb")), $"{name}{ending}.glb is missing: the approved first-person art is not in");
             var view = Load(name + ending); Assert.Equal(man.Clips.Length, view.Clips.Length); Assert.Equal(man.PartNames, view.PartNames); Assert.Equal(man.Joints, view.Joints);
             if (ending == ".fp") Assert.True(HeldRig.Of(view).Ok, "the first-person arms have no rifle to hold");
             else Assert.DoesNotContain(view.Lods[0].Points, p => p.Part == Array.IndexOf(view.PartNames, "head")); // no head
