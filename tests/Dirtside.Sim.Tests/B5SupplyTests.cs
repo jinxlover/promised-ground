@@ -4,7 +4,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Build 5, track supply (wave 2): rockets are their own good behind Rocketry, the Sower takes them only from a supply depot or repair depot, and the repair depot mends
+/// <summary>Build 5, track supply (wave 2): rockets are their own good behind Rocketry, the Sower takes them only from a supply depot, repair depot or (v0.1.1) ammo crate, and the repair depot mends
 /// parked vehicles (two at once, for iron) and calls damaged idle trucks to it. Does-it-break checks only; how it plays is the owner's. Each was seen failing once (docs/reports/b5-supply.md).</summary>
 public class B5SupplyTests
 {
@@ -47,6 +47,7 @@ public class B5SupplyTests
         Assert.Equal(0, s.TakeRockets(depot.X + 200, depot.Z, 16)); // too far
         Assert.Equal(16, s.TakeRockets(depot.X + 8, depot.Z, 16)); Assert.Equal(4, depot.Has[(int)Good.Rockets]);
         var repair = Place(s, "repair_depot", w.Ship.X + 200, w.Ship.Z); repair.Has[(int)Good.Rockets] = 5; Assert.Equal(5, s.TakeRockets(repair.X, repair.Z + 12, 16));
+        var crate = Place(s, "crate", w.Ship.X, w.Ship.Z + 300); crate.Has[(int)Good.Rockets] = 6; Assert.Equal(6, s.TakeRockets(crate.X + 5, crate.Z, 16)); // v0.1.1 (A2, EXEC011 q14): an ammo crate holds rockets too
     }
 
     [Fact]

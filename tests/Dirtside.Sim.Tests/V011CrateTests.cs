@@ -99,7 +99,8 @@ public class V011CrateTests
         using var s = BattleSim.NewWar(13, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 0, Works: false), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.howitzers"] = 1, ["war.start.mortars"] = 0 }));
         s.Step(); var w = War(s); var pit = Place(s, "howitzer_pit", w.Ship.X + 120, w.Ship.Z - 120); var depot = Place(s, "depot", pit.X + 30, pit.Z + 10); depot.Has[(int)Good.Shells] = 60; w.Ship.Has[(int)Good.Shells] = 0;
         Assert.True(pit.Tube >= 0, "the pit got no gun"); var cap = s.Data.Supply.GunStack; var most = 0; var loaded = false; var tube = ((Array)Field(s, "_tubes")).GetValue(pit.Tube)!;
-        for (var i = 0; i < 20 * 400 && !(most >= cap && loaded); i++) { s.Step(); most = Math.Max(most, pit.Has[(int)Good.Shells]); Assert.True(pit.Has[(int)Good.Shells] <= cap, $"{pit.Has[(int)Good.Shells]} shells stacked by one gun"); loaded |= (int)Field(tube, "Rounds") > 0; }
+        var after = -1; // once full, a minute more: no trip goes over the cap
+        for (var i = 0; i < 20 * 400 && (after < 0 || i < after); i++) { s.Step(); most = Math.Max(most, pit.Has[(int)Good.Shells]); Assert.True(pit.Has[(int)Good.Shells] <= cap, $"{pit.Has[(int)Good.Shells]} shells stacked by one gun"); loaded |= (int)Field(tube, "Rounds") > 0; if (after < 0 && most >= cap && loaded) after = i + 20 * 60; }
         Assert.True(loaded, "the gun took no shell from its stack"); Assert.Equal(cap, most);
     }
 
