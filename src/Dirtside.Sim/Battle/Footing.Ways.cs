@@ -72,7 +72,7 @@ internal sealed partial class Footing
     public void Stand(in Block block, bool on, int number)
     {
         var at = _standing.FindIndex(s => s.Number == number); if (at >= 0) { Reach(_standing[at].Block, -1); _standing.RemoveAt(at); } if (on) Reach(block, 1); if (on) { at = _standing.FindIndex(s => s.Number > number); _standing.Insert(at < 0 ? _standing.Count : at, (number, block)); }
-        var r = Round(block); foreach (var p in PagesIn(block.X - r, block.Z - r, block.X + r, block.Z + r)) Wall(p); var e = r + Beyond; int x0 = Math.Max(0, (int)((block.X - e + Half) / District)), x1 = Math.Min(_districts - 1, (int)((block.X + e + Half) / District)), z0 = Math.Max(0, (int)((block.Z - e + Half) / District)), z1 = Math.Min(_districts - 1, (int)((block.Z + e + Half) / District));
+        var r = Round(block); foreach (var p in PagesIn(block.X - r, block.Z - r, block.X + r, block.Z + r)) Wall(p); if (_f.Land is { } land) { land.Liquid.Built ??= Stuck; land.Liquid.Reground(block.X, block.Z, r + 1); } /* Build 5: blood soaks nowhere under a building, again where it is gone */ var e = r + Beyond; int x0 = Math.Max(0, (int)((block.X - e + Half) / District)), x1 = Math.Min(_districts - 1, (int)((block.X + e + Half) / District)), z0 = Math.Max(0, (int)((block.Z - e + Half) / District)), z1 = Math.Min(_districts - 1, (int)((block.Z + e + Half) / District));
         for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) _sets[z * _districts + x] = null; _sum = Dice.Mix(_sum ^ (ulong)(number + 1) << 1 ^ (on ? 1UL : 0));
     }
 
