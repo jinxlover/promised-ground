@@ -153,7 +153,7 @@
   "ruins": { "_": "Building ruins (Build 5): seconds until a ruin has faded away", "fade": 120 },
   "crews": { "_": "Crews come from idle workers (Build 5, owner's Q3). A rifle squad takes tactics squads.size", "engineers": 4, "plough": 2, "sower": 3 },
   "detach": { "_": "Ctrl+number on loose men makes a new squad (Build 5, AA 4): the most men at once", "mostMen": 64 },
-  "digIn": { "_": "Men dig in where they stop (Build 5, item 33): a foxhole of foxhole m for perFoxhole men, at most most in the war, deep in deepen s, joined into a trench after joinAfter s", "foxhole": 3, "perFoxhole": 2, "most": 300, "deepen": 60, "joinAfter": 180 },
+  "digIn": { "_": "Men dig in where they stop (Build 5, item 33): a foxhole of foxhole m for perFoxhole men, at most most in the war, deep in deepen s, joined into a trench after joinAfter s", "foxhole": 3, "perFoxhole": 2, "most": 300, "deepen": 60, "joinAfter": 180, "after": 8 },
   "deconstruct": { "_": "Smart Deconstruct (Build 5, item 11): seconds of work a thing, and the share of its price that comes back", "perThing": 4, "share": 0.25 },
   "vehicleLooks": { "_": "Vehicle models by health (Build 5): the damaged model below damagedBelow of full health, the wreck at wreckAt", "damagedBelow": 0.5, "wreckAt": 0 }
 }

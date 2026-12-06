@@ -181,7 +181,7 @@ public sealed partial class BattleSim
             {
                 if (waits) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // an outline came: he stays where he is
                 float dx = ship.X - b.X, dz = ship.Z - b.Z; if (dx * dx + dz * dz > near * near) { leaving = true; continue; }
-                b.Act = Act.Dead; b.Hp = 0; TakeOff(i); h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; h.WentHome++; continue; // gone into the ship: the slot is free for a new worker
+                b.Act = Act.Dead; b.Hp = 0; TakeOff(i); h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; h.WentHome++; WentIntoShip(); continue; /* Build 5: he waits in the ship for a crew (Crews.cs) */ // gone into the ship: the slot is free for a new worker
             }
             if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; continue; } // busy at something else (walking, digging)
             if (waits) continue; h.Idle[u] += 1; if (h.Idle[u] < wait) continue;
