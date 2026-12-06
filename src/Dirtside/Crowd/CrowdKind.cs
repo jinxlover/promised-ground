@@ -78,7 +78,42 @@ public sealed class CrowdKind
     public int FirstRow { get; set; }
     public int FirstLook { get; set; }
 
+    /// <summary>Build 4 (the Ox): pieces drawn riding this kind, each turned by the body's turret (<see cref="BodyView.AimYaw"/>); the second also pitched by <see cref="BodyView.AimPitch"/>.
+    /// Empty: none. Read from the model's vehicle sidecar (assets/models/&lt;name&gt;.vehicle.json "pieces", "turret_at", "gun_at") when the kind is drawn from "&lt;name&gt;_hull".</summary>
+    public CrowdKind[] Pieces { get; private set; } = [];
+    /// <summary>Where the turret's pivot sits in this kind's frame, and the gun's trunnion in the turret's (m; +X forward, +Y up, +Z right).</summary>
+    public Vector3 TurretAt { get; private set; }
+    public Vector3 GunAt { get; private set; }
+
     public static CrowdKind Load(KindInfo info, Action<string> say)
+    {
+        var kind = LoadOne(info, say); if (kind.Source.Model.Path.EndsWith("_hull.glb", StringComparison.OrdinalIgnoreCase)) Ride(kind, info, say); return kind;
+    }
+
+    /// <summary>The turret and gun of a hull drawn from "&lt;name&gt;_hull.glb", from "&lt;name&gt;.vehicle.json". A missing or broken piece leaves the hull alone, said.</summary>
+    private static void Ride(CrowdKind hull, KindInfo info, Action<string> say)
+    {
+        var model = Path.GetFileNameWithoutExtension(hull.Source.Model.Path); var spec = Path.Combine(Path.GetDirectoryName(hull.Source.Model.Path)!, model[..^5] + ".vehicle.json");
+        if (!File.Exists(spec)) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(spec)); var r = doc.RootElement; var pieces = r.GetProperty("pieces"u8);
+            static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
+            string[] names = [pieces.GetProperty("Turret"u8).GetString()!, pieces.GetProperty("Gun"u8).GetString()!]; var made = new CrowdKind[names.Length];
+            for (var k = 0; k < names.Length; k++)
+            {
+                var piece = LoadOne(info with { Name = names[k] }, say); if (!piece.Source.Model.Path.EndsWith(names[k] + ".glb", StringComparison.OrdinalIgnoreCase)) { say($"BROKEN FILE for {names[k]}: the {info.Name} is drawn without it"); return; }
+                made[k] = piece;
+            }
+            hull.TurretAt = V(r.GetProperty("turret_at"u8)); hull.GunAt = V(r.GetProperty("gun_at"u8)); hull.Pieces = made;
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException or AssetException)
+        {
+            say($"BROKEN FILE {spec}, the {info.Name} is drawn without its turret: {e.Message}");
+        }
+    }
+
+    private static CrowdKind LoadOne(KindInfo info, Action<string> say)
     {
         var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
         // Build 4 (item 11): a kind without files of its own that is drawn as another (the colony's colonist is a worker, never a rifleman).
@@ -144,11 +179,12 @@ public sealed class CrowdKind
             // A point with a socket's name ("muzzle": [x, y, z]) says where on its joint the socket is.
             var points = sockets.Keys.Where(k => root.TryGetProperty(k, out var e) && e.ValueKind == JsonValueKind.Array).ToDictionary(k => k, k => Colour(root.GetProperty(k)));
             CrowdCoat? coat = null;
-            if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() == "soldier")
+            // Build 4: "machine" (the Ox) is the soldier's channels, but its accent (the roof plate) is coloured on both sides.
+            if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() is "soldier" or "machine")
             {
                 var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
                 coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default)
-                { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default }; // Build 4: the worker's smock, its own zone (default pale)
+                { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default, Machine = pa.GetProperty("zones"u8).GetString() == "machine" }; // Build 4: the worker's smock, its own zone (default pale)
             }
             string[] stowed = root.TryGetProperty("stowed"u8, out var st) ? [.. st.EnumerateArray().Select(j => j.GetString()!)] : [];
             return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed };
@@ -163,7 +199,7 @@ public sealed class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker" };
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces)
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
