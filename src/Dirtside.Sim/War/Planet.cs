@@ -15,7 +15,7 @@ internal sealed class Planet
     /// <summary>A planet's ground for the rules. Nothing is worked out here that isn't asked for later; heights come from <see cref="Earth.Base"/>, and what stops or slows walkers from <see cref="PlanetLand.Lie"/>.</summary>
     internal static BattleField Field(PlanetMap m)
     {
-        var earth = new Earth(m.Land); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive), FoundBugs = f.Start && Vector2.Distance(new(f.X, f.Z), m.Hive) <= Vector2.Distance(new(f.X, f.Z), m.Ship) }).ToArray();
+        var earth = new Earth(m.Land, m.Overview); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive), FoundBugs = f.Start && Vector2.Distance(new(f.X, f.Z), m.Hive) <= Vector2.Distance(new(f.X, f.Z), m.Ship) }).ToArray();
         return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m } };
     }
     private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron ore", "copper ore", "coal", "food", "howitzer", "mortar"];
