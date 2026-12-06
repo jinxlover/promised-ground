@@ -216,7 +216,7 @@ public sealed partial class BattleSim
         var prone = (keys & SteerKeys.Prone) != 0; var crouch = !prone && (keys & SteerKeys.Crouch) != 0; var sprint = (keys & SteerKeys.Sprint) != 0 && !prone && !crouch && b.Reload <= 0;
         var speed = (sprint ? k.Run : k.Walk * (prone ? st.ProneSpeed : crouch ? st.CrouchSpeed : 1)) * b.Pace * (b.Hp < 60 ? 0.75f : 1);
         var move = _steer.Move; if (move.LengthSquared() > 1) move = Vector2.Normalize(move); float s = MathF.Sin(_steer.Yaw), c = MathF.Cos(_steer.Yaw);
-        float wx = (s * move.Y - c * move.X) * speed, wz = (c * move.Y + s * move.X) * speed; // his right is (-cos, sin): a yaw that grows turns him left (steer-look) Move(i, ref b, wx, wz, false);
+        float wx = (s * move.Y - c * move.X) * speed, wz = (c * move.Y + s * move.X) * speed; Move(i, ref b, wx, wz, false); // his right is (-cos, sin): a yaw that grows turns him left (steer-look)
         b.Up = b.InTrench && !crouch && !prone;
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); }
         var moving = move.LengthSquared() > 0.01f;
@@ -233,7 +233,7 @@ public sealed partial class BattleSim
         float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
         var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
         var yawRate = wheels ? rate * turn * Math.Clamp(MathF.Abs(v) / 2, 0, 1) * (1 - (1 - (_d.Steer.Truck?.Steer ?? 0.6f)) * Math.Clamp(MathF.Abs(v) / MathF.Max(0.1f, most), 0, 1)) * (v < -0.1f ? -1 : 1) : rate * turn;
-        b.Yaw -= yawRate * Dt; fs = MathF.Sin(b.Yaw); // D turns right, and a yaw that grows turns left (steer-look) fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false);
+        b.Yaw -= yawRate * Dt; fs = MathF.Sin(b.Yaw); fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false); // D turns right: a yaw that grows turns left (steer-look)
         Do(ref b, MathF.Abs(want) > 0.1f || b.VX * b.VX + b.VZ * b.VZ > 0.09f ? Act.Run : Act.Idle);
     }
 

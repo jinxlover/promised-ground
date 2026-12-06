@@ -93,7 +93,6 @@ public sealed class DirectPart : IPlayPart
             // The howitzer tank's aim view: the cursor on the ground is the aim point; the right button drags the view (PlayCamera), the gun keeps following the cursor.
             _cursor = input.OverPanel ? null : c.Ground(input.Mouse); _aim = DirectAim.AimAt(_cursor, _aim); _yaw = MathF.Atan2(_aim.X - _eye.X, _aim.Y - _eye.Y);
             Scoped = false; if (input.LeftDown && !input.OverPanel) keys |= SteerKeys.Fire; if (Hand is { } h) h.Grabbing = true;
-            input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the hull, not the view
             input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false;
         }
         else
@@ -102,6 +101,7 @@ public sealed class DirectPart : IPlayPart
             if (_ride is Ride.GunTank or Ride.Tank || _ride == Ride.Truck) _aim = Ahead(c, 400); // the chase camera's aim: the ground at the crosshair
             input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false; input.Wheel = 0; input.MiddleDown = false; input.OverPanel = true; // nothing else answers the mouse
         }
+        input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the body, never the commander's view
         // Every key but the game's own is direct control's while driving.
         for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0) p.RemoveAt(i);
         c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None;
@@ -138,12 +138,12 @@ public sealed class DirectPart : IPlayPart
         {
             case (Ride.Man, DirectView.First):
             {
-                _fov = scope ? st.AdsFov : st.Fov; var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; Crowd.CrowdPart.HiddenBody = _body;
+                Ease(scope ? st.AdsFov : st.Fov, dt); var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; Crowd.CrowdPart.HiddenBody = _body;
                 Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             case (Ride.Man, _):
             {
-                _fov = scope ? st.AdsFov : st.Fov; var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; var head = new Vector3(_eye.X, eyeY + e, _eye.Y);
+                Ease(scope ? st.AdsFov : st.Fov, dt); var e = _now.Word == "Prone" ? st.ProneEye : _now.Word == "Crouching" ? st.CrouchEye : st.Eye; var head = new Vector3(_eye.X, eyeY + e, _eye.Y);
                 var right = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw)); var want = head + right * st.ShoulderRight - fwd * st.ShoulderBack + Vector3.UnitY * st.ShoulderUp;
                 Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
@@ -154,13 +154,13 @@ public sealed class DirectPart : IPlayPart
             {
                 // The gunner's sight: at the gun, looking where the hands aim; the scope narrows it.
                 var gun = new Vector3(_eye.X, eyeY + 2.2f, _eye.Y); if (_gunner >= 0 && Find(c, _gunner, out var g)) { var gp = Drawn(g, blend); gun = new Vector3(gp.X, c.Battle.Ground(gp.X, gp.Y) + g.Lift + 1.5f, gp.Y); Crowd.CrowdPart.HiddenBody = _gunner; }
-                _fov = scope ? _ride == Ride.Tank ? (c.Battle is IChanging { Data.BattleTank: { } t } ? t.ScopeFov : 12) : st.Truck?.ScopeFov ?? 20 : st.Fov; Hold(c, hand, gun, fwd, Lens.Direct(_fov, st.FarClamp)); break;
+                Ease(scope ? _ride == Ride.Tank ? (c.Battle is IChanging { Data.BattleTank: { } t } ? t.ScopeFov : 12) : st.Truck?.ScopeFov ?? 20 : st.Fov, dt); Hold(c, hand, gun, fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             default:
             {
                 // The chase camera: behind and above the hull, turned by the mouse; right goes to the gunner's sight for as long as it is held.
-                var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * Chase + Vector3.UnitY * ChaseUp; _fov = st.Fov;
-                if (scope && _ride != Ride.GunTank) { _fov = st.Truck?.ScopeFov ?? 20; eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp)); break; }
+                var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * Chase + Vector3.UnitY * ChaseUp; Ease(scope && _ride != Ride.GunTank ? st.Truck?.ScopeFov ?? 20 : st.Fov, dt);
+                if (scope && _ride != Ride.GunTank) { eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp)); break; }
                 Hold(c, hand, PullIn(c, new Vector3(_eye.X, eyeY + 2.5f, _eye.Y), eye), Ahead3(_yaw, _pitch - 0.22f), Lens.Direct(_fov, st.FarClamp)); break;
             }
         }
@@ -219,7 +219,7 @@ public sealed class DirectPart : IPlayPart
     private void Leave(PlayContext c, string why)
     {
         if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
-        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _edge = SteerKeys.None; _now = SteerNow.Nobody;
+        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
         c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; if (why.Length > 0) Say(why);
     }
 
@@ -327,6 +327,9 @@ public sealed class DirectPart : IPlayPart
     {
         _at = eye; _forward = forward; hand.Hold(eye.X, eye.Y, eye.Z, forward, lens); _placed = true;
     }
+
+    /// <summary>The lens widens and narrows smoothly (aiming down the sights, the scope), so a small step is no cut for the picture's smoothing.</summary>
+    private void Ease(float want, float dt) { if (!float.IsFinite(_fov) || _fov <= 0) _fov = want; _fov += (want - _fov) * (1 - MathF.Exp(-dt * 18)); if (MathF.Abs(want - _fov) < 0.05f) _fov = want; }
 
     private void Say(string words) { _said = words; _saidFor = Said; }
     private static readonly string[] KeyNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
