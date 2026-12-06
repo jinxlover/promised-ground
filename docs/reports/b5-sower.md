@@ -54,3 +54,10 @@ Run once at the end with SaveTests, the settings check and the changed WarOrders
 2. Hold fire: an ordered fire mission waits until Hold fire is lifted. Or should your own G order fire anyway?
 3. Attack move: it drives there, then fires at crowds by itself; it doesn't stop on the way. Right?
 4. The rockets now fly a visible arc (about 2 s at 150 m, 11 s at 900 m) instead of the planned near-flat shot. Keep?
+
+## Review (wave 3 reviewer)
+Read the whole diff against build5 (rules, rockets, fires, steer, orders, picture, HUD, data, checks) for crash risks, logic bugs and missing or misread owner items.
+- **Fixed: Hold now fully holds when it picks a target by itself.** Under Hold, the Sower's own targeting could pick a crowd outside the rack's small turn, and then drive the truck round to face it. Now under Hold it only picks crowds the rack already faces. Your own fire orders still turn it.
+- Checked and sound: 16 rockets, 0.25 s apart, 150-900 m, the oval, a salvo walked along a line, the back-blast behind, fires that burn bugs, our men and our wounded, bug dead burnt to ash, reload only at a stocked supply or repair depot, Rocketry needed, crew of 3 from idle workers, the panel's Fire mission (no Build), higher list limits, and the self-care danger list. Nothing found that would crash.
+- Left for its owner: the band is still fixed orange on the stand-in. The scheme colour comes with the model (vehicle-models W1 / vehicles-wire W4).
+- Ran RocketTruckTests once after the fix: 5 passed. Both projects build.

@@ -107,12 +107,13 @@ public sealed partial class BattleSim
     /// <summary>Left alone and holding: the biggest crowd any squad has reported within its reach, with none of ours near where its oval would fall, gets one full salvo.</summary>
     private void SowerChooses(int truck, ref Ride r)
     {
-        ref var b = ref _b[truck]; var a = _d.RocketTruck; var best = 0; float bx = 0, bz = 0;
+        ref var b = ref _b[truck]; var a = _d.RocketTruck; var best = 0; float bx = 0, bz = 0; var held = _squads[r.Squad].Holds; // Hold means hold: it fires only where the rack already looks, never turning the truck
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < a.AiCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < a.Least || d > a.Reach) continue;
+                if (held && MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > a.TraverseMost) continue;
                 if (CountNear(s.X, s.Z, a.DangerClose + a.SpreadLong * d, Side.Humans) > 0) continue; best = s.Bodies; bx = s.X; bz = s.Z;
             }
         }
