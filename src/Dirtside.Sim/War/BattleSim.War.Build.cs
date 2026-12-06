@@ -116,7 +116,7 @@ public sealed partial class BattleSim
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
-        var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay);
+        var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
     }
 
     /// <summary>Build 5 (join W3): the nearest standing building whose room overlaps d put at x, z, or -1 (the ground's refusal doesn't say whose it is; ghosts outline it).</summary>

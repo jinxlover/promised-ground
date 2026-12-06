@@ -65,19 +65,19 @@ public class B5PanelTests
         public void Dispose() => Sim.Dispose();
     }
 
-    /// <summary>Every kind in hand draws its panel and its menu without throwing: Engineers their full menu, the Plough and the workers their lines (workers also Deconstruct), a rifle squad
-    /// only Trench, the Sower a Fire mission and no Build, guns and other vehicles no Build; with nothing in hand the Build (B) button opens the Engineers' menu as before.</summary>
+    /// <summary>Every kind in hand draws its panel and its menu without throwing: Engineers their full menu, the Construction Vehicle the same list as the Engineers (v0.1.1, A5 2.2), the workers their lines (also Deconstruct), a rifle squad
+    /// only Trench, the Sower a Fire mission and no Build, guns and other vehicles no Build; with nothing in hand the B key opens the Engineers' menu (v0.1.1: the Build (B) box is gone).</summary>
     [Fact]
     public void Each_kind_draws_its_panel_and_its_own_menu()
     {
         using var d = new Desk(); var p = d.Paper;
-        d.Frame(); Assert.Equal(Commands.PanelKind.None, d.Hands.Panel); Assert.DoesNotContain("order.move", p.Called); d.Frame(press: "build"); d.Frame(); Assert.True(d.Bar.Open); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape");
+        d.Frame(); Assert.Equal(Commands.PanelKind.None, d.Hands.Panel); Assert.DoesNotContain("order.move", p.Called); d.Frame(keys: "B"); d.Frame(); Assert.True(d.Bar.Open); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (A3 note 12): the B key; the "Build (B)" box is gone
 
         d.Click(d.Man(d.Engineers.Number).Id); Assert.Equal(Commands.PanelKind.Engineers, d.Hands.Panel); Assert.Contains("order.build", p.Enabled); Assert.Contains("order.deconstruct", p.Enabled); Assert.Contains("order.move", p.Enabled);
-        d.Frame(press: "order.build"); d.Frame(); d.Frame(); Assert.True(d.Bar.Open, "Build didn't open the Engineers' menu"); Assert.Contains("build.mine", p.Called); Assert.Contains("build.power", p.Called); d.Frame(keys: "Escape");
+        d.Frame(press: "order.build"); d.Frame(); d.Frame(); Assert.True(d.Bar.Open, "Build didn't open the Engineers' menu"); Assert.Contains("build.mine", p.Called); Assert.DoesNotContain("build.power", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (item 19): one list, no tabs
 
         d.Click(d.Man(d.Plough.Number).Id); Assert.Equal(Commands.PanelKind.Plough, d.Hands.Panel); Assert.Empty(d.Hands.Men.ToArray()); d.Frame(press: "order.build"); d.Frame(); d.Frame();
-        Assert.True(d.Bar.Open); Assert.Contains("build.trench_line", p.Called); Assert.Contains("build.bank", p.Called); Assert.DoesNotContain("build.mine", p.Called); d.Frame(keys: "Escape");
+        Assert.True(d.Bar.Open); Assert.Contains("build.trench_line", p.Called); Assert.Contains("build.bank", p.Called); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (A5 2.2): the Construction Vehicle builds every kind
 
         d.Click(d.Sim.Bodies.ToArray().First(b => b.Side == Side.Humans && b.Role == 14 && b.Act != Act.Dead).Id); Assert.Equal(Commands.PanelKind.Workers, d.Hands.Panel); Assert.True(d.Hands.Workers);
         Assert.DoesNotContain("order.move", p.Enabled); Assert.Contains("order.build", p.Enabled); d.Frame(press: "order.build"); d.Frame(); d.Frame();
@@ -117,8 +117,8 @@ public class B5PanelTests
     public void Every_name_the_tutorial_points_at_still_exists()
     {
         var text = File.ReadAllText(Path.Combine(B5ContractsTests.Repo(), "src", "Dirtside", "Play", "Tutorial.cs"));
-        var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n != "order").ToHashSet(); // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
-        using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(press: "build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
+        var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n is not ("order" or "build") && !n.StartsWith("make.", StringComparison.Ordinal)).ToHashSet(); // v0.1.1 (A3 note 13): "make.*" is the ship's own panel (WarPanels.cs; B5TutorialTests reads it), no longer the build menu; "build" alone is the B key's deed (K("build")), no button now // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
+        using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "B"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); seen.UnionWith(d.Paper.Called);
         d.Click(d.Man(d.Engineers.Number).Id); seen.UnionWith(d.Paper.Called); d.Frame(press: "order.build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape"); // Build 5 (tutorial): it points at the Engineers' panel and their menu
         foreach (var n in names) Assert.True(seen.Contains(n), $"the tutorial points at \"{n}\", which nothing draws now");

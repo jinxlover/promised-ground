@@ -9,7 +9,7 @@ namespace Dirtside.Play;
 /// <summary>
 /// Words over the war's buildings (Build 3, item 5): none until the mouse rests on a building (interface.json hover), then its name and what it is doing or
 /// what is wrong; the chosen building always. Our finished buildings with a problem carry a small amber "!" with no words. Hold Alt: every label in view, as
-/// before. Resting on a field of ore we found says which ore and how much is left. From far away the signs take over (WarMarks).
+/// before. Resting on a field of ore we found says which ore and how much is left (not while a building is in hand: its ghost says it, A3 note 15). From far away the signs take over (WarMarks).
 /// Build 4 yards (the yards-look track, plan Q 3.8): resting on a belt says which way it runs, what rides it and whether it moves, has no power or is stuck; on an arm, what it takes from
 /// and gives to ("From a belt of iron ore to the electric furnace") and whether it carries, waits or has no power. Worked out from the yard views, as Works.Explain says it for the colony.
 /// </summary>
@@ -47,7 +47,7 @@ public sealed class WarLabels : IPlayPart
             var d = Vector2.DistanceSquared(at, _mouse); if (!onFoot && d < underFar) { underFar = d; under = b.Number; }
         }
         if (under < 0 && _ground is { } g2 && w < SignsFrom) under = YardThingAt(war, g2);
-        if (under < 0 && _ground is { } m) for (var i = 0; i < _patchesN; i++) { ref var p = ref _patches[i]; if (p.Found && Vector2.DistanceSquared(new(p.X, p.Z), m) < p.Radius * p.Radius) { under = PatchBase + p.Number; break; } }
+        if (under < 0 && _ground is { } m && c.Planning < 0) for (var i = 0; i < _patchesN; i++) { ref var p = ref _patches[i]; if (p.Found && Vector2.DistanceSquared(new(p.X, p.Z), m) < p.Radius * p.Radius) { under = PatchBase + p.Number; break; } }
         var shown = _hover.Step(under, _dt);
 
         _seen.Sort(Nearest); var fade = Math.Clamp((Far - w) / 200, 0, 1); if (_words.Count > 4000) _words.Clear();
@@ -149,7 +149,7 @@ public sealed class WarLabels : IPlayPart
             _yardSaid = key; _yardSaidAt = war.Tick; _yardKey = "yard " + key; _yardLines.Clear(); var i = Thing(yard, cx, cz); if (i < 0) return; var t = _things[i]; _yardSpot = new Vector2(t.X, t.Z);
             var belt = (uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt; var name = (uint)t.Kind < (uint)s.Kinds.Count ? s.Kinds[t.Kind].Shown : belt ? "Belt" : "Inserter";
             _yardLines.Add(new LabelLine($"{name}, {(belt ? "running" : "facing")} {Ways[t.Dir & 3]}", Bone, 15));
-            if (t.Built < 1) { _yardLines.Add(new LabelLine(t.Built <= 0 ? "Waiting for Engineers" : $"Being built, {t.Built * 100:0}%", Amber, 13)); }
+            if (t.Built < 1) { _yardLines.Add(new LabelLine(t.Built > 0 ? $"Being built, {t.Built * 100:0}%" : t.Short != Good.None ? $"Waiting for {war.NameOf(t.Short).ToLowerInvariant()}" : "Waiting for Engineers", Amber, 13)); } // v0.1.1 (A3 notes 16, 29): its one label says what it waits for
             else if (belt)
             {
                 var goods = Goods(war, yard, t.X, t.Z, LineDraw.Cell / 2, out var riders); _yardLines.Add(new LabelLine(goods == "" ? "Empty" : "Carries " + goods, Dim, 13));
@@ -158,7 +158,7 @@ public sealed class WarLabels : IPlayPart
             else
             {
                 var (sx, sz) = LineDraw.Step(t.Dir); _yardLines.Add(new LabelLine($"From {What(war, s, yard, cx - sx, cz - sz)} to {What(war, s, yard, cx + sx, cz + sz)}", Dim, 13));
-                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over it", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for something to carry", Dim, 13));
+                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over it", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for goods", Dim, 13));
             }
         }
         if (_yardLines.Count == 0 || !project(_yardSpot, 1.5f, out var at)) return; c.Labels.Say(_yardKey, at, Labels.Plain, CollectionsMarshal.AsSpan(_yardLines), new Vector4(WarLook.Ours, 1), -1, fade);
