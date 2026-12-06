@@ -13,13 +13,13 @@ public class SoundsTests
     {
         var bank = SoundBank.Load();
         var missing = new List<string>();
-        foreach (var d in AudioData.Current.Sounds.Values)
+        foreach (var d in AudioData.Current.Sounds.Values.Where(d => !AudioData.Current.Waiting.Contains(d.Name)))
         {
             foreach (var g in new[] { d.Near, d.Far }.Concat(d.Layers ?? []))
                 if (g is not null && !bank.Has(g)) missing.Add($"{d.Name}: {g}");
             if (d.Standing) missing.Add($"{d.Name}: still on its fallback {d.Group}");
         }
-        Assert.Empty(bank.Silent);
+        Assert.Equal(AudioData.Current.Waiting.Order(), bank.Silent.Order()); // only the sounds waiting for the owner's yes are silent (Build 5)
         Assert.True(missing.Count == 0, "no takes for " + string.Join("; ", missing));
         // Frequent sounds vary: several takes each.
         foreach (var n in new[] { "rifle", "machine_gun", "hit_body", "hit_bug", "bug_chitter", "bug_death", "dig", "ui_click" })
