@@ -186,9 +186,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (ref readonly var h in c.Sim.Happenings)
         {
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
+            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) _slots[d].TornBy = h.Size; // Build 4: how torn, so how many limbs a dead bug sheds
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
-            else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true;
-            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) _slots[d].TornBy = h.Size; // how torn: how many limbs a dead bug sheds // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
+            else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true; // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
             else if (h.Kind == HappeningKind.Thrown && Find(h.Body) is >= 0 and var t) Landed(ref _slots[t], h);
             else if (h.Kind == HappeningKind.Shot) Fed(h.Body); // Build 4: a round from a rider of an Ox feeds its belt (CrowdPieces.cs)
         }
