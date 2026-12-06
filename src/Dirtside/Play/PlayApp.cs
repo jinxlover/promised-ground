@@ -265,7 +265,7 @@ public sealed partial class PlayApp
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
-        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; }
+        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; // Build 5 (item 31): a double click follows
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }

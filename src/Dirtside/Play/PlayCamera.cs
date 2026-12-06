@@ -30,9 +30,13 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     /// <summary>Lower when near, steeper from far away, nearly a map at the end.</summary>
     private static float PitchFor(float width) => width < 70 ? 33 + (width - 12) / 58 * 9 : width < OldMost ? 42 + MathF.Log(width / 70) / MathF.Log(OldMost / 70) * 22 : MathF.Min(OrbitCamera.MaxPitch, 64 + MathF.Log(width / OldMost) / MathF.Log(20) * 11);
 
+    /// <summary>Build 5 (item 31): a double click makes the view follow what it chose: the map point it is drawn at now, or null when it is gone. Moving the view yourself (keys, the
+    /// edge, Alt and middle drag) or a jump (<see cref="GoTo"/>: the small map, Home, the number keys) ends it; zooming and turning keep it. The commands set it; Esc clears it there.</summary>
+    public Func<Vector2?>? Following { get; set; }
+
     public void GoTo(Vector2 place, float width, float yaw, bool now = false)
     {
-        _hold = null; if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
+        Following = null; _hold = null; if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
         _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
     }
 
@@ -69,6 +73,8 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         var drag = input.MiddleDown && input.Alt || Grabbing && input.RightDown;
         if (inside && !input.MiddleDown && !drag) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
         if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown || drag) _go = null;
+        if (pan != Vector2.Zero || drag) Following = null; // the player moves the view: following ends
+        if (Following is { } follow) { if (follow() is { } there) { _go = null; X = there.X; Z = there.Y; Keep(); } else Following = null; }
         if (_go is { } to)
         {
             // Far and wide at once: the width goes by its logarithm, the place as fast as the width lets it be seen.
@@ -89,7 +95,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (_hold is not null && Vector2.Distance(_holdMouse, input.Mouse) > 1.5f) _hold = null;
         if (MathF.Abs(MathF.Log(_width / camera.ViewWidthMetres)) > 0.002f)
         {
-            if (_zooming && _go is null && _hold is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; }
+            if (_zooming && _go is null && _hold is null && Following is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; } // following: the zoom keeps what is followed in the middle
             camera.ViewWidthMetres *= MathF.Exp(MathF.Log(_width / camera.ViewWidthMetres) * (1 - MathF.Exp(-dt * 12))); Tilt(); Keep();
             Follow(dt); if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
         }

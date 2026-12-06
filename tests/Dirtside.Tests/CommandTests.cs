@@ -54,7 +54,7 @@ public class CommandTests
         d.Frame(at, keys: "A"); d.Frame(at); d.Click(Desk.Pixel(-45, 15)); g = d.Group(2); Assert.StartsWith("Attacking", g.Doing); Assert.InRange(Vector2.Distance(new(g.ToX, g.ToZ), new(-45, 15)), 0, 8); // A tapped, then a click: attack-move
         d.Frame(at, ctrl: true, keys: "4"); d.Frame(at, keys: "H"); Assert.Equal("Holding", d.Group(2).Doing); d.Click(Desk.Pixel(100, -80)); Assert.Empty(d.Hands.Chosen); d.Frame(at, keys: "4"); Assert.Equal([2], d.Hands.Chosen);
         d.Frame(at, keys: "M"); d.Click(Desk.Pixel(-20, 0)); Assert.Equal("Moving", d.Group(2).Doing); d.Frame(at, ctrl: true, keys: "U"); Assert.False(d.Group(2).Player);
-        d.Frame(at, true); d.Frame(at, false); d.Frame(at, true); d.Frame(at, false); Assert.True(d.Hands.Chosen.Count > 8, "a double click takes all squads"); d.Frame(Desk.Pixel(-15, -60), true); d.Frame(Desk.Pixel(20, 60), true); d.Frame(Desk.Pixel(20, 60)); Assert.InRange(d.Hands.Chosen.Count, 2, 12);
+        d.Frame(at, true); d.Frame(at, false); d.Frame(at, true); d.Frame(at, false); Assert.True(d.Hands.Chosen.Count <= 1, "a double click selects one and follows it (Build 5, item 31)"); d.Frame(Desk.Pixel(-15, -60), true); d.Frame(Desk.Pixel(20, 60), true); d.Frame(Desk.Pixel(20, 60)); Assert.InRange(d.Hands.Chosen.Count, 2, 12);
     }
 
     [Fact]

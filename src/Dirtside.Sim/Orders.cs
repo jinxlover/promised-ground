@@ -160,8 +160,8 @@ public readonly record struct SteerNow(int Body = -1, bool Able = false, string 
 
 /// <summary>Build 5 (item 24, the profile cards; select W1): one man as his card shows him. Role and Slot as <see cref="BodyView.Role"/> and Slot; Level 0..3 and ToNext 0..1 (veterancy, his rank);
 /// Health 0..1; Rounds and Mags of his weapon; Kit: a bit for each kit kind he carries; Officer: he is one; Where as <see cref="BodyView.Where"/>; Group: his squad; Heavy: a heavy wound;
-/// Broken: running in panic (not controllable).</summary>
-public readonly record struct ManInfo(byte Role, byte Slot, byte Level, float ToNext, float Health, int Rounds, int Mags, int Grenades, uint Kit, bool Officer, byte Where, int Group, bool Heavy = false, bool Broken = false);
+/// Broken: running in panic (not controllable). Ammo: 0..1, rounds and magazines out of a full load (select W1).</summary>
+public readonly record struct ManInfo(byte Role, byte Slot, byte Level, float ToNext, float Health, int Rounds, int Mags, int Grenades, uint Kit, bool Officer, byte Where, int Group, bool Heavy = false, bool Broken = false, float Ammo = 1);
 
 /// <summary>A battle somebody can command. Everything here is called between steps, from one thread.</summary>
 public interface ICommanded : ISim

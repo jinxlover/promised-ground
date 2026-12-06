@@ -239,7 +239,7 @@ public sealed class WarPanels : IPlayPart
     /// <summary>The last things worth hearing. A click goes there; Home does the same, one after another.</summary>
     private void Alerts(PlayContext c, IUi ui)
     {
-        if (_newsN == 0) return; const float wide = 360; /* it ends above the strip of squads and its line of help, and scrolls */ if (ui.Panel("alerts", "Alerts (Home goes there)", new Vector2(ui.Size.X - wide - 164, ui.Size.Y - 280), new Vector2(wide, 108)))
+        if (_newsN == 0) return; const float wide = 360; /* it ends above the strip of squads and its line of help, and scrolls */ if (ui.Panel("alerts", "Alerts (Home goes there)", new Vector2(ui.Size.X - wide - 164, MathF.Min(ui.Size.Y - 280, ui is Ui u && u.Where("orders.block", out var block) ? block.At.Y - 116 : float.MaxValue)), new Vector2(wide, 108))) // Build 5: above the command panel (select W1)
         {
             for (int i = 0, shown = 0; i < _newsN && shown < 5; i++)
             {

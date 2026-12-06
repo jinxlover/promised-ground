@@ -89,7 +89,11 @@ public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
-public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0);
+public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null)
+{
+    /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.</summary>
+    public bool By(string builder) => BuiltBy is null ? builder == "engineers" : Array.IndexOf(BuiltBy, builder) >= 0;
+}
 
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
 public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);

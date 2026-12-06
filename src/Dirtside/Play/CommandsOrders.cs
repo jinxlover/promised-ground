@@ -31,7 +31,7 @@ public sealed partial class Commands
     /// <summary>An order key or button.</summary>
     private void Do(PlayContext c, string deed, bool then)
     {
-        if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return; }
+        if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
         switch (deed)
         {
             case "move" or "attack" or "patrol": if (!HasWalkers()) { Say("Guns stay where they are"); return; } _hand = Hand.Move; _armedKind = deed == "move" ? OrderKind.Move : deed == "attack" ? OrderKind.Attack : OrderKind.Patrol; _then = then; _saidUntil = 0; return;
@@ -50,7 +50,7 @@ public sealed partial class Commands
     /// <summary>Z X C V or a button: the formation for the next order. The lit one again: Auto. Troops standing in the open change at once.</summary>
     private void Form(PlayContext c, Formation? shape)
     {
-        _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
+        if (!Loose(c)) return; _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
         if (_hand is Hand.Right or Hand.Armed or Hand.Hold) return; _planN = 0;
         foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
@@ -92,6 +92,7 @@ public sealed partial class Commands
 
     private void ArmedHeld(PlayContext c, PlayInput input)
     {
+        if (_armedKind == OrderKind.FireMission) { if (input.LeftDown && !input.LeftReleased) return; Take(input); _hand = Hand.Free; if (_holdAt is { } f) SendFireMission(c, f, Vector2.Distance(_press, input.Mouse) >= DragPixels && _at is { } t ? t : f); return; } // the Sower: a spot, or a line to walk the salvo
         _held += input.Dt; var drag = Vector2.Distance(_press, input.Mouse) >= DragPixels && _armedKind != OrderKind.Patrol; var wait = NeedsHold(_armedKind);
         if (drag && _holdAt is { } a && _at is { } b) LinePlan(c, _armedKind, a, b, _press, input.Mouse, _then);
         else if (!drag && wait && !_swallow && _held >= HoldSeconds && _holdAt is { } p) { PointOrder(c, _armedKind, p, _then); _swallow = true; return; } // sent at once; the button's release is swallowed below
@@ -121,6 +122,8 @@ public sealed partial class Commands
     private void RightDown(PlayContext c, PlayInput input)
     {
         // What the button does was decided once this frame (Hover, CommandsIntent.cs), so the badge by the pointer never says one thing while the click does another.
+        var again = _now - _rightAt < ForceWindow(c); _rightAt = _now; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
+        if (_menN == 0 && _now - _splitAt < ForceWindow(c)) Hover(c, input.Mouse, true); // the new squad is in hand: what the click does is asked again
         _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
         _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rMend = _want == Want.Mend ? _wantHouse : -1;
         if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rAt is not null)) _hand = Hand.Right;
@@ -142,6 +145,10 @@ public sealed partial class Commands
         if (drag && _planN > 0) { SendPlan(c); c.Deeds.Did("ghosts"); return; }
         if (_rAt is { } to) Go(c, OrderKind.Move, to, then: _then);
     }
+
+    private float _rightAt = -9; private bool _force;
+    /// <summary>Seconds a split, and a first right-click, are remembered for a forced order (weapons.json commands.forceWindow).</summary>
+    private static float ForceWindow(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Commands.ForceWindow : 0.35f;
 
     private void AttackBug(PlayContext c) { if (BodyAt(c, _rBug) is { } at) Go(c, OrderKind.Attack, at, _rBug, _then); }
 
@@ -167,7 +174,7 @@ public sealed partial class Commands
             var d = b - a; var face = new Vector2(-d.Y, d.X); var away = up - mid; if (Vector2.Dot(face, away) > 0 != p1.X >= p0.X) (a, b) = (b, a);
         }
         var along = Vector2.Normalize(b - a + new Vector2(1e-4f, 0)); _sortDir = along; _sortBack = false; System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers).Sort(_byDir); // nobody crosses over
-        _planN = 0; foreach (var i in _walkers) if (_planN < _plan.Length) _plan[_planN++] = new Order(kind, _g[i].Number, a.X, a.Y, b.X, b.Y, What: 1, Shape: ShapeNow, Then: then); Ghosts(c);
+        _planN = 0; foreach (var i in _walkers) if (_planN < _plan.Length) _plan[_planN++] = new Order(kind, _g[i].Number, a.X, a.Y, b.X, b.Y, What: 1, Shape: ShapeNow, Then: then, Force: _force); Ghosts(c);
     }
 
     /// <summary>The rules' answer for the plan: where each man will stand.</summary>
@@ -236,26 +243,7 @@ public sealed partial class Commands
     /// <summary>A known nest of bugs is so close to this place that a squad there opens fire by itself.</summary>
     private bool Warned(Vector2 at, float opens, int known) { if (_begun) return false; for (var k = 0; k < known; k++) if (Vector2.Distance(at, new(_known[k].X, _known[k].Z)) < opens + 25) return true; return false; }
 
-    // ---- The order buttons and the formations row (CONTROLS.md 5.8 and 6)
-
-    private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
-    private static readonly (string Name, string Says, Formation? Shape, string Deed)[] Rows = [("auto", "Auto", null, ""), ("line", "Line", Formation.Line, "line"), ("loose", "Loose", Formation.Loose, "loose"), ("column", "Column", Formation.Column, "column"), ("ring", "Ring", Formation.Ring, "ring")];
-    private readonly string[] _says = new string[14]; private const int JoinSays = 12; private float _saysAt = -9;
-
-    private void DrawButtons(PlayContext c, IUi ui)
-    {
-        if (_chosen.Count == 0 || c.MapOpen) return; var walkers = HasWalkers(); var m = c.Map;
-        if (_now - _saysAt > 1) { _saysAt = _now; for (var i = 0; i < Buttons.Length; i++) _says[i] = $"{Buttons[i].Says} ({KeyMap.Shown(m[Buttons[i].Deed])})"; for (var i = 1; i < Rows.Length; i++) _says[Buttons.Length + i] = $"{Rows[i].Says} ({KeyMap.Shown(m[Rows[i].Deed])})"; _says[Buttons.Length] = "Auto"; _says[JoinSays] = $"Join ({KeyMap.Shown(m["join"])})"; _says[JoinSays + 1] = $"Split ({KeyMap.Shown(m["part"])})"; }
-        // Bottom left, above the small map of a war (which stands in the corner) and clear of the strip and its line of help.
-        var at = new Vector2(8, (c.War is not null ? ui.Size.Y - 356 : _stripAt.Y - 40) - 138); /* clear of the small map's top edge */ if (ui is Ui u && u.Where("panel developer", out var dev) && dev.At.Y + dev.Size.Y > at.Y) at.X = dev.At.X + dev.Size.X + 8; /* join: never under F12's panel */ if (ui.Panel("orders", "", at, new Vector2(4 * 112 + 22, 0), false))
-        {
-            for (var i = 0; i < Buttons.Length; i++) { if (i % 4 != 0) ui.SameLine(); ui.Call("order." + Buttons[i].Deed); var off = !walkers && Buttons[i].Deed is "move" or "attack" or "patrol" or "back" or "holdfire" ? "Guns stay where they are" : null; if (ui.Button(_says[i], 108, off)) Do(c, Buttons[i].Deed, false); }
-            ui.Call("order.join"); if (ui.Button(_says[JoinSays], 108, JoinWhy())) JoinChosen(c); ui.SameLine(); ui.Call("order.part"); if (ui.Button(_says[JoinSays + 1], 108, PartWhy())) PartChosen(c); // J and K: bands
-            if (_atWar) { ui.SameLine(); ui.Call("order.commander"); if (ui.Button(_aideOpen ? "[Commander]" : "Commander", 108, walkers ? null : "Guns stay yours")) _aideOpen = !_aideOpen; } // hand them to the AI commander (Ctrl+U)
-            for (var i = 0; i < Rows.Length; i++) { if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui.Button(lit ? "[" + _says[Buttons.Length + i] + "]" : _says[Buttons.Length + i], 86, walkers ? null : "Guns have no formation")) { if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); } }
-        }
-        ui.EndPanel();
-    }
+    // ---- The order buttons and the formations row moved to the command panel at the bottom right (CommandPanel.cs, Build 5 item 4).
 
     /// <summary>Every key of the hands, for the menu's keys page. Always in the layout in use.</summary>
     public static IReadOnlyList<(string Key, string What)> KeyList(KeyMap m)
@@ -263,7 +251,7 @@ public sealed partial class Commands
         string K(string d) => KeyMap.Shown(m[d]);
         return
         [
-            ("Left click, or drag a box", "select squads and guns. Shift adds, a double click takes all of that kind"), ("Right click", "go there (a faint shield by the pointer: green high cover, red low, hollow none). On a bug: attack it. On a squad of ours: go with it. A door by the pointer: they go in (bunker or truck). A building selected: its meeting point"),
+            ("Left click, or drag a box", "select single riflemen and Engineers (guns, trucks, workers, Ploughs and tanks whole). Shift adds. A squad's card or sign: the whole squad"), ("Ctrl+click / Shift+Ctrl+click", "every man of that job on screen / add them"), ("Double click", "select it and the camera follows it; moving the camera or Esc stops"), ("Ctrl+1 to 9 on loose men", "they become a new squad on that number; any order splits loose men off as a new squad"), ("Double right click", "the same order, forced: no stopping for cover until they arrive"), ("Right click", "go there (a faint shield by the pointer: green high cover, red low, hollow none). On a bug: attack it. On a squad of ours: go with it. A door by the pointer: they go in (bunker or truck). A building selected: its meeting point"),
             ("Right-drag", "ghosts show where each man will stand: draw the line they stand on, then let go. From a selected squad: they turn that way. One squad, a short drag: where they look"),
             ($"{K("move")}, then click", "move there"), ($"{K("attack")}, then click or drag", "attack-move: fight whatever they meet. On a bug: attack it"), (K("stop"), "stop: drop every order"), (K("hold"), "hold here, never give ground"),
             (K("holdfire"), "hold fire, on or off. An attack order lifts it until the attack is over"), ($"{K("patrol")}, then click", "patrol to and fro"), (K("back"), "fall back to cover, away from the bugs. Again: one further"),

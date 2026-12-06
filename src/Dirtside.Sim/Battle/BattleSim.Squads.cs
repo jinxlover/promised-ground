@@ -169,6 +169,15 @@ public sealed partial class BattleSim
         Log(_b[gunner].Id, false, Side.Humans, known ? Choice.Shift : Choice.Range, known ? Why.OnTarget : Why.NewTarget, x, z, (int)best); return true;
     }
 
+    /// <summary>Build 5 (item 4, select W1): a trench line given to a rifle squad by its Trench button. Its own engineer digs it with his mates beside him (BattleSim.War.Build.cs,
+    /// MateDigs); the squad (or each rifle squad of its band that has an engineer) walks to the line's middle and holds there. False: no rifle squad with an engineer was given it.</summary>
+    private bool SquadDigs(int group, Structure s)
+    {
+        if (_w is null || (uint)group >= (uint)Infantry) return false; var head = _squads[group].Band; var any = false;
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (k != group && (head < 0 || q.Band != head) || q.Trade != Trade.Soldiers || q.Truck >= 0 || EngineerOf(q) < 0) continue; q.Site = s.Number; q.SiteAt = s.Slot; any = true; }
+        if (!any) return false; s.Why = "Waiting for the squad's engineer"; Give(new Dirtside.Sim.Order(OrderKind.Move, group, s.X, s.Z)); return true;
+    }
+
     /// <summary>Where a reported crowd will be when the shell arrives.</summary>
     private static (float, float) Ahead(in Spot r, BattleData.Tube d) { var t = d.Fly + 3.5f; float x = r.VX * t, z = r.VZ * t, l = MathF.Sqrt(x * x + z * z); if (l > 34) { x *= 34 / l; z *= 34 / l; } return (r.X + x, r.Z + z); }
 }

@@ -17,7 +17,7 @@ public sealed partial class Commands
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : White, 2);
         DrawOrders(c, ui); Badge(c, ui); Holding(ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(c, ui); DrawButtons(c, ui); DrawAide(c, ui);
+        DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui);
     }
 
     /// <summary>STAND-IN (the owner's rule: front, back, what it is, whose, what it does): over each gun truck, a gun post in our colour whose barrel turns the way its gunner aims.
@@ -55,11 +55,12 @@ public sealed partial class Commands
         var signs = c.Marks is not null && c.Camera.ViewWidthMetres > 480; // then the signs say who and how many
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
+            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
         }
         for (var i = 0; i < _n; i++)
         {
-            ref var g = ref _g[i]; if (!_chosen.Contains(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
+            ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var war = g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = 0.7f }, 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); }
             if (!signs) c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, _chosen.Count <= 2 ? Label(i) : Short(i), White, 15);
         }
@@ -125,7 +126,7 @@ public sealed partial class Commands
     private void Layout()
     {
         _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans && _g[i].Able > 0) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
-        var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var room = _ui.X - 40 - 2 * (ArrowWide + 4); _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1;
+        var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var right = _panelShown ? _blockAt.X - 12 : _ui.X - 20; var room = MathF.Max(_cell.X, 2 * (right - _ui.X / 2) - 2 * (ArrowWide + 4)); _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1; // clear of the command panel at the bottom right
         if (_seek && _chosen.Count > 0) { _seek = false; for (var k = 0; k < _cells; k++) if (_chosen.Contains(_g[_cellOf[k]].Number)) { if (k < _first) _first = k; else if (k >= _first + _fit) _first = k - _fit + 1; break; } }
         _first = Math.Clamp(_first, 0, Math.Max(0, _cells - _fit)); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y - 8);
     }
@@ -181,7 +182,7 @@ public sealed partial class Commands
     /// <summary>One card: the colour of what they do, the number (GT for a gun truck, PL for a Plough), how many stand, "x3" for three squads joined, up to 3 bars of veterancy, C for the commander, and bars of ammunition and nerve.</summary>
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size)
     {
-        var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), White, 4); ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
+        var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
         ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : Num(g.Number + 1);
         ui.TextAt(at + new Vector2(4, 5), name, g.Player ? Orange : White, 13); if (!Guns(g) || size.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 25 : 17), 5), Num(g.Able), White, 13);
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 6, 14 - k * 4), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
@@ -194,7 +195,10 @@ public sealed partial class Commands
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };
 
-    private string _helpKey = "", _helpWalk = "", _helpGuns = "";
+    /// <summary>Item 31: the line at the top while the camera follows something.</summary>
+    private void DrawFollow(IUi ui) { if (!Following) return; var wide = _followWords.Length * 7.4f + 24; var at = new Vector2(_ui.X / 2 - wide / 2, 58); ui.Box(at, new Vector2(wide, 24), Dark, 4); ui.TextAt(at + new Vector2(wide / 2, 4), _followWords, White, 15, true); }
+
+    private string _helpKey = "", _helpWalk = "", _helpGuns = "", _menHelp = ""; private int _menHelpN = -1;
     private bool Waiting() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Player && _g[i].Doing == "Ready") return true; return false; }
 
     /// <summary>One line that says what the hands will do now.</summary>
@@ -204,12 +208,14 @@ public sealed partial class Commands
         switch (_hand)
         {
             case Hand.Aim: return _smoke ? "Press and drag a line for the smoke, then let go.  Esc or right click: never mind" : _size switch { FireSize.Short => "Press and drag a line where the shells should fall, then let go.  Now: short (G: longer)  Esc or right click: never mind", FireSize.Full => "Press and drag a line where the shells should fall, then let go.  Now: long (G: until you say stop)  Esc or right click: never mind", _ => "Press and drag a line where the shells should fall, then let go.  They fire until you select them and press H (G: short)  Esc or right click: never mind" };
-            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
+            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => "Click where the rockets fall, or drag a line to walk the salvo along.  Esc: never mind", OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: never mind"; if (_hand == Hand.Right && _rMend >= 0) return "Let go: the Plough digs this outline.  Left click: never mind";
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they should look, then let go" : _rBug >= 0 && NeedsHold(OrderKind.Attack) ? "Hold on the bug for one second to attack it: this starts the war. Let go sooner: they only go near" : "Drag: the line they stand on. Let go: they go. Left click: never mind";
         if (_hand == Hand.Armed) return NeedsHold(_armedKind) ? "Hold the button for one second: this starts the war" : "Drag a line, or let go"; if (_hand == Hand.Hold) return "Hold the left button for one second to send them: this starts the war.  Right click: never mind";
-        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_chosen.Count == 0) return _over >= 0 ? "Click to select them.  Double click: all of that kind" : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
+        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Workers: Build for trench lines and banks they dig, Deconstruct to take things down";
+        if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card or sign: the whole squad.  Ctrl+click: every man of his job on screen.  Double click: follow him" : "Click to select them.  Ctrl+click: all of that kind on screen.  Double click: follow") : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
+        if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Ctrl+1 to 9: he is a squad of his own on that number.  Any order: he splits off from his squad and goes" : $"{_menN} men.  Ctrl+1 to 9: they become a new squad on that number.  Any order: they split off from their squads and go"; } return _menHelp; }
         if (_helpKey != _map["attack"] + _map["stop"]) { _helpKey = _map["attack"] + _map["stop"]; string K(string d) => KeyMap.Shown(_map[d]); _helpWalk = $"Right click: go there.  Right-drag: line them up.  {K("attack")}: attack-move  {K("stop")}: stop  {K("hold")}: hold  {K("holdfire")}: hold fire  {K("back")}: fall back  Shift: next"; _helpGuns = $"{K("artillery")}: draw where the shells fall.  Shift+{K("artillery")}: smoke  Right click: a short one there  {K("stop")}: stop firing  Ctrl+U: back to the computer"; }
         if (!HasWalkers() && Waiting()) return "These guns wait for you.  Draw where the shells fall, or right click for a short one"; return HasWalkers() ? _helpWalk : _helpGuns;
     }
