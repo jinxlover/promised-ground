@@ -22,6 +22,11 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; }
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly MappedBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz;
     public List<BoxLot> Lots { get; } = [];
+    /// <summary>Build 4 yards: boxes their owner places afresh each frame (picture coordinates, already culled), drawn after the lots: <see cref="LooseCount"/> of <see cref="Loose"/>.</summary>
+    public Box[] Loose { get; set; } = [];
+    public int LooseCount { get; set; }
+    /// <summary>False: nothing of this pass goes into the sun's shadows (items riding belts: many, small, moving). They still fill the camera's depth.</summary>
+    public bool CastsShadows { get; init; } = true;
     public long ShadowVersion { get; private set; }
     public int LastBoxes => _count;
     public void Changed() => ShadowVersion++;
@@ -40,13 +45,14 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
 
     public void Prepare(in FrameInfo frame)
     {
-        _cursor = 0; var total = 1; foreach (var l in Lots) total += l.Boxes.Count; if (_boxes.Ensure((long)total * (ShadowPass.CascadeCount + 1) * sizeof(Box)) || _room == 0) _room = (int)(_boxes.Capacity / sizeof(Box));
+        _cursor = 0; var loose = Math.Clamp(LooseCount, 0, Loose.Length); var total = 1 + loose; foreach (var l in Lots) total += l.Boxes.Count; if (_boxes.Ensure((long)total * (ShadowPass.CascadeCount + 1) * sizeof(Box)) || _room == 0) _room = (int)(_boxes.Capacity / sizeof(Box));
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); frame.ClampFar(planes); var perRadian = frame.PixelsPerRadian; _first = 0;
         foreach (var l in Lots)
         {
             var mid = new Vector3((float)(l.X - _ox), l.Y + l.Height / 2, (float)(l.Z - _oz)); l.Drawn = MeshPass.SphereVisible(planes, mid, l.Radius); if (!l.Drawn) continue; l.Pixels = l.Radius / MathF.Max(1, Vector3.Distance(frame.CameraPosition, mid)) * perRadian; if (l.Pixels < 0.7f) { l.Drawn = false; continue; }
             Put(l, mid with { Y = l.Y }, l.Pixels < 16 ? l.Big : l.Boxes.Count);
         }
+        if (loose > 0) { var n = Math.Min(loose, _room - _cursor); Loose.AsSpan(0, n).CopyTo(new Span<Box>((Box*)_boxes.Data + _cursor, n)); _cursor += n; }
         _count = _cursor;
     }
     private void Put(BoxLot l, Vector3 at, int many) { var to = (Box*)_boxes.Data; var b = CollectionsMarshal.AsSpan(l.Boxes); for (var i = 0; i < many && _cursor < _room; i++) { var x = b[i]; x.At += new Vector4(at, 0); to[_cursor++] = x; } }
@@ -59,6 +65,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {
         if (kind == DepthPassKind.Prepass) { if (_count == 0) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, _prepass); Run(commands, _depthLayout, viewProj, _first, _count); return; }
+        if (!CastsShadows) return;
         var width = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f); Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); var first = _cursor;
         foreach (var l in Lots) { if (l.Radius * 2 < width / 1000) continue; var at = new Vector3((float)(l.X - _ox), l.Y, (float)(l.Z - _oz)); if (MeshPass.SphereVisible(planes, at with { Y = l.Y + l.Height / 2 }, l.Radius)) Put(l, at, width > 400 ? l.Big : l.Boxes.Count); }
         if (_cursor == first) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, _shadow); Run(commands, _depthLayout, viewProj, first, _cursor - first);
