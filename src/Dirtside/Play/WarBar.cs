@@ -37,7 +37,7 @@ public sealed class WarBar : IPlayPart
     private static readonly Vector4[] GridInk = [new(0.35f, 0.75f, 0.95f, 1), new(0.95f, 0.80f, 0.25f, 1), new(0.55f, 0.90f, 0.45f, 1), new(0.90f, 0.50f, 0.85f, 1), new(0.95f, 0.55f, 0.35f, 1), new(0.60f, 0.65f, 0.98f, 1)];
     private static readonly Vector4 NoGrid = new(0.55f, 0.53f, 0.48f, 1);
     // Build 4 yards: the belt being dragged (its first cell, which way the L goes first), a clicked belt's way (R), the take-up tool, the yards and their belts and arms as last asked.
-    private (int X, int Z)? _beltA; private bool? _xFirst; private byte _beltDir = 1; private bool _takeUp; private Vector2? _takeFrom, _takeHere; private readonly (int AX, int AZ, int BX, int BZ, byte Dir)[] _pieces = new (int, int, int, int, byte)[2];
+    private (int X, int Z)? _beltA; private Vector2 _beltCorner; private bool? _xFirst; private byte _beltDir = 1; private bool _takeUp; private Vector2? _takeFrom, _takeHere; private readonly (int AX, int AZ, int BX, int BZ, byte Dir)[] _pieces = new (int, int, int, int, byte)[2];
     private readonly YardView[] _yards = new YardView[16]; private int _yardsN; private readonly LaneStrip[] _lanes = new LaneStrip[16384]; private int _lanesN; private readonly YardThing[] _gridThings = new YardThing[24576]; private int _gridThingsN; private long _yardsAt = -100;
     private readonly BuildGuess[] _pieceGuess = new BuildGuess[2]; private string _beltKey = "";
     /// <summary>The kinds the Works tab holds.</summary>
@@ -399,8 +399,10 @@ public sealed class WarBar : IPlayPart
     {
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_beltA is not null) { _beltA = null; _xFirst = null; } else Drop(c); return; }
         if (!input.Ctrl && input.Take("R")) _beltDir = (byte)((_beltDir + 1) & 3);
-        _at = input.OverPanel ? null : c.Ground(input.Mouse); if (_at is not { } here) { if (input.LeftDown) input.LeftDown = false; return; } var corner = YardCorner(c, here); var cell = LineDraw.CellOf(here, corner);
-        if (input.LeftPressed && !input.OverPanel) { input.LeftPressed = false; _beltA = cell; _xFirst = null; }
+        _at = input.OverPanel ? null : c.Ground(input.Mouse);
+        if (_at is not { } here) { if (_beltA is not null && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _beltA = null; _xFirst = null; } if (input.LeftDown) input.LeftDown = false; return; } // let go off the ground: the drag ends, nothing is laid later
+        var corner = _beltA is not null ? _beltCorner : YardCorner(c, here); var cell = LineDraw.CellOf(here, corner); // a drag keeps the grid it began on (cells of two grids never mix)
+        if (input.LeftPressed && !input.OverPanel) { input.LeftPressed = false; _beltA = cell; _beltCorner = corner; _xFirst = null; }
         if (_beltA is { } a && _xFirst is null && cell != a) _xFirst = Math.Abs(cell.X - a.X) >= Math.Abs(cell.Z - a.Z); // the L goes first the way the mouse first went
         if (_beltA is { } from && (input.LeftReleased || !input.LeftDown))
         {
@@ -414,7 +416,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>The belt in hand: each tile it would lay, a square with an arrow the way it runs, green, or red with the rules' reason; its length, price and time.</summary>
     private void BeltGhost(PlayContext c, IUi ui, in BuildingInfo k)
     {
-        if (_at is not { } here) return; var corner = YardCorner(c, here); var cell = LineDraw.CellOf(here, corner); var n = LineDraw.BeltPath(_beltA ?? cell, cell, _xFirst ?? true, _beltDir, _pieces);
+        if (_at is not { } here) return; var corner = _beltA is not null ? _beltCorner : YardCorner(c, here); var cell = LineDraw.CellOf(here, corner); var n = LineDraw.BeltPath(_beltA ?? cell, cell, _xFirst ?? true, _beltDir, _pieces);
         var key = $"{corner.X} {corner.Y} {_pieces[0]} {(n > 1 ? _pieces[1] : default)} {n}"; if (key != _beltKey || _war!.Tick % 10 == 0) { _beltKey = key; for (var i = 0; i < n; i++) _pieceGuess[i] = _war!.CanBuild(BeltOrder(k, _pieces[i], corner)); }
         Span<(int X, int Z)> cells = stackalloc (int, int)[256]; var tiles = 0; var ok = true; var why = ""; var seconds = 0f;
         for (var i = 0; i < n; i++)
@@ -430,8 +432,8 @@ public sealed class WarBar : IPlayPart
     private void TakeUp(PlayContext c, PlayInput input)
     {
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_takeFrom is not null) _takeFrom = null; else _takeUp = false; return; }
-        var at = input.OverPanel ? null : c.Ground(input.Mouse); _takeHere = at; if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _takeFrom = a; }
-        if (_takeFrom is { } f && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _takeFrom = null; var to = at ?? f; c.Battle.Give(new Order(OrderKind.Remove, -1, f.X, f.Y, to.X, to.Y, What: Dirtside.Sim.Battle.BattleSim.TakeUpGrid)); c.Deeds.Did("take up belts"); }
+        var at = input.OverPanel ? null : c.Ground(input.Mouse); _takeHere = at ?? (_takeFrom is not null ? _takeHere : null); if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _takeFrom = a; }
+        if (_takeFrom is { } f && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _takeFrom = null; var to = _takeHere ?? f; c.Battle.Give(new Order(OrderKind.Remove, -1, f.X, f.Y, to.X, to.Y, What: Dirtside.Sim.Battle.BattleSim.TakeUpGrid)); c.Deeds.Did("take up belts"); } // let go over the bar: the square as last seen on the ground
         if (input.LeftDown) input.LeftDown = false;
     }
     private void TakeUpGhost(PlayContext c, IUi ui)

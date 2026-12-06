@@ -75,7 +75,7 @@ public sealed class BeltDraw : IDisposable
     {
         float h = _kindHeight[b.Kind], d = _kindDeep[b.Kind], w = _kindWide[b.Kind], yaw = b.Yaw; var busy = b.Busy > 0.05f;
         if (_used == _spare.Count) _spare.Add(new BoxLot()); var l = _spare[_used++]; l.Boxes.Clear(); l.X = b.X; l.Z = b.Z; l.Y = c.Sim.Ground(b.X, b.Z); l.Radius = MathF.Max(w, d) + 3; l.Height = h + 3; l.Big = 0;
-        void At(float x, float y, float z, float hx, float hh, float hz, Vector3 ink, float glow = 0, float turn = 0) { var (s, co) = MathF.SinCos(yaw); l.Boxes.Add(new Box { At = new Vector4(x * co + z * s, y, -x * s + z * co, yaw + turn), Half = new Vector4(hx, hh, hz, glow), Colour = new Vector4(ink, glow > 0 ? 0 : 1) }); l.Big = l.Boxes.Count; }
+        _lot = l; _yaw = yaw; // At() puts onto this lot (a method, not a local function: no closure made per building)
         var top = _does[b.Kind] == Purpose.YardBox ? h + 0.12f : h + 0.02f; for (var k = -1; k <= 1; k += 2) At(k * 0.32f, top, d * 0.45f, 0.1f, 0.06f, 0.5f, Bone, 0, -k * MathF.PI / 4); At(0, top, d * 0.05f, 0.09f, 0.06f, d * 0.4f, Bone); // the front arrow
         switch (_does[b.Kind])
         {
@@ -84,6 +84,12 @@ public sealed class BeltDraw : IDisposable
             case Purpose.HandFurnace: At(0, h, 0, w * 0.8f, 0.5f, d * 0.8f, Brick); At(-w * 0.45f, h, -d * 0.45f, 0.35f, 2.8f, 0.35f, Soot); At(0, 0.3f, d + 0.02f, w * 0.35f, 0.7f, 0.06f, busy ? Glow : Soot, busy ? 0.5f : 0); break; // crown, chimney, fire mouth
             case Purpose.YardBox: At(0, h, d - 0.06f, w, 0.12f, 0.06f, Wood * 1.3f); At(0, h, -d + 0.06f, w, 0.12f, 0.06f, Wood * 1.3f); At(w - 0.06f, h, 0, 0.06f, 0.12f, d, Wood * 1.3f); At(-w + 0.06f, h, 0, 0.06f, 0.12f, d, Wood * 1.3f); At(0, h - 0.02f, 0, w - 0.12f, 0.03f, d - 0.12f, Soot); break; // rims round an open, dark top
         }
+    }
+
+    private BoxLot? _lot; private float _yaw;
+    private void At(float x, float y, float z, float hx, float hh, float hz, Vector3 ink, float glow = 0, float turn = 0)
+    {
+        var l = _lot!; var (s, co) = MathF.SinCos(_yaw); l.Boxes.Add(new Box { At = new Vector4(x * co + z * s, y, -x * s + z * co, _yaw + turn), Half = new Vector4(hx, hh, hz, glow), Colour = new Vector4(ink, glow > 0 ? 0 : 1) }); l.Big = l.Boxes.Count;
     }
 
     public void Dispose() { _plates.Dispose(); _items.Dispose(); _marks.Dispose(); }

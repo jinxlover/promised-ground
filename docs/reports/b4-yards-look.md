@@ -44,3 +44,12 @@ Solution builds; no new warnings.
 2. Items on a corner tile ride straight across it (the bend is drawn, the items cut the corner a little). Fine for now?
 3. The far switch is by how big a tile looks (view width at that distance against `works.farLod`), not plain distance, so it works the same in commander and direct view. Fine?
 4. The hover words are made from the yard's views in plain words rather than the colony's `Works.Explain` text (which uses internal names); taken as the reading closest to "hover lines from Explain".
+
+## Review (5 December 2026)
+Read the whole diff against build4, the yards' sim side (Yards.cs, Works.Belts strips and riders, arms), plan Q 3.4/3.7/3.8 and check-Q. All the item-8 asks are there: painted, arrowed, moving tiles (still when dark or stuck), bends, one instanced item pass without shadows, far strips per lane, swinging arms, the four stand-ins with front arrows, green/red ghosts, Works tab, R, the L drag that turns belts it crosses, hover words, power view. No old/new switch, no new numbers in code, nothing saved. Fixed:
+1. **Belt drag mixed two grids.** A drag that began outside a yard (lattice cells counted from 0, 0) and was dragged into one (cells counted from the yard's corner), or the other way, read its two ends on different grids: the ghost drew a huge wrong L and the order went somewhere else. The drag now keeps the grid it began on.
+2. **Letting go over the build bar laid belt later.** Released off the ground, the drag stayed open, and belt was laid the moment the mouse came back onto the ground, with no click. Now the drag simply ends.
+3. **Take-up let go over the bar took up one cell** instead of the dragged square. It now uses the square as last seen on the ground.
+4. `BeltDraw.Mark` made a closure per building each time the marks were rebuilt (per-body allocation in the renderer). Now a plain method.
+Built (no new warnings); B4YardsLookTests run once: 6 of 6 passed. Not covered by a check: the WarBar fixes (input code; please try 1 and 6 above, also dragging a belt from outside a yard into it).
+Left as owner questions, not defects: the far switch is by view width (`works.farLod` = 150 gives full belts within roughly 100 m of the eye), while the setting's label says "Belts drawn in full within (m)"; if the owner wants plain distance, it is a one-line change in `BeltLook.Frame` (`reach = farLod`).
