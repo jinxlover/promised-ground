@@ -1,16 +1,23 @@
 """The ground's own textures. Run: python tools/textures/build_ground.py   (numpy and Pillow, about a minute)
+   python tools/textures/build_ground.py --planet [--out FOLDER]   only Build 5's planet (item 32): fungus, ashclods, tephra, ashmud
 
 Writes assets/textures/ground/<name>_a.png (colour, alpha = height) and <name>_n.png (normal x and z, roughness, occlusion):
 two fetches a material, and the height lets one material break through another with crisp, natural edges.
 grass: thousands of blades drawn lying on each other, seen from above. clods, chalk: heaps of broken lumps. mud, planks: packed from
 the photographic sets that were here already. noise.png: four tiling noises (soft, lumps, fine, cracks).
 Everything tiles. One tile is 2.56 m (planks 2 m).
+Build 5 (item 32, look-wire): the hellish planet's set for the same five slots (Ground/GroundPass.cs Planet): fungus (a living fungal mat of soft rounded
+caps, folds and fleshy gaps) for grass, ashclods (broken black ash and basalt lumps) for clods, tephra (pale grey pumice and dug tephra) for chalk, ashmud (wet
+black ash, from the mud set) for mud; planks stay. The colours are near grey on purpose: the planet's look (planet.json "look") tints them. Until the owner approves
+the new look they live on the art branch, and the game keeps today's textures (GroundPass.TextureFiles).
 """
 import os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", "..", "assets", "textures"); OUT = os.path.join(ROOT, "ground"); N = 1024
+PLANET = "--planet" in sys.argv
+if "--out" in sys.argv: OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1])
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -102,6 +109,30 @@ def packed(name, folder, scale, tint, sat, size, metres):
     lo, hi = np.percentile(h, (0.5, 99.5)); h = np.clip((h - lo) / (hi - lo), 0, 1)
     save(name, al, h, arm[..., 1], 0.05, arm[..., 0], np.stack([nm[..., 0], -nm[..., 1]], -1), metres)
 
+
+def fungus():
+    """Build 5: the living fungal mat. Soft rounded caps of many sizes crowding each other, brain-like folds over them, fleshy gaps between; matte."""
+    seed = 300; h = 0.08 * spectral(N, seed, 2.2, 3); tone = spectral(N, seed + 1, 2.0, 3); ys, xs = np.mgrid[0:N, 0:N]
+    mat, flesh, cap = lin((110, 104, 112)), lin((124, 100, 96)), lin((172, 168, 176)); al = np.zeros((N, N, 3)); al[:] = flesh * 0.55
+    warpx, warpy = spectral(N, seed + 2, 3.4, 6) - 0.5, spectral(N, seed + 3, 3.4, 6) - 0.5
+    for k, (count, size) in enumerate(((7000, 0.06), (1800, 0.12), (420, 0.22), (90, 0.36))):
+        d1, d2, who = cells(N, count, seed + 10 + k); m = 6 + 12 * k; sx, sy = (xs + warpx * m * 2).astype(int) % N, (ys + warpy * m * 2).astype(int) % N; d1, d2, who = d1[sy, sx], d2[sy, sx], who[sy, sx]
+        radius = 0.35 + 0.3 * ((who * 37.7) % 1); here = ((who * 91.3) % 1) < (0.95, 0.8, 0.6, 0.4)[k]; edge = np.minimum(radius - d1, (d2 - d1) * 0.6)
+        dome = np.clip(edge / radius * 1.6, 0, 1) ** 0.45; top = h * 0.3 + size * dome * (0.7 + 0.5 * who); on = here & (edge > 0) & (top > h)
+        pale = ((who * 17.1) % 1) < (0.04, 0.08, 0.16, 0.25)[k]; c = mat * (0.8 + 0.4 * who[..., None]); c = np.where(pale[..., None], cap, c)
+        c = c * (0.55 + 0.5 * np.clip(dome, 0, 1))[..., None] + flesh * (0.25 * (1 - np.clip(dome * 3, 0, 1)))[..., None]   # fleshy at the rims
+        al = np.where(on[..., None], c, al); h = np.where(on, top, h)
+    folds = np.abs(spectral(N, seed + 30, 2.8, 12, 90) - 0.5) * 2; h = h + 0.03 * (1 - folds) ** 3; al *= (0.8 + 0.25 * folds ** 0.5)[..., None]
+    h = np.clip((h - h.min()) / (np.percentile(h, 99.8) - h.min()), 0, 1); al *= (0.85 + 0.3 * tone)[..., None]
+    save("fungus", al, h, 0.82 + 0.1 * spectral(N, seed + 4, 1.5, 8), 0.07)
+
+
+if PLANET:
+    fungus()
+    heap("ashclods", 400, ((70, 67, 66), (92, 88, 87), (128, 124, 122)), (46, 44, 44), 0.085, 0.06, 0.92)
+    heap("tephra", 500, ((150, 146, 140), (178, 174, 168), (112, 108, 104)), (70, 68, 66), 0.075, 0.25, 0.95)
+    packed("ashmud", "brown_mud_03", 0.9, (0.95, 0.93, 0.96), 0.15, N, 2.56)
+    sys.exit(0)
 
 grass()
 heap("clods", 100, ((98, 80, 60), (116, 96, 72), (146, 134, 114)), (72, 57, 42), 0.085, 0.05, 0.9)
