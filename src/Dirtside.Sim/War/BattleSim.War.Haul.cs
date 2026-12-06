@@ -256,8 +256,8 @@ public sealed partial class BattleSim
 
     /// <summary>Something to carry. First: for the building put first. Soon: ore that lies where ammunition should, which goes right after ammunition.</summary>
     /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.
-    /// A hand furnace gives only the iron it made (Build 4), and the ship keeps no iron ore: nothing is built of it.</summary>
-    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesIronOnly(p) && g != Good.Iron) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g != Good.IronOre ? _d.Supply.ShipKeeps : 0); }
+    /// A furnace gives only what it made (Build 4: iron; v0.1.1: the advanced furnace its steel), and the ship keeps no iron ore or steel back: no building is made of them (v0.1.1: steel goes on to a gun works for a tank).</summary>
+    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesOnlyMade(p) && g != MadeBy(x)) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g is not (Good.IronOre or Good.Steel) ? _d.Supply.ShipKeeps : 0); }
 
     private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {

@@ -50,7 +50,7 @@ public sealed partial class BattleSim
         if (_w is null) return 0; var g = GridTouching(x, z, 0, 0); if (g < 0) return 0; if (kw > 0) P.Asked[g] += kw * Math.Max(1, ticks); return P.Share[g];
     }
 
-    private static bool NeedsPower(Purpose p) => p is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.Fence;
+    private static bool NeedsPower(Purpose p) => p is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.AdvancedFurnace or Purpose.Fence;
     private static bool SteamKind(Purpose p) => p is Purpose.Pump or Purpose.Pipe or Purpose.Boiler or Purpose.SteamEngine;
 
     // ---- Every half second
@@ -80,7 +80,7 @@ public sealed partial class BattleSim
     private static readonly string[] Brownout = Enumerable.Range(0, 101).Select(n => $"Too little power: {n}%").ToArray();
     private static bool PowerWords(string why) => why.StartsWith("No power", StringComparison.Ordinal) || why.StartsWith("Too little power", StringComparison.Ordinal);
 
-    private float KwOf(Purpose p) => p switch { Purpose.ElectricMine => _d.Works.ElectricMine.Kw, Purpose.ElectricFurnace => _d.Works.ElectricFurnace.Kw, Purpose.Fence => _d.Fence.Kw, _ => 0 };
+    private float KwOf(Purpose p) => p switch { Purpose.ElectricMine => _d.Works.ElectricMine.Kw, Purpose.ElectricFurnace => _d.Works.ElectricFurnace.Kw, Purpose.AdvancedFurnace => _d.Works.AdvancedFurnace?.Kw ?? 0, Purpose.Fence => _d.Fence.Kw, _ => 0 };
 
     /// <summary>The sonic fence asks for fence.kw at each of its posts, on the grid there. Its building's grid is that of the first post a pole reaches.</summary>
     private void FenceDemand(Structure s)

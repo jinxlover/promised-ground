@@ -2,8 +2,9 @@ using System.Numerics;
 
 namespace Dirtside.Sim.Battle;
 
-// The Plough, the Engineers' digging machine (item 22; plan J; owner of this file: the builders track). The owner: a research upgrade for Engineers ("Research: Plough" at the ship, then made
-// there like a truck). It builds everything Engineers build and mends: trench lines as war.plough.lineTeams teams of Engineers, the rest as buildTeams, on top of any Engineers there.
+// The Plough (shown "Construction Vehicle" since v0.1.1; code names stay plough), the Engineers' digging machine (item 22; plan J). The owner: a research upgrade for Engineers, made at the
+// ship like a truck. v0.1.1 (A5, note 27): it comes late ("Research: Construction Vehicle" needs "Research: steel") and costs steel. It builds every kind Engineers build (BuildingInfo.By)
+// and mends: trench lines as war.plough.lineTeams teams of Engineers, the rest as buildTeams, on top of any Engineers there.
 // It works the rear: bugs within plough.keepAway and it drives that far back towards the ship, and tries again after plough.calm seconds of quiet. Engineers stay the front.
 // It is a squad (Trade.Plough, two crew) whose people ride one truck place for good (Ride.Plough), as the gun truck is. Its body kind is "plough", so supply never takes it (Haul.cs Hauler).
 // Sent by hand (Move) it drives there and stands, then takes work again after builders.digAfter; Hold keeps it until told otherwise; Build or Mend give it that work. Its crew all lost: a wreck.

@@ -436,7 +436,7 @@ public sealed class Hearing
 
     private SoundDef? MachineSound(Purpose p) => p switch
     {
-        Purpose.HandFurnace or Purpose.ElectricFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, _ => null, // pumps and electric mines (which had the pump's hum) are silent, as belts
+        Purpose.HandFurnace or Purpose.ElectricFurnace or Purpose.AdvancedFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, _ => null, // pumps and electric mines (which had the pump's hum) are silent, as belts
     };
 
     private void KeepMachine(long key, SoundDef def, Vector3 at)
