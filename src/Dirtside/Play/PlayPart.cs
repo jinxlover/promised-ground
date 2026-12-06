@@ -20,8 +20,6 @@ public interface IPlayPart : IDisposable
     void Draw(PlayContext c, IUi ui);
     /// <summary>After each step of the rules, like <see cref="ILivePart.OnTick"/>.</summary>
     void OnTick(PlayContext c) { }
-    /// <summary>What its keys do, for the menu's page "How to play": ("G", "shells on a line you draw"). Only the keys this part takes.</summary>
-    IReadOnlyList<(string Key, string What)> Keys => [];
 }
 
 /// <summary>Build 4: how a body is driven by hand. First: through his eyes (a vehicle: the gunner's sight). Shoulder: over the shoulder (a vehicle: the chase camera). Aim: the howitzer tank's top-down aim view.</summary>
@@ -184,6 +182,9 @@ public interface IUi
     {
         Text(title, null, 16); if (means != "") Text(means, new Vector4(0.62f, 0.60f, 0.55f, 1), 13); Price(cost, 14, have); if (seconds > 0) Text($"{seconds:0} s", new Vector4(0.62f, 0.60f, 0.55f, 1), 13);
     }
+    /// <summary>v0.1.1 (keys W1): a clickable picture of keyboard keys in the open panel, rows of key caps ("Up" / "Left", "Down", "Right" draw arrows), lit while chosen. Name: what it is
+    /// called for the tutorial and the smoke test; the word fallback is a button of that name. True when clicked.</summary>
+    bool Keycaps(string name, string[] top, string[] bottom, bool lit) => Button(name);
 }
 
 /// <summary>v0.1.1: the words <see cref="IUi"/> falls back to where it has no picture.</summary>

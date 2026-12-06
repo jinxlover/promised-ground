@@ -56,7 +56,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
 
         // The menu, over a battle that runs.
         Mouse(() => Part(0.6f, 0.5f)); Do(120, () => { Check(_app.Menu.Open && _app.Menu.Front, "the menu isn't there at the start"); t = C.Time; }); Do(1, () => Check(C.Time > t + 1, "the battle doesn't run behind the menu")); Picture("menu.png");
-        Begun(); Click("WASD moves the view"); Click("Keys, how to play"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New battle"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewBattle, "the page for a new battle didn't open"));
+        Begun(); Click(KeysPage.Wasd); Click("Keys"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New battle"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewBattle, "the page for a new battle didn't open"));
         // A number typed into a slider's box, then begin.
         Mouse(() => Where("Bugs") + new Vector2(440, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("new.png", 10); Click("Begin"); Do(60, () => { });
         Do(1, () => { Check(_app.Battles == 2, $"no second battle ({_app.Battles})"); Check(_app.Setup.Bugs == 1500, $"1500 bugs were asked for, {_app.Setup.Bugs} came"); Check(!_app.Menu.Open, "the menu stayed open"); Check(PlaySettings.Load(Path.Combine(folder, "play.json")).Bugs == 1500, "the size wasn't remembered"); });

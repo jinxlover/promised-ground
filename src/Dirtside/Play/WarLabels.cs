@@ -27,7 +27,6 @@ public sealed class WarLabels : IPlayPart
 
     public string Name => "Labels";
     public int Order => 45;
-    public IReadOnlyList<(string Key, string What)> Keys => [("Rest the mouse on a building", "its name and what is wrong"), ("Hold Alt", "every building's label")];
     /// <summary>The building (or PatchBase + field) whose label the mouse has called up, or -1. For the tests.</summary>
     public int Hovered => _hover.Shown;
 

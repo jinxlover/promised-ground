@@ -333,6 +333,31 @@ public sealed class Ui(UiPass pass) : IUi
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
     }
 
+    /// <summary>v0.1.1 (keys W1): a picture of keys that is a button (<see cref="IUi.Keycaps"/>): two rows of caps, the bottom row full, the top row over its middle.</summary>
+    public bool Keycaps(string name, string[] top, string[] bottom, bool lit)
+    {
+        const float cap = 26, gap = 3, pad = 7; var across = Math.Max(top.Length, bottom.Length); var size = new Vector2(across * cap + (across - 1) * gap + 2 * pad, 2 * cap + gap + 2 * pad);
+        var id = Name(name); var at = Place(size.X, size.Y); var (hover, held, clicked) = Touch(id, at, size);
+        Rect(at, size, held && hover ? Orange : Faint(lit || hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); if (lit) Rect(at + new Vector2(0, size.Y - UiStyle.Underline), new Vector2(size.X, UiStyle.Underline), Orange, 0);
+        var ink = lit || hover ? Bone : Dim; if (Seen is not null) Seen[name] = at + size / 2;
+        Caps(top, at.Y + pad); Caps(bottom, at.Y + pad + cap + gap); return clicked;
+        void Caps(string[] keys, float y)
+        {
+            var x = at.X + (size.X - (keys.Length * cap + (keys.Length - 1) * gap)) / 2;
+            for (var i = 0; i < keys.Length; i++, x += cap + gap)
+            {
+                var c = new Vector2(x, y); Rect(c, new Vector2(cap), Faint(lit ? 0.30f : 0.14f), 3); var m = c + new Vector2(cap / 2); const float h = 5;
+                switch (keys[i])
+                {
+                    case "Up": Stroke(m + new Vector2(-h, h / 2), m + new Vector2(0, -h / 2), ink, 2); Stroke(m + new Vector2(0, -h / 2), m + new Vector2(h, h / 2), ink, 2); break;
+                    case "Down": Stroke(m + new Vector2(-h, -h / 2), m + new Vector2(0, h / 2), ink, 2); Stroke(m + new Vector2(0, h / 2), m + new Vector2(h, -h / 2), ink, 2); break;
+                    case "Left": Stroke(m + new Vector2(h / 2, -h), m + new Vector2(-h / 2, 0), ink, 2); Stroke(m + new Vector2(-h / 2, 0), m + new Vector2(h / 2, h), ink, 2); break;
+                    case "Right": Stroke(m + new Vector2(-h / 2, -h), m + new Vector2(h / 2, 0), ink, 2); Stroke(m + new Vector2(h / 2, 0), m + new Vector2(-h / 2, h), ink, 2); break;
+                    default: Glyphs(m - new Vector2(Measure(keys[i], Ink) / 2, Ink * 0.6f), keys[i], ink, Ink); break;
+                }
+            }
+        }
+    }
     /// <summary>A box in the open panel that answers the mouse like a button does (hover, held, clicked), without drawing anything. Later boxes under an earlier held one don't take the press.</summary>
     public (bool Hover, bool Held, bool Clicked) Area(string id, Vector2 at, Vector2 size) => Touch(_pid + "/" + id, at, size);
     /// <summary>The mouse this frame, in points; how far it moved; the wheel's turn if it was over a panel (0 otherwise).</summary>

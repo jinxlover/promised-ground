@@ -14,7 +14,6 @@ public sealed class SettingsPart : IPlayPart
 
     public string Name => "Balance";
     public int Order => 50;
-    public IReadOnlyList<(string Key, string What)> Keys => [("F1", "change the game's numbers while it runs"), ("F2, held", "see the game's own numbers act for a moment")];
     public bool Open { get => _open; set => _open = value; }
     public SettingsState State { get; }
     public SettingsCounts Counts { get; } = new();

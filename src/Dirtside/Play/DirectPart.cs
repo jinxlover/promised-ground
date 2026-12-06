@@ -46,7 +46,6 @@ public sealed class DirectPart : IPlayPart
     public DirectPart(PlayContext c) { }
     public string Name => "Direct control";
     public int Order => 1;
-    public IReadOnlyList<(string Key, string What)> Keys => Own;
 
     /// <summary>The player's camera hand; PlayApp sets it.</summary>
     public PlayCamera? Hand { get; set; }

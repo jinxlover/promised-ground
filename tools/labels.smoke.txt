@@ -1,7 +1,7 @@
 # Words on the battlefield in a crowd (docs/DEMO.md): 50 squads and 10,000 bugs, every F12 box ticked, looked at close and from far. No two labels may overlap.
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/labels.smoke.txt
 wait 30
-click Arrows move the view
+click Arrows
 wait 10
 click New war
 wait 90

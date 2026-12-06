@@ -33,7 +33,6 @@ public sealed class WarSight : IPlayPart
     public ReadOnlySpan<Fight> Fights => _fights.AsSpan(0, _fightsN);
     public IReadOnlyList<BuildingInfo> Kinds { get; private set; } = []; public IReadOnlyList<RecipeInfo> Recipes { get; private set; } = [];
 
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Home", "Headquarters"), ("Ctrl+F5 to F8, then F5 to F8", "remember this view and come back to it")];
 
     public WarSight(PlayContext c)
     {

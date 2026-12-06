@@ -2,7 +2,7 @@
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/build5-prep/fp-shots --script tools/fp.smoke.txt
 # Pictures land in the folder given (fp_*.png). Words: PlaySmoke.Script.cs and PlaySmoke.Hands.cs. 60 frames are a second.
 wait 30
-click Arrows move the view
+click Arrows
 wait 10
 click New war
 wait 90

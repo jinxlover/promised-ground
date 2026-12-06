@@ -34,7 +34,7 @@ public sealed class PlayMenu(PlayApp app)
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); ui.Call("menu.tutorial"); if (ui.Button("Tutorial", w)) Learn(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
-            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys, how to play", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
+            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
         var offer = Front && Shown == Page.None && !KeysPage.Ask(ui, app, new Vector2(left + 252, top)) && !app.Settings.TutorialAsked; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
@@ -63,7 +63,7 @@ public sealed class PlayMenu(PlayApp app)
                     ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100); ui.Space(); ui.Text("Effects: the battle, the bugs, the machines and the buttons. Music: the soundtrack.", Ui.Dim, 14); break;
                 case Page.Credits:
                     ui.Text("Credits", null, 22); foreach (var l in Credits.Value) if (l == "") ui.Space(); else if (l.StartsWith("# ")) { ui.Space(); ui.Text(l[2..], Ui.Glow); } else ui.Text(l, null, 14); break;
-                case Page.Keys: ui.Text("You command your people. The bugs leave you alone until your side shoots at them. Your squads shoot by themselves at any bug in range.", Ui.Dim, 14); ui.Space(); KeysPage.Draw(ui, app); break;
+                case Page.Keys: KeysPage.Draw(ui, app); break;
             }
         ui.EndPanel();
     }

@@ -2,7 +2,7 @@
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/hands.smoke.txt
 wait 30
 pic first_question
-click Arrows move the view
+click Arrows
 wait 10
 click New war
 wait 90
@@ -304,12 +304,12 @@ did idle squad
 # ---- The keys page: both layouts, back to Classic
 key Escape
 wait 20
-click Keys, how to play
+click Keys
 wait 20
 pic keys_page
-click Arrows move the view (Classic)
+click Arrows
 wait 10
-click WASD moves the view
+click W A S D
 wait 10
 pic keys_page_wasd
 key Escape
