@@ -56,6 +56,8 @@ public sealed class Liquid
     private readonly LiquidPlume[] _plumes = new LiquidPlume[64]; private int _plumeN;
     [Made("set before each step")] private readonly Vector3[] _hot = new Vector3[128]; [Made("set before each step")] private int _hotN;
     [Made("from the data: whoever steps it sets it")] private BattleData.LiquidData _rules = new();
+    /// <summary>Whether a building stands on a point (the battle's Footing.Stuck): nothing soaks in under it. Set by whoever steps it; null: nothing stands anywhere.</summary>
+    [Made("set by the battle each step")] internal Func<float, float, bool>? Built;
     [Made("a method")] private readonly Action<int, int> _flow, _settle; [Made("scratch of one step")] private float _dt;
 
     /// <summary>Counts in m3 since the war began: poured out of bodies, soaked into the soil, dried into stains, run into rivers, taken by <see cref="Take"/>, and lost because every tile was in use.</summary>
@@ -193,7 +195,8 @@ public sealed class Liquid
             double wx = t.X * Side + x, wz = t.Z * Side + z; var i = z << 5 | x;
             h[0] = _earth.Height(wx + 0.25, wz + 0.25); h[1] = _earth.Height(wx + 0.75, wz + 0.25); h[2] = _earth.Height(wx + 0.25, wz + 0.75); h[3] = _earth.Height(wx + 0.75, wz + 0.75); h.Sort(); h.CopyTo(t.Ground.AsSpan(i * 4, 4));
             land.Sample(wx + 0.5, wz + 0.5, out var kind); t.Water[i] = kind.Water > 0.5f ? (byte)1 : (byte)0;
-            var soil = _earth.Soil(wx + 0.5, wz + 0.5); var soak = (1 - soil.Y * (1 - r.PressedSoak)) * (1 - soil.W * (1 - r.ChalkSoak)); if (_earth.Look(wx + 0.5, wz + 0.5, out _, out var trench) && trench < Earth.FloorHalf + 0.25f) soak *= r.PressedSoak; t.Soak[i] = Math.Clamp(soak, 0, 1);
+            var soil = _earth.Soil(wx + 0.5, wz + 0.5); var soak = (1 - soil.Y * (1 - r.PressedSoak)) * (1 - soil.W * (1 - r.ChalkSoak)); if (_earth.Look(wx + 0.5, wz + 0.5, out _, out var trench) && trench < Earth.FloorHalf + 0.25f) soak *= r.PressedSoak;
+            soak *= 1 - Math.Clamp(kind.Road, 0, 1); if (Built is { } built && built((float)(wx + 0.5), (float)(wz + 0.5))) soak = 0; /* roads and buildings soak nothing (U 3B) */ t.Soak[i] = Math.Clamp(soak, 0, 1);
         }
     }
 

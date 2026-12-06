@@ -77,6 +77,23 @@ public class B5LiquidTests : IDisposable
         for (var k = 0; k < 40; k++) b.Step(); Assert.True(m.Lying() > 0);
     }
 
+    /// <summary>A plain with a road along z = 0 (the land says so) for the roads check.</summary>
+    private sealed class Roaded : ILand
+    {
+        public ulong Seed => 1; public double HalfSize => 4000;
+        public float Height(double x, double z) => 0;
+        public float Sample(double x, double z, out LandKind kind) { kind = new LandKind(Math.Abs(z) < 3 ? 1 : 0, 0, 0, 0); return 0; }
+        public void Trees(int cellX, int cellZ, List<LandTree> into) { }
+    }
+
+    [Fact]
+    public void RoadsAndBuildingsSoakNothing()
+    {
+        var e = new Earth(new Roaded()); var l = e.Liquid; l.Built = (x, z) => x > 100 && x < 110 && z > 50 && z < 60;
+        l.Pour(20.5f, 0.5f, 20, Liquid.Blood); l.Pour(105.5f, 55.5f, 20, Liquid.Blood); l.Pour(20.5f, 40.5f, 20, Liquid.Blood); for (var k = 0; k < 50; k++) l.Step(0.2f, null);
+        Assert.Equal(0, l.SoilAt(20.5f, 0.5f).Soaked); Assert.Equal(0, l.SoilAt(105.5f, 55.5f).Soaked); Assert.True(l.SoilAt(20.5f, 40.5f).Soaked > 0, "open ground soaked nothing");
+    }
+
     [Fact]
     public void SteppingAThousandTilesAllocatesNothing()
     {

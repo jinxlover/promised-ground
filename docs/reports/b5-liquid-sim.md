@@ -46,8 +46,7 @@ Branch `track/b5-liquid-sim`, worktree `E:/Dirtside-data/wt/b5-liquid-sim`, cut 
 
 ## Could not do / left for others
 - Nothing of item 1's rules left out. Drinking is not in Build 5 (owner). Men leaving a flooded spot is self-care (men W2).
-- Buildings and roads don't stop soaking or flow (no footprint in the liquid); the plan said roads and buildings soak nothing: not built,
-  as the Earth has no road or building mask. Small, noted.
+- Buildings and wrecks don't stop flow (check-U 11: no footprint blocking in Build 5). Roads and buildings soak nothing (added in review).
 
 ## Please try (owner)
 1. A big fight on open ground: pools form, run downhill, stop and dry over the following minutes.
@@ -58,3 +57,14 @@ Branch `track/b5-liquid-sim`, worktree `E:/Dirtside-data/wt/b5-liquid-sim`, cut 
 
 ## Questions for the owner
 - None open. Reading taken: "pour by scanning bleeding bodies" includes men who lost a limb while still standing (they have `Bleed`).
+
+## Review (wave 2 review pass)
+- Read the whole diff against U 3A-C, 4-6, check-U, the critic (C3) and the owner's answers. Volume balance, thread phases (flow then settle,
+  each tile writing only its own), saving ([Made] scratch), hit paths, the dead, bleeding living, wading mix, vehicles (all Role.Driver), fire x3,
+  rivers and plumes, Take, the settings lines: as asked.
+- **Fixed: roads and buildings soaked like open ground** (U 3B "roads and buildings none"; the report had left it out, which is scaling back).
+  Now a cell's soak is times (1 - the land's road) and 0 where a building stands (`Liquid.Built` = Footing.Stuck, set by Footing.Stand and
+  StepLiquid; `[Made]`, so set again after a load). `Footing.Stand` (Footing.Ways.cs, one line) tells the liquid when a building stands or
+  goes, so the ground under it soaks again. New check `RoadsAndBuildingsSoakNothing`, seen failing once; liquid checks and SaveTests pass.
+- For the join: Footing.Ways.cs gained that one line. The Build 4 hole rise in HiveDig (`_g.Mound` during tunnel.warn) goes through Footing, so
+  it now tells the liquid; C3 says the new moving heave (item 36, fog) is look only and must not call Footing.

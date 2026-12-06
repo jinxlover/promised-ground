@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     /// <summary>Once a tick, after the bursts: every liquid.stepEvery ticks the liquid takes what the bleeding pour, dries where fires burn, and runs. Only on a field with an Earth.</summary>
     private void StepLiquid()
     {
-        if (_field.Land is not { } e) return; var l = e.Liquid; var r = _d.Liquid; l.Rules = r; var every = Math.Max(1, r.StepEvery); if (_tick % every != 0) return; var dt = every * Dt;
+        if (_field.Land is not { } e) return; var l = e.Liquid; var r = _d.Liquid; l.Rules = r; l.Built ??= _g.Stuck; /* nothing soaks under a building (made once, again after a load) */ var every = Math.Max(1, r.StepEvery); if (_tick % every != 0) return; var dt = every * Dt;
         if (r.Pour > 0) Bleeders(l, dt);
         foreach (ref var p in l.Pourers) { if ((uint)p.Body >= (uint)_b.Length) continue; ref var b = ref _b[p.Body]; if (b.Id != p.Id) continue; if (b.Gone) { p.Left = 0; continue; } p.X = b.X; p.Z = b.Z; } // carried home or rotted away: no more
         l.Cool(); for (var c = 0; c < _fireN; c++) l.Heat(_fires[c].X, _fires[c].Z, _fires[c].R);
