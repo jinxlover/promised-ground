@@ -5,7 +5,7 @@
     blender -b --factory-startup --python tools/blender/humans/build_war.py -- kitshot|anchor|base --pics DIR [--round N]
 
 build   writes <kind>.place and <kind>_ruin.place (three levels each) into DIR (default: this repo's assets/places).
-render  shape renders on grey ground: <kind>_r<N>_front34.png and <kind>_r<N>_stages.png (being built, built, damaged, ruin).
+render  shape renders on grey ground: <kind>_r<N>_front34.png and <kind>_r<N>_stages.png (being built at 1/4, 1/2 and 3/4 with its scaffold, built, damaged, ruin).
 kitshot the existing bastion hall and chimney from the game camera (round 1, first picture).
 anchor  the style anchor, the ammunition works: game camera, front three-quarter, dusk, and beside the box it replaces.
 base    every building laid out together, seen from the game camera.
@@ -622,7 +622,7 @@ def repair_depot(k):
         pinnacle(k, x, top + .4, -4.6, .35); pinnacle(k, x, top + .4, 4.6, .35)
     k.moving(SLIDE, (-4.1, top + .5, 0), (0, 0, 1), .15, 3.2)
     k.bar((xl - .1, top + .55, 0), (xr + .1, top + .55, 0), .35, .4, "iron"); k.box((-4.1, top + .3, 0), (.7, .5, .6), "iron", .02)
-    k.chain((-4.1, top + .05, 0), (-4.1, 2.6, .02), .02, .18); k.box((-4.1, 2.35, 0), (.5, .55, .4), "orange", .02); k.still()
+    k.chain((-4.1, top + .05, 0), (-4.1, 3.85, .02), .02, .18); k.box((-4.1, 3.6, 0), (.5, .55, .4), "orange", .02); k.still()  # hook block clears the 3.05 m truck
     for z in (-3.7, -1.5): rockets(k, -5.95, z, 3, 3, 90, 2.0)
     # the workshop
     with k.under(at(2.45, 0, 0)):
@@ -1280,12 +1280,14 @@ def to_mesh(k, name, mats, at_=(0, 0, 0)):
 
 
 def stages(cam, mats, name, path):
-    """Being built (half way, scaffold up), built, damaged (half health), and its own ruin, side by side and labelled."""
+    """Being built (a quarter, half and three quarters up, scaffold round it: plan X 8.4), built, damaged (half health), and its
+    own ruin, side by side and labelled."""
     k = whole(name); lo, hi = bounds(k); w = max(hi.x - lo.x, hi.z - lo.z, 3.0) + 3.5; made = []
     ruin_k = kit_of(KINDS[name][1]) if KINDS[name][1] else Kit(0)
-    for i, (txt, kk) in enumerate((("being built", rising(k, .5)), ("built", k), ("damaged", broken(k)), ("ruin", ruin_k))):
-        x = (i - 1.5) * w; made.append(to_mesh(kk, f"{name}{i}", mats, (x, 0, 0))); made.append(label(txt, x, -(hi.z + 1.6), max(.6, w * .07)))
-    shoot(cam, path, (0, (hi.y - lo.y) * .32, 0), 18, 30, max(4 * w + 1, 3.4 * hi.y), (1800, 640))
+    row = (("built 1/4", rising(k, .25)), ("built 1/2", rising(k, .5)), ("built 3/4", rising(k, .75)), ("built", k), ("damaged", broken(k)), ("ruin", ruin_k))
+    for i, (txt, kk) in enumerate(row):
+        x = (i - (len(row) - 1) / 2) * w; made.append(to_mesh(kk, f"{name}{i}", mats, (x, 0, 0))); made.append(label(txt, x, -(hi.z + 1.6), max(.6, w * .07)))
+    shoot(cam, path, (0, (hi.y - lo.y) * .32, 0), 18, 30, max(len(row) * w + 1, 3.4 * hi.y), (2400, 560))
     for o in made: bpy.data.objects.remove(o)
 
 
