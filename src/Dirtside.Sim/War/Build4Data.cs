@@ -94,7 +94,7 @@ public sealed partial class BattleData
     /// the share of an attack's nests that go by tunnel; the hole's radius (m); seconds a tunnel raid fights before it goes home.</summary>
     public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
         float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5, float Clear = 30, float Heard = 1500,
-        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180, float Rise = 0.8f, float HeaveSize = 6); // Build 5 (item 36; fog W2): seconds a bug takes to rise out of the hole; metres of a moving heave
+        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180, float Rise = 0.8f, float HeaveSize = 6, float WalkOut = 3); // Build 5 (item 36; fog W2): seconds a bug takes to rise out of the hole; metres of a moving heave; metres it walks out along the lip before it spreads
     /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
     /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
     /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence. Build 4 probes track: seconds before a sector is probed again; metres from it a probe waits before it hits;

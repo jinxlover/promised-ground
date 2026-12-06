@@ -11,7 +11,9 @@ internal sealed class Sight(float half, int nests)
     /// <summary>Squares of 64 m that are watched since the last look, and those of the look before.</summary>
     private readonly int _n = (int)MathF.Ceiling(2 * half / Square); private readonly byte[] _eye = new byte[(int)MathF.Ceiling(2 * half / Square) * (int)MathF.Ceiling(2 * half / Square)]; private readonly List<int> _used = new(4096);
 
-    public void Begin() { foreach (var c in _used) _eye[c] = 0; _used.Clear(); }
+    public void Begin() { foreach (var c in _used) _eye[c] = 0; _used.Clear(); Looked++; }
+    /// <summary>Build 5 (fog): the watched squares, for the picture (liquid shows its live flow only there), and how many times they were worked out.</summary>
+    public ReadOnlySpan<byte> Eyes => _eye; public int EyesSide => _n; [Save.Made("counts the looks for the picture only; the eyes are worked out again twice a second")] public int Looked;
 
     /// <summary>Somebody of ours is here. Land: how far he sees the land; enemies: how far he sees bodies.</summary>
     public void Eye(float x, float z, float land, float enemies)
@@ -48,14 +50,66 @@ public sealed partial class BattleSim
         }
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : d.Bugs); } // build: a listening post sees as far as its reach
         // What stands is known once somebody has been near enough to see it. Nests: where they are while somebody sees them, where they were when nobody does, and forgotten when we look there and nobody is.
-        foreach (var b in w.Buildings) if (!b.Known && (b.Side == Side.Humans || s.Watched(b.X, b.Z))) { b.Known = true; if (b.Side == Side.Bugs && KindOf(b).Does is Purpose.Headquarters or Purpose.Tower) Tell(NewsKind.Good, $"Found: {KindOf(b).Shown.ToLowerInvariant()}", b.X, b.Z); }
+        // Build 5 (item 14): a bug building is drawn as our side last saw it (Structure.Seen...): the copy is taken again only while somebody watches it.
+        foreach (var b in w.Buildings)
+        {
+            if (b.Side == Side.Bugs) { if (!s.Watched(b.X, b.Z)) continue; Saw(b); } if (b.Known) continue;
+            b.Known = true; if (b.Side == Side.Bugs && KindOf(b).Does is Purpose.Headquarters or Purpose.Tower) Tell(NewsKind.Good, $"Found: {KindOf(b).Shown.ToLowerInvariant()}", b.X, b.Z);
+        }
         for (var i = 0; i < _houses.Length; i++)
         {
             var h = _houses[i]; ref var b = ref s.Bugs[i]; var now = h.Able > 0 && h.Used > 0 && s.Watched(h.X, h.Z); if (now) b = new KnownBugs(FirstHousehold + i, h.Able, h.X, h.Z, _tick, true); else if (b.Able > 0) { b = b with { Now = false }; if (s.Watched(b.X, b.Z)) b = default; }
         }
+        LayTreads(s);
     }
 
     private bool Hidden(in Body b) => !ShowAll && !_w!.Sight.Watched(b.X, b.Z);
+
+    // ---- Build 5 (item 14, fog W2): only what our side has seen is drawn.
+
+    private void Saw(Structure b) { b.SeenAt = _tick; b.SeenX = b.X; b.SeenZ = b.Z; b.SeenBuilt = b.Built; b.SeenHp = b.Hp; b.SeenRuin = b.Ruin; }
+    /// <summary>Drawn from the seen copy: a bug building, unless the window's "show all" is on. A found one stays as it was seen; a fallen one stands until it is seen fallen.</summary>
+    private bool AsSeen(Structure s) => s.Side == Side.Bugs && !ShowAll && s.SeenAt >= 0;
+    private float BuiltSeen(Structure s) => AsSeen(s) ? s.SeenBuilt : s.Built;
+    private bool RuinSeen(Structure s) => AsSeen(s) ? s.SeenRuin : s.Ruin;
+    private float HealthSeen(Structure s) => AsSeen(s) ? s.SeenRuin ? 0 : Math.Clamp(s.SeenHp / MathF.Max(1, KindOf(s).Health), 0, 1) : HealthOf(s);
+    private bool StandsSeen(Structure s) => BuiltSeen(s) >= 1 && !RuinSeen(s);
+
+    /// <summary>Bugs walking where nobody watches leave their wear here (x, z, radius), laid on the ground when somebody next watches the place: the ground never shows a path we didn't see.
+    /// Bounded: the oldest give way to the newest. Saved with the war.</summary>
+    private const int MostTreads = 4096; private readonly float[] _treadX = new float[MostTreads], _treadZ = new float[MostTreads], _treadR = new float[MostTreads]; private int _treadN, _treadNext;
+    private void Pend(float x, float z, float r)
+    {
+        for (var k = Math.Max(0, _treadN - 8); k < _treadN; k++) if ((_treadX[k] - x) * (_treadX[k] - x) + (_treadZ[k] - z) * (_treadZ[k] - z) < r * r) return; // a column treads the same ground
+        var at = _treadN < MostTreads ? _treadN++ : _treadNext++ % MostTreads; _treadX[at] = x; _treadZ[at] = z; _treadR[at] = r;
+    }
+    /// <summary>Twice a second, after the eyes: the wear waiting under places somebody watches now is laid down.</summary>
+    private void LayTreads(Sight s)
+    {
+        if (_field.Land is not { } e) return; e.Now = _tick;
+        for (var k = 0; k < _treadN; k++) { if (!s.Watched(_treadX[k], _treadZ[k])) continue; e.Trample(_treadX[k], _treadZ[k], _treadR[k], 0.4f); _treadN--; _treadX[k] = _treadX[_treadN]; _treadZ[k] = _treadZ[_treadN]; _treadR[k] = _treadR[_treadN]; k--; }
+    }
+    internal int TreadsWaiting => _treadN;
+
+    /// <summary>A body by its id, if it is a bug's.</summary>
+    private bool BugBody(int id) { var i = SlotOf(id); return i >= 0 && _b[i].Side == Side.Bugs; }
+
+    public bool Hides(in Happening h)
+    {
+        if (_w is null || ShowAll || _w.Sight.Watched((float)h.X, (float)h.Z)) return false;
+        switch (h.Kind)
+        {
+            case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these
+            case HappeningKind.Built or HappeningKind.Wrecked: return h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Bugs; // Body is the building's number
+            case HappeningKind.Ground: return false; // the ground is everybody's; craters show on it wherever they are
+            default: return BugBody(h.Body) || BugBody(h.Other);
+        }
+    }
+
+    ReadOnlySpan<byte> IWar.Watched => _w is { } w ? w.Sight.Eyes : default;
+    public int WatchedSide => _w?.Sight.EyesSide ?? 0;
+    public float WatchedSquare => Sight.Square;
+    public int WatchedVersion => _w?.Sight.Looked ?? 0;
 
     public ReadOnlySpan<byte> Seen => _w is { } w ? w.Sight.Seen : default;
     public int SeenVersion => _w?.Sight.Version ?? 0;

@@ -1161,6 +1161,7 @@
     { "tab": "The Hive", "group": "Tunnels", "at": "hive.hive", "numbers": {
       "tunnel.rise": {"name": "Seconds a bug takes to rise out of a hole", "means": "", "range": [0, 10]},
       "tunnel.heaveSize": {"name": "Ground heaves over a tunnel (m)", "means": "The picture only.", "range": [0, 30], "more": true},
+      "tunnel.walkOut": {"name": "A bug walks out of a hole (m) before it spreads", "means": "One after another, along the side they come out of.", "range": [0, 20], "more": true},
       "tunnel.most": {"name": "Most tunnels at once", "means": "", "range": [0, 24]},
       "tunnel.speed": {"name": "Tunnels dig (m/s)", "means": "", "range": [0.1, 10]},
       "tunnel.food": {"name": "Food for each 100 m of tunnel", "means": "", "range": [0, 500]},

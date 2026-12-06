@@ -103,7 +103,46 @@ public sealed partial class BattleSim
                 case TunnelFallen: FellIn(ref t); break;
             }
         }
+        MovingHeaves();
     }
+
+    // ---- Build 5 (item 36, fog W2): the ground heaving over a tunnel as it travels. Look only: it never touches the ground or the liquid.
+
+    [Save.Made("worked out again each second from the tunnels")] private readonly HeaveView[] _heaves = new HeaveView[HiveMind.TunnelsMost];
+    [Save.Made("worked out again each second from the tunnels")] private readonly bool[] _heaveWatched = new bool[HiveMind.TunnelsMost];
+    [Save.Made("worked out again each second from the tunnels")] private int _heavesN;
+
+    /// <summary>Once a second: where the ground heaves over each tunnel. The head while it digs (sized by the bugs inside, travelling its way); the head waiting under the hole, churning;
+    /// and after a fall-in, the bugs going back along it towards home. Where somebody of ours watches, a Heave happening (From: the way it goes) carries the dust and the rumble.</summary>
+    private void MovingHeaves()
+    {
+        var m = _hive; var td = Td; _heavesN = 0; var sight = _w!.Sight;
+        for (var k = 0; k < m.Tunnels.Length; k++)
+        {
+            ref var t = ref m.Tunnels[k]; float x, z, way, strength; var at = k * HiveMind.TunnelWays;
+            switch (t.State)
+            {
+                case TunnelDigging:
+                {
+                    x = t.X; z = t.Z; var w = Math.Min(t.Way, Math.Max(0, t.Ways - 1)); float dx = m.TunnelWayX[at + w] - x, dz = m.TunnelWayZ[at + w] - z; if (dx * dx + dz * dz < 0.01f) { dx = t.AimX - x; dz = t.AimZ - z; }
+                    way = MathF.Atan2(dx, dz); strength = 1; break;
+                }
+                case TunnelWaiting: x = t.HoleX; z = t.HoleZ; way = MathF.Atan2(t.AimX - t.HoleX, t.AimZ - t.HoleZ); strength = 0.6f; break;
+                case TunnelFallen:
+                {
+                    var gone = (_tick - t.Since) * Dt / 12.5f; if (gone >= 1 || BelowIn(t.Nest) + BelowIn(t.Second) == 0) continue; // they come out at home within 10 to 15 s (FallsIn)
+                    x = t.HoleX + (t.StartX - t.HoleX) * gone; z = t.HoleZ + (t.StartZ - t.HoleZ) * gone; way = MathF.Atan2(t.StartX - t.HoleX, t.StartZ - t.HoleZ); strength = 0.7f; break;
+                }
+                default: continue;
+            }
+            var below = BelowIn(t.Nest) + BelowIn(t.Second); var size = MathF.Max(0, td.HeaveSize) * Math.Clamp(MathF.Sqrt(below / 30f), 0.6f, 1.8f); if (size <= 0) continue;
+            var watched = sight.Watched(x, z); _heaveWatched[_heavesN] = watched; _heaves[_heavesN++] = new HeaveView(x, z, size, way, strength);
+            if (watched && t.State != TunnelWaiting) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, 0, x, z, 0, new System.Numerics.Vector3(MathF.Sin(way), 0, MathF.Cos(way)), size)); // From level: a heave on the move (EffectsPart; heaveRumble). Waiting, the hole's own heave says it
+        }
+    }
+
+    /// <summary>The heaves our side sees now: only over ground somebody of ours watches (the window's "show all": every one). Unwatched, a tunnel is at most a tremor mark.</summary>
+    public int CopyHeaves(Span<HeaveView> into) { var n = 0; for (var k = 0; k < _heavesN && n < into.Length; k++) if (_heaveWatched[k] || ShowAll) into[n++] = _heaves[k]; return n; }
 
     /// <summary>A nest that rides this tunnel: alive (some of it, above or below), still the Hive's and not wild.</summary>
     private bool RidesTunnel(int nest) => (uint)nest < (uint)_houses.Length && _houses[nest].Used > 0 && !Wild(_houses[nest]) && _hive.PlaceOf[nest] >= 0 && !Empty(_houses[nest].First, _houses[nest].Count);
