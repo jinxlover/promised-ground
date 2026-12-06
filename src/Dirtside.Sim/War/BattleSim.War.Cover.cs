@@ -262,4 +262,30 @@ public sealed partial class BattleSim
         }
         return found;
     }
+
+    // ---- Build 5 (item 35; the plough track). A Plough's spoil bank: the earth its scoops dump at the back of a trench line, toward base, is a low bank that counts as cover (the
+    // owner). It is a finished Earth bank as long as the line and parallel to it, plough.spoil[0] metres out on the base side, made at the first dump; only the pieces dumped on are
+    // laid (its Put, as a line's stretches are), so cover and formSnap find it where the heaps are and nowhere else. The heaps themselves are the ground's (Earth.Mound, at each dump).
+    // It is found again from the line's place each time (nothing more to save): same kind, length and bearing, its middle where the spoil side says. One thread.
+    [Save.Made("found from the numbers when first asked")] private int _bankKind = -2;
+    private int BankKind() => _bankKind == -2 ? _bankKind = BuildingKind("bank") : _bankKind;
+
+    /// <summary>The spoil bank of trench line s, made when <paramref name="make"/> and missing. Null: none (or no room for it in this war).</summary>
+    private Structure? SpoilBankOf(Structure s, bool make)
+    {
+        var kind = BankKind(); if (kind < 0 || s.Long <= 0) return null; var mid = LinePoint(s, s.Long / 2, SpoilSide(s) * SpoilOut());
+        foreach (var b in _w!.Buildings) if (b.Kind == kind && !b.Ruin && b.Built >= 1 && MathF.Abs(b.Long - s.Long) < 0.05f && MathF.Abs(Angle(b.Yaw, s.Yaw)) < 1e-3f && Vector2.DistanceSquared(new(b.X, b.Z), mid) < 0.04f) return b;
+        if (!make || !Room()) return null;
+        var c = Place(kind, mid.X, mid.Y, s.Yaw, 0); if (c is null) return null; // never Finish: no "built" news, no worn ground; a bank is no wall
+        c.Long = s.Long; c.Built = 1; c.Why = ""; c.Asked = false; c.Version++; Pieces(c); return c;
+    }
+
+    /// <summary>A heap dumped beside metre <paramref name="metre"/> of trench line s: that piece of its spoil bank is laid (as far as the stretch's dug end, from the end it is dug from).</summary>
+    private void SpoilBank(Structure s, float metre)
+    {
+        if (SpoilBankOf(s, true) is not { } c) return; Pieces(c); var n = StretchCount(c); var k = StretchOfMetre(c, metre); var (a, e) = StretchSpan(c, k); var len = e - a; var bit = 1UL << k;
+        c.FromEnd = c.FromEnd & ~bit | s.FromEnd & bit; var need = FromEnd(c, k) ? e - (metre - 1) : metre + 1 - a;
+        c.Put![k] = c.Got![k] = Math.Clamp(MathF.Max(c.Put[k], need), 0, len); if (c.Put[k] >= len - 1e-3f) c.Dug |= bit;
+        var laid = 0f; for (var j = 0; j < n; j++) laid += c.Put[j]; c.Laid = laid; c.Version++; _w!.CoverVersion++;
+    }
 }

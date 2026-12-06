@@ -169,6 +169,7 @@ public sealed partial class BattleSim
     private void StepBuilding()
     {
         StepFence(); // Build 4: the sonic fence's posts thump (BattleSim.War.Fence.cs)
+        StepPloughs(); // Build 5 (item 35): the Ploughs' arms, scoop by scoop, every tick (BattleSim.War.Plough.cs)
         var w = _w!; var bd = _d.Builders; foreach (var s in w.Buildings) if (s.Built < 1 && !s.Ruin && s.Side == Side.Bugs) { s.Built = MathF.Min(1, s.Built + Dt / MathF.Max(0.1f, KindOf(s).Seconds)); if (s.Built >= 1) Finish(s); } // the Hive's own still grow by themselves
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft(); PayWaiting(); // Build 5 (item 9): ghosts that builders started on are paid now, in the order placed
         foreach (var s in w.Buildings)
@@ -177,7 +178,7 @@ public sealed partial class BattleSim
             if (s.Long > 0) // Build 5 (item 6): a line grows stretch by stretch (BattleSim.War.Stretches.cs)
             {
                 if (s.Machine > 0) { Pieces(s); var m0 = 0; while (m0 < StretchCount(s) - 1 && StretchDone(s, m0)) m0++; s.Mach![m0] += s.Machine; s.Machine = 0; } // a Plough's work not yet on a stretch
-                var share = GrowLine(s, out var tm); s.Hands = 0; s.Busy = MathF.Min(1, tm); s.Teams = (int)MathF.Ceiling(tm - 0.05f); s.GainNow = share; s.Why = share > 0 ? "" : WhyWaits(s, any);
+                var share = GrowLine(s, out var tm); var ploughed = PloughOn(s); s.Hands = 0; s.Busy = MathF.Min(1, tm + (ploughed ? 1 : 0)); s.Teams = (int)MathF.Ceiling(tm - 0.05f) + (ploughed ? 1 : 0); s.GainNow = share; s.Why = share > 0 || ploughed ? "" : WhyWaits(s, any); // Build 5: a Plough's scoops land at its bites
                 if (share > 0 || s.Built >= 1) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; } continue;
             }
             var teams = s.Hands / ISimView.TicksPerSecond / 4; s.Hands = 0; var gain = Gain(teams) + s.Machine; s.Machine = 0; s.Busy = MathF.Min(1, teams + gain - Gain(teams)); s.Teams = (int)MathF.Ceiling(teams - 0.05f); s.GainNow = gain / MathF.Max(0.1f, Seconds(s)); // Machine: a Plough's, on top (BattleSim.War.Plough.cs)
@@ -185,6 +186,22 @@ public sealed partial class BattleSim
             s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
         Teams(); Squadwork(); HandsDig(); HandsUndo(); // Build 5 (item 11): marked belts, inserters and poles (BattleSim.War.Deconstruct.cs)
+    }
+
+    /// <summary>Build 5 (item 35, check-AD a): a Plough's scoop on stretch k of line s, at the bite: up to <paramref name="metres"/> more of it dug, the line's share worked out again and
+    /// the pieces passed laid at once (<see cref="Lay"/>), so the cut grows bucket by bucket; finished, it is finished here. Returns the metres dug. One thread.</summary>
+    private float PloughDig(Structure s, int k, float metres)
+    {
+        Pieces(s); var n = StretchCount(s); if ((uint)k >= (uint)n || s.Built >= 1) return 0; var add = MathF.Min(StretchLong(s, k) - s.Got![k], MathF.Max(0, metres)); if (add <= 1e-4f) return 0;
+        s.Got[k] += add; var got = 0f; for (var j = 0; j < n; j++) got += s.Got[j]; s.Built = got >= s.Long - 1e-3f ? 1 : MathF.Min(0.9999f, got / MathF.Max(0.1f, s.Long));
+        s.Why = ""; Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); _w!.CoverVersion++; }
+        return add;
+    }
+
+    /// <summary>Build 5: a Plough works line s now (its arm out on it), for the outline's words.</summary>
+    private bool PloughOn(Structure s)
+    {
+        var w = _w!; for (var t = 0; t < TruckSlots; t++) { ref readonly var r = ref w.Rides[t]; if (r.Plough && r.Lift != Lift.None && float.IsFinite(r.AimPitch) && _squads[r.Squad].Site == s.Number) return true; } return false;
     }
 
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).

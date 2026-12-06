@@ -83,7 +83,7 @@ public sealed partial class BattleData
     public sealed record PloughData(int Most = 4, int Crew = 2, float Health = 3000, float LineTeams = 4, float BuildTeams = 2, float WorkReach = 6, float KeepAway = 80, float Calm = 20,
         float StandOff = 5.5f, float ReachMost = 7.5f, float Slew = 1.2f, float[]? Spoil = null, float Scoop = 3, float SpoilBank = 0.9f);
     // Build 5 (AD; plough W4): it stands StandOff m from the piece it digs and reaches ReachMost; the deck slews at Slew rad/s; a scoop every Scoop seconds digs one piece; the spoil heap
-    // (Spoil: length, width, height in m) is dumped at the back toward base and counts as a bank SpoilBank m high.
+    // (Spoil: metres out from the line to the heap's middle, its radius, its height) is dumped at the back toward base and counts as a bank (BattleSim.War.Cover.cs SpoilBank).
     /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.
     /// Build 5 (C2; the men track): Light: the share of men going down whose wound is light (bandaged, up in the field); the rest are heavy (carried to the hospital). Heal: seconds a heavy wound
     /// needs in the hospital. HeavyBleed: seconds a bandaged heavy wound lies before he bleeds out if nobody carries him.</summary>
