@@ -16,11 +16,11 @@ One line per item of your Build 4 list, by its number, then one per answer you g
 11. **Workers look like workers.** Buy workers and look from the usual height: round dark cap, pale smock, nothing in their hands. Easy to tell from riflemen?
 12. **Shovels and digging.** Order Engineers onto a trench: rifles go away, shovels come out, earth flies to one side; the team carries long handles on their backs. Draw a trench 10-20 m in front of a squad and let it hold: its engineer and riflemen dig together. Does the stroke look stiff?
 13. **The four Build 3 gaps.** (a) A squad in a bunker near a depot with rounds: when low, one man (not the gunner) runs out the back door and comes back with a crate; with bugs hitting the bunker he waits, with bugs only near he still goes. (b) Join two squads (J), leave them near a trench for 10 s: the whole band moves in together, still one card. (c) Build a bunker just behind your squads, hand three squads to the commander (Ctrl+U, Defend): one goes in by the back door. (d) Menu > Keys: set "Hide the interface" to F8; F8 hides, F10 does nothing; F11 or Esc is refused with a reason.
-14. **Old switches gone.** The only option of that kind left is the gore level. `--optimisations`, `--weapons`, `--animated` and `--velocity off` are refused as unknown options. Tips are always on.
+14. **Old switches gone.** The only option of that kind left is the gore level. `--optimisations`, `--weapons` and `--animated` are refused as unknown options; `--velocity off` is refused (only on or debug). Tips are always on.
 
 ## Your answers
 15. **T cycles three views, Fall back on O.** T, T, T: first person, over the shoulder, back exactly where you were, no smear. O makes a squad fall back; T no longer does.
-16. **Research tree like Factorio.** Press I: green known, amber can start, red needs something. Click "Battle tank", then Research: artillery, howitzer tank and battle tank fill the queue along the top. "Steam power", Research this first: it jumps to the front. Take "Howitzer tank" out: the battle tank goes with it. Drag and zoom; I or Esc closes.
+16. **Research tree like Factorio.** Press I: green known, amber can start, red needs something. Click "Battle tank", then Research: artillery, howitzer tank and battle tank fill the queue along the top. "Steam power", Research this first: it jumps to the front. "Take it out of the queue" on "Howitzer tank": the battle tank goes with it. Drag and zoom; I or Esc closes.
 17. **The Ox, our own battle tank model.** Research "battle tank", set the gun works to "Battle tank (Ox)". Four men ride it out: black hull, orange roof plate, pale gun ring, the rail gun at the back with its ammo box; the belt runs while that gunner fires. Order it near bugs: the turret swings, the gun dips, it fires. Shoot until "No shells", drive to a store: it fills up. Let it die: four men get out.
 18. **Howitzer tank: right-drag moves the view, the gun follows the cursor, it fires only stopped.** In line 2.
 19. **Everyone digs.** B, Trench line, "Dug by: workers", draw a line near the ship: free workers walk there and dig it. Engineers and riflemen: line 12.
@@ -48,7 +48,7 @@ One line per item of your Build 4 list, by its number, then one per answer you g
 3. Pause while driving is P (Space vaults). C and Z switch on each press, Shift stands him up: hold instead? The launcher's tube is on Q and the wheel. T with nobody under the mouse takes the sergeant. Fine?
 4. A squad sent with the middle button stays until you walk back to it. Fine?
 5. The Ox turret turns at about 34 degrees a second when you drive it: faster? Should its crew sit inside (unseen)? In the gunner's sight the view follows the gun, not the mouse (you feel the turret's weight): fine?
-6. The Ox model: the gun's back is pale so the "neck" shows when it dips; black instead? The turret's back corners sweep over the front riders when it turns: should the deck or the turret give way?
+6. The Ox model: the gun's back is pale so the "neck" shows when it dips; black instead? The turret's back corners sweep over the front riders when it turns: should the deck or the turret give way? The orange roof plate "1.5 m across" was read as 1.5 m not counting the gun's slot (about 2.2 m with it). Right?
 7. Near plane 0.08 m (in code, not in data) and things past 1200 m vanish rather than fade. Acceptable for now?
 
 **Sound and music**
@@ -67,7 +67,7 @@ One line per item of your Build 4 list, by its number, then one per answer you g
 
 **Factory, power, workers**
 16. Should workers who are replaced leave at once, not after 3 minutes? Keep the pause while an outline that needs workers waits (our addition)? Start workers went from 16 to 20 so the start base, now with a furnace, is fully crewed. Should workers sent to dig be the first to go home when the line is done?
-17. Worker clothes: the coat's dark sleeves stay under the pale smock, with the orange shoulder. Whole worker pale? Workers dig only lines you give them, and a mine or farm takes them first: should digging come first? Riflemen dig only beside their own engineer.
+17. Worker clothes: the coat's dark sleeves stay under the pale smock, with the orange shoulder. Whole worker pale? Workers dig only lines you give them, and a mine or farm takes them first: should digging come first? Riflemen dig only beside their own engineer. In the old colony mode colonists look like workers but build with the plain work motion, no shovel.
 18. Poles rise by themselves in their build time (no Engineers walk to each). Engineers instead? Machines and arms draw full power whenever they stand. Bugs don't go for poles: should they?
 19. Belts can't cross a yard's edge (768 m squares); trucks join yards. A free building in a yard (hand mine, depot, even the ship) feeds belts and arms. A pole touching the box round a bent run powers all of it. Turning a belt by dragging charges the new tile, no iron back for the old. Should hand furnaces, boilers and depots snap to the grid in a yard? All fine?
 20. When you put another research first, should the one going on keep its progress, as in Factorio? Electric smelting now needs power lines as well as electric mining: keep?

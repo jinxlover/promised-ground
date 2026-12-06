@@ -25,3 +25,12 @@ Everything is in `docs/BUILD4_TRY.md`. For the docs themselves: open CONTROLS 1b
 ## Questions for the owner
 - The play sheet is long (28 lines). Fine, or would you rather have the ten most important first?
 - All other questions are gathered at the end of `docs/BUILD4_TRY.md`.
+
+## Review (wave 5 reviewer)
+Read the whole diff against build4 and checked the docs' keys and words against the code (KeyMap, DirectPart, ResearchTree, WarBar, PlayMenu, KeysPage, Program, data). Direct control keys, O, I, F10 and its rules, the menus, Alt, start iron ore 40 and 180 s all match. Fixed:
+1. CONTROLS' "Built (Build 4)" line said the Works tab, belt drag and R turning were built; in build4 today the bar has Buildings and Power only. They are wave 5 (yards-look): the line now says so. **At the wave 5 join, check CONTROLS 1c, HOW TO PLAY's B row and BUILD4_TRY 8 against what yards-look built.**
+2. The research card's button is "Take it out of the queue", not "Take it out" (CONTROLS 1c, BUILD4_TRY 16).
+3. BUILD4_TRY 14: `--velocity off` is refused with "must be on or debug", not as an unknown option.
+4. Two report questions were missing from the list: the tank model's orange plate reading (b4-tankmodel), colonists' plain work motion in the old colony mode (b4-workers-dig).
+5. PLAN section 1 said wave 5 was built; it is being built alongside (its tracks had only "report started").
+Docs only; no code changed, so no build or tests were run for the review.
