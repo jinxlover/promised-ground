@@ -8,6 +8,13 @@ public sealed partial class BattleSim
     private string VehicleWhyNot(string raises) => raises switch
     {
         "gun_truck" => ArmedWhyNot(),
+        "howitzer_tank" => GunTankWhyNot(),
         _ => "This vehicle comes in a later part of the build",
     };
+
+    /// <summary>The works has finished the vehicle its recipe raises: the gun truck (BattleSim.War.Armed.cs) or the howitzer tank (BattleSim.War.GunTank.cs). One thread.</summary>
+    private void RaiseVehicle(Structure s)
+    {
+        switch (_d.Recipes[s.Recipe].Raises) { case "howitzer_tank": RaiseGunTank(s); break; default: RaiseArmed(s); break; }
+    }
 }

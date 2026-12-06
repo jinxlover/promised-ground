@@ -1,36 +1,285 @@
+using System.Numerics;
+using Told = Dirtside.Sim.Order;
+
 namespace Dirtside.Sim.Battle;
 
-// Build 4, direct control (C0 contract, critic 3.2 and 3.13). Owned by the steer-rules track (wave 1), then blast-rules (rockets, wave 2) and ox (the battle tank, wave 3).
-// The player drives one body by hand: ICommanded.Steer each frame, ICommanded.Steering for the sight and panel. Firing by hand goes through FireAlong, which dispatches by
-// role to the same shots the AI fires, with the same spread, fear and back-blast rules. Every body below is a stub that changes nothing until its track fills it.
+// Build 4, direct control (items 1 and 2; L-direct-control.md 3.1, 3.3, 3.4; critic 2.1, 3.2, 3.13). Owned by the steer-rules track (wave 1), then blast-rules (rockets, wave 2) and ox (wave 3).
+// The player drives one body by hand: ICommanded.Steer each frame (between steps, one thread; the last one before a step wins), ICommanded.Steering for the sight and the panel.
+// It is held state, not an order: nothing of it is written to the recording or saved, and a loaded war starts with nobody driven.
+// What can be driven: a soldier on foot (rifleman, sergeant, gunner, Engineer, medic, launcher, kit), a gun truck (drive the truck, aim the gunner), a howitzer tank (drive the hull,
+// the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its gun is the ox track's). Not: workers, cargo trucks, Ploughs, gun crews,
+// men inside a bunker or on a truck (they leave first), the down and the asleep.
+// Taking a body takes its squad (and its whole band) back from the AI commander (critic 3.13); the commander never gets a driven squad. The others of the squad keep their own
+// minds and follow the driven man: when he is further than steer.squadFollow from their posts, they are posted round him again (an ordinary Move, the band's way for a band).
+// The driven man down or dead: the hand goes to the next able man of his squad (then of his band), and ends when there is none. A vehicle lost: it ends.
+// Firing by hand goes through FireAlong, one dispatch per role, to the same rounds the AI fires: the same spread (skill, fear, pinned, the squad's steadiness), the same walls.
+// Order of a tick: StepSteer (from Batteries, one thread, before anybody moves) takes the keys pressed since the last tick, fires, reloads, throws, re-posts the squad, swaps a
+// fallen man; then the driven body moves in its own Man() on the body threads (Steered, Driven); StepGunTanks turns a howitzer tank's turret and loads it (BattleSim.War.GunTank.cs).
 public sealed partial class BattleSim
 {
-    /// <summary>The player's hands on one body (<see cref="Sim.Steer"/>); Body -1 lets go. Default: nothing happens.</summary>
-    public void Steer(in Steer steer) { }
+    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank }
 
-    /// <summary>What the driven body can do now. Default: nobody is driven.</summary>
-    public SteerNow Steering() => SteerNow.Nobody;
+    private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "On a truck: get off first",
+        SteerPlough = "Ploughs dig by themselves", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
+        SteerNoneLeft = "Nobody left to drive", SteerLost = "The vehicle is lost", SteerNoGunner = "Nobody at the gun",
+        StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceTube = "Rocket tube";
 
-    /// <summary>Body <paramref name="i"/> (a place in the body list) fires by hand along yaw and pitch (radians). Dispatches by role. Returns whether a shot left.</summary>
+    [Save.Made("the player's hands: held state, not an order; a loaded war starts with nobody driven")] private Sim.Steer _steer;
+    [Save.Made("the player's hands: held state")] private int _steerI = -1, _steerId = -1, _steerAsked = -1, _steerGroup = -1;
+    [Save.Made("the player's hands: held state")] private SteerMode _steerMode;
+    [Save.Made("the player's hands: held state")] private SteerKeys _steerHeld, _steerPressed;
+    [Save.Made("the player's hands: held state")] private bool _steerTube, _steerVault;
+    [Save.Made("the player's hands: held state")] private float _steerReloadOf = 1;
+    [Save.Made("the player's hands: held state")] private string _steerWhy = "", _steerWord = "";
+    [Save.Made("filled and emptied within one step")] private readonly FxList _steerFx = new();
+
+    /// <summary>The player's hands on one body (<see cref="Sim.Steer"/>); Body -1 lets go. Between steps, one thread. A new Body is taken (or refused, and Steering says why);
+    /// the same Body again only updates the hands. The picture may keep sending the old Id after the hand moved on to the next man: that changes nothing.</summary>
+    public void Steer(in Sim.Steer steer)
+    {
+        if (steer.Body < 0) { LetGo(""); _steerAsked = -1; return; }
+        if (steer.Body != _steerAsked) { _steerAsked = steer.Body; Take(steer.Body); }
+        if (_steerI < 0) return;
+        var keys = steer.Keys; _steerPressed |= keys & ~_steerHeld; _steerHeld = keys;
+        var was = _steer; var move = steer.Move; if (!float.IsFinite(move.X) || !float.IsFinite(move.Y)) move = Vector2.Zero; move = Vector2.Clamp(move, -Vector2.One, Vector2.One);
+        _steer = steer with { Move = move, Yaw = float.IsFinite(steer.Yaw) ? steer.Yaw : was.Yaw, Pitch = float.IsFinite(steer.Pitch) ? Math.Clamp(steer.Pitch, -1.4f, 1.4f) : was.Pitch,
+            AimX = float.IsFinite(steer.AimX) ? steer.AimX : was.AimX, AimZ = float.IsFinite(steer.AimZ) ? steer.AimZ : was.AimZ };
+    }
+
+    /// <summary>What the driven body can do now. Nobody: Body -1, and Why says why the hand stopped (or "" when it was let go).</summary>
+    public SteerNow Steering()
+    {
+        if (_steerI < 0) return _steerWhy.Length == 0 ? SteerNow.Nobody : new SteerNow(-1, false, _steerWhy);
+        ref var b = ref _b[_steerI];
+        switch (_steerMode)
+        {
+            case SteerMode.Man:
+            {
+                var tube = Tube(b); var w = WeaponOf(b); var word = tube ? StanceTube : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : StanceStanding;
+                return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, b.Reload > 0 ? Math.Clamp(1 - b.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word);
+            }
+            case SteerMode.Truck:
+            {
+                var g = GunnerOf(_steerGroup); var speed = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ);
+                if (g < 0) return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.Yaw, Speed: speed, Word: SteerNoGunner);
+                ref var m = ref _b[g]; var w = WeaponOf(m);
+                return new SteerNow(b.Id, true, "", m.Rounds, m.Mags, m.Reload > 0 ? Math.Clamp(1 - m.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(g, w), b.Yaw, m.AimYaw, _steer.Pitch, speed);
+            }
+            case SteerMode.GunTank: return GunTankNow(_steerI, _steerWord);
+            default: return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch, Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Word: _steerWord);
+        }
+    }
+
+    /// <summary>The body with this Id is taken, or refused with a reason.</summary>
+    private void Take(int id)
+    {
+        var why = CanSteer(SlotOf(id), out var mode, out var at, out var group); if (why.Length > 0) { LetGo(why); return; }
+        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false;
+        _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
+        if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
+        if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode == SteerMode.GunTank && _squads[group].Truck >= 0) _w.Rides[_squads[group].Truck - FirstTruck].Mission = false; }
+    }
+
+    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; }
+
+    /// <summary>"" and how body i would be driven (the body actually driven, and its squad), or why it can't be.</summary>
+    private string CanSteer(int i, out SteerMode mode, out int at, out int group)
+    {
+        mode = SteerMode.None; at = -1; group = -1; if (i < 0) return SteerNobody; ref var b = ref _b[i];
+        if (b.Side != Side.Humans) return SteerBug; if (!b.Able || b.Asleep) return SteerDown;
+        if (b.Role == Role.Driver) return Vehicle(i, out mode, out at, out group);
+        if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew) return SteerCrew;
+        if (b.Riding) { if (b.Carrier >= 0 && _b[b.Carrier].Role == Role.Driver && Vehicle(b.Carrier, out mode, out at, out group) is { Length: 0 } ok) return ok; mode = SteerMode.None; at = group = -1; return SteerOnTruck; }
+        if (b.Within >= 0 || b.Where is 3 or 4) return SteerInside; if (b.Group >= Infantry) return SteerCrew;
+        mode = SteerMode.Man; at = i; group = b.Group; return "";
+    }
+
+    /// <summary>A truck body: what kind of ride it is, and whether it can be driven by hand.</summary>
+    private string Vehicle(int truck, out SteerMode mode, out int at, out int group)
+    {
+        mode = SteerMode.None; at = group = -1; if (_w is null || truck < FirstTruck || truck >= FirstTruck + TruckSlots) return SteerCargo; ref readonly var r = ref _w.Rides[truck - FirstTruck];
+        if (r.Plough) return SteerPlough; if (r.Lift == Lift.None || !(r.Armed || r.GunTank || r.BattleTank)) return SteerCargo; if (!_b[truck].Able) return SteerLost;
+        mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : SteerMode.Truck; at = truck; group = r.Squad; return "";
+    }
+
+    /// <summary>The squad (by number) being driven, or -1. The AI commander never takes a driven squad.</summary>
+    private int SteeredSquad => _steerI < 0 ? -1 : _steerGroup;
+    /// <summary>Whether body i is the one driven by hand.</summary>
+    private bool Steered(int i) => i == _steerI && _steerI >= 0;
+
+    /// <summary>Every tick, one thread, before anybody moves (from Batteries): the hands' keys since the last tick. Fires, reloads, throws; the squad follows; a fallen man is swapped.</summary>
+    private void StepSteer()
+    {
+        if (_steerI < 0) { _steerPressed = SteerKeys.None; return; }
+        _steerFx.N = 0; ref var b = ref _b[_steerI];
+        if (_steerMode == SteerMode.Man)
+        {
+            if (b.Id != _steerId || !b.Able || b.Asleep || b.Riding || b.Within >= 0) { NextMan(); if (_steerI < 0) return; }
+            ManHands(_steerI); if (_tick % 10 == 0) Follow(_steerI);
+        }
+        else
+        {
+            if (b.Id != _steerId || !b.Able || _w is null || Vehicle(_steerI, out var mode, out _, out var group) is { Length: > 0 } || mode != _steerMode || group != _steerGroup) { LetGo(SteerLost); return; }
+            VehicleHands(_steerI);
+        }
+        if (_steerFx.N > 0) Carry(_steerFx); _steerPressed = SteerKeys.None;
+    }
+
+    /// <summary>The driven man is down, gone or inside: the hand goes to the next able man of his squad, then of his band; with none, it ends.</summary>
+    private void NextMan()
+    {
+        var q = _squads[_steerGroup]; var next = NextAble(q); if (next < 0 && q.Band >= 0) for (var k = 0; k < Infantry && next < 0; k++) if (k != q.I && _squads[k].Band == q.Band) next = NextAble(_squads[k]);
+        if (next < 0) { LetGo(SteerNoneLeft); return; }
+        _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
+    }
+    private int NextAble(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (m.Able && !m.Asleep && !m.Riding && m.Within < 0 && m.Role is not (Role.Crew or Role.Hand or Role.Driver)) return i; } return -1; }
+
+    /// <summary>The others of the squad (and of its band) follow the driven man: further than steer.squadFollow from their posts, and they are posted round him again.</summary>
+    private void Follow(int i)
+    {
+        ref var b = ref _b[i]; var q = _squads[b.Group]; float x = 0, z = 0; var n = 0;
+        for (var m = 0; m < q.Count; m++) { var j = q.First + m; if (j == i || !_b[j].Able) continue; x += q.PostX[m]; z += q.PostZ[m]; n++; }
+        if (n == 0) return; x /= n; z /= n; var from = _d.Steer.SquadFollow; if ((x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) < from * from) return;
+        var o = new Told(OrderKind.Move, q.I, b.X, b.Z); if (q.Band >= 0) GiveToBand(_squads[q.Band], o); else GiveSquad(q, o);
+    }
+
+    /// <summary>The driven man's hands: weapon swap (a launcher's tube), reload, grenade, fire. One thread.</summary>
+    private void ManHands(int i)
+    {
+        ref var b = ref _b[i]; var keys = _steerHeld; var pressed = _steerPressed; b.Broken = false; b.Target = -1;
+        if ((pressed & SteerKeys.NextWeapon) != 0 && b.Role == Role.Launcher) _steerTube = !_steerTube; if ((pressed & SteerKeys.Vault) != 0) _steerVault = true;
+        var tube = Tube(b); var w = WeaponOf(b);
+        if (!tube && b.Reload <= 0 && b.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && b.Rounds < w.Magazine || b.Rounds == 0 && (keys & SteerKeys.Fire) != 0))
+        { b.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, b.Skill) * (Step(b.Level)?.Reload ?? 1); b.Burst = 0; return; }
+        if ((pressed & SteerKeys.Grenade) != 0 && b.Reload <= 0) GrenadeAlong(i, _steer.Yaw, _steer.Pitch);
+        if ((keys & SteerKeys.Fire) == 0 || b.Reload > 0) { b.Fire = 1; return; }
+        if (b.Cool > 0) return;
+        if (tube || b.Role == Role.Flamer || w.Burst <= 1) { if ((pressed & SteerKeys.Fire) != 0 || b.Role == Role.Flamer) { if (FireAlong(i, _steer.Yaw, _steer.Pitch) && !tube && b.Role != Role.Flamer) b.Cool = 1 / MathF.Max(0.5f, w.Shots); } return; } // one round a pull; the flamer while held
+        b.Fire += w.Shots * Dt; while (b.Fire >= 1) { b.Fire -= 1; if (b.Rounds <= 0 || !FireAlong(i, _steer.Yaw, _steer.Pitch)) { b.Fire = 0; break; } } // a machine gun: as long as it is held
+    }
+
+    /// <summary>A launcher with his tube up (NextWeapon) and rockets left; else his rifle.</summary>
+    private bool Tube(in Body b) => _steerTube && b.Role == Role.Launcher && b.Mounds > 0;
+
+    /// <summary>A driven vehicle's guns. One thread.</summary>
+    private void VehicleHands(int i)
+    {
+        ref var b = ref _b[i]; var keys = _steerHeld; var pressed = _steerPressed; var fire = (keys & SteerKeys.Fire) != 0;
+        switch (_steerMode)
+        {
+            case SteerMode.Truck:
+            {
+                var g = GunnerOf(_steerGroup); if (g < 0) return; ref var m = ref _b[g]; var w = WeaponOf(m); m.Target = -1;
+                if (m.Reload <= 0 && m.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && m.Rounds < w.Magazine || m.Rounds == 0 && fire)) { m.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, m.Skill); m.Burst = 0; return; }
+                if (!fire || m.Reload > 0) { m.Fire = 1; return; }
+                m.Fire += w.Shots * Dt; while (m.Fire >= 1) { m.Fire -= 1; if (m.Rounds <= 0 || !FireAlong(g, m.AimYaw, _steer.Pitch)) { m.Fire = 0; break; } }
+                return;
+            }
+            case SteerMode.GunTank:
+            {
+                ref var r = ref _w!.Rides[i - FirstTruck]; r.Mission = false; r.AimX = _steer.AimX; r.AimZ = _steer.AimZ; _steerWord = GunTankWhy(i, r.AimX, r.AimZ);
+                if (fire && _steerWord.Length == 0) CannonAlong(i, b.AimYaw, b.AimPitch);
+                return;
+            }
+            default: { b.AimPitch = _steer.Pitch; if (fire && (pressed & SteerKeys.Fire) != 0) CannonAlong(i, b.AimYaw, b.AimPitch); return; } // the Ox: its gun is the ox track's (CannonAlong)
+        }
+    }
+
+    /// <summary>The able gunner riding a gun truck's crew squad, or -1.</summary>
+    private int GunnerOf(int group)
+    {
+        if ((uint)group >= (uint)Infantry) return -1; var q = _squads[group]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Role == Role.Gunner && _b[i].Riding && _b[i].Carrier == q.Truck) return i; return -1;
+    }
+
+    /// <summary>How loose a hand-fired round is now (radians): the AI's own spread (skill, being pinned, fear, a gunner standing in the open, the squad's steadiness), times the hip or the
+    /// sights (Scope held), times moving (steer.moveSpread).</summary>
+    private float HandSpread(int i, BattleData.Weapon w)
+    {
+        ref var b = ref _b[i]; var p = _d.People; var st = _d.Steer; var keys = i == _steerI || b.Riding ? _steerHeld : SteerKeys.None; var moving = !b.Riding && b.VX * b.VX + b.VZ * b.VZ > 0.25f;
+        var s = w.Spread * 0.001f / MathF.Max(0.2f, b.Skill) * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (b.Role == Role.Gunner && !b.InTrench && !b.Riding && (keys & SteerKeys.Prone) == 0 ? 2.5f : 1)
+            * ((keys & SteerKeys.Scope) != 0 ? st.AdsSpread : st.HipSpread) * (moving ? st.MoveSpread : 1);
+        if (_w is not null && b.Group < Infantry) s *= Aims(_squads[b.Group]); return s;
+    }
+
+    /// <summary>The driven man on the body threads: he walks, runs, crouches, lies, climbs in and out of trenches (Vault), and looks where the hands look. Fear grows his spread, but he
+    /// never runs by himself. Writes only himself and deeds.</summary>
+    private void Steered(int i, ref Body b, Squad q, FxList fx)
+    {
+        b.Broken = false; b.Cool -= Dt; b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.25f; b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, _d.People); }
+        if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1; if (b.Carries >= 0) fx.Add(FxKind.Put, i);
+        var keys = _steerHeld; var st = _d.Steer; var k = _d.Kinds[b.Kind]; b.Yaw = b.AimYaw = _steer.Yaw; b.AimPitch = _steer.Pitch;
+        if (_steerVault) { _steerVault = false; if (b.InTrench) Leave(ref b); else if (_g.NodeOn(b.X, b.Z) is var n && n != Footing.Nowhere) Enter(ref b, n); }
+        if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); Do(ref b, Act.Emerge); return; }
+        var prone = (keys & SteerKeys.Prone) != 0; var crouch = !prone && (keys & SteerKeys.Crouch) != 0; var sprint = (keys & SteerKeys.Sprint) != 0 && !prone && !crouch && b.Reload <= 0;
+        var speed = (sprint ? k.Run : k.Walk * (prone ? st.ProneSpeed : crouch ? st.CrouchSpeed : 1)) * b.Pace * (b.Hp < 60 ? 0.75f : 1);
+        var move = _steer.Move; if (move.LengthSquared() > 1) move = Vector2.Normalize(move); float s = MathF.Sin(_steer.Yaw), c = MathF.Cos(_steer.Yaw);
+        float wx = (s * move.Y + c * move.X) * speed, wz = (c * move.Y - s * move.X) * speed; Move(i, ref b, wx, wz, false);
+        b.Up = b.InTrench && !crouch && !prone;
+        if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); }
+        var moving = move.LengthSquared() > 0.01f;
+        if (b.Act == Act.Throw && b.ActTime < 0.8f || b.Act == Act.Fire && b.ActTime < 0.3f) return;
+        Do(ref b, b.Reload > 0 && !moving ? Act.Reload : moving ? prone ? Act.Crawl : sprint ? Act.Run : Act.Walk : prone || crouch && !b.InTrench ? Act.TakeCover : Act.Aim);
+    }
+
+    /// <summary>A driven vehicle's hull on the body threads. W / S: throttle and brake (reverse once stopped), A / D: steer. Wheels (the gun truck) turn only while rolling, and less at
+    /// speed (steer.truck.steer); tracks (the howitzer tank, the Ox) turn on the spot. Writes only itself.</summary>
+    private void Driven(int i, ref Body b)
+    {
+        var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode == SteerMode.Truck;
+        if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
+        float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
+        var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
+        var yawRate = wheels ? rate * turn * Math.Clamp(MathF.Abs(v) / 2, 0, 1) * (1 - (1 - (_d.Steer.Truck?.Steer ?? 0.6f)) * Math.Clamp(MathF.Abs(v) / MathF.Max(0.1f, most), 0, 1)) * (v < -0.1f ? -1 : 1) : rate * turn;
+        b.Yaw += yawRate * Dt; fs = MathF.Sin(b.Yaw); fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false);
+        Do(ref b, MathF.Abs(want) > 0.1f || b.VX * b.VX + b.VZ * b.VZ > 0.09f ? Act.Run : Act.Idle);
+    }
+
+    /// <summary>Body <paramref name="i"/> (a place in the body list) fires by hand along yaw and pitch (radians). Dispatches by role. Returns whether a shot left. One thread.</summary>
     private bool FireAlong(int i, float yaw, float pitch) => _b[i].Role switch
     {
-        Role.Launcher => RocketAlong(i, yaw, pitch),
+        Role.Launcher when Tube(_b[i]) => RocketAlong(i, yaw, pitch),
         Role.Flamer => FlameAlong(i, yaw, pitch),
         Role.Crew or Role.Driver => CannonAlong(i, yaw, pitch),
-        _ => ShotAlong(i, yaw, pitch), // rifleman, sergeant, gunner, Engineer, marksman, short gun, medic
+        _ => ShotAlong(i, yaw, pitch), // rifleman, sergeant, gunner, Engineer, marksman, short gun, medic, a launcher with his rifle
     };
 
-    /// <summary>A rifle or machine gun round along yaw and pitch (split from the AI's Shot by the steer-rules track).</summary>
-    private bool ShotAlong(int i, float yaw, float pitch) => false;
+    /// <summary>A rifle or machine gun round along yaw and pitch: the AI's own round (<see cref="Rounds"/>) with the hand's spread. Through a friend too: the player aims.</summary>
+    private bool ShotAlong(int i, float yaw, float pitch)
+    {
+        ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var fx = _steerFx; var keys = i == _steerI ? _steerHeld : SteerKeys.None; var ground = _g.Walk(b.X, b.Z);
+        var y = b.InTrench ? ground + 0.36f : b.Riding ? ground + _d.Steady.Eye - 0.05f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.25f : (keys & SteerKeys.Crouch) != 0 ? 0.85f : 1.35f);
+        var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.8f;
+        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1);
+        if (hit < 0 && _w is not null) WallHit(i, b.X + dir.X * most, b.Z + dir.Z * most, w.Damage, w.Pen, 0.5f, fx);
+        Rounds(i, ref b, w, 0.5f, fx, b.X, b.Z, y, dir, most, far, hit, false, false); b.Act = Act.Fire; b.ActTime = 0; return true;
+    }
+
     /// <summary>A rocket from the launcher's tube (the blast-rules track: RocketPath, back-blast).</summary>
     private bool RocketAlong(int i, float yaw, float pitch) => false;
-    /// <summary>A gout of flame (the steer-rules track).</summary>
-    private bool FlameAlong(int i, float yaw, float pitch) => false;
-    /// <summary>A grenade thrown along yaw and pitch (the steer-rules track; G while driving).</summary>
-    private bool GrenadeAlong(int i, float yaw, float pitch) => false;
-    /// <summary>A tank round: the battle tank (the ox track) or the howitzer tank (the steer-rules track).</summary>
-    private bool CannonAlong(int i, float yaw, float pitch) => false;
 
-    // Taking a squad in hand takes it back from the AI commander, as any order does (critic 3.13): call TakeBack(group) (War/BattleSim.War.Aide.cs) when Steer
-    // first takes a body of that squad. The commander never picks a driven squad.
+    /// <summary>A gout of flame along yaw, as far as the flamer reaches or the ground stops it: the AI's own gout (Torch), from his magazine.</summary>
+    private bool FlameAlong(int i, float yaw, float pitch)
+    {
+        ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var eye = _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : 1.05f);
+        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var far = MathF.Max(1, _g.Strike(b.X, eye, b.Z, dir, w.Most)); var fl = _d.Flame;
+        b.Rounds = Math.Max(0, b.Rounds - Math.Max(1, w.Burst)); b.Cool = MathF.Max(0.2f, w.Pause) * b.Dice.Range(0.85f, 1.2f); b.Act = Act.Fire; b.ActTime = 0;
+        ref var f = ref _steerFx.Add(FxKind.Flame, i, -1); f.X = b.X + dir.X * far + Bell(ref b.Dice) * fl.Spread; f.Z = b.Z + dir.Z * far + Bell(ref b.Dice) * fl.Spread; f.P = 1; f.W = 1; f.At = 0.3f; return true;
+    }
+
+    /// <summary>A grenade thrown along yaw (G while driving): looking up throws further, to its reach at 45 degrees; the same scatter and fuse as the AI's throw.</summary>
+    private bool GrenadeAlong(int i, float yaw, float pitch)
+    {
+        ref var b = ref _b[i]; if (b.Grenades <= 0 || b.Grenade > 0) return false; var g = _d.Grenade; var reach = g.Reach + KitReach(b);
+        var lift = Math.Clamp(pitch + 0.35f, 0.05f, MathF.PI / 4); var far = MathF.Max(3, reach * MathF.Sin(2 * lift)); var after = g.Fly * far / MathF.Max(1, g.Reach) + g.Fuse * b.Dice.Range(0.5f, 1); var err = 0.6f + far * 0.05f;
+        float x = b.X + MathF.Sin(yaw) * far + Bell(ref b.Dice) * err, z = b.Z + MathF.Cos(yaw) * far + Bell(ref b.Dice) * err; var edge = _g.Half - 2; x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge);
+        b.Grenades--; b.Grenade = 1.2f; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; ref var f = ref _steerFx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 0.5f + after; f.W = Grenade; return true;
+    }
+
+    /// <summary>A tank round: the howitzer tank (its shell at the aim point, when <see cref="GunTankWhy"/> allows), or the battle tank (the ox track).</summary>
+    private bool CannonAlong(int i, float yaw, float pitch)
+    {
+        if (_w is null || i < FirstTruck || i >= FirstTruck + TruckSlots) return false; ref var r = ref _w.Rides[i - FirstTruck];
+        if (r.GunTank) return GunTankWhy(i, r.AimX, r.AimZ).Length == 0 && FireGunTank(i, ref r, r.AimX, r.AimZ);
+        return false; // the Ox: the ox track
+    }
 }

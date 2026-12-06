@@ -15,6 +15,9 @@ public sealed partial class BattleSim
         public bool Plough; [Dirtside.Sim.Save.Starts(-1)] public int Holds = -1;
         /// <summary>Build 4: GunTank: a howitzer tank (gunTank in war.json; the steer-rules track drives it). BattleTank: the Ox (battleTank; the ox track).</summary>
         public bool GunTank, BattleTank;
+        /// <summary>The howitzer tank (BattleSim.War.GunTank.cs): shells aboard; seconds until loaded; the tick since which the hull has stood still; a fire mission (Mission) at AimX, AimZ
+        /// with Left salvos still to come (int.MaxValue: until told); the last spot it fired at and how many of its shells somebody watched land there (Ranged); TurnTo: the bearing the turret wants.</summary>
+        public int Shells; public float Cool; public int StillSince; public bool Mission; public float AimX, AimZ; public int Left; public float LastX, LastZ; public int Ranged; public float TurnTo;
         public Ride() { }
         public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
     }
@@ -28,9 +31,9 @@ public sealed partial class BattleSim
     /// <summary>Twice a second, one thread. Every tick first: bunkers and trucks entered by order (BattleSim.War.Garrison.cs).</summary>
     private void StepRides()
     {
-        StepGarrison(); if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
             switch (r.Lift)
             {

@@ -133,7 +133,9 @@ internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers,
     /// <summary>The crew of a gun truck: they ride it and its gunner fires from it (BattleSim.War.Armed.cs).</summary>
     Armed,
     /// <summary>The crew of a Plough, the Engineers' digging machine (BattleSim.War.Plough.cs).</summary>
-    Plough }
+    Plough,
+    /// <summary>Build 4: the crew of a howitzer tank: they ride it for good, and it fires howitzer shells only when stopped and settled (BattleSim.War.GunTank.cs).</summary>
+    GunTank }
 
 internal sealed class Household
 {
