@@ -163,7 +163,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | A building in hand | Its ghost: green where it may go, red with the reason where it can't (what is in the way is outlined), amber where it would wait for goods |
 | **R / Shift+R** | Turn it a quarter one way / back (buildings and belts) |
 | **Hold left and drag** | A row of that building; only the green ones are ordered |
-| Place it without the goods | It waits as an amber ghost with a flashing **!**; rest the mouse on it for what is short. It is paid when the builders start |
+| Place it without the goods | It waits as an amber ghost with a flashing **!** while its goods are short; rest the mouse on it for what is short. It is paid when the builders start. Belts and inserters waiting for goods flash **!** too; once the goods are there the **!** goes and the hover says "Waiting for builders" |
 | Outside the **influence** | Refused: "This area is outside your influence, build more buildings nearby to expand influence", and the edge shows on the ground. Trenches, banks, poles, pipes, the fence, bunkers and gun pits may go anywhere |
 | Locked | Grey, "Needs research: ..." |
 | **U** (Deconstruct) | Drag a square. **Where the drag starts decides:** on a belt, only belts in it; on a kind of building, only that kind; on empty ground, everything of ours (never the ship). A click marks one; a click on a marked thing unmarks it. Workers take it down; part of the price comes back. Outlines and waiting ghosts are cancelled at once. Wrecks are cleared |
@@ -175,6 +175,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **G** with only Sowers selected, or **Fire mission** | Click a spot, or drag a line to walk the salvo. It turns to face it, puts its legs down and ripples. Hold fire makes it wait |
 | A vehicle selected, mouse on our repair depot | **Wrench:** "Repair here" |
 | **T** on a Sower or a Plough | Section 1b |
+| A truck, Sower or Plough hurt | Thin grey smoke over it, thicker when nearly dead; a new wreck smokes black for about a minute |
 
 **First person:** the commander's side panels, build bar and map hide; **T** back to commanding brings them back. **C while sprinting** slides.
 
