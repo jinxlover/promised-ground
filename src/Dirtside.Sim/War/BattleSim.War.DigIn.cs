@@ -112,7 +112,7 @@ public sealed partial class BattleSim
     /// along the row (digIn.perFoxhole to a pit) and all face its front. A row end near another of our trench lines is joined to it (<see cref="JoinNeighbour"/>). How many were laid.</summary>
     private int LayHoles(Squad q, int g, int room)
     {
-        var di = _d.DigIn; var len = MathF.Max(1, di.Foxhole); var per = Math.Clamp(di.PerFoxhole, 1, FoxMen); var kind = TrenchKind(); var face = DigFront(q); q.Face = face;
+        var di = _d.DigIn; var len = MathF.Max(1, di.Foxhole); var per = Math.Clamp(di.PerFoxhole, 1, FoxMen); var kind = TrenchKind(); var face = DigFront(q);
         var fwd = new Vector2(MathF.Sin(face), MathF.Cos(face)); var across = new Vector2(fwd.Y, -fwd.X); var yaw = MathF.Atan2(across.X, across.Y);
         Span<int> men = stackalloc int[64]; Span<float> key = stackalloc float[64]; var m = 0; var mid = Vector2.Zero;
         for (var i = q.First; i < q.First + q.Count && m < men.Length; i++) if (_b[i].Able) { var s0 = _b[i].Slot; men[m++] = s0; mid += new Vector2(q.PostX[s0], q.PostZ[s0]); }
@@ -130,7 +130,7 @@ public sealed partial class BattleSim
             if (firstJ < 0) firstJ = laid; lastJ = laid; laid++;
         }
         if (laid == 0) return 0;
-        Array.Fill(q.PostYaw, face); // every man faces the squad's front
+        q.Face = face; Array.Fill(q.PostYaw, face); // every man faces the squad's front (only once a pit is laid: a squad that can't dig here keeps its facing)
         JoinNeighbour(q, g, firstJ, false); JoinNeighbour(q, g, lastJ, true);
         var (mx, mz) = PostMiddle(q); _foxMidX[g] = mx; _foxMidZ[g] = mz; _foxDone[g] = -1; _w!.CoverVersion++;
         return laid;

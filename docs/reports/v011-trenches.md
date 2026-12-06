@@ -41,3 +41,12 @@ Also updated `B5BuildersTests.ASquadInTheOpenDigsFoxholesThatJoin` for the new j
 - "Face the enemy / the way the squad faces": I take the way the squad faces, except never back towards the base; bugs in sight win.
 - The squad's men who don't fit and find no cover at all stand on open ground just behind the lip. Should they instead dig their own pits
   lengthening the trench?
+
+## Review (wave 1)
+Read the whole diff against the owner's words for items 17 and 18. Pits end to end across the front, long side along the row, men facing the front,
+joining to the next line, the "3 m behind" cause of men on the lip: all there and in full. Two defects fixed:
+- **A man could still pick a lip under fire.** Self-care's own cover search (`BattleSim.SelfCare.cs`, `Cover`) did not skip the lip, so a man in the
+  open taking cover could still go to the heaped edge of a trench. It now skips it as the other searches do (one condition; a file outside this track).
+- **A squad that tried to dig in and could not lay a single pit still had its facing turned** every second (`q.Face` was set before any pit was laid).
+  It is set now only once a pit is laid.
+Built; the four V011TrenchTests pass.
