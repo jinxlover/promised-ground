@@ -66,11 +66,11 @@ public sealed partial class CrowdKind
             // The variants: each its own model, with the hull's riding pieces (the damaged Sower keeps its rack).
             if (variants.TryGetProperty("damaged"u8, out var dm) && dm.GetString() is { Length: > 0 } damaged)
             {
-                var d = Piece(info, damaged, say, assets); if (d is null) say($"BROKEN FILE for {damaged}: the {info.Name} keeps its whole look when damaged"); else { d.Share(kind); kind.Damaged = d; }
+                var d = Piece(info, damaged, say, assets, out var why); if (d is null) say($"BROKEN FILE for {damaged}: the {info.Name} keeps its whole look when damaged ({why})"); else { d.Share(kind); kind.Damaged = d; }
             }
             if (variants.TryGetProperty("wreck"u8, out var wr) && wr.GetString() is { Length: > 0 } wreck)
             {
-                var w = Piece(info, wreck, say, assets); if (w is null) say($"BROKEN FILE for {wreck}: the {info.Name}'s wreck is drawn as boxes"); else kind.Wreck = w;
+                var w = Piece(info, wreck, say, assets, out var why); if (w is null) say($"BROKEN FILE for {wreck}: the {info.Name}'s wreck is drawn as boxes ({why})"); else kind.Wreck = w;
             }
             // Seats on the benches and the load box: a man's feet go on the bed's floor under his seat.
             var floor = r.TryGetProperty("bed"u8, out var bed) ? V(bed.GetProperty("centre"u8)).Y : float.NaN;
@@ -88,13 +88,13 @@ public sealed partial class CrowdKind
             // The Sower's rockets and legs.
             if (pieces.ValueKind == JsonValueKind.Object && pieces.TryGetProperty("Rocket"u8, out var rk) && r.TryGetProperty("rockets"u8, out var rockets))
             {
-                var rocket = Piece(info, rk.GetString()!, say, assets);
-                if (rocket is null) say($"BROKEN FILE for {rk.GetString()}: the {info.Name}'s rockets are drawn as rods"); else { kind.Rocket = rocket; kind.RocketSlots = [.. rockets.GetProperty("slots"u8).EnumerateArray().Select(V)]; }
+                var rocket = Piece(info, rk.GetString()!, say, assets, out var why);
+                if (rocket is null) say($"BROKEN FILE for {rk.GetString()}: the {info.Name}'s rockets are drawn as rods ({why})"); else { kind.Rocket = rocket; kind.RocketSlots = [.. rockets.GetProperty("slots"u8).EnumerateArray().Select(V)]; }
             }
             if (pieces.ValueKind == JsonValueKind.Object && pieces.TryGetProperty("Legs"u8, out var lg) && r.TryGetProperty("legs"u8, out var legs))
             {
-                var leg = Piece(info, lg.GetString()!, say, assets);
-                if (leg is null) say($"BROKEN FILE for {lg.GetString()}: the {info.Name}'s legs are drawn as posts");
+                var leg = Piece(info, lg.GetString()!, say, assets, out var why);
+                if (leg is null) say($"BROKEN FILE for {lg.GetString()}: the {info.Name}'s legs are drawn as posts ({why})");
                 else { kind.Legs = leg; kind.LegsAt = V(legs.GetProperty("at"u8)); kind.LegsAxis = Vector3.Normalize(V(legs.GetProperty("axis"u8))); kind.LegsUp = legs.GetProperty("up"u8).GetSingle() * (MathF.PI / 180); }
             }
             kind.Damaged?.Share(kind);
@@ -106,7 +106,7 @@ public sealed partial class CrowdKind
                 foreach (var c in chain.EnumerateArray())
                 {
                     var name = c.GetProperty("piece"u8).GetString()!; var parent = c.GetProperty("parent"u8).GetString()!;
-                    if (!made.TryGetValue(name, out var piece)) { piece = Piece(info, name, say, assets); if (piece is null) { say($"BROKEN FILE for {name}: the {info.Name} is drawn as boxes"); return false; } made[name] = piece; }
+                    if (!made.TryGetValue(name, out var piece)) { piece = Piece(info, name, say, assets, out var why); if (piece is null) { say($"BROKEN FILE for {name}: the {info.Name} is drawn as boxes ({why})"); return false; } made[name] = piece; }
                     var up = links.FindIndex(l => l.Name.Equals(parent, StringComparison.OrdinalIgnoreCase)); if (up < 0 && !parent.Equals(model, StringComparison.OrdinalIgnoreCase)) throw new JsonException($"chain: {name} hangs from {parent}, which comes later or is not in it");
                     links.Add(new ChainLink(name, piece, up, V(c.GetProperty("at"u8)), Vector3.Normalize(V(c.GetProperty("axis"u8))), c.GetProperty("min"u8).GetSingle() * (MathF.PI / 180), c.GetProperty("max"u8).GetSingle() * (MathF.PI / 180)));
                 }
@@ -136,7 +136,7 @@ public sealed partial class CrowdKind
     private static bool Riders(CrowdKind hull, KindInfo info, Action<string> say, string assets, JsonElement r, JsonElement pieces)
     {
         string[] names = [pieces.GetProperty("Turret"u8).GetString()!, pieces.GetProperty("Gun"u8).GetString()!]; var made = new CrowdKind[names.Length];
-        for (var k = 0; k < names.Length; k++) { var piece = Piece(info, names[k], say, assets); if (piece is null) { say($"BROKEN FILE for {names[k]}: the {info.Name} is drawn without it"); return false; } made[k] = piece; }
+        for (var k = 0; k < names.Length; k++) { var piece = Piece(info, names[k], say, assets, out var why); if (piece is null) { say($"BROKEN FILE for {names[k]}: the {info.Name} is drawn without it ({why})"); return false; } made[k] = piece; }
         hull.TurretAt = V(r.GetProperty("turret_at"u8)); hull.GunAt = V(r.GetProperty("gun_at"u8)); hull.Pieces = made;
         if (r.TryGetProperty("belt"u8, out var belt) && belt.GetProperty("uv_rect"u8) is var rect && hull.Source.Coat is not null)
             hull.Belt = new Vector4(rect[0].GetSingle(), rect[2].GetSingle(), 0, Math.Clamp(belt.GetProperty("period_v"u8).GetSingle(), 0, 0.5f));
@@ -144,11 +144,12 @@ public sealed partial class CrowdKind
         static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
     }
 
-    /// <summary>A piece or variant from its own files, or null when they are missing or broken (never a stand-in in its place).</summary>
-    private static CrowdKind? Piece(KindInfo info, string name, Action<string> say, string assets)
+    /// <summary>A piece or variant from its own files, or null when they are missing or broken (never a stand-in in its place; the caller says so, once, with why).</summary>
+    private static CrowdKind? Piece(KindInfo info, string name, Action<string> say, string assets, out string why)
     {
-        if (!File.Exists(Path.Combine(assets, "models", name + ".glb"))) return null;
-        var piece = LoadOne(info with { Name = name }, say, assets); return piece.Source.Model.Path.EndsWith(name + ".glb", StringComparison.OrdinalIgnoreCase) ? piece : null;
+        var glb = Path.Combine(assets, "models", name + ".glb"); why = "the file is missing"; if (!File.Exists(glb)) return null;
+        try { why = ""; return Bake(info with { Name = name }, FromFiles(info with { Name = name }, assets, glb), say); }
+        catch (AssetException e) { why = e.Message; return null; }
     }
 
     /// <summary>A variant rides what its hull carries: the turret and gun, the seats, the bed, the Sower's rockets and legs.</summary>
