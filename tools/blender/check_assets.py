@@ -339,7 +339,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
 
     for i, node in enumerate(nodes):
         nn = node.get("name", "")
-        is_part = nn in parts or (kind in PART_NAMES and bool(PART_NAMES[kind].match(nn)))
+        is_part = nn in parts or (kind in PART_NAMES and bool(PART_NAMES[kind].match(nn))) or (name == "ox_hull" and nn == "belt")  # the Ox's rail-gun belt (build_ox.py)
         is_joint = i in joints
         if is_joint and "mesh" in node:
             problems.append(f"joint '{nn}' carries a mesh")
