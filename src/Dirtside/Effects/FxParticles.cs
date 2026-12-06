@@ -7,6 +7,7 @@ using Brutal.VulkanApi.Vma;
 using Dirtside.Gfx;
 using Dirtside.Render;
 using Dirtside.Scene;
+using Dirtside.Sim.Battle;
 
 namespace Dirtside.Effects;
 
@@ -26,6 +27,95 @@ public sealed class ParticleChain : IParticleEffect
 }
 
 /// <summary>
+/// Build 4 (item 5, N-rockets.md 4.2): the shoulder-fired rockets as the picture keeps them, a fixed list of <see cref="Max"/> and nothing allocated. A rocket is one record:
+/// where and when it left the tube, its way and its motor (the rules' <see cref="RocketMotor"/>), and once its Blast happening comes, when and where it burst. Everything drawn
+/// (the missile, its tracer and flame, the trail, launch smoke, back-blast) is made on the card from that record and the time (fx.comp, <c>rocket</c>), with the same path maths
+/// as the rules (<see cref="RocketPath"/>), so the drawn missile meets its burst. Each frame a rocket asks for at most <see cref="EachMost"/> blocks of 64, and all rockets
+/// together at most <see cref="MostBlocks"/>: when many are up, far ones and then all of them lay their trail at half the density.
+/// </summary>
+public sealed class FxRockets
+{
+    public const int Max = 64, MostBlocks = 192, EachMost = 4;
+    /// <summary>Seconds a trail puff lasts (fx_common.glsl ROCKET_SMOKE); seconds the launch smoke and back-blast last.</summary>
+    public const float SmokeLife = 6f, LaunchLife = 4.6f;
+
+    public struct One { public double Start, End; public Vector3 From, Dir, Fix; public RocketMotor Motor; public int Shooter; public float Seed; public bool Used; }
+    /// <summary>A block a rocket wants drawn: <see cref="What"/> 0 the rocket's own (missile, flashes, smoke, back-blast), 1 its trail a puff every 0.5 m, 2 every 1 m.</summary>
+    public readonly record struct Planned(uint What, uint First, uint Count);
+
+    private readonly One[] _all = new One[Max]; private int _next;
+    public ref One this[int i] => ref _all[i];
+    /// <summary>Rockets that had to take the place of one still drawn (more than <see cref="Max"/> at once): only an old trail is cut short.</summary>
+    public int Lost { get; private set; }
+
+    /// <summary>A rocket left the tube at <paramref name="start"/>. Returns its place in the list.</summary>
+    public int Add(Vector3 from, Vector3 dir, in RocketMotor motor, int shooter, double start, float seed)
+    {
+        var at = -1; for (var n = 0; n < Max && at < 0; n++) { var i = (_next + n) % Max; if (!Alive(i, start)) at = i; }
+        if (at < 0) { at = 0; for (var i = 1; i < Max; i++) if (_all[i].Start < _all[at].Start) at = i; Lost++; }
+        _next = (at + 1) % Max;
+        _all[at] = new One { Start = start, End = double.PositiveInfinity, From = from, Dir = dir, Motor = motor, Shooter = shooter, Seed = seed, Used = true };
+        return at;
+    }
+
+    /// <summary>The rocket <paramref name="shooter"/> fired burst at <paramref name="at"/> at <paramref name="when"/> (its Blast happening). Returns its place, or -1 if none of his is up.
+    /// The small difference between where the picture had it and the burst (a trench's depth, a tick's rounding) is kept and spread over the flight, so the missile ends in the blast.</summary>
+    public int End(int shooter, Vector3 at, double when)
+    {
+        var best = -1;
+        for (var i = 0; i < Max; i++) { ref var r = ref _all[i]; if (r.Used && r.Shooter == shooter && double.IsPositiveInfinity(r.End) && r.Start <= when + 0.06 && (best < 0 || r.Start < _all[best].Start)) best = i; }
+        if (best < 0) return -1; ref var o = ref _all[best]; o.End = Math.Max(when, o.Start + 0.001);
+        var miss = at - RocketPath.At(o.Motor, o.From, o.Dir, (float)(o.End - o.Start)); o.Fix = miss.LengthSquared() > 36 ? Vector3.Zero : miss; return best;
+    }
+
+    /// <summary>A rocket that never burst (it left the map) stops being drawn after its motor's longest flight. True: its end changed.</summary>
+    public bool Expire(int i, double now)
+    {
+        ref var r = ref _all[i]; if (!r.Used || !double.IsPositiveInfinity(r.End) || now - r.Start < r.Motor.MaxSeconds) return false; r.End = r.Start + r.Motor.MaxSeconds; return true;
+    }
+
+    /// <summary>Seconds it flies (to its burst, or its motor's longest flight while that isn't known).</summary>
+    public float Flight(int i) { ref var r = ref _all[i]; return (float)Math.Min(r.End - r.Start, r.Motor.MaxSeconds); }
+    /// <summary>Seconds from the launch until the last of it (missile, trail, launch smoke) is gone.</summary>
+    public float Life(int i) { ref var r = ref _all[i]; var f = Flight(i); return MathF.Max(LaunchLife, MathF.Max(f, MathF.Min(f, r.Motor.CoastSeconds + r.Motor.Burn) + SmokeLife)); }
+    public bool Alive(int i, double now) { ref var r = ref _all[i]; if (!r.Used) return false; var t = now - r.Start; return t >= -0.25 && t < Life(i); }
+
+    /// <summary>Where the missile is (or burst) at <paramref name="now"/>.</summary>
+    public Vector3 Head(int i, double now)
+    {
+        ref var r = ref _all[i]; var f = Flight(i); var t = Math.Clamp((float)(now - r.Start), 0, f); return RocketPath.At(r.Motor, r.From, r.Dir, t) + r.Fix * (f > 0 ? t / f : 0);
+    }
+
+    /// <summary>Whether its sustainer burns at <paramref name="now"/>, and where its flame is.</summary>
+    public bool Burning(int i, double now, out Vector3 at)
+    {
+        ref var r = ref _all[i]; var t = (float)(now - r.Start); at = default; if (!r.Used || t < r.Motor.CoastSeconds || t > r.Motor.CoastSeconds + r.Motor.Burn || t >= Flight(i)) return false;
+        at = Head(i, now) - r.Dir * 0.8f; return true;
+    }
+
+    /// <summary>Trail puffs born by <paramref name="now"/>, one every <paramref name="step"/> half metres it flew while the motor burned (0 once they are all gone).</summary>
+    public int Puffs(int i, double now, int step)
+    {
+        ref var r = ref _all[i]; var m = r.Motor; var t = (float)(now - r.Start); if (t <= 0 || t > m.CoastSeconds + m.Burn + SmokeLife) return 0;
+        var last = MathF.Min(m.DistanceAt(MathF.Min(t, Flight(i))), m.BurnEndMetres); return last < m.Coast ? 0 : (int)((last - m.Coast) / (0.5f * step)) + 1;
+    }
+
+    /// <summary>The blocks rocket <paramref name="i"/> wants this frame, at most <paramref name="budget"/>: its own while the missile flies or its launch smoke lasts, then its
+    /// trail, at half the density when <paramref name="far"/> or when the whole trail wouldn't fit. Returns how many were written into <paramref name="into"/>.</summary>
+    public int Plan(int i, double now, int budget, bool far, Span<Planned> into)
+    {
+        var n = 0; budget = Math.Min(budget, into.Length); var t = (float)(now - _all[i].Start);
+        if (t < MathF.Max(LaunchLife, Flight(i)) && n < budget) into[n++] = new Planned(0, 0, 64);
+        var step = far ? 2 : 1; var puffs = Puffs(i, now, step); if (step == 1 && (puffs + 63) / 64 > budget - n) puffs = Puffs(i, now, step = 2);
+        for (var first = 0; first < puffs && n < budget; first += 64) into[n++] = new Planned((uint)step, (uint)first, (uint)Math.Min(64, puffs - first));
+        return n;
+    }
+
+    /// <summary>The picture's zero point moved.</summary>
+    public void Shift(Vector3 by) { for (var i = 0; i < Max; i++) _all[i].From += by; }
+}
+
+/// <summary>
 /// The live battle's particles. An event (blast, shot, hit, fire) is one small record in a fixed ring; each frame the processor only
 /// sorts what is alive and in view into blocks of 64, and the card makes, lights and draws every particle from the record's seed
 /// (fx.comp, fx.vert, fx.frag). Hard caps: <see cref="MaxBlocks"/> blocks, the farthest and oldest left out first; far blasts make fewer, the
@@ -34,13 +124,17 @@ public sealed class ParticleChain : IParticleEffect
 public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 {
     public const int MaxBlasts = 144, MaxSmall = 4096, MaxFires = 48, MaxBlocks = 768, MaxSmallDrawn = 1600;
+    /// <summary>Build 4: where the rockets' records start (after the blasts, fires and small events).</summary>
+    private const int FirstRocket = MaxBlasts + MaxFires + MaxSmall;
     private const int Patch = 10, GroundN = 6;
+    /// <summary>What a blast struck, for which of its parts are drawn (EffectsPart reads the Blast happening's Other and what stands at the point).</summary>
+    public const byte OnGround = 0, OnHard = 1, InAir = 2;
 
     [StructLayout(LayoutKind.Sequential)] public struct Event { public Vector4 At, Dir, More, Tint; }
     [StructLayout(LayoutKind.Sequential)] private struct Block { public uint Event, What, First, Count; }
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Vector4 A, B; }
 
-    private enum What : uint { Dust, Jet, Clod, Trail, Grain, Spark, Ember, Puff, Fire, Small, Hang }
+    private enum What : uint { Dust, Jet, Clod, Trail, Grain, Spark, Ember, Puff, Fire, Small, Hang, Rocket, RocketTrail, RocketTrail2 }
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -53,14 +147,16 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     private readonly VkPipeline _compute, _draw;
 
     // Kept here and copied over when they change: the card's copy is write-only memory.
-    private readonly Event[] _events = new Event[MaxBlasts + MaxFires + MaxSmall];
+    private readonly Event[] _events = new Event[FirstRocket + FxRockets.Max];
     private readonly Vector4[] _ground = new Vector4[MaxBlasts * Patch];
-    private readonly double[] _start = new double[MaxBlasts + MaxFires + MaxSmall];
+    private readonly double[] _start = new double[FirstRocket + FxRockets.Max];
     private readonly bool[] _asPuffs = new bool[MaxBlasts];
+    private readonly byte[] _surface = new byte[MaxBlasts];
+    private readonly FxRockets.Planned[] _plan = new FxRockets.Planned[FxRockets.EachMost];
     private readonly int[] _fireOwner = new int[MaxFires];
     private readonly Block[] _blocks = new Block[MaxBlocks];
     private readonly uint[] _list = new uint[MaxSmallDrawn];
-    private readonly (float Key, int Event)[] _order = new (float, int)[MaxBlasts + MaxFires];
+    private readonly (float Key, int Event)[] _order = new (float, int)[MaxBlasts + MaxFires + FxRockets.Max];
     private readonly Plane[] _planes = new Plane[4];
     private int _nextBlast, _nextSmall, _count;
     private double _epoch;
@@ -71,6 +167,10 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     public int LastBlocks => _count;
     public int MostBlocks { get; private set; }
     public int Skipped { get; private set; }
+    /// <summary>Build 4: the rockets in the air and their smoke; blocks they took last frame, and the most ever.</summary>
+    public FxRockets Rockets { get; } = new();
+    public int RocketBlocks { get; private set; }
+    public int MostRocketBlocks { get; private set; }
 
     public FxParticles(GpuContext gpu, FrameLighting frame, SceneTargets scene, VolumePass volumes)
     {
@@ -109,10 +209,12 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         _start[i] = start; _events[i] = e; _events[i].At.W = (float)(start - _epoch); ((Event*)_mapped[0])[i] = _events[i];
     }
 
-    /// <summary>A burst of size <paramref name="k"/> (1 = 6.8 kg) with earth of this colour thrown along <paramref name="lean"/>.</summary>
-    public void Blast(Vector3 at, float k, Vector3 lean, Vector3 earth, double start, ref Sim.Dice d, bool asPuffs, Func<float, float, float> ground)
+    /// <summary>A burst of size <paramref name="k"/> (1 = 6.8 kg) with earth of this colour thrown along <paramref name="lean"/>.
+    /// Build 4: <paramref name="surface"/> says what it struck: the ground throws everything; a wall or building (<see cref="OnHard"/>) no fountain of earth, its
+    /// colour is the wall's; in the air (<see cref="InAir"/>) no earth at all, only fire, sparks and smoke.</summary>
+    public void Blast(Vector3 at, float k, Vector3 lean, Vector3 earth, double start, ref Sim.Dice d, bool asPuffs, Func<float, float, float> ground, byte surface = OnGround)
     {
-        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs;
+        var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface;
         var half = 3f + 13f * k; var g = _ground.AsSpan(i * Patch, Patch);
         for (var n = 0; n < GroundN * GroundN; n++) g[n / 4][n % 4] = ground(at.X + (n % GroundN / (GroundN - 1f) * 2 - 1) * half, at.Z + (n / GroundN / (GroundN - 1f) * 2 - 1) * half);
         g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch));
@@ -124,6 +226,19 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     {
         var i = MaxBlasts + MaxFires + _nextSmall; _nextSmall = (_nextSmall + 1) % MaxSmall;
         Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(dir, size), More = new Vector4(what, d.Range(1, 900), life, far), Tint = new Vector4(tint, 1) });
+    }
+
+    /// <summary>Build 4 (item 5): a rocket left the tube at <paramref name="from"/> along <paramref name="dir"/> (already raised) at <paramref name="start"/>; it flies on
+    /// <paramref name="motor"/> until <see cref="RocketBurst"/> for the same <paramref name="shooter"/>.</summary>
+    public void Rocket(Vector3 from, Vector3 dir, in RocketMotor motor, int shooter, double start, ref Sim.Dice d) => WriteRocket(Rockets.Add(from, dir, motor, shooter, start, d.Range(1, 900)));
+
+    /// <summary>The rocket <paramref name="shooter"/> fired burst at <paramref name="at"/> (the Blast happening, What = the rocket). False: none of his was up.</summary>
+    public bool RocketBurst(int shooter, Vector3 at, double when) { var i = Rockets.End(shooter, at, when); if (i >= 0) WriteRocket(i); return i >= 0; }
+
+    private void WriteRocket(int i)
+    {
+        ref var r = ref Rockets[i]; var m = r.Motor; var end = double.IsPositiveInfinity(r.End) ? 1e7f : (float)(r.End - _epoch);
+        Store(FirstRocket + i, r.Start, new Event { At = new Vector4(r.From, 0), Dir = new Vector4(r.Dir, end), More = new Vector4(m.Boost, m.Coast, m.Sustain, m.Burn), Tint = new Vector4(r.Fix, r.Seed) });
     }
 
     /// <summary>Embers over a lasting fire; with <paramref name="whole"/> also its flames and smoke (no volume was free).</summary>
@@ -146,6 +261,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     public void Shift(Vector3 by)
     {
         for (var i = 0; i < _events.Length; i++) { _events[i].At += new Vector4(by, 0); ((Event*)_mapped[0])[i] = _events[i]; }
+        Rockets.Shift(by);
         for (var i = 0; i < MaxBlasts; i++)
         {
             for (var n = 0; n < 9; n++) _ground[i * Patch + n] += new Vector4(by.Y); _ground[i * Patch + 9] += new Vector4(by.X, by.Z, 0, 0);
@@ -164,7 +280,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     public void Prepare(in FrameInfo frame)
     {
         // Seconds are kept small enough for a float.
-        if (Now - _epoch > 900) { _epoch = Math.Floor(Now) - 60; for (var i = 0; i < _events.Length; i++) if (_start[i] > double.NegativeInfinity) { _events[i].At.W = (float)(_start[i] - _epoch); ((Event*)_mapped[0])[i] = _events[i]; } }
+        if (Now - _epoch > 900) { _epoch = Math.Floor(Now) - 60; for (var i = 0; i < _events.Length; i++) if (_start[i] > double.NegativeInfinity) { _events[i].At.W = (float)(_start[i] - _epoch); ((Event*)_mapped[0])[i] = _events[i]; } for (var i = 0; i < FxRockets.Max; i++) if (Rockets[i].Used) WriteRocket(i); }
         var m = frame.ViewProj; var eye = frame.CameraPosition; var pixels = frame.PixelsPerRadian;
         Vector4 c1 = new(m.M11, m.M21, m.M31, m.M41), c2 = new(m.M12, m.M22, m.M32, m.M42), c4 = new(m.M14, m.M24, m.M34, m.M44);
         Set(0, c4 + c1); Set(1, c4 - c1); Set(2, c4 + c2); Set(3, c4 - c2); void Set(int i, Vector4 v) => _planes[i] = Plane.Normalize(new Plane(v));
@@ -175,21 +291,41 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             var p = new Vector3(e.At.X, e.At.Y, e.At.Z); if (!Seen(p + new Vector3(0, 5f * e.Dir.W, 0), (i < MaxBlasts ? 17f : 12f) * e.Dir.W + 4f) || frame.Beyond(p, (i < MaxBlasts ? 22f : 17f) * e.Dir.W + 4f)) continue;
             _order[n++] = (-Vector3.DistanceSquared(p, eye), i);
         }
+        // Build 4: rockets, judged by the stretch from the tube to the missile (their smoke drifts a few metres off it).
+        var rockets = 0;
+        for (var r = 0; r < FxRockets.Max; r++)
+        {
+            if (!Rockets.Alive(r, Now)) continue; if (Rockets.Expire(r, Now)) WriteRocket(r);
+            var from = Rockets[r].From; var head = Rockets.Head(r, Now); var p = (from + head) * 0.5f; var reach = Vector3.Distance(from, head) * 0.5f + 12;
+            if (!Seen(p, reach) || frame.Beyond(p, reach)) continue;
+            _order[n++] = (-Vector3.DistanceSquared(p, eye), FirstRocket + r); rockets++;
+        }
+        var each = Math.Min(FxRockets.EachMost, FxRockets.MostBlocks / Math.Max(1, rockets)); RocketBlocks = 0;
         // Far first. (By hand: the library sort makes garbage, and the order hardly changes from frame to frame.)
         for (var i = 1; i < n; i++) { var x = _order[i]; var j = i - 1; while (j >= 0 && (_order[j].Key > x.Key || _order[j].Key == x.Key && _order[j].Event > x.Event)) { _order[j + 1] = _order[j]; j--; } _order[j + 1] = x; }
         // Near ones matter most: if they can't all be drawn, the far ones at the front of the list lose their place.
         for (var o = 0; o < n; o++)
         {
-            var i = _order[o].Event; ref var e = ref _events[i]; var t = (float)(Now - _start[i]); var k = e.Dir.W; var q = MathF.Sqrt(k); var px = 8f * k * pixels / MathF.Sqrt(-_order[o].Key);
+            var i = _order[o].Event;
+            if (i >= FirstRocket)
+            {
+                // A rocket: a metre-long thing under 6 pixels across is far; far ones lay half the puffs.
+                var far = 1.2f * pixels / MathF.Sqrt(MathF.Max(-_order[o].Key, 1)) < 6f; var planned = Rockets.Plan(i - FirstRocket, Now, each, far, _plan);
+                for (var b = 0; b < planned && _count < MaxBlocks; b++) { var w = _plan[b]; _blocks[_count++] = new Block { Event = (uint)i, What = (uint)What.Rocket + w.What, First = w.First, Count = w.Count }; RocketBlocks++; }
+                continue;
+            }
+            ref var e = ref _events[i]; var t = (float)(Now - _start[i]); var k = e.Dir.W; var q = MathF.Sqrt(k); var px = 8f * k * pixels / MathF.Sqrt(-_order[o].Key);
             var part = Math.Clamp(px / 170f, 0.12f, 1f);
             if (i >= MaxBlasts) { Add(i, What.Fire, e.Tint.W > 0.5f ? 64 : 48, MathF.Min(1, part * 1.6f)); continue; }
-            if (t < 5.5f * q) Add(i, What.Dust, 64, MathF.Min(1, part * 1.5f));
+            // Build 4: what it struck says what it throws: earth only off the ground, a wall's grit and chips off a wall, nothing but fire and smoke in the air.
+            var air = _surface[i] == InAir; var earth = _surface[i] == OnGround;
+            if (!air && t < 5.5f * q) Add(i, What.Dust, 64, MathF.Min(1, part * 1.5f));
             if (_asPuffs[i] && t < 5.3f * q) Add(i, What.Puff, 40, 1);
-            if (t < 2.5f * q) Add(i, What.Jet, 512, Math.Clamp(px / 70f, 0.35f, 1f));
-            if (t < 5f * q) Add(i, What.Trail, 128, part);
+            if (earth && t < 2.5f * q) Add(i, What.Jet, 512, Math.Clamp(px / 70f, 0.35f, 1f));
+            if (!air && t < 5f * q) Add(i, What.Trail, 128, part);
             if (t > 0.8f * q) Add(i, What.Hang, 8, 1);
-            Add(i, What.Clod, 128, part);
-            if (t < 4f * q) Add(i, What.Grain, 256, part);
+            if (!air) Add(i, What.Clod, earth ? 128 : 64, part);
+            if (!air && t < 4f * q) Add(i, What.Grain, 256, part);
             if (t < 5.5f * q) Add(i, What.Ember, 64, part);
             if (t < 1.3f * q) Add(i, What.Spark, 128, part);
         }
@@ -206,7 +342,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         }
         for (var f = 0; f < drawn && _count < MaxBlocks; f += 8) _blocks[_count++] = new Block { Event = (uint)f, What = (uint)What.Small, First = 0, Count = (uint)Math.Min(64, (drawn - f) * 8) };
         if (_count == MaxBlocks) Skipped++;
-        MostBlocks = Math.Max(MostBlocks, _count);
+        MostBlocks = Math.Max(MostBlocks, _count); MostRocketBlocks = Math.Max(MostRocketBlocks, RocketBlocks);
         _blocks.AsSpan(0, _count).CopyTo(new Span<Block>((void*)_mapped[1], MaxBlocks)); _list.AsSpan(0, drawn).CopyTo(new Span<uint>((void*)_mapped[4], MaxSmallDrawn));
         foreach (var i in (ReadOnlySpan<int>)[0, 1, 2, 4]) _gpu.Allocator.FlushAllocation(_memory[i], ByteSize.Zero, VkWhole);
         _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, 0) };

@@ -14,6 +14,12 @@
 #define E_FIRE 8     // a lasting fire without volumes (flames, embers, smoke); tint.w 0 = only the embers over one that has them
 #define E_SMALL 9    // eight small events (shots, hits), eight particles each
 #define E_HANG 10    // what is left of a blast's smoke: a thin veil that hangs and shears for a quarter of a minute
+// Build 4 (item 5): a shoulder-fired rocket, one record (FxRockets): at = tube's mouth, start; dir = way (raised), w end time (1e7: still flying);
+// more = motor (leaving speed, coast metres, top speed, burn seconds); tint = xyz the small correction that makes it meet its burst, w seed.
+#define E_ROCKET 11  // the missile, its tracer and motor flame, the launch flash and smoke, the back-blast flame and dust
+#define E_RTRAIL 12  // its smoke trail, a puff every 0.5 m it flew while the motor burned
+#define E_RTRAIL2 13 // the same, a puff every 1 m (far off, or many rockets up)
+#define ROCKET_SMOKE 6.0 // seconds a trail puff lasts (FxRockets.SmokeLife)
 
 // Shapes.
 #define K_GLOW 0     // additive streak, brightest at the head
