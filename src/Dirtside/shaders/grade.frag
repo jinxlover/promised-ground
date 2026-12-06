@@ -60,11 +60,11 @@ void main()
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, pc.grade.x);
     c = mix(c, smoothstep(0.0, 1.0, c), pc.grade.y);
-    vec3 cool = vec3(0.86, 0.95, 1.12);
-    vec3 warm = vec3(1.03, 1.0, 0.96);
+    vec3 cool = LOOK(LOOK_GRADE_COOL);
+    vec3 warm = LOOK(LOOK_GRADE_WARM);
     c *= mix(mix(vec3(1.0), cool, pc.grade.z), mix(vec3(1.0), warm, pc.grade.w), smoothstep(0.15, 0.85, l));
     // Lifted toe: the darkest tones keep a little cool detail instead of clipping (sRGB floor ~4-6 of 255).
-    c = c + vec3(0.0011, 0.0013, 0.0019) * (1.0 - smoothstep(0.0, 0.03, c));
+    c = c + LOOK(LOOK_GRADE_TOE) * (1.0 - smoothstep(0.0, 0.03, c));
 
     // Vignette and grain.
     vec2 d = uv - 0.5;

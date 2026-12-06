@@ -80,9 +80,9 @@ void main()
     vec3 face = normalize(cross(across, along)); if (dot(face, view) < 0.0) face = -face;
     vec3 normal = normalize(mix(face, vec3(0.0, 1.0, 0.0), 0.75));
     float straw = smoothstep(0.62, 0.95, hash(b + 8u) * 0.75 + mid.g * 0.45 - kind.b * 0.2);
-    vec3 c = mix(mix(vec3(0.185, 0.195, 0.085), vec3(0.275, 0.268, 0.125), hash(b + 9u)), vec3(0.50, 0.42, 0.24), straw);
-    c *= grassTone(whole, wrapped, kind.b, 0.0) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, vec3(0.028, 0.024, 0.020), burnt * 0.93);
+    vec3 c = mix(mix(LOOK(LOOK_BLADE_DAMP), LOOK(LOOK_BLADE_GREEN), hash(b + 9u)), LOOK(LOOK_BLADE_STRAW), straw);
+    c *= grassTone(whole, wrapped, kind.b, 0.0) * (0.86 + 0.3 * hash(me + 3u)); c = mix(c, LOOK(LOOK_BLADE_BURNT), burnt * 0.93);
     // Far tufts lose their own colour: single pale blades would sparkle.
-    c = mix(c, vec3(0.215, 0.208, 0.105) * grassTone(whole, wrapped, kind.b, 0.0), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
+    c = mix(c, LOOK(LOOK_BLADE_FAR) * grassTone(whole, wrapped, kind.b, 0.0), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
     c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.70) * 0.92; light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }

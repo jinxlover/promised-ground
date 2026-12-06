@@ -93,11 +93,12 @@ public class LensTests
         Assert.False(MeshPass.SphereVisible(planes, eye + forward * 1300, 5));
         Assert.True(info.Beyond(eye + forward * 1300, 5) && !info.Beyond(eye + forward * 1100, 5));
 
-        // Shadow cascades fitted to the driven lens stop at the far limit.
-        var fit = ShadowCascades.FitDetailed(camera, Wide, SunLight.Dirtside, 4, 2048, (2f, 8000f));
+        // Shadow cascades fitted to the driven lens stop at the far limit (the sun is the planet's, read from planet.json "look").
+        var sun = SunLight.From(Dirtside.Sim.Battle.BattleData.Load().Look);
+        var fit = ShadowCascades.FitDetailed(camera, Wide, sun, 4, 2048, (2f, 8000f));
         Assert.All(fit.Radius, r => Assert.True(float.IsFinite(r) && r > 0));
         camera.Lens = Lens.Direct(70, 100000);
-        var open = ShadowCascades.FitDetailed(camera, Wide, SunLight.Dirtside, 4, 2048, (2f, 8000f));
+        var open = ShadowCascades.FitDetailed(camera, Wide, sun, 4, 2048, (2f, 8000f));
         Assert.True(fit.Radius[3] < open.Radius[3] * 0.5f);
     }
 

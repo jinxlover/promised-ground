@@ -76,7 +76,7 @@ public class B5ContractsTests
     public void Every_shader_compiles_with_the_look_block()
     {
         var to = Path.Combine(Path.GetTempPath(), "dirtside-b5-shaders-" + Environment.ProcessId); try { Assert.True(Dirtside.Gfx.ShaderLoader.CompileAll(to) > 50); } finally { if (Directory.Exists(to)) Directory.Delete(to, true); }
-        var look = Dirtside.Sim.Battle.BattleData.Load().Look; Assert.Equal(Dirtside.Scene.SunLight.Dirtside, Dirtside.Scene.SunLight.From(look)); Assert.Equal(Dirtside.Scene.OpenAir.Clear, Dirtside.Scene.OpenAir.From(look));
+        var look = Dirtside.Sim.Battle.BattleData.Load().Look; Assert.Equal(new System.Numerics.Vector3(look.Sun[0], look.Sun[1], look.Sun[2]), Dirtside.Scene.SunLight.From(look).Colour); Assert.Equal(look.HazeHeight, Dirtside.Scene.OpenAir.From(look).HazeHeight); // look-sheet W1: sun and air come only from the data
         Assert.Equal(0, System.Runtime.CompilerServices.Unsafe.SizeOf<Dirtside.Render.FrameConstants>() % 16);
     }
 
