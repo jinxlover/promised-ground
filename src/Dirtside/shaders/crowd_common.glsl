@@ -27,11 +27,11 @@ layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
     vec4 screen;
 } crowdFrame;
 
-// Four rows for each of 16 painted kinds: bare, rim, number (metres towards his left, up, wide, high on the resting body), -.
+// Four rows for each of 32 painted kinds (Build 5; PaintSchemes.MostKinds): bare, rim, number (metres towards his left, up, wide, high on the resting body), -.
 // Then data/paint/schemes.json, eight each: plates (w worn), coat, panel, accent (w 1 = on his right), band, marks, spare, -.
 layout(std430, set = CROWD_SET, binding = 5) readonly buffer CrowdPaint { vec4 crowdPaint[]; };
 layout(set = CROWD_SET, binding = 6) uniform sampler2DArray paintMasks; // a layer for each painted kind: coat, panel, accent, band
-#define CROWD_SCHEMES 64
+#define CROWD_SCHEMES 128
 
 layout(push_constant) uniform CrowdPush
 {

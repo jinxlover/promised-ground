@@ -23,8 +23,21 @@ public sealed record CrowdCoat(string Masks, Vector3 Bare, Vector3 Rim, Vector4 
 /// <summary>The colour schemes of human armies (data/paint/schemes.json), as crowd.frag reads them: eight vec4 each.</summary>
 public static class PaintSchemes
 {
-    /// <summary>Kinds that can wear paint at once (crowd_common.glsl knows this number).</summary>
-    public const int MostKinds = 16;
+    /// <summary>Kinds that can wear paint at once (crowd_common.glsl knows this number as CROWD_SCHEMES / 4). Build 5: 32, so the truck, Sower and Plough pieces fit beside the men and tanks.</summary>
+    public const int MostKinds = 32;
+
+    /// <summary>Refuses more painted kinds than the table holds, with a clear message (CrowdPass at load).</summary>
+    public static void CheckKinds(int painted) { if (painted > MostKinds) throw new InvalidOperationException($"{painted} kinds wear paint, but the paint table holds at most {MostKinds} (PaintSchemes.MostKinds and CROWD_SCHEMES in crowd_common.glsl)"); }
+
+    // Build 5 (C0): which zone of a scheme each vehicle part wears. A paint mask's channels are r coat, g panel, b accent, a band (crowd.frag), so the art tracks paint:
+    /// <summary>The truck's tarp: the scheme's coat (mask red).</summary>
+    public const int TruckTarp = 0;
+    /// <summary>The Sower's band round the rack: the scheme's band (mask alpha).</summary>
+    public const int SowerBand = 3;
+    /// <summary>The Plough's boom: the scheme's panel (mask green).</summary>
+    public const int PloughBoom = 1;
+    /// <summary>The Plough's stick and cab roof: the scheme's accent (mask blue; a machine wears it on both sides, body.json paint "machine").</summary>
+    public const int PloughStick = 2;
     private static readonly Lazy<(string[] Names, Vector4[] Table, int Usual)> Loaded = new(Load);
     private static int _worn = -1;
 

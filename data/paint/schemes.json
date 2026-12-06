@@ -1,5 +1,5 @@
 {
-  "_": "Colours of the human armies (docs/design/PAINT.md). sRGB hex. side: which of the soldier's own shoulders has the accent. worn 0..1: how much paint is gone. wears: the scheme an army wears unless told otherwise.",
+  "_": "Colours of the human armies (docs/design/PAINT.md). sRGB hex. side: which of the soldier's own shoulders has the accent. worn 0..1: how much paint is gone. wears: the scheme an army wears unless told otherwise. Vehicles (Build 5): the truck's tarp wears coat, the Sower's band band, the Plough's boom panel, its stick and roof accent.",
   "wears": "Registry Issue",
   "schemes": [
     { "name": "Registry Issue", "plates": "302E2B", "coat": "4A4845", "panel": "CEC7BC", "accent": "E87C2F", "band": "CEC7BC", "marks": "1B1917", "spare": "F2C230", "side": "left", "worn": 0.30 },
