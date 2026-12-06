@@ -125,7 +125,7 @@ public sealed partial class Commands
         var again = _now - _rightAt < ForceWindow(c); _rightAt = _now; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
         if (_menN == 0 && _now - _splitAt < ForceWindow(c)) Hover(c, input.Mouse, true); // the new squad is in hand: what the click does is asked again
         _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
-        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rMend = _want == Want.Mend ? _wantHouse : -1;
+        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear ? _want : Want.None; _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
         if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rAt is not null)) _hand = Hand.Right;
     }
 
@@ -134,12 +134,12 @@ public sealed partial class Commands
         _rHeld += input.Dt; var drag = Vector2.Distance(_rPress, input.Mouse) >= DragPixels;
         if (input.LeftPressed) { _hand = Hand.Free; _planN = _ghostN = 0; Take(input); Say("Never mind"); return; } // left click while holding: cancelled
         if (_rBug >= 0 && !drag) { if (NeedsHold(OrderKind.Attack) && _rHeld >= HoldSeconds && !_swallow) { AttackBug(c); _swallow = true; } }
-        else if (!_faceMode && _rAt is { } a && (drag || _rHeld >= GhostAfter && !_rEnter && _rMend < 0)) { if (drag && _at is { } b) LinePlan(c, OrderKind.Move, a, b, _rPress, input.Mouse, _then); else { Go(c, OrderKind.Move, a, then: _then, send: false); Ghosts(c); } }
+        else if (!_faceMode && _rAt is { } a && (drag || _rHeld >= GhostAfter && !_rEnter && _rWant == Want.None)) { if (drag && _at is { } b) LinePlan(c, OrderKind.Move, a, b, _rPress, input.Mouse, _then); else { Go(c, OrderKind.Move, a, then: _then, send: false); Ghosts(c); } }
         if (input.RightDown && !input.RightReleased) return; _hand = Hand.Free; Take(input); if (_swallow) { _swallow = false; return; }
         if (_faceMode && drag && _at is { } look) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Face, k, look.X, look.Y, Then: _then)); c.Deeds.Did("order face"); _planN = _ghostN = 0; return; }
         if (_rBug >= 0 && !drag) { if (!NeedsHold(OrderKind.Attack)) AttackBug(c); else Near(c); return; }
         if (_rEnter && !drag) { GoIn(c); return; }
-        if (_rMend >= 0 && !drag) { Mend(c, _rMend); return; }
+        if (_rWant != Want.None && !drag) { Intent(c); return; } if (_rWant != Want.None && _workers) return; // Build 5 (C5): the hammer, the wrench, clear (CommandsIntent.cs)
         if (_rFollow >= 0 && !drag) { foreach (var k in _chosen) if (k != _rFollow && Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Follow, k, What: _rFollow, Then: _then)); c.Deeds.Did("order follow"); Say($"They go with {NameOf(_g[Find(_rFollow)])}"); return; }
         if (!HasWalkers()) { if (_rAt is { } f) { _smoke = false; _size = FireSize.Short; _from = f; Fire(c, f); } return; }
         if (drag && _planN > 0) { SendPlan(c); c.Deeds.Did("ghosts"); return; }

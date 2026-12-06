@@ -184,13 +184,13 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep)));
+        DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
-        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
         _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
     }
 

@@ -246,19 +246,19 @@ public sealed partial class BattleSim
     private void PlaceGrid(in Told o, BattleData.BuildingData d)
     {
         Span<int> cx = stackalloc int[PieceMost], cz = stackalloc int[PieceMost]; var n = GridCells(o, d, cx, cz, out var yard, out var centre, out var dir, out _); if (n == 0) return;
-        if (GridFree(o, d, cx, cz, n, yard, centre, dir, out var fresh) != "" || !Pay(Side.Humans, Times(d.Cost, fresh))) return; if (yard < 0) yard = FoundYard(centre); if (Grid(yard) is not { } g) { PayBack(Side.Humans, Times(d.Cost, fresh)); return; }
+        if (GridFree(o, d, cx, cz, n, yard, centre, dir, out var fresh) != "") return; if (yard < 0) yard = FoundYard(centre); if (Grid(yard) is not { } g) return; // Build 5 (item 9): nothing paid now; each ghost is paid when Engineers start on it
         var y = Y; var b = y.Cat!.Building(d.Does == Purpose.Belt ? Catalog.Belt : Catalog.Arm); var group = y.Orders++;
         for (var i = 0; i < n; i++)
         {
             var tile = g.Map.At(cx[i], cz[i]); var id = g.Map.Top[tile] - 1; if (id >= 0) { if (g.Works.Things[id].Dir == dir) continue; TakeUp(g, id); }
-            if (!g.Works.Fits(b, cx[i], cz[i], dir)) continue; var t = g.Works.Plan(b, cx[i], cz[i], dir, 0, group, ""); g.Pending.Add(t); if (d.Does == Purpose.Belt) y.BeltTiles++; else y.Arms++;
+            if (!g.Works.Fits(b, cx[i], cz[i], dir)) continue; var t = g.Works.Plan(b, cx[i], cz[i], dir, 0, group, ""); g.Pending.Add(t); if (!Free(d.Cost)) g.Unpaid.Add(t); if (d.Does == Purpose.Belt) y.BeltTiles++; else y.Arms++;
         }
     }
 
     /// <summary>A belt or arm is taken up (built or not), and the count of them goes down. What rode on a belt or an arm's load goes back to the ship.</summary>
     private void TakeUp(YardGrid g, int thing)
     {
-        if (!g.Works.Remove(thing)) return; g.Pending.Remove(thing); if (g.Works.Of(thing).Name == Catalog.Belt) Y.BeltTiles = Math.Max(0, Y.BeltTiles - 1); else Y.Arms = Math.Max(0, Y.Arms - 1);
+        if (!g.Works.Remove(thing)) return; g.Pending.Remove(thing); g.Unpaid.Remove(thing); g.Doomed.Remove(thing); /* Build 5: an unpaid ghost or a mark goes with it */ if (g.Works.Of(thing).Name == Catalog.Belt) Y.BeltTiles = Math.Max(0, Y.BeltTiles - 1); else Y.Arms = Math.Max(0, Y.Arms - 1);
     }
 
     /// <summary>The take-up tool: belts and arms on the cells from X, Z to ToX, ToZ of the yard at X, Z, their price back (all of it for a ghost, builders.takenDown of it for one that stood).</summary>
@@ -272,7 +272,7 @@ public sealed partial class BattleSim
         for (var z = lz; z <= hz; z++) for (var x = lx; x <= hx; x++)
         {
             var id = g.Map.Top[g.Map.At(x, z)] - 1; if (id < 0) continue; var name = g.Works.Of(id).Name; if (name == Catalog.WarStore) continue; var kind = name == Catalog.Belt ? belt : arm; var live = g.Works.Things[id].Live || IsWreck(k, id); // a blast's wreck pays back as one that stood (BattleSim.War.BreakWorks.cs)
-            TakeUp(g, id); if (kind >= 0) PayBack(Side.Humans, _d.Buildings[kind].Cost, live ? _d.Builders.TakenDown : 1);
+            var paid = !g.Unpaid.Contains(id); TakeUp(g, id); if (kind >= 0 && paid) PayBack(Side.Humans, _d.Buildings[kind].Cost, live ? _d.Builders.TakenDown : 1); // Build 5: a ghost never paid gives nothing back
         }
     }
 
@@ -302,6 +302,8 @@ public sealed partial class BattleSim
     {
         x = z = 0; if (!Ghost(code, out var g, out var thing)) return false; var k = (-2 - code) >> 20; ref var t = ref g.Works.Things[thing]; var p = CellMid(k, t.X, t.Z); x = p.X; z = p.Y; return true;
     }
+    /// <summary>The price of one belt tile or inserter (its war.json row).</summary>
+    private Cost GhostCost(YardGrid g, int thing) { var k = BuildingKind(g.Works.Of(thing).Name == Catalog.Belt ? "belt" : "arm"); return k >= 0 ? _d.Buildings[k].Cost : default; }
     /// <summary>The build seconds of a ghost (its war.json row, as the numbers are now).</summary>
     private float GhostSeconds(YardGrid g, int thing) { var k = BuildingKind(g.Works.Of(thing).Name == Catalog.Belt ? "belt" : "arm"); return k >= 0 ? MathF.Max(0.1f, _d.Buildings[k].Seconds) : 1; }
 
@@ -314,7 +316,7 @@ public sealed partial class BattleSim
             if (!y.Yards[k].Used || y.Grids[k] is not { } g) continue;
             foreach (var thing in g.Pending)
             {
-                ref var t = ref g.Works.Things[thing]; if (t.Live || t.Gone) continue; var p = CellMid(k, t.X, t.Z); var d = Vector2.Distance(p, new(q.X, q.Z)); if (d >= dist) continue; var code = GhostCode(k, thing); var taken = false;
+                ref var t = ref g.Works.Things[thing]; if (t.Live || t.Gone || g.Doomed.Contains(thing) || g.Unpaid.Contains(thing) && !CanPay(Side.Humans, GhostCost(g, thing))) continue; /* Build 5: not one short of goods, nor one marked to go */ var p = CellMid(k, t.X, t.Z); var d = Vector2.Distance(p, new(q.X, q.Z)); if (d >= dist) continue; var code = GhostCode(k, thing); var taken = false;
                 for (var j = 0; j < Infantry && !taken; j++) taken = _squads[j] != q && _squads[j].Site == code && _squads[j].Able > 0; if (taken) continue; dist = d; best = code; at = p;
             }
         }
@@ -329,6 +331,7 @@ public sealed partial class BattleSim
             if (code > -2 || Grid((-2 - code) >> 20) is not { } y) return; var done = (-2 - code) & 0xFFFFF; if (done >= y.Works.Count) return; var group = y.Works.Things[done].Group; thing = -1;
             foreach (var p in y.Pending) { ref var t = ref y.Works.Things[p]; if (t.Group == group && !t.Live && !t.Gone) { thing = p; break; } } if (thing < 0) return; g = y;
         }
+        if (g.Unpaid.Contains(thing)) { if (!Pay(Side.Humans, GhostCost(g, thing))) return; g.Unpaid.Remove(thing); } // Build 5 (item 9): paid when Engineers start on it; short: their work counts for nothing
         if (g.Works.Labour(thing, team, GhostSeconds(g, thing))) g.Pending.Remove(thing);
     }
 
@@ -416,5 +419,7 @@ internal sealed partial class YardBook
 internal sealed class YardGrid
 {
     public readonly Factory.Map Map; public readonly Works Works; public readonly List<int> Pending = new(256);
+    /// <summary>Build 5 (place-rules W3): Unpaid: ghosts placed before they were paid (item 9; paid when Engineers start). Doomed: things marked for Deconstruct (item 11; workers take them up).</summary>
+    public readonly List<int> Unpaid = new(256), Doomed = new(256);
     public YardGrid(World world, Catalog cat, int cells) { Map = new Factory.Map(cells, false); Works = new Works(world, cat, Map, true); }
 }

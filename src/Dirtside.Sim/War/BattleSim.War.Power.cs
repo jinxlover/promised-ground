@@ -20,6 +20,8 @@ public sealed partial class BattleSim
     private const int LineMost = 64;
 
     private PowerNet P => _w!.Power;
+    /// <summary>Build 5 (place-rules W3), by pole place: placed before it was paid (item 9: it rises once paid), and marked for Deconstruct (item 11: workers take it down).</summary>
+    private readonly bool[] _poleUnpaid = new bool[PowerNet.Poles], _poleDoomed = new bool[PowerNet.Poles];
     private BattleData.PoleData PoleOf(int size) => size switch { 1 => _d.Power.MediumPole, 2 => _d.Power.BigPole, _ => _d.Power.SmallPole };
     private static byte SizeOf(BattleData.BuildingData d) => d.Name switch { "medium_pole" => 1, "big_pole" => 2, _ => 0 };
     private float Wire(int pole) => MathF.Max(0.5f, PoleOf(P.PoleSize[pole]).Wire);
@@ -103,7 +105,7 @@ public sealed partial class BattleSim
     {
         var p = P; for (var i = 0; i < p.PoleN; i++)
         {
-            if (!p.PoleUsed[i] || p.PoleUp[i]) continue; var seconds = _d.Buildings[p.PoleKind[i]].Seconds; p.PoleBuilt[i] = seconds <= 0 ? 1 : MathF.Min(1, p.PoleBuilt[i] + dt / seconds);
+            if (!p.PoleUsed[i] || p.PoleUp[i]) continue; if (_poleUnpaid[i]) { if (_tick % ISimView.TicksPerSecond != 0 || !Pay(Side.Humans, _d.Buildings[p.PoleKind[i]].Cost)) continue; _poleUnpaid[i] = false; } /* Build 5 (item 9): a pole rises once it is paid */ var seconds = _d.Buildings[p.PoleKind[i]].Seconds; p.PoleBuilt[i] = seconds <= 0 ? 1 : MathF.Min(1, p.PoleBuilt[i] + dt / seconds);
             if (p.PoleBuilt[i] >= 1) { p.PoleUp[i] = true; p.Version++; }
         }
     }
@@ -196,8 +198,8 @@ public sealed partial class BattleSim
     /// <summary>Puts the poles of a build order down as outlines; they rise by themselves. One thread.</summary>
     private void PlacePoles(in Told o, BattleData.BuildingData d)
     {
-        Span<Vector2> at = stackalloc Vector2[LineMost]; var n = PolePlaces(o, d, at, out var fresh); if (fresh == 0 || fresh > FreePoles() || !Pay(Side.Humans, Times(d.Cost, fresh))) return;
-        for (var k = 0; k < n; k++) if (!float.IsNaN(at[k].X)) AddPole(o.What, at[k].X, at[k].Y, 0);
+        Span<Vector2> at = stackalloc Vector2[LineMost]; var n = PolePlaces(o, d, at, out var fresh); if (fresh == 0 || fresh > FreePoles()) return; // Build 5 (item 9): nothing paid now; each pole is paid when it starts to rise (RisePoles)
+        for (var k = 0; k < n; k++) if (!float.IsNaN(at[k].X) && AddPole(o.What, at[k].X, at[k].Y, 0) is >= 0 and var i) _poleUnpaid[i] = !Free(d.Cost);
     }
 
     /// <summary>A pole in the first free slot: an outline (built 0) or standing (1). -1: no room.</summary>
@@ -213,11 +215,11 @@ public sealed partial class BattleSim
     {
         var p = P; Span<int> near = stackalloc int[16]; var n = PolesNear(x, z, 3, near, false); var best = -1; var bd = float.MaxValue;
         for (var k = 0; k < n; k++) { var i = near[k]; var d2 = (p.PoleX[i] - x) * (p.PoleX[i] - x) + (p.PoleZ[i] - z) * (p.PoleZ[i] - z); if (d2 < bd) { bd = d2; best = i; } }
-        if (best < 0) return; PayBack(Side.Humans, _d.Buildings[p.PoleKind[best]].Cost, p.PoleUp[best] ? _d.Builders.TakenDown : 1); CutPole(best);
+        if (best < 0) return; if (!_poleUnpaid[best]) PayBack(Side.Humans, _d.Buildings[p.PoleKind[best]].Cost, p.PoleUp[best] ? _d.Builders.TakenDown : 1); CutPole(best); // Build 5: a pole never paid gives nothing back
     }
 
     /// <summary>A pole is gone (taken down, or broken): its grid is formed again at the next half second.</summary>
-    private void CutPole(int i) { var p = P; if (!p.PoleUsed[i]) return; var stood = p.PoleUp[i]; p.PoleUsed[i] = false; p.PoleUp[i] = false; p.PoleBuilt[i] = 0; p.PoleGrid[i] = -1; Rehash(); if (stood) p.Version++; }
+    private void CutPole(int i) { var p = P; if (!p.PoleUsed[i]) return; _poleUnpaid[i] = false; _poleDoomed[i] = false; var stood = p.PoleUp[i]; p.PoleUsed[i] = false; p.PoleUp[i] = false; p.PoleBuilt[i] = 0; p.PoleGrid[i] = -1; Rehash(); if (stood) p.Version++; }
 
     /// <summary>Breaks every pole within r of a blast (for BreakWorks, the belt-bugs track): their grids split at the next half second. How many fell.</summary>
     internal int CutPolesNear(float x, float z, float r)

@@ -106,9 +106,10 @@ public sealed class WarPanels : IPlayPart
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
             ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); }
-            ui.SameLine(); ui.Call("building.remove"); if (ui.Button(b.Built < 1 ? "Give it up" : "Take it down", 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.ChosenBuilding = -1; }
+            ui.SameLine(); ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
+            if (b.Doomed) ui.Text("Marked to take down: workers come for it. Keep it takes the mark off.", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Deconstruct: not built yet, so it is given up at once and its price comes back.", Ui.Dim, 13);
             ui.Text("First: Engineers and trucks see to it before all others.", Ui.Dim, 13);
-            if (k.Does == Purpose.Gun) ui.Text("To move this gun: build a new pit where you want it, then take this one down. The gun goes to the nearest store, and trucks bring it to the new pit.", Ui.Dim, 13);
+            if (k.Does == Purpose.Gun) ui.Text("To move this gun: build a new pit where you want it, then Deconstruct this one. The gun goes to the nearest store, and trucks bring it to the new pit.", Ui.Dim, 13);
         }
         ui.EndPanel();
     }

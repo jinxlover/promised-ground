@@ -312,7 +312,20 @@ public interface IWar : ICommanded
     float InfluenceEdge(float bearing) => 1e5f;
     /// <summary>Item 19: grows whenever the influence changes, so the picture and the commander look again.</summary>
     int InfluenceVersion => 0;
+    // ---- Build 5 (place-rules W3; report lines). Defaults change nothing.
+    /// <summary>Item 19: the influence circles (middle, radius) for the influence line (ghosts W3). How many were written.</summary>
+    int CopyInfluence(Span<(float X, float Z, float R)> into) => 0;
+    /// <summary>Item 11: what a Deconstruct drag from x, z to toX, toZ would do now (where it starts decides), and where each thing it marks stands (as many as fit).</summary>
+    DeconstructGuess GuessDeconstruct(float x, float z, float toX, float toZ, Span<Vector2> at) => default;
+    /// <summary>Item 11: everything of ours marked for Deconstruct (buildings, belts, inserters, poles, wrecks): X, Z and a size in metres, for the red marks.</summary>
+    int CopyDoomed(Span<Vector3> into) => 0;
+    /// <summary>Item 34 (the hammer): a ghost of a belt or inserter waits at x, z (a broken one too): Engineers can build it there.</summary>
+    bool GhostHere(float x, float z) => false;
 }
+
+/// <summary>Build 5 (item 11): what a Deconstruct drag would do. Count: how many things; What: what they are, as a player reads it ("belts", "things", a building's name);
+/// Unmark: the drag started on something already marked, so it takes the marks off instead.</summary>
+public readonly record struct DeconstructGuess(int Count, string What, bool Unmark);
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>
 /// <param name="Half">Half the width of the map. 8000, 16000, 24000: a small, standard or vast planet (<see cref="PlanetMap"/>). Below <see cref="PlanetMap.Least"/>: a proving ground for tests.</param>
