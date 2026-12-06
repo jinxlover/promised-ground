@@ -6,8 +6,9 @@ namespace Dirtside.Sim;
 // Buildings are PlaceViews too (PlaceView.Id = BuildingNow.Number), so the picture draws them without reading this file.
 
 /// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.
-/// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay.</summary>
-public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre }
+/// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay. Rockets (Build 5, item 20): the Sower's own good, made at the ammunition works after
+/// Rocketry and carried like shells to supply depots and the repair depot; at the end too. Arrays with a place for each good are marked [Grows].</summary>
+public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -66,6 +67,10 @@ public enum Purpose : byte
     Belt,
     /// <summary>An arm (inserter; yards track): one tile on a yard's grid, moving goods from the tile behind it to the tile ahead. Lives in the yard (<see cref="YardThing"/>), not as a building.</summary>
     Arm,
+
+    // ---- Build 5
+    /// <summary>The repair depot (C0; supply W2 and vehicles-wire W4 fill it): mends vehicles parked in its reach, two at once, for iron, no Engineers; stores rockets. Until then a plain building.</summary>
+    RepairDepot,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -78,9 +83,9 @@ public static class Purposes
 }
 
 /// <summary>What something costs. Only what is above 0 counts.</summary>
-public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0)
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0)
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
@@ -97,7 +102,9 @@ public enum Made : byte { Squad, Engineers, Worker, Truck, Research, Nest, Offic
     /// <summary>Build 4: mobile artillery, a howitzer on tracks, made at the gun works.</summary>
     HowitzerTank,
     /// <summary>Build 4: the battle tank (the Ox), made at the gun works.</summary>
-    BattleTank }
+    BattleTank,
+    /// <summary>Build 5 (item 20): the Sower, the unguided rocket truck that replaces the gun truck (shown "Sower"; the sower track). It is made at the gun works behind Rocketry; its crew of 3 comes from idle workers.</summary>
+    Sower }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -109,9 +116,12 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
 /// Long: a bank or trench line, so many metres long; X, Z is its middle and Yaw its way. Built: the share of it dug from its start.
-/// RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Teams: Engineer teams working on it. Gain: how fast it grows now, of its whole a second. Inside: men in it, of Room.</summary>
+/// RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Teams: Engineer teams working on it. Gain: how fast it grows now, of its whole a second. Inside: men in it, of Room.
+/// Build 5 (C0): Flooded: a dug work whose floor is under war.json liquid.flooded of blood or juice (liquid-sim W2). LastSeen: a bug building as our side last saw it, not as it stands (fog W2).
+/// Dug: a bit for each piece of a line (builders.lineStep metres; foxholes one piece each), set when that piece is dug, in any order (builders W2; 0: read Built as before). Waiting: an ordered
+/// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).</summary>
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
-    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0);
+    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false);
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Want, int Most);
@@ -136,8 +146,9 @@ public readonly record struct PatchNow(int Number, Good Good, float X, float Z, 
 /// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now.</summary>
 public readonly record struct KnownBugs(int Group, int Able, float X, float Z, int Tick, bool Now);
 
-/// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.</summary>
-public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay);
+/// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.
+/// Build 5 (C0): Blocker: the building (Number) in the way, or -1. Outside: refused only because the place is outside our influence (place-rules W3; the edge is drawn then).</summary>
+public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false);
 
 public enum NewsKind : byte { Told, Good, Bad, Alarm }
 
@@ -150,8 +161,11 @@ public readonly record struct News(int Tick, NewsKind Kind, string Words, float 
 public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link,
     float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "");
 
-/// <summary>A line the AI commander holds or makes for, from A to B. State: what it is doing there.</summary>
-public readonly record struct AideLineNow(int Number, float AX, float AZ, float BX, float BZ, byte State);
+/// <summary>Build 5 (C0; commander W4): what a line of the commander's defence in depth is for.</summary>
+public enum AideLinePart : byte { Main, Screen, Reserve, Support, Communication }
+
+/// <summary>A line the AI commander holds or makes for, from A to B. State: what it is doing there. Part (Build 5): what the line is for in its defence (Main until the commander track says).</summary>
+public readonly record struct AideLineNow(int Number, float AX, float AZ, float BX, float BZ, byte State, AideLinePart Part = AideLinePart.Main);
 
 // ---- Build 4 views. Each is answered by the track that owns it; until then the Copy calls return nothing.
 
@@ -179,6 +193,18 @@ public readonly record struct TremorView(float X, float Z, float Radius, float S
 
 /// <summary>A post of the sonic fence: where, whether it thumps now (it has power), and the band it holds (FromX, FromZ to ToX, ToZ, BandHalf metres either side). Broken: by enemy blasts (fence track).</summary>
 public readonly record struct FenceView(int Building, float X, float Z, bool Working, float FromX, float FromZ, float ToX, float ToZ, float BandHalf, bool Broken = false);
+
+// ---- Build 5 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.
+
+/// <summary>Item 36 (fog W2): the ground heaving over a big tunnel, or over bugs moving beneath it, as far as our side sees it: where, how big (m), which way it travels (radians, as
+/// <see cref="BodyView.Yaw"/>) and how hard, 0..1. Look only: it never changes the ground or the liquid.</summary>
+public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
+
+/// <summary>What a wreck was (C11).</summary>
+public enum WreckKind : byte { Truck, Sower, Plough, Belt, Inserter }
+
+/// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.</summary>
+public readonly record struct WreckView(int Number, float X, float Z, float Yaw, WreckKind Kind, int IronBack);
 
 /// <summary>One kind of squad kit, made at a fitting hall. Number: what <see cref="OrderKind.Make"/> calls it there, and its bit in <see cref="GroupInfo.Kits"/>. Locked: "" or what must be researched first.</summary>
 public readonly record struct KitInfo(int Number, string Name, string Shown, string Means, Cost Cost, float Seconds, string Locked);
@@ -263,6 +289,20 @@ public interface IWar : ICommanded
     int CopyResearch(Span<int> into) => 0;
     /// <summary>What knowing this research (a make number) opens, in words ("": nothing named). For the research tree's card; asked by the panel, not each tick.</summary>
     string Unlocks(int make) => "";
+
+    // ---- Build 5 (C0). Defaults change nothing; the tracks named answer them.
+    /// <summary>Item 36 (fog W2): the heaves our side sees now.</summary>
+    int CopyHeaves(Span<HeaveView> into) => 0;
+    /// <summary>C11: the wrecks of vehicles (and later belts and inserters) that wait to be cleared (War/BattleSim.War.Wrecks.cs).</summary>
+    int CopyWrecks(Span<WreckView> into) => 0;
+    /// <summary>Item 19 (place-rules W3): whether a building of ours may stand at x, z by our influence. Until then: everywhere.</summary>
+    bool InInfluence(float x, float z) => true;
+    /// <summary>Item 19: metres from x, z to the influence edge (above 0 inside, below 0 outside). Until then: very far inside.</summary>
+    float EdgeDepth(float x, float z) => 1e6f;
+    /// <summary>Item 19: metres from the ship to the influence edge along a bearing (radians, as <see cref="BodyView.Yaw"/>): the commander's base line follows it. Until then: far.</summary>
+    float InfluenceEdge(float bearing) => 1e5f;
+    /// <summary>Item 19: grows whenever the influence changes, so the picture and the commander look again.</summary>
+    int InfluenceVersion => 0;
 }
 
 /// <summary>How a war begins. Everything else is in data/battle/war.json, hive.json and planet.json and on the F1 panel.</summary>

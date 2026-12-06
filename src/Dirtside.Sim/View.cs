@@ -16,6 +16,9 @@ public enum Act : byte
     Dig,
 }
 
+/// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>
+public enum BodyPose : byte { Stand, Crouch, Prone }
+
 /// <summary>What a carried, piled or moved load looks like (an index into the item list of the game data).</summary>
 public readonly record struct Cargo(ushort Item, ushort Amount) { public bool Any => Amount > 0; }
 
@@ -59,6 +62,10 @@ public struct BodyView
     public byte Slot, Role;
     /// <summary>Radians up (+) or down (-) of the gun or rifle against level; 0 when nobody is aiming by hand (Build 4, direct control).</summary>
     public float AimPitch;
+    /// <summary>Build 5 (C0; men W2 fills it): the pose he keeps out of cover (<see cref="BodyPose"/>). Stand until the men track picks one.</summary>
+    public BodyPose Pose;
+    /// <summary>Build 5 (C0): broken, running in panic: no selection circle under him, and he can't be selected, split off or ordered until he steadies.</summary>
+    public bool Broken;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
@@ -81,6 +88,10 @@ public struct PlaceView
     public int Version;
     /// <summary>Men or sleepers inside (bunkers, hospitals).</summary>
     public byte Inside;
+    /// <summary>Build 5 (C0; buildings-wire W4 fills it): a ruin fades over war.json ruins.fade seconds: 0 just fallen .. 1 gone. 0 for anything standing.</summary>
+    public float RuinAge;
+    /// <summary>Build 5 (C0; ghosts W3 fills it): an ordered ghost not yet paid, waiting for goods (Factorio's blueprint), and the first good it is short of (<see cref="Good.None"/>: not short).</summary>
+    public bool Waiting; public Good Short;
 }
 
 public enum HappeningKind : byte

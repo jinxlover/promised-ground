@@ -67,6 +67,17 @@ public enum OrderKind : byte
     /// <summary>The research queue (a war only): What = the research's make number (<see cref="MakeInfo.Number"/>). X = 0: add it at the end of the queue, 1: move it to
     /// the front, -1: take it out of the queue. Group is not used.</summary>
     Research,
+
+    // ---- Build 5 (C0). Until the tracks named fill them, the rules ignore them (Detach answers "Not built yet"). Mend (above) is kept as it was.
+    /// <summary>Loose men split off as a new squad (select W1): one order a man, Group = his body Id, What = the Ctrl number (0: none); then Group = -1 with the same What ends it.
+    /// The new squads are told by <see cref="ICommanded.CopyMade"/>, refusals by <see cref="ICommanded.DetachWhy"/>.</summary>
+    Detach,
+    /// <summary>Group = Engineers (or a Plough): repair the vehicle (body Id) What, or (-1) the nearest hurt one to X, Z (builders W2, place-rules W3's hammer).</summary>
+    Repair,
+    /// <summary>Smart Deconstruct (place-rules W3): the box X, Z to ToX, ToZ; Dir = what the drag started on (0 empty ground: everything of ours in the box; else that kind only, e.g. belts).</summary>
+    Deconstruct,
+    /// <summary>The Sower's fire mission (sower W3): a full salvo on X, Z, or walked along the line X, Z to ToX, ToZ. What = rockets (0: all it has).</summary>
+    FireMission,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -79,7 +90,8 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 /// <param name="Then">True: after what they have been told already (Shift). False: instead of it.</param>
 /// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand. Belts are
 /// built as straight pieces from X, Z to ToX, ToZ, one order a piece; their direction is the way the piece runs.</param>
-public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0);
+/// <param name="Force">Build 5 (item 29, double right-click; men W2): no seeking cover, no breaking off, no going to ground until they arrive. Broken men still run.</param>
+public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0, bool Force = false);
 
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
 public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
@@ -122,7 +134,11 @@ public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, floa
 
 /// <summary>The keys held while driving a body by hand (<see cref="Steer"/>).</summary>
 [Flags]
-public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crouch = 8, Prone = 16, Reload = 32, NextWeapon = 64, Grenade = 128, Vault = 256 }
+public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crouch = 8, Prone = 16, Reload = 32, NextWeapon = 64, Grenade = 128, Vault = 256,
+    /// <summary>Build 5: crouch pressed while sprinting: a slide (steer.json held.slide; fp W1). Also set with Crouch, so a rule that ignores it still crouches.</summary>
+    Slide = 512,
+    /// <summary>Build 5: the Sower's legs up or down (Space in direct control; sower W3).</summary>
+    Legs = 1024 }
 
 /// <summary>What the driven body can do now, for the hands' sight and the panel (<see cref="ICommanded.Steering"/>). Default: nobody is driven.</summary>
 /// <param name="Body">The driven body's Id, or -1.</param>
@@ -132,12 +148,20 @@ public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crou
 /// <param name="HullYaw">Vehicles: hull and turret facing, gun elevation (radians), speed (m/s), shells aboard; Settled: stopped long enough to fire (the howitzer tank).</param>
 /// <param name="Least">The howitzer tank: the nearest and farthest it can shoot (m), where the shell would land now, its flight in seconds, whether the gun is on the
 /// bearing, and a word for the panel: "Ready", "Settling", "Turning" or "Loading".</param>
+/// <param name="Rockets">Build 5, the Sower (sower W3): rockets left in the rack; Legs 0 up, 1 going down, 2 down, 3 going up; RackPitch: the rack's elevation (radians); SpreadLong, SpreadWide:
+/// the landing ellipse's half-axes (m) along and across the flight; Rippling: a salvo is leaving now. Its word ("Settling", "Ready", "Turning", "Loading") is <paramref name="Word"/>.</param>
 public readonly record struct SteerNow(int Body = -1, bool Able = false, string Why = "", int Rounds = 0, int Magazines = 0, float Reload = 0, float Spread = 0,
     float HullYaw = 0, float TurretYaw = 0, float TurretPitch = 0, float Speed = 0, int Shells = 0, bool Settled = false,
-    float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "")
+    float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
+    int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false)
 {
     public static SteerNow Nobody => new(-1);
 }
+
+/// <summary>Build 5 (item 24, the profile cards; select W1): one man as his card shows him. Role and Slot as <see cref="BodyView.Role"/> and Slot; Level 0..3 and ToNext 0..1 (veterancy, his rank);
+/// Health 0..1; Rounds and Mags of his weapon; Kit: a bit for each kit kind he carries; Officer: he is one; Where as <see cref="BodyView.Where"/>; Group: his squad; Heavy: a heavy wound;
+/// Broken: running in panic (not controllable).</summary>
+public readonly record struct ManInfo(byte Role, byte Slot, byte Level, float ToNext, float Health, int Rounds, int Mags, int Grenades, uint Kit, bool Officer, byte Where, int Group, bool Heavy = false, bool Broken = false);
 
 /// <summary>A battle somebody can command. Everything here is called between steps, from one thread.</summary>
 public interface ICommanded : ISim
@@ -167,4 +191,12 @@ public interface ICommanded : ISim
     void Steer(in Steer steer) { }
     /// <summary>Build 4: what the driven body can do now. Default: nobody is driven.</summary>
     SteerNow Steering() => SteerNow.Nobody;
+
+    // ---- Build 5 (C0; select W1 fills them)
+    /// <summary>One man for his profile card, by body Id. False: no such man.</summary>
+    bool CopyMan(int body, out ManInfo man) { man = default; return false; }
+    /// <summary>The squads the last <see cref="OrderKind.Detach"/> made (their group numbers), so the hands select them and keep them as a Ctrl group.</summary>
+    int CopyMade(Span<int> into) => 0;
+    /// <summary>Why the last Detach left men out or refused, in a few words ("": it didn't).</summary>
+    string DetachWhy => "";
 }
