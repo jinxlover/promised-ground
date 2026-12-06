@@ -52,6 +52,7 @@ B5PanelTests broken once: B not opening the menu. Final run: V011BuildBarTests a
 2. One Engineer clicked and given a building: today the hands still split him off as a one-man team first (`Commands.cs`), and the site goes to that team. The select
    track (A3.1) keeps him in his squad; then the site goes to his squad.
 3. "On its ore" is read as the mine's middle inside the field's ring. Say if a mine half over the edge should also be allowed.
+4. After a right drag to turn, the ghost follows the mouse again and a left click places it. Say if you'd rather it be placed where the drag began when you let go of the right button.
 
 ## Review (wave 2 review, adversarial read)
 Read the whole diff against the owner's items 19, 12, A3.5, A3 notes 12, 13, 15, 16, 29, added points 12 and 18, A5 2.2. All are in, in full: one list with no tabs, locked kinds hidden,
@@ -65,4 +66,3 @@ Fixed:
 Checked once after the fix: V011BuildBarTests, 3 of 3 pass.
 Left as is (design, not a fault): after a right drag the ghost stays turned and follows the mouse again, so the player moves back to the spot to click. Noted for the owner below.
 
-4. After a right drag to turn, the ghost follows the mouse again and a left click places it. Say if you'd rather it be placed where the drag began when you let go of the right button.
