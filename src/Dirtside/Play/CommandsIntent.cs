@@ -35,7 +35,34 @@ public sealed partial class Commands
     /// <summary>For tests: this group has a card on the strip.</summary>
     public bool OnStrip(int group) { Layout(); for (var k = 0; k < _cells; k++) if (_g[_cellOf[k]].Number == group) return true; return false; }
 
-    private void Give(PlayContext c, in Order o) { c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; }
+    /// <summary>Every order the hands give. To a group with single men in hand (v0.1.1, A3.1): those men take it alone and stay in their squad, side by side where it sends them
+    /// (or along its line); the squad's own places (Post) aren't sent for them. Kinds a man can't take alone (build, join, the commander) go to the whole group.</summary>
+    private void Give(PlayContext c, in Order o)
+    {
+        if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
+        c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o;
+    }
+    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire;
+
+    /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
+    private void GiveMen(PlayContext c, in Order o)
+    {
+        var all = MenOf(o.Group); var k = 0; var walks = o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol;
+        for (var m = 0; m < _menN; m++)
+        {
+            if (_menGroup[m] != o.Group) continue; var one = o with { Man = _men[m] }; if (walks) { var (at, _) = ManSpot(o, k++, all); one = one with { X = at.X, Z = at.Y, ToX = at.X, ToZ = at.Y, What = o.What == 1 ? 0 : o.What }; }
+            c.Battle.Give(one); LastOrder = one;
+        }
+    }
+
+    /// <summary>Where the k-th of so many single men of one group goes for this order, and the way he looks: along a drawn line, or side by side across the way they go
+    /// (the squad's spacing). The ghosts show the very same places.</summary>
+    private (Vector2 At, float Yaw) ManSpot(in Order o, int k, int all)
+    {
+        var to = new Vector2(o.X, o.Z); var from = Find(o.Group) is >= 0 and var i ? new Vector2(_g[i].X, _g[i].Z) : to; var way = to - from; var yaw = way.LengthSquared() > 1 ? MathF.Atan2(way.X, way.Y) : 0;
+        if (o.What == 1) { var b = new Vector2(o.ToX, o.ToZ); var d = b - to; var look = new Vector2(-d.Y, d.X); return (all <= 1 ? (to + b) / 2 : Vector2.Lerp(to, b, (k + 0.5f) / all), look.LengthSquared() > 0.01f ? MathF.Atan2(look.X, look.Y) : yaw); } // the rules face left of the line as one looks along it
+        var side = way.LengthSquared() < 64 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); return (to + side * ((k - (all - 1) / 2f) * _spaceM), yaw);
+    }
 
     /// <summary>Hints by the cursor (the badges): the player's option on the menu's keys page.</summary>
 

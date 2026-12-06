@@ -62,16 +62,23 @@ public sealed partial class Commands
 
     private string Label(int i)
     {
-        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Able == g.Able && l.Was.Doing == g.Doing && (int)(l.Was.Ammo * 20) == (int)(g.Ammo * 20) && (int)(l.Was.Nerve * 10) == (int)(g.Nerve * 10) && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide && l.Was.Squads == g.Squads && l.Was.Level == g.Level) return l.Text;
-        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}, {(Guns(g) ? "shells" : "ammunition")} {(int)(g.Ammo * 20) * 5}%, {(g.Nerve > 0.8f ? "steady" : g.Nerve > 0.6f ? "uneasy" : g.Nerve > 0.35f ? "shaken" : "breaking")}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire (lifted while they attack)" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
+        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Number == g.Number && l.Was.Kind == g.Kind && l.Was.Able == g.Able && l.Was.Full == g.Full && l.Was.Doing == g.Doing && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide && l.Was.Squads == g.Squads && l.Was.Level == g.Level) return l.Text;
+        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire (off while attacking)" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
     private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
-    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
+    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind is GroupKind.Household or GroupKind.Engineers ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
     private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
-    private static string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => TeamOf(g.Number) is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+
+    // ---- Note 10 (v0.1.1): "Engineer team N". N is given once, the first time a team is seen, from a count of the teams made in this war, and kept: if team 2 falls, team 3 stays
+    // team 3. A group number that is no longer Engineers, or has nobody standing, gives its number up; a new team there gets the next one. Worked out again after a load.
+    private readonly int[] _teamOf = new int[512]; private int _teamsMade;
+    private int TeamOf(int group) => (uint)group < (uint)_teamOf.Length ? _teamOf[group] : 0;
+    private void Teams() { for (var i = 0; i < _n; i++) { ref var g = ref _g[i]; if ((uint)g.Number >= (uint)_teamOf.Length || g.Side != Side.Humans) continue; if (g.Kind != GroupKind.Engineers || g.Able == 0) _teamOf[g.Number] = 0; else if (_teamOf[g.Number] == 0) _teamOf[g.Number] = ++_teamsMade; } }
+    private static readonly string[] TeamNames = Enumerable.Range(1, 512).Select(n => $"Engineer team {n}").ToArray(), TeamShort = Enumerable.Range(1, 512).Select(n => $"E{n}").ToArray();
     private static readonly string[] SquadNames = Enumerable.Range(1, 256).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
@@ -133,7 +140,7 @@ public sealed partial class Commands
     {
         Layout(); var st = Look.Strip; var m = input.Mouse; var left = MathF.Min(_stripAt.X - ArrowWide - 8, TabAt.X); var right = MathF.Max(_stripAt.X + _cell.X * _cols + ArrowWide + 8, TabAt.X + TabSize.X);
         var near = !input.OverPanel && m.X >= left && m.X <= right && (m.Y >= _ui.Y - st.RevealPoints || _shown > 0.5f && m.Y >= StripY - 30);
-        if (near) { _stripOpen = true; _stripLeft = 0; } else if (_stripOpen && (_stripLeft += input.Dt) >= st.HideAfter) _stripOpen = false;
+        if (near || HoldStrip) { _stripOpen = true; _stripLeft = 0; } /* the tutorial holds it up while a step points at it (note 6) */ else if (_stripOpen && (_stripLeft += input.Dt) >= st.HideAfter) _stripOpen = false;
         var step = input.Dt / MathF.Max(0.01f, st.SlideSeconds); _shown = Math.Clamp(_shown + (_stripOpen ? step : -step), 0, 1);
     }
 
@@ -158,7 +165,7 @@ public sealed partial class Commands
 
     private void DrawStrip(PlayContext c, IUi ui)
     {
-        Layout(); var y = StripY; const float pad = 2; ui.Call("squads.strip", _stripAt, new Vector2(_cell.X * _cols, _cell.Y));
+        Layout(); var y = StripY; const float pad = 2; ui.Call("squads.strip", new Vector2(_stripAt.X, y), new Vector2(_cell.X * _cols, _cell.Y)); // where it is drawn now, slid away or up (note 6)
         if (_shown < 1)
         {
             var a = 1 - _shown; if (_tabN != _cells) { _tabN = _cells; _tabText = $"Squads {_cells}"; } ui.Box(TabAt, TabSize, Dark with { W = Dark.W * 0.6f * a }, 4); ui.TextAt(TabAt + new Vector2(TabSize.X / 2, 1), _tabText, Quiet with { W = Quiet.W * a }, 12, true);
@@ -167,17 +174,24 @@ public sealed partial class Commands
         {
             var arrow = new Vector2(ArrowWide, _cell.Y); Vector2 l = new(_stripAt.X - ArrowWide - 4, y), r = new(_stripAt.X + _cell.X * _cols + 4, y); bool canL = _first > 0, canR = _first + _cols < _cells;
             ui.Box(l, arrow, Dark, 3); ui.TextAt(l + new Vector2(ArrowWide / 2, _cell.Y / 2 - 9), "<", canL ? White : Grey, 15, true); ui.Box(r, arrow, Dark, 3); ui.TextAt(r + new Vector2(ArrowWide / 2, _cell.Y / 2 - 9), ">", canR ? White : Grey, 15, true);
-            for (var k = _first; k < Math.Min(_cells, _first + _cols); k++) Card(ui, _g[_cellOf[k]], _stripAt + new Vector2((k - _first) * _cell.X + pad, y), new Vector2(_cell.X - 2 * pad, _cell.Y));
+            for (var k = _first; k < Math.Min(_cells, _first + _cols); k++) Card(ui, _g[_cellOf[k]], CardPlace(k, y, pad), new Vector2(_cell.X - 2 * pad, _cell.Y)); // item 11: at the strip's own height (they were drawn a whole window lower, off the screen)
             c.Labels.Keep(l, new Vector2(r.X + ArrowWide - l.X, _cell.Y));
         }
         var line = new Vector2(_ui.X / 2, MathF.Min(y, TabAt.Y) - 26); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
     }
 
+    /// <summary>Where the k-th card of the strip is drawn when the strip stands at y (window points).</summary>
+    private Vector2 CardPlace(int k, float y, float pad = 2) => new(_stripAt.X + (k - _first) * _cell.X + pad, y);
+    /// <summary>Item 11's check: the place of the first card shown, when the strip is up; null when it is hidden.</summary>
+    public Vector2? FirstCard => _shown > 0 && _cells > 0 ? CardPlace(_first, StripY) : null;
+    /// <summary>Note 6 (v0.1.1): the tutorial keeps the strip of cards up while a step points at it.</summary>
+    public bool HoldStrip { get; set; }
+
     /// <summary>One card: the colour of what they do, the number (GT for a gun truck, PL for a Plough), how many stand, "x3" for three squads joined, up to 3 bars of veterancy, C for the commander, and bars of ammunition and nerve.</summary>
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size)
     {
         var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
-        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : Num(g.Number + 1);
+        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && TeamOf(g.Number) > 0 ? Pick(TeamShort, TeamOf(g.Number) - 1) : Num(g.Number + 1);
         ui.TextAt(at + new Vector2(4, 5), name, g.Player ? Orange : White, 13); if (!Guns(g) || size.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 25 : 17), 5), Num(g.Able), White, 13);
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 6, 14 - k * 4), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
         if (g.Squads > 1) ui.TextAt(at + new Vector2(4, 16), Pick(Times, g.Squads), White with { W = 0.75f }, 11); if (g.Aide > 0) ui.TextAt(at + new Vector2(size.X / 2, 16), "C", Teal, 11, true); /* the AI commander has them */ if (g.HoldsFire) ui.Box(at + new Vector2(size.X - 14, 19), new Vector2(4, 4), g.Suspended ? Grey : Red, 1);
@@ -202,14 +216,14 @@ public sealed partial class Commands
         switch (_hand)
         {
             case Hand.Aim: return _smoke ? "Press and drag a line for the smoke, then let go.  Esc or right click: never mind" : _size switch { FireSize.Short => "Press and drag a line where the shells should fall, then let go.  Now: short (G: longer)  Esc or right click: never mind", FireSize.Full => "Press and drag a line where the shells should fall, then let go.  Now: long (G: until you say stop)  Esc or right click: never mind", _ => "Press and drag a line where the shells should fall, then let go.  They fire until you select them and press H (G: short)  Esc or right click: never mind" };
-            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => "Click where the rockets fall, or drag a line to walk the salvo along.  Esc: never mind", OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
+            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: never mind"; case Hand.Sure: return "Our own people are in there. Press and hold for one second to fire anyway.  Right click: never mind"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => "Click where they fire, or drag a line.  Esc: never mind", OrderKind.Attack => "Click or drag where they attack. On a bug: that one.  Esc: never mind", OrderKind.Patrol => "Click the other end of the patrol.  Esc: never mind", _ => "Click where they should go, or drag a line.  Esc: never mind" }; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: never mind"; if (_hand == Hand.Right && _rWant != Want.None) return "Let go: they do it.  Left click: never mind";
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they should look, then let go" : "Drag: the line they stand on. Let go: they go. Left click: never mind";
         if (_hand == Hand.Armed) return "Drag a line, or let go";
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Workers: Build for trench lines and banks they dig, Deconstruct to take things down";
-        if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card or sign: the whole squad.  Ctrl+click: every man of his job on screen.  Double click: follow him" : "Click to select them.  Ctrl+click: all of that kind on screen.  Double click: follow") : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
-        if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Ctrl+1 to 9: he is a squad of his own on that number.  Any order: he splits off from his squad and goes" : $"{_menN} men.  Ctrl+1 to 9: they become a new squad on that number.  Any order: they split off from their squads and go"; } return _menHelp; }
+        if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card: the whole squad.  Double click: follow" : "Click to select them.  Ctrl+click: all of that kind on screen.  Double click: follow") : $"Click a soldier or drag a box to take command.  {KeyMap.Shown(_map["artillery"])}: draw artillery on the ground";
+        if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Ctrl+1 to 9: a new squad" : $"{_menN} men.  Ctrl+1 to 9: a new squad"; } /* note 14: short */ return _menHelp; }
         if (_helpKey != _map["attack"] + _map["stop"]) { _helpKey = _map["attack"] + _map["stop"]; string K(string d) => KeyMap.Shown(_map[d]); _helpWalk = $"Right click: go there.  Right-drag: line them up.  {K("attack")}: attack-move  {K("stop")}: stop  {K("hold")}: hold  {K("holdfire")}: hold fire  {K("back")}: fall back  Shift: next"; _helpGuns = $"{K("artillery")}: draw where the shells fall.  Shift+{K("artillery")}: smoke  Right click: a short one there  {K("stop")}: stop firing  Ctrl+U: back to the computer"; }
         if (!HasWalkers() && Waiting()) return "These guns wait for you.  Draw where the shells fall, or right click for a short one"; return HasWalkers() ? _helpWalk : _helpGuns;
     }

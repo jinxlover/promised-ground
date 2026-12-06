@@ -89,8 +89,8 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 /// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand. Belts are
 /// built as straight pieces from X, Z to ToX, ToZ, one order a piece; their direction is the way the piece runs.</param>
 /// <param name="Force">Build 5 (item 29, double right-click; men W2): no seeking cover, no breaking off, no going to ground until they arrive. Broken men still run.</param>
-/// <param name="Man">v0.1.1 (A3.1, select W2): one man of the group, by body Id, takes the order alone and stays in his squad; -1: the whole group. Until select W2 fills it in,
-/// the rules give the order to the whole group as before.</param>
+/// <param name="Man">v0.1.1 (A3.1, select W2): one man of the group, by body Id, takes the order alone and stays in his squad; -1: the whole group. A man alone takes Move, Attack,
+/// Patrol, Follow (he walks to them), Hold, Stop, Back, Face and HoldFire; any other kind goes to his whole group. The next order to his whole squad brings him back into it.</param>
 public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0, bool Force = false, int Man = -1);
 
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
@@ -202,4 +202,8 @@ public interface ICommanded : ISim
     int CopyMade(Span<int> into) => 0;
     /// <summary>Why the last Detach left men out or refused, in a few words ("": it didn't).</summary>
     string DetachWhy => "";
+
+    // ---- v0.1.1 (select W2)
+    /// <summary>Whether this man (body Id) holds fire now: told so alone (<see cref="Order.Man"/>), or with his squad. Default: no.</summary>
+    bool ManHoldsFire(int body) => false;
 }
