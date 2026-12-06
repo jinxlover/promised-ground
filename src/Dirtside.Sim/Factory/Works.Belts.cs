@@ -308,6 +308,8 @@ public sealed partial class Works
     public int RunSlots => _runCount;
     public bool RunUsed(int r) => (uint)r < (uint)_runCount && !_runs[r].Free;
     public int RunTiles(int r) => _runs[r].Tiles;
+    /// <summary>The run a belt tile (its slot) is in now, or -1.</summary>
+    public int RunOf(int slot) => (uint)slot < (uint)_tiles.Count ? _tiles[slot].Run : -1;
     /// <summary>A run's box in tiles (both ends included).</summary>
     public (int X0, int Z0, int X1, int Z1) RunBox(int r) { ref var run = ref _runs[r]; return (run.X0, run.Z0, run.X1, run.Z1); }
     /// <summary>The share of its speed a run may move at (a war yard: its grid's share and the belts' speed; 0 stands still with its items on it).</summary>

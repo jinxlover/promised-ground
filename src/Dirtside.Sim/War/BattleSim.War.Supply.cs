@@ -14,9 +14,12 @@ public sealed partial class BattleSim
         var d = KindOf(s); return d.Does switch
         {
             Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds / 2 : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
-            Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, Purpose.Boiler => g == Good.Coal ? d.Holds : 0, _ => 0,
+            Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, Purpose.Boiler => g == Good.Coal ? d.Holds : 0,
+            Purpose.ElectricMine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.ElectricFurnace => g is Good.IronOre or Good.Iron ? d.Holds : 0, Purpose.YardBox => g == Good.None ? 0 : Math.Max(0, d.Holds - Held(s) + s.Has[(int)g] + s.Coming[(int)g]), _ => 0,
         };
     }
+    /// <summary>Everything a store holds and has coming (a yard box's room is shared by all goods).</summary>
+    private static int Held(Structure s) { var n = 0; for (var g = 1; g < WarState.Goods; g++) n += s.Has[g] + s.Coming[g]; return n; }
     private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells;
     /// <summary>Ore and food: what mines and farms dig, depots take in the room ammunition leaves, and goes home (Build 4: iron ore too, at the end of the goods).</summary>
     private static readonly Good[] Bulk = [Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.IronOre];
@@ -25,11 +28,23 @@ public sealed partial class BattleSim
 
     // ---- Makers: works with a recipe, and the hand furnace (works.json handFurnace: ore and coal in, iron out). Trucks feed them and take what they made (.Haul.cs).
     /// <summary>A works with something chosen, a hand furnace, or a boiler (Build 4 power: trucks keep it in coal; it burns it in StepPower, BattleSim.War.Power.cs).</summary>
-    private bool Maker(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.Boiler || p == Purpose.Works && s.Recipe >= 0; }
+    private bool Maker(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.Boiler or Purpose.ElectricFurnace || p == Purpose.Works && s.Recipe >= 0; }
+    /// <summary>What a maker makes (None: nothing it gives out, as a boiler).</summary>
+    private Good MadeBy(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.ElectricFurnace ? Good.Iron : p == Purpose.Works && s.Recipe >= 0 && _d.Recipes[s.Recipe].Raises is null ? _d.Recipes[s.Recipe].Makes : Good.None; }
+    /// <summary>Trucks fetch from these (Build 4 yards: electric mines and furnaces and yard boxes too).</summary>
+    private static bool Source(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters or Purpose.HandFurnace or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.YardBox;
+    /// <summary>Ore and food go home from these (Build 4 yards: electric mines and yard boxes too, which trucks empty).</summary>
+    private static bool Homeward(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.ElectricMine or Purpose.YardBox;
+    /// <summary>A furnace gives out only the iron it made.</summary>
+    private static bool GivesIronOnly(Purpose p) => p is Purpose.HandFurnace or Purpose.ElectricFurnace;
     /// <summary>How many of a good a maker uses each time (0: it doesn't).</summary>
-    private int InEach(Structure s, Good g) { var p = KindOf(s).Does; if (p == Purpose.Boiler) return g == Good.Coal ? 1 : 0; if (p == Purpose.HandFurnace) { var f = _d.Works.HandFurnace; return g == Good.IronOre ? f.Ore : g == Good.Coal ? f.Coal : 0; } return p == Purpose.Works && s.Recipe >= 0 ? _d.Recipes[s.Recipe].Cost[g] : 0; }
+    private int InEach(Structure s, Good g)
+    {
+        var p = KindOf(s).Does; if (p == Purpose.Boiler) return g == Good.Coal ? 1 : 0; if (p == Purpose.HandFurnace) { var f = _d.Works.HandFurnace; return g == Good.IronOre ? f.Ore : g == Good.Coal ? f.Coal : 0; }
+        if (p == Purpose.ElectricFurnace) return g == Good.IronOre ? Math.Max(1, _d.Works.ElectricFurnace.Ore) : 0; return p == Purpose.Works && s.Recipe >= 0 ? _d.Recipes[s.Recipe].Cost[g] : 0;
+    }
     /// <summary>How many come out each time.</summary>
-    private int OutEach(Structure s) => KindOf(s).Does == Purpose.HandFurnace ? Math.Max(1, _d.Works.HandFurnace.Makes) : s.Recipe >= 0 ? _d.Recipes[s.Recipe].Many : 1;
+    private int OutEach(Structure s) => KindOf(s).Does switch { Purpose.HandFurnace => Math.Max(1, _d.Works.HandFurnace.Makes), Purpose.ElectricFurnace => Math.Max(1, _d.Works.ElectricFurnace.Makes), _ => s.Recipe >= 0 ? _d.Recipes[s.Recipe].Many : 1 };
 
     /// <summary>What carriers try to keep there: a depot its share of ammunition (half of it rounds, half shells), a works what it needs for its recipe.</summary>
     private int WantOf(Structure s, Good g)
@@ -92,6 +107,9 @@ public sealed partial class BattleSim
                     s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
                 case Purpose.HandFurnace: Smelt(s, d, share); break;
+                case Purpose.ElectricMine: DigByPower(s, d); break;
+                case Purpose.ElectricFurnace: SmeltByPower(s, d); break;
+                case Purpose.YardBox: s.Busy = 0; s.Why = Held(s) >= d.Holds ? "Full: waiting for a truck or an arm" : ""; break;
                 case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this depot" : ""; break;
                 case Purpose.Gun when s.Tube >= 0:
                 {
@@ -113,6 +131,33 @@ public sealed partial class BattleSim
             s.Has[(int)Good.IronOre] -= ore; s.Has[(int)Good.Coal] -= coal; w.Out[1, (int)Good.IronOre] += ore; w.Out[1, (int)Good.Coal] += coal; s.Work = 0.001f;
         }
         s.Busy = share; s.Why = share < 1 ? "Not all its workers are here" : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; s.Has[(int)Good.Iron] += makes; w.In[1, (int)Good.Iron] += makes;
+    }
+
+    /// <summary>The electric mine (Build 4), once a second: digs the field under it as a mine does (its row's rate a minute), at the share of power its grid gives it; no workers.
+    /// In a yard, what it dug goes onto the belt in front of it (StepYards); else trucks take it. Without power: nothing (the power step says why).</summary>
+    private void DigByPower(Structure s, BattleData.BuildingData d)
+    {
+        var w = _w!; var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (patch is not { Left: > 0 }) { s.Busy = 0; s.Why = patch is null ? "There is no ore here" : "The ore is gone"; return; }
+        var g = (int)DugAt(s); var power = PowerShare(s); if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
+        if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or a belt"; return; } if (!PowerWords(s.Why)) s.Why = "";
+        var rich = Math.Clamp(patch.Left / MathF.Max(1, _d.Supply.DigRich), 0.25f, MathF.Max(0.25f, _d.Supply.DigMost)); s.Busy = power; s.Work += d.Rate / 60 * power * rich * Raised("mines.rate");
+        var n = Math.Min(Math.Min((int)s.Work, d.Holds - s.Has[g]), patch.Left); if (n <= 0) return; s.Work -= n; patch.Left -= n; s.Has[g] += n; w.In[1, g] += n; Burns(s, power);
+    }
+
+    /// <summary>The electric furnace (Build 4), once a second: works.json electricFurnace ore in, iron out after its seconds, at the share of power its grid gives it; no coal, no workers.
+    /// Trucks or arms bring the ore and take the iron.</summary>
+    private void SmeltByPower(Structure s, BattleData.BuildingData d)
+    {
+        var w = _w!; var f = _d.Works.ElectricFurnace; int ore = Math.Max(1, f.Ore), makes = Math.Max(1, f.Makes); var power = PowerShare(s);
+        if (s.Work <= 0)
+        {
+            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or an arm"; return; }
+            if (s.Has[(int)Good.IronOre] - s.Going[(int)Good.IronOre] < ore) { s.Busy = 0; s.Why = WaitingFor[(int)Good.IronOre]; return; }
+            if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
+            s.Has[(int)Good.IronOre] -= ore; w.Out[1, (int)Good.IronOre] += ore; s.Work = 0.001f;
+        }
+        if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
+        s.Busy = power; if (!PowerWords(s.Why)) s.Why = ""; s.Work += power / MathF.Max(0.1f, f.Seconds); Burns(s, power); if (s.Work < 1) return; s.Work = 0; s.Has[(int)Good.Iron] += makes; w.In[1, (int)Good.Iron] += makes;
     }
 
     /// <summary>Humans burn: every so many seconds of work a mine or works scorches and wears another patch of its yard, and that stays.</summary>
