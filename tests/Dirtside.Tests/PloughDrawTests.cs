@@ -5,7 +5,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Tests;
 
-/// <summary>Build 5, the plough track (item 35), crash checks only: the Plough (stand-in boxes until its model is approved) loads with its arm on a chain of five pieces, and at the
+/// <summary>Build 5, the plough track (item 35), crash checks only: the Plough (its approved model, merged 6 Dec 2026) loads with its arm on a chain of five pieces, and at the
 /// bite the scoop's teeth land in the cut's end wherever the rules put it; stowed, the arm folds away; a broken reading never throws. Broken once: the stick's pivot flipped.</summary>
 public class PloughDrawTests
 {

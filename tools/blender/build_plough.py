@@ -344,7 +344,7 @@ def solve_tip(reach, height, curl, slew=0.0):
 # side (the owner: heaped at the back, toward base); -90 here is the Plough's right.
 CYCLE = [("reach", 8.2, 0.6, -70, 0), ("bite", 6.4, -1.55, -15, 0), ("scoop", 5.3, -1.25, 50, 0),
          ("lift", 5.6, 2.0, 70, 0), ("swing", 5.4, 2.4, 70, -45), ("dump", 5.2, 2.2, -95, -90)]
-STOWED = (0.0, 0.0, -150.0, 40.0, 12.0)    # slew, boom, stick, curl, blade (driving)
+STOWED = (0.0, 23.0, -138.0, 5.0, 12.0)    # slew, boom, stick, curl, blade (driving); b5-art-join: was (0, 0, -150, 40), which buried the teeth 0.48 m
 
 
 def pose_of(phase):
@@ -383,7 +383,7 @@ def spec(tris):
         "lengths": {"boom": L_BOOM, "stick": L_STICK, "_": "pin to pin (m)"},
         "tip": game(TIP), "tip_": "The teeth's tip in the scoop's frame (from the scoop's pin).",
         "bucket_width": BUCKET_W,
-        "stowed": {"slew": STOWED[0], "boom": STOWED[1], "stick": STOWED[2], "bucket": STOWED[3], "blade": STOWED[4], "_": "Driving: the stick tucked under the boom, the scoop just ahead of the front idler."},
+        "stowed": {"slew": STOWED[0], "boom": STOWED[1], "stick": STOWED[2], "bucket": STOWED[3], "blade": STOWED[4], "_": "Driving: the boom raised, the stick tucked under it, the scoop just ahead of the front idler with its teeth about half a metre off the ground."},
         "dig_cycle": {"keys": keys, "_": "reach and height: where the teeth's TIP stands in the cab's frame (m out from the slew ring, m above the ground; tip as above); curl, slew in degrees; boom and stick: the two-link answer for that tip at that curl (lengths above), for reference. At the bite the picture moves the tip target to the real trench end (its distance and depth, ground - 1.7 m). Spoil is dumped at slew -90 (the Plough's right): the picture turns the cab so the dump is on the base side (the owner: spoil at the back, toward base), and the scoop opens (curl -95)."},
         "variants": {"repaired": "plough_hull", "wreck": "plough_wreck", "_": "No damaged model (the owner): damage shows as scorch, drawn by the picture. The wreck is one file (burnt, links gone, the arm slumped)."},
         "bands": {"wreck": "data/battle/war.json vehicleLooks.wreckAt"},
