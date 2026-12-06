@@ -169,7 +169,7 @@ public sealed class CrowdKind
             // A soldier also gets the shared kneeling and lying watch clips for his idle poses (item 9), when they fit his skeleton; when not, the poses fall back to his own.
             var extra = new Dictionary<string, int>();
             if (info.Side == Side.Humans && model.Skeleton is { } skin)
-                foreach (var name in IdleTable.ExtraClips)
+                foreach (var name in IdleTable.ExtraClips.Concat(Dirtside.Anim.ThrownClips.Names)) // Build 4 (gore-look): the baked thrown falls (CrowdPart picks one)
                 {
                     var path = Path.Combine(assets, "anim", $"{info.Name}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
                     try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
