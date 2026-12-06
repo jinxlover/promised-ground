@@ -11,14 +11,15 @@ public sealed partial class BattleSim
     /// <summary>When not zero: the way a squad must face, set while the idle look works out a move for it, so the posts face the bugs and not the way they walk.</summary>
     [Save.Made("scratch of the idle look for cover, zero between steps")] private Vector2 _faceAs;
 
-    /// <summary>The nearest of our trench lines whose dug part comes within reach of X, Z, leaving out those in skip: its place in the list, how far along it (metres from its start) X, Z meets it, and how far off. -1: none.</summary>
+    /// <summary>The nearest of our trench lines (foxholes too) whose dug part (Build 5: its dug stretches, in any order; never a flooded place) comes within reach of X, Z, leaving out those in skip: its place in the list, how far along it (metres from its start) X, Z meets it, and how far off. -1: none.</summary>
     private int TrenchNear(float x, float z, float reach, ReadOnlySpan<int> skip, out float along, out float off)
     {
         var all = _w!.Buildings; var best = -1; along = 0; off = reach; var p = new Vector2(x, z);
         for (var k = 0; k < all.Count; k++)
         {
             var s = all[k]; if (s.Side != Side.Humans || s.Ruin || s.Laid <= 0 || KindOf(s).Does != Purpose.Trench || skip.Contains(k)) continue; var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
-            var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Laid); var d = Vector2.Distance(a + dir * t, p); if (d <= off) { off = d; along = t; best = k; }
+            var a = LineStart(s); var dir = Along(s); if (!NearestLaid(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out var t)) continue; var d = Vector2.Distance(a + dir * t, p); // Build 5: the dug pieces, in any order
+            if (d <= off && !IsFlooded(a.X + dir.X * t, a.Y + dir.Y * t)) { off = d; along = t; best = k; } // flooded: not cover
         }
         return best;
     }
@@ -37,11 +38,11 @@ public sealed partial class BattleSim
             {
                 var across = new Vector2(dir.Y, -dir.X); var want = face == Vector2.Zero ? TrenchFace(q, x, z) : face; n = Vector2.Dot(across, want) >= 0 ? across : -across; first = a + dir * along; firstDir = dir;
             }
-            float lo = 0.5f, hi = s.Laid - 0.5f; if (hi < lo) lo = hi = s.Laid / 2; var t0 = Math.Clamp(along, lo, hi);
+            float lo = 0.5f, hi = s.Long - 0.5f; if (hi < lo) lo = hi = s.Long / 2; var t0 = Math.Clamp(along, lo, hi); // Build 5: along the whole line, its undug or flooded places skipped
             for (var k = 0; put < men; k++)
             {
                 var off = (k + 1) / 2 * sp; if (off > hi - lo + sp) break; var t = (k & 1) == 1 ? t0 + off : t0 - off; if (t < lo - 0.01f || t > hi + 0.01f) continue;
-                var p = a + dir * t; if (Held(q, p, i)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++;
+                var p = a + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y) || Held(q, p, i)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++;
             }
         }
         if (put == 0) return false;
@@ -96,7 +97,7 @@ public sealed partial class BattleSim
     private bool IdleNow(Squad q)
     {
         if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
-        if (Site(q) is not null || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
+        if (Site(q) is not null || q.Site >= RepairBase || (uint)q.I < (uint)_foxDone.Length && HasFox(q.I) || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }
         return true;
     }
@@ -128,7 +129,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (s.Laid <= 0 || !d.Does.IsDug()) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
+                    if (s.Laid <= 0 || !d.Does.IsDug() || !NearestLaid(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -164,7 +165,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (s.Laid <= 0 || !d.Does.IsDug()) continue; var a = LineStart(s); var dir = Along(s); var t = Math.Clamp(Vector2.Dot(here - a, dir), 0, s.Laid); p = a + dir * t;
+                    if (s.Laid <= 0 || !d.Does.IsDug() || !NearestLaid(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -236,14 +237,29 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (!b.Alive || b.Riding || b.Within >= 0) continue;
             var by = -1; var bd = near; for (var k = 0; k < closeN; k++) { var s = w.Buildings[close[k]]; var d = KindOf(s); var e = MathF.Sqrt((s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z)) - MathF.Max(d.HalfWide, d.HalfDeep); if (e <= bd) { bd = e; by = s.Kind; } }
-            b.By = by; b.Where = (byte)(_g.DugIn(b.X, b.Z) ? 1 : by >= 0 ? 5 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0); // a trench first, then at a building (its own idles), then a bank or low cover
+            b.By = by; b.Where = (byte)(IsDug(b.X, b.Z) && !IsFlooded(b.X, b.Z) ? 1 : by >= 0 ? 5 : CoverAt(b.X, b.Z, b.Yaw) >= c.LowCover ? 2 : 0); // a trench first, then at a building (its own idles), then a bank or low cover
         }
     }
 
-    // ---- Build 5 (C0, C3; OWNER: the builders track, wave 2). One query each, used by everyone: whether a place is dug (per piece of a line, in any order: Structure.Dug) and whether
-    // it is flooded (Footing.Flooded: the liquid). Until builders fills IsDug: the ground's own dug test, as today.
-    /// <summary>A dug place of ours (trench or foxhole floor) at x, z.</summary>
+    // ---- Build 5 (C0, C3; the builders track, wave 2). One query each, used by everyone. IsDug: whether a place is dug: a trench's or foxhole's floor. The pieces of a line are cut
+    // into the ground as their stretches pass them, in any order (BattleSim.War.Stretches.cs Lay), so the ground's own dug mark is the per-piece answer. IsFlooded: dug and under
+    // war.json liquid.flooded of blood or juice (Footing.Flooded, liquid-sim W2): not cover, posts skip it, nobody digs in there.
+    /// <summary>A dug place of ours (trench or foxhole floor) at x, z. Any thread.</summary>
     private bool IsDug(float x, float z) => _g.DugIn(x, z);
-    /// <summary>A dug place flooded with blood or juice: not cover, posts skip it, no digging in (C3).</summary>
+    /// <summary>A dug place flooded with blood or juice: not cover, posts skip it, no digging in (C3). Any thread.</summary>
     private bool IsFlooded(float x, float z) => IsDug(x, z) && _g.Flooded(x, z);
+
+    /// <summary>The nearest cover of ours within reach of x, z, for a man looking for a place (formSnap, self-care; men W2): a laid, dry place in a trench or foxhole, or behind a bank
+    /// (an earth bank or a Plough's spoil bank) on the side away from face. Ruins and wrecks are never cover. False: none. One thread.</summary>
+    internal bool CoverNear(float x, float z, float reach, Vector2 face, out Vector2 at)
+    {
+        at = default; if (_w is null) return false; var best = reach; var p = new Vector2(x, z); var found = false;
+        foreach (var s in _w.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || s.Long <= 0 || s.Laid <= 0) continue; var d = KindOf(s); if (!d.Does.IsDug() || JobDistance(s, p) > reach + 2) continue;
+            if (!NearestLaid(s, Metre(s, x, z), out var t)) continue; var c = LinePoint(s, t, 0); if (d.Does == Purpose.Bank) c -= face * 1.5f; else if (IsFlooded(c.X, c.Y)) continue;
+            var e = Vector2.Distance(c, p); if (e <= best) { best = e; at = c; found = true; }
+        }
+        return found;
+    }
 }

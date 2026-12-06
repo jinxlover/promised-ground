@@ -71,20 +71,28 @@ public sealed partial class BattleSim
 
         var s = Site(q); if (s is not null && (!Wants(s) || BugsWithin(DigHead(s, b.X, b.Z), p.KeepAway))) { s = null; q.Site = -1; }
         if (s is null && q.Hand == 0 && q.Aide == 0 && _tick / 10 % 2 == 0) { s = PloughWork(q, b.X, b.Z); if (s is not null) { q.Site = s.Number; q.SiteAt = s.Slot; } }
+        if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, q.Aide > 0) < 0) { s = null; q.Site = -1; } // Build 5 (item 6): it holds one stretch as one team, dug from its near end
         if (s is null) { Stand(truck, ref b); return; }
 
         // To the dig head (a line: a few metres ahead of the cut, its wheel at the back on it; a building: the side towards it), then work while within plough.workReach.
-        var at = DigHead(s, b.X, b.Z); float hx = at.X - b.X, hz = at.Y - b.Z; var far = hx * hx + hz * hz;
+        var at = PloughHead(s, q, b.X, b.Z); float hx = at.X - b.X, hz = at.Y - b.Z; var far = hx * hx + hz * hz;
         if (far > p.WorkReach * p.WorkReach) { _task[truck] = new Task { Duty = Duty.Go, X = at.X, Z = at.Y, Node = -1, Other = -1, Way = far < 60 * 60 ? 0 : 1 + w.Ways.Ask(at.X, at.Y, _tick, b.X, b.Z) }; return; }
         Stand(truck, ref b);
         var teams = (s.Long > 0 && KindOf(s).Does == Purpose.Trench ? p.LineTeams : p.BuildTeams) * 10 * Dt; // a half second's work, in team-seconds
-        if (s.Built < 1) s.Machine += teams; else MendBy(s, teams);
+        if (s.Built < 1 && s.Long > 0 && (uint)q.I < (uint)_stretchOf.Length && _stretchSite[q.I] == s.Number && _stretchOf[q.I] >= 0) { Pieces(s); s.Mach![_stretchOf[q.I]] += teams; } // Build 5: on its own stretch
+        else if (s.Built < 1) s.Machine += teams; else MendBy(s, teams);
     }
 
     private void Stand(int truck, ref Body b) => _task[truck] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 };
 
-    /// <summary>Where the Plough works at s: on a line, 4.5 m ahead of the dug end along it (its wheel, at the back, on the cut); at a building, the side towards it.</summary>
-    private Vector2 DigHead(Structure s, float fromX, float fromZ) => s.Long > 0 ? LineStart(s) + Along(s) * MathF.Min(s.Long, s.Laid + 4.5f) : WorkAt(s, fromX, fromZ);
+    /// <summary>Where the Plough works at s: on a line, 4.5 m ahead of the dug end of the nearest stretch still to dig (its wheel, at the back, on the cut); at a building, the side towards it.</summary>
+    private Vector2 DigHead(Structure s, float fromX, float fromZ) => s.Long > 0 ? LineWorkAt(s, fromX, fromZ) : WorkAt(s, fromX, fromZ);
+    /// <summary>Build 5 (item 6): where Plough q works at s: on a line, 4.5 m ahead of the dug end of its own stretch (kept within it); else as <see cref="DigHead"/>.</summary>
+    private Vector2 PloughHead(Structure s, Squad q, float fromX, float fromZ)
+    {
+        if (s.Long <= 0 || s.Built >= 1 || (uint)q.I >= (uint)_stretchOf.Length || _stretchSite[q.I] != s.Number || _stretchOf[q.I] < 0) return DigHead(s, fromX, fromZ);
+        var k = _stretchOf[q.I]; var (a, e) = StretchSpan(s, k); var f = StretchFront(s, k, out var way); return LinePoint(s, Math.Clamp(f + way * 4.5f, a, e), 0);
+    }
 
     /// <summary>The Plough's own choice: the work put first, else the one whose dig head is nearest (so a chained line is dug piece by piece), mending last.
     /// Never work with bugs within plough.keepAway; work another Plough is on only when nothing else is left.</summary>
@@ -93,7 +101,7 @@ public sealed partial class BattleSim
         Structure? best = null; var bd = float.MaxValue; var keep = _d.Plough.KeepAway;
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s)) continue; var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (s.First) d -= 1e6f; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
+            if (!Wants(s) || s.Long > 0 && s.Built < 1 && !HasFreeStretch(s)) continue; /* Build 5: a line with every stretch taken is full */ var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (s.First) d -= 1e6f; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
             if (d >= bd || BugsWithin(at, keep)) continue; bd = d; best = s;
         }
         return best;

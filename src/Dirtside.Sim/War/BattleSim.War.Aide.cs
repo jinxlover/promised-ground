@@ -61,7 +61,7 @@ public sealed partial class BattleSim
     private void GiveAide(in Told o)
     {
         if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || !AideMay(o)) return;
-        if (o.Kind >= OrderKind.Build) { GiveWarBand(o); return; }
+        if (o.Kind >= OrderKind.Build) { _aideGives = true; try { GiveWarBand(o); } finally { _aideGives = false; } return; } // Build 5 (builders): what it lays is not the player's own (Structure.Asked)
         var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } GiveSquad(q, o);
     }
 

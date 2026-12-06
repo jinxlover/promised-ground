@@ -505,7 +505,8 @@
       "perFoxhole": {"name": "Men in a foxhole", "means": "", "range": [1, 6], "step": 1},
       "most": {"name": "Most foxholes at once", "means": "", "range": [0, 3000], "step": 1},
       "deepen": {"name": "Seconds to dig one deep", "means": "", "range": [5, 600]},
-      "joinAfter": {"name": "Foxholes joined into a trench after (s)", "means": "", "range": [10, 3600]}
+      "joinAfter": {"name": "Foxholes joined into a trench after (s)", "means": "", "range": [10, 3600]},
+      "after": {"name": "Seconds standing before digging in", "means": "A squad that stops in the open with no cover near starts its foxholes after this.", "range": [0, 120]}
     } },
     { "tab": "War", "group": "Deconstruct", "at": "war.deconstruct", "numbers": {
       "perThing": {"name": "Seconds to take each thing down", "means": "", "range": [0.5, 120]},

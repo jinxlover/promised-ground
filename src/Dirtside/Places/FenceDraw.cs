@@ -15,7 +15,7 @@ public sealed class FenceDraw : IDisposable
 {
     private readonly IWar _war; private readonly BoxPass _pass; private readonly List<BoxLot> _spare = []; private int _used; private long _drawnTick = -100; private int _drawnHash = -1;
     private readonly FenceView[] _posts = new FenceView[2048]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly float _height = 6;
-    private readonly Dictionary<int, float> _built = new(64);
+    private readonly Dictionary<int, int> _built = new(64); // Build 5: an unfinished fence's place in _all, by its Number
     private static readonly Vector3 Post = new(0.36f, 0.37f, 0.38f), Plate = new(0.05f, 0.05f, 0.055f), Cap = new(1.0f, 0.42f, 0.05f), Dull = new(0.22f, 0.12f, 0.06f),
         Rising = new(0.55f, 0.58f, 0.50f), Holds = new(0.55f, 0.24f, 0.05f), Open = new(0.16f, 0.16f, 0.16f);
 
@@ -31,15 +31,25 @@ public sealed class FenceDraw : IDisposable
         _pass.SetOrigin(c.OriginX, c.OriginZ); var tick = c.Sim.Tick; if (tick - _drawnTick < 10 && tick >= _drawnTick) return; _drawnTick = tick;
         var n = _war.CopyFence(_posts); var hash = n;
         for (var i = 0; i < n; i++) { ref var p = ref _posts[i]; hash = hash * 31 + p.Building * 13 + (int)p.X * 7 + (int)p.Z + (p.Working ? 1 : 0) + (p.Broken ? 2 : 0) + (p.BandHalf > 0 ? 4 : 0); }
-        _built.Clear(); if (n > 0) { var b = _war.CopyBuildings(_all); for (var i = 0; i < b; i++) if (_all[i].Long > 0 && _all[i].Built < 1 && !_all[i].Ruin) { _built[_all[i].Number] = _all[i].Built; hash = hash * 31 + (int)(_all[i].Built * 32); } }
+        _built.Clear(); if (n > 0) { var b = _war.CopyBuildings(_all); for (var i = 0; i < b; i++) if (_all[i].Long > 0 && _all[i].Built < 1 && !_all[i].Ruin) { _built[_all[i].Number] = i; hash = hash * 31 + (int)(_all[i].Built * 32) + (int)(_all[i].Dug % 1000003); } }
+        if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _step = data.Builders.LineStep; _least = data.Builders.StretchLeast; }
         if (hash == _drawnHash) return; _drawnHash = hash; _used = 0;
         for (var i = 0; i < n;)
         {
-            var end = i; while (end < n && _posts[end].Building == _posts[i].Building) end++; var built = _built.TryGetValue(_posts[i].Building, out var f) ? f : 1; var count = end - i;
-            for (var k = i; k < end; k++) { var up = built >= 1 || count <= 1 || (float)(k - i) / (count - 1) <= built + 0.001f; PostAt(c, _posts[k], built >= 1, up); if (k + 1 < end) Line(c, _posts[k], built >= 1); }
+            var end = i; var rising = _built.TryGetValue(_posts[i].Building, out var at); while (end < n && _posts[end].Building == _posts[i].Building) end++; var built = rising ? _all[at].Built : 1;
+            for (var k = i; k < end; k++) { var up = !rising || Dug(_all[at], _posts[k].X, _posts[k].Z); PostAt(c, _posts[k], built >= 1, up); if (k + 1 < end) Line(c, _posts[k], built >= 1); } // Build 5: a post stands when its stretch is done (stretches go in any order)
             i = end;
         }
         _pass.Lots.Clear(); for (var i = 0; i < _used; i++) _pass.Lots.Add(_spare[i]); _pass.Changed();
+    }
+
+    private float _step = 10, _least = 6; // war.json builders.lineStep and stretchLeast: how a line is cut into stretches
+
+    /// <summary>Build 5 (item 6): the stretch of fence line f that x, z lies on is done (its bit in BuildingNow.Dug).</summary>
+    private bool Dug(in BuildingNow f, float x, float z)
+    {
+        var dir = new Vector2(MathF.Sin(f.Yaw), MathF.Cos(f.Yaw)); var t = Math.Clamp(Vector2.Dot(new Vector2(x - f.X, z - f.Z), dir) + f.Long / 2, 0, f.Long); var n = Dirtside.Sim.Battle.LineStretches.Count(f.Long, _step, _least);
+        var k = Math.Clamp((int)(t / Dirtside.Sim.Battle.LineStretches.Step(f.Long, _step)), 0, Math.Max(0, n - 1)); return (f.Dug >> k & 1) != 0;
     }
 
     private BoxLot Lot(double x, double z, float y, float radius, float height)

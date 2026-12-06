@@ -29,6 +29,13 @@ internal sealed class Structure
     /// <summary>Build 5 (C0; builders W2): pieces of a line (builders.lineStep metres; a foxhole is one piece): Claims holds the group number + 1 of the team digging each stretch (0: free),
     /// Dug a bit for each piece dug, in any order. Fixed, so nothing is made while the war runs.</summary>
     public readonly int[] Claims = new int[Stretches]; public ulong Dug; public const int Stretches = 64;
+    /// <summary>Build 5 (builders W2, item 6): each stretch of a line (BattleSim.War.Build.cs Stretch): Got, metres dug; Put, metres of it laid in the ground (dug or heaped);
+    /// Labour, men's ticks of work on it since the last count; Mach, a Plough's work on it since then (team-seconds). FromEnd: a bit for each stretch dug from its far end.
+    /// Null until the line is first worked (made once, never each tick).</summary>
+    public float[]? Got, Put, Labour, Mach; public ulong FromEnd;
+    /// <summary>Build 5 (builders W2, items 3 and 34). Asked: placed by the player's own hand, so a team beyond builders.reach may still take it (the AI commander's are not).
+    /// Fox: a foxhole of that squad (its group; -1: not a foxhole), dug only by its own men (item 33). Undo: gang-seconds of workers taking it down (Doomed).</summary>
+    public bool Asked; public int Fox = -1; public float Undo;
     /// <summary>Build 5 (C0; fog W2): a bug building as our side last saw it: when (tick; -1 never), where, how far grown, its health, and whether it was a ruin. Drawn instead of what stands now.</summary>
     public int SeenAt = -1; public float SeenX, SeenZ, SeenBuilt, SeenHp; public bool SeenRuin;
     public bool Stands => Built >= 1 && !Ruin;
@@ -59,7 +66,10 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 }
 
 /// <summary>Build 5 (C11): one wreck that waits to be cleared. Used: the place is taken. IronBack: what clearing it gives back.</summary>
-internal struct Wreck { public bool Used; public int Number; public float X, Z, Yaw; public WreckKind Kind; public int IronBack; }
+internal struct Wreck { public bool Used; public int Number; public float X, Z, Yaw; public WreckKind Kind; public int IronBack;
+    /// <summary>Build 5 (builders W2): Doomed: marked to be cleared (Deconstruct or the clear cursor, place-rules W3, through BattleSim.DoomWreck); workers go and clear it.
+    /// Work: gang-seconds of clearing done (war.json wrecks.clearSeconds clears it).</summary>
+    public bool Doomed; public float Work; }
 
 // The joint between the battle and the war. The battle goes on as it always did; here is what is different on a large map: who comes when, everybody's eyes and long ways, places given
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
