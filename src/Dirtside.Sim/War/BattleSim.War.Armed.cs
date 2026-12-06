@@ -28,7 +28,7 @@ public sealed partial class BattleSim
         SowerLaying = "Laying the rack", SowerLoading = "Loading", SowerEmpty = "Out of rockets", SowerTooNear = "Too near: inside its least range", SowerTooFar = "Too far: beyond its reach",
         SowerMoving = "Moving: it fires only when stopped", SowerNoCrew = "Nobody left to fire it", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "It carries no smoke rockets",
         SowerFiringWord = "Firing", SowerReloading = "Reloading", SowerDriving = "Driving", SowerHolding = "Holding", SowerFetching = "Fetching rockets", SowerScooting = "Moving off after firing",
-        SowerNoStore = "Out of rockets: no supply depot or repair depot with rockets near", SowerStopFirst = "Stop first, then set the legs down", SowerLost = "Sower lost: its crew is gone";
+        SowerNoStore = "Out of rockets: no supply depot or repair depot with rockets near", SowerStopFirst = "Stop first, then set the legs down";
     private static readonly string NoTruckFits = $"Most trucks: {TruckSlots} of {TruckSlots}";
     /// <summary>The last "most Sowers" sentence and the two numbers it was made from, so the works says it without making a new one each time.</summary>
     [Save.Made("words made from numbers when asked")] private string _armedWhy = ""; [Save.Made("words made from numbers when asked")] private int _armedWhyOf = -1;
@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var a = _d.RocketTruck; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
-        if (q.Able == 0) { float lx = b.X, lz = b.Z; b.Shell = 0; Out(t); Tell(NewsKind.Bad, SowerLost, lx, lz); return; } // nobody left to man it: an ordinary truck again (Z5 4)
+        if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // v0.1.1 (item 3): nobody left to man it: a wreck, as the howitzer tank
         if (Steered(truck)) { r.Shells = 0; return; } // the hands drive it (BattleSim.Steer.cs)
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }

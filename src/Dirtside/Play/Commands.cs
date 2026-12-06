@@ -84,7 +84,7 @@ public sealed partial class Commands : IPlayPart
         for (var k = 1; k <= 9; k++)
         {
             var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name);
-            if (input.Ctrl) { if (_menN > 0) { MakeSquad(c, k); continue; } _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); Say(_chosen.Count == 0 ? $"Number {k} is empty now" : $"{k} now brings these back"); continue; } // Build 5: on loose men, a new squad (item 24)
+            if (input.Ctrl) { if (_menN > 0) { MakeSquad(c, k); continue; } _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); if (_chosen.Count == 0) Say($"Number {k} is empty now"); continue; } // Build 5: on loose men, a new squad (item 24)
             if (input.Shift) { _saved[k] = [.. (_saved[k] ?? []).Union(_chosen)]; c.Deeds.Did("group add"); Say($"Added to {k}"); continue; } // Shift+number: the selection is added to the group (CONTROLS.md)
             if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing is on {k} yet. Select squads, then press Ctrl+{k}"); continue; } ClearAll(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
         }
@@ -420,7 +420,7 @@ public sealed partial class Commands : IPlayPart
         if (made == 0) { Say(why == "" ? "Nobody could be split off" : why); return false; }
         for (var k = 0; k < _partialN; k++) if (picked[k] < all[k]) _chosen.Remove(_partial[k]); _menN = _partialN = 0; _workers = false;
         for (var k = 0; k < made; k++) _chosen.Add(_made[k]); _n = c.Battle.CopyGroups(_g); _splitAt = _now; _seek = true; _lastSplit = sent;
-        Say(why != "" ? why : number == 0 ? $"{sent} {(sent == 1 ? "man" : "men")} split off as {Names(made)}" : $"{Names(made)} made: {sent} {(sent == 1 ? "man" : "men")}. {number} brings them back"); return true;
+        Say(why != "" ? why : number == 0 ? $"{sent} {(sent == 1 ? "man" : "men")} split off as {Names(made)}" : $"{Names(made)} made: {sent} {(sent == 1 ? "man" : "men")}"); return true;
     }
     private int _lastSplit;
     private string Names(int made) { var s = ""; for (var k = 0; k < made; k++) if (Find(_made[k]) is >= 0 and var i) s += (s == "" ? "" : k == made - 1 ? " and " : ", ") + NameOf(_g[i]); return s == "" ? "a new squad" : s; }
@@ -429,7 +429,7 @@ public sealed partial class Commands : IPlayPart
     /// together with the whole groups in hand.</summary>
     private void MakeSquad(PlayContext c, int k)
     {
-        if (!Loose(c, k)) return; _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); c.Deeds.Did("make squad"); if (_now - _splitAt > 0.01f) Say($"{k} now brings these back");
+        if (!Loose(c, k)) return; _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); c.Deeds.Did("make squad");
     }
 
     // ---- Item 31: a double click selects and the camera follows (PlayCamera.Following). Moving the camera yourself, a jump, or Esc ends it; zooming and turning don't.

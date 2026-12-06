@@ -16,7 +16,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const string TankReady = "Ready", TankSettling = "Settling", TankTurning = "Turning", TankLoading = "Loading", TankNoShells = "No shells", TankTooNear = "Too near: inside its least range",
-        TankTooFar = "Too far: beyond its reach", TankMoving = "Moving: it fires only when stopped", TankNoCrew = "Nobody left to fire it", TankLost = "Howitzer tank lost: its crew is gone",
+        TankTooFar = "Too far: beyond its reach", TankMoving = "Moving: it fires only when stopped", TankNoCrew = "Nobody left to fire it",
         TankFiring = "Firing", TankNoSmoke = "It carries no smoke shells", TankDriving = "Driving", TankHolding = "Holding", TankFetching = "Fetching shells";
     [Save.Made("words made from numbers when asked")] private string _gunTankWhy = ""; [Save.Made("words made from numbers when asked")] private int _gunTankWhyOf = -1;
 
@@ -50,7 +50,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var g = _d.GunTank; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
-        if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, TankLost, lx, lz); return; } // nobody left to drive it: a wreck
+        if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // nobody left to drive it: a wreck
         if (Steered(truck)) return; // the hands drive it
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }

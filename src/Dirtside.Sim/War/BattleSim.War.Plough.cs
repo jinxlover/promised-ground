@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone", BugsHeld = "Bugs near: holding, scoop stowed";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding, scoop stowed";
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var p = _d.Plough; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
-        if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, PloughLost, lx, lz); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
+        if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
         if (Steered(truck)) { Stand(truck, ref b); return; } // Build 5 (C4, vehicles-wire review): driven by hand with its arm stowed, it digs nothing until let go (the hands move it, not the task); check-AD d: the arm stays stowed (StepPloughs) and it takes no work
         var held = q.Hand == 2 && q.Aide == 0; // the player's Hold (or Stop): it stays where it is, whatever comes (check-AD e)
         if (q.Aide == 0) Anchor(q); // Build 5 (items 3, 34): its own jobs only within builders.reach of where it was last sent (BattleSim.War.Jobs.cs)
