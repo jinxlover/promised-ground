@@ -91,6 +91,8 @@ public sealed class Earth : ILoaded
     private readonly Overview? _over;
     /// <summary>The floor map's squares: how many a side, how wide, and where the first begins.</summary>
     [Made("made from the seed")] private int _lowN; [Made("made from the seed")] private float _lowStep, _lowHalf;
+    /// <summary>The ground.lowReach the floor map was made with: a crater dug before the war's numbers were handed over (burrow mouths at the start, or the first after loading) made it with the files' first numbers, so it is made again once they are known.</summary>
+    [Made("made from the seed")] private float _lowReach;
     [Made("from the data: whoever digs sets it")] private Battle.BattleData.GroundData _rules = new();
     /// <summary>The numbers of war.json "ground". Whoever digs sets them (BattleSim.CraterAt); left alone, they are the files' first numbers.</summary>
     public Battle.BattleData.GroundData Rules { get => _rules; set => _rules = value ?? new(); }
@@ -185,7 +187,7 @@ public sealed class Earth : ILoaded
     /// <summary>Makes the floor map: the lowest dry overview square within ground.lowReach of each square (water and fords left out, or every riverside could be dug to the river bed).</summary>
     private void EnsureLow()
     {
-        if (_low is not null) return; int n; float step, half; float[] own;
+        if (_low is not null && _lowReach == _rules.LowReach) return; int n; float step, half; float[] own;
         if (_over is { } o) { n = o.N; step = Overview.Step; half = o.Half; own = o.Height; }
         else { half = (float)Land.HalfSize; step = MathF.Max(Overview.Step, 2 * half / LandSquares); n = Math.Max(1, (int)MathF.Ceiling(2 * half / step)); own = new float[n * n]; }
         var r = Math.Max(0, (int)MathF.Ceiling(_rules.LowReach / step)); var dry = new float[n * n]; var rows = new float[n * n]; var low = new float[n * n];
@@ -193,7 +195,7 @@ public sealed class Earth : ILoaded
         else Parallel.For(0, n, j => { for (var i = 0; i < n; i++) { var c = j * n + i; own[c] = Land.Sample((i + 0.5) * step - half, (j + 0.5) * step - half, out var kind); dry[c] = kind.Water > 0.5f ? float.PositiveInfinity : own[c]; } });
         Parallel.For(0, n, j => { for (var i = 0; i < n; i++) { var m = float.PositiveInfinity; for (var k = Math.Max(0, i - r); k <= Math.Min(n - 1, i + r); k++) m = MathF.Min(m, dry[j * n + k]); rows[j * n + i] = m; } });
         Parallel.For(0, n, i => { for (var j = 0; j < n; j++) { var m = float.PositiveInfinity; for (var k = Math.Max(0, j - r); k <= Math.Min(n - 1, j + r); k++) m = MathF.Min(m, rows[k * n + i]); low[j * n + i] = float.IsPositiveInfinity(m) ? own[j * n + i] : m; } });
-        (_lowN, _lowStep, _lowHalf) = (n, step, half); _low = low;
+        (_lowN, _lowStep, _lowHalf, _lowReach) = (n, step, half, _rules.LowReach); _low = low;
     }
     /// <summary>Squares a side of a floor map made from the land itself (a battle, the proving ground).</summary>
     private const int LandSquares = 256;

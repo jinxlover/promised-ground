@@ -47,3 +47,10 @@ Each check run once through `tools/run.py --max 20`; the game was never run.
 
 ## Questions for the owner
 - I read "can't exceed it" as: a hole can't go deeper than 2.5 m below the **low ground near it** (within 512 m). So on gently rolling land, a rise a few metres above a nearby hollow can be worn down to the hollow's level less 2.5 m, but only by spreading shellfire; slump stops it becoming a narrow pit. Say if you meant 2.5 m below each spot's own starting height instead.
+
+## Review (wave 1)
+Read the whole track against P, check-P, Z4 2.5 and the owner's notes. It is built in full: floor, wear, slump with its own Resample and WayMaps call, long routes re-costed, data and settings lines, save marks, the aside tree path. Two defects fixed:
+- **The deepest-hole reach could be ignored.** The floor map was made once, with whatever numbers the Earth held. Craters dug before the first shell (burrow mouths at the start, old craters) and the first one after loading used the files' first numbers, so a changed "floor looks for low ground within" never took hold. The floor map is now made again when the war's number differs (Earth.cs). New check `TheFloorFollowsTheWarsReach`, seen failing once with the fix taken out.
+- **Trench timber and floors near a worn patch could be left stale.** A 16 m copy reaches 24 m past a change; TrenchWorks only looked 17 m out. Now 25 m.
+Checks run once after the fixes: the four ground checks and SaveTests.EverythingIsSavedOrMarked pass; the renderer builds with 0 errors.
+Left as is (noted, not defects): before the first shell of a war or after loading, ruts and waiting slumps use the files' first ground numbers until a shell lands (only matters if the owner changes them); earth thrown off a crest is lost rather than laid downhill (the real-scale rate the owner chose).

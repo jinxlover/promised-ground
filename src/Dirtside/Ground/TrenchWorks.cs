@@ -39,9 +39,9 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         var all = earth.Changes;
         for (; _seen < all.Count; _seen++)
         {
-            // A floor follows the ground worn down round it (Earth.TrenchBase, from the 16 m copies), so trenches a square further off change too.
+            // A floor follows the ground worn down round it (Earth.TrenchBase, from the 16 m copies), so trenches up to a square and a half further off change too (a 16 m copy reaches 24 m past the change).
             var c = all[_seen]; if (!c.Height) continue; var any = false;
-            for (var z = (int)Math.Floor((c.Z0 - 17) / 16); z <= (int)Math.Floor((c.Z1 + 17) / 16); z++) for (var x = (int)Math.Floor((c.X0 - 17) / 16); x <= (int)Math.Floor((c.X1 + 17) / 16); x++)
+            for (var z = (int)Math.Floor((c.Z0 - 25) / 16); z <= (int)Math.Floor((c.Z1 + 25) / 16); z++) for (var x = (int)Math.Floor((c.X0 - 25) / 16); x <= (int)Math.Floor((c.X1 + 25) / 16); x++)
                 if (earth.PageAt(0, x, z) is { Trench: true }) { Due((x, z)); any = true; }
             if (any) TimberVersion++;
         }

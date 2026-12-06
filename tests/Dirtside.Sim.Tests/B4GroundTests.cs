@@ -48,6 +48,13 @@ public class B4GroundTests : IDisposable
     }
 
     [Fact]
+    public void TheFloorFollowsTheWarsReach()
+    {
+        // A crater dug before the war's numbers were handed over makes the floor map with the files' first numbers; it is made again once they are known.
+        var e = new Earth(new Hill()); Assert.Equal(-2.5f, e.Floor(0, 0), 1); e.Rules = new BattleData.GroundData(LowReach: 0); Assert.True(e.Floor(0, 0) > 0, $"the floor stayed at {e.Floor(0, 0):F2}");
+    }
+
+    [Fact]
     public void TheFloorIsTheSameAfterLoading()
     {
         using var s = BattleSim.NewWar(3, new WarSetup(8000, 0, Squads: 0, Bugs: 0)); s.Step(); var crater = typeof(BattleSim).GetMethod("CraterAt", BindingFlags.NonPublic | BindingFlags.Instance)!;
