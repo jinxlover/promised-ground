@@ -22,6 +22,15 @@ public sealed partial class BattleSim
     /// <summary>By worker place: seconds of work done on the belt, inserter or pole he takes up.</summary>
     private readonly float[] _oddWork = new float[WorkerSlots];
 
+    /// <summary>By good: the parts of a price owed back that are not yet a whole piece (a belt's 2 iron times deconstruct.share 0.25 is half an iron): paid out once whole.</summary>
+    [Save.Grows] private readonly float[] _owed = new float[WarState.Goods];
+
+    /// <summary>A share of a price comes back to the ship; what is less than a whole piece waits in _owed for the next.</summary>
+    private void PayShare(in Cost price, float share)
+    {
+        var w = _w!; for (var g = 1; g < WarState.Goods; g++) { _owed[g] += price[(Good)g] * share; var n = (int)_owed[g]; if (n <= 0) continue; _owed[g] -= n; w.Ship.Has[g] += n; w.Out[(int)Side.Humans, g] -= n; }
+    }
+
     private static readonly string[] FromWords = ["things", "belts", "inserters", "poles", "wrecks", ""];
 
     /// <summary>The Deconstruct order. Group a building's number: marks (with Then: unmarks) that one building (its panel's button). Group -1: the box from X, Z (where the drag
@@ -189,9 +198,9 @@ public sealed partial class BattleSim
     {
         var u = body - FirstWorker; if ((uint)u >= WorkerSlots || !OddAt(code, out _, out _)) return; _oddWork[u] += p / ISimView.TicksPerSecond; if (_oddWork[u] < _d.Deconstruct.PerThing) return; _oddWork[u] = 0;
         var share = _d.Deconstruct.Share;
-        if (code >= PoleDoomBase) { var i = code - PoleDoomBase; PayBack(Side.Humans, _d.Buildings[P.PoleKind[i]].Cost, share); CutPole(i); return; }
+        if (code >= PoleDoomBase) { var i = code - PoleDoomBase; PayShare(_d.Buildings[P.PoleKind[i]].Cost, share); CutPole(i); return; }
         var v = code - DoomBase; var k = v >> 20; var id = v & 0xFFFFF; if (Grid(k) is not { } g) return; var kind = BuildingKind(g.Works.Of(id).Name == Catalog.Belt ? "belt" : "arm");
-        TakeUp(g, id); if (kind >= 0) PayBack(Side.Humans, _d.Buildings[kind].Cost, share);
+        TakeUp(g, id); if (kind >= 0) PayShare(_d.Buildings[kind].Cost, share);
     }
 
     // ---- What the picture asks
