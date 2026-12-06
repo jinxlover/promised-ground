@@ -81,6 +81,12 @@ public sealed class CrowdKind
     public static CrowdKind Load(KindInfo info, Action<string> say)
     {
         var assets = AssetFolder.Find(); var glb = Path.Combine(assets, "models", info.Name + ".glb");
+        // Build 4 (item 11): a kind without files of its own that is drawn as another (the colony's colonist is a worker, never a rifleman).
+        if (!File.Exists(glb) && DrawnAs.TryGetValue(info.Name, out var like) && File.Exists(Path.Combine(assets, "models", like + ".glb")))
+        {
+            try { return Bake(info, FromFiles(info with { Name = like }, assets, Path.Combine(assets, "models", like + ".glb")), say); }
+            catch (AssetException e) { say($"BROKEN FILE for {info.Name} (drawn as {like}), drawn as a stand-in: {e.Message}"); }
+        }
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
         if (info.Name == "plough" && !File.Exists(glb)) return Bake(info, Plough(), say);
         // Build 4 stand-ins until their tracks wire models: the howitzer tank (steer-rules) and the battle tank, the Ox (ox track, from the tankmodel track's Blender model).
@@ -141,7 +147,8 @@ public sealed class CrowdKind
             if (root.TryGetProperty("paint"u8, out var pa) && pa.GetProperty("zones"u8).GetString() == "soldier")
             {
                 var set = Path.Combine(assets, "textures", "models", Path.GetFileNameWithoutExtension(glb), "body", "paint.png"); if (!File.Exists(set)) throw new AssetException(set, "the paint mask is missing (docs/BODIES.md)");
-                coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default);
+                coat = new CrowdCoat(set, Colour(pa.GetProperty("bare"u8)), Colour(pa.GetProperty("rim"u8)), pa.TryGetProperty("number"u8, out var nu) ? new Vector4(nu[0].GetSingle(), nu[1].GetSingle(), nu[2].GetSingle(), nu[3].GetSingle()) : default)
+                { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default }; // Build 4: the worker's smock, its own zone (default pale)
             }
             string[] stowed = root.TryGetProperty("stowed"u8, out var st) ? [.. st.EnumerateArray().Select(j => j.GetString()!)] : [];
             return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed };
@@ -154,6 +161,9 @@ public sealed class CrowdKind
         static Vector3 Colour(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
         static float Number(JsonElement e, string name, float other) => e.TryGetProperty(name, out var v) ? v.GetSingle() : other;
     }
+
+    /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker" };
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
@@ -494,4 +504,34 @@ public static class IdleLooks
 
     private static long FloorDiv(long a, long b) => a >= 0 ? a / b : -((-a + b - 1) / b);
     private static float Hash(int id, long epoch, int what) => (Dice.Mix(Dice.Mix((ulong)(uint)id * 131 + (ulong)what) ^ (ulong)epoch) >> 40) * (1f / 16777216f);
+}
+
+/// <summary>
+/// Build 4 (items 11, 12; looks only): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is driven and when the earth is thrown (s),
+/// how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m). Shovel: shaft (thick, long), T-grip (wide, thick),
+/// blade (wide, long, thick) in metres, and how far it is drawn (m). Bundle: the long handles an Engineer carries on his back, and their length.
+/// </summary>
+public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Throw = 0.95f, int Puffs = 3, int DrivePuffs = 1, float PuffSize = 0.6f, float PuffLife = 1.2f, float PuffFar = 250,
+    float ShaftThick = 0.035f, float ShaftLong = 1.05f, float GripWide = 0.14f, float GripThick = 0.03f, float BladeWide = 0.16f, float BladeLong = 0.26f, float BladeThick = 0.012f, float ShovelFar = 160,
+    int Handles = 3, float HandleLong = 1.2f)
+{
+    /// <summary>The file, or these numbers when it is missing or broken (said once).</summary>
+    public static WorkLooks Load(string path, Action<string>? say = null)
+    {
+        if (!File.Exists(path)) { say?.Invoke($"no {Path.GetFileName(path)}: digging uses the built-in numbers"); return new WorkLooks(); }
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement; var w = new WorkLooks();
+            static float F(JsonElement e, string n, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) ? v.GetSingle() : d;
+            static float A(JsonElement e, string n, int i, float d) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.GetArrayLength() > i ? v[i].GetSingle() : d;
+            var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var sh = r.TryGetProperty("shovel"u8, out var b) ? b : default; var bu = r.TryGetProperty("bundle"u8, out var c) ? c : default;
+            return new WorkLooks(F(dig, "loop", w.Loop), F(dig, "drive", w.Drive), F(dig, "throw", w.Throw), (int)F(dig, "puffs", w.Puffs), (int)F(dig, "drivePuffs", w.DrivePuffs), F(dig, "puffSize", w.PuffSize),
+                F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(sh, "shaft", 0, w.ShaftThick), A(sh, "shaft", 1, w.ShaftLong), A(sh, "grip", 0, w.GripWide), A(sh, "grip", 1, w.GripThick),
+                A(sh, "blade", 0, w.BladeWide), A(sh, "blade", 1, w.BladeLong), A(sh, "blade", 2, w.BladeThick), F(sh, "far", w.ShovelFar), (int)F(bu, "handles", w.Handles), F(bu, "length", w.HandleLong));
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or IndexOutOfRangeException)
+        {
+            say?.Invoke($"BROKEN FILE {path}, digging uses the built-in numbers: {e.Message}"); return new WorkLooks();
+        }
+    }
 }

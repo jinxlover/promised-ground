@@ -128,7 +128,7 @@ void main()
             vec4 m = texture(paintMasks, vec3(uv, float(pc.kind.w))), number = crowdPaint[k0 + 2];
             float left = step(pattern.z, 0.0); // a soldier's own left is -Z
             m.b *= crowdPaint[s0 + 3].w > 0.5 ? 1.0 - left : left;
-            vec3 coatOf = crowdPaint[s0].rgb * max(0.0, 1.0 - m.r - m.g - m.b - m.a) + crowdPaint[s0 + 1].rgb * m.r + crowdPaint[s0 + 2].rgb * m.g + crowdPaint[s0 + 3].rgb * m.b + crowdPaint[s0 + 4].rgb * m.a;
+            vec3 coatOf = crowdPaint[s0].rgb * max(0.0, 1.0 - m.r - m.g - m.b - m.a) + crowdPaint[s0 + 1].rgb * m.r + crowdPaint[s0 + 2].rgb * m.g + crowdPaint[s0 + 3].rgb * m.b + (crowdPaint[k0 + 3].w > 0.5 ? crowdPaint[k0 + 3].rgb : crowdPaint[s0 + 4].rgb) * m.a; // the band, or a kind's own zone there (the worker's smock)
             // His number, on the chest.
             vec2 q = vec2(0.5 - (number.x + pattern.z) / max(number.z, 1e-3), 0.5 + (pattern.y - number.y) / max(number.w, 1e-3));
             if (m.g > 0.5 && pattern.x > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0)

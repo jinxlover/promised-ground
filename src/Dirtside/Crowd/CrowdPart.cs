@@ -35,7 +35,18 @@ public sealed unsafe class CrowdPart : ILivePart
         /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
         /// Level and Role as the rules give them, for the rank bars and the kit.</summary>
         public float Drift; public bool Scout, Glasses; public byte Level, Role;
+        /// <summary>Build 4: one of a team of Engineers (who carry the bundle of long handles), not a squad's own engineer.</summary>
+        public bool Team;
     }
+
+    /// <summary>Build 4 (item 12): a stroke of a shovel this tick, for the dirt puffs (EffectsPart): where the blade is (world metres, height over the ground), which way the earth flies,
+    /// and whether it is the throw (else the drive).</summary>
+    public readonly record struct DigStroke(double X, double Z, float Lift, Vector3 Dir, bool Throw);
+    private readonly DigStroke[] _strokes = new DigStroke[512]; private int _strokeCount;
+    /// <summary>The strokes of this tick (read by the effects, which come after the crowd).</summary>
+    public ReadOnlySpan<DigStroke> Strokes => _strokes.AsSpan(0, Math.Min(_strokeCount, _strokes.Length));
+    /// <summary>Digging as the picture shows it (assets/anim/work.json).</summary>
+    public WorkLooks Work => _work;
 
     /// <summary>The crowd of the running picture, for parts that need to know where a limb is (gore) or where a load hangs. Null before it is made.</summary>
     public static CrowdPart? Current { get; private set; }
@@ -50,12 +61,14 @@ public sealed unsafe class CrowdPart : ILivePart
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
     // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, kit stand-ins ----
     /// <summary>Roles as numbered in Battle/State.cs: who keeps his own clips (gun crews, workers, drivers), and the kit soldiers.</summary>
-    private const byte RoleCrew = 6, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
+    private const byte RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
     /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
     private const float PropsNear = 70;
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
     /// <summary>The prop kinds: binoculars, rank bar, flamer's bottle, marksman's sleeve, short gun.</summary>
     private readonly int _glasses, _bar, _bottle, _sleeve, _stub;
+    /// <summary>Build 4: the trench shovel's shaft, T-grip and blade (in hands only while he digs), and a long handle of the Engineers' bundle. By kind: the clip of its own Dig act, or -1.</summary>
+    private readonly int _shaft, _grip, _blade, _handle; private readonly int[] _digClip; private readonly WorkLooks _work;
     /// <summary>By kind: the head, left upper arm (the orange shoulder), upper back and rifle joints, -1 when it has none.</summary>
     private readonly int[] _jHead, _jArm, _jBack, _jGun; private int[] _loadKind = new int[4096]; private Vector3 _eye;
 
@@ -74,9 +87,16 @@ public sealed unsafe class CrowdPart : ILivePart
             ("prop_bottle", new(0.075f, 0.2f, 0.075f), Paint(new(0.8f, 0.25f, 0.03f), 0.5f, 0.2f)), ("prop_sleeve", new(0.04f, 0.2f, 0.04f), Paint(new(0.45f, 0.36f, 0.22f), 0.9f, 0)), ("prop_stub", new(0.065f, 0.15f, 0.065f), Paint(new(0.05f, 0.05f, 0.055f), 0.4f, 0.7f))];
         var first = kinds.Count; foreach (var (name, half, look) in props) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_glasses, _bar, _bottle, _sleeve, _stub) = (first, first + 1, first + 2, first + 3, first + 4);
+        // Build 4 (item 12): the long trench shovel, boxes (pale wood, dark iron), and the bundle's handles. A tool, never a badge: it shows only in the hands of a man who digs.
+        _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; var wood = Paint(new(0.42f, 0.32f, 0.20f), 0.8f, 0); var iron = Paint(new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f);
+        (string Name, Vector3 Half, CrowdLook Look)[] tools = [("prop_shaft", new(w.ShaftThick / 2, w.ShaftLong / 2, w.ShaftThick / 2), wood), ("prop_grip", new(w.GripWide / 2, w.GripThick / 2, w.GripThick / 2), wood),
+            ("prop_blade", new(w.BladeWide / 2, w.BladeLong / 2, w.BladeThick / 2), iron), ("prop_handle", new(0.015f, w.HandleLong / 2, 0.015f), wood)];
+        first = kinds.Count; foreach (var (name, half, look) in tools) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
+        (_shaft, _grip, _blade, _handle) = (first, first + 1, first + 2, first + 3);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
-        for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); }
+        _digClip = new int[_kinds.Length];
+        for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _heap; k++) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); Current = this;
     }
@@ -131,7 +151,7 @@ public sealed unsafe class CrowdPart : ILivePart
         Seat(bodies);
         Crush(bodies);
         Leads(bodies, c);
-        fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
+        _strokeCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
     }
 
@@ -244,7 +264,7 @@ public sealed unsafe class CrowdPart : ILivePart
         }
         // Item 9 (looks only): an idle soldier is never a statue. He takes a pose from the mix for where he stands and looks off his post, changing every
         // few seconds, never with a squad mate on the same tick; the officer sweeps with binoculars. Gun crews, workers and drivers keep their own clips.
-        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Glasses = false;
+        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
         if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
         {
             var row = b.Where == 5 && b.By >= 0 && _rowOf is { } rows && b.By < rows.Length ? rows[b.By] : _idles.Row(b.Where, null, null);
@@ -261,7 +281,7 @@ public sealed unsafe class CrowdPart : ILivePart
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
         s.Lost = (ushort)(b.PartsLost | (s.Torn && dead && !human ? Shreds(b.Id, kind.PartNames.Length) : dead && !human ? Shed(b.Id, info) : 0)); // the men's torn pieces are the gore part's
-        s.Stowed = kind.StowedAlways; // the workers-dig and rocket-look tracks add the rifle (kind.RifleBit) while he digs or carries a tube
+        s.Stowed = StowedFor(kind, b.Act); // the rocket-look track adds the rifle (kind.RifleBit) while he carries a tube
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(b.Id, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
@@ -287,7 +307,27 @@ public sealed unsafe class CrowdPart : ILivePart
         else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch ? s.T0 : s.T0 + Dt; if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
+        if (b.Act == Act.Dig && _digClip[k] == play.Clip && s.Shown && s.T1 > s.T0) Stroke(ref s, length);
         s.Act = b.Act; s.ActTime = b.ActTime;
+    }
+
+    /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
+    /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act == Act.Dig && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0));
+
+    /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
+    private void Stroke(ref Slot s, float length)
+    {
+        var at = new Vector3((float)(s.X1 - _c.OriginX), s.Y1, (float)(s.Z1 - _c.OriginZ)); if (Vector3.DistanceSquared(at, _eye) > _work.PuffFar * _work.PuffFar) return; var loop = MathF.Max(0.1f, _work.Loop);
+        static bool Passed(float t0, float t1, float key, float len) => MathF.Floor((t1 - key) / len) > MathF.Floor((t0 - key) / len);
+        var turn = Facing(s.Yaw1);
+        for (var throwing = 0; throwing < 2; throwing++)
+        {
+            if (!Passed(s.T0, s.T1, (throwing == 1 ? _work.Throw : _work.Drive) / loop * length, length)) continue;
+            // In his own frame (+X ahead, -Z his left): the blade comes up ahead and to his left and the earth flies on that way; at the drive it is in the ground before his feet.
+            var blade = Vector3.Transform((throwing == 1 ? new Vector3(1.15f, 0.6f, -0.6f) : new Vector3(0.35f, 0, -0.15f)) * s.Size, turn); var way = Vector3.Normalize(Vector3.Transform(throwing == 1 ? new Vector3(0.35f, 0.75f, -0.75f) : new Vector3(0.2f, 1, 0), turn));
+            var n = Interlocked.Increment(ref _strokeCount) - 1; if (n < _strokes.Length) _strokes[n] = new DigStroke(s.X1 + blade.X, s.Z1 + blade.Z, blade.Y, way, throwing == 1);
+        }
     }
 
     /// <summary>Whether the ground under a still body changed this tick.</summary>
@@ -366,8 +406,8 @@ public sealed unsafe class CrowdPart : ILivePart
     /// <summary>Called by the pass once it knows the camera and the sun's cascades.</summary>
     private void Fill(FrameInfo frame)
     {
-        // Loads and props share one list after the bodies: a load each, and up to five props a man (binoculars, three bars, a kit).
-        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 6 + 16) { _loads = new CrowdPass.Body[_slots.Length * 6 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
+        // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length);
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
@@ -396,7 +436,13 @@ public sealed unsafe class CrowdPart : ILivePart
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
-        if (s.Shown && kind.Human && s.Act != Act.Dead && (s.Glasses || s.Level > 0 || s.Role is RoleFlamer or RoleMarksman or RoleShortgun) && Vector3.DistanceSquared(at, _eye) < PropsNear * PropsNear) Props(in s, in body); s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
+        if (s.Shown && kind.Human && s.Act != Act.Dead)
+        {
+            // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
+            var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
+            if (s.Act == Act.Dig && far < _work.ShovelFar * _work.ShovelFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun)) Props(in s, in body, near);
+        }
+        s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
 
     /// <summary>How far one of the dead has sunk together (each its own share, small ones most), and where the ground is above its place: crowdSunk in the shader.</summary>
@@ -478,9 +524,19 @@ public sealed unsafe class CrowdPart : ILivePart
 
     /// <summary>STAND-INS on a man (item 9, plan K): binoculars at the head, 0-3 white bars on the orange (left) shoulder for his level, and his kit: the flamer's
     /// orange bottle on the back, the marksman's tan sleeve on the rifle, the short gun's fat box. Points are in the bind pose (+X forward, -Z left).</summary>
-    private void Props(in Slot s, in CrowdPass.Body on)
+    private void Props(in Slot s, in CrowdPass.Body on, bool near)
     {
         var k = s.Kind; var kind = _kinds[k];
+        // Build 4 (item 12): the long trench shovel along the Rifle joint, which the dig clip keys as the tool (its Y runs from the grip to the blade); the rifle is stowed meanwhile.
+        if (s.Act == Act.Dig && _jGun[k] >= 0)
+        {
+            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var w = _work; var grip = -0.3f; var end = grip + w.ShaftLong;
+            Prop(_shaft, kind, j, Vector3.Transform(new Vector3(0, grip + w.ShaftLong / 2, 0.018f), bind), along, in on, s); Prop(_grip, kind, j, Vector3.Transform(new Vector3(0, grip, 0.018f), bind), along, in on, s);
+            Prop(_blade, kind, j, Vector3.Transform(new Vector3(0, end + w.BladeLong / 2 - 0.03f, 0.018f), bind), along, in on, s);
+        }
+        // The Engineers' bundle of long handles, upright behind the shoulders; one is out while he digs. Never a badge, never on show in his hands.
+        if (s.Team && near && _jBack[k] >= 0) for (var h = 0; h < _work.Handles - (s.Act == Act.Dig ? 1 : 0); h++) Prop(_handle, kind, _jBack[k], new Vector3(-0.21f, 1.30f + 0.04f * h, (h - (_work.Handles - 1) / 2f) * 0.05f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, (h - 1) * 0.08f), in on, s);
+        if (!near) return;
         if (s.Glasses && _jHead[k] >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
         if (_jArm[k] >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
         if (s.Role == RoleFlamer && _jBack[k] >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);

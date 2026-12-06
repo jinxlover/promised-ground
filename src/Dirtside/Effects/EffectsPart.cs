@@ -23,6 +23,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// <summary>The wind over the whole field (m/s). W2: from the weather.</summary>
     public static readonly Vector3 Wind = new(1.5f, 0, 0.75f);
     private static readonly Vector3 Earth = new(0.115f, 0.083f, 0.056f);
+    /// <summary>Freshly dug earth: pale clay (ART.md: "holes, stumps, pale clay").</summary>
+    private static readonly Vector3 Clay = new(0.30f, 0.24f, 0.17f);
 
     private struct Flash { public double At; public Vector3 Place; public float Size; }
 
@@ -82,6 +84,20 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
             }
+        }
+        Digging(c);
+    }
+
+    /// <summary>Build 4 (workers-dig, item 12): earth flies off a shovel. The crowd tells each stroke whose clip passed the throw or the drive this tick (CrowdPart.Strokes, near the camera
+    /// only); a few puffs of pale clay go off the blade, to the digger's left and up at the throw, a small one at the drive (assets/anim/work.json).</summary>
+    private void Digging(LiveContext c)
+    {
+        if (Crowd.CrowdPart.Current is not { } crowd) return; var w = crowd.Work;
+        foreach (ref readonly var k in crowd.Strokes)
+        {
+            var place = c.Place(k.X, k.Z, MathF.Max(0.05f, k.Lift)); var n = k.Throw ? w.Puffs : w.DrivePuffs;
+            for (var i = 0; i < n; i++) _particles.Small(2, place + new Vector3(_d.Range(-0.12f, 0.12f), 0, _d.Range(-0.12f, 0.12f)), Vector3.Normalize(k.Dir + new Vector3(_d.Range(-0.25f, 0.25f), _d.Range(0, 0.3f), _d.Range(-0.25f, 0.25f))),
+                w.PuffSize * (k.Throw ? _d.Range(0.8f, 1.2f) : 0.6f), w.PuffLife, 0, Clay * _d.Range(0.85f, 1.15f), c.TickTime + i * 0.02, ref _d);
         }
     }
 
