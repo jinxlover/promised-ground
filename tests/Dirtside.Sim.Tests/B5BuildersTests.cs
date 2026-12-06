@@ -111,5 +111,9 @@ public class B5BuildersTests
         bool Dug(Vector2 p) => (bool)Call(s, "IsDug", p.X, p.Y)!; bool Flooded(Vector2 p) => (bool)Call(s, "IsFlooded", p.X, p.Y)!;
         Assert.True(Dug(P(25)), "the dug stretch is not dug"); Assert.False(Dug(P(5)), "the first stretch is dug before anyone dug it"); Assert.Equal(1UL << 2, line.Dug);
         Assert.False(Flooded(P(25)), "a dry trench is flooded"); Assert.False(Flooded(P(5)), "open ground is flooded");
+        // Join wave 2: with liquid-sim's flow in, a flooded stretch is still dug and now flooded (IsDug once asked the "dry and dug" answer, so this was never true).
+        var l = s.Earth.Liquid; l.Rules = new BattleData.LiquidData();
+        for (var k = 0; k < 400 && !Flooded(P(25)); k++) { var q = P(21 + k % 8); l.Pour(q.X, q.Y, 60, Liquid.Blood); l.Step(0.2f, null); }
+        Assert.True(Flooded(P(25)), "a trench full of blood is not flooded"); Assert.True(Dug(P(25)), "a flooded trench is no longer dug"); Assert.False(Flooded(P(5)), "open ground is flooded");
     }
 }

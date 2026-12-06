@@ -245,7 +245,7 @@ public sealed partial class BattleSim
     // into the ground as their stretches pass them, in any order (BattleSim.War.Stretches.cs Lay), so the ground's own dug mark is the per-piece answer. IsFlooded: dug and under
     // war.json liquid.flooded of blood or juice (Footing.Flooded, liquid-sim W2): not cover, posts skip it, nobody digs in there.
     /// <summary>A dug place of ours (trench or foxhole floor) at x, z. Any thread.</summary>
-    private bool IsDug(float x, float z) => _g.DugIn(x, z);
+    private bool IsDug(float x, float z) => _g.Dug(x, z); // the floor whether flooded or not (Footing.DugIn already says "not flooded", so IsFlooded could never be true on it)
     /// <summary>A dug place flooded with blood or juice: not cover, posts skip it, no digging in (C3). Any thread.</summary>
     private bool IsFlooded(float x, float z) => IsDug(x, z) && _g.Flooded(x, z);
 
