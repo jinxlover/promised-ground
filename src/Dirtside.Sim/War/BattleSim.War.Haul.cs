@@ -120,6 +120,7 @@ public sealed partial class BattleSim
             }
             Move(i, ref b, 0, 0, false); Do(ref b, u.Stage is 2 or 4 ? Act.Work : Act.Idle); return;
         }
+        if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return; // Build 4 (workers-dig): a worker on a trench or bank line digs it (BattleSim.War.Build.cs)
         if (b.Role == Role.Hand && t.Duty == Duty.Go) { if (GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) Do(ref b, Act.Work); else Do(ref b, Act.Run); return; }
         Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle);
     }

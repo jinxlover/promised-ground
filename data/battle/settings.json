@@ -303,7 +303,9 @@
       "teamsMost": { "name": "Most teams on one building", "means": "1 squad builds at 100%, each more adds the share above. More go to work nobody is on.", "range": [1, 12] },
       "underFire": { "name": "Engineers build under fire at", "means": "Share of their pace with bugs near.", "range": [0, 1], "unit": "%" },
       "frontBonus": { "name": "Engineers prefer work at the front by (m)", "means": "Work within this many metres of bugs your squads see counts this much nearer, so Engineers drift to the front.", "range": [0, 1000] },
-      "ploughPenalty": { "name": "Engineers leave rear work to Ploughs by (m)", "means": "Work a Plough is on counts this much further for Engineers.", "range": [0, 2000] }
+      "ploughPenalty": { "name": "Engineers leave rear work to Ploughs by (m)", "means": "Work a Plough is on counts this much further for Engineers.", "range": [0, 2000] },
+      "handDig": {"name": "A worker digs as fast as", "means": "A share of one man of an Engineer team, on a bank or trench line you gave the workers.", "range": [0, 2], "unit": "%"},
+      "handsPerLine": {"name": "Workers on one line", "means": "At most, on a bank or trench line you gave the workers.", "range": [1, 40]}
     } },
     { "tab": "War", "group": "What you land with", "at": "war.start", "numbers": {
       "iron": {"name": "Iron", "means": "Before \"starting stock\" in the menu.", "range": [0, 5000], "acts": "new"},

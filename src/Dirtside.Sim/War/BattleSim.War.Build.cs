@@ -20,7 +20,9 @@ public sealed partial class BattleSim
             {
                 var g = CanBuild(o); if (!g.Can || !g.CanPay || _d.Buildings[o.What].Whose != Side.Humans) return; var d = _d.Buildings[o.What]; var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
                 if (!Room() || !Pay(Side.Humans, price)) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) { PayBack(Side.Humans, price); return; }
-                s.Long = len; s.Why = "Waiting for Engineers"; if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; } break;
+                s.Long = len; s.Why = "Waiting for Engineers"; if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; }
+                else if (line && Dug(d) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers)
+                break;
             }
             case OrderKind.Remove:
             {
@@ -133,7 +135,7 @@ public sealed partial class BattleSim
             s.Why = gain > 0 ? "" : any || PloughsLeft() ? "Waiting for Engineers" : "No Engineers left: the ship makes more"; if (gain <= 0) continue;
             s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
-        Teams(); Squadwork();
+        Teams(); Squadwork(); HandsDig();
     }
 
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
@@ -278,6 +280,7 @@ public sealed partial class BattleSim
     private bool Builds(int i, ref Body b, ref Task t, Squad q)
     {
         if (q.JoinWay > 0 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) { float jx = q.PostX[b.Slot] - b.X, jz = q.PostZ[b.Slot] - b.Z; if (jx * jx + jz * jz > 80 * 80) { t.Duty = Duty.Fast; t.Way = q.JoinWay; t.Node = -1; return true; } }
+        if (b.Role == Role.Rifleman && q.Trade == Trade.Soldiers && q.Truck < 0) return MateDigs(ref b, ref t, q); // Build 4: riflemen dig beside their engineer
         if (b.Role != Role.Engineer || q.Truck >= 0) return false; var bd = _d.Builders; Structure? s;
         if (q.Near > 0 && (q.Trade != Trade.Engineers || bd.UnderFire <= 0 || (b.Slot & 1) == 0)) return false; // bugs near: Engineers are the front, two of four keep working (Building), the rest fight
         if (q.Trade == Trade.Engineers) { if (q.Hand != 0 || (s = Site(q)) is null) return false; }
@@ -301,10 +304,91 @@ public sealed partial class BattleSim
         }
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
-        b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); Do(ref b, Act.Work);
-        if ((_tick + i) % ISimView.TicksPerSecond == 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * (q.Trade == Trade.Engineers ? 1 : _d.Builders.SquadEngineer * 4); if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
+        b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other); Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
+        if ((_tick + i) % ISimView.TicksPerSecond == 0)
+        {
+            // Engineers 1 a man (4 a team); a squad's engineer builders.squadEngineer of a team; a rifleman beside him works.mateShare of that, only while his engineer digs near; a worker builders.handDig of an Engineer.
+            var rate = q.Trade switch { Trade.Engineers => 1, Trade.Workers => _d.Builders.HandDig, _ => b.Role == Role.Engineer ? _d.Builders.SquadEngineer * 4 : MateNear(i, q) ? _d.Builders.SquadEngineer * 4 * _d.Works.MateShare : 0 };
+            if (rate > 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * rate; if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
+        }
         return true;
     }
+
+    // ---- Build 4 (items 11, 12, the owner): everyone digs for real. Engineers as before; a squad's riflemen beside their engineer when it holds; workers on the trench and bank lines they are given.
+
+    /// <summary>Banks and trench lines are dug with a shovel (<see cref="Act.Dig"/>): a dug line (<see cref="Purposes.IsDug"/>) or a squad engineer's heap (slot -1). Anything else is built or mended (Work).</summary>
+    private bool DigsAt(int slot) { if (slot < 0) return true; var all = _w!.Buildings; return (uint)slot < (uint)all.Count && Dug(KindOf(all[slot])); }
+
+    /// <summary>The squad's engineer who can work, or -1.</summary>
+    private int EngineerOf(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var e = ref _b[i]; if (e.Role == Role.Engineer && e.Able && !e.Broken) return i; } return -1; }
+
+    /// <summary>A rifleman of a squad that holds, with nobody near, digs where his engineer digs: the same line, or beside the same heap. False: he keeps his place.</summary>
+    private bool MateDigs(ref Body b, ref Task t, Squad q)
+    {
+        var bd = _d.Builders; if (_d.Works.MateShare <= 0 || q.Order != Order.Hold || q.Near > 0 || (_tick - q.Since) * Dt < bd.DigAfter || EngineerOf(q) < 0) return false; var s = Site(q);
+        if (s is null)
+        {
+            if (q.Heaped >= bd.Kit) return false; var a = b.Slot * 2.1f; var h = HeapSpot(q, q.Heaped) + new Vector2(MathF.Sin(a), MathF.Cos(a)) * 1.6f; // round the heap
+            t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true;
+        }
+        if (!Dug(KindOf(s)) || !Wants(s)) return false; var at = Spot(s, b.Slot); if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false;
+        t.Duty = Duty.Build; t.Other = s.Slot; t.X = at.X; t.Z = at.Y; t.Node = -1; t.Way = 0; return true;
+    }
+
+    /// <summary>A rifleman's digging counts only while his engineer digs beside him (within twice builders.near).</summary>
+    private bool MateNear(int i, Squad q)
+    {
+        var e = EngineerOf(q); if (e < 0 || _b[e].Act != Act.Dig) return false; float dx = _b[e].X - _b[i].X, dz = _b[e].Z - _b[i].Z, r = _d.Builders.Near * 2; return dx * dx + dz * dz <= r * r;
+    }
+
+    /// <summary>Lines given to the workers to dig (their Numbers), and by worker place the line he digs (Number) or -1.</summary>
+    private readonly List<int> _handLines = new(64);
+    private readonly int[] _handDigs = NoLines();
+    private static int[] NoLines() { var a = new int[WorkerSlots]; Array.Fill(a, -1); return a; }
+
+    /// <summary>The first gang of workers: a Build order of a bank or trench line given to it is dug by free workers (the build bar's "Workers dig it"). -1: no war.</summary>
+    public int WorkersGroup { get { if (_w is null) return -1; for (var g = Infantry + _tubes.Length; g < _squads.Length; g++) if (_squads[g].Trade == Trade.Workers) return g; return -1; } }
+    private bool IsHands(int group) => _w is not null && group >= Infantry && group < _squads.Length && _squads[group].Trade == Trade.Workers;
+    /// <summary>How many workers dig a line now (for the tests and the panel).</summary>
+    internal int HandsOn(int number) { var n = 0; foreach (var d in _handDigs) if (d == number) n++; return n; }
+
+    /// <summary>Once a second, one thread: free workers (no mine, farm or works of their own, standing idle) go to the lines given to them, builders.handsPerLine to a line, and dig.
+    /// A mine, farm or works that wants people takes them back first (Workers). Done or lost lines let their workers go.</summary>
+    private void HandsDig()
+    {
+        var h = _haul; if (h.WorksAt.Length < WorkerSlots) return;
+        for (var u = 0; u < WorkerSlots; u++)
+        {
+            if (_handDigs[u] < 0) continue; var i = FirstWorker + u; var s = Find(_handDigs[u]); var mine = _task[i].Duty is Duty.Build or Duty.Go;
+            if (s is null || s.Ruin || s.Built >= 1 || !_b[i].Able || h.WorksAt[u] >= 0 || !mine) { _handDigs[u] = -1; if (mine && h.WorksAt[u] < 0) _task[i] = new Task { Duty = Duty.Rest, X = _b[i].X, Z = _b[i].Z, Node = -1, Other = -1 }; }
+        }
+        var most = Math.Max(1, _d.Builders.HandsPerLine);
+        for (var l = _handLines.Count - 1; l >= 0; l--)
+        {
+            var s = Find(_handLines[l]); if (s is null || s.Ruin || s.Built >= 1 || s.Side != Side.Humans) { _handLines.RemoveAt(l); continue; }
+            var on = HandsOn(s.Number); var mid = LineStart(s) + Along(s) * MathF.Min(s.Long, s.Laid + 2);
+            while (on < most)
+            {
+                var best = -1; var bd = float.MaxValue;
+                for (var u = 0; u < WorkerSlots; u++)
+                {
+                    if (h.WorksAt[u] >= 0 || _handDigs[u] >= 0) continue; var i = FirstWorker + u; ref var b = ref _b[i]; if (!b.Able || b.Role != Role.Hand || b.Load != 0 || _task[i].Duty is not (Duty.Rest or Duty.Hold)) continue;
+                    float dx = b.X - mid.X, dz = b.Z - mid.Y, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = u; }
+                }
+                if (best < 0) break; _handDigs[best] = s.Number; on++;
+            }
+            var k = 0;
+            for (var u = 0; u < WorkerSlots; u++)
+            {
+                if (_handDigs[u] != s.Number) continue; var i = FirstWorker + u; ref var b = ref _b[i]; var at = HandSpot(s, k++); float dx = at.X - b.X, dz = at.Y - b.Z;
+                if (dx * dx + dz * dz > 45 * 45) { if (_task[i].Duty != Duty.Go || (_tick / ISimView.TicksPerSecond + u) % 5 == 0) Toward(i, at.X, at.Y); } // far: down the ways, asked again every 5 s
+                else _task[i] = new Task { Duty = Duty.Build, X = at.X, Z = at.Y, Node = -1, Other = s.Slot };
+            }
+        }
+    }
+
+    /// <summary>Where the k-th worker on a line digs: four along the end being dug, on both sides of it.</summary>
+    private static Vector2 HandSpot(Structure s, int k) { var dir = Along(s); var along = MathF.Min(s.Long, s.Laid + 0.6f + (k >> 1) % 4 * 1.1f); return LineStart(s) + dir * along + new Vector2(dir.Y, -dir.X) * ((k & 1) == 0 ? 1.6f : -1.6f); }
 
     /// <summary>A <see cref="FxKind.Labour"/> is carried out: the building grows or is mended, or a squad's engineer heaps earth. One thread.</summary>
     private void Laboured(in Fx f)
