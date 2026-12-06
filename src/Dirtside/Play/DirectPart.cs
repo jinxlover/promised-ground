@@ -7,7 +7,7 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// Build 4, items 1 and 2 (the owner: direct control the same as Call to Arms; the howitzer tank aimed its way). The picture and the hands; the rules are BattleSim.Steer.cs.
-/// <para>T cycles three views. A man: first person, over the shoulder, back to commanding. A gun truck (and the Ox, wave 3, on the same code): the gunner's sight, a chase camera,
+/// <para>T cycles three views. A man: first person, over the shoulder, back to commanding. A gun truck and the Ox: the gunner's sight (the Ox's looks along its gun), a chase camera,
 /// back. The howitzer tank: its top-down aim view, a chase camera, back. Esc also leaves. T takes the man under the cursor if he is ours, else a man of the first squad in hand.</para>
 /// <para>A man: mouse look, W A S D, left fire, right aims down the sights, Shift sprint, C crouch, Z prone (each a toggle), R reload, G grenade, Space vault, the wheel or Q the
 /// launcher's tube, 1-9 jump into that man of the squad, the middle button held shows where the squad would stand at the crosshair and sends it there on release. A vehicle: W A S D
@@ -50,6 +50,9 @@ public sealed class DirectPart : IPlayPart
 
     private static BattleData.SteerData Data(PlayContext c) => c.Battle is IChanging { Data.Steer: { } s } ? s : Own0;
     private static readonly BattleData.SteerData Own0 = new();
+    /// <summary>The Ox's numbers (war.json "battleTank"): its scope, its gun's dip and rise, its muzzle.</summary>
+    private static BattleData.BattleTankData Ox(PlayContext c) => c.Battle is IChanging { Data.BattleTank: { } t } ? t : Ox0;
+    private static readonly BattleData.BattleTankData Ox0 = new();
 
     /// <summary>The parts' own Update: nothing; PlayApp calls <see cref="Steer"/> itself, first, with the real hands (direct control comes before the hidden interface and every other part).</summary>
     public void Update(PlayContext c, PlayInput input) { }
@@ -74,6 +77,7 @@ public sealed class DirectPart : IPlayPart
         if (WantsCursor)
         {
             var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per, -1.3f, 1.3f);
+            if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
         var move = new Vector2(Axis("D", "A"), Axis("W", "S"));
@@ -150,6 +154,9 @@ public sealed class DirectPart : IPlayPart
             case (_, DirectView.Aim):
                 // The howitzer tank: the commander's own top-down picture; the marks are drawn on the ground.
                 if (_placed && hand.Held) hand.LetGo(); _placed = false; _fov = OrbitCamera.VerticalFovDeg; return;
+            case (Ride.Tank, DirectView.First):
+                // The Ox's gunner's sight: at the turret, looking where the gun points now (it follows the mouse at its own traverse); right is the scope. The tank itself isn't drawn here.
+                Ease(scope ? Ox(c).ScopeFov : st.Fov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp)); break;
             case (_, DirectView.First):
             {
                 // The gunner's sight: at the gun, looking where the hands aim; the scope narrows it.
@@ -160,10 +167,18 @@ public sealed class DirectPart : IPlayPart
             {
                 // The chase camera: behind and above the hull, turned by the mouse; right goes to the gunner's sight for as long as it is held.
                 var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * st.ChaseBack + Vector3.UnitY * st.ChaseUp; Ease(scope && _ride != Ride.GunTank ? st.Truck?.ScopeFov ?? 20 : st.Fov, dt);
+                if (scope && _ride == Ride.Tank) { Ease(Ox(c).ScopeFov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp)); break; } // the Ox: its gunner's scope
                 if (scope && _ride != Ride.GunTank) { eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp)); break; }
                 Hold(c, hand, PullIn(c, new Vector3(_eye.X, eyeY + 2.5f, _eye.Y), eye), Ahead3(_yaw, _pitch - 0.22f), Lens.Direct(_fov, st.FarClamp)); break;
             }
         }
+    }
+
+    /// <summary>The Ox's gunner's eye: above the muzzle's height on the turret, a little ahead of the turret ring along the gun (the ring is 0.3 m behind the hull's middle).</summary>
+    private static Vector3 OxSight(PlayContext c, in BodyView b, Vector2 at)
+    {
+        var o = Ox(c); var ring = at - new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)) * 0.3f + new Vector2(MathF.Sin(b.AimYaw), MathF.Cos(b.AimYaw)) * 1.6f;
+        return new Vector3(ring.X, c.Battle.Ground(at.X, at.Y) + b.Lift + o.MuzzleUp + 0.45f, ring.Y);
     }
 
     /// <summary>Right held: aiming down the sights (a man) or the scope (a vehicle).</summary>
@@ -180,6 +195,12 @@ public sealed class DirectPart : IPlayPart
                 Span<float> men = stackalloc float[9]; men.Fill(float.NaN); for (var k = 0; k < _menN; k++) men[k] = _health[k];
                 _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit); break;
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
+            case Ride.Tank:
+            {
+                // The gun's line (the crosshair: where the round goes) and the look (a ring: where the turret is turning to), as seen from the camera: the gunner's sight looks along the gun, the chase camera along the look.
+                var sight = _view == DirectView.First || Scoped; float camYaw = sight ? _now.TurretYaw : _yaw, camPitch = sight ? _now.TurretPitch : _pitch - 0.22f;
+                _hud.Ox(ui, _now, _fov, Scoped, _hit, camYaw, new Vector2(Wrap(_now.TurretYaw - camYaw), _now.TurretPitch - camPitch), new Vector2(Wrap(_yaw - camYaw), _pitch - camPitch)); break;
+            }
             default: _hud.Vehicle(ui, _now, _fov, Scoped, _hit, _yaw, _ride != Ride.Truck); break;
         }
         DirectHud.Said(ui, _said, _saidFor);
@@ -230,7 +251,7 @@ public sealed class DirectPart : IPlayPart
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
         _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
-        if (!movedOn || _ride != Ride.Man) { _yaw = _ride == Ride.Truck ? b.AimYaw : b.Yaw; _pitch = 0; }
+        if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
         _crouch = _prone = false; _eye = Drawn(b, 1); _group = c.Battle.GroupOf(id);
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
         if (movedOn && _ride == Ride.Man && _thrown < 0) Say("Now the next man"); Roster(c);

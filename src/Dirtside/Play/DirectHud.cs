@@ -16,9 +16,10 @@ public sealed class DirectHud
         Black = new(0, 0, 0, 1), Gun = new(0.16f, 0.15f, 0.14f, 0.95f), Stock = new(0.34f, 0.25f, 0.18f, 0.95f), Hit = new(1, 1, 1, 0.95f);
     private const string ManHint = "WASD move  Shift sprint  C crouch  Z prone  R reload  G grenade  Space vault  1-9 men  Middle: squad there  T view  Esc leave";
     private const string CarHint = "WASD drive  mouse aims  left fire  right scope  R reload  T view  Esc leave";
+    private const string OxHint = "WASD drive  mouse turns the turret  left fire  right scope  T view  Esc leave";
     private const string TankHint = "WASD drive  the gun follows the cursor  left fire  right-drag the view  T chase view  Esc leave";
     private static readonly string[] Numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-    private int _r = -1, _m = -1, _speed = -1, _shells = -1; private string _rounds = "", _speedWords = "", _shellWords = "";
+    private int _r = -1, _m = -1, _speed = -1, _shells = -1, _elevation = int.MinValue; private string _rounds = "", _speedWords = "", _shellWords = "", _elevationWords = "";
 
     /// <summary>Pixels (points) a radian at the middle of the picture, for a lens of this field of view.</summary>
     public static float PerRadian(float height, float fovDeg) => height / 2 / MathF.Tan(Math.Clamp(fovDeg, 1, 170) * MathF.PI / 360);
@@ -60,6 +61,27 @@ public sealed class DirectHud
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); }
         Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
         Hint(ui, size, CarHint);
+    }
+
+    /// <summary>The Ox driven by hand: speed, hull and turret, shells, loading, the gun's elevation and the word; the crosshair on the gun's line (<paramref name="gun"/>: radians off the
+    /// camera's look, yaw growing to the left, pitch up) and a ring where the look wants the turret (<paramref name="want"/>); the scope when <paramref name="scope"/>.</summary>
+    public void Ox(IUi ui, in SteerNow now, float fovDeg, bool scope, float hit, float cameraYaw, Vector2 gun, Vector2 want)
+    {
+        var size = ui.Size; var mid = size / 2; var per = PerRadian(size.Y, fovDeg); static Vector2 On(Vector2 mid, Vector2 off, float per, Vector2 size) => Vector2.Clamp(mid + new Vector2(-off.X, -off.Y) * per, new Vector2(8), size - new Vector2(8));
+        if (scope) Scope(ui, size); var line = On(mid, gun, per, size); Cross(ui, line, scope ? 4 : 6, hit);
+        var aim = On(mid, want, per, size); if (Vector2.DistanceSquared(aim, line) > 9) ui.Ring(aim, 7, now.OnBearing ? Bone : Dim, 2);
+        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), Back, 4);
+        var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
+        ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20); ui.TextAt(at + new Vector2(130, 12), Elevation(now.TurretPitch), Dim, 14);
+        ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, now.Word == "Ready" ? Bone : Red, 14);
+        if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 86), "Loading", Bone, 13); }
+        Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
+        Hint(ui, size, OxHint);
+    }
+
+    private string Elevation(float pitch)
+    {
+        var d = (int)MathF.Round(pitch * 180 / MathF.PI); if (d != _elevation) { _elevation = d; _elevationWords = string.Create(CultureInfo.InvariantCulture, $"gun {d:+0;-0;0} deg"); } return _elevationWords;
     }
 
     /// <summary>The howitzer tank's aim view: its marks are on the ground (<see cref="DirectAim"/>); here the hint and its word at the top.</summary>

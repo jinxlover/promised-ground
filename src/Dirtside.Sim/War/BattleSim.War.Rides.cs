@@ -18,6 +18,8 @@ public sealed partial class BattleSim
         /// <summary>The howitzer tank (BattleSim.War.GunTank.cs): shells aboard; seconds until loaded; the tick since which the hull has stood still; a fire mission (Mission) at AimX, AimZ
         /// with Left salvos still to come (int.MaxValue: until told); the last spot it fired at and how many of its shells somebody watched land there (Ranged); TurnTo: the bearing the turret wants.</summary>
         public int Shells; public float Cool; public int StillSince; public bool Mission; public float AimX, AimZ; public int Left; public float LastX, LastZ; public int Ranged; public float TurnTo;
+        /// <summary>The Ox (BattleSim.War.Tank.cs): the bug its gun is laid on (a place in the body list), or -1. Shells, Cool, CrateAt and TurnTo serve it as they serve the howitzer tank.</summary>
+        [Dirtside.Sim.Save.Starts(-1)] public int Target = -1;
         public Ride() { }
         public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
     }
@@ -31,9 +33,9 @@ public sealed partial class BattleSim
     /// <summary>Twice a second, one thread. Every tick first: bunkers and trucks entered by order (BattleSim.War.Garrison.cs).</summary>
     private void StepRides()
     {
-        StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ StepOxen(); /* and the Ox's (BattleSim.War.Tank.cs) */ if (_tick % 10 != 3) return; var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; if (b.Able && b.Role == Role.Driver && b.VX * b.VX + b.VZ * b.VZ > 4 && w.Ways.Wear(b.X, b.Z, 4)) _field.Land!.Wear(b.X, b.Z, 4.5f, 0.75f, fades: true); if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.BattleTank) { Ox(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
             switch (r.Lift)
             {
@@ -56,8 +58,8 @@ public sealed partial class BattleSim
     }
     private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; if (m.Where == 4) { m.Where = 0; m.Within = -1; } m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
 
-    /// <summary>A truck is destroyed: those on it are thrown out, and hurt.</summary>
-    private void Thrown(int truck) { if (truck < FirstTruck || truck >= FirstTruck + TruckSlots || _w!.Rides[truck - FirstTruck].Lift == Lift.None) return; var q = _squads[_w.Rides[truck - FirstTruck].Squad]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); } Out(truck - FirstTruck); }
+    /// <summary>A truck is destroyed: those on it are thrown out, and hurt. From an Ox they get out (<see cref="OxBailOut"/>).</summary>
+    private void Thrown(int truck) { if (truck < FirstTruck || truck >= FirstTruck + TruckSlots || _w!.Rides[truck - FirstTruck].Lift == Lift.None) return; var q = _squads[_w.Rides[truck - FirstTruck].Squad]; if (_w.Rides[truck - FirstTruck].BattleTank) { OxBailOut(truck, q); Out(truck - FirstTruck); return; } /* the Ox: its crew get out (BattleSim.War.Tank.cs) */ for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); } Out(truck - FirstTruck); }
 
     /// <summary>A soldier on a truck. Writes only himself.</summary>
     private void RidesAlong(ref Body b) { ref var s = ref _s[b.Carrier]; if (!s.Alive) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } return; } float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), f = (b.Slot / 2 - 3) * 0.75f, r = (b.Slot & 1) == 0 ? -0.65f : 0.65f; b.X = b.LastX = s.X + n * f + c * r; b.Z = b.LastZ = s.Z + c * f - n * r; b.VX = s.VX; b.VZ = s.VZ; b.Yaw = b.AimYaw = s.Yaw; b.Press = 0; b.Up = false; Do(ref b, Act.Ride); }

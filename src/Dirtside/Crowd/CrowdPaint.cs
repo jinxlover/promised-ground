@@ -16,6 +16,8 @@ public sealed record CrowdCoat(string Masks, Vector3 Bare, Vector3 Rim, Vector4 
 {
     /// <summary>Build 4 (the worker's smock): the colour of the mask's band channel for this kind alone (w 1), instead of the army's band (w 0). body.json "paint" "own".</summary>
     public Vector4 Own { get; init; }
+    /// <summary>Build 4 (the Ox): paint zones "machine": the accent is coloured on both sides, not only on a soldier's own left or right (crowd.frag reads it from the bare row's w).</summary>
+    public bool Machine { get; init; }
 }
 
 /// <summary>The colour schemes of human armies (data/paint/schemes.json), as crowd.frag reads them: eight vec4 each.</summary>

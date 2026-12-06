@@ -12,7 +12,7 @@ namespace Dirtside.Crowd;
 /// Every living and dead body of the simulation. Each tick (<see cref="OnTick"/>) a body is matched to its slot by Id and its place, tilt and
 /// clip at the tick's end are worked out; each frame the two ends are blended into one record for the card. Nothing is allocated per body.
 /// </summary>
-public sealed unsafe class CrowdPart : ILivePart
+public sealed unsafe partial class CrowdPart : ILivePart
 {
     private const float Dt = 1f / ISimView.TicksPerSecond;
 
@@ -30,6 +30,10 @@ public sealed unsafe class CrowdPart : ILivePart
         public float Climb; public Vector2 Aside; public bool Laid; public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
         /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
         public Vector3 Sag0, Sag1;
+        /// <summary>Build 4 (the Ox, CrowdPieces.cs): its turret off the hull and its gun's pitch (radians) at the tick's two ends, and as last drawn.</summary>
+        public float Rel0, Rel1, Pitch0, Pitch1, WasRel, WasPitch;
+        /// <summary>Build 4 (the Ox's rail gun belt, CrowdPieces.cs): rounds fed so far (counted as its gunner fires), and at the tick's two ends.</summary>
+        public float Feed, Feed0, Feed1;
         // As last drawn, for the velocity target.
         public Vector3 WasAt, WasPose; public Quaternion WasTurn;
         /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
@@ -105,6 +109,7 @@ public sealed unsafe class CrowdPart : ILivePart
         first = kinds.Count; foreach (var (name, half, look) in tube) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_tube, _warhead, _band) = (first, first + 1, first + 2);
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
+        _pieceOf = AddPieces(kinds); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
@@ -160,6 +165,7 @@ public sealed unsafe class CrowdPart : ILivePart
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s) _slots[s].Torn = true;
+            else if (h.Kind == HappeningKind.Shot) Fed(h.Body); // Build 4: a round from a rider of an Ox feeds its belt (CrowdPieces.cs)
         }
         Seat(bodies);
         Crush(bodies);
@@ -288,6 +294,7 @@ public sealed unsafe class CrowdPart : ILivePart
         s.X0 = s.X1; s.Z0 = s.Z1; s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y;
         // The rules may turn a bug faster than its weight allows: the picture's body follows, the heavier the slower.
         var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want + (human ? s.Drift : 0); else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
+        if (_pieceOf[k] >= 0) Aim(ref s, in b, fresh); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
         if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
@@ -455,6 +462,7 @@ public sealed unsafe class CrowdPart : ILivePart
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
             Age = (uint)Math.Min(255, s.DeadFor * 8),
         };
+        if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
         s.Shown = _pass.Place(i, s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {

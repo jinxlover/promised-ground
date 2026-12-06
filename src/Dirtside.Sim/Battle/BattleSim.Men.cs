@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
         if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode != SteerMode.Man) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs)
-        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade == Trade.Armed) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; }
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs)
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
         if (b.Within >= 0 && b.Where == 3 && q.Enter == b.Within && _w is not null) { Garrisoned(i, ref b, q, fx); return; } // inside a bunker: at his port (BattleSim.War.Garrison.cs)
         if (b.Down) { Wounded(i, ref b, q, fx); return; }

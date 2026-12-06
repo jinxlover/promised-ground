@@ -13,7 +13,8 @@
     { "name": "worker", "side": "humans", "radius": 0.4, "height": 1.8, "mass": 1, "health": 100, "front": 1, "bySide": 1, "rear": 1, "top": 1, "walk": 1.7, "run": 4.2, "accel": 8, "turn": 7, "sight": 60 },
     { "name": "bug_taper",     "side": "bugs", "radius": 1.0, "height": 1.6, "mass": 4,  "health": 260,  "front": 1.6, "bySide": 1.2, "rear": 0.8, "top": 1.2, "walk": 1.6, "run": 3.4, "accel": 4, "turn": 3, "strike": 20, "pause": 1.4, "reach": 0.6, "sight": 110 },
     { "name": "plough", "side": "humans", "radius": 2.4, "height": 3.4, "mass": 260, "health": 3000, "front": 4, "bySide": 2, "rear": 3, "top": 3, "walk": 3, "run": 4, "accel": 1.0, "turn": 0.8, "sight": 60 },
-    { "name": "howitzer_tank", "side": "humans", "radius": 2.6, "height": 3.8, "mass": 300, "health": 3000, "front": 3, "bySide": 1.5, "rear": 1, "top": 1, "walk": 2.5, "run": 3.8, "accel": 1.2, "turn": 0.5, "sight": 60 }
+    { "name": "howitzer_tank", "side": "humans", "radius": 2.6, "height": 3.8, "mass": 300, "health": 3000, "front": 3, "bySide": 1.5, "rear": 1, "top": 1, "walk": 2.5, "run": 3.8, "accel": 1.2, "turn": 0.5, "sight": 60 },
+    { "name": "battle_tank", "side": "humans", "radius": 2.8, "height": 2.7, "mass": 460, "health": 4000, "front": 7, "bySide": 6, "rear": 5, "top": 8, "walk": 2.5, "run": 3.8, "accel": 1.0, "turn": 0.6, "sight": 120 }
   ],
   "bugParts": [ "leg_l1", "leg_r1", "leg_l2", "leg_r2", "arm_l", "arm_r", "plate_1", "plate_2", "plate_3", "plate_4", "plate_5", "head" ],
   "looks": { "soldier": [ "standard" ] },

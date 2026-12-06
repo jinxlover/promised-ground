@@ -29,6 +29,13 @@ void main()
     worldNormal = crowdTurn(b.turn, vec4(inNormal.xyz, 0.0) * m);
     worldTangent = vec4(crowdTurn(b.turn, vec4(inTangent.xyz, 0.0) * m), inTangent.w);
     uv = inUv;
+    // Build 4 (the Ox's rail gun belt): a painted kind with a belt (its paint row: rim.w a round's length in v, own.xy the belt's strip in u) slides the strip by the share of a round
+    // fed, kept in the top of the glow bits while it lives (Crowd/CrowdPieces.cs), so the rounds move from the box into the gun as its gunner fires.
+    if ((int(pc.material.x + 0.5) & 16) != 0)
+    {
+        int k0 = pc.kind.w * 4; float period = crowdPaint[k0 + 1].w; vec4 strip = crowdPaint[k0 + 3];
+        if (period > 0.0 && uv.x >= strip.x && uv.x <= strip.y && (b.bits.z >> 8 & 255u) == 0u) uv.y -= period * fract(float(b.bits.z >> 16) / 65535.0);
+    }
     colour = inColour;
     pattern = vec4(inPosition, dot(worldPosition - b.place.xyz, vec3(0.0, 1.0, 0.0)));
     mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z & 255u) / 255.0);
