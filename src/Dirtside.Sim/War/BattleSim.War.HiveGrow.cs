@@ -194,7 +194,7 @@ public sealed partial class BattleSim
     /// <summary>Once a second: every worker at home that has nothing to do is given something: the dead first, then a basket at the fullest dig or garden of its place.</summary>
     private void WorkHive()
     {
-        var w = _w!; var m = _hive; if (w.Hive.Ruin) return; if ((_tick / 20) % 5 == 0) FindDead(); Prune();
+        var w = _w!; var m = _hive; TendWrecks(); if (w.Hive.Ruin) return; if ((_tick / 20) % 5 == 0) { FindDead(); FindLoadedBelts(); } Prune(); CountRaiders(); // our factory: BattleSim.War.BreakWorks.cs
         foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || m.Wild[h.I] || m.PlaceOf[h.I] < 0) continue; var p = m.Places[m.PlaceOf[h.I]]; if (p.State != HivePlace.Standing) continue; var home = m.Doing[h.I] == HiveMind.Home && h.Plan != Plan.Attack;
@@ -203,6 +203,8 @@ public sealed partial class BattleSim
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || !Worker(b) || b.Role != Role.Porter && !home) continue; ref var t = ref _task[i];
                 if (t.Duty == Duty.Carry && t.Other >= 0 && b.Carries < 0 && Fetchable(_b[t.Other]) && !MayCarry(t.Other)) { t.Duty = Duty.Rest; t.Other = -1; } // a fight came near: it waits
                 if (t.Duty == Duty.Carry && t.Other >= 0 && Fetchable(_b[t.Other])) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
+                // Our factory (BattleSim.War.BreakWorks.cs): a raid goes on while there is something to take; empty claws are sent to a wreck or, a Porter, to a loaded belt first.
+                if (t.Duty == Duty.Fetch && IsRaid(t.Other)) { if (b.Load != 0 || RaidGoesOn(i, t)) continue; t.Duty = Duty.Rest; t.Other = -1; } else if (b.Load == 0 && t.Duty != Duty.Carry && Raids(h, i, ref b, ref t)) continue;
                 if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && Ours(p, w.Buildings[t.Other]) && w.Buildings[t.Other].Stands && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
                 var dead = FreeDead(h, i); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; continue; }
                 var src = Fullest(p, i); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 };
@@ -272,7 +274,8 @@ public sealed partial class BattleSim
     private bool Toils(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, float pace, FxList fx)
     {
         if (t.Duty != Duty.Fetch) return false; var w = _w!; float tx, tz, stop;
-        if (b.Load == 0)
+        if (b.Load == 0 && IsRaid(t.Other)) { tx = t.X; tz = t.Z; stop = 1.2f; } // at our belt or a wreck (BattleSim.War.BreakWorks.cs)
+        else if (b.Load == 0)
         {
             if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || !s.Stands) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; }
             // Each to its own spot round the dig or garden, so they don't queue at one corner.
@@ -284,7 +287,7 @@ public sealed partial class BattleSim
         Move(i, ref b, 0, 0, false);
         if (b.Load != 0) { fx.Add(FxKind.Toil, i, -1); Do(ref b, Act.Idle); b.Wait = 1; return true; }
         // At the face: it digs or picks a while, then fills its basket.
-        if (b.Act != Act.Work) { b.Work = 0; Do(ref b, Act.Work); b.Yaw = b.AimYaw = MathF.Atan2(dx, dz); if (b.Wait <= 0) b.Wait = _d.Hive.Dig * b.Dice.Range(0.8f, 1.2f); return true; }
+        if (b.Act != Act.Work) { b.Work = 0; Do(ref b, Act.Work); b.Yaw = b.AimYaw = MathF.Atan2(dx, dz); if (b.Wait <= 0) b.Wait = (IsRaid(t.Other) ? RaidWait(t.Other) : _d.Hive.Dig) * b.Dice.Range(0.8f, 1.2f); return true; }
         if (b.Wait > 0) return true; fx.Add(FxKind.Toil, i, t.Other); b.Wait = 1; return true;
     }
 
@@ -292,6 +295,7 @@ public sealed partial class BattleSim
     private void Toiled(in Fx f)
     {
         var w = _w!; ref var b = ref _b[f.A]; if (!b.Able) return;
+        if (IsRaid(f.B)) { Raided(f.A, ref b, f.B); return; } // at our belt or a wreck (BattleSim.War.BreakWorks.cs)
         if (f.B >= 0)
         {
             if (b.Load != 0 || (uint)f.B >= (uint)w.Buildings.Count) return; var s = w.Buildings[f.B]; if (!s.Stands || s.Side != Side.Bugs) { b.Wait = 3; return; } var g = (int)GoodAt(s); var n = Math.Min(_d.Hive.Basket, s.Has[g]); if (n <= 0) { b.Wait = 5; Do(ref b, Act.Idle); return; }

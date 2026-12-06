@@ -1001,7 +1001,12 @@
       "farLod": {"name": "Belts drawn in full within (m)", "means": "", "range": [10, 2000], "more": true},
       "idleLeave": {"name": "Seconds an idle worker waits before he walks home", "means": "", "range": [0, 3600]},
       "startIronOre": {"name": "Iron ore beside the ship at the start", "means": "", "range": [0, 2000]},
-      "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"} } },
+      "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"},
+      "bugs.reach": {"name": "Bugs raid belts and wrecks within (m)", "means": "From their burrow. Porters lift what rides past; carriers take wrecks home as iron.", "range": [0, 6000]},
+      "bugs.lift": {"name": "Seconds a Porter takes to lift from a belt", "means": "", "range": [0.05, 30]},
+      "bugs.pull": {"name": "Seconds a bug takes to pull a wreck apart", "means": "", "range": [0.5, 120]},
+      "bugs.porters": {"name": "Most Porters at one loaded belt", "means": "", "range": [1, 50]},
+      "bugs.break": {"name": "Blasts break belts and arms within", "means": "Share of the radius where a blast tears things apart. Broken tiles become wrecks; Engineers mend them.", "range": [0, 4], "unit": "%"} } },
     { "tab": "War", "group": "Power", "at": "works.power", "numbers": {
       "smallPole.wire": {"name": "Small pole: wire reach (m)", "means": "Two poles are wired when each is within the other's reach.", "range": [1, 200]},
       "smallPole.supply": {"name": "Small pole: supply square (m)", "means": "Whole side of the square round it inside which things take its grid's power.", "range": [0, 100]},

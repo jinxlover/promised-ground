@@ -56,7 +56,10 @@ public sealed partial class BattleData
     /// <summary>The factory (data/battle/works.json "works"; Q-factory.md 4). Machines and their prices; yards; limits; coal's energy (kJ); how far belts are drawn in full (m);
     /// seconds an idle worker waits before he walks home; iron ore beside the ship at the start; the share of an engineer's digging rate each rifleman beside him adds.</summary>
     public sealed record WorksData(MachineData HandFurnace, MachineData ElectricMine, MachineData ElectricFurnace, MachineData YardBox, MachineData Belt, MachineData Arm, YardsData Yards, WorksLimits Limits,
-        float CoalKj = 4000, float FarLod = 150, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f);
+        float CoalKj = 4000, float FarLod = 150, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f, BeltBugsData? Bugs = null);
+    /// <summary>What bugs and blasts do to the factory (works.json "works.bugs"; the belt-bugs track): how far from its burrow a bug goes for a belt or a wreck (m); seconds a Porter takes to lift
+    /// from a belt; seconds a carrier takes to pull a wreck apart; how far a blast breaks belts and arms, as a share of its torn-to-pieces radius; most Porters at one loaded belt.</summary>
+    public sealed record BeltBugsData(float Reach = 1500, float Lift = 0.5f, float Pull = 6, float Break = 1, int Porters = 2);
     /// <summary>A machine of the factory: cells across (1.5 m each), price, workers, kW, how many ore (and coal) go in and come out each time and in how many seconds, how many a minute it digs,
     /// what it holds, its build seconds. Belt: Speed tiles a second and PerLane items a lane on a tile. Arm: Swing ticks a swing.</summary>
     public sealed record MachineData(int Cells = 1, int Iron = 0, int Copper = 0, int Crew = 0, float Kw = 0, int Ore = 0, int Coal = 0, int Makes = 0, float Seconds = 0, float PerMinute = 0, int Holds = 0,
