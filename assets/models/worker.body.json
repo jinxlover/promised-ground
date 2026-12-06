@@ -6,8 +6,8 @@
    "clip": "idle"
   },
   "Walk": {
-   "clip": "crouch_walk",
-   "speed": 0.915
+   "clip": "run",
+   "speed": 2.607
   },
   "Run": {
    "clip": "run",
@@ -19,18 +19,6 @@
   },
   "TakeCover": {
    "clip": "cover"
-  },
-  "Aim": {
-   "clip": "aim"
-  },
-  "Fire": {
-   "clip": "fire"
-  },
-  "Reload": {
-   "clip": "reload"
-  },
-  "Throw": {
-   "clip": "throw"
   },
   "Emerge": {
    "clip": "emerge"
@@ -47,17 +35,71 @@
    "others": [
     "die_face"
    ]
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Dig": {
+   "clip": "dig"
   }
  },
- "_": "Build 4 placeholder for the worker (no gun; the workers-dig track gives him his own model and look). Until worker.glb exists this file is not read and the worker keeps today's look. stowed: parts always hidden.",
- "stowed": ["rifle"],
+ "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",
+ "stowed": [
+  "rifle"
+ ],
  "parts": [
-  { "name": "rifle", "joints": ["Rifle"] },
-  { "name": "arm_l", "joints": ["LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2"] },
-  { "name": "arm_r", "joints": ["RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2"] },
-  { "name": "leg_l", "joints": ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"] },
-  { "name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"] },
-  { "name": "head", "joints": ["Head"] }
+  {
+   "name": "rifle",
+   "joints": [
+    "Rifle"
+   ]
+  },
+  {
+   "name": "arm_l",
+   "joints": [
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "LeftHandThumb1",
+    "LeftHandIndex1",
+    "LeftHandIndex2"
+   ]
+  },
+  {
+   "name": "arm_r",
+   "joints": [
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "RightHandThumb1",
+    "RightHandIndex1",
+    "RightHandIndex2"
+   ]
+  },
+  {
+   "name": "leg_l",
+   "joints": [
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase"
+   ]
+  },
+  {
+   "name": "leg_r",
+   "joints": [
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ]
+  },
+  {
+   "name": "head",
+   "joints": [
+    "Head"
+   ]
+  }
  ],
  "sockets": {
   "muzzle": "Rifle",
@@ -89,11 +131,10 @@
    0.38,
    0.31
   ],
-  "number": [
-   0.085,
-   1.335,
-   0.105,
-   0.085
+  "own": [
+   0.62,
+   0.6,
+   0.55
   ]
  }
 }
