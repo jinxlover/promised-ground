@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// <summary>"" or why the ship can't begin another Plough: the limit (plough.most), the squads, the trucks. One thread; no new words unless the numbers changed.</summary>
     private string PloughWhyNot()
     {
-        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Ploughs: {n} of {most}"; } return _ploughWhy; }
+        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Construction Vehicles: {n} of {most}"; } return _ploughWhy; }
         var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
@@ -42,7 +42,7 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Plough = true, CrateAt = 0, AimYaw = from.Yaw, AimPitch = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var c = ref _b[i]; c.Grenades = 0; c.Yaw = c.AimYaw = from.Yaw; } // they get on in the next half second (Plough)
-        Tell(NewsKind.Good, "Plough ready", x, z);
+        Tell(NewsKind.Good, "Construction Vehicle ready", x, z);
     }
 
     private BattleData.MakeData? MakeOf(Made made) { foreach (var m in _d.Makes) if (m.Made == made) return m; return null; }

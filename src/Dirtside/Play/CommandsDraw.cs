@@ -184,7 +184,7 @@ public sealed partial class Commands
         Bar(26, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(30, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
         void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(4, y), new Vector2(size.X - 8, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(4, y), new Vector2((size.X - 8) * Math.Clamp(part, 0.02f, 1), 3), colour); }
     }
-    private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"PL{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Plough {n}").ToArray();
+    private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };

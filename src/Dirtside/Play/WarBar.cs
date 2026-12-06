@@ -237,7 +237,7 @@ public sealed class WarBar : IPlayPart
         if (_for == "squad") return; var wide = 4 * 92f + 22; var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
         if (ui is Ui u) { if (u.Where("orders.block", out var block)) { wide = block.Size.X; bottom = block.At - new Vector2(0, 6); } if (_barH <= 0 && u.Where("panel build", out var was)) _barH = was.Size.Y; }
         var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall); var half = (wide - 34) / 2;
-        if (ui.Panel("build", _for switch { "plough" => "Build: Plough", "workers" => "Build: workers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
+        if (ui.Panel("build", _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: workers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
             if (_for == "engineers")
             {
@@ -247,7 +247,7 @@ public sealed class WarBar : IPlayPart
                 if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
             }
             if (_tab == 2 || _for == "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); }
-            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Plough digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. It may go down before you can pay: it waits for the goods." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R and Shift+R turn it. Hold left and drag for a row. Right click puts it back.", Ui.Dim, 14);
+            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Construction Vehicle digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. It may go down before you can pay: it waits for the goods." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R and Shift+R turn it. Hold left and drag for a row. Right click puts it back.", Ui.Dim, 14);
             for (var i = 0; i < _shown.Count; i++)
             {
                 var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 2 != 0) ui.SameLine(); ui.Call("build." + k.Name);

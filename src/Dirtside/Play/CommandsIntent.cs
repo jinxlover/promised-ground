@@ -170,7 +170,7 @@ public sealed partial class Commands
     {
         var n = 0; var kind = GroupKind.Squad; var mixed = false; for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join; guns, Sowers and Ploughs don't";
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join; guns, Sowers and Construction Vehicles don't";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
         return n < 2 ? "Select two or more squads of one kind to join them" : mixed ? "Only squads of one kind join: rifles with rifles, Engineers with Engineers" : null;
