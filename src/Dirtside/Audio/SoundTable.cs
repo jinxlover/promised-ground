@@ -112,11 +112,11 @@ public static class SoundTable
                 CookoffPop, CookoffCrackle, CookoffSecondary, SmokeHiss, Wind, Step, Crawl]);
 
     /// <summary>Every bank group the bank must have: the scene's groups, the live game's own takes (Build 4: every live sound has real
-    /// takes, so a missing one is a broken bank) and any fallback still named.</summary>
+    /// takes, so a missing one is a broken bank; Build 5: except the sounds "waiting" for the owner's yes) and any fallback still named.</summary>
     public static IEnumerable<string> Groups()
     {
         var scene = SceneDefs().SelectMany(d => d.Far is null ? [d.Near] : new[] { d.Near, d.Far });
-        var live = AudioData.Current.Sounds.Values.SelectMany(d => new[] { d.Near, d.Far, d.Fallback, d.FarFallback }.Concat(d.Layers ?? [])).OfType<string>();
+        var live = AudioData.Current.Sounds.Values.Where(d => !AudioData.Current.Waiting.Contains(d.Name)).SelectMany(d => new[] { d.Near, d.Far, d.Fallback, d.FarFallback }.Concat(d.Layers ?? [])).OfType<string>();
         return scene.Concat(live).Distinct();
     }
 }

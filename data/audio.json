@@ -1,5 +1,5 @@
 {
-  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
+  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'waiting' (Build 5) lists sounds whose new takes wait for the owner's yes on the listening board: until their groups are in the bank they play nothing; every other sound must have its takes. The owner's board picks are applied by tools/audio/apply_votes.py. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
   "master": 5,
   "menuDuck": 0.45,
   "speedOfSound": 343,
@@ -72,7 +72,21 @@
     "massDeathCount": 12
   },
   "hooks": {
-    "_": "How the live game turns what happens into sound (Play/PlaySound.cs): how many of each kind a tick passes on, how far engines, machines, fires, diggers and the bugs' links are heard, the shovel's rhythm (seconds), the swarm bed's level (dB at one bug, dB more per doubling), the rocket's sound speed (m/s), far fighting (metres, and how much fighting is a full bed), the yard's cell (metres, as works.json yards.cell), the least seconds between two order answers, the swarm bed's loudest (dB), an engine's level standing still (dB; flat out is 0), how many seconds far fighting takes to die away.",
+    "_": "How the live game turns what happens into sound (Play/PlaySound.cs): how many of each kind a tick passes on, how far engines, machines, fires, diggers and the bugs' links are heard, the shovel's rhythm (seconds), the swarm bed's level (dB at one bug, dB more per doubling), the rocket's sound speed (m/s), far fighting (metres, and how much fighting is a full bed), the yard's cell (metres, as works.json yards.cell), the least seconds between two order answers, the swarm bed's loudest (dB), an engine's level standing still (dB; flat out is 0), how many seconds far fighting takes to die away. Build 5: the Sower's ripple is heard as one far take beyond sowerFarFrom metres (no oftener than sowerFarEvery seconds a Sower), near as each launch and a howl flying at sowerSpeed m/s for at most sowerMostSeconds; the Plough's work loop (ploughs at once, within ploughWithin m) lasts ploughHold s after a scoop begins and rises from ploughLowDb to full over the ploughLift seconds after the bite; a moving tunnel heave rumbles (heaves at once, within heaveWithin m) for heaveHold s after its last sign, only where watched; a bug building growing where we watch swells wetly every growEvery s within growWithin m.",
+    "sowerFarFrom": 300,
+    "sowerFarEvery": 5,
+    "sowerSpeed": 250,
+    "sowerMostSeconds": 6,
+    "ploughs": 3,
+    "ploughWithin": 200,
+    "ploughHold": 4,
+    "ploughLift": 1.2,
+    "ploughLowDb": -6,
+    "heaves": 3,
+    "heaveWithin": 400,
+    "heaveHold": 1.6,
+    "growWithin": 250,
+    "growEvery": 3.5,
     "shots": 9,
     "blasts": 6,
     "hits": 3,
@@ -104,6 +118,7 @@
     "engineIdleDb": -5,
     "distantFade": 4
   },
+  "waiting": ["built_theirs", "bugGrow", "sowerRipple", "sowerHowl", "sowerFar", "ploughWork", "ploughBite", "ploughDump", "heaveRumble"],
   "sounds": {
     "rifle": {
       "takes": "shot_rifle_near",
@@ -138,7 +153,7 @@
       "class": 1
     },
     "howitzer_fire": {
-      "takes": "gun_howitzer_near",
+      "takes": "howitzer_fire_pick",
       "far": "gun_howitzer_far",
       "cat": "weapons",
       "db": -2,
@@ -160,7 +175,7 @@
       "class": 1
     },
     "shell_flight": {
-      "takes": "shell_incoming",
+      "takes": "shell_flight_pick",
       "cat": "weapons",
       "db": -14,
       "ref": 20,
@@ -171,11 +186,7 @@
       "before": 1.6
     },
     "blast_155": {
-      "layers": [
-        "exp_crack",
-        "exp_155_body",
-        "debris_dirt"
-      ],
+      "takes": "blast_155_pick",
       "far": "exp_155_far",
       "cat": "explosions",
       "db": 0,
@@ -201,7 +212,7 @@
       "class": 1
     },
     "hit_body": {
-      "takes": "hit_flesh",
+      "takes": "hit_body_pick",
       "cat": "debris",
       "db": -24,
       "ref": 4,
@@ -221,7 +232,7 @@
       "class": 3
     },
     "bug_chitter": {
-      "takes": "bug_chitter",
+      "takes": "bug_chitter_pick",
       "cat": "bugs",
       "db": -22,
       "ref": 5,
@@ -231,7 +242,7 @@
       "class": 3
     },
     "bug_death": {
-      "takes": "bug_death",
+      "takes": "bug_death_pick",
       "cat": "bugs",
       "db": -18,
       "ref": 6,
@@ -241,7 +252,7 @@
       "class": 3
     },
     "bug_death_mass": {
-      "takes": "bug_death_mass",
+      "takes": "bug_death_mass_pick",
       "cat": "bugs",
       "db": -14,
       "ref": 12,
@@ -251,7 +262,7 @@
       "class": 3
     },
     "bug_gas": {
-      "takes": "bug_gas",
+      "takes": "bug_gas_pick",
       "cat": "bugs",
       "db": -16,
       "ref": 12,
@@ -261,7 +272,7 @@
       "class": 3
     },
     "smoke_burst": {
-      "takes": "smoke_burst",
+      "takes": "smoke_burst_pick",
       "cat": "explosions",
       "db": -10,
       "ref": 12,
@@ -286,7 +297,7 @@
       "fadeOut": 3
     },
     "glue_spray": {
-      "takes": "glue_spray",
+      "takes": "glue_spray_pick",
       "cat": "bugs",
       "db": -16,
       "ref": 8,
@@ -296,7 +307,7 @@
       "class": 3
     },
     "glue_splash": {
-      "takes": "glue_splash",
+      "takes": "glue_splash_pick",
       "cat": "bugs",
       "db": -14,
       "ref": 8,
@@ -306,7 +317,7 @@
       "class": 3
     },
     "fuel_burst": {
-      "takes": "fuel_whoomp",
+      "takes": "fuel_burst_pick",
       "cat": "fire",
       "db": -10,
       "ref": 10,
@@ -316,7 +327,7 @@
       "class": 2
     },
     "fire_loop": {
-      "takes": "fire_burn",
+      "takes": "fire_loop_pick",
       "cat": "fire",
       "db": -12,
       "ref": 8,
@@ -333,7 +344,7 @@
       "class": 4
     },
     "truck": {
-      "takes": "truck_idle",
+      "takes": "truck_pick",
       "cat": "vehicles",
       "db": -14,
       "ref": 10,
@@ -341,14 +352,14 @@
       "pitchBySpeed": 5
     },
     "plough": {
-      "takes": "plough_run",
+      "takes": "plough_pick",
       "cat": "vehicles",
       "db": -12,
       "ref": 12,
       "loop": true
     },
     "built_ours": {
-      "takes": "build_clank",
+      "takes": "built_ours_pick",
       "cat": "debris",
       "db": -16,
       "ref": 10,
@@ -358,7 +369,7 @@
       "class": 4
     },
     "built_theirs": {
-      "takes": "soil_pour",
+      "takes": "bug_grow",
       "cat": "bugs",
       "db": -18,
       "ref": 10,
@@ -368,7 +379,7 @@
       "class": 3
     },
     "wrecked": {
-      "takes": "collapse",
+      "takes": "wrecked_pick",
       "cat": "debris",
       "db": -10,
       "ref": 15,
@@ -378,7 +389,7 @@
       "class": 1
     },
     "alarm": {
-      "takes": "siren",
+      "takes": "alarm_pick",
       "cat": "ui",
       "db": -10,
       "pitch": 0,
@@ -387,7 +398,7 @@
       "class": 0
     },
     "horn": {
-      "takes": "horn",
+      "takes": "horn_pick",
       "cat": "ui",
       "db": -14,
       "pitch": 0.3,
@@ -423,13 +434,13 @@
       "class": 0
     },
     "wind": {
-      "takes": "wind_field",
+      "takes": "wind_pick",
       "cat": "ambience",
       "db": -14,
       "loop": true
     },
     "distant_battle": {
-      "takes": "war_far",
+      "takes": "distant_battle_pick",
       "cat": "ambience",
       "db": -20,
       "loop": true
@@ -473,7 +484,7 @@
       "class": 1
     },
     "dig": {
-      "takes": "dig",
+      "takes": "dig_pick",
       "cat": "footsteps",
       "db": -22,
       "ref": 5,
@@ -483,7 +494,7 @@
       "class": 4
     },
     "tank_engine": {
-      "takes": "tank_engine",
+      "takes": "tank_engine_pick",
       "cat": "vehicles",
       "db": -12,
       "ref": 12,
@@ -501,43 +512,29 @@
       "max": 4,
       "class": 1
     },
-    "belt": {
-      "takes": "belt_run",
-      "cat": "ambience",
-      "db": -80,
-      "ref": 6,
-      "loop": true
-    },
     "furnace": {
-      "takes": "furnace_roar",
+      "takes": "furnace_pick",
       "cat": "fire",
       "db": -20,
       "ref": 8,
       "loop": true
     },
     "boiler": {
-      "takes": "boiler_hiss",
+      "takes": "boiler_pick",
       "cat": "vehicles",
       "db": -20,
       "ref": 8,
       "loop": true
     },
     "steam_engine": {
-      "takes": "steam_engine",
+      "takes": "steam_engine_pick",
       "cat": "vehicles",
       "db": -18,
       "ref": 10,
       "loop": true
     },
-    "pump": {
-      "takes": "pump_run",
-      "cat": "vehicles",
-      "db": -80,
-      "ref": 6,
-      "loop": true
-    },
     "body_thud": {
-      "takes": "body_thud",
+      "takes": "body_thud_pick",
       "cat": "debris",
       "db": -20,
       "ref": 5,
@@ -558,7 +555,7 @@
       "class": 1
     },
     "debris_after": {
-      "takes": "debris_dirt",
+      "takes": "debris_after_pick",
       "cat": "debris",
       "db": -16,
       "ref": 8,
@@ -569,55 +566,76 @@
       "after": 0.7
     },
     "sowerRipple": {
-      "takes": "launch_rocket",
+      "takes": "sower_ripple",
       "cat": "weapons",
-      "db": -80,
-      "ref": 10
+      "db": -8,
+      "ref": 12,
+      "pitch": 0.8,
+      "vol": 1.5,
+      "max": 8,
+      "class": 1
     },
     "sowerHowl": {
-      "takes": "rocket_burn",
+      "takes": "sower_howl",
       "cat": "weapons",
-      "db": -80,
-      "ref": 12,
-      "loop": true
+      "db": -12,
+      "ref": 15,
+      "loop": true,
+      "fadeOut": 0.2
     },
     "sowerFar": {
-      "takes": "war_far",
+      "takes": "sower_far",
       "cat": "ambience",
-      "db": -80,
-      "ref": 400
+      "db": -10,
+      "ref": 400,
+      "pitch": 0.6,
+      "vol": 1.0,
+      "max": 3,
+      "class": 2
     },
     "ploughWork": {
-      "takes": "plough_run",
+      "takes": "plough_work",
       "cat": "vehicles",
-      "db": -80,
+      "db": -12,
       "ref": 12,
       "loop": true
     },
     "ploughBite": {
-      "takes": "dig",
+      "takes": "plough_bite",
       "cat": "footsteps",
-      "db": -80,
-      "ref": 8
+      "db": -12,
+      "ref": 10,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 3,
+      "class": 3
     },
     "ploughDump": {
-      "takes": "debris_dirt",
+      "takes": "plough_dump",
       "cat": "debris",
-      "db": -80,
-      "ref": 8
+      "db": -14,
+      "ref": 10,
+      "pitch": 1.0,
+      "vol": 1.5,
+      "max": 3,
+      "class": 3
     },
     "heaveRumble": {
-      "takes": "heave",
+      "takes": "heave_rumble",
       "cat": "bugs",
-      "db": -80,
+      "db": -10,
       "ref": 30,
       "loop": true
     },
     "bugGrow": {
-      "takes": "soil_pour",
+      "takes": "bug_grow",
       "cat": "bugs",
-      "db": -80,
-      "ref": 10
+      "db": -16,
+      "ref": 10,
+      "pitch": 1.0,
+      "vol": 2.0,
+      "max": 3,
+      "class": 3
     }
   },
   "scene": {

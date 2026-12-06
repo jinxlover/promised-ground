@@ -51,6 +51,27 @@ public sealed record HookData
     public float EngineIdleDb { get; init; } = -5;
     /// <summary>Seconds far fighting takes to die away from the distant bed.</summary>
     public float DistantFade { get; init; } = 4;
+    // Build 5 (sound-final): the Sower, the Plough, the tunnel heave and the bugs' growing buildings.
+    /// <summary>Metres beyond which a Sower's ripple is heard as one far take (sowerFar) instead of each launch and its howl.</summary>
+    public float SowerFarFrom { get; init; } = 300;
+    /// <summary>The least seconds between two far takes of one Sower (a ripple is 16 rockets in 4 s).</summary>
+    public float SowerFarEvery { get; init; } = 5;
+    /// <summary>The Sower rocket's howl: how fast it travels (m/s) and the most seconds it is heard.</summary>
+    public float SowerSpeed { get; init; } = 250;
+    public float SowerMostSeconds { get; init; } = 6;
+    /// <summary>Ploughs heard at once, how far, how long the work loop lasts after a scoop begins (s), how long the lift takes (s), and the work loop's level outside the lift (dB).</summary>
+    public int Ploughs { get; init; } = 3;
+    public float PloughWithin { get; init; } = 200;
+    public float PloughHold { get; init; } = 4;
+    public float PloughLift { get; init; } = 1.2f;
+    public float PloughLowDb { get; init; } = -6;
+    /// <summary>Moving heaves heard at once, how far, and how long one rumbles after its last sign (s; the rules give one each second).</summary>
+    public int Heaves { get; init; } = 3;
+    public float HeaveWithin { get; init; } = 400;
+    public float HeaveHold { get; init; } = 1.6f;
+    /// <summary>How far a bug building growing is heard, and the seconds between its wet swells.</summary>
+    public float GrowWithin { get; init; } = 250;
+    public float GrowEvery { get; init; } = 3.5f;
 }
 
 /// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
@@ -90,6 +111,9 @@ public sealed class AudioData
     public required SwarmData Swarm { get; init; }
     /// <summary>The live game's sounds by name (rifle, blast_155, wind ...).</summary>
     public IReadOnlyDictionary<string, SoundDef> Sounds { get; private init; } = new Dictionary<string, SoundDef>();
+    /// <summary>Sounds whose new takes wait for the owner's yes on the listening board (data/audio.json "waiting"): their groups may be
+    /// missing from the bank, and then they play nothing. Every other sound must have its takes.</summary>
+    public IReadOnlySet<string> Waiting { get; private init; } = new HashSet<string>();
     public required SceneSounds Scene { get; init; }
     public required MusicData Music { get; init; }
     /// <summary>How happenings become sounds in the live game (optional block "hooks").</summary>
@@ -161,6 +185,14 @@ public sealed class AudioData
             var sounds = new Dictionary<string, SoundDef>();
             foreach (var s in p.Child(root, "sounds", "the file").EnumerateObject())
                 if (s.Name != "_") sounds[s.Name] = p.Def(s.Value, $"sound {s.Name}", s.Name);
+            var waiting = new HashSet<string>();
+            if (root.TryGetProperty("waiting"u8, out var wl))
+            {
+                if (wl.ValueKind != JsonValueKind.Array) throw p.Wrong("waiting", "should be a list of sound names");
+                foreach (var w in wl.EnumerateArray())
+                    if (w.ValueKind != JsonValueKind.String || w.GetString() is not { } name || !sounds.ContainsKey(name)) throw p.Wrong("waiting", $"\"{w}\" is not a sound in \"sounds\"");
+                    else waiting.Add(name);
+            }
             var scene = p.Child(root, "scene", "the file");
             SoundDef One(string name) => p.Def(p.Child(scene, name, "scene"), $"scene {name}", name);
             Dictionary<string, SoundDef> Table(string name)
@@ -206,6 +238,9 @@ public sealed class AudioData
                     ChitterQuietAfterDeath = H("chitterQuietAfterDeath", 1.5f), MassWithin = H("massWithin", 20), RocketSpeed = H("rocketSpeed", 150, 1), RocketMostSeconds = H("rocketMostSeconds", 4.5f, 0.1f),
                     DistantFrom = H("distantFrom", 300), DistantFull = H("distantFull", 30, 1), YardCell = H("yardCell", 1.5f, 0.01f), OrderEvery = H("orderEvery", 0.12f),
                     SwarmDbMost = H("swarmDbMost", 24, -80, 40), EngineIdleDb = H("engineIdleDb", -5, -60, 0), DistantFade = H("distantFade", 4, 0.1f),
+                    SowerFarFrom = H("sowerFarFrom", 300), SowerFarEvery = H("sowerFarEvery", 5, 0.1f), SowerSpeed = H("sowerSpeed", 250, 1), SowerMostSeconds = H("sowerMostSeconds", 6, 0.1f),
+                    Ploughs = (int)H("ploughs", 3, 0, 16), PloughWithin = H("ploughWithin", 200), PloughHold = H("ploughHold", 4, 0.1f), PloughLift = H("ploughLift", 1.2f, 0.05f), PloughLowDb = H("ploughLowDb", -6, -60, 0),
+                    Heaves = (int)H("heaves", 3, 0, 16), HeaveWithin = H("heaveWithin", 400), HeaveHold = H("heaveHold", 1.6f, 0.1f), GrowWithin = H("growWithin", 250), GrowEvery = H("growEvery", 3.5f, 0.1f),
                 };
             }
             var data = new AudioData
@@ -224,6 +259,7 @@ public sealed class AudioData
                 Swarm = new SwarmData((int)p.Number(swarm, "grid", "swarm"), p.Number(swarm, "chitterPerSecond", "swarm"), p.Number(swarm, "chitterWithin", "swarm"),
                     p.Number(swarm, "chitterMaxZoom", "swarm"), (int)p.Number(swarm, "deathsPerTick", "swarm"), (int)p.Number(swarm, "massDeathCount", "swarm")),
                 Sounds = sounds,
+                Waiting = waiting,
                 Scene = new SceneSounds(weapons, Table("launchers"), Table("munitions"), vehicles, One("airburst155"), One("delay155"), One("rpgOnHull"), One("snowBurst"),
                     One("debrisEarth"), One("debrisMetal"), One("strike"), One("clipPing"), One("rocketFlight"), One("fire"), One("cookoffPop"), One("cookoffCrackle"),
                     One("cookoffSecondary"), One("smokeHiss"), One("wind"), One("step"), One("crawl")),
