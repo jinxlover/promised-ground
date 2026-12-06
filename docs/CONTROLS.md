@@ -4,6 +4,8 @@
 
 **Built (loop/hands, 5 December 2026):** sections 1 to 4 and 6 for squads, Engineers and the gun truck: every key through the key map in both layouts, A and S tapped in Classic, Shift queue of 8, Stop, Hold, Hold fire with suspend, Patrol, Fall back away from the bugs, Face, Follow, formations (keys and buttons), ghosts from the rules sent as each man's place, right button on release, the one-second hold, red and yellow marks, Ctrl+A, idle keys, Tab, Shift+number, Ctrl+U, the keys page and the first question. **Not yet:** moving guns (5.7), meeting points, minimap orders, Alt for orders and health, guns' Hold fire, the build bar's own rules, aiming keys for guns. Report: `reports/loop-hands.md`.
 
+**Built (Build 4, 5 December 2026):** direct control on T (section 1b), Fall back on O, the research tree on I, the Power tab, the hide key rebindable (section 1c). The Works tab, belt drag and R turning grid things come with wave 5 (`b4-yards-look`); until it is joined, belts and arms sit on the Buildings tab. Reports: `reports/b4-steer-look.md`, `b4-ox.md`, `b4-research.md`, `b4-power.md`, `b4-yards.md`, `b4-gaps.md`, `b4-yards-look.md`.
+
 ✔ is the user's. The rest is a proposal, and every number is a first guess and a setting. **This is a plan: "exists" means in the battle build today, "change" and "new" are still to be built.** It wins over older key lists. **A newcomer needs only left click, right click and Space.**
 
 Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empires, **RA2 / CCR** Red Alert 2 and C&C Remastered, **CoH** Company of Heroes, **DoW** Dawn of War, **GoH** Call to Arms: Gates of Hell, **BAR** Beyond All Reason, **TW** Total War: Warhammer. A game is named only where the key or action was looked up (section 7).
@@ -65,7 +67,69 @@ Building labels show when the mouse rests on a building; an amber ! marks ours w
 
 **F12, developer panel (Build 3):** the Cheats tab in a war has *Teach the hive*, one button per lesson (smoke, soak waves, Flame bugs, gas, HE), to see what the bugs learn without waiting.
 
-**Left out on purpose:** guard, crouch and prone, grenades by hand, reinforce. Our people do most of it themselves.
+**Left out on purpose (when commanding):** guard, crouch and prone, grenades by hand, reinforce. Our people do most of it themselves. Crouch, prone and grenades by hand exist only in direct control (section 1b).
+
+## 1b. Direct control (Build 4)
+**The owner's ask (5 December 2026):** *direct control, the same as Call to Arms.* Take one man or one vehicle by hand; everybody else goes on fighting by themselves.
+
+**T cycles three views.** Rest the mouse on one of our men or vehicles (or select a squad) and press T. With nobody under the mouse it takes the squad's first able man (the sergeant).
+
+| Press | A man | Gun truck or the Ox | Howitzer tank |
+|---|---|---|---|
+| T | Through his eyes | The gunner's sight | Its top-down aim view |
+| T again | Over the shoulder | The chase camera | The chase camera |
+| T a third time | Back to commanding, the view where you left it | Same | Same |
+
+**Esc** also leaves. **Can't be taken** (the reason shows in the middle of the screen): workers, cargo trucks, Ploughs, gun crews, the wounded and the asleep, men inside a bunker or on a truck (leave it first). Taking a man takes his squad, and his whole joined band, back from the AI commander.
+
+**A man (infantry)**
+| Key | Does |
+|---|---|
+| Mouse | Look |
+| Left button | Fire. A rifle fires once a click; a machine gun and a flamer while held |
+| Right button | Aim down the sights (the view narrows) |
+| W A S D | Walk |
+| Shift | Sprint (it stands him up) |
+| C / Z | Crouch / lie down (each press switches it) |
+| R | Reload |
+| G | Throw a grenade where you look. Look higher to throw further |
+| Space | Vault out of a trench, or into one he stands on |
+| Q or the wheel | The launcher man raises his rocket tube. His sight finds the range: the rocket comes down where you look |
+| 1 to 9 | Jump into that man of the squad |
+| Middle button held | Ghosts show where the squad would stand at the crosshair. Let go: they go there and stay until you walk back to them |
+
+His squad follows when he walks more than 15 m from them. If he falls, you go into the next man of his squad, then of his band. With nobody left you are back in command. **Your rounds can hit our own men** in your line of fire. With the rocket tube up, anyone of ours within 3 m behind it is hurt: red strokes on the ground mark the danger.
+
+**Vehicles: the gun truck and the Ox (battle tank)**
+| Key | Gun truck | Ox |
+|---|---|---|
+| W A S D | Drive: W throttle, S brake then reverse, A and D steer | Drive: A and D turn on the spot |
+| Mouse | The gun turns towards where you look | The turret and gun turn at their own speed; a ring shows where they are going |
+| Right button | Scope (20 degrees) | Scope (12 degrees), from either view |
+| Left button | Fire (while held) | One round a click. It says why not: loading, no shells |
+| R | Reload | |
+
+**The howitzer tank's aim view**
+- The cursor on the ground is the aim point; the turret follows it at its own speed.
+- Two rings: the least range (120 m) and the reach (700 m). A circle where the shells may land, an arc of the shell's flight, a thin line where the barrel points.
+- By the cursor: distance, flight seconds and shells left, red when it can't fire, and one word: Moving, Settling, Turning, Loading or Ready.
+- **Right-drag moves the view; the gun keeps following the cursor.** Edge, arrows and wheel work as always.
+- **Left click fires, only when it is stopped and settled** (2 s). W A S D drive it.
+
+**While you drive**
+- Speed is 1x. **P** (or Pause) pauses, because Space vaults.
+- The order keys do nothing. F9, F11, F12 and the hide key still work.
+- The mouse is caught. Esc, the menu or Alt+Tab let it go; a click in the window catches it again (that click doesn't fire).
+
+## 1c. Research, works and power (Build 4)
+- **I**, the Research button, or the ship's "Research tree" button: the research tree. Drag to move it, wheel to zoom, click a card. Green: known. Amber: can start now. Red: needs something first. The card's buttons: **Research** (adds it, and what it needs, to the queue), **Research this first**, **Take it out of the queue**. The queue runs along the top. I or Esc closes it.
+- **Build bar tabs: Buildings, Works, Power.**
+  - **Works:** belt, arm, yard box, electric mine, electric furnace, hand furnace. **Belts: click and drag on the grid**; the path bends once, like an L. Dragging over a belt turns it your way. **R turns** an arm or machine a quarter while its ghost is in hand. The **take-up tool** removes belts and arms (price back).
+  - **Power:** offshore pump (only on a shore; R so its arrow faces the water), pipe (drawn as a line), boiler, steam engine, small, medium and big poles. **Poles: click for one, hold and drag for a line.** **Take down a pole:** click near one.
+  - **The power view** comes by itself while a power thing is in hand or chosen, or the Power tab is open. **Hold Alt** to see it any time. Each pole's square is tinted by its grid; steam engines say "Grid: 640 of 900 kW".
+- **Sonic fence** (research "sonic fence"): drawn as a line, like a trench. Its thump posts need power from a pole.
+- **Hide the interface:** F10 unless changed in Menu > Keys (function keys only: F3 to F8, F10).
+- **Menu > Graphics > Gore:** Off, Less or Full (Full at first). **Menu > Sound:** Effects and Music, each its own slider.
 
 ## 2. Two layouts, and no clashes
 **The first start asks, with two big buttons:** *Arrows move the view* or *WASD moves the view*. The game doesn't choose for you.
@@ -91,7 +155,7 @@ Building labels show when the mouse rests on a building; an amber ! marks ours w
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
 - **Numbers** are always groups.
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
-- **Space** stays pause (exists; CoH3). In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
+- **Space** stays pause (exists; CoH3). In direct control Space vaults and P pauses. In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
 - **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
 - **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used.
 - **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
