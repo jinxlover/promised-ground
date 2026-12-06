@@ -31,3 +31,11 @@ ground.frag, ground_common.glsl, ground_grass.vert, ground_stones.vert (constant
 1. I made the sun whiter than the plan's guess (amber light turned the fungus brown) and the horizon darker (far land washed out). Keep that?
 2. Render A uses a low film tilt so the sky shows; the player's camera looks down too steeply to see sky. Fine?
 3. The plan's landing ring had cooling glow cracks; your rule (no glow within 1.5 km of a start) wins, so they are dark. Right?
+
+## Review (wave 1 review, 5 Dec)
+Read the whole diff against build5, the renders and OWNER_LOOP.md. Step 1 (all of AC section 1's constants now come from planet.json "look", today's values, missing keys fail by name, `OpenAir.Clear`/`SunLight.Dirtside` gone), step 2's palette (art branch), the heights command and renders A-D (spoil bank and foxholes in B, red blood beside purple juice in D) hold up.
+Fixed:
+- **Missing: AC step 2's far smoke columns in the sky.** Nothing drew them in the game (only the Blender sheet had them). Added to `ground_sky.frag`: up to 8 columns on fixed bearings, leaning and widening as they climb, noise read only inside a column. Driven by a new look slot `skySmoke` [how many, how high, how dark] (`LOOK_SKY_SMOKE` 47, `PlanetLook.SkySmoke`, required). build5: 0 columns, nothing changes on screen. Art branch: 5 columns (merged track into art/b5-look, the art palette kept).
+- **The sheet always saved as `look_sheet_r1.png`**, so round 2 would overwrite round 1 (OWNER_LOOP: never overwrite). Now it takes the next free round number (or `--round N`) and refuses an existing one before rendering.
+Checks run once after the fix: LookSheetTests, LensTests, the shader-compile check: 7 passed.
+For look-wire (not this track's files): the flooded-trench water colour is still a constant in `ground_trench.frag:17` (`0.060, 0.048, 0.034`, brown); it should read black glass like `look.water`.
