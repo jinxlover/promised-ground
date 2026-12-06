@@ -159,6 +159,11 @@ public sealed partial class BattleSim
         {
             var band = KnownBandAcross(px, pz, ax, az); if (band < 0) break;
             if (n >= HiveMind.TunnelWays - 1 || !WayRound(band, ax, az, out var wx, out var wz)) { (ax, az) = ShortOfBand(px, pz, ax, az, band); Think("A fence it knows closes the way: it will come up outside it", ax, az); break; }
+            // Fence track (wave 5): the way round an end turns at two corners of a square beyond it, on this side and then on the aim's, so neither leg cuts the end of the band
+            // (a straight leg from here to the point beyond the end clipped the last post's band, and the head gave up there).
+            ref readonly var cut = ref _w!.Fence.Bands[band]; float bx = cut.BX - cut.AX, bz = cut.BZ - cut.AZ, bl = MathF.Max(0.01f, MathF.Sqrt(bx * bx + bz * bz)), nx = -bz / bl, nz = bx / bl, o = _d.Fence.BandHalf + Td.Clear;
+            float here = (px - cut.AX) * nx + (pz - cut.AZ) * nz, there = (ax - cut.AX) * nx + (az - cut.AZ) * nz;
+            if (n + 2 <= HiveMind.TunnelWays - 1 && (here < 0) != (there < 0)) { var sp = here < 0 ? -o : o; m.TunnelWayX[at + n] = wx + nx * sp; m.TunnelWayZ[at + n] = wz + nz * sp; n++; wx -= nx * sp; wz -= nz * sp; }
             m.TunnelWayX[at + n] = wx; m.TunnelWayZ[at + n] = wz; n++; px = wx; pz = wz;
         }
         m.TunnelWayX[at + n] = ax; m.TunnelWayZ[at + n] = az; n++; t.Ways = n; t.Way = 0;
