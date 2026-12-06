@@ -10,7 +10,7 @@ namespace Dirtside.Tests;
 public class B4ResearchTreeTests
 {
     private static string Root() { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d is not null && !File.Exists(Path.Combine(d.FullName, "Dirtside.sln"))) d = d.Parent; return d!.FullName; }
-    private static JsonElement[] Research() => [.. JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "data", "battle", "war.json"))).RootElement.GetProperty("makes").EnumerateArray().Where(m => m.GetProperty("made").GetString() == "research")];
+    private static JsonElement[] Research() => [.. JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "data", "battle", "war.json"))).RootElement.GetProperty("makes"u8).EnumerateArray().Where(m => m.GetProperty("made"u8).GetString() == "research")];
 
     private static void NoOverlap(IReadOnlyList<int[]> needs)
     {
@@ -30,8 +30,8 @@ public class B4ResearchTreeTests
     [Fact]
     public void TheLayoutNeverOverlapsCards()
     {
-        var rows = Research(); var names = rows.Select(r => r.GetProperty("name").GetString()!).ToList();
-        NoOverlap([.. rows.Select(r => r.GetProperty("needs").EnumerateArray().Select(n => names.IndexOf(n.GetString()!)).Where(k => k >= 0).ToArray())]);
+        var rows = Research(); var names = rows.Select(r => r.GetProperty("name"u8).GetString()!).ToList();
+        NoOverlap([.. rows.Select(r => r.GetProperty("needs"u8).EnumerateArray().Select(n => names.IndexOf(n.GetString()!)).Where(k => k >= 0).ToArray())]);
         var crowd = new List<int[]>(); for (var i = 0; i < 60; i++) crowd.Add(i < 6 ? [] : [i % 6, (i * 7) % i, i / 3]); crowd.Add([61]); crowd.Add([60]); crowd.Add([99, -4]);
         NoOverlap(crowd);
     }
@@ -40,14 +40,14 @@ public class B4ResearchTreeTests
     [Fact]
     public void EveryResearchHasItsIconAndRealNeeds()
     {
-        var rows = Research(); var names = rows.Select(r => r.GetProperty("name").GetString()).ToHashSet(); Assert.NotEmpty(rows);
+        var rows = Research(); var names = rows.Select(r => r.GetProperty("name"u8).GetString()).ToHashSet(); Assert.NotEmpty(rows);
         var folder = Path.Combine(Root(), "assets", "ui", "tech"); Assert.True(File.Exists(Path.Combine(folder, "atlas.png")));
         var places = UiPass.ReadIconPlaces(File.ReadAllText(Path.Combine(folder, "atlas.json")));
         foreach (var r in rows)
         {
-            var icon = r.GetProperty("icon").GetString(); Assert.False(string.IsNullOrEmpty(icon)); Assert.True(places.ContainsKey(icon!), $"no icon {icon} in atlas.json");
+            var icon = r.GetProperty("icon"u8).GetString(); Assert.False(string.IsNullOrEmpty(icon)); Assert.True(places.ContainsKey(icon!), $"no icon {icon} in atlas.json");
             var uv = places[icon!]; Assert.True(uv.X >= 0 && uv.Y >= 0 && uv.Z <= 1 && uv.W <= 1 && uv.Z > uv.X && uv.W > uv.Y);
-            Assert.Equal(JsonValueKind.Array, r.GetProperty("needs").ValueKind); foreach (var n in r.GetProperty("needs").EnumerateArray()) Assert.Contains(n.GetString(), names);
+            Assert.Equal(JsonValueKind.Array, r.GetProperty("needs"u8).ValueKind); foreach (var n in r.GetProperty("needs"u8).EnumerateArray()) Assert.Contains(n.GetString(), names);
         }
     }
 
