@@ -32,11 +32,11 @@ public sealed class WarYard : ILivePart
         if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
-            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || k.Does.IsLine() || k.Does == Purpose.BugHole) continue; /* bug holes: HoleDraw */ var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
+            if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || !DrawsBoxes(k)) continue; /* bug holes: HoleDraw */ var fresh = !_sites.TryGetValue(p.Id, out var s); int full = (int)MathF.Ceiling(p.Full * 8), busy = p.Busy > 0.05f ? 1 : 0, good = p.Holds.Item;
             // A bunker seen from nearer than bunker.roofFrom (interface.json) is drawn cut away, its men at their ports; further off its roof hides them, with a pip on it for each.
             var bunker = k.Does == Purpose.Bunker; var roof = !bunker || Vector3.Distance(eye, new Vector3((float)(p.X - c.OriginX), c.Sim.Ground(p.X, p.Z) + k.Height, (float)(p.Z - c.OriginZ))) >= roofFrom; int inside = bunker ? p.Inside : 0;
             if (fresh) { _sites[p.Id] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); } s!.Seen = _round; if (!fresh && s.Version == p.Version && s.Full == full && s.Busy == busy && s.Good == good && s.Roof == roof && s.Inside == inside) continue;
-            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K) = (p.Id, p.Version, full, busy, good, roof, inside, p, k); _roof = roof; _inside = inside; Build(c, s.Lot, p, k, full, busy);
+            if (fresh || s.Version != p.Version || s.Full != full || s.Roof != roof || s.Inside != inside) _pass.Changed(); (s.Id, s.Version, s.Full, s.Busy, s.Good, s.Roof, s.Inside, s.P, s.K) = (p.Id, p.Version, full, busy, good, roof, inside, p, k); _roof = roof; _inside = inside; Build(c.Sim, s.Lot, p, k, full, busy);
         }
         _gone.Clear(); foreach (var (id, s) in _sites) if (s.Seen != _round) _gone.Add(id); foreach (var id in _gone) { _pass.Lots.Remove(_sites[id].Lot); _sites.Remove(id); _pass.Changed(); }
     }
@@ -49,7 +49,7 @@ public sealed class WarYard : ILivePart
         foreach (var s in _sites.Values)
         {
             if (s.K.Does != Purpose.Bunker) continue; var roof = Vector3.Distance(eye, new Vector3((float)(s.P.X - c.OriginX), c.Sim.Ground(s.P.X, s.P.Z) + s.K.Height, (float)(s.P.Z - c.OriginZ))) >= roofFrom; if (roof == s.Roof) continue;
-            s.Roof = _roof = roof; _inside = s.Inside; Build(c, s.Lot, s.P, s.K, s.Full, s.Busy); _pass.Changed();
+            s.Roof = _roof = roof; _inside = s.Inside; Build(c.Sim, s.Lot, s.P, s.K, s.Full, s.Busy); _pass.Changed();
         }
     }
 
@@ -60,18 +60,30 @@ public sealed class WarYard : ILivePart
     }
     private float _yaw;
 
-    private void Build(LiveContext c, BoxLot lot, in PlaceView p, in BuildingInfo k, int full, int busy)
+    /// <summary>Build 5 (item 9, b5-ghosts): whether this kind is drawn as boxes here (lines are drawn by the land and their own parts, bug holes by HoleDraw). The ghosts ask the same.</summary>
+    public static bool DrawsBoxes(in BuildingInfo k) => !k.Does.IsLine() && k.Does != Purpose.BugHole;
+    /// <summary>A WarYard that only shapes boxes (no pass, no part of a run): the ghosts use it to show exactly what will stand there.</summary>
+    public static WarYard Shaper() => new();
+    private WarYard() { }
+    /// <summary>The boxes of a building as it will look finished and whole, into <paramref name="lot"/> (relative to the lot; the lot's place and height filled in). radius: the kind's size
+    /// in the rules when war.json gives none. Nothing is made but what the lot's list needs the first time.</summary>
+    public void Shape(ISimView sim, in PlaceView p, in BuildingInfo k, BoxLot lot, float radius = 1.5f) { _radius = radius; _roof = true; _inside = 0; Build(sim, lot, p, k, 0, 0); _radius = -1; }
+    private float _radius = -1;
+
+    private void Build(ISimView sim, BoxLot lot, in PlaceView p, in BuildingInfo k, int full, int busy)
     {
-        float w = k.HalfWide > 0 ? k.HalfWide : MathF.Max(1.5f, c.Sim.Kinds[p.Kind].Radius), d = k.HalfDeep > 0 ? k.HalfDeep : w, h = k.Height; _l = lot; lot.Boxes.Clear(); lot.X = p.X; lot.Z = p.Z; lot.Radius = MathF.Sqrt(w * w + d * d + h * h / 4) + 3; lot.Height = h; _yaw = p.Yaw; _d = new Dice((ulong)(uint)p.Id * 977);
+        float w = k.HalfWide > 0 ? k.HalfWide : MathF.Max(1.5f, _radius >= 0 ? _radius : p.Kind < sim.Kinds.Count ? sim.Kinds[p.Kind].Radius : 1.5f), d = k.HalfDeep > 0 ? k.HalfDeep : w, h = k.Height; _l = lot; lot.Boxes.Clear(); lot.X = p.X; lot.Z = p.Z; lot.Radius = MathF.Sqrt(w * w + d * d + h * h / 4) + 3; lot.Height = h; _yaw = p.Yaw; _d = new Dice((ulong)(uint)p.Id * 977);
         // The floor lies on the middle of its ground; its foot goes down to the lowest corner.
-        var (s, co) = MathF.SinCos(p.Yaw); float lo = 1e9f, hi = -1e9f, mid = c.Sim.Ground(p.X, p.Z); for (var i = 0; i < 4; i++) { float x = (i & 1) == 0 ? -w : w, z = i < 2 ? -d : d; var g = c.Sim.Ground(p.X + x * co + z * s, p.Z - x * s + z * co); lo = MathF.Min(lo, g); hi = MathF.Max(hi, g); } lo = MathF.Min(lo, mid); hi = MathF.Max(hi, mid); lot.Y = lo + (hi - lo) * 0.6f;
+        var (s, co) = MathF.SinCos(p.Yaw); float lo = 1e9f, hi = -1e9f, mid = sim.Ground(p.X, p.Z); for (var i = 0; i < 4; i++) { float x = (i & 1) == 0 ? -w : w, z = i < 2 ? -d : d; var g = sim.Ground(p.X + x * co + z * s, p.Z - x * s + z * co); lo = MathF.Min(lo, g); hi = MathF.Max(hi, g); } lo = MathF.Min(lo, mid); hi = MathF.Max(hi, mid); lot.Y = lo + (hi - lo) * 0.6f;
         _built = p.Built; _hurt = 1 - p.Health; _high = 1e9f; var bugs = p.Side == Side.Bugs; var main = WarLook.Of(k.Name, k.Does, k.Side); var team = bugs ? WarLook.Theirs : WarLook.Ours; var deep = lot.Y - lo + 0.6f; var earth = new Vector3(0.12f, 0.09f, 0.06f); var steel = new Vector3(0.10f, 0.105f, 0.11f); var pale = new Vector3(0.42f, 0.39f, 0.33f);
         if (p.Health <= 0.001f && p.Built >= 1)
         {
             // Fallen: broken pieces of its own colour, black with soot, no higher than a man.
             _hurt = 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, earth * 0.7f); for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), i % 3 == 0 ? steel : main, 0, 1, _d.Range(0, 3)); } lot.Big = 5; return;
         }
-        Put(0, -deep, 0, w, deep + 0.12f, d, bugs ? earth : new Vector3(0.20f, 0.185f, 0.16f)); if (_built < 1) { Rails(w, d, h, _built); _high = MathF.Max(0.15f, _built * h); }
+        // Build 5 (item 9, b5-ghosts): ours ordered and not begun stand only as ghosts (GhostPass); while they rise, the ghost shows the rest, so no rails. Theirs keep the rails.
+        if (!bugs && _built <= 0) { lot.Big = 0; return; }
+        Put(0, -deep, 0, w, deep + 0.12f, d, bugs ? earth : new Vector3(0.20f, 0.185f, 0.16f)); if (_built < 1) { if (bugs) Rails(w, d, h, _built); _high = MathF.Max(0.15f, _built * h); }
         // The front: a pale path to a dark door. Every building has it, whatever it is.
         if (k.Does is not (Purpose.Gun or Purpose.Bunker)) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
         switch (k.Does)

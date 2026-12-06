@@ -7,7 +7,10 @@ namespace Dirtside.Play;
 /// <summary>
 /// The build bar (B, docs/CONTROLS.md 2): every kind of building our side may put down, each on a letter that avoids W A S D, Q, E and Y, and below them what the ship and the works can make.
 /// A letter or click picks a building up; nothing is paid until the click on the ground. The ghost follows the mouse, red with the rules' reason (<see cref="IWar.CanBuild"/>) where it can't stand.
-/// R turns it, or hold the left button and drag. Banks and trench lines are drawn (Build 3, item 14): click where they begin, then each click puts a piece down and the
+/// R turns it a quarter, Shift+R back. Build 5 (item 9, b5-ghosts): what is in hand is shown as itself, a ghost of the building as it will stand (<see cref="Places.GhostPass"/>):
+/// green where it may go, red with the reason where not, amber where it would wait for goods (it may be put down before it can be paid: it waits, like Factorio's blueprints);
+/// free buildings snap to war.json drawing.grid; holding left and dragging lays a row of them (only the green ones are ordered). Ordered ghosts that wait for goods flash an
+/// icon, and the mouse over an ordered ghost says what it waits for. Pointing outside our influence shows its edge (<see cref="InfluenceLine"/>). Banks and trench lines are drawn (Build 3, item 14): click where they begin, then each click puts a piece down and the
 /// next starts from its end. Ends snap onto our lines of the same kind (war.json drawing), Shift turns the piece in steps from the one before, Ctrl snaps nothing;
 /// right click or Esc ends the chain, and again puts the tool away. It only asks the rules and gives orders.
 /// Build 4 power (the power track): a Power tab holds the offshore pump, pipe, boiler, steam engine and the three poles. A pole goes down with a click, or a dragged line of them spaced at
@@ -27,7 +30,7 @@ public sealed class WarBar : IPlayPart
     private static readonly Vector4 Can = new(0.30f, 0.85f, 0.30f, 1), Cannot = new(0.95f, 0.10f, 0.05f, 1), Dark = new(0.004f, 0.004f, 0.005f, 0.92f);
 
     private readonly IWar? _war; private readonly List<BuildingInfo> _kinds = []; private readonly List<MakeInfo> _makes = []; private readonly List<RecipeInfo> _recipes = []; private readonly BuildingNow[] _all = new BuildingNow[1300];
-    private bool _open; private float _yaw = -MathF.PI / 2, _now, _saidUntil; private Vector2? _at, _from, _press; private bool _turning; private BuildGuess _guess; private string _said = "", _guessKey = "", _words = ""; private long _asked = -100; private int _chosenWas = -1, _countWas;
+    private bool _open; private float _yaw = -MathF.PI / 2, _now, _saidUntil; private Vector2? _at, _from, _press; private BuildGuess _guess; private string _said = "", _guessKey = "", _words = ""; private long _asked = -100; private int _chosenWas = -1, _countWas;
     // Drawing lines: the previous piece's way, whether the start is a joint (chained or snapped), how the end snapped, Shift held, our lines' ends of this kind.
     private Vector2? _before; private bool _fromJoint, _straight; private SnapTo _endSnap; private readonly (Vector2 A, Vector2 B)[] _ends = new (Vector2, Vector2)[1300]; private int _endsN; private long _endsAt = -100; private int _endsKind = -1;
     private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private long _patchesAt = -100;
@@ -40,6 +43,9 @@ public sealed class WarBar : IPlayPart
     private (int X, int Z)? _beltA; private Vector2 _beltCorner; private bool? _xFirst; private byte _beltDir = 1; private bool _takeUp; private readonly DeconstructTool _decon = new(); /* Build 5 (item 11): smart Deconstruct (DeconstructTool.cs) */ private readonly (int AX, int AZ, int BX, int BZ, byte Dir)[] _pieces = new (int, int, int, int, byte)[2];
     private readonly YardView[] _yards = new YardView[16]; private int _yardsN; private readonly LaneStrip[] _lanes = new LaneStrip[16384]; private int _lanesN; private readonly YardThing[] _gridThings = new YardThing[24576]; private int _gridThingsN; private long _yardsAt = -100;
     private readonly BuildGuess[] _pieceGuess = new BuildGuess[2]; private string _beltKey = "";
+    // Build 5 (item 9, b5-ghosts): a dragged row, the influence edge, ours ordered and waiting, the builders' reach.
+    private bool _rowing; private readonly Vector2[] _row = new Vector2[64]; private int _rowN; private readonly BuildGuess[] _rowGuess = new BuildGuess[64]; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
+    private readonly BuildingNow[] _mine = new BuildingNow[1300]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
     /// <summary>The kinds the Works tab holds.</summary>
     public static bool IsWorks(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace;
     /// <summary>Kinds that stand on a yard's cells, facing one of four ways (the belt is drawn, not put).</summary>
@@ -52,7 +58,7 @@ public sealed class WarBar : IPlayPart
     public string Name => "Building";
     /// <summary>Before the commands (60): while the bar is open its letters are its own.</summary>
     public int Order => 50;
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("B", "the build bar; B or Esc closes it"), ("R T F G H J Z X C V N M", "with the bar open: pick a building up"), ("Left click", "put it down there. Shift: put down more"), ("R, or hold left and drag", "turn it"), ("Right click", "put it back"),
+    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("B", "the build bar; B or Esc closes it"), ("R T F G H J Z X C V N M", "with the bar open: pick a building up"), ("Left click", "put it down there. Shift: put down more. It may go down before you can pay: it waits for the goods"), ("R, Shift+R", "turn it a quarter, either way"), ("Hold left and drag", "a row of them; only the green ones are ordered"), ("Right click", "put it back"),
         ("Trench line, bank: clicks", "each click a piece; the next starts at its end. Ends snap onto lines of the same kind"), ("Shift, drawing a line", "straight on, or in steps of 15 degrees from the piece before"), ("Ctrl, drawing a line", "no snapping"), ("Right click or Esc, drawing a line", "end the line; again: put the tool away"),
         ("Pole: click, or hold left and drag", "one pole, or a line of them a wire's reach apart"), ("Alt", "the power view: supply squares and grids"),
         ("Belt: click, or hold left and drag", "one tile, or an L of belt on the grid; over a belt it turns it"), ("R, a belt or inserter in hand", "turn it a quarter"), ("Deconstruct: drag, or click", "marks what goes: where the drag starts decides (a belt: only belts; empty ground: everything of ours). Workers take it down")];
@@ -81,7 +87,7 @@ public sealed class WarBar : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= 40) Look();
+        _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= 40) Look();
         _alt = input.Alt; var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c)?.Does.IsLine() == true; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
@@ -110,9 +116,9 @@ public sealed class WarBar : IPlayPart
 
     private void Pick(PlayContext c, in BuildingInfo k)
     {
-        if (k.Locked != "") { Say($"Needs research: {k.Locked}"); return; } _takeDown = false; _takeUp = false; c.Planning = k.Number; EndLine(); _press = null; _turning = false; c.Deeds.Did("pick " + k.Name);
+        if (k.Locked != "") { Say($"Needs research: {k.Locked}"); return; } _takeDown = false; _takeUp = false; c.Planning = k.Number; EndLine(); _press = null; _rowing = false; c.Deeds.Did("pick " + k.Name);
     }
-    private void Drop(PlayContext c) { c.Planning = -1; EndLine(); _press = null; _turning = false; _beltA = null; _xFirst = null; }
+    private void Drop(PlayContext c) { c.Planning = -1; EndLine(); _press = null; _rowing = false; _beltA = null; _xFirst = null; Places.GhostHand.Clear(); }
     private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; }
 
     /// <summary>A building in hand: the ghost follows the mouse until a left click puts it down.</summary>
@@ -125,14 +131,18 @@ public sealed class WarBar : IPlayPart
         var line = k.Does.IsLine();
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (line && _from is not null) EndLine(); else Drop(c); return; } // a line: first the chain ends, then the tool goes
         if (!input.Ctrl && input.Take("R")) { var way = input.Shift ? -1 : 1; _yaw = grid ? (LineDraw.DirOf(_yaw) + 4 + way) % 4 * MathF.PI / 2 : _yaw + way * TurnStep; } // Build 5: R a quarter on, Shift+R a quarter back
-        _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input);
-        if (!line && _press is { } p && input.LeftDown) { if (Vector2.Distance(p, input.Mouse) > DragPixels) _turning = true; if (_turning && _from is { } f && _at is { } a && Vector2.Distance(f, a) > 0.5f) _yaw = MathF.Atan2(a.X - f.X, a.Y - f.Y); }
+        _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input); else if (!grid && _at is { } free) _at = LineDraw.OnGrid(free, Drawing(c).Grid); // Build 5: free buildings on the world grid
+        if (!line && !grid && _press is { } p && input.LeftDown && Vector2.Distance(p, input.Mouse) > DragPixels) _rowing = true; // Build 5: a drag lays a row (R turns)
         if (input.LeftPressed && !input.OverPanel && _at is { } here)
         {
             input.LeftPressed = false; if (line) { if (_from is null) { _from = here; _fromJoint = _endSnap != SnapTo.None; return; } PutLine(c, k, _from.Value, here); return; }
-            _press = input.Mouse; _from = here; _turning = false;
+            _press = input.Mouse; _from = here; _rowing = false;
         }
-        if (!line && _press is not null && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; var at = _from!.Value; _press = null; _from = null; Put(c, k, Plan(k, at, at + Ahead(_yaw) * 10, grid ? LineDraw.DirOf(_yaw) : (byte)0), input.Shift); }
+        if (!line && _press is not null && (input.LeftReleased || !input.LeftDown))
+        {
+            input.LeftReleased = false; var at = _from!.Value; _press = null; _from = null;
+            if (_rowing && _at is { } end) { _rowing = false; PutRow(c, k, at, end, input.Shift); } else Put(c, k, Plan(k, at, at + Ahead(_yaw) * 10, grid ? LineDraw.DirOf(_yaw) : (byte)0), input.Shift);
+        }
         if (input.LeftDown) input.LeftDown = false;
     }
 
@@ -175,8 +185,22 @@ public sealed class WarBar : IPlayPart
     /// <summary>Gives the order if the rules allow it; true when given. A chosen group of Engineers, or a Plough, builds it themselves (Group), else whoever is free (-1).</summary>
     private bool Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
     {
-        var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (!line) _from = null; return false; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); if (!line) _from = null; return false; }
-        c.Battle.Give(o with { Group = Diggers(c, k) }); c.Deeds.Did("place " + k.Name); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+        var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
+        // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
+        c.Battle.Give(o with { Group = Diggers(c, k) }); c.Deeds.Did("place " + k.Name); if (!g.CanPay) Say(Price(k.Cost, $"{k.Shown} waits for goods: needs ")); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+    }
+
+    /// <summary>Build 5 (item 9): a dragged row of a building, each copy its footprint plus drawing.rowGap apart; only the copies the rules allow are ordered.</summary>
+    private void PutRow(PlayContext c, in BuildingInfo k, Vector2 from, Vector2 to, bool more)
+    {
+        var n = LineDraw.Row(from, to, _yaw, k.HalfWide, k.HalfDeep, Drawing(c).RowGap, _row); var put = 0; string? why = null; var unpaid = false;
+        for (var i = 0; i < n; i++)
+        {
+            var o = Plan(k, _row[i], _row[i] + Ahead(_yaw) * 10); var g = _war!.CanBuild(o); if (!g.Can) { why ??= g.Why; if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); continue; }
+            unpaid |= !g.CanPay; c.Battle.Give(o with { Group = Diggers(c, k) }); put++;
+        }
+        if (put == 0) { Say(why ?? "Nothing could go there"); return; } c.Deeds.Did("place " + k.Name); Say(put == n ? $"{put} {k.Shown.ToLowerInvariant()}{(put == 1 ? "" : "s")} ordered{(unpaid ? ": some wait for goods" : "")}" : $"{put} of {n} ordered. {why}");
+        if (!more) { Drop(c); _open = false; }
     }
     /// <summary>Build 4 (the owner: workers dig too): a bank or trench line goes to the workers when "Workers dig it" is chosen, else to the chosen Engineers or whoever is free.</summary>
     private bool _byHands;
@@ -197,8 +221,10 @@ public sealed class WarBar : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
+        Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
-        if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui);
+        Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
+        if (PowerViewOn(c)) PowerView(c, ui); if (Planned(c) is { } k) { if (k.Does == Purpose.PowerPole) PoleGhost(c, ui, k); else if (k.Does == Purpose.Belt) BeltGhost(c, ui, k); else Ghost(c, ui, k); if (k.Does == Purpose.Belt || IsGrid(k.Does)) YardEdges(c, ui); } if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt);
         // The button that opens it stays on the window, so that the bar can be found without knowing B.
         var at = new Vector2(ui.Size.X - 156, ui.Size.Y - 128); if (ui.Panel("build button", "", at, new Vector2(148, 0), false)) { ui.Call("build"); if (ui.Button(_open ? "Close (B)" : "Build (B)", 124)) { _open = !_open; if (_open) c.Deeds.Did("open build"); else Drop(c); } } ui.EndPanel();
         if (_open) Bar(c, ui);
@@ -221,7 +247,7 @@ public sealed class WarBar : IPlayPart
                 if (_tab == 2 && c.Planning < 0) ui.Text("Belts, inserters and the yard's machines stand on a yard's grid; the first one marks a yard out. Belts and inserters need a pole's square.", Ui.Dim, 14);
             }
             if (_tab == 2 || _for == "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); }
-            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Plough digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. Nothing is paid until you put it down." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R turns it. Right click puts it back.", Ui.Dim, 14);
+            ui.Text(c.Planning < 0 ? _for switch { "plough" => "Pick a line. The Plough digs it.", "workers" => "Pick a line. Free workers dig it.", _ => "Pick a building. Engineers build it. It may go down before you can pay: it waits for the goods." } : Planned(c)?.Does == Purpose.Belt ? "Click for one tile, R turns it. Hold left and drag for an L of belt; over a belt it turns it. Right click puts it back." : Planned(c)?.Does.IsLine() == true ? "Click where it begins, then click for each piece. Shift: straight. Ctrl: no snapping. Right click ends the line." : "Click on the ground to put it there. R and Shift+R turn it. Hold left and drag for a row. Right click puts it back.", Ui.Dim, 14);
             for (var i = 0; i < _shown.Count; i++)
             {
                 var k = _shown[i]; var key = i < Letters.Length ? Letters[i] + "  " : ""; if (i % 2 != 0) ui.SameLine(); ui.Call("build." + k.Name);
@@ -268,43 +294,124 @@ public sealed class WarBar : IPlayPart
         }
     }
 
-    /// <summary>The building's outline on the ground where it would stand, green or red, and the rules' reason beside it.</summary>
+    /// <summary>Build 5: the hand's look for the ghost pass: green (may go), amber (would wait for goods), red (refused).</summary>
+    private static Places.GhostHand.Look LookOf(in BuildGuess g) => !g.Can ? Places.GhostHand.Look.Refused : !g.CanPay ? Places.GhostHand.Look.Waiting : Places.GhostHand.Look.Good;
+    private static Vector4 InkOf(in BuildGuess g) => !g.Can ? Cannot : !g.CanPay ? Waits : Can;
+
+    /// <summary>The building in hand: its ghost (the ghost pass draws the building itself; here its footprint on the ground, green, amber or red) and the rules' reason beside it.
+    /// Dragged: a row of them, each its own colour. Lines: the piece being drawn.</summary>
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
-        if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here; var o = line ? _from is null ? Plan(k, a, here) : LinePlan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10, IsGrid(k.Does) ? LineDraw.DirOf(_yaw) : (byte)0);
+        if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here; var grid = IsGrid(k.Does);
+        if (!line && !grid) { FreeGhost(c, ui, k, a, here); return; }
+        var o = line ? _from is null ? Plan(k, a, here) : LinePlan(k, a, here) : Plan(k, a, a + Ahead(_yaw) * 10, grid ? LineDraw.DirOf(_yaw) : (byte)0);
         var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); _words = Words(k, a, here, line); }
-        var ok = _guess.Can && _guess.CanPay; var ink = ok ? Can : Cannot;
+        var ink = InkOf(_guess);
         if (line)
         {
+            Places.GhostHand.Add(k.Number, o.X, o.Z, o.ToX, o.ToZ, 0, LookOf(_guess));
             ui.Line(a, here, ink, 4); if (_from is null) ui.Ring(here, 1.5f, ink, 2); if (_endSnap != SnapTo.None) ui.Ring(here, 2.2f, Ui.Bone, 2.5f); // the snap: a ring where it joins
             if (_straight && _from is { } f && _before is { } way) for (var i = 0; i < 10; i++) ui.Line(f + way * (i * 4), f + way * (i * 4 + 2), Ui.Bone with { W = 0.5f }, 1.5f); // straight on from the piece before
         }
-        else if (IsGrid(k.Does))
+        else
         {
             // On the yard's cells, as the rules will snap it: its square, the cells' lines inside it, and an arrow out of its front.
             var dir = LineDraw.DirOf(_yaw); var corner = YardCorner(c, a); var (mid, ex, ez) = LineDraw.Snapped(a, corner, k.HalfWide, k.HalfDeep, dir); var f = Ahead(dir * MathF.PI / 2);
+            Places.GhostHand.Add(k.Number, mid.X, mid.Y, mid.X, mid.Y, dir * MathF.PI / 2, LookOf(_guess));
             Rect(ui, mid - new Vector2(ex, ez), mid + new Vector2(ex, ez), ink, 3); for (var x = mid.X - ex + LineDraw.Cell; x < mid.X + ex - 0.1f; x += LineDraw.Cell) ui.Line(new(x, mid.Y - ez), new(x, mid.Y + ez), ink with { W = 0.35f }, 1); for (var z = mid.Y - ez + LineDraw.Cell; z < mid.Y + ez - 0.1f; z += LineDraw.Cell) ui.Line(new(mid.X - ex, z), new(mid.X + ex, z), ink with { W = 0.35f }, 1);
             var reach = (dir & 1) == 0 ? ez : ex; Arrow(ui, mid, f, reach + 1.2f, ink); if (k.Does == Purpose.Arm) Arrow(ui, mid - f * LineDraw.Cell, f, LineDraw.Cell * 0.8f, ink with { W = 0.5f }); // an arm: from the tile behind to the tile ahead
         }
-        else
-        {
-            var f = Ahead(_yaw); var r = new Vector2(f.Y, -f.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = [a - r * w - f * d, a + r * w - f * d, a + r * w + f * d, a - r * w + f * d];
-            for (var i = 0; i < 4; i++) ui.Line(q[i], q[(i + 1) & 3], ink, 3); ui.Line(a, a + f * (d + 3), ink, 2); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters) ui.Ring(a, k.Reach, ink with { W = 0.5f }, 1.5f);
-        }
-        c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, ok ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+        Reach(c, ui); Blocker(ui, _guess); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
     }
+
+    /// <summary>X 9.3: what stands in the way (<see cref="BuildGuess.Blocker"/>, the rules' answer) outlined in red.</summary>
+    private void Blocker(IUi ui, in BuildGuess g)
+    {
+        if (g.Can || g.Blocker < 0) return;
+        for (var i = 0; i < _mineN; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Number != g.Blocker || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind]; var f = Ahead(b.Yaw); var r = new Vector2(f.Y, -f.X); var p = new Vector2(b.X, b.Z);
+            float w = b.Long > 0 ? MathF.Max(1, k.HalfWide) : MathF.Max(1, k.HalfWide) + 0.3f, d = b.Long > 0 ? b.Long / 2 : MathF.Max(1, k.HalfDeep) + 0.3f; Span<Vector2> q = [p - r * w - f * d, p + r * w - f * d, p + r * w + f * d, p - r * w + f * d];
+            for (var j = 0; j < 4; j++) ui.Line(q[j], q[(j + 1) & 3], Cannot, 4); return;
+        }
+    }
+
+    /// <summary>A free building in hand, or a dragged row of it: each copy's footprint (its edge, the keep-clear dashes, an arrow out of its door), its ghost, and the words.</summary>
+    private void FreeGhost(PlayContext c, IUi ui, in BuildingInfo k, Vector2 a, Vector2 here)
+    {
+        var n = _rowing && _from is { } f0 ? LineDraw.Row(f0, here, _yaw, k.HalfWide, k.HalfDeep, Drawing(c).RowGap, _row) : 1; if (n == 1) _row[0] = _rowing ? a : here;
+        var key = $"{_row[0].X:0.0} {_row[0].Y:0.0} {_row[n - 1].X:0.0} {_row[n - 1].Y:0.0} {_yaw:0.00} {n} {k.Number}";
+        if (key != _guessKey || _war!.Tick % 10 == 0 || n != _rowN) { _guessKey = key; _rowN = n; for (var i = 0; i < n; i++) _rowGuess[i] = _war!.CanBuild(Plan(k, _row[i], _row[i] + Ahead(_yaw) * 10)); _guess = _rowGuess[0]; _words = n > 1 ? RowWords(k, n) : Words(k, _row[0], _row[0], false); }
+        var fw = Ahead(_yaw); var r = new Vector2(fw.Y, -fw.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = stackalloc Vector2[4];
+        for (var i = 0; i < n && i < _rowN; i++)
+        {
+            var p = _row[i]; var g = _rowGuess[i]; var ink = InkOf(g); Places.GhostHand.Add(k.Number, p.X, p.Y, p.X, p.Y, _yaw, LookOf(g));
+            q[0] = p - r * w - fw * d; q[1] = p + r * w - fw * d; q[2] = p + r * w + fw * d; q[3] = p - r * w + fw * d; for (var j = 0; j < 4; j++) ui.Line(q[j], q[(j + 1) & 3], ink, 3);
+            for (var j = 0; j < 4; j++) { var b0 = q[j] + Vector2.Normalize(q[j] - p) * 2.1f; var b1 = q[(j + 1) & 3] + Vector2.Normalize(q[(j + 1) & 3] - p) * 2.1f; for (var t = 0f; t < 0.99f; t += 0.2f) ui.Line(Vector2.Lerp(b0, b1, t), Vector2.Lerp(b0, b1, t + 0.1f), ink with { W = 0.4f }, 1.5f); } // the 1.5 m kept clear, dashed
+            Arrow(ui, p + fw * d, fw, 3, ink); if (k.Reach > 0 && k.Does is Purpose.Depot or Purpose.Headquarters or Purpose.RepairDepot) ui.Ring(p, k.Reach, ink with { W = 0.5f }, 1.5f);
+        }
+        Reach(c, ui); Blocker(ui, _guess); c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, _words, _guess.Can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
+    }
+
+    /// <summary>A row's words: how many may go, the price each, or the first copy's reason.</summary>
+    private string RowWords(in BuildingInfo k, int n)
+    {
+        var ok = 0; var wait = 0; string? why = null; for (var i = 0; i < n; i++) { if (_rowGuess[i].Can) { ok++; if (!_rowGuess[i].CanPay) wait++; } else why ??= _rowGuess[i].Why; }
+        return ok == 0 ? why ?? "" : $"{ok} of {n} {k.Shown.ToLowerInvariant()}{(n == 1 ? "" : "s")}: {Price(k.Cost)} each{(wait > 0 ? $", {wait} would wait for goods" : "")}{(why is null ? "" : $". The red ones: {why}")}";
+    }
+
+    /// <summary>The chosen Engineers' (or Plough's) own reach, faint: information only. Placing further is allowed; they walk there (the owner).</summary>
+    private void Reach(PlayContext c, IUi ui)
+    {
+        if (_for != "engineers" && _for != "plough" || c.Battle is not Dirtside.Sim.Battle.IChanging { Data: { } d } || d.Builders.Reach <= 0) return; var team = Team(c); if (team < 0) return;
+        var n = _war!.CopyGroups(_teams); for (var i = 0; i < n; i++) if (_teams[i].Number == team) { ui.Ring(new Vector2(_teams[i].X, _teams[i].Z), d.Builders.Reach, Ui.Bone with { W = 0.25f }, 1.5f); return; }
+    }
+
+    /// <summary>The influence edge (item 19): only while what is in hand points outside it, or just after a click refused for it.</summary>
+    private void Edge(PlayContext c, IUi ui, float dt)
+    {
+        var outside = c.Planning >= 0 && _at is not null && _guess.Outside; _depthOf ??= _war!.EdgeDepth; var look = InterfaceData.Now.Influence;
+        _edge.Frame(dt, outside, _at ?? new Vector2(float.NaN), _depthOf, _war!.InfluenceVersion, look); _edge.Draw(ui, look);
+    }
+
+    /// <summary>Ours ordered and not yet built: a flashing icon over each that waits for goods; under the mouse, what it waits for (goods, or builders).</summary>
+    private void Waiting(PlayContext c, IUi ui)
+    {
+        if (_war!.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
+        var flash = MathF.Max(0.1f, InterfaceData.Now.Ghost.Flash); var on = 0.55f + 0.45f * MathF.Cos(_now * MathF.Tau / flash); var mouse = c.Planning < 0 && !_overPanel ? c.Ground(_mouse) : null; var hovered = -1;
+        for (var i = 0; i < _mineN; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind];
+            if (b.Waiting && ui is Ui u && u.Project is { } project && project(new Vector2(b.X, b.Z), MathF.Max(2, k.Height) + 2.5f, out var at) && at.X > -30 && at.Y > -30 && at.X < ui.Size.X + 30 && at.Y < ui.Size.Y + 30)
+            {
+                var box = new Vector2(22, 22); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 5); ui.TextAt(at, "!", Dark with { W = on }, 17, true); // the flashing icon: goods are short
+            }
+            if (mouse is { } m && hovered < 0 && Over(b, k, m)) hovered = i;
+        }
+        if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind];
+        var words = h.Waiting ? $"{kind.Shown} waits for goods{ShortOf(c, h.Number)}. It costs {Price(kind.Cost)}" : h.Teams == 0 ? "Waiting for builders" : h.Built <= 0 ? "Builders are on their way" : $"Being built: {h.Built:P0}";
+        c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, h.Waiting ? Waits : Ui.Bone, 14);
+    }
+    /// <summary>The mouse is over an ordered building's footprint, or near an ordered line.</summary>
+    private static bool Over(in BuildingNow b, in BuildingInfo k, Vector2 m)
+    {
+        var f = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var d = m - new Vector2(b.X, b.Z);
+        if (b.Long > 0) return MathF.Abs(Vector2.Dot(d, f)) <= b.Long / 2 + 1 && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= 2.5f;
+        return MathF.Abs(Vector2.Dot(d, f)) <= MathF.Max(1.5f, k.HalfDeep) && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= MathF.Max(1.5f, k.HalfWide);
+    }
+    /// <summary>": short of iron", from the place the picture is given (PlaceView.Short).</summary>
+    private string ShortOf(PlayContext c, int number) { foreach (ref readonly var p in c.Live.Sim.Places) if (p.Id == number) return p.Short == Good.None ? "" : $": short of {_war!.NameOf(p.Short).ToLowerInvariant()}"; return ""; }
 
     /// <summary>The ghost's words: why not, or the price and time; a line's length; for a mine, which ore lies under it and how much is left.</summary>
     private string Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
-        if (!_guess.Can) return _guess.Why; if (!_guess.CanPay) return Price(k.Cost, "Not enough: needs ");
-        var price = Price(k.Cost); var words = !line ? $"{k.Shown}: {price}, {_guess.Seconds:0} s for one team of Engineers" : _from is null ? $"{k.Shown}: click where it begins" : $"{k.Shown}, {Vector2.Distance(a, here):0} m{(price == "nothing" ? "" : $": {price} each {_step:0} m")}, {(_byHands && k.Does.IsDug() ? "dug by free workers" : $"{_guess.Seconds:0} s for one team of Engineers")}";
+        if (!_guess.Can) return _guess.Why; var price = Price(k.Cost); var wait = _guess.CanPay ? "" : ". It will wait for goods"; var words = !line ? $"{k.Shown}: {price}, {_guess.Seconds:0} s for one team of Engineers" : _from is null ? $"{k.Shown}: click where it begins" : $"{k.Shown}, {Vector2.Distance(a, here):0} m{(price == "nothing" ? "" : $": {price} each {_step:0} m")}, {(_byHands && k.Does.IsDug() ? "dug by free workers" : $"{_guess.Seconds:0} s for one team of Engineers")}";
         if (k.Does == Purpose.Mine && _guess.Patch >= 0)
         {
             if (_war!.Tick - _patchesAt >= 20) { _patchesAt = _war.Tick; _patchesN = _war.CopyPatches(_patches); }
             for (var i = 0; i < _patchesN; i++) if (_patches[i].Number == _guess.Patch) { ref var p = ref _patches[i]; words += ". On " + WarLabels.OreWords(_war.NameOf(p.Good), p.Good, p.Left, p.Full).ToLowerInvariant(); break; }
         }
-        return words;
+        return words + wait;
     }
 
     // ---- Build 4 power (the power track)
@@ -391,10 +498,10 @@ public sealed class WarBar : IPlayPart
     {
         if (_at is not { } here) return; var a = _from ?? here; var o = Plan(k, a, here); var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}";
         if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); }
-        var ok = _guess.Can && _guess.CanPay; var ink = ok ? Can : Cannot; Span<Vector2> at = stackalloc Vector2[64]; var n = LineDraw.Poles(a, here, Spacing(c, k), at); var h = SupplyHalf(c, SizeOf(k));
-        for (var i = 0; i < n; i++) { ui.Ring(at[i], 0.8f, ink, 3); Square(ui, at[i], h, ink with { W = 0.5f }, 1.5f); if (i > 0) ui.Line(at[i - 1], at[i], ink with { W = 0.7f }, 1.5f); }
+        var ok = _guess.Can; var ink = InkOf(_guess); Span<Vector2> at = stackalloc Vector2[64]; var n = LineDraw.Poles(a, here, Spacing(c, k), at); var h = SupplyHalf(c, SizeOf(k));
+        for (var i = 0; i < n; i++) { Places.GhostHand.Add(k.Number, at[i].X, at[i].Y, at[i].X, at[i].Y, 0, LookOf(_guess)); ui.Ring(at[i], 0.8f, ink, 3); Square(ui, at[i], h, ink with { W = 0.5f }, 1.5f); if (i > 0) ui.Line(at[i - 1], at[i], ink with { W = 0.7f }, 1.5f); }
         ui.Ring(here, WireOf(c, k), Ui.Bone with { W = 0.35f }, 1.5f); // how far its wires reach
-        var words = !_guess.Can ? _guess.Why : !_guess.CanPay ? Price(k.Cost, "Not enough: needs ") : n > 1 ? $"{n} {k.Shown.ToLowerInvariant()}s: {Price(k.Cost)} each, each rises in {k.Seconds:0} s" : $"{k.Shown}: {Price(k.Cost)}. Drag for a line. It rises in {k.Seconds:0} s";
+        var words = !_guess.Can ? _guess.Why : !_guess.CanPay ? Price(k.Cost, "Waits for goods: needs ") : n > 1 ? $"{n} {k.Shown.ToLowerInvariant()}s: {Price(k.Cost)} each, each rises in {k.Seconds:0} s" : $"{k.Shown}: {Price(k.Cost)}. Drag for a line. It rises in {k.Seconds:0} s";
         c.Labels.Say(ui, "plan", here, MathF.Max(2, k.Height) + 1, Labels.Chosen, words, ok ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);
     }
 
@@ -443,8 +550,8 @@ public sealed class WarBar : IPlayPart
         Span<(int X, int Z)> cells = stackalloc (int, int)[256]; var tiles = 0; var ok = true; var why = ""; var seconds = 0f;
         for (var i = 0; i < n; i++)
         {
-            var g = _pieceGuess[i]; var good = g.Can && g.CanPay; if (!good && ok) { ok = false; why = !g.Can ? g.Why : Price(k.Cost, "Not enough: needs "); } seconds += g.Seconds; var ink = good ? Can : Cannot; var f = Ahead(_pieces[i].Dir * MathF.PI / 2);
-            var m = LineDraw.PieceCells(_pieces[i], cells); tiles += m; for (var j = 0; j < m; j++) { var mid = LineDraw.CellMid(cells[j].X, cells[j].Z, corner); var h = LineDraw.Cell / 2 - 0.08f; Rect(ui, mid - new Vector2(h), mid + new Vector2(h), ink, 2); Arrow(ui, mid - f * 0.45f, f, 0.9f, ink); }
+            var g = _pieceGuess[i]; var good = g.Can; if (!good && ok) { ok = false; why = g.Why; } seconds += g.Seconds; var ink = InkOf(g); var f = Ahead(_pieces[i].Dir * MathF.PI / 2);
+            var m = LineDraw.PieceCells(_pieces[i], cells); tiles += m; for (var j = 0; j < m; j++) { var mid = LineDraw.CellMid(cells[j].X, cells[j].Z, corner); var h = LineDraw.Cell / 2 - 0.08f; Places.GhostHand.Add(k.Number, mid.X, mid.Y, mid.X, mid.Y, _pieces[i].Dir * MathF.PI / 2, LookOf(g)); Rect(ui, mid - new Vector2(h), mid + new Vector2(h), ink, 2); Arrow(ui, mid - f * 0.45f, f, 0.9f, ink); }
         }
         var words = !ok ? why : $"{k.Shown}: {tiles} {(tiles == 1 ? "tile" : "tiles")}, {Price(k.Cost)} each, {seconds:0} s for one team of Engineers{(_beltA is null ? ". Hold left and drag for more" : "")}";
         c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, words, ok ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f }, 15);

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using Dirtside.Live;
+using Dirtside.Play;
 using Dirtside.Render;
 using Dirtside.Sim;
 
@@ -13,7 +14,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     /// <summary>Where smoke comes out just now, for whoever wants to draw better smoke than <see cref="PlaceSmokePass"/> (world metres, picture space).</summary>
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
 
-    private sealed class KindDraw { public PlaceModel? Model; public int Index; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
+    private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
     private struct Held { public int Id, Version, Seen; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; }
 
     private static readonly (string Word, Vector3 Colour)[] Looks = [("coal", new(0.20f, 0.20f, 0.23f)), ("copper", new(0.75f, 0.85f, 0.70f)), ("iron", new(0.95f, 0.46f, 0.28f)), ("stone", new(1.6f, 1.55f, 1.45f)), ("slag", new(0.5f, 0.45f, 0.42f)), ("sulph", new(1.9f, 1.6f, 0.5f)), ("salt", new(2.4f, 2.4f, 2.4f)), ("clay", new(1.3f, 0.8f, 0.5f)), ("sand", new(1.9f, 1.6f, 1.2f))];
@@ -36,7 +37,22 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         using (var names = JsonDocument.Parse(File.ReadAllText(PlaceModel.PathOf("x").Replace("x.place", "names.json")))) foreach (var n in names.RootElement.GetProperty("stands").EnumerateObject()) _stands[n.Name] = (n.Value[0].GetString()!, n.Value[1].GetSingle());
         var r = c.Renderer; _pass = new PlacePass(c.Gpu, r.Lighting, new LayerTextures(c.Gpu)) { NearPixels = c.Quality.LodPixels * 0.85f }; _smoke = new PlaceSmokePass(c.Gpu, r.Lighting);
         r.Casters.Add(_pass); r.Casters.Add(_pass.Moving); r.Moving.Add(_pass.Moving); r.Opaque.Add(_pass); r.Opaque.Add(_smoke); r.Lights.Add(this); _scaffold = Find("bastion_scaffold"); _rubble = Find("bastion_rubble"); Current = this;
+        // Build 5 (item 9, b5-ghosts): the ghosts of what is in hand and what is ordered, drawn over the finished picture.
+        if (c.Sim is IWar { AtWar: true } war)
+        {
+            _war = war; _ghosts = new GhostPass(c.Gpu, r); r.Overlay.Add(_ghosts.Recorder); _ground = c.Sim.Ground; _buildings = [.. war.BuildingKinds];
+            _infoOf = [.. c.Sim.Kinds.Select(k => { foreach (var b in _buildings) if (k.IsPlace && b.Name == k.Name) return (BuildingInfo?)b; return null; })];
+            _simOf = [.. _buildings.Select(b => { for (var i = 0; i < c.Sim.Kinds.Count; i++) if (c.Sim.Kinds[i].IsPlace && c.Sim.Kinds[i].Name == b.Name) return i; return -1; })];
+        }
     }
+
+    // ---- Build 5 (item 9, b5-ghosts): ghosts
+    private readonly IWar? _war; private readonly GhostPass? _ghosts; private readonly Func<double, double, float> _ground = (_, _) => 0; private readonly BuildingInfo[] _buildings = []; private readonly BuildingInfo?[] _infoOf = []; private readonly int[] _simOf = [];
+    private readonly WarYard _shaper = WarYard.Shaper(); private readonly BoxLot _hand = new(); private readonly List<(BoxLot Lot, int Id, float Built, float Seed, bool Waiting)> _queued = []; private readonly List<BoxLot> _spare = []; private int _spareUsed;
+    private readonly List<(int Id, int Kind, float X, float Z, float Yaw, float Built, float Seed, bool Waiting)> _queuedModels = []; private readonly BuildingNow[] _all = new BuildingNow[1300]; private long _queuedAt = -100;
+    private LineDraw.LineLook _lineLook = new();
+    /// <summary>The ghosts' pass (null when not at war), for the checks.</summary>
+    public GhostPass? Ghosts => _ghosts;
 
     /// <summary>assets/places/names.json: which model stands for a kind that has none of its own, and how many metres across it should be.</summary>
     private (string Model, float Across) Stand(string name) => _stands.GetValueOrDefault(name);
@@ -102,7 +118,66 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         foreach (var (k, item) in _extras) Add(k, item);
         if (_extrasChanged) { if (_scaffold is not null) _scaffold.StillChanged = true; if (_rubble is not null) _rubble.StillChanged = true; _extrasChanged = false; }
         foreach (var k in _kinds) { _pass.Set(k.Index, k.Items.AsSpan(0, k.Count), k.StillChanged); k.StillChanged = false; }
+        if (_ghosts is not null) DrawGhosts(c);
     }
+
+    /// <summary>Build 5 (item 9): the ghosts of the ordered (worked out each half second of the rules) and of the hand (each frame), into the ghost pass's batch.</summary>
+    private void DrawGhosts(LiveContext c)
+    {
+        var batch = _ghosts!.Batch; batch.Clear(); var look = InterfaceData.Now.Ghost; var queued = GhostLook.Of(look.Queued); var waiting = GhostLook.Of(look.Waiting);
+        if (c.Sim.Tick - _queuedAt >= 10 || c.Sim.Tick < _queuedAt) Queue(c);
+        foreach (var (lot, _, built, seed, wait) in _queued) batch.AddLot(lot, c.OriginX, c.OriginZ, wait ? waiting : queued, built, seed);
+        foreach (var q in _queuedModels) Model(c, q.Kind, q.X, q.Z, q.Yaw, q.Waiting ? waiting : queued, q.Built, q.Seed);
+        // What the hand holds (WarBar writes it): green where it may go, red where not, amber where it would wait for goods.
+        var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused);
+        for (var i = 0; i < GhostHand.Count; i++)
+        {
+            ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
+            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
+            var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
+            Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
+        }
+    }
+
+    /// <summary>A building as it will stand, whole. id: the ordered place's own number, so WarYard rolls the same details it will build (-1: in hand).</summary>
+    private static PlaceView Whole(int id, int simKind, double x, double z, float yaw) => new() { Id = id, Kind = (ushort)Math.Max(0, simKind), Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1 };
+    private static float Radius(LiveContext c, int simKind) => (uint)simKind < (uint)c.Sim.Kinds.Count ? c.Sim.Kinds[simKind].Radius : 1.5f;
+
+    /// <summary>A place model's ghost, when the kind has a model (its own, or the stand-in names.json gives it).</summary>
+    private void Model(LiveContext c, int simKind, double x, double z, float yaw, Vector4 tint, float built, float seed)
+    {
+        if ((uint)simKind >= (uint)_ofSim.Count || _ofSim[simKind] is not { Model: { } m } k) return; if (k.Ghost < 0) k.Ghost = _ghosts!.Add(m);
+        var size = simKind < _sizes.Count ? _sizes[simKind] : 1; _ghosts!.Batch.Add(k.Ghost, new GhostModelItem { Place = new Vector4((float)(x - c.OriginX), c.Sim.Ground(x, z), (float)(z - c.OriginZ), yaw), Tint = tint, Info = new Vector4(built, m.Max.Y, seed, size) });
+    }
+
+    /// <summary>Ours ordered and not yet built (or waiting for goods): their boxes or models, and lines' stretches not yet dug. Where our base is, for the spoil.</summary>
+    private void Queue(LiveContext c)
+    {
+        _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f, data.Fence.PoleEvery);
+        for (var i = 0; i < _count; i++)
+        {
+            ref var v = ref _view[i]; if (v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k || v.Side != Side.Humans) continue;
+            if (k.Does == Purpose.Headquarters) { GhostHand.Base = new Vector2((float)v.X, (float)v.Z); continue; }
+            if (v.Built >= 1 && !v.Waiting || v.Health <= 0.001f && v.Built >= 1 || k.Does.IsLine() && k.Does != Purpose.PowerPole) continue; var seed = _held[i].Seed;
+            if (k.Does == Purpose.PowerPole) { var pole = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2((float)v.X, (float)v.Z), new Vector2((float)v.X, (float)v.Z), GhostHand.Base, _ground, _lineLook, pole); _queued.Add((pole, v.Id, v.Built, seed, v.Waiting)); continue; }
+            if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
+            if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
+        }
+        // Lines ordered and not finished: each stretch not yet dug or built, as its ghost (Build 5 item 6: stretches go in any order).
+        if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; }
+        for (var i = 0; i < n; i++)
+        {
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
+            var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
+            if (k.Does == Purpose.Fence || stretches <= 0) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a, a + dir * b.Long, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); continue; }
+            for (var s = 0; s < stretches && s < 64; s++)
+            {
+                if ((b.Dug >> s & 1) != 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, step, least, s); var lot = Spare();
+                LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a + dir * s0, a + dir * s1, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting));
+            }
+        }
+    }
+    private BoxLot Spare() { if (_spareUsed == _spare.Count) _spare.Add(new BoxLot()); return _spare[_spareUsed++]; }
 
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }
     private void Ask(Vector3 at, float radius, float strength, float seed, float soot, int place) { _asks.Add(new SmokeAsk(at, radius, strength, soot, place)); _smoke.Add(at, radius, strength, seed, soot); }
@@ -147,5 +222,5 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         float Score((Vector3 At, float Strength, float Radius) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
     }
 
-    public void Dispose() { if (Current == this) Current = null; _smoke.Dispose(); _pass.Dispose(); }
+    public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
 }
