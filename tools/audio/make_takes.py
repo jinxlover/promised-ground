@@ -267,10 +267,14 @@ def put(group, takes, loop=False):
     for i, t in enumerate(takes):
         x = t.x - np.mean(t.x) if loop else t.x
         if loop:
-            x = x / max(np.sqrt(np.mean(x ** 2)), 1e-9) * 10 ** (-18 / 20)
-            pk = np.abs(x).max()
-            if pk > 0.95:
-                x = np.tanh(x / pk * 1.5) / np.tanh(1.5) * 0.95
+            # -18 dBFS RMS with the peak at most -1 dBFS: soften the few loud peaks and level again, a few times.
+            ceiling = 10 ** (-1.2 / 20)
+            for _ in range(8):
+                x = x / max(np.sqrt(np.mean(x ** 2)), 1e-9) * 10 ** (-18 / 20)
+                if np.abs(x).max() <= ceiling:
+                    break
+                x = ceiling * np.tanh(x / ceiling)
+            x = np.clip(x, -ceiling, ceiling)
         else:
             if np.abs(x).max() < 1e-3:
                 print("  WARNING: %s take %d is nearly silent before normalising" % (group, i))
