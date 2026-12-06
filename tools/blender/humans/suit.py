@@ -317,7 +317,7 @@ GUNS = {"rifle": (("gun", "gun", rifle), ("stock", "wood", rifle_wood), ("bayone
 
 def build(model, shell_parts, head, src, root, gunmat):
     """One soldier in pieces: {part: object}, each with its look (build_soldiers.LOOK) and its weights."""
-    job = model.split("_")[1]; coll = bpy.data.collections.new(model + "_parts"); root.children.link(coll); P = {}; RIVETS.clear(); mat = common.own_material(S.SET); z_top, z_hem = .975, .485
+    job = model.split("_")[1] if "_" in model else model; worker = job == "worker"; coll = bpy.data.collections.new(model + "_parts"); root.children.link(coll); P = {}; RIVETS.clear(); mat = common.own_material(S.SET); z_top, z_hem = .975, .485
 
     def add(key, look, obj):
         obj["look"] = look; P[key] = obj; return obj
@@ -337,12 +337,19 @@ def build(model, shell_parts, head, src, root, gunmat):
         S.finish(o)
     h = head.copy(); h.data = head.data.copy(); h.name = model + ".face"; h.hide_render = h.hide_viewport = False; coll.objects.link(h); add("face", "skin", like_smooth(S.finish(decimate(h, 1200 if job == "rifle" else 950)), head)); add("eyes", "eyes", lump(coll, model + ".eyes", lambda g: [g.sphere((.1062, y, 1.6535), .0126, S.SET, n=8, rings=5) for y in (-.0325, .0325)], src, bone="Head"))
     body = S.bvh_of([jacket, trousers, P["boots"]]); legs = S.bvh_of([trousers, P["boots"]]); limb = S.bvh_of([jacket], skip_arms=False); tails, tails_in = coat_tails(coll, model, S.bvh_of([jacket, trousers]), z_top, z_hem)
-    for o, k, l in ((tails, "coat", "coat"), (tails_in, "coatin", "lining")):
+    for o, k, l in ((tails, "coat", "smock" if worker else "coat"), (tails_in, "coatin", "smock" if worker else "lining")):
         tail_weights(o, z_top, z_hem); add(k, l, o)
     coat = S.bvh_of([jacket, tails])
-    for o, k, l in zip(helmet(coll, model), ("helmet", "helmetin", "browband"), ("plate", "lining", "band")):
-        S.weights_bone(o, "Head"); add(k, l, o)
-    add("chinstrap", "web", lump(coll, model + ".chinstrap", lambda g: g.pipe([(.072, .097, 1.585), (.090, .060, 1.545), (.098, 0, 1.532), (.090, -.060, 1.545), (.072, -.097, 1.585)], .005, S.SET, n=4), src, bone="Head"))
+    if worker:  # Build 4 (items 11, 12): no helmet but a close knit cap; a pale canvas smock over the coat, front and back (its own paint zone); the sleeves stay the coat's
+        sm = jacket.copy(); sm.data = jacket.data.copy(); sm.name = model + ".smock"; coll.objects.link(sm); S.delete_faces(sm, lambda c, dom, zs: all(d in S.ARM_BONES for d in dom) or min(zs) > 1.47)
+        S.inflate(sm, .012, .006); add("smock", "smock", S.finish(sm))
+        top = [v.co for v in h.data.vertices if 1.66 < v.co.z < 1.735]; cx = sum(v.x for v in top) / len(top); R = max(math.hypot(v.x - cx, v.y) for v in top) + .010; S.log("cap", round(cx, 3), round(R, 3))
+        add("cap", "knit", lump(coll, model + ".cap", lambda g: (g.lathe([(R + .004, 0), (R + .007, .05), (R * .99, .08), (R * .91, .118), (R * .72, .150), (R * .40, .171), (0, .178)], (cx, 0, 1.662), (-.22, 0, 1), S.SET, n=16),
+                                                              g.ring_band((cx - .005, 0, 1.684), (-.22, 0, 1), R + .004, R + .010, .044, S.SET, n=16)), src, bone="Head"))
+    else:
+        for o, k, l in zip(helmet(coll, model), ("helmet", "helmetin", "browband"), ("plate", "lining", "band")):
+            S.weights_bone(o, "Head"); add(k, l, o)
+        add("chinstrap", "web", lump(coll, model + ".chinstrap", lambda g: g.pipe([(.072, .097, 1.585), (.090, .060, 1.545), (.098, 0, 1.532), (.090, -.060, 1.545), (.072, -.097, 1.585)], .005, S.SET, n=4), src, bone="Head"))
 
     def near(key, look, b, weights=None, flat=True):
         o = made(b, f"{model}.{key}", coll, flat=flat); (weights or (lambda q: S.weights_nearest(q, src)))(o); return add(key, look, o)
@@ -354,9 +361,9 @@ def build(model, shell_parts, head, src, root, gunmat):
     def top_x(y, z, o):
         return max(.204 - max(0, abs(y) - .085) * .42 - max(0, z - 1.35) ** 1.25 * 1.15 - max(0, 1.29 - z) * .10, (ray_x(body, y, z) or 0) + .006) + o
     rows = ((1.232, .006, .118), (1.266, .003, .168), (1.335, .003, .172), (1.392, .003, .156), (1.426, .040, .134))
-    for s, key, lap in ((1, "chestL", .006), (-1, "chestR", 0)):
+    for s, key, lap in (((1, "chestL", .006), (-1, "chestR", 0)) if not worker else ()):
         b = common.MeshBuilder(); bent(b, [[V((top_x(y * s, z, lap), y * s, z)) for y in (y0 - (.012 if s > 0 and y0 < .01 else 0), y0 + (.088 - y0) * .9, max(y1 - .030, .092), y1)] for z, y0, y1 in rows], .019, .005, key, side=s, every=.14); near(key, "panel", b)
-    for key, z0, z1, a, o in (("band1", 1.150, 1.246, 80, .010), ("band2", 1.066, 1.166, 76, .005)):
+    for key, z0, z1, a, o in ((("band1", 1.150, 1.246, 80, .010), ("band2", 1.066, 1.166, 76, .005)) if not worker else ()):
         b = common.MeshBuilder(); grid = []
         for z in (z0, (z0 + z1) / 2, z1):
             line = []
@@ -364,15 +371,17 @@ def build(model, shell_parts, head, src, root, gunmat):
                 p = S.surface_at(body, z, deg(th))[0]; r = math.hypot(p.x, p.y) if p else .2; line.append(V((math.cos(deg(th)), math.sin(deg(th)), 0)) * max(r + .006, {22: .212, 52: .214}.get(abs(th), .200)) * (.992 + o) + V((0, 0, z)))
             grid.append(line)
         bent(b, grid, .014, .004, key, every=.14); near(key, "plate", b)
-    col = S.band(model + ".collar", coll, S.bvh_of([jacket]), 1.448, 1.512, .016, cx=.012, flare_top=.022, n_ang=14, rings=1, thick=.011); S.weights_nearest(col, src); add("collar", "plate", S.finish(col, flat=True))
+    if not worker:
+        col = S.band(model + ".collar", coll, S.bvh_of([jacket]), 1.448, 1.512, .016, cx=.012, flare_top=.022, n_ang=14, rings=1, thick=.011); S.weights_nearest(col, src); add("collar", "plate", S.finish(col, flat=True))
     nk = common.MeshBuilder(); rings = [[nk.vertex(V((.026 + r * math.cos(a), r * .92 * math.sin(a), z - .012 * math.cos(a) * (1 if z < 1.5 else .6))), (0, 0, 1), (0, 0)) for a in [2 * math.pi * k / 14 for k in range(14)]] for z, r in ((1.470, .096), (1.512, .094), (1.540, .088), (1.556, .078), (1.550, .066))]
     S.grid_faces(nk, rings, mat); near("scarf", "scarf", nk, flat=False)
 
     # Back: one dark plate, a smaller one over the spine.
     def bx(y, z):
         return min(-.150 + max(0, abs(y) - .09) * .35 + max(0, z - 1.36) * .30, (ray_x(body, y, z, -1) or 0) - .004)
-    b = common.MeshBuilder(); bent(b, [[V((bx(y, z), y, z)) for y in (-w, -.092, .092, w)] for z, w in ((1.092, .120), (1.13, .150), (1.28, .160), (1.39, .150), (1.425, .126))], .011, .004, "back", side=-1, every=.15)
-    x = min(bx(y, z) for y in (-.08, .08) for z in (1.17, 1.28, 1.38)) - .009; slab(b, [V((x, y, z)) for y, z in ((-.084, 1.185), (-.062, 1.163), (.062, 1.163), (.084, 1.185), (.084, 1.362), (.062, 1.384), (-.062, 1.384), (-.084, 1.362))], (-1, 0, 0), .012, .004, "back"); near("back", "plate", b)
+    if not worker:
+        b = common.MeshBuilder(); bent(b, [[V((bx(y, z), y, z)) for y in (-w, -.092, .092, w)] for z, w in ((1.092, .120), (1.13, .150), (1.28, .160), (1.39, .150), (1.425, .126))], .011, .004, "back", side=-1, every=.15)
+        x = min(bx(y, z) for y in (-.08, .08) for z in (1.17, 1.28, 1.38)) - .009; slab(b, [V((x, y, z)) for y, z in ((-.084, 1.185), (-.062, 1.163), (.062, 1.163), (.084, 1.185), (.084, 1.362), (.062, 1.384), (-.062, 1.384), (-.084, 1.362))], (-1, 0, 0), .012, .004, "back"); near("back", "plate", b)
 
     for side, name in ((1, "Left"), (-1, "Right")):
         # Shoulders: slabs bent once, a white strip below each. Both are the accent zone: the game colours his own left and gives the right to the plates.
@@ -385,20 +394,22 @@ def build(model, shell_parts, head, src, root, gunmat):
             hit = [limb.ray_cast(m @ V((x * h, .35, z)), m.to_3x3() @ V((0, -1, 0)), .35) for x in (-.6, 0, .6)]; far = [.35 - q[3] for q in hit if q[0]]; return (max(far) if far else y) + off
         wide = max(lie(z, .11, .09, .006) for z in (-.03, .004, .074))
         b = common.MeshBuilder(); bent(b, [[m @ V((x * h, y, z)) for x in (-1, -.55, .55, 1)] for y, z, h in ((lie(-.124, .078, .046, .006), -.124, .078), (wide - .008, -.060, .112), (wide, .004, .118), (wide, .074, .110), (wide - .006, .096, .080))], .018, .005, key, side=side, every=.12, back=True); near(key, "accent", b, wt)
-        b = common.MeshBuilder(); bent(b, [[m @ V((x * h, lie(z, h, y, .001), z)) for x in (-1, -.5, .5, 1)] for y, z, h in ((.082, .060, .098), (.082, .120, .094), (.077, .140, .074))], .013, .004, side=side, back=True); near("strip" + name[0], "panel", b, wt)
+        if not worker:
+            b = common.MeshBuilder(); bent(b, [[m @ V((x * h, lie(z, h, y, .001), z)) for x in (-1, -.5, .5, 1)] for y, z, h in ((.082, .060, .098), (.082, .120, .094), (.077, .140, .074))], .013, .004, side=side, back=True); near("strip" + name[0], "panel", b, wt)
         if job == "sergeant" and side > 0:
             for q, (z0, z1) in enumerate(((.128, .205), (.195, .265))):
                 b = common.MeshBuilder(); bent(b, [[m @ V((x * h, y, z)) for x in (-1, -.5, .5, 1)] for y, z, h in ((lie(z0, .08, .08, .004), z0, .086), (lie(z1, .08, .08, .004), z1 - .02, .084), (lie(z1, .08, .08, .001), z1, .064))], .014, .004, f"extra{q}", side=side, back=True); near(f"extra{q}", "plate", b, on("LeftArm"))
             d = (j[2] - j[1]).normalized(); q = V((-.45, side, .25)); q = (q - d * q.dot(d)).normalized(); m2 = Matrix((d.cross(q), q, -d)).transposed().to_4x4(); m2.translation = j[1].lerp(j[2], .60) + q * .052
             b = common.MeshBuilder(); bent(b, [[m2 @ V((x, y, z)) for x, y in ((-.056, -.030), (-.028, 0), (.028, 0), (.056, -.030))] for z in (-.085, .085)], .013, .004, "bracer", side=-1); near("bracer", "plate", b, on("LeftForeArm"))
         # Square knees, tall flat shins, straps behind.
-        ky = .146 * side; kx = (ray_x(legs, ky, .475) or .05) + .004; b = common.MeshBuilder(); bent(b, [[V((kx - d, ky + y, z)) for y, d in ((-.066, .045), (-.038, 0), (.038, 0), (.066, .045))] for z in (.408, .432, .520, .546)], .020, .005, "knee" + name, every=.2)
-        slab(b, [V((kx + .016, ky + y, z)) for y, z in ((-.030, .436), (.030, .436), (.036, .450), (.036, .505), (.030, .518), (-.030, .518), (-.036, .505), (-.036, .450))], (1, 0, 0), .012, .004); near("knee" + name, "plate", b, on(name + "Leg")); grid = []
-        for z, w, f in ((.128, .044, 0), (.160, .052, 0), (.300, .060, 0), (.375, .064, .010), (.398, .058, .016)):
-            y = (.146 + .035 * (.47 - z) / .403) * side; fx = min(max([ray_x(legs, y + q, z) or -.1 for q in (-.03, 0, .03)]) + .010 + f, .072); grid.append([V((fx - d, y + q * w, z)) for q, d in ((-1, .050), (-.56, 0), (.56, 0), (1, .050))])
-        b = common.MeshBuilder(); bent(b, grid, .014, .004, "shin" + name, every=.16); near("shin" + name, "plate", b, on(name + "Leg"))
-        for q, z in enumerate((.185, .335)):
-            t = (.47 - z) / .403; near(f"legstrap{name}{q}", "web", leg_ring(legs, (-.018 - .049 * t, (.146 + .035 * t) * side), z - .014, z + .014, .007), on(name + "Leg"))
+        if not worker:  # no plates on his legs: a lighter man
+            ky = .146 * side; kx = (ray_x(legs, ky, .475) or .05) + .004; b = common.MeshBuilder(); bent(b, [[V((kx - d, ky + y, z)) for y, d in ((-.066, .045), (-.038, 0), (.038, 0), (.066, .045))] for z in (.408, .432, .520, .546)], .020, .005, "knee" + name, every=.2)
+            slab(b, [V((kx + .016, ky + y, z)) for y, z in ((-.030, .436), (.030, .436), (.036, .450), (.036, .505), (.030, .518), (-.030, .518), (-.036, .505), (-.036, .450))], (1, 0, 0), .012, .004); near("knee" + name, "plate", b, on(name + "Leg")); grid = []
+            for z, w, f in ((.128, .044, 0), (.160, .052, 0), (.300, .060, 0), (.375, .064, .010), (.398, .058, .016)):
+                y = (.146 + .035 * (.47 - z) / .403) * side; fx = min(max([ray_x(legs, y + q, z) or -.1 for q in (-.03, 0, .03)]) + .010 + f, .072); grid.append([V((fx - d, y + q * w, z)) for q, d in ((-1, .050), (-.56, 0), (.56, 0), (1, .050))])
+            b = common.MeshBuilder(); bent(b, grid, .014, .004, "shin" + name, every=.16); near("shin" + name, "plate", b, on(name + "Leg"))
+            for q, z in enumerate((.185, .335)):
+                t = (.47 - z) / .403; near(f"legstrap{name}{q}", "web", leg_ring(legs, (-.018 - .049 * t, (.146 + .035 * t) * side), z - .014, z + .014, .007), on(name + "Leg"))
         # A thick sole: the outline of the boot, stood out a little.
         pts = [V((v.co.x, v.co.y)) for v in P["boots"].data.vertices if v.co.z < .075 and v.co.y * side > 0]; c = sum(pts, V((0, 0))) / len(pts); ring = []
         for k in range(10):
@@ -406,8 +417,9 @@ def build(model, shell_parts, head, src, root, gunmat):
         b = common.MeshBuilder(); lo, hi = ([b.vertex(V((p.x, p.y, z)), (0, 0, 1), (0, 0)) for p in ring] for z in (.002, .042)); S.grid_faces(b, [lo, hi], mat); b.face(lo[::-1], mat); b.face(hi, mat); near("sole" + name, "sole", b, lambda o, c=c: S.weights_rigid(o, src, (c.x - .03, c.y, .05)))
 
     # Belly: a band and a hanging plate with cut corners, below the belt.
-    fx = max(ray_x(coat, y, z) or 0 for y in (-.08, 0, .08) for z in (.78, .86, .93)) + .004; b = common.MeshBuilder(); bent(b, [[V((fx - d, y, z)) for y, d in ((-w, .030), (-w * .62, 0), (w * .62, 0), (w, .030))] for z, w in ((.868, .128), (.948, .134))], .012, .004, "belly", every=.2)
-    slab(b, [V((fx - .006, y, z)) for y, z in ((-.066, .742), (.066, .742), (.104, .785), (.108, .880), (-.108, .880), (-.104, .785))], (1, 0, 0), .012, .004, "belly"); near("belly", "plate", b, lambda o: tail_weights(o, z_top, z_hem, .55))
+    if not worker:
+        fx = max(ray_x(coat, y, z) or 0 for y in (-.08, 0, .08) for z in (.78, .86, .93)) + .004; b = common.MeshBuilder(); bent(b, [[V((fx - d, y, z)) for y, d in ((-w, .030), (-w * .62, 0), (w * .62, 0), (w, .030))] for z, w in ((.868, .128), (.948, .134))], .012, .004, "belly", every=.2)
+        slab(b, [V((fx - .006, y, z)) for y, z in ((-.066, .742), (.066, .742), (.104, .785), (.108, .880), (-.108, .880), (-.104, .785))], (1, 0, 0), .012, .004, "belly"); near("belly", "plate", b, lambda o: tail_weights(o, z_top, z_hem, .55))
     z_b = 1.005; belt = S.band(model + ".belt", coll, coat, z_b - .030, z_b + .030, .010, rings=1, n_ang=20, inner=False); S.weights_nearest(belt, src); add("belt", "web", belt); bv = S.bvh_of([belt], skip_arms=False)
 
     def kit(key, look, boxes, anchor):
@@ -416,14 +428,18 @@ def build(model, shell_parts, head, src, root, gunmat):
             S.kit_box(bb, m, size, c, bev)
         o = made(bb, f"{model}.{key}", coll); S.weights_rigid(o, src, anchor); return add(key, look, o)
     front_, back_, hi_ = (.1, 0, z_b), (-.14, 0, 1.12), (-.12, 0, 1.36)
-    kit("pouches", "pouch", [x for t in ((-58, -36, 36, 58) if job != "gunner" else (-54, 54)) for x in ((frame_at(bv, z_b, deg(t), .028), (.080, .050, .112), (0, 0, -.022), .007), (frame_at(bv, z_b, deg(t), .030), (.084, .056, .040), (0, 0, .020), .005))], front_)
-    kit("buckle", "steel", [(frame_at(bv, z_b, 0, .006), (.072, .012, .054), (0, 0, 0), .004)], front_); kit("bag", "pouch", [(frame_at(coat, z_b - .12, deg(-112), .044), (.19, .085, .19), (0, 0, 0), .014), (frame_at(coat, z_b - .12, deg(-112), .050), (.195, .090, .07), (0, 0, .065), .010)], (-.06, -.15, z_b - .06))
+    if not worker: kit("pouches", "pouch", [x for t in ((-58, -36, 36, 58) if job != "gunner" else (-54, 54)) for x in ((frame_at(bv, z_b, deg(t), .028), (.080, .050, .112), (0, 0, -.022), .007), (frame_at(bv, z_b, deg(t), .030), (.084, .056, .040), (0, 0, .020), .005))], front_)
+    kit("buckle", "steel", [(frame_at(bv, z_b, 0, .006), (.072, .012, .054), (0, 0, 0), .004)], front_)
+    if not worker: kit("bag", "pouch", [(frame_at(coat, z_b - .12, deg(-112), .044), (.19, .085, .19), (0, 0, 0), .014), (frame_at(coat, z_b - .12, deg(-112), .050), (.195, .090, .07), (0, 0, .065), .010)], (-.06, -.15, z_b - .06))
     add("bottle", "blanket", lump(coll, model + ".bottle", lambda g: g.lathe([(0, 0), (.046, 0), (.054, .014), (.054, .13), (.034, .165), (.020, .17), (.020, .195), (0, .195)], (-.130, .178, .800), (0, 0, 1), S.SET, n=8), src, anchor=(-.06, .15, z_b - .06)))
-    torso = S.bvh_of([jacket, P["chestL"], P["chestR"], P["back"]])
-    for side in (1, -1):
+    torso = S.bvh_of([jacket] + [P[k] for k in ("chestL", "chestR", "back") if k in P])
+    for side in ((1, -1) if not worker else ()):
         s = S.strap(f"{model}.strap{side}", coll, torso, [(.212, .088 * side, 1.378), (.185, .089 * side, 1.418), (.125, .094 * side, 1.450), (.03, .100 * side, 1.505), (-.08, .098 * side, 1.47), (-.145, .092 * side, 1.415)], .046, thick=.010, offset=.009, step=.04); S.weights_nearest(s, src); add(f"strap{side}", "web", s)
-    px = min(ray_x(body, y, 1.08, -1) or 0 for y in (-.1, 0, .1)) - .066; bx0 = min(v.co.x for v in P["back"].data.vertices)
-    if job != "flame":  # the blanket roll with his pick under it
+    px = min(ray_x(body, y, 1.08, -1) or 0 for y in (-.1, 0, .1)) - .066; bx0 = min(v.co.x for v in P["back"].data.vertices) if "back" in P else 0
+    if worker:  # the tool roll on his right hip (canvas round his small tools), two straps
+        add("tool", "blanket", lump(coll, model + ".tool", lambda g: g.lathe([(0, 0), (.040, 0), (.047, .012), (.047, .248), (.040, .26), (0, .26)], (-.13, -.235, .915), (1, 0, 0), S.SET, n=10), src, anchor=(0, -.17, .95)))
+        add("toolstraps", "web", lump(coll, model + ".toolstraps", lambda g: [g.ring_band((x, -.235, .915), (1, 0, 0), .046, .052, .024, S.SET, n=10) for x in (-.06, .07)], src, anchor=(0, -.17, .95)))
+    elif job != "flame":  # the blanket roll with his pick under it
         add("roll", "blanket", lump(coll, model + ".roll", lambda g: g.lathe([(0, 0), (.045, 0), (.060, .012), (.060, .358), (.045, .37), (0, .37)], (px, -.185, 1.065), (0, 1, 0), S.SET, n=10), src, anchor=back_))
     if job in ("rifle", "sergeant"):
         add("rollstraps", "web", lump(coll, model + ".rollstraps", lambda g: [g.ring_band((px, y, 1.065), (0, 1, 0), .058, .065, .030, S.SET, n=10) for y in (-.10, .10)], src, anchor=back_))
@@ -451,7 +467,7 @@ def build(model, shell_parts, head, src, root, gunmat):
             slab(b, [V((sx - .012, sy + y, z)) for y, z in ((-.15, 2.0), (.15, 2.0), (.15, 2.20), (.13, 2.22), (-.13, 2.22), (-.15, 2.20))], (n, 0, 0), .010, .003, "board")
         near("board", "accent", b, lambda o: S.weights_rigid(o, src, hi_)); hip = (0, .16, z_b - .04)
         add("cleaver", "steel", lump(coll, model + ".cleaver", lambda g: g.rings([[V((x, .272 + e, z)) for x, z in ((-.045, .60), (.05, .60), (.055, .86), (-.02, .88))] for e in (0, .006)], S.SET), src, anchor=hip)); add("cleaverwood", "wood", lump(coll, model + ".cleaverwood", lambda g: g.cyl((.015, .275, .865), (.02, .275, .995), .014, S.SET, n=6), src, anchor=hip))
-    for key, look, fn in GUNS[job] + (("sleeve", "sleeve", sleeve(model)),):
+    for key, look, fn in (GUNS[job] + (("sleeve", "sleeve", sleeve(model)),) if not worker else ()):  # the worker carries no weapon
         o = lump(coll, f"{model}.{key}", fn, src, bone="Rifle"); at = o.data.attributes.new("loc", "FLOAT_VECTOR", "POINT")
         for v in o.data.vertices:
             at.data[v.index].vector = v.co

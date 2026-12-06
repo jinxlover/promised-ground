@@ -1,0 +1,6 @@
+{
+  "_": "Build 4 (items 11, 12; looks only, read by the picture: CrowdKind.cs WorkLooks). dig: one stroke of the long shovel (s): the blade driven at 'drive', the earth thrown to his left at 'throw' (make_clips.py DIG keys); puffs of earth at the throw and the drive, their size (m) and life (s), made within puffFar m of the camera. shovel: shaft [thick, long], T-grip [wide, thick], blade [wide, long, thick] in metres, drawn within 'far' m. bundle: long handles on an Engineer's back (one comes out while he digs) and their length (m).",
+  "dig": { "loop": 1.6, "drive": 0.30, "throw": 0.95, "puffs": 3, "drivePuffs": 1, "puffSize": 0.6, "puffLife": 1.2, "puffFar": 250 },
+  "shovel": { "shaft": [0.035, 1.05], "grip": [0.14, 0.03], "blade": [0.16, 0.26, 0.012], "far": 160 },
+  "bundle": { "handles": 3, "length": 1.2 }
+}

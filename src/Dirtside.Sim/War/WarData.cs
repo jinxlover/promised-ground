@@ -58,10 +58,12 @@ public sealed partial class BattleData
     /// <param name="LineStep">Metres of a bank or trench line that one price pays for.</param>
     /// <param name="Longest">The longest bank or trench line one order draws.</param>
     /// <param name="DugStrike">Share of a bug's blow that reaches a man standing in a dug trench line (it must reach down to him).</param>
+    /// <param name="HandDig">Build 4: how fast a worker digs a bank or trench line, as a share of one man of an Engineer team.</param>
+    /// <param name="HandsPerLine">Build 4: most workers on one line given to them.</param>
     /// <param name="DugBlast">Share of a blast's splinters that reach a man in a dug trench line, unless it falls right beside him.</param>
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float RefillReach, float DeadLie,
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
-        float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300);
+        float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8);
 
     /// <summary>One place inside a bunker. X, Z: metres from its middle (+Z the front); Yaw: the way he looks, radians from the front; Arc: degrees he may shoot across. Kind: "mg", "rifle", "door" or "wait".</summary>
     public sealed record PortData(string Name, float X, float Z, float Yaw, float Arc, string Kind);

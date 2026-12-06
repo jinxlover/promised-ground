@@ -12,7 +12,11 @@ namespace Dirtside.Crowd;
 
 /// <summary>What a kind says about its paint (docs/BODIES.md, "paint"): what is under it, and where the number goes
 /// (metres on the resting body: towards his own left, up, wide, high; none: zero wide).</summary>
-public sealed record CrowdCoat(string Masks, Vector3 Bare, Vector3 Rim, Vector4 Number);
+public sealed record CrowdCoat(string Masks, Vector3 Bare, Vector3 Rim, Vector4 Number)
+{
+    /// <summary>Build 4 (the worker's smock): the colour of the mask's band channel for this kind alone (w 1), instead of the army's band (w 0). body.json "paint" "own".</summary>
+    public Vector4 Own { get; init; }
+}
 
 /// <summary>The colour schemes of human armies (data/paint/schemes.json), as crowd.frag reads them: eight vec4 each.</summary>
 public static class PaintSchemes

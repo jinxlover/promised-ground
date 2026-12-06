@@ -102,7 +102,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             // Paint: four rows for each painted kind (bare, rim, number), then the schemes.
             var painted = new List<CrowdCoat>(); for (var k = 0; k < kinds.Length; k++) if (kinds[k].Source.Coat is { } coat) { var at = painted.FindIndex(p => p.Masks == coat.Masks); if (at < 0) { at = painted.Count; painted.Add(coat); } _maskOf[k] = at; }
             if (painted.Count > PaintSchemes.MostKinds) throw new InvalidOperationException($"more than {PaintSchemes.MostKinds} kinds wear paint"); var table = new Vector4[PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length]; PaintSchemes.Table.CopyTo(table, PaintSchemes.MostKinds * 4);
-            for (var k = 0; k < painted.Count; k++) { table[k * 4] = new Vector4(painted[k].Bare, 0); table[k * 4 + 1] = new Vector4(painted[k].Rim, 0); table[k * 4 + 2] = painted[k].Number; }
+            for (var k = 0; k < painted.Count; k++) { table[k * 4] = new Vector4(painted[k].Bare, 0); table[k * 4 + 1] = new Vector4(painted[k].Rim, 0); table[k * 4 + 2] = painted[k].Number; table[k * 4 + 3] = painted[k].Own; }
             _masks = new PaintMasks(gpu, [.. painted.Select(p => p.Masks)]); _paint = GpuBuffer.CreateStatic<Vector4>(gpu, table, VkBufferUsageFlags.StorageBufferBit);
 
             const VkShaderStageFlags both = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;

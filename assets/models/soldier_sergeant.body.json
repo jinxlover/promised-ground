@@ -47,15 +47,64 @@
    "others": [
     "die_face"
    ]
+  },
+  "Dig": {
+   "clip": "dig"
   }
  },
  "parts": [
-  { "name": "rifle", "joints": ["Rifle"] },
-  { "name": "arm_l", "joints": ["LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2"] },
-  { "name": "arm_r", "joints": ["RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2"] },
-  { "name": "leg_l", "joints": ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"] },
-  { "name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"] },
-  { "name": "head", "joints": ["Head"] }
+  {
+   "name": "rifle",
+   "joints": [
+    "Rifle"
+   ]
+  },
+  {
+   "name": "arm_l",
+   "joints": [
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "LeftHandThumb1",
+    "LeftHandIndex1",
+    "LeftHandIndex2"
+   ]
+  },
+  {
+   "name": "arm_r",
+   "joints": [
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "RightHandThumb1",
+    "RightHandIndex1",
+    "RightHandIndex2"
+   ]
+  },
+  {
+   "name": "leg_l",
+   "joints": [
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase"
+   ]
+  },
+  {
+   "name": "leg_r",
+   "joints": [
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ]
+  },
+  {
+   "name": "head",
+   "joints": [
+    "Head"
+   ]
+  }
  ],
  "sockets": {
   "muzzle": "Rifle",

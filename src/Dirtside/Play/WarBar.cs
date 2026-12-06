@@ -129,8 +129,12 @@ public sealed class WarBar : IPlayPart
     private bool Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
     {
         var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (!line) _from = null; return false; } if (!g.CanPay) { Say(Price(k.Cost, "Not enough: needs ")); if (!line) _from = null; return false; }
-        c.Battle.Give(o with { Group = Team(c) }); c.Deeds.Did("place " + k.Name); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+        c.Battle.Give(o with { Group = Diggers(c, k) }); c.Deeds.Did("place " + k.Name); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
+    /// <summary>Build 4 (the owner: workers dig too): a bank or trench line goes to the workers when "Workers dig it" is chosen, else to the chosen Engineers or whoever is free.</summary>
+    private bool _byHands;
+    private int Diggers(PlayContext c, in BuildingInfo k) => _byHands && k.Does.IsDug() && _war is { WorkersGroup: >= 0 and var hands } ? hands : Team(c);
+
     /// <summary>The first chosen group of Engineers or Ploughs, or -1.</summary>
     private int Team(PlayContext c)
     {
@@ -164,6 +168,7 @@ public sealed class WarBar : IPlayPart
                 var off = k.Locked != "" ? $"First research: {k.Locked}" : null; if (ui.Button($"{key}{k.Shown}", 176, off)) Pick(c, k);
             }
             ui.Space(2); if (c.Planning >= 0 && Planned(c) is { } p) ui.Text($"{p.Shown}: {p.Means} Costs {Price(p.Cost)}.", Ui.Bone, 14);
+            if (c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: workers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Free workers dig the lines you draw now" : "Engineers dig the lines you draw now"); } }
             Making(c, ui);
         }
         ui.EndPanel();
@@ -225,7 +230,7 @@ public sealed class WarBar : IPlayPart
     private string Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
         if (!_guess.Can) return _guess.Why; if (!_guess.CanPay) return Price(k.Cost, "Not enough: needs ");
-        var price = Price(k.Cost); var words = !line ? $"{k.Shown}: {price}, {_guess.Seconds:0} s for one team of Engineers" : _from is null ? $"{k.Shown}: click where it begins" : $"{k.Shown}, {Vector2.Distance(a, here):0} m{(price == "nothing" ? "" : $": {price} each {_step:0} m")}, {_guess.Seconds:0} s for one team of Engineers";
+        var price = Price(k.Cost); var words = !line ? $"{k.Shown}: {price}, {_guess.Seconds:0} s for one team of Engineers" : _from is null ? $"{k.Shown}: click where it begins" : $"{k.Shown}, {Vector2.Distance(a, here):0} m{(price == "nothing" ? "" : $": {price} each {_step:0} m")}, {(_byHands && k.Does.IsDug() ? "dug by free workers" : $"{_guess.Seconds:0} s for one team of Engineers")}";
         if (k.Does == Purpose.Mine && _guess.Patch >= 0)
         {
             if (_war!.Tick - _patchesAt >= 20) { _patchesAt = _war.Tick; _patchesN = _war.CopyPatches(_patches); }

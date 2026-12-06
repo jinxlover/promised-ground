@@ -21,7 +21,8 @@ G2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # game 
 
 # LOD1: what is kept, and about how many triangles of it.
 MIDDLE = {"jacket": 300, "trousers": 110, "boots": 110, "hands": 110, "face": 90, "coat": 190, "helmet": 100, "browband": 14, "chestL": 34, "chestR": 34, "band1": 36, "band2": 28, "back": 48, "collar": 28, "shoulderL": 40, "shoulderR": 40, "stripL": 14, "stripR": 14,
-          "kneeLeft": 24, "kneeRight": 24, "shinLeft": 26, "shinRight": 26, "belly": 28, "pouches": 44, "bag": 12, "roll": 30, "drum": 50, "flask": 44, "apron": 46, "visor": 24, "board": 12, "staff": 8, "cleaver": 10, "gun": 120, "stock": 56, "sleeve": 22, "bayonet": 10, "gunbelt": 60, "extra0": 12, "extra1": 12, "bracer": 14, "belt": 24, "strap1": 12, "strap-1": 12}
+          "kneeLeft": 24, "kneeRight": 24, "shinLeft": 26, "shinRight": 26, "belly": 28, "pouches": 44, "bag": 12, "roll": 30, "drum": 50, "flask": 44, "apron": 46, "visor": 24, "board": 12, "staff": 8, "cleaver": 10, "gun": 120, "stock": 56, "sleeve": 22, "bayonet": 10, "gunbelt": 60, "extra0": 12, "extra1": 12, "bracer": 14, "belt": 24, "strap1": 12, "strap-1": 12,
+          "smock": 300, "cap": 140, "tool": 30, "toolstraps": 12}  # Build 4: the worker
 
 
 def join(objs, name, root):
@@ -73,18 +74,26 @@ def far_body(P, root):
     def torso(p):
         return src.sample(p, True, 4)
     arm = [any(x in S.ARM_BONES and y > .4 for x, y in w.items()) for w in S.group_weights(P["jacket"])]
-    hull("far.helmet", [v for v in verts("helmet") if v.z > 1.60], 28, one("Head"), "helmet"); hull("far.band", verts("browband"), 12, one("Head"), "browband"); hull("far.face", [v for v in verts("face") if v.x > .05 and 1.53 < v.z < 1.70], 8, one("Head"), "face")
-    hull("far.torso", [V(v.co) for v, a in zip(P["jacket"].data.vertices, arm) if not a and v.co.z < 1.50] + verts("band1", "back"), 26, torso, "band1"); hull("far.chest", verts("chestL", "chestR"), 14, torso, "chestL")
+    if "helmet" in P:
+        hull("far.helmet", [v for v in verts("helmet") if v.z > 1.60], 28, one("Head"), "helmet"); hull("far.band", verts("browband"), 12, one("Head"), "browband")
+    else:  # the worker's round knit cap: his head is the first thing that tells him from a soldier
+        hull("far.cap", verts("cap"), 24, one("Head"), "cap")
+    hull("far.face", [v for v in verts("face") if v.x > .05 and 1.53 < v.z < 1.70], 8, one("Head"), "face")
+    hull("far.torso", [V(v.co) for v, a in zip(P["jacket"].data.vertices, arm) if not a and v.co.z < 1.50] + verts("band1", "back", "smock"), 26, torso, "band1" if "band1" in P else "smock")
+    if "chestL" in P:
+        hull("far.chest", verts("chestL", "chestR"), 14, torso, "chestL")
     hull("far.coatL", [v for v in verts("coat") if v.y > -.01], 14, like("coat"), "coat"); hull("far.coatR", [v for v in verts("coat") if v.y < .01], 14, like("coat"), "coat")
     for k in ("shoulderL", "shoulderR"):
         hull("far." + k, verts(k), 10, like(k), k)
-    job = [k for k in ("drum", "flask", "roll") if k in P][0]; hull("far.job", verts(job), 14, like(job), job); hull("far.gun", verts("gun", "sleeve"), 14, one("Rifle"), "gun"); hull("far.stock", verts("stock"), 6, one("Rifle"), "stock")
+    job = [k for k in ("drum", "flask", "roll", "tool") if k in P][0]; hull("far.job", verts(job), 14, like(job), job)
+    if "gun" in P:  # the worker has none
+        hull("far.gun", verts("gun", "sleeve"), 14, one("Rifle"), "gun"); hull("far.stock", verts("stock"), 6, one("Rifle"), "stock")
     for k, n in (("board", 8), ("apron", 10)):
         if k in P:
             hull("far." + k, verts(k), n, like(k), k)
     J = {"s": (-.006, .166, 1.407), "e": (0, .309, 1.145), "h": (.085, .41, .88), "k": (.0, .125, .60), "f": (-.067, .181, .02)}
     for s, side in ((1, "Left"), (-1, "Right")):
-        for a, b, ra, rb, bone, lk in (("s", "e", .075, .062, "Arm", "jacket"), ("e", "h", .064, .046, "ForeArm", "jacket"), ("k", "f", .095, .075, "Leg", "shin" + side)):
+        for a, b, ra, rb, bone, lk in (("s", "e", .075, .062, "Arm", "jacket"), ("e", "h", .064, .046, "ForeArm", "jacket"), ("k", "f", .095, .075, "Leg", "shin" + side if "shin" + side in P else "trousers")):
             A, B = (V((J[n][0], J[n][1] * s, J[n][2])) for n in (a, b)); d = (B - A).normalized(); u = d.cross(V((1, 0, 0))).normalized(); q = d.cross(u)
             pts = [c + (u * math.cos(t) + q * math.sin(t)) * r for c, r in ((A, ra), (B, rb)) for t in (0, 2.1, 4.2)] + ([B + V((.16, .02 * s, .005)), B + V((.16, -.03 * s, .005))] if bone == "Leg" else [])
             hull(f"far.{side}{bone}", pts, 10, lambda p, n=side + bone, sd=side: {n: 1.0} if p.z < .50 or "Leg" not in n else {sd + "UpLeg": 1.0}, lk)
@@ -156,6 +165,7 @@ def main():
                 o.data.color_attributes.remove(c)
         S.log({n: common.triangle_count(P[n]) for n in order}, sum(common.triangle_count(o) for o in parts)); common.unwrap_own(parts, margin_px=8, size=size)
         for n, k in (("face", 2.0), ("eyes", 4.0), ("sleeve", 1.5)):  # what one looks at gets more of the map
+            if n not in P: continue
             d = P[n].data.uv_layers.active.data; a = np.zeros(len(d) * 2, np.float32); d.foreach_get("uv", a); d.foreach_set("uv", a * k)
         S.repack(parts, [P[n] for n in order if n.endswith("in") or n.startswith("sole")], .3); lod0 = join(parts, "LOD0", root); common.texel_density([lod0], model, size=size)
         if "--no-bake" not in args:
@@ -188,7 +198,7 @@ def main():
         export(lods, arm, model); finals[model] = lods
         for i, o in enumerate(lods):
             o.name = f"{model}.{i}"
-    arm.hide_render = shell.hide_render = True; suit_paint.review(arm, finals, out, ["rest", "aim@0.3", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"]); sys.stdout.flush(); os._exit(0)
+    arm.hide_render = shell.hide_render = True; suit_paint.review(arm, finals, out, ["rest", "dig@0.0", "dig@0.2", "dig@0.6", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"] if "worker" in finals else ["rest", "aim@0.3", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"]); sys.stdout.flush(); os._exit(0)
 
 
 if __name__ == "__main__":

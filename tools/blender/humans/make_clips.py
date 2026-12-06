@@ -5,7 +5,8 @@
 Every kind gets its own files assets/anim/<kind>_<clip>.wlanim. Travelling clips are put in place (root forward motion taken
 out, speed printed). New here, built from the library's poses: stand_aim (standing legs of idle_ready under the aiming upper body
 of kneel_aim), stand_fire and burst (recoil on top of it), reload, flinch, die_back and die_side (keyed falls, kept on the ground).
-Then writes assets/models/<kind>.body.json.
+Build 4 (items 11, 12): dig (a long shovel, 1.6 s: set, drive, lever, throw to his left; the Rifle joint carries the shovel prop), and the worker's own clips: arms that
+hang and swing free, nothing in his hands but the shovel when he digs. Then writes assets/models/<kind>.body.json and worker.body.json.
 """
 import json, math, os, struct
 import numpy as np
@@ -147,6 +148,56 @@ def keyed(base, off, keys, frames, loops=0, ground=False):
     return out
 
 
+def aim_bone(c, t, joint, child, want, off):
+    """Turns a joint by the least turn so the bone to its child points along `want` (model axes: forward +X, up +Y, right +Z)."""
+    _, P = world(c, t, off); have = P[child] - P[joint]; have = have / np.linalg.norm(have); w = np.array(want, float); w /= np.linalg.norm(w); axis = np.cross(have, w); s = np.linalg.norm(axis)
+    if s < 1e-6: return
+    local_turn(c, t, joint, turn(axis, math.degrees(math.atan2(s, float(have.dot(w))))), off)
+
+
+def curve(keys, u):
+    """Smoothstep through [(u, value...)], u in 0..1 and looping (the last key should equal the first)."""
+    for (u0, *a), (u1, *b) in zip(keys, keys[1:]):
+        if u0 <= u <= u1:
+            x = (u - u0) / max(1e-9, u1 - u0); x = x * x * (3 - 2 * x); return [p + (q - p) * x for p, q in zip(a, b)]
+    return list(keys[-1][1:])
+
+
+# Build 4: one stroke of a long shovel, 1.6 s (S-workers-digging.md 4): blade set in front, drive and push, lever and lift, a twist of the chest to throw the earth to his
+# left at 0.95 s (assets/anim/work.json "throw"), recover. Keys: (share of the stroke, arms down from the aim in degrees, lean forward, twist to his left).
+DIG = [(0, 40, 12, 0), (.19, 74, 30, 0), (.28, 80, 33, 0), (.44, 55, 20, 0), (.59, 26, 8, 40), (.81, 36, 11, 10), (1, 40, 12, 0)]
+WORK = [(0, 40, 12, 0), (.25, 66, 26, 0), (.5, 48, 18, 0), (.75, 62, 24, 0), (1, 40, 12, 0)]  # the worker's work at a building: the stroke without the throw
+
+
+def stroke(aim, off, keys, seconds=1.6):
+    """Both hands keep their grip on the long handle (the aim's hold on the rifle) while the arms turn about the shoulders, the back bends and the chest twists."""
+    n = int(round(seconds * aim["fps"])) + 1; c = dict(aim); c["q"] = np.repeat(aim["q"][:1], n, 0).copy(); c["root"] = np.repeat(aim["root"][:1], n, 0).copy(); c["loops"] = 1
+    for t in range(n):
+        down, lean, twist = curve(keys, t / (n - 1))
+        for j, share in (("Spine", .45), ("Spine1", .55)): local_turn(c, t, j, turn([0, 0, 1], -lean * share), off)
+        local_turn(c, t, "Spine2", turn([0, 1, 0], twist), off); local_turn(c, t, "Head", turn([0, 0, 1], -down * .18 + lean * .4), off)
+        _, P = world(c, t, off); axis = P["RightArm"] - P["LeftArm"]
+        for j in ("LeftArm", "RightArm"): local_turn(c, t, j, turn(axis, -(down - 0)), off)
+    c["q"][-1], c["root"][-1] = c["q"][0], c["root"][0]; return c
+
+
+def free_arms(base, off, swing=None, hold=None):
+    """The worker's arms, which hold nothing: they hang beside him (swing: per frame, -1..1, his left arm forward when +), or rest on his knees (hold)."""
+    c = {k: (v.copy() if hasattr(v, "copy") else v) for k, v in base.items()}
+    for t in range(len(c["q"])):
+        for side, z in (("Left", -1), ("Right", 1)):
+            if hold is not None: up, fore = (hold[0], hold[1], .10 * z), (hold[2], hold[3], .02 * z)
+            else:
+                k = (swing[t] if swing is not None else 0) * (1 if side == "Left" else -1); up = (.04 + .55 * k, -1, .16 * z); fore = (.30 + .9 * max(0, k) + (.5 if swing is not None else 0), -1 + (.4 if swing is not None else 0), .05 * z)
+            aim_bone(c, t, side + "Arm", side + "ForeArm", up, off); aim_bone(c, t, side + "ForeArm", side + "Hand", fore, off)
+    return c
+
+
+def step_phase(run, off):
+    """For a walk: -1..1, how far his left foot is ahead of his right (his left arm swings the other way)."""
+    d = np.array([world(run, t, off)[1]["LeftFoot"][0] - world(run, t, off)[1]["RightFoot"][0] for t in range(len(run["q"]))]); return d / max(1e-6, np.abs(d).max())
+
+
 def main():
     lib = {n: read(n) for n in ("idle_ready", "kneel_aim", "kneel_fire", "run", "crouch_walk", "prone_crawl", "prone_aim", "throw_grenade", "to_prone", "from_prone")}
     off = rest_offsets(lib["run"]["names"], lib["run"]["parents"]); made, speed = {}, {}
@@ -174,16 +225,29 @@ def main():
              {"name": "leg_l", "joints": ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]},
              {"name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
              {"name": "head", "joints": ["Head"]}]
+    made["dig"] = stroke(aim, off, DIG)
     for kind in KINDS:
         names = [n for n in made if not (n == "burst" and kind == "soldier_rifle") and not (n == "fire" and kind == "soldier_gunner")]
         for n in names: write(os.path.join(ANIM, f"{kind}_{n}.wlanim"), made[n])
         acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "crouch_walk", "speed": round(speed["crouch_walk"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
                 "TakeCover": {"clip": "cover"}, "Aim": {"clip": "aim"}, "Fire": {"clip": "burst" if kind == "soldier_gunner" else "fire"}, "Reload": {"clip": "reload"}, "Throw": {"clip": "throw"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"},
-                "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}}
+                "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Dig": {"clip": "dig"}}
         json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, MUZZLE[kind], 0.018],
                    "looks": {"standard": {}}, "glow": [0, 0, 0],
                    "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "number": [0.085, 1.335, 0.105, 0.085]}}, open(os.path.join(MODELS, kind + ".body.json"), "w"), indent=1)
-    print({k: round(v, 2) for k, v in speed.items()}, {n: len(c["q"]) for n, c in made.items()})
+    # Build 4: the worker (items 11, 12). His own clips on the same skeleton: arms free, no gun; the long shovel only while he digs.
+    widle = free_arms(made["idle"], off); w = {"idle": widle, "run": free_arms(made["run"], off, swing=-step_phase(made["run"], off)), "cover": free_arms(made["cover"], off, hold=(.55, -1, .8, -.7)),
+         "prone": made["prone"], "prone_crawl": made["prone_crawl"], "emerge": made["emerge"], "dig": made["dig"], "work": stroke(aim, off, WORK, 1.4)}
+    w["flinch"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16), (Y, 10)], "Head": [(Z, -10)], "LeftUpLeg": [(Z, 10)], "RightUpLeg": [(Z, 12)], "LeftLeg": [(Z, -18)], "RightLeg": [(Z, -20)]}, (-.03, -.06, 0)), (15, {}, (0, 0, 0))], 16)
+    w["die"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, 14)], "Head": [(Z, 14)]}, (-.05, 0, 0)), (12, give, (-.16, -.34, 0)), (25, back, (-.55, -.7, 0), rest), (31, flat, (-.6, -.72, 0), rest)], 36, ground=True)
+    w["die_face"] = keyed(widle, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16)], "Head": [(Z, -20)]}, (0, -.03, 0)), (15, {**give, "Spine1": [(Z, -34)], "Head": [(Z, -26)]}, (.06, -.42, .03)), (26, {**face, "Hips": [(Y, -24), (Z, -76)]}, (.5, -.7, .05), rest), (32, face, (.54, -.74, .05), rest)], 38, ground=True)
+    for n, c in w.items(): write(os.path.join(ANIM, f"worker_{n}.wlanim"), c)
+    acts = {"Idle": {"clip": "idle"}, "Walk": {"clip": "run", "speed": round(speed["run"], 3)}, "Run": {"clip": "run", "speed": round(speed["run"], 3)}, "Crawl": {"clip": "prone_crawl", "speed": round(speed["prone_crawl"], 3)},
+            "TakeCover": {"clip": "cover"}, "Emerge": {"clip": "emerge"}, "Flinch": {"clip": "flinch"}, "Wounded": {"clip": "prone"}, "Dead": {"clip": "die", "hold": True, "others": ["die_face"]}, "Work": {"clip": "work"}, "Dig": {"clip": "dig"}}
+    json.dump({"height": 1.85, "radius": 0.4, "acts": acts, "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",
+               "stowed": ["rifle"], "parts": PARTS, "sockets": {"muzzle": "Rifle", "load": "Spine2", "head": "Head"}, "muzzle": [0, 0.66, 0.018], "looks": {"standard": {}}, "glow": [0, 0, 0],
+               "paint": {"zones": "soldier", "bare": [0.07, 0.06, 0.05], "rim": [0.42, 0.38, 0.31], "own": [0.62, 0.60, 0.55]}}, open(os.path.join(MODELS, "worker.body.json"), "w"), indent=1)
+    print({k: round(v, 2) for k, v in speed.items()}, {n: len(c["q"]) for n, c in made.items()}, {n: len(c["q"]) for n, c in w.items()})
 
 
 main()

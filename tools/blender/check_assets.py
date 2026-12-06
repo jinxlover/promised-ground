@@ -161,7 +161,7 @@ def budget(name, lod):
         return 40000 if lod == "LOD0" else 12000
     if body_of(name) in BODY_BUDGET:
         return 8000 if name.endswith(".gore") else BODY_BUDGET[body_of(name)][("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]
-    if name.startswith("soldier_"):
+    if name.startswith(("soldier_", "worker")):  # Build 4: the worker is built as the soldiers are
         return 30000 if lod == "LOD0" else 8000
     if name.startswith("tree_"):
         return 60000 if lod == "LOD0" else 20000
@@ -176,12 +176,12 @@ def budget(name, lod):
 
 def own_max_size(name):
     """Largest map side for a model's own sets."""
-    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_")) else 1024
+    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) else 1024
 
 
 def own_min_density(name):
     """Texel density floor in pixels per metre (LOD0, average over each set), or None."""
-    if name.startswith("soldier_"):
+    if name.startswith(("soldier_", "worker")):
         return 512
     if name.startswith("weapon_"):
         return 1024

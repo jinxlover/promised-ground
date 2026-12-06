@@ -18,7 +18,9 @@ LOOK = {
     "plate": ("shell", G, 1), "panel": ("shell", G, 3), "accent": ("shell", G, 4), "band": ("shell", G, 5), "coat": ("quilt", G, 2),
     "trousers": ("cloth", (66, 60, 52), 0), "scarf": ("cloth", (62, 59, 54), 0), "web": ("cloth", (84, 70, 54), 0), "blanket": ("cloth", (88, 84, 75), 0), "lining": ("cloth", (42, 38, 34), 0),
     "boots": ("leather", (60, 46, 37), 0), "sole": ("leather", (34, 29, 25), 0), "pouch": ("leather", (92, 71, 52), 0), "gloves": ("leather", (72, 58, 46), 0), "hide": ("leather", (104, 82, 62), 0),
-    "skin": ("skin", (190, 142, 114), 0), "eyes": ("eyes", (206, 198, 186), 0), "gun": ("steel", (66, 65, 66), 0), "sleeve": ("steel", (72, 71, 72), 0), "steel": ("steel", (112, 109, 104), 0), "wood": ("wood", (112, 72, 44), 0), "brass": ("steel", (176, 130, 62), 0)}
+    "skin": ("skin", (190, 142, 114), 0), "eyes": ("eyes", (206, 198, 186), 0), "gun": ("steel", (66, 65, 66), 0), "sleeve": ("steel", (72, 71, 72), 0), "steel": ("steel", (112, 109, 104), 0), "wood": ("wood", (112, 72, 44), 0), "brass": ("steel", (176, 130, 62), 0),
+    # Build 4, the worker: his pale canvas smock is zone 5 (the mask's band channel), which his kind colours with its own colour (worker.body.json "paint" "own"), not the army's band.
+    "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0)}
 
 
 def lin(c):
@@ -198,11 +200,11 @@ def review(arm, finals, out, clips):
         for o in lods:
             at = o.data.attributes.new("restco", "FLOAT_VECTOR", "POINT"); at.data.foreach_set("vector", np.array([v.co[:] for v in o.data.vertices], np.float32).ravel()); o.hide_render = True
         for j, clip in enumerate(clips + ["LOD1", "LOD2", "LIME"]):
-            lod = lods[int(clip[3])] if clip.startswith("LOD") else lods[0]; rig = arm.copy(); sc.collection.objects.link(rig); v = lod.copy(); v.data = lod.data.copy(); v.data.materials.clear(); v.data.materials.append(mats["limekiln" if clip == "LIME" else "registry"]); sc.collection.objects.link(v); v.hide_render = False; v.parent = rig; v.modifiers["Armature"].object = rig; c, f = clip.split("@") if "@" in clip else ("aim", "0.5")
+            lod = lods[int(clip[3])] if clip.startswith("LOD") else lods[0]; rig = arm.copy(); sc.collection.objects.link(rig); v = lod.copy(); v.data = lod.data.copy(); v.data.materials.clear(); v.data.materials.append(mats["limekiln" if clip == "LIME" else "registry"]); sc.collection.objects.link(v); v.hide_render = False; v.parent = rig; v.modifiers["Armature"].object = rig; c, f = clip.split("@") if "@" in clip else ("idle" if model == "worker" else "aim", "0.5")
             if clip != "rest":
-                S.pose_rig(rig, S.clip_skin_matrices(f"{'soldier_gunner' if model == 'soldier_gunner' else 'soldier_rifle'}_{c}", float(f)))
+                S.pose_rig(rig, S.clip_skin_matrices(f"{model if model in ('soldier_gunner', 'worker') else 'soldier_rifle'}_{c}", float(f)))
             rig.location = (k * -1.9, -j * 1.35, 0); v["col"] = j; v["row"] = k
-    n = len(clips) + 3; mid = (-.9 * (len(finals) - 1), -(n - 1) * .675, .9); bpy.context.view_layer.update(); tag = "_".join(m.split("_")[1] for m in finals)
+    n = len(clips) + 3; mid = (-.9 * (len(finals) - 1), -(n - 1) * .675, .9); bpy.context.view_layer.update(); tag = "_".join(m.split("_")[-1] for m in finals)
     S.shoot(cam, os.path.join(out, f"{tag}_row.png"), mid, 14, 12, 8.5 + n, res=(1900, 700), lens=62); S.shoot(cam, os.path.join(out, f"{tag}_rowback.png"), mid, 194, 16, 8.5 + n, res=(1900, 700), lens=62)
     for r in [o for o in sc.objects if "col" in o]:
         r.hide_render = r["col"] > 0 or r["row"] > 0
