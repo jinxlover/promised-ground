@@ -92,7 +92,7 @@ public sealed class WarYard : ILivePart
         if (!bugs && _built <= 0) { lot.Big = 0; return; }
         Put(0, -deep, 0, w, deep + 0.12f, d, bugs ? earth : new Vector3(0.20f, 0.185f, 0.16f)); if (_built < 1) { if (bugs) Rails(w, d, h, _built); _high = MathF.Max(0.15f, _built * h); }
         // The front: a pale path to a dark door. Every building has it, whatever it is.
-        if (k.Does is not (Purpose.Gun or Purpose.Bunker)) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
+        if (k.Does is not (Purpose.Gun or Purpose.Bunker or Purpose.Crate)) { Put(0, -deep, d + 1.6f, MathF.Min(w * 0.3f, 2.4f), deep + 0.08f, 1.6f, pale * 0.75f); Put(0, 0, d + 2.4f, MathF.Min(w * 0.3f, 2.4f) * 1.3f, 0.16f, 0.22f, team, 0, 0); }
         switch (k.Does)
         {
             case Purpose.Headquarters when !bugs: Ship(w, d, h, main, team, steel, busy); break;
@@ -103,6 +103,7 @@ public sealed class WarYard : ILivePart
             case Purpose.Depot:
                 Put(0, 0, -d * 0.92f, w, h * 0.55f, d * 0.08f, main); Put(-w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); Put(w * 0.94f, 0, 0, w * 0.06f, h * 0.55f, d, main); for (var i = 0; i < 4; i++) Put((i & 1) == 0 ? -w * 0.94f : w * 0.94f, 0, i < 2 ? -d * 0.94f : d * 0.94f, 0.14f, h, 0.14f, steel); Put(0, h - 0.2f, -d * 0.45f, w, 0.2f, d * 0.55f, main * 1.3f); Put(0, h - 0.12f, d * 0.08f, w, 0.16f, 0.14f, team, 0, 0); break;
             case Purpose.Gun: Ring(w, d, h, new Vector3(0.20f, 0.15f, 0.09f)); break;
+            case Purpose.Crate: Put(0, 0, 0, w * 0.95f, h * 0.82f, d * 0.95f, main); Put(0, h * 0.82f, 0, w * 0.97f, h * 0.18f, d * 0.97f, main * 0.5f); break; // v0.1.1 (A2): an olive-drab box with a darker lid
             case Purpose.Bunker when !bugs: Bunker(w, d, h, deep, main, team, steel, pale); break;
             case Purpose.Mine: Ring(w, d, h * 0.5f, main); Put(-w * 0.4f, 0, -d * 0.4f, w * 0.35f, h, d * 0.3f, main * 0.8f, 0, 1, 0.5f); Put(0, h * 0.5f, -d * 0.86f, w * 0.5f, 0.2f, d * 0.08f, team, 0, 0); break;
             case Purpose.Farm: for (var i = 0; i < 7; i++) { var a = i * 0.9f; Put(MathF.Cos(a) * w * 0.58f, 0.1f, MathF.Sin(a) * d * 0.58f, w * 0.20f, 0.6f + h * 0.5f * _d.Unit(), d * 0.20f, i % 2 == 0 ? main : new Vector3(0.34f, 0.19f, 0.02f), 0, 1, a); } Put(0, 0.1f, 0, w * 0.2f, h, d * 0.2f, team * 0.7f, 0, 1, 0.78f); break;
