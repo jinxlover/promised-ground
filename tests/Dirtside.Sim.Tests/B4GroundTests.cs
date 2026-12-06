@@ -51,12 +51,14 @@ public class B4GroundTests : IDisposable
     public void TheFloorIsTheSameAfterLoading()
     {
         using var s = BattleSim.NewWar(3, new WarSetup(8000, 0, Squads: 0, Bugs: 0)); s.Step(); var crater = typeof(BattleSim).GetMethod("CraterAt", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        s.Building(s.War.Ours, out var ship); float x0 = ship.X - 260, z0 = ship.Z + 40; var d = new Dice(9);
-        for (var i = 0; i < 60; i++) { crater.Invoke(s, [x0 + d.Range(-6, 6), z0 + d.Range(-6, 6), 6.8f, MathF.Cbrt(6.8f), false, 0f]); if (i % 10 == 9) s.Step(); } for (var i = 0; i < 40; i++) s.Step();
-        Assert.True(s.Earth.HasLow); var places = new List<(double X, double Z)>(); for (var i = 0; i < 40; i++) places.Add((d.Range(-7000, 7000), d.Range(-7000, 7000))); for (var i = 0; i < 20; i++) places.Add((x0 + d.Range(-8, 8), z0 + d.Range(-8, 8)));
-        var floors = places.Select(p => s.Earth.Floor(p.X, p.Z)).ToArray(); var heights = places.Select(p => s.Earth.Height(p.X, p.Z)).ToArray(); Assert.Contains(heights[40..], h => h < s.Earth.Base(x0, z0) - 0.5f);
+        s.Building(s.War.Ours, out var ship); float x0 = ship.X - 260, z0 = ship.Z + 40; var d = new Dice(9); void Shell() => crater.Invoke(s, [x0 + d.Range(-6, 6), z0 + d.Range(-6, 6), 6.8f, MathF.Cbrt(6.8f), false, 0f]);
+        for (var i = 0; i < 60; i++) { Shell(); if (i % 10 == 9) s.Step(); } for (var i = 0; i < 40; i++) s.Step();
+        for (var i = 0; i < 40; i++) Shell(); Assert.True(s.Earth.SlumpsWaiting > 0, "a barrage in one tick leaves slumps waiting"); Assert.True(s.Earth.HasLow);
+        var places = new List<(double X, double Z)>(); for (var i = 0; i < 40; i++) places.Add((d.Range(-7000, 7000), d.Range(-7000, 7000))); for (var i = 0; i < 30; i++) places.Add((x0 + d.Range(-9, 9), z0 + d.Range(-9, 9)));
+        var floors = places.Select(p => s.Earth.Floor(p.X, p.Z)).ToArray();
         Directory.CreateDirectory(_folder); var file = Path.Combine(_folder, "ground.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 5), 1, "", "test")).Write(file);
-        using var l = WarSave.Load(file); for (var i = 0; i < places.Count; i++) { Assert.Equal(floors[i], l.Earth.Floor(places[i].X, places[i].Z), 3); Assert.Equal(heights[i], l.Earth.Height(places[i].X, places[i].Z), 3); }
-        for (var i = 0; i < 40; i++) l.Step(); Assert.True(l.Earth.HasLow);
+        using var l = WarSave.Load(file); for (var i = 0; i < 40; i++) { s.Step(); l.Step(); } Assert.Equal(0, s.Earth.SlumpsWaiting); Assert.True(l.Earth.HasLow);
+        for (var i = 0; i < places.Count; i++) { Assert.Equal(floors[i], l.Earth.Floor(places[i].X, places[i].Z), 3); if (i >= 40) Assert.Equal(s.Earth.Height(places[i].X, places[i].Z), l.Earth.Height(places[i].X, places[i].Z), 3); }
+        Assert.Contains(places[40..], p => l.Earth.Height(p.X, p.Z) < l.Earth.Base(p.X, p.Z) - 0.5f);
     }
 }
