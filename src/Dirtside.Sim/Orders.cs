@@ -135,7 +135,7 @@ public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, floa
 /// <summary>The keys held while driving a body by hand (<see cref="Steer"/>).</summary>
 [Flags]
 public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crouch = 8, Prone = 16, Reload = 32, NextWeapon = 64, Grenade = 128, Vault = 256,
-    /// <summary>Build 5: crouch pressed while sprinting: a slide (steer.json held.slide; fp W1). Also set with Crouch, so a rule that ignores it still crouches.</summary>
+    /// <summary>Build 5: crouch pressed while sprinting: a slide (steer.json held.slide; fp W1). Sent once, on the press; until fp W1 reads it nothing changes.</summary>
     Slide = 512,
     /// <summary>Build 5: the Sower's legs up or down (Space in direct control; sower W3).</summary>
     Legs = 1024 }

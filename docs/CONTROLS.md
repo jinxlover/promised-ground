@@ -132,6 +132,19 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 - **Hide the interface:** F10 unless changed in Menu > Keys (function keys only: F3 to F8, F10).
 - **Menu > Graphics > Gore:** Off, Less or Full (Full at first). **Menu > Sound:** Effects and Music, each its own slider.
 
+## 1d. Build 5 (v0.1)
+| Do | Happens |
+|---|---|
+| **Ctrl+number** on men you picked (loose men, not whole squads) | They split off as a new squad under that number. On whole squads it still saves a group. |
+| **Ctrl+click** a man | Every man of that job on screen (riflemen, gunners, Engineers ...). **Shift+Ctrl+click** adds them. |
+| **Double left-click** a man or vehicle | Selects it and the camera **follows** it. Moving the camera or Esc stops following. |
+| **Double right-click** | The same order, **forced**: no stopping for cover, no breaking off, no going to ground until they arrive. Broken men still run. |
+| **R / Shift+R** while a ghost is in hand | Turn it a quarter one way / back. |
+| **U** (Deconstruct) | Drag a square: everything of ours in it is marked to be taken down; part of the price comes back. |
+| **Crouch (C) while sprinting** in first person | A slide. |
+| **Sower in direct control** | **Space**: legs down or up (it fires only with its legs down). **Hold left**: ripple the rockets. |
+| **First person** | The commander's side panels, build bar and map hide; **T** back to commanding brings them back. |
+
 ## 2. Two layouts, and no clashes
 **The first start asks, with two big buttons:** *Arrows move the view* or *WASD moves the view*. The game doesn't choose for you.
 
@@ -158,7 +171,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
 - **Space** stays pause (exists; CoH3). In direct control Space vaults and P pauses. In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
 - **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
-- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used.
+- **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used. Ctrl+number: on whole squads a group, on loose men a new squad (1d).
 - **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
 
 ## 3. Mouse
@@ -166,7 +179,9 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 |---|---|---|
 | Left click / left-drag | Soldier, gun, building / ground | Select the whole squad / everything in the box, people before buildings |
 | Shift+click | Same | Add, or take away |
-| Double click, or Ctrl+click | Soldier or gun | All of that kind **on screen** (today: the whole map) |
+| Double click | Soldier, gun or vehicle | Select it and follow it with the camera (Build 5, 1d) |
+| Ctrl+click / Shift+Ctrl+click | Soldier | Every man of that job **on screen** / add them (Build 5, 1d) |
+| Double right click | Ground | The same order, forced (Build 5, 1d) |
 | Right click | Ground | Move |
 | | Bug | Attack. Before the war: hold one second |
 | | Own squad or gun | Go with it and fight beside it |

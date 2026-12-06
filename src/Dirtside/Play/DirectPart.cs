@@ -85,13 +85,14 @@ public sealed class DirectPart : IPlayPart
         if (_ride == Ride.Man)
         {
             if (p.Contains("C")) { _crouch = !_crouch; _prone = false; } if (p.Contains("Z")) { _prone = !_prone; _crouch = false; }
-            if (input.Shift && move.Y > 0) { keys |= SteerKeys.Sprint; _crouch = _prone = false; } // sprinting stands him up
+            if (input.Shift && move.Y > 0) { keys |= SteerKeys.Sprint; if (p.Contains("C")) _edge |= SteerKeys.Slide; _crouch = _prone = false; } // sprinting stands him up; crouch while sprinting slides (Build 5; the rules' slide is fp W1's)
             if (_crouch) keys |= SteerKeys.Crouch; if (_prone) keys |= SteerKeys.Prone;
             if (p.Contains("G")) _edge |= SteerKeys.Grenade; if (p.Contains("Space")) _edge |= SteerKeys.Vault; if (p.Contains("Q") || input.Wheel != 0) _edge |= SteerKeys.NextWeapon;
             for (var k = 1; k <= 9; k++) if (p.Contains(KeyNames[k]) && k - 1 < _menN && _men[k - 1] != _body) { Jump(c, _men[k - 1]); break; }
             SendSquad(c, input.MiddleDown);
         }
         if (p.Contains("R")) _edge |= SteerKeys.Reload;
+        if (_ride == Ride.Truck && p.Contains("Space")) _edge |= SteerKeys.Legs; // Build 5: the Sower's legs up or down (sower W3); held left already fires (the ripple)
         if (_view == DirectView.Aim)
         {
             // The howitzer tank's aim view: the cursor on the ground is the aim point; the right button drags the view (PlayCamera), the gun keeps following the cursor.

@@ -80,6 +80,24 @@ public class B5ContractsTests
         Assert.Equal(0, System.Runtime.CompilerServices.Unsafe.SizeOf<Dirtside.Render.FrameConstants>() % 16);
     }
 
+    /// <summary>The paint table (C0 step 7): 32 painted kinds load, 33 are refused with a clear message, and the shader's table is the same size.</summary>
+    [Fact]
+    public void Thirty_two_painted_kinds_load_and_thirty_three_are_refused()
+    {
+        Assert.Equal(32, Dirtside.Crowd.PaintSchemes.MostKinds); Dirtside.Crowd.PaintSchemes.CheckKinds(32);
+        var e = Assert.Throws<InvalidOperationException>(() => Dirtside.Crowd.PaintSchemes.CheckKinds(33)); Assert.Contains("at most 32", e.Message);
+        Assert.Contains($"#define CROWD_SCHEMES {Dirtside.Crowd.PaintSchemes.MostKinds * 4}", File.ReadAllText(Path.Combine(Repo(), "src", "Dirtside", "shaders", "crowd_common.glsl")));
+    }
+
+    /// <summary>Build 5's keys (C0 step 8): Deconstruct has its own letter that no deed, reserved key or direct-control key shares, in both layouts; CONTROLS.md has the rows.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public void Build_5_keys_do_not_clash(bool wasd)
+    {
+        var map = new Dirtside.Play.KeyMap(wasd); var u = map["deconstruct"]; Assert.Equal("deconstruct", map.TakenBy(u));
+        Assert.DoesNotContain(u, Dirtside.Play.KeyMap.Reserved(wasd)); Assert.DoesNotContain(u, Dirtside.Play.KeyMap.DirectKeys);
+        var controls = File.ReadAllText(Path.Combine(Repo(), "docs", "CONTROLS.md")); foreach (var row in new[] { "## 1d. Build 5", "**Ctrl+number**", "**Double right-click**", "**R / Shift+R**", "**U** (Deconstruct)", "A slide.", "ripple" }) Assert.Contains(row, controls);
+    }
+
     [Fact]
     public void Players_read_inserter_and_supply_depot()
     {
