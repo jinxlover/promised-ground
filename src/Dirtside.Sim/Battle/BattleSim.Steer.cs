@@ -7,8 +7,9 @@ namespace Dirtside.Sim.Battle;
 // The player drives one body by hand: ICommanded.Steer each frame (between steps, one thread; the last one before a step wins), ICommanded.Steering for the sight and the panel.
 // It is held state, not an order: nothing of it is written to the recording or saved, and a loaded war starts with nobody driven.
 // What can be driven: a soldier on foot (rifleman, sergeant, gunner, Engineer, medic, launcher, kit), a gun truck (drive the truck, aim the gunner), a howitzer tank (drive the hull,
-// the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its turret and gun follow the look: BattleSim.War.Tank.cs). Not: workers, cargo trucks, Ploughs, gun crews,
-// men inside a bunker or on a truck (they leave first), the down and the asleep.
+// the turret follows the aim point, it fires only when stopped and settled), the Ox (driven the same way; its turret and gun follow the look: BattleSim.War.Tank.cs), the Construction
+// Vehicle (its arm stowed) and (v0.1.1, item 10) a cargo truck: it drops its errand while driven and takes work again once let go. Men riding a truck: the truck is driven. Not: workers,
+// gun crews, men inside a bunker, the down and the asleep.
 // Taking a body takes its squad (and its whole band) back from the AI commander (critic 3.13); the commander never gets a driven squad. The others of the squad keep their own
 // minds and follow the driven man: when he is further than steer.squadFollow from their posts, they are posted round him again (an ordinary Move, the band's way for a band).
 // The driven man down or dead: the hand goes to the next able man of his squad (then of his band), and ends when there is none. A vehicle lost: it ends.
@@ -17,10 +18,10 @@ namespace Dirtside.Sim.Battle;
 // fallen man; then the driven body moves in its own Man() on the body threads (Steered, Driven); StepGunTanks turns a howitzer tank's turret and loads it (BattleSim.War.GunTank.cs).
 public sealed partial class BattleSim
 {
-    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough }
+    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough, /* v0.1.1 (item 10): a cargo truck */ Cargo }
 
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "On a truck: get off first",
-        SteerPlough = "Construction Vehicles dig by themselves", SteerPloughDriven = "Scoop stowed: it digs only when let go", SteerCargo = "Cargo trucks drive by themselves", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
+        SteerPlough = "Construction Vehicles dig by themselves", SteerPloughDriven = "Scoop stowed: it digs only when let go", SteerCargo = "It can't be driven", SteerWorker = "Workers work by themselves", SteerCrew = "Gun crews serve their gun",
         SteerNoneLeft = "Nobody left to drive", SteerLost = "The vehicle is lost", SteerNoGunner = "Nobody at the gun",
         StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceTube = "Rocket tube", StanceSliding = "Sliding";
 
@@ -83,6 +84,7 @@ public sealed partial class BattleSim
         _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
+        if (mode == SteerMode.Cargo) { var t = at - FirstTruck; if (_haul.Trucks[t].Stage != 0) Drop(t); _task[at] = new Task { Duty = Duty.Rest, X = _b[at].X, Z = _b[at].Z, Node = -1, Other = -1 }; } // v0.1.1 (item 10): its errand is given up; the hands drive it
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
@@ -105,8 +107,13 @@ public sealed partial class BattleSim
     {
         mode = SteerMode.None; at = group = -1; if (_w is null || truck < FirstTruck || truck >= FirstTruck + TruckSlots) return SteerCargo; ref readonly var r = ref _w.Rides[truck - FirstTruck];
         if (r.Plough) { if (r.Lift == Lift.None) return SteerPlough; if (!_b[truck].Able) return SteerLost; mode = SteerMode.Plough; at = truck; group = r.Squad; return ""; } // Build 5 (C4): driven by hand, its arm stowed; it digs nothing while driven
-        if (r.Lift == Lift.None || !(r.Armed || r.GunTank || r.BattleTank)) return SteerCargo; if (!_b[truck].Able) return SteerLost;
-        mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : SteerMode.Truck; at = truck; group = r.Squad; return "";
+        if (r.Armed || r.GunTank || r.BattleTank)
+        {
+            if (r.Lift == Lift.None || !_b[truck].Able) return SteerLost;
+            mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : SteerMode.Truck; at = truck; group = r.Squad; return "";
+        }
+        // v0.1.1 (item 10): a cargo truck, empty, hauling or carrying a squad. No squad of its own: the one riding it may get off without the hand letting go.
+        if (!Hauler(_b[truck])) return SteerCargo; if (!_b[truck].Able) return SteerLost; mode = SteerMode.Cargo; at = truck; group = -1; return "";
     }
 
     /// <summary>The squad (by number) being driven, or -1. The AI commander never takes a driven squad.</summary>
@@ -184,6 +191,7 @@ public sealed partial class BattleSim
         {
             case SteerMode.Truck: SowerHands(i); return; // Build 5: the Sower: aim, legs, held left ripples (BattleSim.War.Armed.cs)
             case SteerMode.Plough: { ref var r = ref _w!.Rides[i - FirstTruck]; r.AimYaw = r.AimPitch = float.NaN; r.ArmPhase = 0; _steerWord = SteerPloughDriven; return; } // Build 5 (C4): no guns; the arm stays stowed while driven
+            case SteerMode.Cargo: { if (_haul.Trucks[i - FirstTruck].Stage != 0) Drop(i - FirstTruck); _steerWord = ""; return; } // v0.1.1 (item 10): no guns; no errand while driven
             case SteerMode.GunTank:
             {
                 ref var r = ref _w!.Rides[i - FirstTruck]; r.Mission = false; r.AimX = _steer.AimX; r.AimZ = _steer.AimZ; _steerWord = GunTankWhy(i, r.AimX, r.AimZ);
@@ -243,7 +251,7 @@ public sealed partial class BattleSim
     private void Driven(int i, ref Body b)
     {
         if (_steerMode == SteerMode.Truck && SowerLegsHeld(i)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // Build 5: the Sower's legs are down (or moving): it can't drive
-        var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode == SteerMode.Truck;
+        var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode is SteerMode.Truck or SteerMode.Cargo;
         if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.Plough) { most = k.Run * (1 + _d.March.RoadFaster * road); rate = k.Turn; } /* Build 5: the Plough on its tracks (bodies.json plough run, turn) */ else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
         float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
         var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
