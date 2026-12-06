@@ -64,6 +64,10 @@ public enum Purpose : byte
     YardBox,
     /// <summary>The bugs' way up from a tunnel (bug name: [NAME SLOT]).</summary>
     BugHole,
+    /// <summary>A belt (yards track): straight pieces of tiles on a yard's grid, built from X, Z to ToX, ToZ. Lives in the yard (<see cref="LaneStrip"/>), not as a building.</summary>
+    Belt,
+    /// <summary>An arm (inserter; yards track): one tile on a yard's grid, moving goods from the tile behind it to the tile ahead. Lives in the yard (<see cref="YardThing"/>), not as a building.</summary>
+    Arm,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -155,8 +159,9 @@ public readonly record struct AideLineNow(int Number, float AX, float AZ, float 
 
 /// <summary>A yard: a square of the ground where belts, arms, boxes and electric machines stand on a grid. Riders: items on its belts now. Lanes: strips of belt drawn.</summary>
 public readonly record struct YardView(int Number, float X, float Z, float Half, int Things, int Riders, int Lanes);
-/// <summary>One thing on a yard's grid. Kind: its building kind (<see cref="BuildingInfo.Number"/>). Dir 0..3 as <see cref="Order.Dir"/>. Busy 0..1. Power: the share of its need it gets, 0..1.</summary>
-public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power);
+/// <summary>One thing on a yard's grid. Kind: its building kind (<see cref="BuildingInfo.Number"/>). Dir 0..3 as <see cref="Order.Dir"/>. Busy 0..1. Power: the share of its need it gets, 0..1.
+/// Built: 0..1 while Engineers build it (yards track: a ghost until 1). Cells are counted from the yard's north-west corner, 0..cells-1, x east and z south; X, Z: its middle in metres.</summary>
+public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power, float Built = 1, float X = 0, float Z = 0);
 /// <summary>A strip of belt in a yard, for the painted, arrowed tiles: from cell to cell, which way it runs, how fast its surface moves (m/s), and the riders on it from First, Count of them.</summary>
 public readonly record struct LaneStrip(int Yard, int FromX, int FromZ, int ToX, int ToZ, byte Dir, float Speed, int First, int Count);
 /// <summary>One item riding a belt: where it is and what it is (<see cref="Good"/>).</summary>
@@ -246,6 +251,8 @@ public interface IWar : ICommanded
     int CopyLanes(int yard, Span<LaneStrip> into) => 0;
     /// <summary>The riders of a yard, as <see cref="LaneStrip.First"/> and Count index them.</summary>
     int CopyRiders(int yard, Span<Rider> into) => 0;
+    /// <summary>The riders of a yard's belts inside a square of the ground (metres), runs outside it skipped whole: for the picture near the camera (yards track). Not indexed by strips.</summary>
+    int CopyRidersIn(int yard, float x0, float z0, float x1, float z1, Span<Rider> into) => 0;
     int CopyPoles(Span<PowerPoleView> into) => 0;
     int CopyPowerLinks(Span<PowerLink> into) => 0;
     int CopyGrids(Span<PowerView> into) => 0;

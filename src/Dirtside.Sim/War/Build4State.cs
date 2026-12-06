@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>The factory's yards (owned by the yards track): squares of the ground where belts, arms, boxes and electric machines stand on a grid.
 /// Only the yard records live here; the grid and its belts are the yards track's to add (in this class, fixed, saved).</summary>
-internal sealed class YardBook
+internal sealed partial class YardBook
 {
     /// <summary>Yards a side may have (works.json yards.most 8; the array is the most the file may ask for).</summary>
     public const int Most = 8;

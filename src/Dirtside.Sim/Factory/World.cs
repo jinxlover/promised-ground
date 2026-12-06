@@ -12,7 +12,9 @@ namespace Dirtside.Sim.Factory;
 public sealed class World(ulong seed, double halfSize, Func<double, double, float>? ground = null)
 {
     public const int Second = ISimView.TicksPerSecond; public const float Dt = 1f / Second;
-    private readonly Func<double, double, float> _ground = ground ?? ((_, _) => 0); private readonly List<Happening> _happenings = new(256);
+    /// <summary>For loading a saved war's yards: what was saved is filled in after.</summary>
+    private World() : this(0, 0) { }
+    [Save.Made("given again by whoever builds the world; a war yard's world has none")] private readonly Func<double, double, float>? _ground = ground; private readonly List<Happening> _happenings = new(256);
     public ulong Seed { get; } = seed;
     public double HalfSize { get; } = halfSize;
     public long Tick { get; private set; }
@@ -20,11 +22,11 @@ public sealed class World(ulong seed, double halfSize, Func<double, double, floa
     public Bodies Bodies { get; } = new();
     public Places Places { get; } = new();
     public ReadOnlySpan<Happening> Happenings => CollectionsMarshal.AsSpan(_happenings);
-    public float Ground(double x, double z) => _ground(x, z);
+    public float Ground(double x, double z) => _ground?.Invoke(x, z) ?? 0;
     /// <summary>Each system's own stream of chance, so that one more throw in one never changes another.</summary>
     public Dice DiceFor(string system) { var h = Seed; foreach (var c in system) h = Dice.Mix(h ^ c); return new Dice(h); }
     /// <summary>Told wherever something is built or worn, so the land can drop the trees there.</summary>
-    public Action<double, double, float>? Clears { get; set; }
+    [Save.Made("given again by whoever builds the world; a war yard's world has none")] public Action<double, double, float>? Clears { get; set; }
     public void Begin() { Tick++; _happenings.Clear(); }
     public void Say(in Happening h) => _happenings.Add(h);
     public void Say(HappeningKind kind, double x, double z, int body = -1, int other = -1, int what = 0, float size = 1) =>

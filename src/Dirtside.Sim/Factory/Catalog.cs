@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Works_ = Dirtside.Sim.Factory.Works;
 
 namespace Dirtside.Sim.Factory;
 
@@ -26,7 +27,7 @@ public sealed class Catalog
 {
     private readonly Dictionary<string, int> _item = new(), _kind = new(), _recipe = new(); private readonly Dictionary<string, Building> _building = new();
     public List<string> Items { get; } = ["nothing"];
-    public List<KindInfo> Kinds { get; } = [];
+    [Save.Made("a war yard's catalog has none; the colony's reads them from data/")] public List<KindInfo> Kinds { get; } = [];
     public List<Recipe> Recipes { get; } = [];
     public List<Building> Buildings { get; } = [];
     public Dictionary<int, Raw> Raws { get; } = [];
@@ -34,11 +35,19 @@ public sealed class Catalog
     public HashSet<string> StartRecipes { get; } = [];
     public bool[] Liquid { get; }
     public int[] FuelKj { get; }
-    public JsonElement Works { get; }
-    public JsonElement Bugs { get; }
-    public JsonElement Plan { get; }
-    public JsonElement Names { get; }
+    [Save.Made("read from data/ again; a war yard's catalog has none")] public JsonElement Works { get; }
+    [Save.Made("read from data/ again; a war yard's catalog has none")] public JsonElement Bugs { get; }
+    [Save.Made("read from data/ again; a war yard's catalog has none")] public JsonElement Plan { get; }
+    [Save.Made("read from data/ again; a war yard's catalog has none")] public JsonElement Names { get; }
     public string Folder { get; }
+    /// <summary>The works' own numbers (works.json in the colony; the war's data for a yard): ticks of an arm's swing, a post's reach and cover, a bridge's reach, a plain belt's speed.</summary>
+    public int ArmTicks { get; }
+    public int PostReach { get; }
+    public int PostCover { get; }
+    public int BridgeReach { get; }
+    public int BeltSpeed { get; }
+    /// <summary>Items that go bad.</summary>
+    public List<int> Spoils { get; } = [];
 
     public int Item(string name) => _item.TryGetValue(name, out var i) ? i : throw new InvalidDataException($"No item called '{name}'.");
     public int Kind(string name) => _kind.TryGetValue(name, out var i) ? i : throw new InvalidDataException($"No kind called '{name}'.");
@@ -58,6 +67,7 @@ public sealed class Catalog
     public Catalog(string? folder = null)
     {
         Folder = folder ?? FindData(); var r = Read("recipes.json"); Works = Read("factory/works.json"); Bugs = Read("factory/bug_industry.json"); Plan = Read("factory/human_plan.json"); Names = Read("factory/names.json");
+        ArmTicks = Works.GetProperty("arm_ticks").GetInt32(); PostReach = Works.GetProperty("post_reach").GetInt32(); PostCover = Works.GetProperty("post_cover").GetInt32(); BridgeReach = Works.GetProperty("bridge_reach").GetInt32(); BeltSpeed = Works.GetProperty("belt_speed").GetInt32();
         foreach (var p in r.GetProperty("raw").EnumerateObject()) AddItem(p.Name);
         foreach (var x in r.GetProperty("recipes").EnumerateArray()) foreach (var o in x.GetProperty("outputs").EnumerateObject()) AddItem(o.Name);
         foreach (var x in Bugs.GetProperty("items").EnumerateArray()) AddItem(x.GetString()!);
@@ -87,11 +97,33 @@ public sealed class Catalog
         foreach (var x in Bugs.GetProperty("chambers").EnumerateArray()) AddKind(x.GetProperty("name").GetString()!, Side.Bugs, true, x.GetProperty("radius").GetSingle(), x.GetProperty("height").GetSingle(), ["plain"]);
         foreach (var x in Bugs.GetProperty("small_places").EnumerateArray()) AddKind(x.GetProperty("name").GetString()!, Side.Bugs, true, x.GetProperty("radius").GetSingle(), x.GetProperty("height").GetSingle(), Shells);
         foreach (var n in new[] { "ore_patch", "trees", "stream" }) AddKind(n, Side.Nobody, true, 1.5f, 1, ["plain"]);
+        foreach (var x in Works.GetProperty("spoil").EnumerateArray()) Spoils.Add(Item(x.GetString()!));
         var res = Read("research.json"); foreach (var s in res.GetProperty("start").EnumerateArray()) StartRecipes.Add(s.GetString()!);
         var packs = res.GetProperty("studies");
         foreach (var t in res.GetProperty("techs").EnumerateObject())
             Studies.Add(new Study(t.Name, t.Value.GetProperty("cost").EnumerateObject().Where(c => packs.TryGetProperty(c.Name, out _)).Select(c => (Item(packs.GetProperty(c.Name).GetString()!), c.Value.GetInt32())).ToArray(),
                 t.Value.GetProperty("needs").EnumerateArray().Select(n => n.GetString()!).ToArray(), t.Value.GetProperty("unlocks").EnumerateArray().Select(n => n.GetString()!).ToArray()));
+    }
+
+    /// <summary>The names of a war yard's buildings (<see cref="ForWar"/>).</summary>
+    public const string Belt = "belt", Arm = "arm", WarStore = "war store";
+
+    /// <summary>A war yard's catalog (Build 4): its items are the war's goods (item i is goods i, so an arm can use a war building's own store), and it knows three things:
+    /// a belt (one tile, a plain belt's speed: one tile a second), an arm (one tile, reach one), and a war building's store (its size is the building's own, its arrays the building's).
+    /// Prices, build times and power are the war's (data/battle/works.json and war.json), not the catalog's.</summary>
+    public static Catalog ForWar(IReadOnlyList<string> goods, int armTicks) => new(goods, armTicks);
+
+    /// <summary>For loading a saved war's yard catalog: what was saved is filled in after.</summary>
+    private Catalog() { Folder = ""; Liquid = []; FuelKj = []; }
+
+    private Catalog(IReadOnlyList<string> goods, int armTicks)
+    {
+        Folder = ""; Items.Clear(); foreach (var g in goods) Items.Add(g); for (var i = 0; i < Items.Count; i++) _item.TryAdd(Items[i], i); Liquid = new bool[Items.Count]; FuelKj = new int[Items.Count];
+        ArmTicks = Math.Max(2, armTicks); BridgeReach = 4; BeltSpeed = Works_.TileLong / World.Second; PostReach = 1; PostCover = 1;
+        void Add(Building b) { Buildings.Add(b); _building.Add(b.Name, b); }
+        Add(new Building(Belt, Does.Belt, 1, 1, 0.3f, false, [], 1, 0, 0, "", 0, 0, 0, 0, 0) { Speed = BeltSpeed });
+        Add(new Building(Arm, Does.Arm, 1, 1, 1, true, [], 1, 0, 0, "", 1, 0, 0, 0, 0));
+        Add(new Building(WarStore, Does.Store, 1, 1, 3, true, [], 0, 0, 0, "", 0, 0, 0, 0, 0));
     }
 
     public static readonly string[] Shells = StandIn.Shells;

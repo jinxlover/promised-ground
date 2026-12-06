@@ -61,8 +61,8 @@ public sealed partial class BattleData
     /// what it holds, its build seconds. Belt: Speed tiles a second and PerLane items a lane on a tile. Arm: Swing ticks a swing.</summary>
     public sealed record MachineData(int Cells = 1, int Iron = 0, int Copper = 0, int Crew = 0, float Kw = 0, int Ore = 0, int Coal = 0, int Makes = 0, float Seconds = 0, float PerMinute = 0, int Holds = 0,
         float Build = 0, float Speed = 0, int PerLane = 0, int Swing = 0);
-    /// <summary>Yards: cells across (1.5 m each; 512 = 768 m), most a side has.</summary>
-    public sealed record YardsData(int Cells = 512, int Most = 8, float Cell = 1.5f);
+    /// <summary>Yards: cells across (1.5 m each, the factory's tile; 512 = 768 m), most a side has.</summary>
+    public sealed record YardsData(int Cells = 512, int Most = 8);
     public sealed record WorksLimits(int BeltTiles = 20000, int Arms = 2000);
 
     /// <summary>Power like Factorio's (works.json "power"; EXEC4.md section 0). Poles: wire reach and supply square (whole side, m); most poles; most wires drawn from a pole.

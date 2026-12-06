@@ -24,7 +24,14 @@ public sealed partial class Works
 {
     public readonly World World; public readonly Catalog Cat; public readonly Map Map; public readonly Ledger Ledger;
     private readonly List<Thing> _things = []; private readonly List<string> _why = []; private bool _dirty, _postsDirty, _pipesDirty; private readonly bool[] _spoil; private int _shown;
-    private readonly int _armTicks, _postReach, _postCover; public readonly int BridgeReach;
+    private int _armTicks; private readonly int _postReach, _postCover; public readonly int BridgeReach;
+    /// <summary>A war yard (Build 4): power comes from the war's net (<see cref="SetRunPower"/>, <see cref="Arm.Power"/>), not from posts of its own; what it spares (items on a belt taken up,
+    /// an arm's load) goes into <see cref="Returned"/> for the war to take home, not into a store of its own.</summary>
+    public readonly bool Yard;
+    /// <summary>A war yard: by item, what it has given back and the war has not yet taken.</summary>
+    public readonly int[] Returned;
+    /// <summary>Ticks of an arm's swing (out and back); the war sets it from its numbers.</summary>
+    public int ArmTicks { get => _armTicks; set => _armTicks = Math.Max(2, value); }
     public Span<Thing> Things => CollectionsMarshal.AsSpan(_things);
     public int Count => _things.Count;
     public Building Of(int thing) => Cat.Buildings[_things[thing].Building];
@@ -36,12 +43,11 @@ public sealed partial class Works
     public int LiveCount { get; private set; }
     public int Beds { get; private set; }
 
-    public Works(World world, Catalog cat, Map map)
+    public Works(World world, Catalog cat, Map map, bool yard = false)
     {
-        World = world; Cat = cat; Map = map; Ledger = new Ledger(cat.Items.Count); Allowed = new bool[cat.Recipes.Count]; var w = cat.Works;
-        _armTicks = w.GetProperty("arm_ticks").GetInt32(); _postReach = w.GetProperty("post_reach").GetInt32(); _postCover = w.GetProperty("post_cover").GetInt32();
-        BridgeReach = w.GetProperty("bridge_reach").GetInt32(); _spoil = new bool[cat.Items.Count]; foreach (var s in w.GetProperty("spoil").EnumerateArray()) _spoil[cat.Item(s.GetString()!)] = true;
-        _belt = new int[map.N * map.N]; _cover = new ushort[map.N * map.N]; Array.Fill(_wheel, -1); _water = cat.Item("Water");
+        World = world; Cat = cat; Map = map; Yard = yard; Ledger = new Ledger(cat.Items.Count); Allowed = new bool[cat.Recipes.Count]; Returned = new int[cat.Items.Count];
+        _armTicks = cat.ArmTicks; _postReach = cat.PostReach; _postCover = cat.PostCover; BridgeReach = cat.BridgeReach; _spoil = new bool[cat.Items.Count]; foreach (var i in cat.Spoils) _spoil[i] = true;
+        _belt = new int[map.N * map.N]; _cover = yard ? [] : new ushort[map.N * map.N]; Array.Fill(_wheel, -1); _water = cat.Items.IndexOf("Water");
         foreach (var r in cat.Recipes) Allowed[r.Index] = cat.StartRecipes.Contains(r.Name);
     }
     public bool Spoil(int item) => _spoil[item];
@@ -122,20 +128,61 @@ public sealed partial class Works
         ref var t = ref Things[thing]; var c = Of(thing).Cost; if (t.Live) DropBelt(t.Slot); else for (var k = 0; k < c.Length; k++) if (t.Got[k] > 0) Spare(c[k].Item, t.Got[k]);
         t.Gone = true; World.Places.Remove(t.Place);
     }
-    private void Spare(int item, int n) { if (_stores.Count > 0) _stores[0].Put(item, n); else Ledger.Lost[item] += n; }
+    private void Spare(int item, int n) { if (Yard) Returned[item] += n; else if (_stores.Count > 0) _stores[0].Put(item, n); else Ledger.Lost[item] += n; }
+
+    /// <summary>Takes something away for good, built or not (Build 4: the war's take-up order, a blast, a war building that fell). Made from <see cref="Replace"/>: a belt drops what rode on it
+    /// (<see cref="Spare"/>), an arm what it held; its tiles are free again, and arms and belts round it are linked again at the next step. A store's goods stay where they are
+    /// (a war building's are its own). False: it was gone already.</summary>
+    public bool Remove(int thing)
+    {
+        if ((uint)thing >= (uint)_things.Count) return false; ref var t = ref Things[thing]; if (t.Gone) return false; var b = Of(thing); var live = t.Live;
+        if (live && b.Does == Does.Arm) { ref var a = ref CollectionsMarshal.AsSpan(_arms)[t.Slot]; if (a.Holding > 0) Spare(a.Holding, 1); a.Holding = 0; a.Gone = true; a.Idle = true; }
+        if (live && b.Does is Does.Belt or Does.BridgeIn or Does.BridgeOut) Replace(thing);
+        else { if (!live) { var c = b.Cost; for (var k = 0; k < c.Length; k++) if (t.Got[k] > 0) Spare(c[k].Item, t.Got[k]); } t.Gone = true; World.Places.Remove(t.Place); }
+        for (var j = t.Z; j < t.Z + t.H; j++) for (var i = t.X; i < t.X + t.W; i++) { if (!Map.In(i, j)) continue; var tile = Map.At(i, j); if (Map.Top[tile] == thing + 1) { Map.Top[tile] = 0; Map.Cost[tile] = Map.Free; } if (Map.PipeAt[tile] == thing + 1) Map.PipeAt[tile] = 0; }
+        if (live) { LiveCount--; _dirty = true; } return true;
+    }
+
+    /// <summary>A war building in a yard (Build 4): marks its tiles (those still free) as a store that is not built yet; <see cref="FinishStore"/> opens it once the building stands.
+    /// Tag: the war's number for it. Dir: which way it faces (as <see cref="Thing.Dir"/>). Never refused: tiles taken already stay with what has them.</summary>
+    public int Adopt(int x, int z, int w, int h, int dir, int tag)
+    {
+        var b = Cat.Building(Catalog.WarStore); var id = _things.Count; int x1 = Math.Min(Map.N, x + Math.Max(1, w)), z1 = Math.Min(Map.N, z + Math.Max(1, h)); x = Math.Clamp(x, 0, Map.N - 1); z = Math.Clamp(z, 0, Map.N - 1); w = Math.Max(1, x1 - x); h = Math.Max(1, z1 - z);
+        _things.Add(new Thing { Building = Cat.Buildings.IndexOf(b), X = (short)x, Z = (short)z, W = (byte)Math.Min(255, w), H = (byte)Math.Min(255, h), Dir = (byte)(dir & 3), Param = tag, Group = -1, Slot = -1, Partner = -1,
+            Place = World.Places.Add((ushort)b.Kind, Side.Humans, Map.Wx(x + w * 0.5), Map.Wx(z + h * 0.5), YawOf(dir & 3), 0) });
+        _why.Add(""); for (var j = z; j < z + h; j++) for (var i = x; i < x + w; i++) if (Map.In(i, j) && Map.Top[Map.At(i, j)] == 0) Map.Top[Map.At(i, j)] = id + 1;
+        return id;
+    }
+    /// <summary>The war building stands: its tiles become a store whose arrays are the building's own (what is there, what trucks will fetch, what trucks bring), so arms and trucks see one number.</summary>
+    public void FinishStore(int thing, int[] has, int[] going, int[] coming)
+    {
+        ref var t = ref Things[thing]; if (t.Live || t.Gone) return; Finish(thing); t.Slot = _stores.Count; _stores.Add(new Store(thing, has, going, coming));
+    }
+    /// <summary>Puts up to <paramref name="most"/> of an item on the belt in front of a thing's outlet (an electric mine's ore). How many went on.</summary>
+    public int PushOut(int thing, int item, int most)
+    {
+        var t = _things[thing]; if (!t.Live || t.Gone || most <= 0) return 0; var o = OutTile(t); if ((uint)o >= (uint)_belt.Length) return 0; var q = _belt[o] - 1; if (q < 0) return 0; var n = 0;
+        while (n < most && PutOnBelt(q, FarLane(q, t.Dir), item)) n++; return n;
+    }
+    /// <summary>Work done on the site, against a build time the caller gives (the war's numbers): true when it stands.</summary>
+    public bool Labour(int thing, float seconds, float needs)
+    {
+        ref var t = ref Things[thing]; if (t.Live || t.Gone) return true; if (!HasParts(thing)) return false; t.Work += seconds;
+        World.Places.Of(t.Place).Built = Math.Min(0.99f, t.Work / Math.Max(0.1f, needs)); if (t.Work < needs) return false; Finish(thing); return true;
+    }
 
     /// <summary>One tick of everything that moves by itself.</summary>
     public void Step()
     {
         if (_dirty) Settle();
-        StepBelts(); StepArms(); StepMachines(); StepExtractors(); if (World.Tick % Slice == 0) StepPower();
+        StepBelts(); StepArms(); StepMachines(); StepExtractors(); if (!Yard && World.Tick % Slice == 0) StepPower();
         Show();
     }
 
     private void Settle()
     {
         _dirty = false; SettleBelts(); if (_postsDirty) { _postsDirty = false; SettlePosts(); }
-        LinkPower(); if (_pipesDirty) { _pipesDirty = false; SettlePipes(); }
+        if (!Yard) LinkPower(); if (_pipesDirty) { _pipesDirty = false; SettlePipes(); }
         for (var a = 0; a < _arms.Count; a++) LinkArm(a);
         foreach (ref var x in CollectionsMarshal.AsSpan(_extractors)) x.Out = OutTile(_things[x.Thing]);
     }

@@ -17,7 +17,13 @@ public sealed class Map
     public readonly List<Patch> Patches = []; public readonly short[] PatchAt;
     public const byte Free = 10, Street = 6, Step = 15;
 
-    public Map(int n) { N = n; HalfSize = n * Tile / 2; var a = n * n; Top = new int[a]; PipeAt = new int[a]; Ore = new ushort[a]; OreLeft = new int[a]; Water = new bool[a]; Keep = new bool[a]; Cost = new byte[a]; PatchAt = new short[a]; Array.Fill(Cost, Free); }
+    public Map(int n) : this(n, true) { }
+    /// <summary>Ore: false for a war yard (Build 4), whose ground and ore are the planet's: no ore, patches or kept tiles here, only what stands on each tile.</summary>
+    public Map(int n, bool ore)
+    {
+        N = n; HalfSize = n * Tile / 2; var a = n * n; Top = new int[a]; PipeAt = new int[a]; Water = new bool[a]; Cost = new byte[a]; Array.Fill(Cost, Free);
+        Ore = ore ? new ushort[a] : []; OreLeft = ore ? new int[a] : []; Keep = ore ? new bool[a] : []; PatchAt = ore ? new short[a] : [];
+    }
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public int At(int x, int z) => z * N + x;
     public bool In(int x, int z) => (uint)x < (uint)N && (uint)z < (uint)N;
     public double Wx(double tx) => tx * Tile - HalfSize;
@@ -25,7 +31,7 @@ public sealed class Map
     public bool Clear(int x, int z, int w, int h, bool oreOk = true)
     {
         if (x < 1 || z < 1 || x + w >= N || z + h >= N) return false;
-        for (var j = z; j < z + h; j++) for (var i = x; i < x + w; i++) { var t = At(i, j); if (Top[t] != 0 || Water[t] || !oreOk && Ore[t] != 0) return false; }
+        for (var j = z; j < z + h; j++) for (var i = x; i < x + w; i++) { var t = At(i, j); if (Top[t] != 0 || Water[t] || !oreOk && Ore.Length > 0 && Ore[t] != 0) return false; }
         return true;
     }
 

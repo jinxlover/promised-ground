@@ -223,7 +223,7 @@ public sealed partial class BattleSim
             {
                 if (InEach(s, (Good)g) <= 0) { var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
-                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters or Purpose.HandFurnace) || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
+                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || !Source(KindOf(x).Does) /* Build 4 yards: Supply.cs */ || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
                 if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First);
             }
         }
@@ -231,7 +231,7 @@ public sealed partial class BattleSim
         // Ore and food, homeward: from mines, farms and depots to the nearest store nearer to the ship with room, unless a works that wants it is nearer.
         for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; var p = s.Side == Side.Humans && s.Stands ? KindOf(s).Does : Purpose.Bank; if (p is not (Purpose.Mine or Purpose.Farm or Purpose.Depot)) continue; var over = p == Purpose.Depot ? -OreRoom(s) : 0;
+            var s = w.Buildings[k]; var p = s.Side == Side.Humans && s.Stands ? KindOf(s).Does : Purpose.Bank; if (!Homeward(p)) continue; /* Build 4 yards: Supply.cs */ var over = p == Purpose.Depot ? -OreRoom(s) : 0;
             foreach (var good in Bulk) // an explicit list: iron ore lies at the end of the goods (Build 4)
             {
                 var g = (int)good;
@@ -251,7 +251,7 @@ public sealed partial class BattleSim
     /// <summary>Something to carry. First: for the building put first. Soon: ore that lies where ammunition should, which goes right after ammunition.</summary>
     /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.
     /// A hand furnace gives only the iron it made (Build 4), and the ship keeps no iron ore: nothing is built of it.</summary>
-    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (p == Purpose.HandFurnace && g != Good.Iron) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g != Good.IronOre ? _d.Supply.ShipKeeps : 0); }
+    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesIronOnly(p) && g != Good.Iron) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g != Good.IronOre ? _d.Supply.ShipKeeps : 0); }
 
     private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {
