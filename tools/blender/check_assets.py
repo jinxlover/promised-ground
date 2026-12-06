@@ -157,7 +157,7 @@ def budget(name, lod):
     kind = model_kind(name)
     if kind == "tank":
         return 80000 if lod == "LOD0" else 20000
-    if kind in ("carrier", "truck"):
+    if kind in ("carrier", "truck") or name.startswith("ox_"):  # the Ox's pieces (build_ox.py): the truck's budget
         return 40000 if lod == "LOD0" else 12000
     if body_of(name) in BODY_BUDGET:
         return 8000 if name.endswith(".gore") else BODY_BUDGET[body_of(name)][("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]

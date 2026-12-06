@@ -1,0 +1,31 @@
+{
+ "_": "Written by tools/blender/build_ox.py. Faces +X, origin as in ox.vehicle.json. Paint zones 'machine': the soldier's channels (R coat, G panel, B accent, A band; none plates), but the accent (the roof plate) is coloured on both sides.",
+ "height": 1.25,
+ "radius": 2.1,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "machine",
+  "bare": [
+   0.2,
+   0.2,
+   0.21
+  ],
+  "rim": [
+   0.42,
+   0.4,
+   0.38
+  ],
+  "number": [
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}
