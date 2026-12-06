@@ -35,5 +35,11 @@ Also run once: `EverythingIsSavedOrMarked`, `EveryNumberIsDescribed...`, `Settin
 ## Questions for the owner
 1. A blast also cuts power poles in the same radius (no ghost; lay them again). Fine?
 2. Mending is free (Engineers' time only); if bugs take the wreck first you pay again. Fine?
-3. Taking up a broken belt's ghost gives the full price back (a ghost's rule in Yards.cs), a little more than taking up a standing belt. Leave it?
+3. (Answered in review: taking up a broken belt's ghost now pays back as one that stood, not the full price.)
 4. Porters walk up to 1500 m from their burrow for belts and wrecks. Is that the leak you want?
+
+## Review (wave 5)
+Read the whole diff against build4. Built as asked: blasts break belts and arms into wrecks with ghosts Engineers mend, items fall, Porters lift from belts by deed on one thread, bug carriers take wrecks home as iron; numbers in `works.bugs` with settings lines; wrecks saved, scratch marked; no switch, no per-tick allocation. Fixed:
+1. **Breaking your own belts made iron.** Taking up a wreck's ghost paid back the full price of a fresh ghost, though it was never paid for again (a standing belt pays back `builders.takenDown`). Now a wreck's ghost pays back as one that stood (`IsWreck` in BreakWorks.cs; one word in `TakeUpGridAt`, Yards.cs). New check `ATakenUpWreckPaysBackAsOneThatStood`; seen failing once with the fix taken out ("paid back 1 iron; one that stood pays back 0").
+2. **Raiders under fire kept raiding.** Bugs were only sent where nothing was fired lately, but once there they stayed while a squad shot at them. Now a raid with empty claws ends when something is fired there (`QuietAt` in `RaidGoesOn`); a bug already carrying goes home.
+Checks run once after the fixes: `B4BeltBugsTests` (4) pass. Not run: the game (the owner plays it).

@@ -59,6 +59,13 @@ public sealed partial class BattleSim
         y.WreckIron[w] = Math.Max(1, kind >= 0 ? _d.Buildings[kind].Cost[Good.Iron] : 1); for (var q = 0; q < WarState.Goods; q++) y.WreckFell[w * WarState.Goods + q] = fell[q]; y.WreckCount++;
     }
 
+    /// <summary>The ghost of a belt or arm in a yard waits where a blast broke one (a wreck): taken up, it pays back as one that stood, not the full price of a ghost
+    /// (it was never paid for again; otherwise breaking your own belts and taking them up would make iron).</summary>
+    private bool IsWreck(int yard, int thing)
+    {
+        var y = Y; if (y.WreckCount == 0) return false; for (var w = 0; w < YardBook.Wrecks; w++) if (y.WreckUsed[w] && y.WreckYard[w] == yard && y.WreckThing[w] == thing) return true; return false;
+    }
+
     private void ClearWreck(int w) { var y = Y; if (!y.WreckUsed[w]) return; y.WreckUsed[w] = false; y.WreckBy[w] = -1; y.WreckThing[w] = -1; y.WreckCount = Math.Max(0, y.WreckCount - 1); }
 
     /// <summary>Once a second: wrecks that Engineers mended (or the player took up) are gone, and what fell there is picked up and goes back to the ship; a bug that was sent for a wreck
@@ -120,6 +127,7 @@ public sealed partial class BattleSim
     /// <summary>A worker's raid goes on (WorkHive): a Porter while the belt it was sent to still carries something; a carrier while its wreck is still there and still its own.</summary>
     private bool RaidGoesOn(int i, in Task t)
     {
+        if (!QuietAt(t.X, t.Z)) return false; // shot at there: it lets go, as it was never sent where something was fired lately
         if (t.Other == BeltRaid) return _b[i].Role == Role.Porter && LoadedBeltAt(t.X, t.Z);
         var w = -2 - t.Other; return (uint)w < YardBook.Wrecks && Y.WreckUsed[w] && Y.WreckBy[w] == i;
     }

@@ -47,6 +47,18 @@ public class B4BeltBugsTests
         for (var i = 0; i < 40; i++) s.Step(); // and the war goes on
     }
 
+    /// <summary>Review: taking up a blast's wreck pays back as for a belt that stood (builders.takenDown), never the full price of a fresh ghost: breaking your own belts makes no iron.</summary>
+    [Fact]
+    public void ATakenUpWreckPaysBackAsOneThatStood()
+    {
+        var (s, g, c) = Belt(); using var _ = s; var w = War(s); var mid = Cell(s, c + 4, c);
+        Call(s, "Blast", mid.X, mid.Y, 0.5f, 99, 0, -1, 0f, 5f); s.Step(); Assert.True(g.Pending.Count > 0, "the blast broke nothing (the check checks nothing then)");
+        var iron = w.Ship.Has[(int)Good.Iron]; var take = Cell(s, c + 4, c); Assert.False(g.Works.Things[g.Map.Top[g.Map.At(c + 4, c)] - 1].Live, "the tile under the blast still stands");
+        s.Give(new Order(OrderKind.Remove, -1, take.X, take.Y, take.X, take.Y, What: BattleSim.TakeUpGrid)); s.Step();
+        var per = s.Data.Buildings[Kind(s, "belt")].Cost[Good.Iron]; var back = (int)(per * s.Data.Builders.TakenDown);
+        Assert.True(w.Ship.Has[(int)Good.Iron] - iron == back, $"the wreck paid back {w.Ship.Has[(int)Good.Iron] - iron} iron; one that stood pays back {back} (a fresh ghost {per})");
+    }
+
     /// <summary>A Porter sent to a loaded belt walks there, lifts what rides on it into its load and the belt has that much less.</summary>
     [Fact]
     public void APorterOnABeltLiftsAnItem()

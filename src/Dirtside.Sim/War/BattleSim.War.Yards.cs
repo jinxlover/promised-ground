@@ -271,7 +271,7 @@ public sealed partial class BattleSim
         var belt = BuildingKind("belt"); var arm = BuildingKind("arm");
         for (var z = lz; z <= hz; z++) for (var x = lx; x <= hx; x++)
         {
-            var id = g.Map.Top[g.Map.At(x, z)] - 1; if (id < 0) continue; var name = g.Works.Of(id).Name; if (name == Catalog.WarStore) continue; var kind = name == Catalog.Belt ? belt : arm; var live = g.Works.Things[id].Live;
+            var id = g.Map.Top[g.Map.At(x, z)] - 1; if (id < 0) continue; var name = g.Works.Of(id).Name; if (name == Catalog.WarStore) continue; var kind = name == Catalog.Belt ? belt : arm; var live = g.Works.Things[id].Live || IsWreck(k, id); // a blast's wreck pays back as one that stood (BattleSim.War.BreakWorks.cs)
             TakeUp(g, id); if (kind >= 0) PayBack(Side.Humans, _d.Buildings[kind].Cost, live ? _d.Builders.TakenDown : 1);
         }
     }
