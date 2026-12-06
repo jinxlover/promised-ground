@@ -11,6 +11,7 @@ namespace Dirtside.Sim.Battle;
 // Marking is free and at once. What never stood (an outline, a ghost) is cancelled at once, its price back in full (nothing, if it was never paid: item 9). What stood is Doomed:
 // workers take it down (war.json deconstruct.perThing seconds of work, deconstruct.share of its price back): buildings and wrecks in gangs (BattleSim.War.Jobs.cs, builders W2),
 // belts, inserters and poles one worker each (here). A work of the AI commander's that is deconstructed is never laid again (its line is left). It replaces "Take it down".
+// v0.1.1 (track bugrules, A1.10): an open bug hole in the box (or one the drag starts on) is marked too; a team of Engineers fills it (BattleSim.War.BugRules.cs).
 // One thread, except the readers marked "any thread". Nothing is made while the war runs.
 public sealed partial class BattleSim
 {
