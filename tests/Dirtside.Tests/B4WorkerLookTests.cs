@@ -41,7 +41,7 @@ public class B4WorkerLookTests
     public void Work_json_loads()
     {
         var said = new List<string>(); var w = WorkLooks.Load(Path.Combine(Dirtside.Assets.AssetFolder.Find(), "anim", "work.json"), said.Add);
-        Assert.Empty(said); Assert.Equal(160, w.ShovelFar); Assert.True(w.Throw > w.Drive && w.Throw < w.Loop);
+        Assert.Empty(said); Assert.Equal(160, w.ToolFar); Assert.True(w.Throw > w.Drive && w.Throw < w.Loop);
     }
 
     [Fact]

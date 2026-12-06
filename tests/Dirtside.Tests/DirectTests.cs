@@ -100,4 +100,23 @@ public class DirectTests
         Assert.Equal(DirectAim.Muzzle / 2 + DirectAim.Apex(10), DirectAim.Lift(0.5f, 10), 2); Assert.Equal(0, DirectAim.Apex(float.NaN));
         Assert.Equal(new Vector2(3, 4), DirectAim.AimAt(null, new Vector2(3, 4))); Assert.Equal(new Vector2(5, 6), DirectAim.AimAt(new Vector2(5, 6), new Vector2(3, 4)));
     }
+
+    /// <summary>Build 5 (fp W1): crouch while sprinting slides him (the rules say "Sliding"), and the slide ends by itself; the recoil of held fire lifts the rules' aim and it comes back
+    /// to rest once he stops. Every number stays a number.</summary>
+    [Fact]
+    public void SlideAndRecoilComeBackToRest()
+    {
+        using var d = new Desk(); var id = -1; foreach (ref readonly var b in d.Sim.Bodies) if (b.Side == Side.Humans && b.Role == 0 && b.Where == 0 && b.Act != Act.Dead && b.Within < 0) { id = b.Id; break; }
+        d.Pointed = id; d.Frame(T); Assert.Equal(DirectView.First, d.C.Direct);
+        if (d.Sim.Steering().Word == "In a trench") { d.Frame(["Space"]); for (var f = 0; f < 60; f++) d.Frame(); }
+        d.In.Shift = true; for (var f = 0; f < 20; f++) d.Frame(held: ["W"]);
+        var slid = false; d.Frame(["C"], ["W"]); for (var f = 0; f < 6 && !slid; f++) { slid = d.Sim.Steering().Word == "Sliding"; d.Frame(held: ["W"]); }
+        Assert.True(slid, $"crouch while sprinting gave '{d.Sim.Steering().Word}', not a slide");
+        for (var f = 0; f < 40; f++) d.Frame(held: ["W"]); Assert.NotEqual("Sliding", d.Sim.Steering().Word); Assert.Equal(0, d.Sim.SteerKick.Slide);
+        d.In.Shift = false;
+        var most = 0f; var rounds = d.Sim.Steering().Rounds; for (var f = 0; f < 40; f++) { d.Frame(fire: f % 2 == 0); var k = d.Sim.SteerKick; Assert.True(float.IsFinite(k.Pitch) && float.IsFinite(k.Yaw), "the kick is not a number"); most = MathF.Max(most, k.Pitch); }
+        Assert.True(most > 0 || rounds == 0, $"firing never lifted the aim (rounds {rounds})");
+        for (var f = 0; f < 120; f++) d.Frame(); var rest = d.Sim.SteerKick; Assert.Equal(0, rest.Pitch, 4); Assert.Equal(0, rest.Yaw, 4);
+        foreach (ref readonly var b in d.Sim.Bodies) if (b.Id == d.C.DirectBody) Assert.True(float.IsFinite(b.AimPitch) && float.IsFinite(b.AimYaw) && float.IsFinite((float)b.X), "his aim or place is not a number");
+    }
 }

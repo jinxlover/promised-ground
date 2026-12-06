@@ -590,12 +590,20 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// below the eye (the camera never sits inside him), lowered by at most held.bodyDown when a pose holds his head higher than the eye.</summary>
     private (Vector3, Quaternion) Legs(ref Slot s, CrowdKind kind, Vector3 pose, Vector3 at)
     {
-        var hands = HeldView.Hands; var h = _c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } held } ? held : HeldNone; var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, _blend));
-        var turn = Tilt(float.IsFinite(up.X + up.Y + up.Z) ? up : Vector3.UnitY) * Facing(hands.Yaw); var eye = new Vector3((float)(hands.EyeX - _c.OriginX), hands.EyeY, (float)(hands.EyeZ - _c.OriginZ));
-        var j = _jHead[s.Kind]; if (j < 0 || !float.IsFinite(eye.X + eye.Y + eye.Z)) return (at, turn);
-        var head = Vector3.Transform(kind.At(pose.X, j, kind.JointAt[j]) * s.Size, turn); var flat = new Vector3(MathF.Sin(hands.Yaw), 0, MathF.Cos(hands.Yaw)); var back = Math.Clamp(h.EyeForward, 0, 0.5f);
-        var want = eye - flat * back - Vector3.UnitY * back; var y = MathF.Max(MathF.Min(at.Y, want.Y - head.Y), at.Y - Math.Clamp(h.BodyDown, 0, 2));
-        return (new Vector3(want.X - head.X, y, want.Z - head.Z), turn);
+        var h = _c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } held } ? held : HeldNone;
+        return LegsPlace(kind, _jHead[s.Kind], pose.X, at, Vector3.Lerp(s.Up0, s.Up1, _blend), s.Size, HeldView.Hands, h, _c.OriginX, _c.OriginZ);
+    }
+
+    /// <summary>Where the driven man's own body is drawn and how it is turned (see Legs): from his head joint <paramref name="head"/> at baked <paramref name="frame"/>, the place the rules
+    /// give him (<paramref name="at"/>, render space), his ground's up, his size, the hands and the picture's origin. No garbage; never NaN (the rules' place when the numbers fail).</summary>
+    public static (Vector3, Quaternion) LegsPlace(CrowdKind kind, int head, float frame, Vector3 at, Vector3 up, float size, in HeldHands hands, Dirtside.Sim.Battle.BattleData.HeldData h, double originX, double originZ)
+    {
+        up = up.LengthSquared() > 1e-6f && float.IsFinite(up.X + up.Y + up.Z) ? Vector3.Normalize(up) : Vector3.UnitY; var yaw = float.IsFinite(hands.Yaw) ? hands.Yaw : 0;
+        var turn = Tilt(up) * Facing(yaw); var eye = new Vector3((float)(hands.EyeX - originX), hands.EyeY, (float)(hands.EyeZ - originZ));
+        if (head < 0 || !float.IsFinite(eye.X + eye.Y + eye.Z) || !float.IsFinite(frame)) return (at, turn);
+        var top = Vector3.Transform(kind.At(frame, head, kind.JointAt[head]) * size, turn); var flat = new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw)); var back = Math.Clamp(float.IsFinite(h.EyeForward) ? h.EyeForward : 0.12f, 0, 0.5f);
+        var want = eye - flat * back - Vector3.UnitY * back; var y = MathF.Max(MathF.Min(at.Y, want.Y - top.Y), at.Y - Math.Clamp(float.IsFinite(h.BodyDown) ? h.BodyDown : 1.2f, 0, 2));
+        var place = new Vector3(want.X - top.X, y, want.Z - top.Z); return float.IsFinite(place.X + place.Y + place.Z) ? (place, turn) : (at, turn);
     }
 
     private void Place(int chunk) { var end = Math.Min(_used, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) PlaceOne(i, false); }
