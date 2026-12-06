@@ -234,7 +234,7 @@ public sealed partial class PlayApp
     public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
     {
         foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), ("F10", "hide the interface for pictures; F10 or Esc brings it back"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
+        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), (HideKey, "hide the interface for pictures; " + HideKey + " or Esc brings it back"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
         foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
     }
 
@@ -414,7 +414,12 @@ public sealed partial class PlayApp
     }
 
     /// <summary>While the interface is hidden: a faint line, for a few seconds, that says how to bring it back.</summary>
-    private void BareNote(Ui ui) { if (_bare.Note > 0) ui.TextAt(new Vector2(ui.Size.X / 2, UiStyle.NoticeY), "F10: interface back", Ui.Bone with { W = 0.45f * _bare.Note }, UiStyle.TextSmall, middle: true); }
+    private void BareNote(Ui ui) { if (_bare.Note > 0) ui.TextAt(new Vector2(ui.Size.X / 2, UiStyle.NoticeY), HideNote, Ui.Bone with { W = 0.45f * _bare.Note }, UiStyle.TextSmall, middle: true); }
+    /// <summary>The hide deed's key as the player reads it (F10 unless changed on the keys page).</summary>
+    private string HideKey => KeyMap.Shown(_c?.Map["hide"] ?? "F10");
+    /// <summary>"F10: interface back", made again only when the key changes (no new words each frame).</summary>
+    private string HideNote { get { var k = HideKey; if (!ReferenceEquals(k, _hideNoteKey)) { _hideNoteKey = k; _hideNote = k + ": interface back"; } return _hideNote; } }
+    private string? _hideNoteKey; private string _hideNote = "F10: interface back";
 
     private int _knownBugs; private WarNow _warNow; private long _countsAt = -100;
     /// <summary>The counts at the right of the top bar. In a war: our people as the war counts them, and only the bugs our side knows of (as many as were last seen of each nest), asked every 10 ticks.</summary>

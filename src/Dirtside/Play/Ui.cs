@@ -41,6 +41,7 @@ public sealed class Ui(UiPass pass) : IUi
     public void Begin(PlayInput input, Vector2 window, string typed)
     {
         pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = false;
+        _keysNow.Clear(); foreach (var k in input.Pressed) _keysNow.Add(k); // every key pressed this frame by name, before anything takes it: the keys page learns function keys (Build 4)
         _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
         if (_edit is not null)
         {
@@ -334,6 +335,9 @@ public sealed class Ui(UiPass pass) : IUi
     public bool Friendly { get; set; }
     /// <summary>Letters typed since the last frame (for the keys page, which listens for one).</summary>
     public string Typed => _typed;
+    /// <summary>The names of the keys pressed this frame ("F8", "A"...), as they came, before any part took them. Kept and reused: no garbage.</summary>
+    public IReadOnlyList<string> KeysPressed => _keysNow;
+    private readonly List<string> _keysNow = [];
     /// <summary>The name of the tutorial's letters, for the log and the tests.</summary>
     public string FriendlyName => pass.Friendly?.Name ?? pass.Font.Name;
     private string Fit(string text, float width, float size) { if (Measure(text, size) <= width) return text; while (text.Length > 1 && Measure(text + "…", size) > width) text = text[..^1]; return text + "…"; }
