@@ -35,7 +35,7 @@ public sealed partial class BattleData
     public sealed record BurrowHeapData(float WearAhead = 3, float Wear = 13, float Worn = 0.95f, float Mouth = 3.2f, float Behind = 1.2f, float BehindCrater = 2.2f, MoundData[]? Mounds = null)
     {
         /// <summary>The heap as it was before v0.1.1, for a folder of battle files without one.</summary>
-        public static readonly BurrowHeapData Own = new(Mounds: [new("back", -0.5f, 0, 6.2f, 2.3f), new("left", 1.8f, -4.2f, 3.4f, 1.5f), new("right", 1.8f, 4.2f, 3.4f, 1.6f), new("spoil", -4, 2.5f, 3.6f, 0.9f), new("spoil2", -3.2f, -3.2f, 3.2f, 0.8f)]);
+        public static readonly BurrowHeapData Own = new(Mounds: [new("heap_back", -0.5f, 0, 6.2f, 2.3f), new("heap_left", 1.8f, -4.2f, 3.4f, 1.5f), new("heap_right", 1.8f, 4.2f, 3.4f, 1.6f), new("heap_spoil", -4, 2.5f, 3.6f, 0.9f), new("heap_spoil2", -3.2f, -3.2f, 3.2f, 0.8f)]);
     }
     /// <summary>One mound of a burrow's heap: metres ahead of and aside from the burrow, its radius and height.</summary>
     public sealed record MoundData(string Name, float Ahead, float Aside, float R, float Height);

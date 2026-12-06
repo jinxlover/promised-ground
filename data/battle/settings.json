@@ -92,6 +92,8 @@
     "electric_smelting": {"many": "research: electric smelting", "one": "research: electric smelting", "tab": "Prices"},
     "steelmaking": {"many": "research: steel", "one": "research: steel", "tab": "Prices"},
     "crate": {"many": "ammo crates", "one": "ammo crate", "tab": "Prices"},
+    "heap_back": {"many": "burrow heaps behind", "one": "burrow heap behind", "tab": "Planet"}, "heap_left": {"many": "burrow heaps left", "one": "burrow heap left", "tab": "Planet"}, "heap_right": {"many": "burrow heaps right", "one": "burrow heap right", "tab": "Planet"},
+    "heap_spoil": {"many": "spoil heaps", "one": "spoil heap", "tab": "Planet"}, "heap_spoil2": {"many": "second spoil heaps", "one": "second spoil heap", "tab": "Planet"},
     "advanced_furnace": {"many": "advanced furnaces", "one": "advanced furnace", "tab": "Prices"},
     "automation": {"many": "research: automation", "one": "research: automation", "tab": "Prices"},
     "logistics": {"many": "research: logistics", "one": "research: logistics", "tab": "Prices"},
@@ -1371,10 +1373,10 @@
       "burrowHeap.mouth": {"name": "Burrow: mouth crater (m)", "means": "", "range": [0, 20], "more": true},
       "burrowHeap.behind": {"name": "Burrow: second crater behind the mouth (m)", "means": "", "range": [0, 20], "more": true},
       "burrowHeap.behindCrater": {"name": "Burrow: second crater's size (m)", "means": "", "range": [0, 20], "more": true},
-      "burrowHeap.mounds.*.ahead": {"name": "Burrow heap: ahead (m)", "means": "", "range": [-20, 20], "more": true},
-      "burrowHeap.mounds.*.aside": {"name": "Burrow heap: aside (m)", "means": "", "range": [-20, 20], "more": true},
-      "burrowHeap.mounds.*.r": {"name": "Burrow heap: radius (m)", "means": "", "range": [0, 30], "more": true},
-      "burrowHeap.mounds.*.height": {"name": "Burrow heap: height (m)", "means": "", "range": [0, 10], "more": true} } }
+      "burrowHeap.mounds.*.ahead": {"name": "{one}: ahead (m)", "means": "The picture only.", "range": [-20, 20], "more": true},
+      "burrowHeap.mounds.*.aside": {"name": "{one}: aside (m)", "means": "The picture only.", "range": [-20, 20], "more": true},
+      "burrowHeap.mounds.*.r": {"name": "{one}: radius (m)", "means": "The picture only.", "range": [0, 30], "more": true},
+      "burrowHeap.mounds.*.height": {"name": "{one}: height (m)", "means": "The picture only.", "range": [0, 10], "more": true} } }
   ],
   "internal": [
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
