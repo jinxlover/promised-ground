@@ -37,7 +37,10 @@ public class LensTests
             var cut = camera.Cut;
             camera.Lens = Lens.Direct(70, 1200); camera.SetEye(new Vector3(3, 1.65f, 4), new Vector3(0, 0, -1));
             Assert.NotEqual(before, camera.ViewProj(Wide));
-            camera.SetEye(new Vector3(3.6f, 2.05f, 6.2f), new Vector3(0, -0.1f, -1));
+            var first = camera.Cut; camera.SetEye(new Vector3(3.01f, 1.65f, 4.01f), new Vector3(0, 0, -1)); Assert.Equal(first, camera.Cut); // walking: no cut
+            camera.Lens = Lens.Direct(72, 1200); Assert.Equal(first, camera.Cut); // a lens eased a little: no cut
+            camera.SetEye(new Vector3(3.6f, 2.05f, 6.2f), new Vector3(0, -0.1f, -1)); Assert.True(camera.Cut > first); // to the shoulder: a cut
+            var width = camera.ViewWidthMetres; camera.ViewWidthMetres = 12; Assert.Equal(0f, FrameRenderer.SettingsFor(camera, Wide, 1080, 8).DofPixels); camera.ViewWidthMetres = width; // no film blur at a driven eye
             camera.ClearEye(); camera.Lens = Lens.Orbit;
             Assert.True(camera.Cut > cut);
             Assert.Equal(before, camera.ViewProj(Wide));

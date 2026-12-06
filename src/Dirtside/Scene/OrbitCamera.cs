@@ -93,8 +93,22 @@ public sealed class OrbitCamera
     public Lens Lens
     {
         get => _lens;
-        set { if (value == _lens) return; _lens = value; Cut++; }
+        set
+        {
+            if (value == _lens) return;
+            // A snap of the lens (commander to driven, a scope put up) is a cut; a lens eased a few degrees a frame is not, so TAA keeps working through it.
+            if (MathF.Abs(value.FovDeg - _lens.FovDeg) > CutFovDeg || value.Near != _lens.Near) Cut++;
+            _lens = value;
+        }
     }
+
+    /// <summary>A change of field of view bigger than this in one go (degrees) counts as a <see cref="Cut"/>.</summary>
+    public const float CutFovDeg = 5f;
+    /// <summary>An eye that moves further than this in one go (m) has jumped (first person to over the shoulder and back): a <see cref="Cut"/>.</summary>
+    public const float CutJumpMetres = 1.5f;
+
+    /// <summary>Counts a cut by hand (a jump of the view the camera cannot see for itself, such as a short over-the-shoulder pull-in).</summary>
+    public void MarkCut() => Cut++;
 
     /// <summary>Vertical field of view of the current lens in degrees.</summary>
     public float FovDeg => _lens.FovDeg;
@@ -114,9 +128,14 @@ public sealed class OrbitCamera
     /// keeps the last one; one straight up or down is tipped a hair so the view keeps its up.</summary>
     public void SetEye(Vector3 position, Vector3 forward)
     {
+        var wasOn = _eyeOn;
         if (!_eyeOn) Cut++;
         _eyeOn = true;
-        if (float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z)) _eye = position;
+        if (float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z))
+        {
+            if (wasOn && Vector3.DistanceSquared(position, _eye) > CutJumpMetres * CutJumpMetres) Cut++;
+            _eye = position;
+        }
         var length = forward.Length();
         if (!(length > 1e-6f) || !float.IsFinite(length)) return;
         var f = forward / length;

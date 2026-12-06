@@ -47,3 +47,14 @@ Run once after restoring, with the existing CameraTests and ShadowCascadeTests: 
 ## Questions for the owner
 - Near plane 0.08 m for direct control is a renderer number in code (`Lens.DirectNear`), not in data; fov and far are in data. Fine?
 - Past 1200 m things vanish rather than fade. Is that acceptable for now?
+
+## Review (wave 1)
+Read the whole diff against build4. The lens, eye override, far clamp, cascade refit and the 13 users are sound; the default matrices stay Build 3's. Fixed:
+1. **Film blur in first person.** Depth of field followed the commander's zoom: if he was zoomed in before T, a driven eye focused on the ground at
+   its feet and blurred everything past a few metres. Now no film blur while an eye is held (FrameRenderer.SettingsFor).
+2. **First person to over the shoulder was not a clean switch.** Both use the same lens and the eye stays on, so no cut was counted and TAA smeared the
+   old view in. Now an eye jump over 1.5 m counts a cut, and `OrbitCamera.MarkCut()` lets steer-look mark one by hand (a short shoulder pull-in).
+3. **An eased lens reset TAA every frame.** Any fov change counted a cut, so a smooth aim zoom would run without TAA. Now only a snap (over 5 degrees,
+   or a near-plane change) is a cut.
+Checks: LensTests extended (walking is no cut, a shoulder jump is, a small fov ease is not, no blur at a driven eye); each new part seen failing once.
+Lens, camera and cascade checks: 36 passed. Build: 0 errors.

@@ -208,7 +208,8 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Film settings that follow the camera: depth of field off at wide, visible at extreme zoom.</summary>
     public static PostSettings SettingsFor(OrbitCamera camera, float aspect, int outputHeight, int dofTaps)
     {
-        var strength = Math.Clamp((30f - camera.ViewWidthMetres) / 18f, 0f, 1f);
+        // A driven eye (direct control) has no film blur: the commander's zoom would otherwise focus it on the ground at its feet.
+        var strength = camera.HasEye ? 0f : Math.Clamp((30f - camera.ViewWidthMetres) / 18f, 0f, 1f);
         var scale = outputHeight / 1080f;
         return new PostSettings
         {
