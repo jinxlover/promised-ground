@@ -33,7 +33,7 @@ public sealed class DirectPart : IPlayPart
 
     private readonly PostGuess[] _ghosts = new PostGuess[64]; private readonly int[] _men = new int[9], _slots = new int[9]; private readonly float[] _health = new float[9]; private readonly DirectHud _hud = new(); private readonly DirectAim.Words _words = new();
     private DirectView _view; private Ride _ride; private int _body = -1, _index = -1, _group = -1, _gunner = -1, _menN, _lit = -1, _ghostN, _thrown = -1, _refresh;
-    private float _yaw, _pitch, _walk = 1.7f, _run = 4.6f, _saidFor, _thrownFor, _hit, _fov = 70, _health1 = 1; private bool _crouch, _prone, _ordering, _middle, _placed; private SteerKeys _edge;
+    private float _yaw, _pitch, _walk = 1.7f, _run = 4.6f, _saidFor, _thrownFor, _flung, _hit, _fov = 70, _health1 = 1; private bool _crouch, _prone, _ordering, _middle, _placed; private SteerKeys _edge;
     private Vector2 _eye, _aim, _order, _mouse; private Vector2? _cursor; private Vector3 _at, _forward; private string _said = ""; private SteerNow _now = SteerNow.Nobody;
 
     public DirectPart(PlayContext c) { }
@@ -57,7 +57,7 @@ public sealed class DirectPart : IPlayPart
     /// <summary>Once a frame, between steps, before every other part: T, Esc, the look and the keys, sent to the rules as one <see cref="Sim.Steer"/>.</summary>
     public void Steer(PlayContext c, PlayInput input)
     {
-        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_hit > 0) _hit -= dt; _mouse = input.Mouse;
+        var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_hit > 0) _hit -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
         if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
         if (_view == DirectView.None)
         {
@@ -117,7 +117,7 @@ public sealed class DirectPart : IPlayPart
         if (_thrown >= 0)
         {
             // He was thrown: the view follows him through the air, from behind, then jumps to the man who has the hand now.
-            _thrownFor -= dt; if (Find(c, _thrown, out var tb) && _thrownFor > 0 && (tb.Lift > 0.15f || _thrownFor > Thrown - 0.4f))
+            _thrownFor -= dt; if (Find(c, _thrown, out var tb) && _thrownFor > 0 && (tb.Lift > 0.15f || tb.Velocity.LengthSquared() > 1 || _thrownFor > Thrown - 0.6f))
             {
                 var tp = Drawn(tb, blend); var head = new Vector3(tp.X, c.Battle.Ground(tp.X, tp.Y) + tb.Lift + 1, tp.Y); var f = Ahead3(_yaw, -0.25f);
                 Hold(c, hand, head - f * 5 + Vector3.UnitY * 1.5f, f, Lens.Direct(st.Fov, st.FarClamp)); return;
@@ -125,7 +125,7 @@ public sealed class DirectPart : IPlayPart
             _thrown = -1; _eye = default;
         }
         if (!Find(c, _body, out var b)) return;
-        var at = Drawn(b, blend); var ground = c.Battle.Ground(at.X, at.Y);
+        var at = Drawn(b, blend);
         if (_ride == Ride.Man)
         {
             // Predicted: walked on from the keys at once, eased back to where the rules have him.
@@ -189,7 +189,7 @@ public sealed class DirectPart : IPlayPart
     public void OnTick(PlayContext c)
     {
         if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body;
-        foreach (ref readonly var h in c.Battle.Happenings) if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) { _hit = 0.25f; break; }
+        foreach (ref readonly var h in c.Battle.Happenings) { if (h.Kind == HappeningKind.Hit && h.Other == by && h.Body != by) _hit = 0.25f; else if (h.Kind == HappeningKind.Thrown && h.Body == _body) _flung = 1; }
         if (++_refresh >= 10) { _refresh = 0; Roster(c); }
     }
 
@@ -226,7 +226,7 @@ public sealed class DirectPart : IPlayPart
     /// <summary>The hand is on this body now (taken, jumped to, or moved on by the rules). A man thrown into the air is followed first.</summary>
     private void Adopt(PlayContext c, int id, bool movedOn)
     {
-        if (movedOn && _body >= 0 && Find(c, _body, out var old) && old.Lift > 0.3f) { _thrown = _body; _thrownFor = Thrown; }
+        if (movedOn && _body >= 0 && Find(c, _body, out var old) && (_flung > 0 || old.Lift > 0.3f)) { _thrown = _body; _thrownFor = Thrown; } _flung = 0;
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
         _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
